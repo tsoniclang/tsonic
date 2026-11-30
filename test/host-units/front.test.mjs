@@ -4881,6 +4881,51 @@ test("capture keeps each authored overload signature and its separately owned im
   }
 });
 
+test("an advertised overload result does not replace the implementation's physical result evidence", () => {
+  for (const expression of ["input", '"wrong"']) {
+    const { deps, program, module } = openedModule(`
+      function pick(value: boolean): boolean;
+      function pick(value: string): string;
+      function pick(input: boolean | string): boolean | string { return ${expression}; }
+      export function run(flag: boolean): boolean { return pick(flag); }
+    `);
+    const captured = captureSingleModule(front, deps, program, module);
+    assert.equal(captured.kind, "ok");
+    const raw = captured.value;
+    assert.deepEqual(raw.checkerDiagnostics, []);
+    const [advertised, , implementation] = raw.callableAssociations;
+    const [call] = raw.calls;
+    assert.equal(call.kind, "applicable");
+    assert.equal(call.declarationOrdinal, 0);
+    assert.equal(call.declarationOrder.value[0], advertised.advertised[0]);
+    assert.deepEqual(advertised.body, implementation.body);
+    const signature = raw.types.signatures[implementation.advertised[0]];
+    assert.deepEqual(signature.declaration, implementation.declaration);
+    assert.deepEqual(raw.types.types[call.result].form, { kind: "available", value: { kind: "scalar", scalar: "boolean" } });
+    assert.equal(signature.result.kind, "available");
+    const completion = raw.types.types[signature.result.value].form;
+    assert.equal(completion.kind, "available");
+    assert.equal(completion.value.kind, "union");
+    assert.deepEqual(completion.value.members.map(type => {
+      const member = raw.types.types[type];
+      assert.equal(member.form.kind, "available");
+      assert.equal(member.literal.kind, "available");
+      return [member.form.value.scalar, member.literal.value];
+    }), [["string", null], ["boolean", { kind: "boolean", value: false }], ["boolean", { kind: "boolean", value: true }]]);
+    const returned = raw.tree.statements.nodes[2].body.statements.nodes[0].expression;
+    assert.equal(returned.kind, expression === "input" ? "Identifier" : "StringLiteral");
+    const actual = raw.checkerViews.find(view => view.node.module === module && view.node.node === returned.id);
+    assert.equal(actual.read.kind, "available");
+    const actualForm = raw.types.types[actual.read.value].form;
+    assert.equal(actualForm.kind, "available");
+    assert.equal(actualForm.value.kind, expression === "input" ? "union" : "scalar");
+    if (expression !== "input") {
+      assert.equal(actualForm.value.scalar, "string");
+      assert.deepEqual(raw.types.types[actual.read.value].literal, { kind: "available", value: { kind: "string", value: "wrong" } });
+    }
+  }
+});
+
 test("capture admits each reached native overload declaration row before reading it", async () => {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const diag = await import("../../packages/host/dist/diag/index.js");
