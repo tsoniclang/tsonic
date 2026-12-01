@@ -85,12 +85,17 @@ export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawC
   if (selection === undefined || selection.arguments.kind !== "available")
     return fail("finite call transport requires the actual selected argument inventory");
   const rows = selection.arguments.value;
+  let rest: number | null = null;
   for (let index = 0; index < call.parameters.length; index += 1) {
     const stop = admitTypePublicationStep(typeWork);
     if (stop !== null) return stop;
     const parameter = call.parameters[index];
     if (parameter === undefined) return fail("finite call transport requires the actual dense selected formals");
-    if (parameter.kind === "rest") return { kind: "complete", value: undefined };
+    if (parameter.kind === "rest") {
+      if (index !== call.parameters.length - 1)
+        return fail("finite call transport requires its original tail rest parameter");
+      rest = index;
+    }
   }
   let effective = 0;
   for (let authored = 0; authored < arguments_.length; authored += 1) {
@@ -107,8 +112,10 @@ export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawC
       if (stop !== null) return stop;
       const row = rows[effective];
       const component = argument.kind === "spread" ? slot : null;
-      if (row?.sourceArgumentIndex !== authored || row.effectiveArgumentIndex !== effective || row.parameterIndex !== effective
-        || row.parameterForm !== "parameter" || row.sourceForm !== (component === null ? "value" : "spread-element")
+      const parameter = rest === null ? effective : Math.min(effective, rest);
+      const form = parameter === rest ? "rest-element" : "parameter";
+      if (row?.sourceArgumentIndex !== authored || row.effectiveArgumentIndex !== effective || row.parameterIndex !== parameter
+        || row.parameterForm !== form || row.sourceForm !== (component === null ? "value" : "spread-element")
         || row.spreadElementIndex !== component || !sameSource(row.sourceArgument, actual.occurrence)
         || row.source.kind !== "available" || row.destination.kind !== "available")
         return fail("finite call transport differs from the actual selected argument and formal slots");
@@ -119,12 +126,12 @@ export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawC
       const from = source?.path;
       const to = destination?.path;
       if (from?.prefix !== null || from.step.kind !== "argument-place" || from.step.index !== effective
-        || to?.prefix !== null || to.step.kind !== "parameter" || to.step.index !== effective || to.step.signature !== selection.application.signature
+        || to?.prefix !== null || to.step.kind !== "parameter" || to.step.index !== parameter || to.step.signature !== selection.application.signature
         || !sameSource(source?.root, call.invocation) || !sameSource(destination?.root, call.invocation))
         return fail("finite call transport must retain the actual argument and selected formal components");
     }
   }
-  if (effective !== rows.length || effective > call.parameters.length)
+  if (effective !== rows.length || rest === null && effective > call.parameters.length)
     return fail("finite call transport must cover the actual selected effective rows");
   return { kind: "complete", value: undefined };
 }

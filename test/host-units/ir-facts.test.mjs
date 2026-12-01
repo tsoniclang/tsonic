@@ -78,7 +78,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
           const { seed, value = seed } = input;
           return value;
         }
-      `);
+      `, ["read"]);
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
       const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
@@ -151,7 +151,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         if (caller.child !== null) { write(caller); return caller.child.flag; }
         return false;
       }
-    `);
+    `, ["read"]);
     const result = analyzeHostProgram(input);
     assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
     const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);

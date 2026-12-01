@@ -4036,6 +4036,59 @@ test("a finite spread borrows the actual selected producer's written tuple resul
   }
 });
 
+test("finite spread rows retain the same tuple across the exact fixed-to-rest boundary", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    function take(first:boolean, ...tail:boolean[]): boolean { return first; }
+    export function run(tuple:[boolean, boolean, boolean]): boolean { return take(...tuple); }
+  `;
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const { deps, captured } = fixture.captureModulesOf(snapshot);
+  const { raw } = captured.find(row => row.module === snapshot.entryPoint);
+  const call = raw.calls.find(row => row.kind === "applicable");
+  const [candidate] = raw.types.candidates[call.candidates].candidates;
+  const rows = candidate.arguments.value;
+  assert.deepEqual(rows.map(row => [row.sourceArgumentIndex, row.spreadElementIndex, row.parameterIndex, row.parameterForm]),
+    [[0, 0, 0, "parameter"], [0, 1, 1, "rest-element"], [0, 2, 1, "rest-element"]]);
+  const lower = selected => lowerWithReadyExports(deps, selected);
+  const lowered = lower(raw);
+  assert.equal(lowered.kind, "ok");
+  const [ , caller] = lowered.value.tree.statements.nodes;
+  const arguments_ = caller.body.statements.nodes[0].expression.tsonic.application.value.arguments;
+  const withRows = next => ({ ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.id !== call.candidates ? list
+    : { ...list, candidates: [{ ...candidate, arguments: { kind: "available", value: next } }] }) } });
+  for (const [changes, cause] of [
+    [{ spreadElementIndex: 2 }, "differs from the actual selected argument and formal slots"],
+    [{ parameterForm: "parameter" }, "differs from the actual selected argument and formal slots"],
+    [{ destination: rows[0].destination }, "must retain the actual argument and selected formal components"],
+  ]) {
+    const changed = withRows(rows.map((row, index) => index === 1 ? { ...row, ...changes } : row));
+    assert.throws(() => lower(changed), { name: "TypeError", message: `front: finite call transport ${cause}` });
+  }
+  const { verifyFiniteCallTransport } = await import("../../packages/host/dist/front/lower-calls.js");
+  const { createTypeConversion } = await import("../../packages/host/dist/front/type-conversion.js");
+  const { admitTypePublicationStep, createTypePublicationWork } = await import("../../packages/host/dist/ir-types/index.js");
+  const first = 2 + 1 + 3;
+  const total = first + 2 * 3;
+  for (const [maximumWork, expected] of [[first, [0]], [total, [0, 1, 2]]]) {
+    const reads = [];
+    const tracked = rows.slice();
+    for (const [position, row] of rows.entries())
+      Object.defineProperty(tracked, position, { get: () => { reads.push(position); return row; } });
+    const typeWork = createTypePublicationWork({ maximumWork, maximumCreatedRecords: 0, maximumDepth: 64,
+      maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 });
+    const conversion = createTypeConversion({ ...deps, typeWork }, withRows(tracked));
+    const actual = verifyFiniteCallTransport(conversion, call, arguments_);
+    assert.deepEqual(reads, expected);
+    if (maximumWork === total) assert.equal(actual.kind, "complete");
+    else {
+      assert.equal(actual.kind, "resource-limit");
+      assert.equal(actual === admitTypePublicationStep(typeWork, 0), true);
+    }
+  }
+});
+
 test("both checked tuple arms qualify the conditional spread at its actual occurrence", () => {
   const { deps, program, module } = openedModule(`
     declare function first(flag: boolean): [boolean, boolean];

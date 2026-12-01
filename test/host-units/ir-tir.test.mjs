@@ -6561,8 +6561,10 @@ test("a saved conversion cannot substitute a different genuine occurrence as its
 test("a saved conversion result is not silently repaired from its current value endpoint", () => {
   const fixture = deferredConversionScenario();
   fixture.deferred.result = 2;
-  assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("conversion-deferred", 9,
-    "deferred conversion does not retain its occurrence and result")]);
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), [
+    nodeViolation("conversion-deferred", 9, "deferred conversion does not retain its occurrence and result"),
+    nodeViolation("conversion-deferred", 9, "deferred embedding must retain its actual unopened value and destination types"),
+  ]);
 });
 
 test("a saved invocation cannot omit the genuine rigid parameter required by its reachable input type", () => {
