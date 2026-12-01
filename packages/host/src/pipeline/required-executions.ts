@@ -250,6 +250,17 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (read !== null) return null;
         const mapping = decision.parameters[parameter];
         const formal = signature.parameters[parameter];
+        if (mapping?.kind === "array-rest") {
+          if (parameter !== fixedFormalCount(signature) || parameter !== mapping.parameter || formal?.kind !== "rest"
+            || mapping.plan.result !== formal.type || mapping.passing !== "by-value" || component !== 0
+            || authored + mapping.arguments.length !== captured.arguments.length) return null;
+          for (let position = 0; position < mapping.arguments.length; position += 1) {
+            if (chargeWork(account, 1) !== null) return null;
+            if (mapping.arguments[position] !== authored) return null;
+            authored += 1;
+          }
+          continue;
+        }
         if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument") {
           if (mapping?.parameter !== parameter || formal === undefined || !formal.acceptsOmission)
             return fail("The omitted typed disposition requires the actual selected omission capability.");

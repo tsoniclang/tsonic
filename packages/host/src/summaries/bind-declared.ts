@@ -69,8 +69,9 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
           throw new TypeError("An omitted parameter retains its actual omission capability");
         }
         break;
-      case "rest":
-        if (parameter.kind !== "rest" || mapping.passing !== parameter.passing) {
+      case "rest": case "array-rest":
+        if (parameter.kind !== "rest" || mapping.passing !== parameter.passing
+          || mapping.kind === "array-rest" && (mapping.plan.result !== parameter.type || mapping.passing !== "by-value")) {
           throw new TypeError("A rest parameter retains its actual passing mode");
         }
         for (let index = 0; index < mapping.arguments.length; index += 1) {

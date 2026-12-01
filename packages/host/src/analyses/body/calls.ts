@@ -121,6 +121,13 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
     const argument = operation.arguments[index];
+    const selected = operation.callee.resolution.decision.parameters[index];
+    if (selected?.kind === "array-rest") {
+      if (selected.parameter !== index || index !== operation.arguments.length - 1 || argument?.kind !== "value"
+        || argument.operand.kind !== "place" || argument.passing !== "by-value")
+        return frontier(operation, "The rest formal requires its actual staged array ABI operand.");
+      continue;
+    }
     if (argument?.kind === "omitted") {
       const decision = operation.callee.resolution.decision;
       const mapping = decision.parameters[index];
@@ -472,7 +479,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   const arguments_: ValueArgument[] = [];
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
-    if (index >= provided) {
+    if (index >= provided && (operation.callee.kind === "body" || operation.callee.resolution.decision.parameters[index]?.kind !== "array-rest")) {
       arguments_.push({ kind: "omitted" });
       continue;
     }

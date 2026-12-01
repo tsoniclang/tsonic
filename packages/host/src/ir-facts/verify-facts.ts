@@ -715,7 +715,33 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
         const growth = chargeResultEntries(account, 1);
         if (growth !== null) return growth;
         mappings.set(mapping.parameter, mapping);
-        if (mapping.kind === "rest") {
+        if (mapping.kind === "array-rest") {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const argument = operation?.kind === "call" ? operation.arguments[mapping.parameter] : undefined;
+          const incoming = receiver?.arguments[mapping.parameter];
+          let found = false;
+          if (argument?.kind === "value" && argument.operand.kind === "place" && incoming?.kind === "provided") {
+            let lower = 0;
+            let upper = facts.origins.reads.length;
+            while (lower < upper) {
+              const probe = chargeWork(account, 1);
+              if (probe !== null) return probe;
+              const middle = lower + Math.floor((upper - lower) / 2);
+              const actual = facts.origins.reads[middle];
+              if (actual === undefined) break;
+              const order = compareNumbers(actual.node, invocation.node) || compareNumbers(actual.place, argument.operand.place);
+              if (order < 0) lower = middle + 1;
+              else if (order > 0) upper = middle;
+              else { found = actual.origins === incoming.origins; break; }
+            }
+          }
+          if (!found) {
+            const stop = report("context-arguments-total", site, "A native rest context retains the Origins of the actual assembled ABI operand.");
+            if (stop !== null) return stop;
+          }
+        }
+        if (mapping.kind === "rest" || mapping.kind === "array-rest") {
           const first = chargeResultEntries(account, 2);
           if (first !== null) return first;
           const authored = new Set<number>();
@@ -756,7 +782,7 @@ if (argument.kind === "rest") {
       for (const mapping of decision.parameters) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (mapping.kind === "rest") {
+if (mapping.kind === "rest" || mapping.kind === "array-rest") {
         const output = chargeResultEntries(account, 2);
         if (output !== null) return output;
         const shapes: TransportShape[] = [];
@@ -804,13 +830,14 @@ if (!consumed.get(index)?.has(component)) {
         }
         const parameter = selected?.parameters[argument.parameterIndex];
         const mapping = mappings.get(argument.parameterIndex);
+        const variadic = mapping?.kind === "rest" || mapping?.kind === "array-rest";
         if ((selected !== undefined && (parameter === undefined || parameter.declaration !== argument.parameter
           || (argument.kind === "provided" ? parameter.passing !== argument.passing : !parameter.acceptsOmission))) ||
-          mapping === undefined || argument.kind === "provided" && mapping.kind !== "rest" && argument.repeated) { const stop = report("argument-transports-total", site,
+          mapping === undefined || argument.kind === "provided" && !variadic && argument.repeated) { const stop = report("argument-transports-total", site,
           "Transports retain complete selected formals, passing modes and effective actual components exactly once."); if (stop !== null) return stop; }
         const slot = receiver?.arguments[argument.parameterIndex];
         const actualSlot = operation?.kind === "call" && operation.callee.kind === "direct" && application !== null
-          && mapping !== undefined && mapping.kind !== "rest" ? operation.arguments[argument.parameterIndex] : undefined;
+          && mapping !== undefined && !variadic ? operation.arguments[argument.parameterIndex] : undefined;
         if (actualSlot !== undefined && (actualSlot.kind === "omitted") !== (argument.kind === "omitted")) {
           const stop = report("argument-transports-total", site, "A transport retains its actual MIR provided or omitted disposition.");
           if (stop !== null) return stop;
@@ -824,16 +851,16 @@ if (!consumed.get(index)?.has(component)) {
           Number.isSafeInteger(argument.authoredIndex) && argument.authoredIndex >= 0 && !Object.is(argument.authoredIndex, -0)) {
           const fixed = mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument";
           const valid = fixed ? argument.authoredIndex === mapping.argument
-            : mapping.kind === "rest" && restAuthored.get(mapping.parameter)?.has(argument.authoredIndex) === true;
+            : variadic && restAuthored.get(mapping.parameter)?.has(argument.authoredIndex) === true;
           const projection = argument.projection === null ? null : facts.arena.projections[argument.projection]?.projection;
-          if (!valid || receiver !== undefined && (slot?.kind !== "provided" || mapping.kind !== "rest" && slot.origins !== argument.actual) ||
+          if (!valid || receiver !== undefined && (slot?.kind !== "provided" || !variadic && slot.origins !== argument.actual) ||
             fixed && (mapping.component === null ? argument.projection !== null
               : !Number.isSafeInteger(mapping.component) || mapping.component < 0 || Object.is(mapping.component, -0) ||
                 projection?.kind !== "index" || projection.constant !== BigInt(mapping.component))) {
             { const stop = report("argument-transports-total", site, "A transport retains its actual selected argument, default, omission or rest mapping and correlated origins."); if (stop !== null) return stop; }
           }
         }
-        if (mapping?.kind === "rest" && argument.kind === "provided") {
+        if (variadic && argument.kind === "provided") {
           const rows = rests.get(argument.parameterIndex);
           const output = chargeResultEntries(account, rows === undefined ? 2 : 1);
           if (output !== null) return output;

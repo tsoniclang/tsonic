@@ -1,7 +1,7 @@
 import type {
   ApplicationDecision, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
-  EmbeddingProof, MemberDecision, OperationIdentity, ParameterMapping, ProtocolStepDecision,
-  LiteralConstructionPart, NativeArrayConstructionPart, RefinementDecision, RuleContext, RuleOutcome,
+  EmbeddingProof, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
+  LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
   ConversionDecision, MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TypedOperation, TypedOperationOf, TypedValue,
@@ -131,6 +131,18 @@ function prepareApplicationWith<Output>(scan: ProjectionInventory, value: Applic
       case "argument":
       case "default":
       case "rest": return { kind: "copied", value: () => parameter };
+      case "array-rest": {
+        const reserved = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 4);
+        if (reserved !== null) return { kind: "refused", stop: reserved };
+        const { parameter: ordinal, passing } = parameter;
+        const arguments_ = prepareProjectionRows(scan, parameter.arguments, read => {
+          const admitted = chargeInstantiationWork(scan.meter);
+          return admitted === null ? holdPhase(read()) : { kind: "refused", stop: admitted };
+        });
+        return withPlan(prepareOperationDecisionAs<NativeArrayConstructionOperation, NativeArrayPlan["execution"]>(scan, parameter.plan,
+          identity => prepareNativeArray(scan, identity, "application.parameters[" + ordinal + "].plan.operation")), plan =>
+          ({ kind: "copied", value: image => ({ kind: "array-rest", parameter: ordinal, passing, arguments: arguments_(image), plan: plan(image) }) }));
+      }
       case "converted-argument": {
         const stop = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 5) ?? inventoryRecord(scan, 3);
         if (stop !== null) return { kind: "refused", stop };
@@ -276,19 +288,7 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
         prepareConstructionPart(scan, read, at + ".parts[" + index + "]"));
       return { kind: "copied", value: image => ({ kind, parts: parts(image) }) };
     });
-    case "exact-array-construction": return paidPhase(scan, 6, () => {
-      const { extent, holding, extentFailure, allocationFailure } = value;
-      const parts = prepareProjectionRows<NativeArrayConstructionPart, NativeArrayConstructionPart>(scan, value.parts, (read, index) =>
-        paidPhase<NativeArrayConstructionPart>(scan, 3, () => {
-          const part = read();
-          const { body, node } = part.source;
-          const source = { body, node };
-          return part.kind === "spread" ? { kind: "copied", value: () => ({ kind: "spread", source }) }
-            : withPlan(prepareEmbedding(scan, part.embedding, at + ".parts[" + index + "].embedding"), embedding =>
-              ({ kind: "copied", value: image => ({ kind: "element", source, embedding: embedding(image) }) }));
-        }));
-      return { kind: "copied", value: image => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts: parts(image) }) };
-    });
+    case "exact-array-construction": return prepareNativeArray(scan, value, at);
     case "protocol": return paidPhase(scan, 9, () => {
       const steps = prepareProjectionRows(scan, value.steps, read => prepareProtocolStep(scan, read));
       return withPlan(typePhase(scan, value.value), result =>
@@ -308,6 +308,22 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
   }
 }
 
+function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstructionOperation, at: string): PreparedPhase<NativeArrayConstructionOperation> {
+  return paidPhase(scan, 6, () => {
+    const { extent, holding, extentFailure, allocationFailure } = value;
+    const parts = prepareProjectionRows<NativeArrayConstructionPart, NativeArrayConstructionPart>(scan, value.parts, (read, index) =>
+      paidPhase<NativeArrayConstructionPart>(scan, 3, () => {
+        const part = read();
+        const { body, node } = part.source;
+        const source = { body, node };
+        return part.kind === "spread" ? { kind: "copied", value: () => ({ kind: "spread", source }) }
+          : withPlan(prepareEmbedding(scan, part.embedding, at + ".parts[" + index + "].embedding"), embedding =>
+            ({ kind: "copied", value: image => ({ kind: "element", source, embedding: embedding(image) }) }));
+      }));
+    return { kind: "copied", value: image => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts: parts(image) }) };
+  });
+}
+
 export function prepareConstructionPart(scan: ProjectionInventory, read: () => ConstructionPartDecision, at: string):
   PreparedPhase<ConstructionPartDecision> {
   return paidPhase(scan, 5, () => {
@@ -322,21 +338,29 @@ export function prepareConstructionPart(scan: ProjectionInventory, read: () => C
   });
 }
 
-function prepareOperationAs<Identity extends OperationIdentity>(
-  scan: ProjectionInventory, value: TypedOperationOf<Identity>,
+function prepareOperationDecisionAs<Identity extends OperationIdentity, Execution extends OperationExecution>(
+  scan: ProjectionInventory, decision: OperationDecision & { readonly operation: Identity; readonly execution: Execution },
   prepare: (identity: Identity) => PreparedPhase<Identity>,
-): PreparedPhase<TypedOperationOf<Identity>> {
-  return paidPhase(scan, 2, () => paidPhase(scan, 5, () => {
-    const decision = value.decision;
+): PreparedPhase<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {
+  return paidPhase(scan, 5, () => {
     const operands = typesPhase(scan, decision.operands);
     const operation = deferProjection(scan, () => prepare(decision.operation));
     return withPlan(typePhase(scan, decision.result), result => {
       const { execution } = decision;
-      const permissionScope = value.permissionScope;
-      return { kind: "copied", value: image => ({ permissionScope, decision: {
+      return { kind: "copied", value: image => ({
         kind: "selected", operation: operation(image), operands: operands(image), result: result(image), execution,
-      } }) };
+      }) };
     });
+  });
+}
+
+function prepareOperationAs<Identity extends OperationIdentity>(
+  scan: ProjectionInventory, value: TypedOperationOf<Identity>,
+  prepare: (identity: Identity) => PreparedPhase<Identity>,
+): PreparedPhase<TypedOperationOf<Identity>> {
+  return paidPhase(scan, 2, () => withPlan(prepareOperationDecisionAs(scan, value.decision, prepare), decision => {
+    const permissionScope = value.permissionScope;
+    return { kind: "copied", value: image => ({ permissionScope, decision: decision(image) }) };
   }));
 }
 

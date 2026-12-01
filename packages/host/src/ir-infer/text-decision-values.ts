@@ -1,6 +1,6 @@
 import type { AccessLocation, ApplicationDecision, CheckRequirement, CompletionEndpoint, CorrespondenceStep, DischargeObligationProof, DischargeProof, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, ParameterMapping, RefinementDecision } from "./contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
-import type { TupleArgumentConversion } from "./contract.js";
+import type { NativeArrayPlan, TupleArgumentConversion } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import { arraySchema, enumSchema, nullableSchema, recordSchema, unionSchema } from "./text-data.js";
@@ -123,7 +123,8 @@ export interface DecisionValuesSchemas {
   readonly handleActivationSchema: Schema<HandleActivation>;
 }
 
-export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas, constraints: ConstraintsSchemas, data: DataSchemas, evidence: EvidenceSchemas): DecisionValuesSchemas {
+export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas, constraints: ConstraintsSchemas, data: DataSchemas, evidence: EvidenceSchemas,
+  nativeArrayPlanSchema: () => RecordSchema<NativeArrayPlan>): DecisionValuesSchemas {
   const { hirCallableEndpointSchema } = captureValues;
   const { ruleIdentitySchema } = constraints;
   const { bindingVectorSchema, bodySchema, defSchema, memberKeySchema, memberOriginSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
@@ -244,7 +245,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const parameterMappingSchema: RecordSchema<ParameterMapping> = unionSchema<ParameterMapping>("ParameterMapping",
-    () => [argumentMappingSchema, convertedArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema], value => {
+    () => [argumentMappingSchema, convertedArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, arrayRestMappingSchema], value => {
     switch (value.kind) {
       case "argument": return argumentMappingSchema.stage(value);
       case "converted-argument": return convertedArgumentSchema.stage(value);
@@ -252,6 +253,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
       case "default": return defaultMappingSchema.stage(value);
       case "omitted": return omittedMappingSchema.stage(value);
       case "rest": return restMappingSchema.stage(value);
+      case "array-rest": return arrayRestMappingSchema.stage(value);
     }
   });
 
@@ -315,7 +317,18 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     const parameter = read("parameter", () => numberSchema, value => value.parameter);
     const argumentsField = read("arguments", () => arraySchema(numberSchema), value => value.arguments);
     const passing = read("passing", () => passingModeSchema, value => value.passing);
-    return { fields: [parameter, argumentsField, passing], value: () => ({ kind: "rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value() }) };
+    return { fields: [parameter, argumentsField, passing], value: () => ({
+      kind: "rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value(),
+    }) };
+  });
+  const arrayRestMappingSchema = recordSchema<Extract<ParameterMapping, { readonly kind: "array-rest" }>>("ArrayRestMapping", "array-rest", read => {
+    const parameter = read("parameter", () => numberSchema, value => value.parameter);
+    const argumentsField = read("arguments", () => arraySchema(numberSchema), value => value.arguments);
+    const passing = read("passing", () => passingModeSchema, value => value.passing);
+    const plan = read("plan", nativeArrayPlanSchema, value => value.plan);
+    return { fields: [parameter, argumentsField, passing, plan], value: () => ({
+      kind: "array-rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value(), plan: plan.value(),
+    }) };
   });
 
   const completionEndpointSchema = recordSchema<CompletionEndpoint>("CompletionEndpoint", "CompletionEndpoint", read => {

@@ -2,6 +2,8 @@ import type { LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, S
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
+import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
   TypeBinding, MemberStorageSelection,
@@ -36,6 +38,7 @@ interface Writer {
   readonly text: (...values: readonly string[]) => void;
   readonly scalar: (value: Scalar) => void;
   readonly pending: (() => void)[];
+  arrayPlan: MirArrayPlanCodec | null;
 }
 
 const quoted = (text: string): string => {
@@ -110,7 +113,7 @@ const nullable = <Value>(writer: Writer, value: Value | null, write: (value: Val
 const finish = <Value>(value: Value, write: (writer: Writer, value: Value) => void): string => {
   const parts: string[] = [];
   const writer: Writer = { text: (...values) => { parts.push(...values); },
-    scalar: value => { parts.push(printedScalar(value)); }, pending: [] };
+    scalar: value => { parts.push(printedScalar(value)); }, pending: [], arrayPlan: null };
   writer.pending.push(() => { write(writer, value); });
   for (;;) {
     const next = writer.pending.pop();
@@ -125,7 +128,7 @@ export function* projectSummary(value: Summary): Generator<SummaryProjection, vo
   const output: SummaryProjection[] = [];
   const writer: Writer = { text: (...values) => {
     for (const value of values) output.push(value);
-  }, scalar: value => { output.push(value); }, pending: [] };
+  }, scalar: value => { output.push(value); }, pending: [], arrayPlan: null };
   writer.pending.push(() => { summary(writer, value); });
   for (;;) {
     yield undefined;
@@ -219,6 +222,11 @@ const parameterMapping = (writer: Writer, value: ParameterMapping): void => {
     case "omitted": fields.push(["type", () => identity(writer, "t", value.type)]); break;
     case "rest": fields.push(["arguments", () => sequence(writer, value.arguments, item => scalar(writer, item))],
       ["passing", () => scalar(writer, value.passing)]); break;
+    case "array-rest": fields.push(["arguments", () => sequence(writer, value.arguments, item => scalar(writer, item))],
+      ["passing", () => scalar(writer, value.passing)], ["plan", () => {
+        writer.arrayPlan ??= createMirArrayPlanCodec();
+        writer.arrayPlan.write(value.plan, writer.text);
+      }]); break;
   }
   record(writer, value.kind, fields);
 };

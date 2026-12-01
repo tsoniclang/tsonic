@@ -1,5 +1,5 @@
 import type { Violation } from "../diag/contract.js";
-import type { BlockId, LocalId, NodeId, TyId } from "../ids/contract.js";
+import type { BlockId, LocalId, NodeId, PlaceId, TyId } from "../ids/contract.js";
 import type { NativeArrayConstructionOperation } from "../ir-infer/contract.js";
 import type { TypeTable } from "../ir-types/contract.js";
 import type { MirBody, MirOperand, MirRule, MirTerminator, MirUnwind, MirViolationSite } from "./contract.js";
@@ -49,6 +49,8 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
   const stages = new Map<BlockId, Stage>();
   const occurrences = new Set<NodeId>();
   const temporaries = new Set<LocalId>();
+  let restStages: Map<NodeId, PlaceId> | null = null;
+  let restPlaces: Set<PlaceId> | null = null;
   for (let index = 0; index < body.blocks.length; index += 1) {
     if (!admitWork(meter, 1)) return [];
     const block = body.blocks[index];
@@ -56,7 +58,10 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
     const start = block.terminator;
     const node = start.tir.body === body.body ? findSourceNode(nodes, start.tir.node)?.node : undefined;
     const construction = node?.kind === "ArrayLiteralExpression" && node.tsonic.role === "value" ? node.tsonic.construction : null;
-    const decision = construction?.kind === "decided" ? construction.decision.decision : null;
+    const application = node?.kind === "CallExpression" && "application" in node.tsonic ? node.tsonic.application : null;
+    const mapping = application?.kind === "decided" ? application.decision.callee.decision.parameters.at(-1) : undefined;
+    const rest = mapping?.kind === "array-rest" ? mapping : null;
+    const decision = rest?.plan ?? (construction?.kind === "decided" ? construction.decision.decision : null);
     const operation = decision?.operation;
     if (decision === null || operation?.kind !== "exact-array-construction" || decision.execution.kind !== "array-initialization") {
       reject(block.id, null, "construction");
@@ -96,6 +101,13 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       }
     }
     if (!admitWork(meter, 4)) return [];
+    if (rest !== null) {
+      if (!admitWork(meter, restStages === null ? 4 : 2)) return [];
+      restStages ??= new Map();
+      restPlaces ??= new Set();
+      restStages.set(start.tir.node, start.place);
+      restPlaces.add(start.place);
+    }
     stages.set(block.id, { start, parts: operation.parts, operands: decision.operands });
     temporaries.add(local.id);
     occurrences.add(start.tir.node);
@@ -104,10 +116,25 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
     if (!admitWork(meter, 1)) return [];
     const block = body.blocks[index];
     if (block === undefined) continue;
+    const call = block.terminator;
+    if (call.kind === "call" && call.callee.kind !== "body") {
+      const mapping = call.callee.resolution.decision.parameters.at(-1);
+      if (mapping?.kind === "array-rest") {
+        if (!admitWork(meter, 1)) return [];
+        const actual = call.arguments[mapping.parameter];
+        const place = restStages?.get(call.tir.node);
+        if (actual?.kind !== "value" || actual.passing !== "by-value" || actual.operand.kind !== "place"
+          || place === undefined || actual.operand.place !== place) reject(block.id, null, "rest-backing");
+      }
+    }
     for (let position = 0; position < block.statements.length; position += 1) {
       if (!admitWork(meter, 1)) return [];
       const row = block.statements[position];
-      if (row === undefined || row.kind === "assign") continue;
+      if (row === undefined) continue;
+      if (row.kind === "assign") {
+        if (restPlaces?.has(row.place) === true) reject(block.id, position, "rest-overwrite");
+        continue;
+      }
       if (row.kind === "storage-live" || row.kind === "storage-dead") {
         if (temporaries.has(row.local)) reject(block.id, position, "ordinary-marker");
         continue;

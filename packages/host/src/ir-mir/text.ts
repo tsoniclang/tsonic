@@ -85,11 +85,16 @@ export function showPath(path: TextPath): string {
 
 export function wireText<Value>(wire: Wire<Value>, value: Value): string {
   const output: string[] = [];
+  writeWireText(wire, value, fragment => output.push(fragment));
+  return output.join("");
+}
+
+export function writeWireText<Value>(wire: Wire<Value>, value: Value, write: (fragment: string) => void): void {
   const active = new Set<object>();
   let current: WriteStep = wire.write(value, rootPath, () => ({ kind: "done" }));
   while (current.kind !== "done") {
     switch (current.kind) {
-      case "text": output.push(current.value); break;
+      case "text": write(current.value); break;
       case "enter":
         if (active.has(current.value)) throw new TypeError(`Cyclic MIR value at ${showPath(current.path)}`);
         active.add(current.value);
@@ -98,7 +103,6 @@ export function wireText<Value>(wire: Wire<Value>, value: Value): string {
     }
     current = current.next();
   }
-  return output.join("");
 }
 
 export function text(value: string, next: () => WriteStep): WriteStep {

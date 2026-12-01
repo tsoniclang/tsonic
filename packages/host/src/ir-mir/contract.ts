@@ -14,7 +14,7 @@ import type {
 import type {
   ArtifactBindings, BindingVector, BodyInstance, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
-import type { InferenceDeclaration, LogicalCapture } from "../ir-infer/contract.js";
+import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
 
 export interface MirSite {
@@ -505,6 +505,19 @@ export type MirLocalOwnership = "body" | "external" | "undecided";
 export type LocalOwnershipOfMir = (mode: MirLocalStorageMode) => MirLocalOwnership;
 export type PrintMir = (body: MirBody) => string;
 export type ParseMir = (text: string) => TextParseResult<MirBody>;
+export type ParseMirArrayPlan = (text: string, offset: number) => TextParseResult<MirArrayPlanText>;
+export type WriteMirArrayPlan = (plan: NativeArrayPlan, write: (text: string) => void) => void;
+export type CreateMirArrayPlanCodec = () => MirArrayPlanCodec;
+
+export interface MirArrayPlanCodec {
+  readonly parse: ParseMirArrayPlan;
+  readonly write: WriteMirArrayPlan;
+}
+
+export interface MirArrayPlanText {
+  readonly value: NativeArrayPlan;
+  readonly end: number;
+}
 // The limit of one body's verification. Preparation and verification share the same account.
 // Source root and child slots, occurrence records, candidate inventory rows and control-edge walks
 // are admitted before their corresponding reads. Literal validation charges each rational remainder

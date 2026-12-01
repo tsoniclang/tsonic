@@ -1026,8 +1026,24 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
       const parent = original?.parent === null || original?.parent === undefined ? undefined : inventory.sourceNodes.get(original.parent);
-      const owner = node.tsonic.role === "finite-call-argument" ? "CallExpression" : "ArrayLiteralExpression";
-      if (original?.kind !== "SpreadElement" || original.expression.id !== node.expression.id || parent?.kind !== owner)
+      let owner = node.tsonic.role === "finite-call-argument" ? parent?.kind === "CallExpression"
+        : parent?.kind === "ArrayLiteralExpression";
+      if (node.tsonic.role === "native-array-range" && parent?.kind === "CallExpression") {
+        const ready = inventory.typedOfSource.get(parent);
+        const application = ready?.kind === "CallExpression" ? applicationOf(ready) : null;
+        if (application?.kind === "decided") owner = application.decision.callee.decision.parameters.at(-1)?.kind === "array-rest";
+        else if (application?.kind === "deferred") {
+          const invocation = application.deferred.invocation;
+          if (invocation.rule === "candidate") for (let position = 0; position < invocation.input.arguments.length; position += 1) {
+            const paid = admit({ kind: "row" });
+            if (paid !== null) return { kind: "resource-stop", stop: paid };
+            const argument = invocation.input.arguments[position];
+            if (argument?.kind === "spread" && argument.tuple === null && argument.occurrence.body === body.body
+              && argument.occurrence.node === node.expression.id) { owner = true; break; }
+          }
+        }
+      }
+      if (original?.kind !== "SpreadElement" || original.expression.id !== node.expression.id || !owner)
         emit("authored-order-preserved", node, "a selected spread requires its actual authored operand and owner");
     }
     verifyValueEndpoints(body, node, emit);
@@ -1234,7 +1250,7 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
       if (signature !== undefined) {
         const call = application.decision;
         const original = originalApplication(inventory.sourceNodes.get(node.id));
-        const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, input.types, admit, emit);
+        const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body.body, input.types, input.selectedNativeFacts, admit, emit);
         if (stop !== null) return { kind: "resource-stop", stop };
         for (const mapping of call.callee.decision.parameters) {
           if (mapping.kind !== "reference-argument") continue;

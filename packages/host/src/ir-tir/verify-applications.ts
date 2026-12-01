@@ -1,14 +1,14 @@
-import type { NodeId, SigId } from "../ids/contract.js";
+import type { BodyId, NodeId, SigId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
 import { callableEndpointKey, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision, InferenceDeclaration, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { ApplicationDecision, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArgumentOperation } from "./contract.js";
-import { typedValueOf } from "./verify-occurrences.js";
+import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
 
 export interface TirDeclarationInventory {
   readonly declaration: InferenceDeclaration;
@@ -122,18 +122,18 @@ const verifyDecisionFormals = (decision: ApplicationDecision, node: TirNode, sig
     if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument")
       && (!validOrdinal(mapping.argument) || mapping.kind === "converted-argument" && !validOrdinal(mapping.component)
         || mapping.component !== null && !validOrdinal(mapping.component))) order = false;
-    if (mapping.kind === "rest") {
+    if (mapping.kind === "rest" || mapping.kind === "array-rest") {
       let previous = -1;
       for (const argument of mapping.arguments) {
         if (!validOrdinal(argument) || argument <= previous) order = false;
         previous = argument;
       }
     }
-    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest")
+    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
       && mapping.passing !== parameter.passing) passing = false;
     if (mapping.kind === "default" && (parameter.kind !== "default" || !parameter.acceptsOmission || mapping.initializer !== parameter.initializer) ||
       mapping.kind === "omitted" && (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || mapping.type !== parameter.type) ||
-      mapping.kind === "rest" && parameter.kind !== "rest") omission = false;
+      (mapping.kind === "rest" || mapping.kind === "array-rest") && parameter.kind !== "rest") omission = false;
   }
   if (!total) emit("argument-total", node, "application dispositions are not total over the real API formals and receiver");
   if (!order) emit("argument-parameter-order", node, "argument and mapping parameters do not retain formal order");
@@ -150,7 +150,8 @@ const omissionMatches = (argument: TirArgument, formal: SignatureParameter): boo
 
 export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
-  sourceNodes: ReadonlyMap<NodeId, HirNode>, types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
+  sourceNodes: ReadonlyMap<NodeId, HirNode>, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null => {
   const decision = application.callee.decision;
   let total = application.arguments.length === signature.parameters.length;
@@ -186,7 +187,7 @@ export const verifyArgumentTransport = <Stop extends object>(
     if (argument === undefined || formal === undefined || mapping === undefined) { total = false; continue; }
     if (!Object.is(argument.parameter, position)) parameterOrder = false;
     if (!omissionMatches(argument, formal)) omissions = false;
-    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest")
+    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
       && mapping.passing !== formal.passing) passing = false;
     if (argument.kind === "provided") {
       if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") total = false;
@@ -219,9 +220,9 @@ export const verifyArgumentTransport = <Stop extends object>(
         if (mapping.kind !== "default" || mapping.initializer !== argument.value.instance.body) omissions = false;
       } else if (argument.value.kind === "absence") {
         if (mapping.kind !== "omitted") omissions = false;
-      } else if (mapping.kind !== "rest" || mapping.arguments.length !== 0) omissions = false;
+      } else if (mapping.kind !== "rest" && mapping.kind !== "array-rest" || mapping.arguments.length !== 0) omissions = false;
     } else {
-      if (formal.kind !== "rest" || mapping.kind !== "rest") total = false;
+      if (formal.kind !== "rest" || mapping.kind !== "rest" && mapping.kind !== "array-rest") total = false;
       else if (original !== null) {
         let previous = -1;
         const actual: number[] = [];
@@ -261,9 +262,71 @@ export const verifyArgumentTransport = <Stop extends object>(
   if (!omissions) emit("omission-valid", node, "omission does not match the selected capability, default initializer or rest formal");
   if (!authoredOrder) emit("authored-order-preserved", node, "argument transport does not retain the original authored argument sequence");
   if (!emptySpreads) emit("empty-spread-preserved", node, "authored empty spread is not retained in the whole spread tuple and rest source indices");
+  const rest = decision.parameters.at(-1);
+  if (rest?.kind === "array-rest")
+    return verifyArrayRest(rest, application, node, signature, original, body, types, native, admit, emit);
   return spread && original !== null && node.kind === "CallExpression"
     ? verifyFixedCallSpread(application, node, signature, original, types, admit, emit) : null;
 };
+
+function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { readonly kind: "array-rest" }>, application: TirApplication,
+  node: TirNode, signature: Signature, original: HirApplication | null, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const paid = admit({ kind: "row" });
+  if (paid !== null) return paid;
+  const { plan } = rest;
+  const policy = nativeArrayPolicy(native, plan.operation, admit);
+  if (typeof policy !== "boolean") return policy;
+  const ordinal = signature.parameters.length - 1;
+  const formal = signature.parameters[ordinal];
+  const target = types.terms[plan.result];
+  const disposition = application.arguments[ordinal];
+  const sources = node.kind === "CallExpression" && !("kind" in node.arguments) ? node.arguments.nodes : null;
+  const parts = plan.operation.parts;
+  if (!policy || plan.execution.kind !== "array-initialization" || original === null || sources === null
+    || rest.parameter !== ordinal || disposition?.parameter !== ordinal || formal?.kind !== "rest" || formal.type !== plan.result
+    || rest.passing !== "by-value" || formal.passing !== rest.passing || target?.kind !== "array"
+    || rest.arguments.length > sources.length || rest.arguments.length !== parts.length || plan.operands.length !== parts.length
+    || (parts.length === 0 ? disposition.kind !== "omitted" || disposition.value.kind !== "empty-rest"
+      : disposition.kind !== "rest" || disposition.parts.length !== parts.length)) {
+    emit("argument-total", node, "a native rest call must retain its actual final ABI formal and complete staged array plan");
+    return null;
+  }
+  let range = false;
+  const first = sources.length - rest.arguments.length;
+  for (let position = 0; position < parts.length; position += 1) {
+    const reached = admit({ kind: "row" });
+    if (reached !== null) return reached;
+    const authored = first + position;
+    const source = sources[authored];
+    const originalArgument = original.arguments[authored];
+    const operand = source?.kind === "SpreadElement" ? source.expression : source;
+    const part = parts[position];
+    const carried = disposition.kind === "rest" ? disposition.parts[position] : undefined;
+    const value = operand === undefined ? null : typedValueOf(operand);
+    if (rest.arguments[position] !== authored || source === undefined || operand === undefined || originalArgument?.expression !== operand.id
+      || part?.source.body !== body || part.source.node !== operand.id || carried?.expression !== operand.id || value === null) {
+      emit("authored-order-preserved", node, "native rest staging must retain its exact qualified authored suffix");
+      continue;
+    }
+    if (part.kind === "spread") {
+      const array = types.terms[value.convertedType];
+      if (range || source.kind !== "SpreadElement" || !("role" in source.tsonic) || source.tsonic.role !== "native-array-range"
+        || originalArgument.kind !== "spread" || carried.kind !== "spread" || carried.tuple !== null
+        || array?.kind !== "array" || array.element !== target.element || value.convertedType !== plan.operands[position])
+        emit("argument-passing", source, "a staged rest range must retain its actual contiguous native array");
+      range = true;
+    } else if (source.kind === "SpreadElement" || originalArgument.kind !== "value" || carried.kind !== "value"
+      || plan.operands[position] !== target.element || value.convertedType !== target.element
+      || !nativeArrayElementFit(part, body, operand.id, target.element, value, component => {
+        const formal = component.path[0];
+        return component.root.kind === "body" && component.root.value.body === body && component.root.value.node === node.id
+          && component.path.length === 2 && formal?.kind === "parameter" && formal.index === ordinal
+          && formal.signature === signature.id && component.path[1]?.kind === "array-element";
+      })) emit("conversion-carried", source, "a staged rest element must retain its actual native element fit");
+  }
+  return null;
+}
 
 function verifyFixedCallSpread<Stop extends object>(application: TirApplication, node: CallExpression<TypedPhase>,
   signature: Signature, original: HirApplication, types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
@@ -420,6 +483,8 @@ export const verifyMemberSelection = (
   let activation = true;
   const getter = selection.getter;
   const setter = selection.setter;
+  if (getter?.decision.parameters.some(parameter => parameter.kind === "array-rest") === true
+    || setter?.decision.parameters.some(parameter => parameter.kind === "array-rest") === true) activation = false;
   if (getter !== null && !sameEndpoint(decision.getter, getter.decision.api) ||
     setter !== null && !sameEndpoint(decision.setter, setter.decision.api)) activation = false;
   if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") && node.tsonic.role === "assignment-target") {

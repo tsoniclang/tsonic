@@ -273,11 +273,12 @@ export function textParameterMapping(value: ParameterMapping): TextWork {
       field("parameter", numeric(value.parameter)),
       field("type", numericIdentity("t", value.type)),
     ]);
-      case "rest":
+      case "rest": case "array-rest":
         return record(value.kind, [
       field("parameter", numeric(value.parameter)),
       field("arguments", sequence(value.arguments, entry0 => numeric(entry0))),
       field("passing", text(value.passing)),
+      ...(value.kind === "array-rest" ? [field("plan", textOperationDecision(value.plan))] : []),
     ]);
     }
   });

@@ -1111,7 +1111,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
         return callerDefect(PORT, "actual selected source transport requires the authored slot and its checked operand");
       const type = typeAt(walk, source);
       if (argument.kind === "spread") {
-        if (argument.tuple.kind !== "available" || argument.tuple.value === null)
+        if (argument.tuple.kind !== "available" || argument.tuple.value === null && signature?.parameters.at(-1)?.kind !== "rest")
           return notInferredYet(PORT, "the selected protocol of a nonfinite call spread", source.origin);
         return { occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null };
       }
@@ -1160,6 +1160,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
     if (endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null && signature.typeParameters.length === 0)
       for (const [authored, argument] of arguments_.entries()) {
       const index = effective;
+      if (signature.parameters[index]?.kind === "rest") break;
       if (argument.kind === "spread") {
         if (argument.tuple === null) return callerDefect(PORT, "a fixed spread must retain its actual selected tuple slots");
         effective += argument.tuple.length;

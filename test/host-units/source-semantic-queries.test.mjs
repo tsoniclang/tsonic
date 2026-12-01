@@ -10,6 +10,107 @@ import { checkWrittenArrayDestinations } from "./fixtures/native-array-initializ
 
 test("authored native array returns and root assignments retain their actual written destination", checkWrittenArrayDestinations);
 
+test("selected source rest calls stage the actual array before transfer and retain authored transports", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const source = `
+    function later(items:Native[],value:Native):Native { items[0]=value; return value; }
+    function receive(flag:boolean=true,...items:Native[]):Native { return items.length; }
+    export function empty():Native { return receive(); }
+    export function range(items:Native[], value:Native):Native { return receive(false,17,...items,later(items,value)); }
+  `;
+  const input = await buildNativeInt32Input(fixture, source, true, ["empty", "range"]);
+  const prev = input.snapshot.nativeFacts;
+  const nativeFacts = { ...prev, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: prev.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+  const run = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
+  const completed = analyzeHostProgram(run);
+  assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+  const { index, modules } = completed.value;
+  const chapter = modules.find(row => row.module === run.snapshot.entryPoint);
+  assert.ok(chapter);
+  const packed = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+  assert.equal(packed.length, 2);
+  let empty;
+  let range;
+  for (const selected of packed) {
+    const starts = selected.mir.blocks.filter(block => block.terminator.kind === "array-start");
+    assert.equal(starts.length, 1);
+    const [start] = starts;
+    const finish = selected.mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "array-finish");
+    assert.equal(finish.start, start.id);
+    const invoked = selected.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === start.terminator.tir.node);
+    assert.ok(invoked);
+    const actual = invoked.terminator.arguments.at(-1);
+    assert.deepEqual(actual, { kind: "value", passing: "by-value", operand: { kind: "place", place: start.terminator.place } });
+    const alternative = selected.facts[0].origins.invocations.find(row => row.point.block === invoked.id).alternatives[0];
+    const context = selected.facts[0].arena.contexts[alternative.context];
+    assert.equal(context.arguments.at(-1).kind, "provided");
+    if (start.terminator.range === null) empty = { selected, alternative, invoked };
+    else range = { selected, alternative, invoked, start, context };
+    for (const [parse, print, artifact] of [[parseMir, printMir, selected.mir], [parseTir, printTir, selected.tir],
+      [parseFacts, printFacts, selected.facts[0]]]) {
+      const text = print(artifact);
+      const decoded = parse(text);
+      assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.kind === "invalid-text" ? decoded : null));
+      assert.equal(print(decoded.value) === text, true);
+    }
+  }
+  assert.ok(empty);
+  assert.ok(range);
+  assert.equal(empty.alternative.summary.execution.provided, 0);
+  assert.deepEqual(empty.alternative.arguments.map(row => [row.kind, row.parameterIndex]), [["omitted", 0]]);
+  assert.equal(range.alternative.summary.execution.provided, 1);
+  assert.deepEqual(range.alternative.arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
+    [[0, 0, false], [1, 1, false], [2, 1, true], [3, 1, false]]);
+  const symbolic = range.alternative.arguments[2];
+  assert.equal(range.selected.facts[0].arena.projections[symbolic.projection].projection.kind, "element");
+  assert.notEqual(symbolic.actual, range.context.arguments.at(-1).origins);
+  const backing = range.selected.mir.blocks[range.start.terminator.next];
+  assert.equal(backing.statements[0]?.kind, "array-element");
+  assert.equal(backing.statements[1]?.kind, "array-range");
+  assert.equal(backing.terminator.kind, "call");
+  assert.notEqual(backing.terminator.tir.node, range.invoked.terminator.tir.node);
+  const bytes = printModuleBodies(index, chapter);
+  const parsed = parseModuleBodies(index, bytes);
+  assert.equal(parsed.kind, "parsed", JSON.stringify(parsed.kind === "invalid-text" ? parsed : null));
+  assert.equal(printModuleBodies(index, parsed.value) === bytes, true);
+  const reached = await checkActualBodyRoundCuts(() => {
+    assert.equal(analyzeHostProgram(run).kind, "ok");
+  }, input => input.execution.instance.body === empty.selected.instance.body || input.execution.instance.body === range.selected.instance.body);
+  assert.deepEqual(reached.toSorted(), [["Block", 0], ["Block", 2]]);
+
+  const lower = wiring.lowerMir.lowerToMir;
+  let crossed = 0;
+  wiring.lowerMir.lowerToMir = (...args) => {
+    const outcome = lower(...args);
+    if (outcome.kind !== "ok") return outcome;
+    const mir = outcome.value;
+    const start = mir.blocks.find(block => block.terminator.kind === "array-start" && block.terminator.range !== null);
+    if (start === undefined) return outcome;
+    const call = mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === start.terminator.tir.node);
+    const passed = call.terminator.arguments.at(-1);
+    const other = start.terminator.range;
+    assert.equal(other.kind, "place");
+    assert.equal(passed.kind, "value");
+    assert.notEqual(passed.operand.place, other.place);
+    assert.equal(mir.places[passed.operand.place].storage, mir.places[other.place].storage);
+    crossed += 1;
+    const forged = { ...call.terminator, arguments: [...call.terminator.arguments.slice(0, -1), { ...passed, operand: other }] };
+    return { ...outcome, value: { ...mir, blocks: mir.blocks.map(block => block === call ? { ...call, terminator: forged } : block) } };
+  };
+  try {
+    assert.throws(() => analyzeHostProgram(run), /array-initialization-exact/u);
+    assert.equal(crossed, 1);
+  } finally {
+    wiring.lowerMir.lowerToMir = lower;
+  }
+});
+
 let fixture;
 let wiring;
 let inferStep;
@@ -112,6 +213,56 @@ test("external native rest uses one incoming array at both fixed counts", async 
     assert.equal(analyzeHostProgram(prepared).kind, "ok");
   }, input => input.execution.instance.body === body.instance.body);
   assert.deepEqual(reached.toSorted(), [["Block", 0], ["Block", 1]]);
+});
+
+test("a selected generic rest proves the actual native element beneath the erased checker array", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { viewTypes, createTypePublicationWork, admitTypePublicationStep, typePublicationRefusalOf, verifyDirectNativeSignature }
+    = await import("../../packages/host/dist/ir-types/index.js");
+  const source = "function receive<T extends number>(...items:T[]):boolean{return true;}"
+    + " export function run(value:Native):boolean{return receive<Native>(value);}";
+  const base = await buildNativeInt32Input(fixture, source, true, ["run"]);
+  const nativeFacts = { ...base.snapshot.nativeFacts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } };
+  const input = { ...base, snapshot: { ...base.snapshot, nativeFacts } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const bodies = [...ready.value.bodies.values()];
+  const instance = bodies.find(body => body.body.includes(";receive];") && body.bindings.kind === "instantiated");
+  const template = bodies.find(body => body.body === instance.body && body.bindings.kind === "parametric");
+  const checked = captured.value.modules.flatMap(source => source.module.bodies).find(body => body.owner.endsWith(";run]"));
+  const [candidate] = checked.candidateLists[0].candidates;
+  const table = viewTypes(captured.value.types);
+  const original = table.signatures[template.signature];
+  const erased = table.signatures[candidate.appliedSignature.value];
+  const selected = table.signatures[instance.signature];
+  const carrier = signature => table.terms[signature.parameters[0].type];
+  assert.equal(carrier(original).kind, "array");
+  assert.equal(table.terms[carrier(original).element].kind, "param");
+  assert.equal(table.terms[carrier(erased).element].primitive, "float64");
+  assert.equal(table.terms[carrier(selected).element].primitive, "int32");
+  assert.equal(analyzeHostProgram(input).kind, "ok");
+  let work = 0;
+  let entries = 0;
+  assert.equal(verifyDirectNativeSignature(table, original, erased, selected, candidate.bindings.value, (read, retain) => {
+    work += read;
+    entries += retain;
+    return null;
+  }), true);
+  for (const [maximumWork, maximumCreatedRecords] of [[work - 1, entries], [work, entries - 1]]) {
+    const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const admit = (read, retain) => admitTypePublicationStep(account, read, retain);
+    const stop = verifyDirectNativeSignature(table, original, erased, selected, candidate.bindings.value, admit);
+    assert.equal(stop === typePublicationRefusalOf(account), true);
+    const unread = { get declaration() { assert.fail("a stopped array slot proof cannot reopen the original"); } };
+    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, candidate.bindings.value, admit) === stop, true);
+  }
+  assert.equal(verifyDirectNativeSignature(table, original, erased, erased, candidate.bindings.value, () => null), false);
 });
 
 test("an unopened generic retains its authored native return as a qualified deferred embedding", async () => {

@@ -16,9 +16,9 @@ import type {
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TypedOperation } from "../ir-tir/contract.js";
-import type { NativeArrayConstructionOperation, NativeArrayConstructionPart } from "../ir-infer/contract.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { TupleArgumentConversion } from "../ir-infer/contract.js";
-import { choice, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
+import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
 import type { ScalarWires } from "./text.js";
 import type { Wire } from "./text.js";
 
@@ -50,6 +50,7 @@ export interface DecisionWires {
   readonly calleeWire: Wire<ResolvedCallee>;
   readonly selectionWire: Wire<MemberSelection>;
   readonly operationWire: Wire<TypedOperation>;
+  readonly restArrayPlan: Wire<NativeArrayPlan>;
 }
 
 export function createDecisionWires(scalars: ScalarWires): DecisionWires {
@@ -518,12 +519,19 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const restMapping = record<ParameterMapping & { readonly kind: "rest" }>("rest", () =>
     field("parameter", () => numberWire, value => value.parameter, parameter =>
       field("arguments", () => vector(() => numberWire), value => value.arguments, argumentsValue =>
-        field("passing", () => passingWire, value => value.passing, passing => finish(() => ({ kind: "rest", parameter, arguments: argumentsValue, passing }))))));
+        field("passing", () => passingWire, value => value.passing, passing =>
+          finish(() => ({ kind: "rest", parameter, arguments: argumentsValue, passing }))))));
+  const arrayRestMapping = record<Extract<ParameterMapping, { readonly kind: "array-rest" }>>("array-rest", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("arguments", () => vector(() => numberWire), value => value.arguments, argumentsValue =>
+        field("passing", () => passingWire, value => value.passing, passing =>
+          field("plan", () => restArrayPlan, value => value.plan, plan =>
+            finish(() => ({ kind: "array-rest", parameter, arguments: argumentsValue, passing, plan })))))));
 
   const mappingWire: Wire<ParameterMapping> = variants([
     choice("argument", () => argumentMapping), choice("converted-argument", () => convertedArgument),
     choice("reference-argument", () => referenceArgument), choice("default", () => defaultMapping),
-    choice("omitted", () => omittedMapping), choice("rest", () => restMapping),
+    choice("omitted", () => omittedMapping), choice("rest", () => restMapping), choice("array-rest", () => arrayRestMapping),
   ], (value, path, next) => {
     switch (value.kind) {
       case "argument": return argumentMapping.write(value, path, next);
@@ -532,6 +540,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       case "default": return defaultMapping.write(value, path, next);
       case "omitted": return omittedMapping.write(value, path, next);
       case "rest": return restMapping.write(value, path, next);
+      case "array-rest": return arrayRestMapping.write(value, path, next);
     }
   });
 
@@ -710,14 +719,24 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     }
   });
 
-  const operationDecision = record<OperationDecision>("selected", () =>
-    field("operation", () => operationIdentity, value => value.operation, operation =>
+  function decisionWire<Identity extends OperationIdentity, Execution extends OperationExecution>(
+    identities: () => Wire<Identity>, executions: () => Wire<Execution>,
+  ): Wire<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {
+    return record("selected", () =>
+    field("operation", identities, value => value.operation, operation =>
       field("operands", () => vector(() => typeWire), value => value.operands, operands =>
         field("result", () => typeWire, value => value.result, result =>
-          field("execution", () => executionWire, value => value.execution, execution => finish(() => ({ kind: "selected", operation, operands, result, execution })))))));
+          field("execution", executions, value => value.execution, execution => finish(() => ({ kind: "selected", operation, operands, result, execution })))))));
+  }
+  const operationDecision = decisionWire(() => operationIdentity, () => executionWire);
+  const restArrayPlan = decisionWire(() => exactArrayConstruction, () => arrayInitialization);
 
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire };
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire, restArrayPlan };
+}
+
+export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {
+  return createDecisionWires(createScalarWires()).restArrayPlan;
 }

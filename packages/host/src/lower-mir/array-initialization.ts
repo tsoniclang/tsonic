@@ -1,4 +1,4 @@
-import type { ArrayLiteralExpression } from "../ir-hir/contract.js";
+import type { Expression, NodeHeader } from "../ir-hir/contract.js";
 import type { OperationDecision } from "../ir-infer/contract.js";
 import type { MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
@@ -8,15 +8,16 @@ import { callerDefect, failure, siteOf } from "./model.js";
 import { held, popOperand, pushOperand, saveBeforeControl } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, newLocal, placeOfLocal, terminate } from "./state.js";
 
-export function beginNativeArray(lowering: Lowering, node: ArrayLiteralExpression<TypedPhase>, decision: OperationDecision): boolean {
+export function beginNativeArray(lowering: Lowering, node: NodeHeader, decision: OperationDecision,
+  length: number, argumentAt: (position: number) => Expression<TypedPhase> | undefined): boolean {
   const { operation, execution, operands, result } = decision;
   if (operation.kind !== "exact-array-construction" || execution.kind !== "array-initialization"
-    || operation.parts.length !== node.elements.nodes.length || operands.length !== operation.parts.length
+    || operation.parts.length !== length || operands.length !== operation.parts.length
     || lowering.typeOf(result).kind !== "array") return callerDefect("an array requires its actual staged construction", node.origin);
   let range = -1;
   for (let index = 0; index < operation.parts.length; index += 1) {
     const part = operation.parts[index];
-    const child = node.elements.nodes[index];
+    const child = argumentAt(index);
     const spread = child?.kind === "SpreadElement";
     const source = spread ? child.expression : child;
     if (source === undefined || part === undefined || part.kind !== (spread ? "spread" : "element")
@@ -27,7 +28,7 @@ export function beginNativeArray(lowering: Lowering, node: ArrayLiteralExpressio
       range = index;
     }
   }
-  const pending: NativeArrayWork = { kind: "native-array", node, operation, operands, result, range, position: 0,
+  const pending: NativeArrayWork = { kind: "native-array", node, argumentAt, operation, operands, result, range, position: 0,
     afterOperand: false, started: null };
   const started = range === -1 ? startArray(lowering, pending, null) : null;
   if (range === -1 && started === null) return false;
@@ -70,7 +71,7 @@ export function nativeArray(lowering: Lowering, work: NativeArrayWork): boolean 
     pushOperand(lowering, held(stage.place, work.result, site));
     return true;
   }
-  const child = node.elements.nodes[position];
+  const child = work.argumentAt(position);
   if (child === undefined) return callerDefect("a staged array has no selected part", node.origin);
   const source = child.kind === "SpreadElement" ? child.expression : child;
   if (!work.afterOperand) {
@@ -91,7 +92,7 @@ export function nativeArray(lowering: Lowering, work: NativeArrayWork): boolean 
       prefix[index] = value.operand;
     }
     for (const [index, operand] of prefix.entries()) {
-      const element = node.elements.nodes[index];
+      const element = work.argumentAt(index);
       if (element === undefined) return callerDefect("a staged array has no selected prefix part", node.origin);
       if (!emitStatement(state, { ...siteOf(body, element), kind: "array-element", start: started.start, part: index, operand })) return false;
     }

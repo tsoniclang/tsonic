@@ -11,6 +11,7 @@ import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, 
 import { exposeLocal, held, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
+import { beginNativeArray } from "./array-initialization.js";
 
 export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> | NewExpression<TypedPhase>, selected: TypedApplication): boolean {
   if (selected.operation !== null) return notLoweredYet("a call with a selected operation", node.origin);
@@ -35,8 +36,13 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   const arguments_ = list?.nodes;
   const parameters = application.callee.decision.parameters;
-  let end = validateCallArguments(node, application, signature, arguments_);
-  for (let position = (arguments_?.length ?? 0) - 1; position >= 0; position -= 1) {
+  let { end, authoredEnd } = validateCallArguments(node, application, signature, arguments_);
+  const rest = parameters.at(-1);
+  if (rest?.kind === "array-rest") {
+    if (arguments_ === undefined) return callerDefect("a rest call has no authored argument vector", node.origin);
+    lowering.work.push({ kind: "call-rest", node, arguments: arguments_, mapping: rest });
+  }
+  for (let position = authoredEnd - 1; position >= 0; position -= 1) {
     const argument = requirePresent(arguments_?.[position], failure("a call argument list contains a hole", node.origin));
     const tail = end;
     for (; end > 0; end -= 1) {
@@ -69,16 +75,32 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
 }
 
 function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<TypedPhase>, application: TirApplication,
-  signature: Signature, arguments_: readonly Expression<TypedPhase>[] | undefined): number {
+  signature: Signature, arguments_: readonly Expression<TypedPhase>[] | undefined): { readonly end: number; readonly authoredEnd: number } {
   const parameters = application.callee.decision.parameters;
   if (parameters.length !== application.arguments.length)
     return notLoweredYet("a call with unmatched argument and parameter inventories", node.origin);
   let provided = 0;
+  let authoredEnd = arguments_?.length ?? 0;
   for (let position = parameters.length - 1; position >= 0; position -= 1) {
     const selected = requirePresent(application.arguments[position], failure("a call has no selected argument", node.origin));
     const mapping = requirePresent(parameters[position], failure("a call has no selected parameter", node.origin));
     if (selected.parameter !== position || mapping.parameter !== position)
       return callerDefect("a call argument differs from its actual selected mapping", node.origin);
+    if (mapping.kind === "array-rest") {
+      const formal = signature.parameters[position];
+      if (position !== parameters.length - 1 || formal?.kind !== "rest" || formal.type !== mapping.plan.result
+        || formal.passing !== "by-value" || mapping.passing !== "by-value"
+        || mapping.arguments.length > authoredEnd || mapping.plan.operation.parts.length !== mapping.arguments.length
+        || (selected.kind === "rest" ? selected.parts.length !== mapping.arguments.length
+          : selected.kind !== "omitted" || selected.value.kind !== "empty-rest" || mapping.arguments.length !== 0))
+        return callerDefect("a rest call requires its actual staged array and final physical formal", node.origin);
+      authoredEnd -= mapping.arguments.length;
+      for (let part = 0; part < mapping.arguments.length; part += 1) {
+        if (mapping.arguments[part] !== authoredEnd + part)
+          return callerDefect("a rest call retains its actual authored suffix", node.origin);
+      }
+      continue;
+    }
     if (selected.kind === "omitted") {
       if (provided !== 0) return callerDefect("an omitted call argument precedes a supplied parameter", node.origin);
       if (mapping.kind === "rest" || selected.value.kind === "empty-rest") return notLoweredYet("a rest call argument", node.origin);
@@ -101,7 +123,15 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
       return callerDefect("a call argument differs from its actual selected mapping", node.origin);
     provided += 1;
   }
-  return provided;
+  return { end: provided, authoredEnd };
+}
+
+export function beginCallRest(lowering: Lowering, { node, arguments: arguments_, mapping }:
+  Extract<Work, { readonly kind: "call-rest" }>): boolean {
+  return beginNativeArray(lowering, node, mapping.plan, mapping.arguments.length, position => {
+    const argument = mapping.arguments[position];
+    return argument === undefined ? undefined : arguments_[argument];
+  });
 }
 
 export function finishCallSpread(lowering: Lowering, { node, invocation, application, first, count }:
@@ -175,6 +205,13 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   for (let position = application.arguments.length - 1; position >= 0; position -= 1) {
     const selected = requirePresent(application.arguments[position], failure("a call has no selected argument", node.origin));
     const mapping = requirePresent(decision.parameters[position], failure("a call has no selected parameter", node.origin));
+    if (mapping.kind === "array-rest") {
+      const value = popOperand(lowering, failure("a rest call completed without its staged array", node.origin));
+      if (value.storage !== mapping.plan.result || value.operand.kind !== "place")
+        return callerDefect("a rest call must consume its completed staged array place", node.origin);
+      arguments_.push({ kind: "value", passing: "by-value", operand: value.operand });
+      continue;
+    }
     if (selected.kind === "omitted") {
       arguments_.push({ kind: "omitted" });
       continue;

@@ -3,7 +3,7 @@ import type { Diagnostic } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
 import type { NativePrimitive, BindingVector, LiteralValue, MemberKey, MemberOrigin, PassingMode, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { NativeIntegerPrimitive } from "../ir-types/contract.js";
-import type { NativeArrayConstructionPart } from "../ir-infer/contract.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { TupleArgumentConversion } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint, HirUnaryOperator, HirBinaryOperator, HirCoreCapture } from "../ir-hir/contract.js";
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, LogicalCapture, CheckRequirement, ClosureCaptureEvidence, ClosureDecision, ClosureInput, FailureKind, OperationExecution, FlowRole, ProtocolKind, RuleContext, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionPart, LiteralConstructionInput, CandidateArgument, CandidateEndpoint, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, ConversionKind, CorrespondenceStep, EmbeddingProof, EmbeddingDecision, MemberDecision, ParameterMapping, CompletionEndpoint, ApplicationDecision, ConstructionPartDecision, ProtocolStepDecision, ProtocolStepOperation, OperationIdentity, OperationDecision, DeferredInvocation, DeferredDecision, RuleOutcome, RefinementDecision } from "../ir-infer/contract.js";
@@ -138,16 +138,31 @@ export function readConstructionPartDecisionText<Root>(cursor: Cursor, finish: (
 export function readOperationDecisionWith<Identity extends OperationIdentity, Root>(
   cursor: Cursor, readIdentity: TextReader<Identity>, finish: (value: OperationDecision & { readonly operation: Identity }) => TextStep<Root>,
 ): TextStep<Root> {
+  return operationDecisionWith(cursor, readIdentity, readOperationExecutionText, finish);
+}
+
+function operationDecisionWith<Identity extends OperationIdentity, Execution extends OperationExecution, Root>(
+  cursor: Cursor, readIdentity: TextReader<Identity>, readExecution: TextReader<Execution>,
+  finish: (value: OperationDecision & { readonly operation: Identity; readonly execution: Execution }) => TextStep<Root>,
+): TextStep<Root> {
   return atomicText(cursor, next => choice(next, ["selected"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       return fieldText<Identity, Root>(cursor, fields, "operation", readIdentity, operationValue =>
     fieldText<readonly (TyId)[], Root>(cursor, fields, "operands", (next, done) => arrayText(next, (next, done) => atomicText(next, readTypeId, done), done), operandsValue =>
       fieldText<TyId, Root>(cursor, fields, "result", (next, done) => atomicText(next, readTypeId, done), resultValue =>
-        fieldText<OperationExecution, Root>(cursor, fields, "execution", readOperationExecutionText, executionValue =>
+        fieldText<Execution, Root>(cursor, fields, "execution", readExecution, executionValue =>
           atomicText(cursor, next => closeRecord(next, fields), () =>
               acceptText({ kind: label, operation: operationValue, operands: operandsValue, result: resultValue, execution: executionValue }, finish))))));
     }));
+}
+
+function readNativeArrayPlan<Root>(cursor: Cursor, finish: (value: NativeArrayPlan) => TextStep<Root>): TextStep<Root> {
+  return operationDecisionWith<NativeArrayConstructionOperation, NativeArrayPlan["execution"], Root>(cursor,
+    (next, done) => atomicText(next, input => openRecord(input, "exact-array-construction"), fields =>
+      nativeArrayFields(next, fields, done)),
+    (next, done) => atomicText(next, input => openRecord(input, "array-initialization"), fields =>
+      atomicText(next, input => closeRecord(input, fields), () => acceptText({ kind: "array-initialization" }, done))), finish);
 }
 
 export function readRefinementDecisionText<Root>(cursor: Cursor, finish: (value: RefinementDecision) => TextStep<Root>): TextStep<Root> {
@@ -253,7 +268,7 @@ function readReferenceArgumentField<Root>(cursor: Cursor, finish: (value: Refere
 }
 
 export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: ParameterMapping) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["argument","converted-argument","reference-argument","default","omitted","rest"]), label =>
+  return atomicText(cursor, next => choice(next, ["argument","converted-argument","reference-argument","default","omitted","rest","array-rest"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -293,12 +308,15 @@ export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: P
     fieldText<TyId, Root>(cursor, fields, "type", (next, done) => atomicText(next, readTypeId, done), typeValue =>
       atomicText(cursor, next => closeRecord(next, fields), () =>
           acceptText({ kind: label, parameter: parameterValue, type: typeValue }, finish))));
-        case "rest":
+        case "rest": case "array-rest":
           return fieldText<number, Root>(cursor, fields, "parameter", (next, done) => atomicText(next, readNumber, done), parameterValue =>
     fieldText<readonly (number)[], Root>(cursor, fields, "arguments", (next, done) => arrayText(next, (next, done) => atomicText(next, readNumber, done), done), argumentsValue =>
       fieldText<PassingMode, Root>(cursor, fields, "passing", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"]), done), passingValue =>
-        atomicText(cursor, next => closeRecord(next, fields), () =>
-            acceptText({ kind: label, parameter: parameterValue, arguments: argumentsValue, passing: passingValue }, finish)))));
+        label === "rest" ? atomicText(cursor, next => closeRecord(next, fields), () =>
+          acceptText({ kind: label, parameter: parameterValue, arguments: argumentsValue, passing: passingValue }, finish))
+        : fieldText<NativeArrayPlan, Root>(cursor, fields, "plan", readNativeArrayPlan, plan =>
+          atomicText(cursor, next => closeRecord(next, fields), () =>
+            acceptText({ kind: label, parameter: parameterValue, arguments: argumentsValue, passing: passingValue, plan }, finish))))));
       }
     }));
 }
@@ -395,18 +413,7 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
     atomicText(cursor, next => closeRecord(next, fields), () =>
         acceptText({ kind: label, parts: partsValue }, finish)));
         case "exact-array-construction":
-          return fieldText<NativeIntegerPrimitive, Root>(cursor, fields, "extent", (next, done) =>
-            atomicText(next, value => readStringChoice(value, ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]), done), extent =>
-            fieldText<ReceiverAccess, Root>(cursor, fields, "holding", (next, done) =>
-              atomicText(next, value => readStringChoice(value, ["in-place", "by-reference"]), done), holding =>
-              fieldText<CheckFailure, Root>(cursor, fields, "extentFailure", (next, done) =>
-                atomicText(next, value => readStringChoice(value, ["unwind", "abort"]), done), extentFailure =>
-                fieldText<CheckFailure, Root>(cursor, fields, "allocationFailure", (next, done) =>
-                  atomicText(next, value => readStringChoice(value, ["unwind", "abort"]), done), allocationFailure =>
-                  fieldText<readonly NativeArrayConstructionPart[], Root>(cursor, fields, "parts", (next, done) =>
-                    arrayText(next, readArrayConstructionPart, done), parts =>
-                    atomicText(cursor, next => closeRecord(next, fields), () =>
-                      acceptText({ kind: label, extent, holding, extentFailure, allocationFailure, parts }, finish)))))));
+          return nativeArrayFields(cursor, fields, finish);
         case "protocol":
           return fieldText<ProtocolKind, Root>(cursor, fields, "protocol", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["iterate","await","yield","delegate","dispose","spread","argument-passing","pointer"]), done), protocolValue =>
     fieldText<boolean, Root>(cursor, fields, "asynchronous", (next, done) => atomicText(next, readBoolean, done), asynchronousValue =>
@@ -431,6 +438,21 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
       acceptText({ kind: label }, finish));
       }
     }));
+}
+
+function nativeArrayFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: NativeArrayConstructionOperation) => TextStep<Root>): TextStep<Root> {
+  return fieldText<NativeIntegerPrimitive, Root>(cursor, fields, "extent", (next, done) =>
+    atomicText(next, value => readStringChoice(value, ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]), done), extent =>
+    fieldText<ReceiverAccess, Root>(cursor, fields, "holding", (next, done) =>
+      atomicText(next, value => readStringChoice(value, ["in-place", "by-reference"]), done), holding =>
+      fieldText<CheckFailure, Root>(cursor, fields, "extentFailure", (next, done) =>
+        atomicText(next, value => readStringChoice(value, ["unwind", "abort"]), done), extentFailure =>
+        fieldText<CheckFailure, Root>(cursor, fields, "allocationFailure", (next, done) =>
+          atomicText(next, value => readStringChoice(value, ["unwind", "abort"]), done), allocationFailure =>
+          fieldText<readonly NativeArrayConstructionPart[], Root>(cursor, fields, "parts", (next, done) =>
+            arrayText(next, readArrayConstructionPart, done), parts =>
+            atomicText(cursor, next => closeRecord(next, fields), () =>
+              acceptText({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts }, finish)))))));
 }
 
 export function readRuleOutcomeText<Value, Root>(cursor: Cursor, readValue: TextReader<Value>, finish: (value: RuleOutcome<Value>) => TextStep<Root>): TextStep<Root> {

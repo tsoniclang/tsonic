@@ -112,6 +112,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_MemberOrigin: lazyRecord(() => type_values.work_MemberOrigin),
     work_NodeRef: lazyRecord(() => type_values.work_NodeRef),
     work_OperationIdentity: lazyRecord(() => rule_inputs.work_OperationIdentity),
+    exactArray: lazyRecord(() => rule_inputs.exactArray),
     work_OperationIdentity_conversion: lazyRecord(() => rule_inputs.work_OperationIdentity_conversion),
     work_OperationIdentity_library: lazyRecord(() => rule_inputs.work_OperationIdentity_library),
     work_OperationIdentity_core: lazyRecord(() => rule_inputs.work_OperationIdentity_core),

@@ -16,7 +16,7 @@ import { callerDefect, checkDemand, executingValue, failure, localFromSource, no
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
-import { argumentPlace, enterCall, finishCall, finishCallSpread } from "./calls.js";
+import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest } from "./calls.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, finishPatternValue, initializeAbsence, initializeLocal, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
@@ -175,6 +175,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
         : next.kind === "call" ? finishCall(lowering, next)
+        : next.kind === "call-rest" ? beginCallRest(lowering, next)
         : next.kind === "call-spread" ? finishCallSpread(lowering, next)
         : next.kind === "field-read" ? fieldRead(lowering, next)
         : next.kind === "field-assignment" ? fieldAssignment(lowering, next)
@@ -409,7 +410,8 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         return callerDefect("an array literal requires its actual selected construction", node.origin);
       value(lowering, phase, node);
       if (phase.construction.decision.decision.operation.kind === "exact-array-construction")
-        return beginNativeArray(lowering, node, phase.construction.decision.decision);
+        return beginNativeArray(lowering, node, phase.construction.decision.decision, node.elements.nodes.length,
+          position => node.elements.nodes[position]);
       return tupleValue(lowering, { kind: "tuple-value", node, operation: phase.construction.decision, position: 0 });
     }
     case "ConditionalExpression": {

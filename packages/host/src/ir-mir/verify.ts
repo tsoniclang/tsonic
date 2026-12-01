@@ -3,7 +3,7 @@ import type { BodyId, DefId, KeyData, LocalId, LocalRef, TyId } from "../ids/con
 import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, LiteralValue, PassingMode, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { artifactBindingsData, artifactBindingsKey, constantReferenceKey, instanceKey } from "../ir-types/index.js";
-import type { ApplicationDecision, EmbeddingDecision, InferenceDeclaration } from "../ir-infer/contract.js";
+import type { ApplicationDecision, EmbeddingDecision, InferenceDeclaration, NativeArrayConstructionOperation } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
 import type { MirBody, MirConstantValue, MirRule, MirVerification, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, createWireTexts, densePosition, sourceNodes, validOrigin, verifyCompletionControl, verifyEdges, verifySelections } from "./verify-control.js";
@@ -287,6 +287,14 @@ export function decisionReferences(
       }
     }
   };
+  const nativeArrayParts = (selected: NativeArrayConstructionOperation, site: MirViolationSite, path: TextPath): void => {
+    for (let position = 0; position < selected.parts.length; position += 1) {
+      if (!admit(1)) return;
+      const part = selected.parts[position];
+      if (part?.kind === "element") embedding(part.embedding, site, childPath(path, `.parts[${position}].embedding`));
+      if (meter.exhausted) return;
+    }
+  };
   const application = (value: ApplicationDecision, site: MirViolationSite): void => {
     if (!admit(7 + value.parameters.length)) return;
     vector(value.bindings, value.advertised.declaration, site);
@@ -299,6 +307,14 @@ export function decisionReferences(
     if (value.completion.sent !== null) types.push({ type: value.completion.sent, site });
     for (const parameter of value.parameters) {
       if (parameter.kind === "omitted") types.push({ type: parameter.type, site });
+      if (parameter.kind === "array-rest") {
+        const plan = parameter.plan;
+        if (!admit(plan.operands.length + 1)) return;
+        types.push({ type: plan.result, site });
+        for (const operand of plan.operands) types.push({ type: operand, site });
+        nativeArrayParts(plan.operation, site, childPath(rootPath, `.parameters[${parameter.parameter}].plan.operation`));
+        if (meter.exhausted) return;
+      }
       if (parameter.kind !== "reference-argument") continue;
       if (!admit(3)) return;
       types.push({ type: parameter.view.caller, site }, { type: parameter.view.formal, site });
@@ -358,12 +374,7 @@ export function decisionReferences(
         }
         break;
       case "exact-array-construction":
-        for (let position = 0; position < selected.parts.length; position += 1) {
-          if (!admit(1)) return;
-          const part = selected.parts[position];
-          if (part?.kind === "element") embedding(part.embedding, site, childPath(identityPath, `.parts[${position}].embedding`));
-          if (meter.exhausted) return;
-        }
+        nativeArrayParts(selected, site, identityPath);
         break;
       case "protocol":
         if (!admit(5 + selected.steps.length)) return;

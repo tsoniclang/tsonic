@@ -40,11 +40,21 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     if (actual.has(binding.parameter)) return false;
     actual.set(binding.parameter, binding.type);
   }
-  const slot = (authored: TyId, erased: TyId, native: TyId) => {
+  const slot = (authored: TyId, erased: TyId, native: TyId, restArray: boolean): boolean | NonNullable<ReturnType<typeof admit>> => {
     const read = admit(1, 0);
     if (read !== null) return read;
     const term = table.terms[authored];
     if (term === undefined) return false;
+    if (restArray && term.kind === "array" && (authored !== native || erased !== native)) {
+      const pair = admit(2, 0);
+      if (pair !== null) return pair;
+      const checkedArray = table.terms[erased];
+      const nativeArray = table.terms[native];
+      if (checkedArray?.kind !== "array" || nativeArray?.kind !== "array"
+        || checkedArray.readonly !== term.readonly || nativeArray.readonly !== term.readonly) return false;
+      const elements = admit(3, 0);
+      return elements ?? slot(term.element, checkedArray.element, nativeArray.element, false);
+    }
     const key = term.kind === "param" ? admit(term.parameter.length, 0) : null;
     if (key !== null) return key;
     const expected = term.kind === "param" ? actual.get(term.parameter) : authored;
@@ -65,11 +75,12 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     const native = selected.parameters[position];
     if (source === undefined || erased === undefined || native === undefined || !sameFormal(source, erased) || !sameFormal(source, native))
       return false;
-    const agreement = slot(source.type, erased.type, native.type);
+    const agreement = slot(source.type, erased.type, native.type, source.kind === "rest" && source.passing === "by-value"
+      && position === original.parameters.length - 1);
     if (agreement !== true) return agreement;
   }
   const result = admit(3, 0);
-  return result ?? slot(original.result, checked.result, selected.result);
+  return result ?? slot(original.result, checked.result, selected.result, false);
 };
 
 type BaseResult =

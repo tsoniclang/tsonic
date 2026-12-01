@@ -1,9 +1,9 @@
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { TyId } from "../ids/contract.js";
+import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
-  NativeArrayConstructionPart, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
-import type { TypeComponent, TypeTerm } from "../ir-types/contract.js";
+  NativeArrayConstructionPart, NativeArrayPlan, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
+import type { TypeComponent } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { componentEmbedding, decideComponentEmbedding } from "./embed.js";
@@ -15,20 +15,18 @@ function ok<Value>(value: Value): Result<Value> {
   return { kind: "ok", value, diagnostics: [] };
 }
 
-function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, source: Extract<TypeTerm, { readonly kind: "array" }>,
-  destination: Extract<TypeTerm, { readonly kind: "array" }>, work: RuleWork): Result<RuleOutcome<OperationDecision>> {
-  const { occurrence, origin } = input.context;
+type NativeArrayDestination =
+  | { readonly kind: "inferred"; readonly readonly: boolean; readonly elementComponent: TypeComponent }
+  | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId; readonly elementComponent: TypeComponent };
+
+export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Origin, operandsAt: readonly LiteralConstructionPart[],
+  destination: NativeArrayDestination, work: RuleWork): Result<NativeArrayPlan> {
   const { typeWork, unit } = work;
   const reject = (message: string): Result<never> => {
     const code = hostDiagnosticCode("TSONIC_ARRAY_CONSTRUCTION");
     return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
       site: { kind: "source", origin }, source: "rules", evidence: [], arguments: [], related: [], fix: null, message }] };
   };
-  const root = (input.destination ?? input.result).component;
-  if (input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body
-    || input.result.component.value.node !== occurrence.node || root.kind !== "body"
-    || root.value.body !== occurrence.body || root.value.node !== occurrence.node)
-    return callerDefect("a native array construction must own its checked and selected result components", origin);
   const policyAdmission = admitTypePublicationStep(typeWork, 4);
   if (policyAdmission !== null) return refuseTypeConstruction(typeWork, policyAdmission, origin, unit);
   const facts = deps.selectedNativeFacts;
@@ -45,10 +43,10 @@ function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, sou
   let literalBase: TyId | null = null;
   let scalarConflict = false;
   let literalConflict = false;
-  for (let position = 0; position < input.parts.length; position += 1) {
+  for (let position = 0; position < operandsAt.length; position += 1) {
     const reached = admitTypePublicationStep(typeWork, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
-    const part = input.parts[position];
+    const part = operandsAt[position];
     if (part === undefined || part.kind === "property" || part.occurrence.body !== occurrence.body)
       return callerDefect("a native array requires an actual ordered element or spread of this body", origin);
     const type = readType(deps.types, part.value.type);
@@ -56,7 +54,7 @@ function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, sou
       if (range !== null || type.kind !== "array")
         return reject("The exact-length plan requires at most one reached native array range.");
       range = type.element;
-    } else if (input.destination === null) {
+    } else if (destination.kind === "inferred") {
       if (type.kind === "literal") {
         if (literalBase !== null && literalBase !== type.base) literalConflict = true;
         literalBase ??= type.base;
@@ -66,18 +64,17 @@ function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, sou
       }
     }
   }
-  const element = input.destination !== null ? destination.element : range
+  const element = destination.kind === "fixed" ? destination.element : range
     ?? (scalar === null ? literalConflict ? null : literalBase : scalarConflict ? null : scalar);
   if (element === null) return reject("Array construction requires one selected native element carrier.");
   if (range !== null && range !== element)
     return reject("The selected contiguous range and destination must have identical element storage.");
   const operands: TyId[] = [];
   const parts: NativeArrayConstructionPart[] = [];
-  const slot: TypeComponent = { root, path: [{ kind: "array-element" }] };
-  for (let position = 0; position < input.parts.length; position += 1) {
+  for (let position = 0; position < operandsAt.length; position += 1) {
     const reached = admitTypePublicationStep(typeWork, 2, 2);
     if (reached !== null) return refuseTypeConstruction(typeWork, reached, origin, unit);
-    const part = input.parts[position];
+    const part = operandsAt[position];
     if (part === undefined || part.kind === "property") return callerDefect("a native array requires its complete parts", origin);
     if (part.kind === "spread") {
       operands.push(part.value.type);
@@ -85,7 +82,7 @@ function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, sou
     } else {
       const fit = componentEmbedding(deps,
         { type: part.value.type, at: { root: { kind: "body", value: part.occurrence }, path: [] } },
-        { type: element, at: slot }, origin, work, null);
+        { type: element, at: destination.elementComponent }, origin, work, null);
       if (fit?.kind === "refused") return fit;
       if (fit === null || fit.value.kind === "refused") return reject("An array element does not fit its selected native storage.");
       operands.push(element);
@@ -94,18 +91,20 @@ function arrayConstruction(deps: RulesDeps, input: LiteralConstructionInput, sou
   }
   const completed = admitTypePublicationStep(typeWork, 1, 1);
   if (completed !== null) return refuseTypeConstruction(typeWork, completed, origin, unit);
-  let result = input.destination?.type;
-  if (result === undefined) {
+  let result: TyId;
+  if (destination.kind === "fixed") result = destination.type;
+  else {
     const table = viewTypes(deps.types);
     const published = internTypeGraph({ types: deps.types, work: typeWork }, { typeBase: table.terms.length, signatureBase: table.signatures.length,
-      terms: [{ kind: "array", element, readonly: source.readonly }], signatures: [] });
+      terms: [{ kind: "array", element, readonly: destination.readonly }], signatures: [] });
     if (published.kind !== "complete") return refuseTypeConstruction(typeWork, published, origin, unit);
-    result = published.value.types[0];
-    if (result === undefined) return callerDefect("array result publication must retain its one actual type", origin);
+    const completedType = published.value.types[0];
+    if (completedType === undefined) return callerDefect("array result publication must retain its one actual type", origin);
+    result = completedType;
   }
-  return ok({ kind: "decided", decision: { kind: "selected", operation: { kind: "exact-array-construction", extent, holding,
+  return ok({ kind: "selected", operation: { kind: "exact-array-construction", extent, holding,
     extentFailure: policy.extentFailure, allocationFailure: facts.allocationFailure === "abort" ? "abort" : "unwind", parts },
-    operands, result, execution: { kind: "array-initialization" } } });
+    operands, result, execution: { kind: "array-initialization" } });
 }
 
 export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInput, work: RuleWork):
@@ -117,8 +116,18 @@ export function constructLiteral(deps: RulesDeps, input: LiteralConstructionInpu
   const result = input.destination ?? input.result;
   const source = readType(deps.types, input.result.type);
   const product = readType(deps.types, result.type);
-  if (input.construction === "array" && source.kind === "array" && product.kind === "array")
-    return arrayConstruction(deps, input, source, product, work);
+  if (input.construction === "array" && source.kind === "array" && product.kind === "array") {
+    const root = result.component;
+    if (input.result.component.kind !== "body" || input.result.component.value.body !== occurrence.body
+      || input.result.component.value.node !== occurrence.node || root.kind !== "body"
+      || root.value.body !== occurrence.body || root.value.node !== occurrence.node)
+      return callerDefect("a native array construction must own its checked and selected result components", origin);
+    const elementComponent: TypeComponent = { root, path: [{ kind: "array-element" }] };
+    const chosen = nativeArrayPlan(deps, occurrence, origin, input.parts, input.destination === null
+      ? { kind: "inferred", readonly: source.readonly, elementComponent }
+      : { kind: "fixed", type: result.type, element: product.element, elementComponent }, work);
+    return chosen.kind === "refused" ? chosen : ok({ kind: "decided", decision: chosen.value });
+  }
   if (input.construction !== "array" || source.kind !== "tuple" || product.kind !== "tuple")
     return notDecidedYet("the selected non-tuple literal construction", origin);
   const native = deps.selectedNativeFacts.carrierHolding;

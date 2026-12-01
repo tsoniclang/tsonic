@@ -2,7 +2,7 @@ import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from
 import type { ArrayLiteralExpression, BindingPattern, CheckedPhase, HirNode, SwitchStatement, VariableDeclaration } from "../ir-hir/contract.js";
 import { checkedContextualTupleAssertionOf, checkedLayoutRoleOf, compoundAssignmentOperatorOf, prefixOperatorOf, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { Origin } from "../ids/contract.js";
-import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, MemberDecision, OperationDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, MemberDecision, NativeArrayConstructionOperation, OperationDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { BindingScope, BodyInstance, TypeComponent, TypeEvidence, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import { isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, optionalValueDomainOf, readLexicalTypeSupport } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirApplication, TirBody, TirMemberOccurrence, TirModule, TirNode, TirProtocol, TirReadyReadAdmission, TirRule, TirTypedSyntax, TypedBodyTemplate, TypedOperation, TypedPhase, TypedValue } from "./contract.js";
@@ -742,20 +742,13 @@ function verifyExactArray<Stop extends object>(node: ArrayLiteralExpression<Type
   const plan = decision?.decision;
   const target = plan === undefined ? undefined : types.terms[plan.result];
   const operation = plan?.operation;
-  const policy = native.arrayConstruction;
-  const holding = native.carrierHolding;
-  const extents = native.arrayExtents;
-  for (let index = 0; index < holding.length + extents.length; index += 1) {
-    const paid = admit({ kind: "row" });
-    if (paid !== null) return paid;
-  }
+  const policy = nativeArrayPolicy(native, operation, admit);
+  if (typeof policy !== "boolean") return policy;
   if (original?.kind !== "ArrayLiteralExpression" || checked?.kind !== "array" || target?.kind !== "array"
     || contextual?.kind !== "available" || node.tsonic.role !== "value" || plan === undefined || decision?.permissionScope !== null
     || operation?.kind !== "exact-array-construction" || plan.execution.kind !== "array-initialization" || plan.result !== node.tsonic.type
     || (contextual.value === null ? checked.readonly !== target.readonly : contextual.value !== plan.result)
-    || policy?.kind !== "exact-length" || policy.rangeCopy !== "contiguous" || policy.extentFailure !== operation.extentFailure
-    || operation.extent !== nativeArrayExtentOf(extents, "array") || operation.holding !== nativeCarrierHoldingOf(holding, "array")
-    || operation.allocationFailure !== (native.allocationFailure === "abort" ? "abort" : "unwind")
+    || !policy
     || operation.parts.length !== node.elements.nodes.length || operation.parts.length !== original.elements.nodes.length
     || operation.parts.length !== plan.operands.length) {
     emit("operation-type", node, "native array construction requires its actual authored inventory and selected extent, holding and failure laws");
@@ -791,20 +784,40 @@ function verifyExactArray<Stop extends object>(node: ArrayLiteralExpression<Type
       emit("operation-type", element, "a native array element requires its actual selected slot type");
       continue;
     }
-    const embedding = part.embedding;
-    const applied = value.conversion.kind === "convert" ? value.conversion.operation.decision.operation : null;
-    const expected = embedding.kind === "conversion" ? embedding.proof.steps[embedding.proof.conclusion] : undefined;
-    const carried = applied?.kind === "conversion" && applied.embedding.kind === "conversion"
-      ? applied.embedding.proof.steps[applied.embedding.proof.conclusion] : undefined;
-    if (embedding.kind === "identity" ? value.conversion.kind !== "identity" || value.type !== target.element
-      : embedding.kind !== "conversion" || applied?.kind !== "conversion" || applied.embedding.kind !== "conversion"
-        || applied.from !== value.type || applied.to !== target.element || applied.embedding.conversion !== embedding.conversion
-        || expected === undefined || carried === undefined || !slot(expected.to) || !slot(carried.to)
-        || expected.from.root.kind !== "body" || expected.from.root.value.body !== body || expected.from.root.value.node !== operand.id
-        || expected.from.path.length !== 0 || carried.from.path.length !== 0 || !sameSourceReference(expected.from.root, carried.from.root))
+    if (!nativeArrayElementFit(part, body, operand.id, target.element, value, slot))
       emit("conversion-carried", element, "a native array element requires its actual selected scalar fit");
   }
   return null;
+}
+
+export function nativeArrayElementFit(part: Extract<NativeArrayConstructionOperation["parts"][number], { readonly kind: "element" }>,
+  body: BodyId, operand: NodeId, target: TyId, value: TypedValue, slot: (component: TypeComponent) => boolean): boolean {
+  const { embedding } = part;
+  if (embedding.kind === "identity") return value.conversion.kind === "identity" && value.type === target;
+  if (embedding.kind !== "conversion" || value.conversion.kind !== "convert") return false;
+  const applied = value.conversion.operation.decision.operation;
+  if (applied.kind !== "conversion" || applied.embedding.kind !== "conversion") return false;
+  const expected = embedding.proof.steps[embedding.proof.conclusion];
+  const carried = applied.embedding.proof.steps[applied.embedding.proof.conclusion];
+  return applied.from === value.type && applied.to === target && applied.embedding.conversion === embedding.conversion
+    && expected !== undefined && carried !== undefined && slot(expected.to) && slot(carried.to)
+    && expected.from.root.kind === "body" && expected.from.root.value.body === body && expected.from.root.value.node === operand
+    && expected.from.path.length === 0 && carried.from.path.length === 0 && sameSourceReference(expected.from.root, carried.from.root);
+}
+
+export function nativeArrayPolicy<Stop extends object>(native: InferenceNativeFacts, operation: OperationDecision["operation"] | undefined,
+  admit: TirReadyReadAdmission<Stop>): boolean | Stop {
+  const policy = native.arrayConstruction;
+  const holding = native.carrierHolding;
+  const extents = native.arrayExtents;
+  for (let index = 0; index < holding.length + extents.length; index += 1) {
+    const paid = admit({ kind: "row" });
+    if (paid !== null) return paid;
+  }
+  const selected: NativeArrayConstructionOperation | undefined = operation?.kind === "exact-array-construction" ? operation : undefined;
+  return selected !== undefined && policy?.kind === "exact-length" && policy.rangeCopy === "contiguous" && policy.extentFailure === selected.extentFailure
+    && selected.extent === nativeArrayExtentOf(extents, "array") && selected.holding === nativeCarrierHoldingOf(holding, "array")
+    && selected.allocationFailure === (native.allocationFailure === "abort" ? "abort" : "unwind");
 }
 
 export const verifyOperationShape = (operation: TypedOperation, node: TirNode, emit: TirOccurrenceEmit): void => {

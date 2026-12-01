@@ -14,7 +14,7 @@ import type {
   AccessLocation, ApplicationDecision, BodyCaptureRow, CaptureRow, LogicalCapture, CheckRequirement, ClosureDecision, CompletionEndpoint, ConstructionPartDecision, OperationExecution, CorrespondenceStep, EmbeddingDecision, EmbeddingProof, LiteralConstructionPart, MemberDecision, OperationDecision, OperationIdentity, ParameterMapping, ProtocolStepDecision, ProtocolStepOperation, RefinementDecision
 } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity } from "./contract.js";
-import type { TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { NativeArrayConstructionOperation, NativeArrayPlan, TupleArgumentConversion } from "../ir-infer/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
@@ -27,6 +27,7 @@ export interface RuleDecisionsTextReads {
   readonly work_MemberOrigin: TirRecordCodec<MemberOrigin>;
   readonly work_NodeRef: TirRecordCodec<NodeRef>;
   readonly work_OperationIdentity: TirRecordCodec<OperationIdentity>;
+  readonly exactArray: TirRecordCodec<NativeArrayConstructionOperation>;
   readonly work_OperationIdentity_conversion: TirRecordCodec<ConversionIdentity>;
   readonly work_OperationIdentity_library: TirRecordCodec<BackedConversionIdentity>;
   readonly work_OperationIdentity_core: TirRecordCodec<BackedConversionIdentity>;
@@ -109,12 +110,18 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
       case "invocation": return work_OperationExecution_invocation.write(value);
     }
   }, () => [work_OperationExecution_pure.reader, arrayInitialization.reader, work_OperationExecution_invocation.reader]);
-  const work_OperationDecision: TirRecordCodec<OperationDecision> = defineRecord<OperationDecision>("OperationDecision", "OperationDecision", { field: "kind", value: "selected" }, "selected", null, null, fields => fields
-    .field("operation", "OperationIdentity", value => read.work_OperationIdentity.write(value.operation), lazyReader(() => read.work_OperationIdentity.reader))
+  function decisionCodec<Identity extends OperationIdentity, Execution extends OperationExecution>(
+    name: string, identity: TirRecordCodec<Identity>, execution: TirRecordCodec<Execution>,
+  ): TirRecordCodec<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {
+    return defineRecord<OperationDecision & { readonly operation: Identity; readonly execution: Execution }>(name, "OperationDecision", { field: "kind", value: "selected" }, "selected", null, null, fields => fields
+    .field("operation", "OperationIdentity", value => identity.write(value.operation), lazyReader(() => identity.reader))
     .field("operands", "[t]", value => sequenceWork("[t]", value.operands, actual => referenceWork("t", actual)), sequenceReader("[t]", typeReader))
     .field("result", "t", value => referenceWork("t", value.result), typeReader)
-    .field("execution", "OperationExecution", value => work_OperationExecution.write(value.execution), lazyReader(() => work_OperationExecution.reader))
+    .field("execution", "OperationExecution", value => execution.write(value.execution), lazyReader(() => execution.reader))
     .finish((field_operation, field_operands, field_result, field_execution) => ({ kind: "selected", operation: field_operation, operands: field_operands, result: field_result, execution: field_execution })));
+  }
+  const work_OperationDecision = decisionCodec("OperationDecision", read.work_OperationIdentity, work_OperationExecution);
+  const nativeArrayPlan: TirRecordCodec<NativeArrayPlan> = decisionCodec("OperationDecision@exact-array", read.exactArray, arrayInitialization);
   const work_OperationDecision_conversion: TirRecordCodec<OperationDecision & { readonly operation: ConversionIdentity }> = defineRecord<OperationDecision & { readonly operation: ConversionIdentity }>("OperationDecision@conversion", "OperationDecision", { field: "kind", value: "selected" }, "selected", null, null, fields => fields
     .field("operation", "OperationIdentity", value => read.work_OperationIdentity.write(value.operation), lazyReader(() => read.work_OperationIdentity_conversion.reader))
     .field("operands", "[t]", value => sequenceWork("[t]", value.operands, actual => referenceWork("t", actual)), sequenceReader("[t]", typeReader))
@@ -253,7 +260,14 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
     .field("arguments", "[number]", value => sequenceWork("[number]", value.arguments, actual => scalarWork("number", actual)), sequenceReader("[number]", numberReader))
     .field("passing", "PassingMode", value => scalarWork("PassingMode", value.passing), literalReader<(ParameterMapping & { readonly kind: "rest" })["passing"]>("PassingMode", ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"]))
-    .finish((field_parameter, field_arguments, field_passing) => ({ kind: "rest", parameter: field_parameter, arguments: field_arguments, passing: field_passing })));
+    .finish((parameter, arguments_, passing) => ({ kind: "rest", parameter, arguments: arguments_, passing })));
+  const arrayRestMapping = defineRecord<Extract<ParameterMapping, { readonly kind: "array-rest" }>>("ParameterMapping#array-rest",
+    "ParameterMapping", { field: "kind", value: "array-rest" }, "array-rest", null, null, fields => fields
+    .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
+    .field("arguments", "[number]", value => sequenceWork("[number]", value.arguments, actual => scalarWork("number", actual)), sequenceReader("[number]", numberReader))
+    .field("passing", "PassingMode", value => scalarWork("PassingMode", value.passing), literalReader<(ParameterMapping & { readonly kind: "array-rest" })["passing"]>("PassingMode", ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"]))
+    .field("plan", "OperationDecision", value => nativeArrayPlan.write(value.plan), lazyReader(() => nativeArrayPlan.reader))
+    .finish((parameter, arguments_, passing, plan) => ({ kind: "array-rest", parameter, arguments: arguments_, passing, plan })));
   const work_CompletionEndpoint: TirRecordCodec<CompletionEndpoint> = defineRecord<CompletionEndpoint>("CompletionEndpoint", "CompletionEndpoint", null, "CompletionEndpoint", null, null, fields => fields
     .field("signature", "sig", value => referenceWork("sig", value.signature), signatureReader)
     .field("completion", "t", value => referenceWork("t", value.completion), typeReader)
@@ -314,8 +328,9 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
       case "default": return work_ParameterMapping_default.write(value);
       case "omitted": return work_ParameterMapping_omitted.write(value);
       case "rest": return work_ParameterMapping_rest.write(value);
+      case "array-rest": return arrayRestMapping.write(value);
     }
-  }, () => [work_ParameterMapping_argument.reader, convertedArgument.reader, referenceArgument.reader, work_ParameterMapping_default.reader, work_ParameterMapping_omitted.reader, work_ParameterMapping_rest.reader]);
+  }, () => [work_ParameterMapping_argument.reader, convertedArgument.reader, referenceArgument.reader, work_ParameterMapping_default.reader, work_ParameterMapping_omitted.reader, work_ParameterMapping_rest.reader, arrayRestMapping.reader]);
   const work_LiteralConstructionPart: TirRecordCodec<LiteralConstructionPart> = unionRecord<LiteralConstructionPart>("LiteralConstructionPart", (value: LiteralConstructionPart): TirTypedRecordWork => {
     switch (value.kind) {
       case "element": return work_LiteralConstructionPart_element.write(value);

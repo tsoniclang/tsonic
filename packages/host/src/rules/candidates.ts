@@ -1,7 +1,8 @@
-import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, ConstraintDecision, InferenceCandidateList, InferenceValue, ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
+import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, ConstraintDecision, InferenceCandidateList, InferenceValue,
+  LiteralConstructionPart, ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
-import type { Origin } from "../ids/contract.js";
+import type { NodeRef, Origin } from "../ids/contract.js";
 import type { Result } from "../diag/contract.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { CandidateEndpoint } from "../ir-infer/contract.js";
@@ -11,12 +12,13 @@ import { callerDefect, notDecidedYet } from "./frontier.js";
 import { mergeErrors } from "./errors.js";
 import { variableOf } from "./schemes.js";
 import { embeddingForm } from "./embed.js";
+import { nativeArrayPlan } from "./construction.js";
 
 export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
-  const { origin } = input.context;
+  const { occurrence, origin } = input.context;
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
-  return completeCandidate(deps, input, originalCandidate(deps, input, origin), origin, null, referenceArgument, work);
+  return completeCandidate(deps, input, originalCandidate(deps, input, origin), occurrence, origin, null, referenceArgument, work);
 }
 
 interface PreparedCandidate {
@@ -71,14 +73,50 @@ function* fixedOperands(deps: RulesDeps, input: Omit<CandidateInput, "context">,
   }
 }
 
-function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, ready: PreparedCandidate, origin: Origin,
+function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
   const { candidate, signature, original } = ready;
   const parameters: ParameterMapping[] = [];
   const supplied = fixedOperands(deps, input, origin);
+  let nextAuthored = 0;
+  let partialSpread = false;
+  let rest = false;
   for (const [index, parameter] of signature.parameters.entries()) {
-    if (parameter.kind === "rest" || parameter.passing !== "by-value")
+    if (parameter.passing !== "by-value")
       return notDecidedYet("the actual selected spread or non-value argument transport", origin);
+    if (parameter.kind === "rest") {
+      const declared = original.parameters[index];
+      if (index !== signature.parameters.length - 1 || index !== original.parameters.length - 1 || partialSpread)
+        return notDecidedYet("a split effective tuple across fixed and rest formals", origin);
+      if (declared?.kind !== "rest" || declared.declaration !== parameter.declaration || declared.passing !== parameter.passing
+        || declared.initializer !== null || parameter.initializer !== null)
+        return callerDefect("an array rest transport requires its actual original and selected tail formal", origin);
+      const workRead = admitTypePublicationStep(work.typeWork, 1 + input.arguments.length - nextAuthored, 2);
+      if (workRead !== null) return refuseTypeConstruction(work.typeWork, workRead, origin, work.unit);
+      const array = readType(deps.types, parameter.type);
+      if (array.kind !== "array") return notDecidedYet("a rest formal without its actual native array carrier", origin);
+      const parts: LiteralConstructionPart[] = [];
+      const arguments_: number[] = [];
+      for (let position = nextAuthored; position < input.arguments.length; position += 1) {
+        const reserve = admitTypePublicationStep(work.typeWork, 1, 2);
+        if (reserve !== null) return refuseTypeConstruction(work.typeWork, reserve, origin, work.unit);
+        const actual = input.arguments[position];
+        if (actual === undefined) return callerDefect("rest preparation requires its dense actual authored argument inventory", origin);
+        if (actual.kind === "spread" && actual.tuple !== null)
+          return notDecidedYet("the native rest plan of a fixed tuple spread", origin);
+        arguments_.push(position);
+        parts.push({ kind: actual.kind === "value" ? "element" : "spread", occurrence: actual.occurrence, value: actual.value });
+      }
+      const plan = nativeArrayPlan(deps, occurrence, origin, parts, { kind: "fixed", type: parameter.type, element: array.element,
+        elementComponent: { root: { kind: "body", value: occurrence }, path: [
+          { kind: "parameter", signature: signature.id, index }, { kind: "array-element" },
+        ] },
+      }, work);
+      if (plan.kind === "refused") return plan;
+      parameters.push({ kind: "array-rest", parameter: index, arguments: arguments_, passing: parameter.passing, plan: plan.value });
+      rest = true;
+      continue;
+    }
     const next = supplied.next();
     if (next.done) {
       if (candidate.api.body === null || !parameter.acceptsOmission)
@@ -101,6 +139,8 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
       return notDecidedYet("the selected value of an omitted fixed formal", origin);
     }
     const argument = next.value;
+    nextAuthored = argument.index + 1;
+    partialSpread = argument.component !== null && argument.component + 1 !== input.arguments[argument.index]?.tuple?.length;
     const referenceShape = argument.component === null && candidate.api.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
     let needsReferenceProof = false;
@@ -159,7 +199,7 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
     }
     parameters.push({ kind: "argument", parameter: index, argument: argument.index, component: argument.component, passing: parameter.passing });
   }
-  if (!supplied.next().done) return notDecidedYet("the actual selected extra or rest formal transport", origin);
+  if (!rest && !supplied.next().done) return notDecidedYet("the actual selected extra or rest formal transport", origin);
   return { kind: "ok", diagnostics: [], value: { candidate: candidate.ordinal, advertised: candidate.advertised, api: candidate.api,
     bindings: candidate.bindings, implementationBindings: candidate.bindings, parameters,
     completion: { signature: signature.id, completion: signature.result, yielded: null, sent: null },
@@ -191,9 +231,14 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const variable = variableOf(deps, type, input.constraint.occurrence, input.group);
         if (variable !== null) reads.add(variable);
       }
+      let rangeAllowed: boolean | null = null;
       for (const argument of application.arguments) {
-        if ((argument.kind === "spread") !== (argument.tuple !== null) || argument.closure !== null)
+        if (argument.kind === "value" && argument.tuple !== null || argument.closure !== null)
           return notDecidedYet("the argument, receiver and generic contribution footprints", null);
+        if (argument.kind === "spread" && argument.tuple === null) {
+          rangeAllowed ??= readSignature(deps.types, candidate.apiSignature).parameters.at(-1)?.kind === "rest";
+          if (!rangeAllowed) return notDecidedYet("the argument, receiver and generic contribution footprints", null);
+        }
         const variable = variableOf(deps, argument.type, input.constraint.occurrence, input.group);
         if (variable !== null) reads.add(variable);
         if (argument.tuple !== null) for (const type of argument.tuple) {
@@ -303,7 +348,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         input: { ...operands, context: { occurrence: constraint.occurrence, origin: input.origin, bindings: rigidBindings(scope) } },
       } } };
       else {
-        const selected = completeCandidate(deps, operands, prepared, input.origin, constraint.application.arguments, input.referenceArgument, input);
+        const selected = completeCandidate(deps, operands, prepared, constraint.occurrence, input.origin, constraint.application.arguments, input.referenceArgument, input);
         if (selected.kind === "refused") return selected;
         outcome = { kind: "call", application: selected.value, operation: null };
       }

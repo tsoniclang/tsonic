@@ -90,7 +90,10 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
     if (parameter.parameter !== index || formal === undefined ||
       parameter.kind === "default" && (formal.kind !== "default" || !formal.acceptsOmission || parameter.initializer !== formal.initializer) ||
       parameter.kind === "omitted" && (!formal.acceptsOmission || formal.kind === "default" || formal.kind === "rest" || parameter.type !== formal.type) ||
-      parameter.kind === "rest" && (formal.kind !== "rest" || formal.passing !== parameter.passing) ||
+      (parameter.kind === "rest" || parameter.kind === "array-rest") && (formal.kind !== "rest" || formal.passing !== parameter.passing) ||
+      parameter.kind === "array-rest" && (signature === undefined || index !== signature.parameters.length - 1 || parameter.plan.result !== formal.type
+        || input.types.terms[parameter.plan.result]?.kind !== "array" || parameter.passing !== "by-value"
+        || parameter.plan.operands.length !== parameter.arguments.length || parameter.plan.operation.parts.length !== parameter.arguments.length) ||
       (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument")
         && (formal.kind === "rest" || formal.passing !== parameter.passing) ||
       parameter.kind === "reference-argument" && (decision.api.body === null || formal.type !== parameter.view.formal))
@@ -115,7 +118,7 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
       if (source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== parameter.view.caller))
         emit(output, "parameter-mapping-total", site, "reference-argument");
     }
-    if (parameter.kind === "rest") {
+    if (parameter.kind === "rest" || parameter.kind === "array-rest") {
       let previousArgument: number | null = null;
       for (const argument of parameter.arguments) {
         if (!ordinal(argument) || previousArgument !== null && compareNumber(argument, previousArgument) <= 0 ||

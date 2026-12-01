@@ -69,7 +69,24 @@ export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf }, ap
   let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
   const operands = application.parameters.map((mapping, parameter): TirArgument => {
     if (mapping.parameter !== parameter) return callerDefect("a call must retain its actual selected parameter order", origin);
-    if (mapping.kind === "rest") return notElaboratedYet("the selected rest argument transport of this call", origin);
+    if (mapping.kind === "rest") return notElaboratedYet("unselected rest staging at an executable call", origin);
+    if (mapping.kind === "array-rest") {
+      formals ??= signatureOf(application.completion.signature).parameters;
+      const formal = formals[parameter];
+      if (formal?.kind !== "rest" || formal.type !== mapping.plan.result || mapping.passing !== "by-value"
+        || mapping.arguments.length !== mapping.plan.operation.parts.length)
+        return callerDefect("a rest transport must retain its selected array formal and parts", origin);
+      if (mapping.arguments.length === 0) return { kind: "omitted", parameter, value: { kind: "empty-rest" } };
+      return { kind: "rest", parameter, parts: mapping.arguments.map((authored, position) => {
+        const source = argumentAt(authored);
+        const part = mapping.plan.operation.parts[position];
+        if (source === undefined || part === undefined || part.source.node !== source.expression
+          || (part.kind === "spread") !== (source.kind === "spread"))
+          return callerDefect("a rest transport must name its actual authored operand", origin);
+        return source.kind === "spread" ? { kind: "spread", expression: source.expression, tuple: null }
+          : { kind: "value", expression: source.expression };
+      }) };
+    }
     if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") {
       formals ??= signatureOf(application.completion.signature).parameters;
       const formal = formals?.[parameter];
@@ -377,8 +394,38 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a call must retain its one selected application decision", origin);
       const node = nodes[position];
       if (node?.kind !== "CallExpression") return callerDefect("a call decision must name its actual call syntax", origin);
-      if (decision.kind === "call" && decision.operation === null) applications[position] = { kind: "decided", decision: decision.application };
-      else if (decision.kind === "deferred" && decision.deferred.invocation.rule === "candidate"
+      if (decision.kind === "call" && decision.operation === null) {
+        applications[position] = { kind: "decided", decision: decision.application };
+        const rest = decision.application.parameters.at(-1);
+        if (rest?.kind === "array-rest") {
+          for (let partIndex = 0; partIndex < rest.arguments.length; partIndex += 1) {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+            const authored = rest.arguments[partIndex];
+            const part = rest.plan.operation.parts[partIndex];
+            const argument = authored === undefined ? undefined : constraint.application.arguments[authored];
+            const field = authored === undefined ? undefined : node.arguments.nodes[authored];
+            const operand = field?.kind === "SpreadElement" ? field.expression : field;
+            const destination = rest.plan.operands[partIndex];
+            if (operand === undefined || argument === undefined || part === undefined || destination === undefined
+              || part.source.body !== body.body || part.source.node !== operand.id
+              || argument.occurrence.body !== body.body || argument.occurrence.node !== operand.id
+              || (part.kind === "spread") !== (field?.kind === "SpreadElement"))
+              return callerDefect("a rest array fit must retain the actual authored argument occurrence", origin);
+            const from = finalType(argument.type, operand.origin);
+            if (part.kind === "spread") {
+              if (from !== destination) return callerDefect("a rest range must keep its actual selected native array", operand.origin);
+              continue;
+            }
+            const slot = positionOf(part.source);
+            if (flows[slot] !== undefined || part.embedding.kind === "refused")
+              return callerDefect("a rest element requires its one actual selected initialization fit", operand.origin);
+            const retained = admitTypePublicationStep(deps.typeWork, 0, 1);
+            if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, operand.origin, { query: "elaborateBody", key: body.body });
+            flows[slot] = { embedding: part.embedding, source: from, destination, role: "initialization" };
+          }
+        }
+      } else if (decision.kind === "deferred" && decision.deferred.invocation.rule === "candidate"
         && decision.deferred.invocation.input.kind === "call") applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
@@ -1471,15 +1518,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               return callerDefect("a field offset requires its actual selected layout operand and checked selector", node.origin);
             arguments_ = { kind: "field-offset-quote", loc: node.arguments.loc, layout: expressionOf(operand), selector };
           } else if (construction === null) {
+            const rest = selected.kind === "decided" ? selected.decision.callee.decision.parameters.at(-1) : undefined;
             arguments_ = { loc: node.arguments.loc, nodes: node.arguments.nodes.map((syntax, at): Expression<TypedPhase> => {
               if (syntax.kind !== "SpreadElement") return expressionOf(syntax);
               const checked = node.tsonic.application;
               const argument = checked.kind === "available" ? checked.value.arguments[at] : undefined;
-              if (argument?.kind !== "spread" || argument.expression !== syntax.expression.id
-                || argument.tuple.kind !== "available" || argument.tuple.value === null)
-                return callerDefect("a finite call spread must retain its actual checked operand and selected slots", syntax.origin);
+              if (argument?.kind !== "spread" || argument.expression !== syntax.expression.id || argument.tuple.kind !== "available")
+                return callerDefect("a call spread must retain its actual checked operand and selected shape", syntax.origin);
+              const nativeRange = argument.tuple.value === null && (selected.kind === "deferred"
+                || rest?.kind === "array-rest" && rest.arguments.includes(at));
+              if (argument.tuple.value === null && !nativeRange)
+                return callerDefect("a native call range must have its actual selected rest transport", syntax.origin);
               return { ...header(syntax), kind: "SpreadElement", expression: expressionOf(syntax.expression),
-                tsonic: { role: "finite-call-argument" } };
+                tsonic: { role: nativeRange ? "native-array-range" : "finite-call-argument" } };
             }) };
           } else {
             const descriptor = node.arguments.nodes[0];

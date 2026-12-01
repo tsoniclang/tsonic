@@ -1,5 +1,7 @@
 import type { TextParseResult } from "../diag/contract.js";
-import type { TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { NativeArrayPlan, TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
+import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
   BlockId, BoundProducerId, DefId, LayoutId, LibraryExportIdentity, LibraryModuleIdentity,
   LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef, OpenBoundaryId, OriginsId, PlaceId, ProducerId, ItemNodeRef,
@@ -50,7 +52,7 @@ type SyntaxValue = Token
   | { readonly kind: "invalid"; readonly offset: number; readonly text: string; readonly family: "string" | "number" | "other";
     readonly prefix: string; readonly positions: readonly number[]; readonly failure: Failure }
   | { readonly kind: "end"; readonly offset: number; readonly text: null };
-interface State { readonly text: string; offset: number; lookahead: SyntaxValue | null }
+interface State { readonly text: string; offset: number; lookahead: SyntaxValue | null; arrayPlan: MirArrayPlanCodec | null }
 interface RecordReader { readonly names: Set<string> }
 type Decoded<Value> = { readonly kind: "value"; readonly value: Value } | { readonly kind: "invalid"; readonly failure: Failure };
 type Decode<Value> = (state: State, input: SyntaxValue) => Decoded<Value>;
@@ -1487,7 +1489,15 @@ const referenceArgumentField: Decode<ReferenceArgumentField> = (state, input) =>
           then(readField(state, values, "callerType", typeIdentity), callerType =>
             then(readField(state, values, "formalType", typeIdentity), formalType =>
               finishRecord<ReferenceArgumentField>(state, values, { parent, caller, formal, callerType, formalType })))))));
-const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","converted-argument","reference-argument","default","omitted","rest"]), kind => {
+const readArrayPlan: Decode<NativeArrayPlan> = (state, input) => {
+  state.arrayPlan ??= createMirArrayPlanCodec();
+  const result = state.arrayPlan.parse(state.text, input.offset);
+  if (result.kind === "invalid-text") return { kind: "invalid", failure: result };
+  state.offset = result.value.end;
+  state.lookahead = null;
+  return accept(result.value.value);
+};
+const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","converted-argument","reference-argument","default","omitted","rest","array-rest"]), kind => {
   switch (kind) {
     case "argument": return then(fields(state, input, "argument"), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
@@ -1522,11 +1532,13 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
     then(readField(state, values, "type", typeIdentity), typeValue =>
       finishRecord<ParameterMapping>(state, values, { kind: "omitted", parameter: parameterValue, type: typeValue }))));
-    case "rest": return then(fields(state, input, "rest"), values =>
+    case "rest": case "array-rest": return then(fields(state, input, kind), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
     then(readField(state, values, "arguments", (state, input) => sequence(state, input, scalarNumber)), argumentsValue =>
     then(readField(state, values, "passing", (state, input) => literal(state, input, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"])), passingValue =>
-      finishRecord<ParameterMapping>(state, values, { kind: "rest", parameter: parameterValue, arguments: argumentsValue, passing: passingValue })))));
+      kind === "rest" ? finishRecord<ParameterMapping>(state, values, { kind, parameter: parameterValue, arguments: argumentsValue, passing: passingValue })
+        : then(readField(state, values, "plan", readArrayPlan), plan =>
+          finishRecord<ParameterMapping>(state, values, { kind, parameter: parameterValue, arguments: argumentsValue, passing: passingValue, plan }))))));
   }
 });
 
@@ -1562,7 +1574,7 @@ const errorInvalidation: Decode<ErrorInvalidationFact> = (state, input) =>
       }))));
 
 const parse = <Value>(text: string, decode: Decode<Value>): TextParseResult<Value> => {
-  const state: State = { text, offset: 0, lookahead: null };
+  const state: State = { text, offset: 0, lookahead: null, arrayPlan: null };
   const decoded = then(decode(state, peek(state)), value => {
     const next = peek(state);
     return next.kind === "end" ? accept(value) : fail(next, ["end of document"]);
