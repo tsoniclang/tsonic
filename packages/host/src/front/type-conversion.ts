@@ -771,8 +771,29 @@ function signatureInput(graph: TypeGraph, signature: RawSignature, result: RawTy
     throw new TypeError("front: a callable type requires its actual type-parameter and receiver answers");
   if (signature.composition !== null) throw new TypeError("front: composed callable signature conversion is not implemented");
   const declaration = signature.declaration;
-  if (declaration === null) throw new TypeError("front: declarationless callable signature conversion is not implemented");
-  const definition = graph.conversion.deps.definitionOf(declaration);
+  let definition: SignatureInput["declaration"] = null;
+  let owner: SignatureInput["owner"];
+  if (declaration === null) {
+    const captured = signature.owner;
+    if (signature.kind !== "construct" || captured === null || signature.receiver.value !== null)
+      throw new TypeError("front: declarationless callable signature conversion requires an actual implicit constructor class");
+    const { deps, raw, typeWork } = graph.conversion;
+    const stop = admitTypePublicationStep(typeWork);
+    if (stop !== null) return stop;
+    const source = sourceOccurrence(deps, captured);
+    const row = raw.types.types[result];
+    const component = row === undefined ? undefined : raw.types.components[row.component];
+    const form = row?.form.kind === "available" ? row.form.value : null;
+    if ((source?.kind !== "ClassDeclaration" && source?.kind !== "ClassExpression")
+      || component?.path?.prefix !== null || component.path.step.kind !== "result" || component.path.step.signature !== signature.id
+      || !sameSource(component.root, captured) || form?.kind !== "declared" || form.facet !== "instance"
+      || !sameSource(form.declaration, captured))
+      throw new TypeError("front: an implicit constructor requires its own qualified class and actual instance result");
+    owner = { kind: "item", value: { owner: deps.definitionOf(captured), node: captured.node } };
+  } else {
+    definition = graph.conversion.deps.definitionOf(declaration);
+    owner = { kind: "item", value: { owner: definition, node: declaration.node } };
+  }
   let receiver: TyId | null = null;
   const selected = signature.receiver.value;
   if (selected !== null) {
@@ -783,7 +804,7 @@ function signatureInput(graph: TypeGraph, signature: RawSignature, result: RawTy
     const table = graph.conversion.raw.types;
     const component = table.components[selected.component];
     const checked = table.types[selected.type];
-    if (source?.module !== declaration.module || authored?.explicitReceiver !== true || authored.parent !== declaration.node
+    if (declaration === null || source?.module !== declaration.module || authored?.explicitReceiver !== true || authored.parent !== declaration.node
       || selected.kind !== "required" || selected.acceptsOmission || selected.initializer !== null
       || component?.id !== selected.component || signature.owner === null || !sameSource(component.root, signature.owner)
       || component.path?.prefix !== null || component.path.step.kind !== "receiver" || component.path.step.signature !== signature.id
@@ -814,6 +835,6 @@ function signatureInput(graph: TypeGraph, signature: RawSignature, result: RawTy
       initializer: parameter.initializer === null ? null : encodeBodyId({ owner: parameterDefinition, role: "default-argument", ordinal: 0 }),
       acceptsOmission: parameter.acceptsOmission });
   }
-  return { declaration: definition, owner: { kind: "item", value: { owner: definition, node: declaration.node } }, composition: null,
+  return { declaration: definition, owner, composition: null,
     kind: signature.kind, typeParameters, receiver, parameters, result: typeReference(graph, result, dependencies) };
 }

@@ -341,6 +341,7 @@ interface SignatureDraft {
   readonly signature: Signature;
   readonly target: RawSignatureId | null;
   readonly owner: RawNodeRef;
+  readonly retainedOwner: RawNodeRef | null;
   readonly kind: "call" | "construct";
   readonly declaration: RawNodeRef | null;
   readonly parameterInfos: ReturnType<TypeShapeQueries["getSignatureParameterInfos"]>;
@@ -5098,19 +5099,32 @@ function rawSignature(scope: CaptureScope, signature: Signature, owner: RawNodeR
   return id;
 }
 
-function captureSignature(scope: CaptureScope, id: RawSignatureId, signature: Signature, owner: RawNodeRef, kind: "call" | "construct",
+function captureSignature(scope: CaptureScope, id: RawSignatureId, signature: Signature, occurrence: RawNodeRef, kind: "call" | "construct",
   use: SignatureBindingUse | null): void {
   const program = scope.program;
   const declarationNode = scope.checker.getSignatureDeclaration(signature);
   const declaration = declarationNode === undefined ? null : referenceTo(scope, program, declarationNode);
   if (scope.meter.refusal !== null) return;
+  let retainedOwner = declaration === null ? null : occurrence;
+  if (declarationNode === undefined && kind === "construct") {
+    if (!admit(scope, "edges")) return;
+    const constructorClass = signature.constructorClass;
+    if (constructorClass !== undefined) {
+      const syntax = scope.checked.ast.kindName(constructorClass);
+      if (syntax !== "KindClassDeclaration" && syntax !== "KindClassExpression")
+        return throwInvariant(invariant("An implicit constructor must retain its actual native class."));
+      retainedOwner = requiredCallReference(scope, constructorClass);
+      if (retainedOwner === null) return;
+    }
+  }
+  const owner = retainedOwner ?? occurrence;
   const original = signature.target;
   if (original === signature) return throwInvariant(invariant("A signature cannot be its own original target."));
   const target = original === undefined ? null : rawSignature(scope, original, owner, kind);
   if (original !== undefined && target === null) return;
   const parameterInfos = signatureParameters(scope, signature);
   if (parameterInfos === null) return;
-  scope.tables.pending.push({ kind: "signature-parameter", index: 0, draft: { id, signature, target, owner, kind, declaration,
+  scope.tables.pending.push({ kind: "signature-parameter", index: 0, draft: { id, signature, target, owner, retainedOwner, kind, declaration,
     parameterInfos, parameters: [], use } });
 }
 
@@ -5349,7 +5363,7 @@ function captureSignatureTail(scope: CaptureScope, draft: SignatureDraft): void 
   if (scope.meter.refusal !== null) return;
   const result = enqueueRawType(scope, answer, resultPosition, operator ?? authored ?? originalUse ?? direct, use, null);
   scope.tables.signatures[id] = {
-    id, target, owner, declaration, kind, typeParameters: available(typeParameters), receiver: available(receiver), parameters,
+    id, target, owner: draft.retainedOwner, declaration, kind, typeParameters: available(typeParameters), receiver: available(receiver), parameters,
     result: available(result), composition: null,
   };
 }

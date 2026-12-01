@@ -33,6 +33,47 @@ function rejects(actual, raw, root, pattern, overrides = {}) {
   assert.equal(conversion.convertedSignatures.size, 0);
 }
 
+test("implicit construct signatures independently retain the actual class of each native signature", async () => {
+  const actual = await captured(`
+    class Root {}
+    class Middle extends Root {}
+    class Leaf extends Middle {}
+    class Unrelated {}
+    export function make() { return new Leaf(); }
+    export function other() { return new Unrelated(); }
+  `);
+  const { raw, fixture, conversion } = actual;
+  const [base, middle, leaf, unrelated, make] = raw.tree.statements.nodes;
+  const invocation = make.body.statements.nodes[0].expression;
+  const application = raw.calls.find(row => row.invocation.node === invocation.id);
+  assert.equal(application.kind, "applicable");
+  const signature = raw.types.signatures[application.declarationOrder.value[application.declarationOrdinal]];
+  const types = fixture.types.createTypeInterner();
+  const deps = fixture.lowerDepsFor(actual.definitions, types, actual.source);
+  const graph = conversion.createTypeConversion(deps, raw);
+  let current = signature;
+  for (const owner of [leaf, middle, base]) {
+    assert.equal(current.declaration, null);
+    assert.deepEqual(current.owner, { module: raw.module, node: owner.id });
+    const converted = conversion.signatureOf(graph, current.id);
+    assert.equal(converted.kind, "complete");
+    const checked = fixture.types.readSignature(types, converted.value);
+    assert.equal(checked.kind, "construct");
+    assert.equal(checked.declaration, null);
+    const classDefinition = deps.definitionOf(current.owner);
+    assert.deepEqual(checked.owner, { kind: "item", value: { owner: classDefinition, node: owner.id } });
+    const result = fixture.types.readType(types, checked.result);
+    assert.equal(result.kind, "declared");
+    assert.equal(result.definition, classDefinition);
+    assert.equal(result.facet, "instance");
+    if (owner === base) assert.equal(current.target, null);
+    else current = raw.types.signatures[current.target];
+  }
+  const crossed = structuredClone(raw);
+  crossed.types.signatures[signature.id].owner = { module: raw.module, node: unrelated.id };
+  rejects(actual, crossed, { kind: "signature", id: signature.id }, /own qualified class and actual instance result/u);
+});
+
 test("an authored numeric union cannot borrow an equal native answer from another operand", async () => {
   const actual = await captured("export type Exact = 9007199254740992 | 9007199254740993;");
   const declaration = actual.raw.tree.statements.nodes[0];
