@@ -10,7 +10,7 @@ import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, projectBindingScope, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import { checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
-import type { BodyInstance, MemberInventory } from "../ir-types/contract.js";
+import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -536,7 +536,32 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const declaration = storage.field;
         const paid = admitTypePublicationStep(deps.typeWork, 1 + declaration.length, 1);
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
-        const scoped = projectBindingScope(constraint.bindings, deps.bindingScopeOf(declaration),
+        const scope = deps.bindingScopeOf(declaration);
+        let supplied: BindingVector = constraint.bindings;
+        if (storage.parent === null) {
+          const receiver = readType(deps.types, storage.receiver);
+          if (receiver.kind === "declared" && storage.declaration === receiver.definition) {
+            const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
+            if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, origin, unit);
+            const actual = deps.bindingScopeOf(receiver.definition);
+            if (actual.classParameters.length !== receiver.arguments.length
+              || actual.selfOwners.length !== 1 || actual.selfOwners[0] !== receiver.definition)
+              return callerDefect(PORT, "a nominal field requires its actual receiver class and self scope");
+            const classBindings: TypeBinding[] = [];
+            for (let position = 0; position < actual.classParameters.length; position += 1) {
+              const row = admitTypePublicationStep(deps.typeWork, 1, 1);
+              if (row !== null) return refuseTypeConstruction(deps.typeWork, row, origin, unit);
+              const parameter = actual.classParameters[position];
+              const type = receiver.arguments[position];
+              if (parameter === undefined || type === undefined)
+                return callerDefect(PORT, "a nominal field needs every actual receiver binding");
+              classBindings.push({ kind: "bound", parameter, type });
+            }
+            supplied = { ...supplied, classBindings,
+              selfBindings: [{ kind: "bound", owner: receiver.definition, type: storage.receiver }] };
+          }
+        }
+        const scoped = projectBindingScope(supplied, scope,
           (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
         if (scoped.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, scoped.stop, origin, unit);
         if (scoped.value === null) return callerDefect(PORT, "a native field needs its actual selected declaration scope");

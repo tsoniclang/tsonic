@@ -8,7 +8,7 @@ import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirDeclarationScop
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedInterfaceDescription, InterfaceDescriptionRecipe, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedInterfaceDescription, InterfaceDeclarationSlots, InterfaceDescriptionRecipe, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -46,7 +46,8 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
 }
 
-type InterfaceGroup = Extract<NominalDefinition, { readonly kind: "merged-interface" }>;
+type InterfaceGroup = Extract<NominalDefinition, { readonly kind: "merged-interface" }>
+  | (InterfaceDeclarationSlots & { readonly kind: "single-interface" });
 
 function sameGroup(left: InterfaceGroup, right: InterfaceGroup): boolean {
   return left.definitions.length === right.definitions.length && left.slots.length === right.slots.length
@@ -261,7 +262,10 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
         if (slot.scope === "local") ++local;
         slots.push({ scope: slot.scope, parameters });
       }
-      const result: InterfaceGroup = { kind: "merged-interface", definitions: definitionsInGroup, slots };
+      if (definitionsInGroup.length === 0) return fail("An interface description retains its actual declaring inventory.");
+      const result: InterfaceGroup = definitionsInGroup.length === 1
+        ? { kind: "single-interface", definitions: definitionsInGroup, slots }
+        : { kind: "merged-interface", definitions: definitionsInGroup, slots };
       let prior: InterfaceGroup | undefined;
       for (const definition of definitionsInGroup) {
         const step = admit();
@@ -285,7 +289,10 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       retainDescription(authority, recipe);
     }
   }
-  const nominalOf = (definition: DefId) => groups.get(definition) ?? scopesOf(definition)?.nominalOf(definition) ?? null;
+  const nominalOf = (definition: DefId) => {
+    const group = groups.get(definition);
+    return group?.kind === "merged-interface" ? group : scopesOf(definition)?.nominalOf(definition) ?? null;
+  };
   const interfaceDescriptionOf = (definition: DefId): CheckedInterfaceDescription | null => {
     const group = groups.get(definition);
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;

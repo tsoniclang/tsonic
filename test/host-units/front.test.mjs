@@ -1378,7 +1378,8 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
 
   const callSnapshot = projectSnapshot({ sourceFiles: { "main.ts":
     'import { read } from "native:thing"; export function use(input:boolean):boolean { return read(input); }' }, libraries,
-    providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference] });
+    providerPackages: [{ root: "/provider-one", name: "provider-one-pkg" }], declarationProviders: [registration.reference],
+    externalEntries: [{ module: fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts"), name: "use" }] });
   const callSession = openAndCapture(callSnapshot, [registration]);
   const caller = captureSingleModule(front, callSession.deps, callSession.program, callSnapshot.entryPoint);
   assert.equal(caller.kind, "ok");

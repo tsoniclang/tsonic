@@ -351,9 +351,11 @@ export function createHirSchema(): HirSchema {
       hirVariant("index", [["ordinal", "number"], ["occurrence", "NodeRef"], ["receiver", "NodeRef"], ["key", "NodeRef"]])),
     HirDiagnosticRoot: hirRecord("HirDiagnosticRoot", [["diagnostic", "number"], ["owner", sourceReference], ["obligations", hirArray("ProofObligation")]]),
     HirModuleLink: hirRecord("HirModuleLink", [["declaration", "NodeId"], ["evaluation", hirLiteral("eager", "erased", "deferred")]]),
+    HirCallableFamily: hirRecord("HirCallableFamily", [["implementation", "DefId"], ["headers", hirArray("DefId")]]),
     HirModule: hirRecord("HirModule", [["module", "ModuleId"], ["tree", "SourceFile"], ["items", hirArray("HirDeclarationEntry")],
       ["bodies", hirArray("HirBody")], ["exports", hirArray("HirModuleExport")], ["bindings", hirArray("HirModuleBinding")],
-      ["moduleLinks", hirArray("HirModuleLink")], ["checkerDiagnostics", hirArray("Diagnostic")], ["obligations", hirArray("HirDiagnosticRoot")]]),
+      ["moduleLinks", hirArray("HirModuleLink")], ["callableFamilies", hirArray("HirCallableFamily")],
+      ["checkerDiagnostics", hirArray("Diagnostic")], ["obligations", hirArray("HirDiagnosticRoot")]]),
   });
 }
 

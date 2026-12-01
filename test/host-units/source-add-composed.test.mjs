@@ -37,6 +37,139 @@ before(async () => {
 
 const EXPANSION = { maximumDepth: 64, maximumVisits: 4096, maximumUnionMembers: 64, maximumIntersectionMembers: 64 };
 
+test("an authored overload family survives independent Program publication without an activation", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createProgramVerificationWork, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyCallableFamilies } = await import("../../packages/host/dist/ir-program/verify-module.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const source = `
+    export function pick(value: boolean): boolean;
+    export function pick(value: boolean, other: boolean): boolean;
+    export function pick(value: boolean, other?: boolean): boolean { return value; }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
+  assert.equal(chapter.tree.kind, "ready-root");
+  const [first, second, implementation] = chapter.tree.root.statements.nodes;
+  assert.equal(implementation.kind, "ready-callable");
+  assert.deepEqual(chapter.callableFamilies, [{
+    implementation: implementation.node.tsonic.definition,
+    headers: [first.node.tsonic.definition, second.node.tsonic.definition],
+  }]);
+  for (const header of [first, second]) {
+    assert.equal(header.node.tsonic.signatures[0].role, "advertised");
+    assert.equal(header.node.tsonic.signatures[0].body, null);
+  }
+  const implementationBodies = index.bodies.filter(body => body.owner === implementation.node.tsonic.definition);
+  assert.equal(implementationBodies.length, 1);
+  assert.equal(implementationBodies[0].kind, "template");
+  assert.equal(index.dependencyInventory.operations.length, 1);
+  const bytes = printModuleBodies(index, chapter);
+  const decoded = parseModuleBodies(index, bytes);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
+  assert.deepEqual(decoded.value.callableFamilies, chapter.callableFamilies);
+  assert.equal(printModuleBodies(index, decoded.value), bytes);
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
+  const findings = [];
+  const resources = createProgramVerificationWork(input.limits.instantiation, createAccount(input.limits.dataflow));
+  assert.equal(verifyCallableFamilies(decoded.value, proof, resources, findings), null);
+  assert.deepEqual(findings, []);
+  const [family] = chapter.callableFamilies;
+  const changed = { ...chapter, callableFamilies: [{ ...family, headers: [...family.headers].reverse() }] };
+  assert.equal(verifyCallableFamilies(changed, proof, resources, findings), null);
+  assert.deepEqual(findings.map(finding => finding.rule), ["chunk-callable-families-exact"]);
+
+  const headerReads = [];
+  const headers = new Array(family.headers.length);
+  for (const [ordinal, header] of family.headers.entries()) Object.defineProperty(headers, ordinal, { get() {
+    headerReads.push(ordinal);
+    return header;
+  } });
+  const beforeHeader = 4 + 2 * family.implementation.length;
+  const under = createAccount({ ...input.limits.dataflow, maximumWork: beforeHeader });
+  const bounded = createProgramVerificationWork(input.limits.instantiation, under);
+  const withheld = { ...chapter, callableFamilies: [{ ...family, headers }] };
+  const stopped = verifyCallableFamilies(withheld, proof, bounded, []);
+  assert.equal(stopped === accountFailure(under), true);
+  assert.equal(stopped.kind, "resource-limit");
+  assert.deepEqual(headerReads, []);
+});
+
+test("named receiver fields retain the bound declaration, by-reference place and actual read footprint", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export interface Box<T> { value: T; unused: boolean; }
+    export interface Other<T> { value: T; }
+    export function flag(box: Box<boolean>): boolean { return box.value; }
+    export function text(box: Box<string>): string { return box.value; }
+    export function other(box: Other<boolean>): boolean { return box.value; }
+  `, ["flag", "text", "other"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const [box, other] = chapter.tree.root.statements.nodes.map(slot => slot.node);
+  const terms = result.value.index.types.terms;
+  const callable = name => chapter.tree.root.statements.nodes.find(slot => slot.kind === "ready-callable" && slot.node.name.text === name).node;
+  for (const [name, definition, expected] of [["flag", box, { kind: "primitive", primitive: "bool" }],
+    ["text", box, { kind: "string" }], ["other", other, { kind: "primitive", primitive: "bool" }]]) {
+    const owner = callable(name).tsonic.definition;
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === owner);
+    assert.ok(selected);
+    const field = definition.members.nodes[0].tsonic.definition;
+    const access = selected.tir.root.statements.nodes[0].expression;
+    const decision = access.tsonic.selection.decision.decision;
+    assert.equal(decision.primary, field);
+    assert.deepEqual(decision.selectedDeclarations, [field]);
+    assert.deepEqual(decision.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
+    assert.deepEqual(terms[decision.read], expected);
+    const receiver = selected.tir.locals[0].storage;
+    assert.deepEqual(terms[receiver], { kind: "declared", definition: definition.tsonic.definition,
+      arguments: [decision.read], facet: "instance", extent: null });
+    assert.deepEqual(decision.bindings.classBindings, [{ kind: "bound",
+      parameter: definition.typeParameters.nodes[0].tsonic.parameter.declaration, type: decision.read }]);
+    const [facts] = selected.facts;
+    const [projection] = facts.arena.projections;
+    assert.equal(facts.arena.projections.length, 1);
+    assert.equal(projection.projection.kind, "field");
+    assert.deepEqual(projection.projection.member.decision, decision);
+    const read = facts.origins.reads.find(row => row.node === access.id);
+    assert.ok(read);
+    assert.equal(selected.mir.places[read.place].base.kind, "place");
+    assert.equal(facts.origins.writes.some(write => write.place === read.place), false);
+  }
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const ready = name => [...typed.value.bodies.values()].find(body => body.owner === callable(name).tsonic.definition && body.bindings.kind === "instantiated");
+  const local = ready("flag");
+  const foreign = ready("other");
+  const fieldOf = body => body.root.statements.nodes[0].expression;
+  const checkedContext = typed.value.verifierOf(input.snapshot.entryPoint);
+  assert.deepEqual(verifyBody(checkedContext, local), []);
+  const original = fieldOf(local).tsonic;
+  try {
+    fieldOf(local).tsonic = { ...original, selection: fieldOf(foreign).tsonic.selection };
+    assert.equal(verifyBody(checkedContext, local).some(finding => finding.rule === "member-origin"), true);
+  } finally {
+    fieldOf(local).tsonic = original;
+  }
+});
+
 test("Typed tuple bindings preserve the actual producer and reject same-carrier crossed destinations", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");

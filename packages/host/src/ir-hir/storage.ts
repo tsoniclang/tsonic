@@ -25,7 +25,8 @@ type ObjectAliasReference = Extract<TypeNode<CheckedPhase>, { readonly kind: "Ty
 type ObjectUnion = Extract<TypeNode<CheckedPhase>, { readonly kind: "UnionType" }>;
 type AbsenceAnnotation = Extract<TypeNode<CheckedPhase>, { readonly kind: "LiteralType" | "UndefinedKeyword" }>;
 type ObjectAnnotation = TypeLiteral | ObjectUnion | AbsenceAnnotation;
-type CompleteObjectAnnotation<Value> = (syntax: ObjectAnnotation, alias: ObjectAlias | null) => Value | null | undefined;
+type InterfaceContainer = Extract<HirNode, { readonly kind: "InterfaceDeclaration" }>;
+type CompleteObjectAnnotation<Value> = (syntax: ObjectAnnotation | InterfaceContainer, alias: ObjectAlias | null) => Value | null | undefined;
 
 function absenceAnnotation(node: TypeNode<CheckedPhase>): node is AbsenceAnnotation {
   return node.kind === "UndefinedKeyword" || node.kind === "LiteralType" && node.literal.kind === "NullKeyword";
@@ -40,7 +41,10 @@ function isObjectAliasReference(annotation: TypeNode<CheckedPhase>): annotation 
 }
 
 function objectAliasOwner(annotation: ObjectAliasReference, read: CheckedSourceStorageRead): DefId | null | undefined {
-  if (annotation.typeArguments !== null) return null;
+  return annotation.typeArguments === null ? objectReferenceOwner(annotation, read) : null;
+}
+
+function objectReferenceOwner(annotation: ObjectAliasReference, read: CheckedSourceStorageRead): DefId | null | undefined {
   const name = annotation.kind === "TypeReference" ? annotation.typeName
     : annotation.isTypeOf || annotation.attributes !== null ? null : annotation.qualifier;
   if (name === null || name.parent !== annotation.id || name.tsonic.role !== "type-name") return null;
@@ -58,6 +62,8 @@ function objectAliasOwner(annotation: ObjectAliasReference, read: CheckedSourceS
     ? target.value.definitions[0] : null;
 }
 
+type ObjectContainer = TypeLiteral | InterfaceContainer;
+
 function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, read: CheckedSourceStorageRead):
   TypeNode<CheckedPhase> | null | undefined {
   let current = annotation;
@@ -72,13 +78,13 @@ function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, r
   }
 }
 
-function ordinaryObjectAlias<Value>(definition: DefId, type: TyId, read: CheckedSourceStorageRead,
+function ordinaryObjectAlias<Value>(definition: DefId, first: HirNode | null, type: TyId, read: CheckedSourceStorageRead,
   complete: CompleteObjectAnnotation<Value>): Value | null | undefined {
   const { itemOf, admit } = read;
   let selected = definition;
+  let alias = first;
   let followed: Set<DefId> | null = null;
   for (;;) {
-    const alias = itemOf(selected);
     if (alias?.kind !== "TypeAliasDeclaration" || alias.tsonic.definition !== selected || alias.typeParameters !== null
       || alias.tsonic.type.kind !== "available" || alias.tsonic.type.value !== type || !ordinaryObjectRepresentation(alias.tsonic.core)) return null;
     const annotation = alias.type;
@@ -96,10 +102,11 @@ function ordinaryObjectAlias<Value>(definition: DefId, type: TyId, read: Checked
     if (!admit(6 + next.length, 0)) return undefined;
     if (followed.has(next)) return null;
     selected = next;
+    alias = itemOf(next);
   }
 }
 
-function objectAnnotation<Value>(annotation: TypeNode<CheckedPhase> | null, type: TyId, read: CheckedSourceStorageRead,
+function objectAnnotation<Value>(annotation: TypeNode<CheckedPhase> | null, type: TyId, read: CheckedSourceObjectRead,
   use: "storage" | "field", complete: CompleteObjectAnnotation<Value>): Value | null | undefined {
   if (annotation === null) return null;
   const target = transparentAnnotation(annotation, type, read);
@@ -108,10 +115,22 @@ function objectAnnotation<Value>(annotation: TypeNode<CheckedPhase> | null, type
     return ordinaryObjectRepresentation(target.tsonic.core) ? complete(target, null) : null;
   if (!isObjectAliasReference(target)) return null;
   if (use === "field" && !read.admit(1, 0)) return undefined;
-  const definition = objectAliasOwner(target, read);
+  const applied = target.typeArguments !== null;
+  if (use === "field" && applied) return null;
+  if (applied && !read.admit(1, 0)) return undefined;
+  const definition = objectReferenceOwner(target, read);
   if (definition == null) return definition;
   if (use === "field" && !read.admit(6 + definition.length, 0)) return undefined;
-  return ordinaryObjectAlias(definition, type, read, complete);
+  const declaration = read.itemOf(definition);
+  if (use === "storage" && declaration?.kind === "InterfaceDeclaration") {
+    if (declaration.tsonic.definition !== definition || !ordinaryObjectRepresentation(target.tsonic.core)
+      || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
+    if (!read.admit(2 + definition.length, 0)) return undefined;
+    const term = read.typeOf(type);
+    return term?.kind === "declared" && term.definition === definition && term.facet === "instance" && term.extent === null
+      ? complete(declaration, null) : null;
+  }
+  return applied ? null : ordinaryObjectAlias(definition, declaration, type, read, complete);
 }
 
 function captureStorage(body: HirBody, local: HirLocal, type: TyId, read: CheckedSourceStorageRead):
@@ -148,7 +167,7 @@ interface SavedHolding<Proof> {
 
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
-function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: TypeLiteral, presence: SourceObjectFieldPresence | null) => Proof | null,
+function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,
   body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null): HoldingProof<Proof> {
   let initial: HirLocal | undefined;
   if (local.body === body.body) {
@@ -180,12 +199,12 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
   let reached: Set<HirLocal> | null = null;
   let captured: Set<HirLocal> | null = null;
   let alias: DefId | null = null;
-  let container: TypeLiteral | null = null;
+  let container: ObjectContainer | null = null;
   let presence: SourceObjectFieldPresence | null = null;
   let current = initial.id;
   let currentBody = body;
   let localRow = initial;
-  const retain = (actual: DefId, actualContainer: TypeLiteral | null, optional: SourceObjectFieldPresence | null): boolean => {
+  const retain = (actual: DefId, actualContainer: ObjectContainer | null, optional: SourceObjectFieldPresence | null): boolean => {
     alias ??= actual;
     if (alias !== actual) return false;
     if (actualContainer !== null) {
@@ -288,6 +307,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
         const owner = actual;
         const retained = annotation === null ? retain(owner, null, null)
           : objectAnnotation(annotation, type, read, "storage", (syntax, selectedAlias) => {
+            if (syntax.kind === "InterfaceDeclaration") return retain(syntax.tsonic.definition, syntax, null);
             if (syntax.kind === "TypeLiteral") return retain(selectedAlias?.tsonic.definition ?? owner, syntax, null);
             if (syntax.kind !== "UnionType") return null;
             if (!admit(1, 0)) return undefined;
@@ -428,7 +448,8 @@ function optionalObjectValue(annotation: ObjectUnion, alias: ObjectAlias | null,
         if (native?.kind !== "intrinsic" || native.intrinsic !== "absence") return null;
       }
       const opened = objectAnnotation<true | Pick<OptionalUnionFrame, "union" | "arms" | "owner">>(arm, armType, read, "field", (syntax, nestedOwner) => {
-        if (syntax.kind !== "UnionType") return !allowsNestedPresent && absenceAnnotation(syntax) ? true : null;
+        if (syntax.kind !== "UnionType")
+          return syntax.kind !== "InterfaceDeclaration" && !allowsNestedPresent && absenceAnnotation(syntax) ? true : null;
         if (!admit(1, 0)) return undefined;
         if (syntax === union || active?.has(syntax) === true) return null;
         const nestedArms = syntax.types.nodes;
@@ -486,7 +507,7 @@ interface CheckedField {
 }
 
 type ObjectOperandSelection<Proof> = (holding: SourceObjectHolding, memberOwner: DefId,
-  container: TypeLiteral, parent: SourceObjectField | null) => Proof | null;
+  container: ObjectContainer, parent: SourceObjectField | null) => Proof | null;
 
 function fieldHolding(source: CheckedField, value: FieldValue, admit: CheckedSourceObjectRead["admit"]): SourceObjectHolding | null {
   const payload = source.access.tsonic;
@@ -503,7 +524,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
   const { nodeOf, itemOf, admit } = read;
   let fields: Map<NodeId, CheckedField> | null = null;
   const select = (reached: ReachedField, holding: SourceObjectHolding, memberOwner: DefId,
-    container: TypeLiteral, parent: SourceObjectField | null): CheckedField | null => {
+    container: ObjectContainer, parent: SourceObjectField | null): CheckedField | null => {
     if (!admit(1, 0)) return null;
     const property = qualifiedSourceField(memberOwner, container, reached.declaration, itemOf);
     if (property === null) return null;
@@ -642,7 +663,7 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
   return holding === null ? null : select(holding, fieldMemberOwner(value, holding), value.container, proof);
 }
 
-function qualifiedSourceField(owner: DefId, container: FieldValue["container"], definition: DefId, itemOf: (definition: DefId) => HirNode | null) {
+function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, itemOf: (definition: DefId) => HirNode | null) {
   const field = itemOf(definition);
   if (field?.kind !== "PropertySignature" || field.postfixToken?.kind === "ExclamationToken" || field.tsonic.parent !== owner
     || field.parent !== container.id
@@ -744,7 +765,7 @@ export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = (s
     || argument.tsonic.value.views.read.kind !== "available" || argument.tsonic.value.views.read.value !== site.caller
     || !read.admit(1, 0)) return null;
   const caller = heldObjectOperand(site.body, argument, read, (holding, memberOwner, container) => {
-    if (holding.receiver !== site.caller) return null;
+    if (holding.receiver !== site.caller || container.kind !== "TypeLiteral") return null;
     return referenceSurface(memberOwner, container, site.caller, read);
   });
   if (caller === null || !read.admit(1, 0)) return null;

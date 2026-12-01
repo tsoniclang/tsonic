@@ -101,7 +101,8 @@ test("membersOf returns only inventory metadata without reading member types, ch
 
 test("membersOf preserves callable identity and reports only genuine open parameter or dynamic reasons", () => {
   const interner = types.createTypeInterner();
-  const deps = { types: interner, typeWork: fixtureTypeWork(types), modules: [], typeExpansion: expansion };
+  const deps = { types: interner, typeWork: fixtureTypeWork(types), modules: [], typeExpansion: expansion,
+    interfaceDescriptionOf: () => null };
   const callable = insertFixtureType(types, interner, { kind: "callable", calls: [], constructs: [] });
   const inventory = answer(deps, callable);
   assert.deepEqual(inventory.members, []);
@@ -113,7 +114,7 @@ test("membersOf preserves callable identity and reports only genuine open parame
     assert.deepEqual(answer(deps, receiver).completeness, { kind: "open", reasons: [reason] });
   }
   const declared = insertFixtureType(types, interner, { kind: "declared", definition, arguments: [], facet: "instance", extent: null });
-  assert.throws(() => declarations.membersOf(deps, declared), /actual retained checker inventory for declared/);
+  assert.throws(() => declarations.membersOf(deps, declared), /actual checked description/);
 });
 
 test("memberTypeOf reads only the requested declared structural member, without choosing a receiver representation", async () => {
@@ -161,7 +162,8 @@ test("memberTypeOf does not guess an inference result, unretained association, o
   const receiver = alias.type.tsonic.type.value;
   const shape = types.readType(actual.interner, receiver);
   const nodes = fixture.hir.indexSyntaxTree(actual.checked.tree);
-  const deps = { modules: [{ module: actual.checked, nodes }], types: actual.interner, typeWork: fixtureTypeWork(types), typeExpansion: expansion };
+  const deps = { modules: [{ module: actual.checked, nodes }], types: actual.interner, typeWork: fixtureTypeWork(types),
+    typeExpansion: expansion, interfaceDescriptionOf: () => null };
   const flag = shape.members.findIndex(member => member.key.value === "flag");
   const declaration = nodes.find(node => node.kind === "PropertySignature");
   assert.equal(flag >= 0 && declaration !== undefined, true);
@@ -183,7 +185,7 @@ test("memberTypeOf does not guess an inference result, unretained association, o
   assert.throws(() => answerFor({ write: error }), /error type without its actual cause/);
   const unavailable = insertFixtureType(types, actual.interner, { kind: "declared",
     definition: alias.tsonic.definition, arguments: [], facet: "instance", extent: null });
-  assert.throws(() => declarations.memberTypeOf(deps, { receiver: unavailable, member: 0, access: "read" }), /actual retained typed member inventory/);
+  assert.throws(() => declarations.memberTypeOf(deps, { receiver: unavailable, member: 0, access: "read" }), /actual checked description/);
   const table = types.viewTypes(actual.interner);
   const withheld = table.terms[receiver].members[flag];
   delete table.terms[receiver].members[flag];
@@ -263,15 +265,15 @@ test("source environment accesses open only their qualified intrinsic or declare
   }
 });
 
-test("a checked interface member opens only its requested value arms under the original publication account", async tester => {
+for (const merged of [false, true]) test(`a ${merged ? "merged" : "named"} interface member opens only its requested value arms under the original publication account`, async tester => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
   const { usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
   const input = analysisInput(fixture, "sdk-minimal", `
-    interface Holder<T> { value: T }
-    interface Holder<T> { readonly unused: T }
+    ${merged ? "interface Holder<T> { value: T } interface Holder<T> { readonly unused: T }"
+      : "interface Holder<T> { value: T; readonly unused: T } function read(holder: Holder<boolean>): boolean { return holder.value; }"}
     export type Bound = Holder<boolean>;
   `);
   let current;
@@ -326,7 +328,7 @@ test("a checked interface member opens only its requested value arms under the o
   const [[, beforeRead], [, beforeWrite]] = admitted.observed;
   assert.ok(beforeRead < beforeWrite);
   const term = types.readType(admitted.deps.types, admitted.request.receiver);
-  const definition = term.definitions[0];
+  const definition = term.kind === "declared" ? term.definition : term.definitions[0];
   const description = admitted.deps.interfaceDescriptionOf(definition);
   const writeRequest = { ...admitted.request, access: "write" };
   const requestUnit = { query: "memberTypeOf", key: types.memberTypeRequestData(writeRequest) };

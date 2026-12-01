@@ -53,7 +53,14 @@ export type RememberProgramBody = (
 export function prepareModuleSyntax(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, module: ModuleBodies, at: string,
   remember: RememberProgramBody,
 ): ProjectionResult<PreparedModuleSyntax> {
-  return projectRecord(scan, 3, () => {
+  return projectRecord(scan, 4, () => {
+    const families = projectRows(scan, module.callableFamilies, read => projectRecord(scan, 2, () => {
+      const family = read();
+      const implementation = family.implementation;
+      const headers = projectRows(scan, family.headers, read => projectRead(scan, () => copiedProjection(read())));
+      return headers.kind === "refused" ? headers : copiedProjection({ implementation, headers: headers.value });
+    }));
+    if (families.kind === "refused") return families;
     const rows = projectRows(scan, module.bodies, read => projectRecord(scan, 3, () => {
       const source = read();
       const instance = projectInstance(scan, rewrite, source.instance);
@@ -119,7 +126,7 @@ export function prepareModuleSyntax(scan: ProjectionInventory, rewrite: TypeRefe
         const rows = ranked.map(body => body.materialize(image));
         projectedChapter = image;
         projectedTree = tree;
-        return copiedProjection({ module: moduleId, tree, bodies: rows });
+        return copiedProjection({ module: moduleId, tree, callableFamilies: families.value, bodies: rows });
       },
     });
   });

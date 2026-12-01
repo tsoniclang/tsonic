@@ -1,4 +1,6 @@
 import { ProgramWork } from "./work.js";
+import type { DataflowStop } from "../dataflow/contract.js";
+import { chargeWork } from "../dataflow/index.js";
 import type { ProgramVerificationResult, ProgramSite, ModuleBodies, ProgramIndex, ProgramVerificationContext, PublishedBody, VerifyModuleBodies } from "./contract.js";
 import type { ArgumentTransport, MetadataKey, ObservationsVerification, RelationalOwner, SummaryKey } from "../ir-facts/contract.js";
 import type { MemberSelection, ResolvedCallee, TirChapterSyntax, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput } from "../ir-tir/contract.js";
@@ -302,6 +304,59 @@ export function verifyPublishedChildren(
   return { kind: "complete", violations };
 }
 
+export function verifyCallableFamilies(module: ModuleBodies, input: TirVerifierInput | null, resources: ProgramVerificationContext["resources"],
+  violations: ProgramViolation[]): DataflowStop | null {
+  const account = ProgramWork.state(resources).account;
+  const start = chargeWork(account, 1);
+  if (start !== null) return start;
+  const candidate = module.callableFamilies;
+  const actual = input?.source.callableFamilies;
+  const invalid = () => violations.push({ rule: "chunk-callable-families-exact",
+    site: { kind: "module", module: module.module }, detail: [] });
+  if (candidate.length !== (actual?.length ?? 0)) {
+    invalid();
+    return null;
+  }
+  for (let position = 0; position < candidate.length; position += 1) {
+    const row = chargeWork(account, 3);
+    if (row !== null) return row;
+    const proposed = candidate[position];
+    const expected = actual?.[position];
+    const headers = proposed?.headers;
+    const originals = expected?.headers;
+    if (proposed === undefined || expected === undefined || headers === undefined || originals === undefined
+      || headers.length !== originals.length || headers.length === 0) {
+      invalid();
+      return null;
+    }
+    const proposedImplementation = proposed.implementation;
+    const expectedImplementation = expected.implementation;
+    const implementation = chargeWork(account, proposedImplementation.length + expectedImplementation.length);
+    if (implementation !== null) return implementation;
+    if (proposedImplementation !== expectedImplementation) {
+      invalid();
+      return null;
+    }
+    for (let ordinal = 0; ordinal < headers.length; ordinal += 1) {
+      const slot = chargeWork(account, 1);
+      if (slot !== null) return slot;
+      const header = headers[ordinal];
+      const original = originals[ordinal];
+      if (header === undefined || original === undefined) {
+        invalid();
+        return null;
+      }
+      const identity = chargeWork(account, header.length + original.length);
+      if (identity !== null) return identity;
+      if (header !== original) {
+        invalid();
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) => {
   const prepared = verificationTypes(index, context.resources);
   if (prepared.kind === "invalid") return { kind: "complete", violations: prepared.violations };
@@ -312,6 +367,8 @@ export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) =
   const lookup = lookupForModuleVerification(supplied, index, context.resources);
   const input = context.tirOf(module.module);
   const violations: ProgramViolation[] = [...verifyModuleInventory(lookup, module)];
+  const familyStop = verifyCallableFamilies(module, input, context.resources, violations);
+  if (familyStop !== null) return refuseVerification(index, context.resources, familyStop);
   for (const published of module.bodies) {
     for (const violation of verifyReferenceRoots(lookup, published, context)) violations.push(violation);
   }

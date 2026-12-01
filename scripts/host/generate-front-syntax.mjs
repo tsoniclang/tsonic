@@ -92,10 +92,6 @@ const scalarSource = {
   templateFlags: () => "tokenFlags(view.TemplateFlags)",
   rawText: () => "view.RawText",
 };
-const phaseField = {
-  "ParameterDeclaration.initializer": "ParameterInitializer",
-  "CallExpression.arguments": "CallArguments",
-};
 const scalarByKind = {
   "PrefixUnaryExpression.operator": "prefixOperator(context, node)",
   "PostfixUnaryExpression.operator": "postfixOperator(context, node)",
@@ -149,9 +145,16 @@ for (const member of expanded) {
   const assigned = [];
   for (const field of ordered) {
     const property = byName.get(field);
-    const syntaxSlot = phaseField[`${name}.${field}`];
-    const typeNode = syntaxSlot === undefined ? ast.typeNode(property)
-      : ast.typeNode(ast.members(decls.get("SyntaxPhase")).find(member => ast.text(ast.name(member)) === syntaxSlot));
+    const authoredType = ast.typeNode(property);
+    const aliased = /^([A-Za-z][A-Za-z0-9]*)<P>$/u.exec(text(authoredType))?.[1];
+    const alias = aliased === undefined ? undefined : decls.get(aliased);
+    const slotType = alias !== undefined && ast.is.IsTypeAliasDeclaration(alias) ? ast.typeNode(alias) : authoredType;
+    const syntaxSlot = /^P\["([A-Za-z][A-Za-z0-9]*)"\]$/u.exec(text(slotType))?.[1];
+    const specialized = syntaxSlot === undefined ? undefined
+      : ast.members(decls.get("SyntaxPhase")).find(member => ast.text(ast.name(member)) === syntaxSlot);
+    if (syntaxSlot !== undefined && specialized === undefined)
+      throw new Error(`no SyntaxPhase slot ${syntaxSlot} for ${name}.${field}`);
+    const typeNode = specialized === undefined ? authoredType : ast.typeNode(specialized);
     const typeText = text(typeNode);
     const nullable = /\|\s*null$/u.test(typeText);
     const sdk = sdkName(field);

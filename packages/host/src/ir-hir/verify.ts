@@ -736,7 +736,7 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         (endpoint.body !== null && inventory.bodies.get(endpoint.body)?.owner !== endpoint.declaration))
         report("candidate-endpoints", site, "callable endpoint declaration, signature and body must agree");
     }
-    if (metadata !== null && "signatures" in metadata && metadata.signatures.length > 0) {
+    if (node.kind !== "FunctionDeclaration" && metadata !== null && "signatures" in metadata && metadata.signatures.length > 0) {
       // The roles over the declaration's complete endpoint family, by the same law a selected application obeys: a family
       // without advertised rows is its own API endpoints; an overloaded family pairs each advertised row with each API
       // endpoint. A family with advertised rows and no API endpoint has nothing to dispatch to.
@@ -763,6 +763,56 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
     if (expected === undefined || (expected === null || actual === null ? expected !== actual
       : expected.length !== actual.length || expected.some((source, position) => actual[position] !== source)))
       report("inferred-type-bound", site, "an inferred reference bound must retain every actual cell input and no open replacement");
+  }
+}
+
+function callableFamilyViolations(module: HirModule, inventory: HirInventory, report: HirReport): void {
+  const declarations = new Map<DefId, Extract<HirNode, { readonly kind: "FunctionDeclaration" }>>();
+  for (const item of module.items) {
+    const node = inventory.nodesById.get(item.node);
+    if (node?.kind === "FunctionDeclaration" && node.tsonic.definition === item.definition)
+      declarations.set(item.definition, node);
+  }
+  const headers = new Set<DefId>();
+  const implementations = new Set<DefId>();
+  const site: HirSite = { kind: "module", module: module.module };
+  const invalid = () => report("candidate-endpoints", site, "an authored callable family must retain its ordered headers and its actual unique body");
+  let earliest = -1;
+  for (const family of module.callableFamilies) {
+    const implementation = declarations.get(family.implementation);
+    if (family.headers.length === 0 || implementations.has(family.implementation) || implementation?.body == null
+      || implementation.tsonic.signatures.length !== 1 || implementation.tsonic.signatures[0]?.role !== "api-body"
+      || implementation.tsonic.signatures[0].body !== implementation.tsonic.body) {
+      invalid();
+      continue;
+    }
+    implementations.add(family.implementation);
+    const parent = inventory.parents.get(implementation);
+    let previous = -1;
+    for (const definition of family.headers) {
+      const header = declarations.get(definition);
+      if (header === undefined || parent == null || inventory.parents.get(header) !== parent || header.body !== null
+        || header.name === null || implementation.name === null || header.name.text !== implementation.name.text
+        || header.tsonic.body !== null || header.tsonic.signatures.length !== 1 || header.tsonic.signatures[0]?.role !== "advertised"
+        || header.tsonic.signatures[0].body !== null || header.id <= previous || header.id >= implementation.id
+        || headers.has(definition)) {
+        invalid();
+        continue;
+      }
+      if (previous === -1) {
+        if (header.id <= earliest) invalid();
+        earliest = header.id;
+      }
+      previous = header.id;
+      headers.add(definition);
+    }
+  }
+  for (const [definition, node] of declarations) {
+    const endpoints = node.tsonic.signatures;
+    if (endpoints.length === 0 && !headers.has(definition)) continue;
+    const role = node.body !== null ? "api-body" : headers.has(definition) ? "advertised" : "api-signature";
+    if (endpoints.length !== 1 || endpoints[0]?.role !== role || endpoints[0].body !== node.tsonic.body)
+      report("candidate-endpoints", { kind: "definition", definition }, "a function retains only its own callable endpoint");
   }
 }
 
@@ -1083,6 +1133,7 @@ export const verifyHir: VerifyHir = (module, context) => {
   const inventory = createHirInventory(module);
   syntaxViolations(module, inventory, report);
   declarationViolations(module, inventory, paths, report);
+  callableFamilyViolations(module, inventory, report);
   const arenas = bodyViolations(module, inventory, paths, report);
   const roots = verificationRoots(module, inventory);
   verifyHirReferences(roots, module, inventory, context, paths, report);

@@ -150,7 +150,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   };
   const published = { kind: "selected", instance, tir, mir, observations: { instance, rows: [] }, facts: [facts] };
   const chapter = { kind: "ready-root", root: tree };
-  const module = { module: moduleId, tree: chapter, bodies: [published] };
+  const module = { module: moduleId, tree: chapter, callableFamilies: [], bodies: [published] };
   const index = {
     schema: 1, nativeFactsKey: selectedNativeFactsKey, rootPackage: packageId,
     packages: [{ id: packageId, name: null, packageRoot: root, sourceRoot: root + "/src", dependencies: [], exports: [] }],
@@ -172,7 +172,7 @@ export function moduleFixture(path = "src/main.ts", root = "/program", instanceB
   const source = {
     module: moduleId, tree: checked, items: [{ definition, node: 0 }],
     bodies: [{ body: bodyId, owner: definition, params: [], locals: [], root: checked, captures: [], scopes,
-      asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], checkerDiagnostics: [], obligations: [],
+      asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [],
   };
   const rows = [
     ["requiredEntriesOf", instance, [0]],
@@ -322,7 +322,7 @@ export function moduleBoundaryFixture(change, fixture) {
       const original = fixture.module.tree.root;
       const root = { ...original, id: 1, tsonic: { ...original.tsonic, module },
         endOfFileToken: { ...original.endOfFileToken, parent: 1 } };
-      fixture.module = { module, bodies: [], tree: { kind: "ready-root", root } };
+      fixture.module = { module, callableFamilies: [], bodies: [], tree: { kind: "ready-root", root } };
       fixture.answers.set(encodeContextKey(["tirOf", module]), null);
       return fixture;
     }

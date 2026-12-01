@@ -41,7 +41,7 @@ export function emptyVerificationInput(body, authoredNodes = [], scopeCount = 2)
   const original = { body: bodyId, owner: ownerId, params: [], locals: [], root, captures: [], scopes: [],
     asynchronous: false, generator: false, candidateLists: [], nestedBodies: [] };
   const source = { module: moduleId, tree: root, items: [{ definition: ownerId, node: 0 }], bodies: [original],
-    exports: [], bindings: [], moduleLinks: [], checkerDiagnostics: [], obligations: [] };
+    exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
   const module = { module: moduleId, tree: { kind: "ready-root", root: body.root }, bodies: [body] };
   const types = { terms: [{ kind: "intrinsic", intrinsic: "unknown" }], signatures: [{ id: 0, declaration: ownerId,
     owner: { kind: "body", value: { body: bodyId, node: 0 } }, composition: null, kind: "call", typeParameters: [],

@@ -1552,8 +1552,7 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "param" || term.kind === "merged-parameter")
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
-  if (term.kind === "declared" && node.tsonic !== null && "referencedDefinitions" in node.tsonic
-    && node.tsonic.type.kind === "available" && node.tsonic.type.value === type)
+  if (term.kind === "declared")
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: term.definition, pointer: null }, error };
   if (term.kind === "callable") return { value: { type, component, category: { kind: "known", category: "callable" },
     numeric: null, sum: null, nominal: null, pointer: null }, error: null };

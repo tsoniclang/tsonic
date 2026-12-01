@@ -8,7 +8,7 @@ import type { HirNode } from "../ir-hir/contract.js";
 import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
-type MergedType = Extract<TypeTerm, { readonly kind: "merged-interface" }>;
+type InterfaceType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
 
 function ready<Value>(value: Value): Result<Value> { return { kind: "ok", value, diagnostics: [] }; }
 
@@ -17,24 +17,25 @@ function settle<Value>(result: Result<Value>): { readonly kind: "done"; readonly
     positions: [{ position: { kind: "result" }, error: null }], emissions: [] } };
 }
 
-function mergedBindings(deps: DeclsDeps, term: MergedType, unit: UnitRequest): Result<{
+function interfaceBindings(deps: DeclsDeps, term: InterfaceType, unit: UnitRequest): Result<{
   readonly recipe: InterfaceDescriptionRecipe; readonly bindings: BindingVector;
 }> {
-  const first = term.definitions[0];
+  const first = term.kind === "declared" ? term.definition : term.definitions[0];
   const selected = first === undefined ? null : deps.interfaceDescriptionOf(first);
-  if (selected === null) throw new TypeError("decls: a merged interface must retain its actual checked description");
+  if (selected === null) throw new TypeError("decls: an interface application must retain its actual checked description");
   const { group, recipe } = selected;
   const admit = (): Result<never> | null => {
     const stop = admitTypePublicationStep(deps.typeWork);
     return stop === null ? null : refuseTypeConstruction(deps.typeWork, stop, recipe.origin, unit);
   };
-  if (group.definitions.length !== term.definitions.length || group.slots.length !== term.arguments.length)
-    throw new TypeError("decls: a merged application must match its complete declaration and slot inventory");
+  const count = term.kind === "declared" ? 1 : term.definitions.length;
+  if (group.definitions.length !== count || group.slots.length !== term.arguments.length)
+    throw new TypeError("decls: an interface application must match its complete declaration and slot inventory");
   for (let position = 0; position < group.definitions.length; ++position) {
     const stop = admit();
     if (stop !== null) return stop;
-    if (term.definitions[position] !== group.definitions[position])
-      throw new TypeError("decls: a merged application cannot borrow a different declaration group");
+    if ((term.kind === "declared" ? term.definition : term.definitions[position]) !== group.definitions[position])
+      throw new TypeError("decls: an interface application cannot borrow a different declaration group");
   }
   const classBindings: TypeBinding[] = [];
   const capturedBindings: TypeBinding[] = [];
@@ -149,8 +150,8 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: InterfaceDescr
   return { ...term, receiver, accessors, constructors, completeness: { kind: "complete" } };
 }
 
-function mergedInventory(deps: DeclsDeps, receiver: TyId, term: MergedType, unit: UnitRequest): Result<MemberInventory> {
-  const selected = mergedBindings(deps, term, unit);
+function interfaceInventory(deps: DeclsDeps, receiver: TyId, term: InterfaceType, unit: UnitRequest): Result<MemberInventory> {
+  const selected = interfaceBindings(deps, term, unit);
   if (selected.kind === "refused") return selected;
   const { recipe, bindings } = selected.value;
   const rows = recipe.inventory(unit);
@@ -192,7 +193,8 @@ export const membersOf: MembersOf = (deps, receiver) => {
     inventory = open({ kind: "dynamic" });
   else if (term.kind === "source-environment") inventory = { receiver, members: term.members, indexes: [], calls: [],
     constructs: [], accessors: [], constructors: [], completeness: { kind: "complete" } };
-  else if (term.kind === "merged-interface") return settle(mergedInventory(deps, receiver, term, unit));
+  else if (term.kind === "merged-interface" || term.kind === "declared" && term.facet === "instance")
+    return settle(interfaceInventory(deps, receiver, term, unit));
   else if (term.kind === "shape" || term.kind === "callable") {
     const members = term.kind === "shape" ? term.members.map(member => ({ key: member.key, origins: member.origins,
       readOrigins: member.readOrigins, writeOrigins: member.writeOrigins, kind: member.kind,
@@ -224,8 +226,8 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
   if (prior?.kind === "refused") return settle(prior);
   const unit: UnitRequest = { query: "memberTypeOf", key: memberTypeRequestData(request) };
   const receiver = readType(deps.types, request.receiver);
-  if (receiver.kind === "merged-interface") {
-    const selected = mergedBindings(deps, receiver, unit);
+  if (receiver.kind === "merged-interface" || receiver.kind === "declared" && receiver.facet === "instance") {
+    const selected = interfaceBindings(deps, receiver, unit);
     if (selected.kind === "refused") return settle(selected);
     const values = selected.value.recipe.member(unit, request.member, request.access);
     if (values.kind === "refused") return settle(values);

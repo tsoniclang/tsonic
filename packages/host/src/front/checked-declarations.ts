@@ -392,7 +392,7 @@ interface CheckedCallableHeader {
 }
 
 function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCallable, owner: DefId,
-  declaration: DefId, typeOf: TypeReader): ConversionResult<CheckedCallableHeader> {
+  declaration: DefId, typeOf: TypeReader, role: "advertised" | "api-signature" = "api-signature"): ConversionResult<CheckedCallableHeader> {
   if (node.fullSignature !== null) return fail("full signature annotation");
   const own = typeParameters(context, node.typeParameters, declaration, typeOf);
   if (own.kind !== "complete") return own;
@@ -405,14 +405,15 @@ function bodylessCallableHeader(context: DeclarationLowering, node: BodylessCall
   return { kind: "complete", value: { typeParameters: own.value, parameters: formal.value, type: type === null ? null : type.value,
     fullSignature: null, tsonic: { ...facts(context, node, owner), definition: declaration,
       parameters: own.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [], body: null,
-      signatures: signature === null ? [] : [{ declaration, role: "api-signature", signature: signature.value, body: null }] } } };
+      signatures: signature === null ? [] : [{ declaration, role, signature: signature.value, body: null }] } } };
 }
 
-export function lowerCheckedBodylessFunction(context: DeclarationLowering, node: Hir.FunctionDeclaration<Syntax>, owner: DefId):
+export function lowerCheckedBodylessFunction(context: DeclarationLowering, node: Hir.FunctionDeclaration<Syntax>, owner: DefId,
+  role: "advertised" | "api-signature"):
   ConversionResult<Hir.FunctionDeclaration<Checked>> {
   if (node.body !== null || node.asteriskToken !== null || node.name === null) return fail("bodyless function header");
   const declaration = definitionOf(context, node.id);
-  const callable = bodylessCallableHeader(context, node, owner, declaration, (type, typeOwner) => lowerCheckedType(context, type, typeOwner));
+  const callable = bodylessCallableHeader(context, node, owner, declaration, (type, typeOwner) => lowerCheckedType(context, type, typeOwner), role);
   if (callable.kind !== "complete") return callable;
   return { kind: "complete", value: { ...header(node), kind: node.kind, ...callable.value,
     modifiers: lowerCheckedModifiers(node.modifiers), name: declarationName(context, node.name, declaration),

@@ -16,7 +16,7 @@ export type ProgramRule =
   | "summary-key-unique" | "constants-order" | "constant-key-unique" | "constant-type-resolves" | "constant-floating-value"
   | "diagnostics-order" | "bindings-complete" | "binding-artifact-present" | "binding-vectors-bounded"
   | "shared-type-table" | "native-facts-identity" | "types-valid" | "metadata-valid" | "summary-valid"
-  | "chunk-module-resolves" | "chunk-tree-module-exact" | "chunk-bodies-order" | "body-levels-total"
+  | "chunk-module-resolves" | "chunk-tree-module-exact" | "chunk-callable-families-exact" | "chunk-bodies-order" | "body-levels-total"
   | "body-instance-exact" | "mir-index-counts-exact" | "tir-valid" | "mir-valid"
   | "facts-valid" | "cross-owner-qualified" | "cross-owner-reference-resolves"
   | "metadata-constant-not-materialised"

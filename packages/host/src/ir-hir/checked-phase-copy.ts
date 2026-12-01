@@ -567,7 +567,7 @@ function checkedContentImage<Stop>(copier: ReturnType<typeof checkedProjector<St
         following(copier.vector(source.obligations, copier.diagnosticRoot), obligations => copied({
           module: { module: source.module, tree,
             items: source.items, bodies, exports: source.exports, bindings: source.bindings, moduleLinks: source.moduleLinks,
-            checkerDiagnostics: source.checkerDiagnostics, obligations },
+            callableFamilies: source.callableFamilies, checkerDiagnostics: source.checkerDiagnostics, obligations },
           syntax: image,
         })));
     }),

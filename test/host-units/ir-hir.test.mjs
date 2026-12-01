@@ -1653,7 +1653,7 @@ function moduleWith(statements = []) {
   numberSyntaxFixture(tree);
   return { module: moduleIdentity, tree, items: [], bodies: [{ body: bodyIdentity, owner: definitionIdentity,
     params: [], locals: [], root: tree, captures: [], scopes: [], asynchronous: false, generator: false,
-    candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], checkerDiagnostics: [], obligations: [] };
+    candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
 }
 
 test("checked declaration scopes retain lexical, static, explicit receiver and nominal ownership", () => {
@@ -4598,7 +4598,7 @@ test("HIR field names retain their first decoded deviation while the same decode
 });
 
 test("HIR a completed record uses the empty required name with the same decoded and lexical priority", () => {
-  const prefix = `HirModule(module=mod:"${moduleIdentity}", tree=n:0, items=[], bodies=[], exports=[], bindings=[], moduleLinks=[], checkerDiagnostics=[], obligations=[], `;
+  const prefix = `HirModule(module=mod:"${moduleIdentity}", tree=n:0, items=[], bodies=[], exports=[], bindings=[], moduleLinks=[], callableFamilies=[], checkerDiagnostics=[], obligations=[], `;
   for (const [name, offset, expected] of [
     ["extra=0)", 0, ["end of record"]],
     ["extra", 0, ["end of record"]],
@@ -6194,44 +6194,46 @@ test("HIR actual declaration passing captures preserve every closed mode on the 
   }
 });
 
-test("HIR callable endpoints retain advertised, API-signature and real API-body owners in both supplied orders", () => {
-  for (const reversed of [false, true]) for (const count of [0, 2, 3]) {
+test("HIR rejects same-item overload endpoints in both supplied orders", () => {
+  for (const reversed of [false, true]) for (const count of [2, 3]) {
     const { value, declaration, body } = functionModule([]);
     const roles = ["advertised", "api-signature", "api-body"].slice(0, count);
     if (reversed) roles.reverse();
     declaration.tsonic.signatures = roles.map(role => ({ declaration: body.owner, role, signature: 0, body: role === "api-body" ? body.body : null }));
     const decoded = roundtrip((value), `callable endpoints/${count}/${reversed}`);
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] } });
-    assert.deepStrictEqual(product.verifyHir(decoded.value, context), []);
+    assert.deepStrictEqual(product.verifyHir(decoded.value, context), [
+      violation("candidate-endpoints", { kind: "definition", definition: body.owner }, "a function retains only its own callable endpoint"),
+    ]);
   }
   const { value, declaration, body } = functionModule([]);
   declaration.tsonic.signatures = [{ declaration: body.owner, role: "api-body", signature: 0, body: null }];
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value, {
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] },
-  })), [violation("candidate-endpoints", nodeSite(declaration.id), "callable endpoint declaration, signature and body must agree"),
-    violation("candidate-endpoints", nodeSite(declaration.id), roleLaw)]);
+  })), [
+    violation("candidate-endpoints", { kind: "definition", definition: body.owner }, "a function retains only its own callable endpoint"),
+    violation("candidate-endpoints", nodeSite(declaration.id), "callable endpoint declaration, signature and body must agree"),
+  ]);
 });
 
-// K-3312.1: the roles over a declaration's complete endpoint family, judged with hasOverloadEndpoints and
-// selectedEndpointRoleFaults. Expectations written before the run.
-const roleLaw = "callable endpoint roles must form one family: advertised rows only with an API endpoint, API bodies with their body";
-test("HIR endpoint roles over the whole family: a plain function's one API body, a bodiless API signature and a real overload family are accepted; an advertised row with no API endpoint and an API signature with a body are refused", () => {
-  const judge = (shape) => {
+test("HIR keeps the body role on the real function and the external signature on its bodyless declaration", () => {
+  const judge = (role, bodyless) => {
     const { value, declaration, body } = functionModule([]);
-    declaration.tsonic.signatures = shape.map(([role, hasBody]) => ({ declaration: body.owner, role, signature: 0, body: hasBody ? body.body : null }));
+    if (bodyless) {
+      declaration.body = null;
+      declaration.tsonic.body = null;
+      value.bodies = value.bodies.filter(row => row !== body);
+      value.bodies.find(row => row.root === value.tree).nestedBodies = [];
+      numberSyntaxFixture(value.tree);
+    }
+    declaration.tsonic.signatures = [{ declaration: body.owner, role, signature: 0, body: bodyless ? null : body.body }];
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] } });
-    return { violations: product.verifyHir(value, context), site: nodeSite(declaration.id) };
+    return product.verifyHir(value, context);
   };
-  for (const [label, shape] of [["plain function", [["api-body", true]]], ["bodiless declaration", [["api-signature", false]]],
-    ["overload family with an implementation", [["advertised", false], ["advertised", false], ["api-body", true]]],
-    ["overload family of a declaration", [["advertised", false], ["api-signature", false]]]]) assert.deepStrictEqual(judge(shape).violations, [], label);
-  for (const [label, shape] of [["the old misrole: one advertised row with the body", [["advertised", true]]],
-    ["advertised rows and no API endpoint", [["advertised", false], ["advertised", false]]],
-    ["an API signature with a body", [["api-signature", true]]],
-    ["an overload family whose API signature has a body", [["advertised", false], ["api-signature", true]]]]) {
-    const { violations, site } = judge(shape);
-    assert.deepStrictEqual(violations, [violation("candidate-endpoints", site, roleLaw)], label);
-  }
+  assert.deepStrictEqual(judge("api-body", false), []);
+  assert.deepStrictEqual(judge("api-signature", true), []);
+  for (const [role, bodyless] of [["advertised", false], ["advertised", true], ["api-signature", false]])
+    assert.deepStrictEqual(judge(role, bodyless).map(row => row.rule), ["candidate-endpoints"]);
 });
 
 test("HIR source-file scalar arms and ordered syntax/token flags roundtrip as exact captured data", () => {
@@ -6906,11 +6908,10 @@ for (const invalid of [false, true])
   });
 
 for (const invalid of [false, true])
-  test(`HIR callable advertised signature ${invalid ? "invalid numeric data" : "actual row"} preserves all real endpoint fields`, () => {
-    const { value, declaration } = functionModule([]);
-    // K-3312.1: an advertised row belongs to an overload family with an API endpoint to dispatch to.
-    declaration.tsonic.signatures = [{ role: "advertised", declaration: declaration.tsonic.definition,
-      body: null, signature: ids.sigId(invalid ? NaN : 0) }, { role: "api-signature", declaration: declaration.tsonic.definition, body: null, signature: ids.sigId(0) }];
+  test(`HIR callable body signature ${invalid ? "invalid numeric data" : "actual row"} preserves all real endpoint fields`, () => {
+    const { value, declaration, body } = functionModule([]);
+    declaration.tsonic.signatures = [{ role: "api-body", declaration: declaration.tsonic.definition,
+      body: body.body, signature: ids.sigId(invalid ? NaN : 0) }];
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }],
       signatures: [signature({ declaration: declaration.tsonic.definition })] } });
     assert.deepStrictEqual(product.verifyHir((value), context), invalid ? [

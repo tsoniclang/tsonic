@@ -250,11 +250,15 @@ export type VerifyBindings = <Stop extends object>(bindings: readonly BindingVer
   admit: (work: number, entries: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly violations: readonly Violation<TypeRule, TypeSite>[] }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
+export interface InterfaceDeclarationSlots {
+  readonly definitions: readonly DefId[];
+  readonly slots: readonly { readonly scope: "outer" | "local"; readonly parameters: readonly DefId[] }[];
+}
+
 export type NominalDefinition =
   | { readonly kind: "declared" | "enum"; readonly facets: readonly ("instance" | "value")[] }
   | { readonly kind: "alias"; readonly parameterCount: number }
-  | { readonly kind: "merged-interface"; readonly definitions: readonly DefId[];
-      readonly slots: readonly { readonly scope: "outer" | "local"; readonly parameters: readonly DefId[] }[] };
+  | ({ readonly kind: "merged-interface" } & InterfaceDeclarationSlots);
 
 export interface InterfaceDescriptionInventory {
   readonly members: readonly MemberInventoryEntry[];
@@ -270,7 +274,7 @@ export interface InterfaceDescriptionRecipe {
 }
 
 export interface CheckedInterfaceDescription {
-  readonly group: Extract<NominalDefinition, { readonly kind: "merged-interface" }>;
+  readonly group: InterfaceDeclarationSlots;
   readonly recipe: InterfaceDescriptionRecipe;
 }
 

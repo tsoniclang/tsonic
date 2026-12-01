@@ -312,7 +312,7 @@ export interface RawInterfaceGroup {
 }
 
 export interface RawInterfaceGroupEvidence {
-  readonly declarations: readonly [RawNodeRef, RawNodeRef, ...RawNodeRef[]];
+  readonly declarations: readonly [RawNodeRef, ...RawNodeRef[]];
   readonly slots: readonly { readonly scope: "outer" | "local"; readonly parameters: readonly [RawNodeRef, ...RawNodeRef[]] }[];
 }
 
@@ -422,6 +422,11 @@ export interface RawCallableAssociation {
 export interface RawAdvertisedParameters {
   readonly signature: RawSignatureId;
   readonly parameters: RawFact<readonly RawNodeRef[]>;
+}
+
+export interface RawCallableFamily {
+  readonly implementation: RawNodeRef;
+  readonly headers: readonly RawNodeRef[];
 }
 
 export interface RawProviderDeclaration {
@@ -845,6 +850,7 @@ export interface RawModule {
   readonly checkerViews: readonly RawCheckerViews[];
   readonly calls: readonly RawCallSelection[];
   readonly callableAssociations: readonly RawCallableAssociation[];
+  readonly callableFamilies: readonly RawCallableFamily[];
   readonly providerDeclarations: readonly RawProviderDeclaration[];
   readonly publicLibraryModule: LibraryModuleModel | null;
   readonly references: readonly RawReference[];

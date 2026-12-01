@@ -10,6 +10,11 @@ export function createReadGroup0(readers: () => HirTextReaders): HirReadGroup0 {
     const evaluation = read("evaluation", literalReader<Hir.ModuleEvaluation>(["eager", "erased", "deferred"]));
     return { fields: [declaration, evaluation], value: () => ({ declaration: declaration.value(), evaluation: evaluation.value() }) };
   });
+  const callableFamily = recordReader<Hir.HirCallableFamily>("HirCallableFamily", read => {
+    const implementation = read("implementation", readers().identity_def);
+    const headers = read("headers", sequenceReader(readers().identity_def));
+    return { fields: [implementation, headers], value: () => ({ implementation: implementation.value(), headers: headers.value() }) };
+  });
   const record_0 = recordReader<Hir.HirModule>("HirModule", read => {
       const field_module = read("module", readers().identity_mod);
       const field_tree = read("tree", readers().syntax_0);
@@ -18,9 +23,10 @@ export function createReadGroup0(readers: () => HirTextReaders): HirReadGroup0 {
       const field_exports = read("exports", sequenceReader(readers().moduleExport));
       const field_bindings = read("bindings", sequenceReader(readers().moduleBinding));
       const field_moduleLinks = read("moduleLinks", sequenceReader(moduleLink));
+      const field_callableFamilies = read("callableFamilies", sequenceReader(callableFamily));
       const field_checkerDiagnostics = read("checkerDiagnostics", sequenceReader(readers().record_25));
       const field_obligations = read("obligations", sequenceReader(readers().record_77));
-      return { fields: [field_module, field_tree, field_items, field_bodies, field_exports, field_bindings, field_moduleLinks, field_checkerDiagnostics, field_obligations], value: () => ({ module: field_module.value(), tree: field_tree.value(), items: field_items.value(), bodies: field_bodies.value(), exports: field_exports.value(), bindings: field_bindings.value(), moduleLinks: field_moduleLinks.value(), checkerDiagnostics: field_checkerDiagnostics.value(), obligations: field_obligations.value() }) };
+      return { fields: [field_module, field_tree, field_items, field_bodies, field_exports, field_bindings, field_moduleLinks, field_callableFamilies, field_checkerDiagnostics, field_obligations], value: () => ({ module: field_module.value(), tree: field_tree.value(), items: field_items.value(), bodies: field_bodies.value(), exports: field_exports.value(), bindings: field_bindings.value(), moduleLinks: field_moduleLinks.value(), callableFamilies: field_callableFamilies.value(), checkerDiagnostics: field_checkerDiagnostics.value(), obligations: field_obligations.value() }) };
     });
   const record_1 = recordReader<Hir.HirDeclarationEntry>("HirDeclarationEntry", read => {
       const field_definition = read("definition", readers().identity_def);

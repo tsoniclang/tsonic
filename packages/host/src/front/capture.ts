@@ -2728,15 +2728,13 @@ function retainInterfaceGroup(scope: CaptureScope, application: TypeInterfaceApp
     const source = application.declarations[index];
     const reference = source === undefined ? null : referenceTo(scope, scope.program, source);
     if (scope.meter.refusal !== null) return null;
-    if (reference === null) return throwInvariant(invariant("A merged type recipe requires every actual interface declaration."));
+    if (reference === null) return throwInvariant(invariant("An interface recipe requires every actual declaration."));
     return reference;
   };
   const first = captureDeclaration(0);
   if (first === null) return null;
-  const second = captureDeclaration(1);
-  if (second === null) return null;
-  const declarations: [RawNodeRef, RawNodeRef, ...RawNodeRef[]] = [first, second];
-  for (let index = 2; index < application.declarations.length; ++index) {
+  const declarations: [RawNodeRef, ...RawNodeRef[]] = [first];
+  for (let index = 1; index < application.declarations.length; ++index) {
     const reference = captureDeclaration(index);
     if (reference === null) return null;
     declarations.push(reference);
@@ -2866,8 +2864,7 @@ function authoredNativeArrayElement(scope: CaptureScope, syntax: Node | undefine
     ? { authored: element, selected: element, argument: slot.argument } : null;
 }
 
-function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
-  rest: ReceiverUse | DeclaredRestUse | null, source: OriginalTypeUse | null, selectedType: Type): RawTypeForm | null {
+function retainInterfaceDescription(scope: CaptureScope, application: TypeInterfaceApplication): RawInterfaceGroup | null {
   if (!admit(scope, "facts")) return null;
   const group = retainInterfaceGroup(scope, application);
   if (group === null) return null;
@@ -2881,6 +2878,13 @@ function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId
     if (description === null) return null;
     scope.tables.interfaceDescriptions.set(application.target, { group, shape: description });
   }
+  return group;
+}
+
+function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
+  rest: ReceiverUse | DeclaredRestUse | null, source: OriginalTypeUse | null, selectedType: Type): RawTypeForm | null {
+  const group = retainInterfaceDescription(scope, application);
+  if (group === null) return null;
   const parent = scope.tables.components[position];
   if (parent === undefined) return throwInvariant(invariant("A recursive merged interface needs its actual captured position."));
   const sourceNode = source === null ? undefined : admittedTypeUse(scope, source);
@@ -3375,7 +3379,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
   if (shape.isTuple(type)) return captureTuple(scope, type, position, originalUse,
     bindingUse?.kind === "tuple-projection" || bindingUse?.kind === "contextual-tuple" || bindingUse?.kind === "literal-tuple"
       || bindingUse?.kind === "binding-pattern-tuple" ? bindingUse : null, projection, task.contextual);
-  if (symbol !== undefined && interfaceFragments === 1 && interfaceFragment !== undefined) {
+  const preparing = bindingUse?.kind === "interface-description";
+  if (!preparing && symbol !== undefined && interfaceFragments === 1 && interfaceFragment !== undefined) {
     const native = declarations.length === 1 ? undefined : nativeInterfaceDeclarations(scope, shape.getTypeReferenceTarget(type) ?? type);
     if (native === null) return null;
     if (native !== undefined && (native.length !== 1 || native[0] !== interfaceFragment))
@@ -3471,8 +3476,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     }
   }
   const merged = interfaceFragments > 1 && !classFacet ? symbol : undefined;
-  const preparing = bindingUse?.kind === "interface-description";
-  if (preparing && (merged === undefined || bindingUse.target !== type))
+  if (preparing && (interfaceFragments === 0 || classFacet || bindingUse.target !== type))
     return throwInvariant(invariant("An interface description requires its actual neutral target."));
   if (merged !== undefined && !preparing) {
     const application = nativeInterfaceApplication(scope, type);
@@ -3751,6 +3755,20 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (selected === null) throw new TypeError("front: selected property transport requires its actual source declaration");
   if (selectedMember === undefined || !captured.declarations.has(selectedMember))
     throw new TypeError("front: the selected declaration is missing from its actual receiver member inventory");
+  if (selector === undefined && member.readKind === "property" && info.accessMode === "read" && !info.callCallee
+    && snapshotDeclaration(scope.program, selected)) {
+    if (!admit(scope, "edges")) return null;
+    const owner = ast.parent(primary);
+    if (owner !== undefined && ast.kindName(owner) === "KindInterfaceDeclaration") {
+      const target = scope.shape.getTypeReferenceTarget(info.receiver.type) ?? info.receiver.type;
+      const declarations = nativeInterfaceDeclarations(scope, target);
+      if (declarations === null) return null;
+      if (declarations?.length === 1 && declarations[0] === owner) {
+        const application = nativeInterfaceApplication(scope, info.receiver.type);
+        if (application === null || retainInterfaceDescription(scope, application) === null) return null;
+      }
+    }
+  }
   const readDeclaration = source(info.selectedReadDeclaration);
   if (scope.meter.refusal !== null) return null;
   const writeDeclaration = source(info.selectedWriteDeclaration);
@@ -6066,6 +6084,7 @@ interface OverloadBody {
   readonly container: Node;
   readonly body: RawCallableAssociation["body"];
   readonly parameters: RawCallableAssociation["bodyParameters"];
+  readonly family: RawModule["callableFamilies"][number];
 }
 
 function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): OverloadBody | null {
@@ -6073,18 +6092,30 @@ function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): Overlo
   const { ast } = scope.checked;
   const declarations = scope.checker.getSymbolDeclarations(symbol);
   let implementation: { readonly declaration: Node; readonly node: NodeId; readonly container: Node } | null = null;
+  let headers: RawNodeRef[] | null = null;
+  let headerContainer: Node | null = null;
   for (let index = 0; index < declarations.length; index += 1) {
     if (!admit(scope, "edges")) return null;
     const declaration = declarations[index];
     if (declaration === undefined || ast.kindName(declaration) !== "KindFunctionDeclaration") continue;
     const body = ast.body(declaration);
-    if (body === undefined) continue;
+    if (body === undefined) {
+      const node = scope.ownNodes.get(declaration);
+      const container = ast.parent(declaration);
+      if (node === undefined || container === undefined || (headerContainer !== null && headerContainer !== container)) return null;
+      if (!admit(scope, "facts", headers === null ? 2 : 1)) return null;
+      headerContainer = container;
+      (headers ??= []).push({ module: scope.module, node });
+      continue;
+    }
     const node = scope.ownNodes.get(body);
     const container = ast.parent(declaration);
     if (implementation !== null || node === undefined || container === undefined) return null;
     implementation = { declaration, node, container };
   }
-  if (implementation === null || !admit(scope, "facts")) return null;
+  if (implementation === null || headers === null || implementation.container !== headerContainer || !admit(scope, "facts", 3)) return null;
+  const owner = scope.ownNodes.get(implementation.declaration);
+  if (owner === undefined) return null;
   const source = ast.parameters(implementation.declaration);
   const parameters: RawNodeRef[] = [];
   for (let index = 0; index < source.length; index += 1) {
@@ -6094,7 +6125,7 @@ function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): Overlo
     if (node === undefined) return null;
     parameters.push({ module: scope.module, node });
   }
-  return { container: implementation.container,
+  return { container: implementation.container, family: { implementation: { module: scope.module, node: owner }, headers },
     body: available({ module: scope.module, node: implementation.node }), parameters: available(parameters) };
 }
 
@@ -6150,6 +6181,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const references: RawReference[] = [];
   const links: RawModuleLink[] = [];
   const associations: RawCallableAssociation[] = [];
+  const callableFamilies: RawModule["callableFamilies"][number][] = [];
   let implementedOverloads: Map<CheckerSymbol, OverloadBody | null> | null = null;
   const calls: RawCallSelection[] = [];
   const bindings: RawBinding[] = [];
@@ -6465,6 +6497,10 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
             admitted = captureOverloadBody(scope, symbol);
             if (scope.meter.refusal !== null || !admit(scope, "facts")) break;
             (implementedOverloads ??= new Map()).set(symbol, admitted);
+            if (admitted !== null) {
+              if (!admit(scope, "facts")) break;
+              callableFamilies.push(admitted.family);
+            }
           }
           if (admitted !== null && admitted.container === parent) implementation = admitted;
         }
@@ -6608,7 +6644,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     types: { types: scope.tables.types, components: scope.tables.components, signatures: scope.tables.signatures, members: scope.tables.members,
       symbols: scope.tables.symbols, candidates: scope.tables.candidates, dataLayouts, memoryDescriptors: scope.tables.memoryDescriptors,
       interfaceGroups: scope.tables.interfaceGroups.rows, interfaceDescriptions: [...scope.tables.interfaceDescriptions.values()] },
-    annotations, checkerViews: views, calls, callableAssociations: associations, providerDeclarations, publicLibraryModule, references, links, exports, bindings,
+    annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
+    providerDeclarations, publicLibraryModule, references, links, exports, bindings,
     implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: [], storage, core,
     checkerDiagnostics, diagnosticCoverage,
   };

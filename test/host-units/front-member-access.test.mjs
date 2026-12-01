@@ -13,19 +13,85 @@ async function captured(source) {
   assert.equal(result.kind, "ok");
   const definitions = identifySingleModule(fixture.front, { module: result.value, componentRoots: result.value.types.components.map(component => component.root).filter(root => root.module === result.value.module) });
   assert.equal(definitions.kind, "ok");
-  const lower = (raw = result.value) => {
+  const attempt = (raw, limits) => {
     const interner = fixture.types.createTypeInterner();
     const deps = fixture.lowerDepsFor(definitions.value, interner, source);
     const exports = fixture.front.lowerModuleExports(deps, raw);
     assert.equal(exports.kind, "ok");
-    const checked = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: owner => owner === module ? exports.value : null }, raw);
+    const typeWork = limits === undefined ? deps.typeWork : fixture.types.createTypePublicationWork(limits);
+    return { interner, typeWork, checked: lowerSingleCheckedModule(fixture.front,
+      { ...deps, typeWork, exportsOf: owner => owner === module ? exports.value : null }, raw) };
+  };
+  const lower = (raw = result.value) => {
+    const { checked, interner } = attempt(raw);
     assert.equal(checked.kind, "ok");
     return { checked: checked.value, interner };
   };
-  return { fixture, raw: result.value, definitions: definitions.value, lower };
+  return { fixture, raw: result.value, definitions: definitions.value, attempt, lower };
 }
 
 const source = "export type Box={flag:boolean};export function read(box:Box):boolean{return box.flag;}\n";
+
+test("authored callable families retain independent header declarations and the actual implementation", async () => {
+  const { fixture, raw, attempt, lower } = await captured(
+    "export function choose<T>(value:T):T; export function choose(value:boolean, other:boolean):boolean;"
+      + "export function choose<T>(value:T, other?:boolean):T{return value;}"
+      + "export function separate(value:boolean):boolean; export function separate(value:boolean):boolean{return value;}");
+  assert.equal(raw.callableFamilies.length, 2);
+  const { checked, interner } = lower();
+  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
+  const [first, second, implementation, independent, independentBody] = checked.tree.statements.nodes;
+  const families = [{ implementation: implementation.tsonic.definition, headers: [first.tsonic.definition, second.tsonic.definition] },
+    { implementation: independentBody.tsonic.definition, headers: [independent.tsonic.definition] }];
+  assert.deepEqual(checked.callableFamilies, families);
+  for (const header of [first, second, independent]) {
+    assert.equal(header.body, null);
+    assert.equal(header.tsonic.body, null);
+    assert.equal(header.tsonic.signatures.length, 1);
+    const [endpoint] = header.tsonic.signatures;
+    assert.equal(endpoint.role, "advertised");
+    assert.equal(endpoint.declaration, header.tsonic.definition);
+    assert.equal(fixture.types.readSignature(interner, endpoint.signature).declaration, header.tsonic.definition);
+  }
+  assert.notDeepEqual(first.tsonic.parameters, implementation.tsonic.parameters);
+  assert.equal(checked.bodies.length, 3);
+  assert.equal(implementation.tsonic.signatures[0].role, "api-body");
+  assert.equal(implementation.tsonic.signatures[0].body, implementation.tsonic.body);
+  const printed = fixture.hir.printHir(checked);
+  const decoded = fixture.hir.parseHir(printed);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? JSON.stringify(decoded) : undefined);
+  assert.equal(fixture.hir.printHir(decoded.value), printed);
+  for (const bad of [
+    [{ ...families[0], headers: [second.tsonic.definition, first.tsonic.definition] }, families[1]],
+    [{ ...families[0], headers: [first.tsonic.definition, first.tsonic.definition] }, families[1]],
+    [{ ...families[0], implementation: independentBody.tsonic.definition }, families[1]],
+    [families[1]],
+  ]) {
+    assert.equal(fixture.verifyChecked({ ...checked, callableFamilies: bad }, interner)
+      .some(violation => violation.rule === "candidate-endpoints"), true);
+  }
+  const [family] = raw.callableFamilies;
+  for (const [maximumWork, maximumCreatedRecords, reached, dimension] of [
+    [2, 1000, [], "work"], [5, 1000, [0], "work"],
+    [1000, 8, [], "created-records"], [1000, 9, [0], "created-records"],
+  ]) {
+    const reads = [];
+    const headers = family.headers.map((header, ordinal) => ({ header, ordinal }));
+    const retained = new Array(headers.length);
+    for (const { header, ordinal } of headers) Object.defineProperty(retained, ordinal, { get() {
+      reads.push(ordinal);
+      return header;
+    } });
+    const result = attempt({ ...raw, callableFamilies: [{ ...family, headers: retained }, ...raw.callableFamilies.slice(1)] },
+      { maximumWork, maximumCreatedRecords });
+    assert.equal(result.checked.kind, "refused");
+    assert.deepEqual(reads, reached);
+    const stop = fixture.types.typePublicationRefusalOf(result.typeWork);
+    assert.equal(stop?.kind, "resource-limit");
+    assert.equal(stop.dimension, dimension);
+    assert.equal(stop.maximum, dimension === "work" ? maximumWork : maximumCreatedRecords);
+  }
+});
 
 test("actual SDK selected property reads retain their exact receiver, member arm and qualified declaration origins", async () => {
   const { fixture, raw, definitions, lower } = await captured(source);

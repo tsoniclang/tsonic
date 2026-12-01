@@ -953,12 +953,20 @@ export function hirItemsData(value: readonly Hir.HirDeclarationEntry[]): HirData
 export function hirDiagnosticsData(value: readonly Diag.Diagnostic[]): HirDataWork { return arrayData(value, diagnosticData); }
 export function hirObligationsData(value: readonly Hir.HirDiagnosticRoot[]): HirDataWork { return arrayData(value, diagnosticRootData); }
 
+function callableFamilyData(value: Hir.HirCallableFamily): HirDataWork {
+  return recordData("HirCallableFamily", value, () => [
+    fieldData("implementation", definitionData(value.implementation)),
+    fieldData("headers", arrayData(value.headers, definitionData)),
+  ]);
+}
+
 export function hirModuleData(value: Hir.HirModule): HirRecordWork {
   return recordData("HirModule", value, () => [fieldData("module", identityData("mod", value.module)), fieldData("tree", hirNodeData(value.tree)),
     fieldData("items", hirItemsData(value.items)), fieldData("bodies", arrayData(value.bodies, hirBodyData)),
     fieldData("exports", arrayData(value.exports, hirModuleExportData)), fieldData("bindings", arrayData(value.bindings, hirModuleBindingData)),
     fieldData("moduleLinks", arrayData(value.moduleLinks, link => recordData("HirModuleLink", link, () => [
       fieldData("declaration", identityData("n", link.declaration)), fieldData("evaluation", scalarData(link.evaluation))]))),
+    fieldData("callableFamilies", arrayData(value.callableFamilies, callableFamilyData)),
     fieldData("checkerDiagnostics", hirDiagnosticsData(value.checkerDiagnostics)), fieldData("obligations", hirObligationsData(value.obligations))]);
 }
 

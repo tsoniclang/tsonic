@@ -133,7 +133,7 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "CheckedProperty" | "CheckedBinding" | "CheckedBindingList" | "CheckedIteration" | "CheckedModule"
   | "CheckedTypeParameter" | "HirLocal" | "HirParam" | "HirLexicalScope" | "HirBody" | "HirDeclarationEntry"
   | "HirUnaryOperator" | "HirBinaryOperator" | "ProofObligation" | "HirDiagnosticRoot" | "HirModule"
-  | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "HirModuleLink" | "CheckerDiagnosticRef"
+  | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "HirModuleLink" | "HirCallableFamily" | "CheckerDiagnosticRef"
   | "Cause" | "DiagnosticIdentity" | "UnitRef" | "UnitRequest" | "UnitPosition" | "KeyData" | "KeyRecord" | "KeyField";
 type HirShapeBody = HirIdentityShape | HirHostCodeShape | HirLiteralShape | HirArrayShape | HirChoiceShape | HirRecordShape | HirDictionaryShape;
 export type HirShape = "string" | "number" | "bigint" | "boolean" | "null" | "SyntaxNode" | HirSchemaName | HirShapeBody;
@@ -547,6 +547,7 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly HirModuleExport: HirShapeBody;
   readonly HirModuleBinding: HirShapeBody;
   readonly HirModuleLink: HirShapeBody;
+  readonly HirCallableFamily: HirShapeBody;
   readonly CheckerDiagnosticRef: HirShapeBody;
   readonly HostDiagnosticCode: HirHostCodeShape;
   readonly DefId: HirShapeBody;

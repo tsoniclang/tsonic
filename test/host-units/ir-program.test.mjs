@@ -3610,7 +3610,7 @@ test("final publication constructs its candidate before requesting independent c
       return original;
     } });
     const candidate = { ...programForEvidence(publicationFixture().index), modules: [
-      { module: actual.module, tree: { kind: "checked-root", root: actual.tree }, bodies: [] },
+      { module: actual.module, tree: { kind: "checked-root", root: actual.tree }, callableFamilies: actual.callableFamilies, bodies: [] },
     ] };
     const result = product.canonicalizeProgram(candidate, publication.value, resources, { kind: "with-evidence", read: owner => {
       assert.equal(owner === account, true);
@@ -3670,7 +3670,7 @@ test("Checked publication projects a shared Core once without joining equal inde
     const publication = typeProduct.exportTypes(checked.types, input.limits.instantiation);
     assert.equal(publication.kind, "complete");
     const candidate = { ...programForEvidence(publicationFixture().index), modules: [
-      { module: actual.module, tree: { kind: "checked-root", root: actual.tree }, bodies: [] },
+      { module: actual.module, tree: { kind: "checked-root", root: actual.tree }, callableFamilies: actual.callableFamilies, bodies: [] },
     ] };
     const result = product.canonicalizeProgram(candidate, publication.value, resources, { kind: "with-evidence", read: owner => {
       assert.equal(owner === account, true);
@@ -5048,7 +5048,7 @@ test("Instantiate consumes the actual TIR root and formal slots exactly once aft
     Object.defineProperty(formals, index, { get() { reads.push(`formal ${index}`); return formal; } });
   const origin = { ...template, get root() { reads.push("root"); return template.root; },
     get params() { reads.push("formal header"); return formals; } };
-  const module = { module: selected.module, tree: selected.tree,
+  const module = { module: selected.module, tree: selected.tree, callableFamilies: [],
     bodies: [{ kind: "template", instance: { body: template.body, bindings: template.bindings }, tir: origin }] };
   const index = { ...moduleFixture().index, types: typeProduct.viewTypes(source.value.types) };
   const artifact = { kind: "tir", body: template.body };

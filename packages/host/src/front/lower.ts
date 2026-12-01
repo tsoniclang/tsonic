@@ -62,12 +62,12 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
   "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
 
-function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean): string | null {
+function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, advertised: ReadonlySet<NodeId>): string | null {
   if (node.kind === "QuestionDotToken" && declarationName) return null;
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
   switch (node.kind) {
     case "FunctionDeclaration":
-      return node.body === null ? node.flags.includes("Ambient") || node.modifiers?.nodes.some(modifier => modifier.kind === "DeclareKeyword") === true
+      return node.body === null ? advertised.has(node.id) || node.flags.includes("Ambient") || node.modifiers?.nodes.some(modifier => modifier.kind === "DeclareKeyword") === true
         ? null : "FunctionDeclaration without a body or explicit declaration" : null;
     case "ModuleDeclaration":
       return node.flags.includes("Ambient") && node.name.kind === "Identifier" && node.asteriskToken === null
@@ -130,7 +130,7 @@ function bodylessFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.Synta
 }
 
 /** The one check of lowering's development frontier; it names the first unwritten form in preorder. */
-function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null): void {
+function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlySet<NodeId>): void {
   const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly bodylessRest: boolean;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined> }[] = [];
   let next: Hir.SyntaxNode<Syntax> | undefined = tree;
@@ -139,7 +139,7 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const parent = enclosing?.node;
     const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
       && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature") && parent.name === next;
-    const form = unwrittenForm(next, declarationName);
+    const form = unwrittenForm(next, declarationName, advertised);
     const bodylessRest: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && bodylessFormal(next, parent)
       || enclosing?.bodylessRest === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
         || parent?.kind === "ArrayBindingPattern" && next.kind === "BindingElement" && parent.elements.nodes.includes(next));
@@ -287,6 +287,7 @@ interface StorageDraft {
 }
 
 interface Lowering extends TypeConversion {
+  readonly advertised: ReadonlySet<NodeId>;
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
@@ -1465,7 +1466,8 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
       return { kind: "complete", value: { ...headerOf(node), kind: "ExpressionStatement", expression: expression(lowering, node.expression), tsonic: null } };
     case "Block": return { kind: "complete", value: { ...headerOf(node), kind: "Block", statements: { loc: node.statements.loc,
       nodes: node.statements.nodes.map(child => statement(lowering, child)) }, multiLine: node.multiLine, tsonic: null } };
-    case "FunctionDeclaration": return node.body === null ? lowerCheckedBodylessFunction(declarationLowering(lowering), node, owner)
+    case "FunctionDeclaration": return node.body === null ? lowerCheckedBodylessFunction(declarationLowering(lowering), node, owner,
+      lowering.advertised.has(node.id) ? "advertised" : "api-signature")
       : functionDeclaration(lowering, node, owner);
     case "InterfaceDeclaration": return lowerCheckedInterface(declarationLowering(lowering), node, owner);
     case "TypeAliasDeclaration": return lowerCheckedAlias(declarationLowering(lowering), node, owner);
@@ -1929,9 +1931,67 @@ function authoredAnnotations(raw: RawModule): ReadonlyMap<NodeId, RawTypeId> {
   return selected;
 }
 
+function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: ReadonlyMap<NodeId, RawCallableAssociation>):
+  ConversionResult<{ readonly families: readonly Hir.HirCallableFamily[]; readonly advertised: ReadonlySet<NodeId> }> {
+  const families: Hir.HirCallableFamily[] = [];
+  const advertised = new Set<NodeId>();
+  if (raw.callableFamilies.length === 0) return { kind: "complete", value: { families, advertised } };
+  const setup = admitTypePublicationStep(deps.typeWork, 1, 4);
+  if (setup !== null) return setup;
+  const implementations = new Set<NodeId>();
+  const fail = () => throwInvariant(invariant("A callable family must retain its actual ordered checked headers and unique implementation."));
+  const associationOf = (reference: RawNodeRef): RawCallableAssociation | null => {
+    if (reference.module !== raw.module) return null;
+    const association = associations.get(reference.node);
+    const signature = association?.advertised[0];
+    const source = signature === undefined ? undefined : raw.types.signatures[signature]?.declaration;
+    return association?.advertised.length === 1 && source?.module === raw.module && source.node === reference.node
+      ? association : null;
+  };
+  for (let position = 0; position < raw.callableFamilies.length; position += 1) {
+    const stop = admitTypePublicationStep(deps.typeWork, 1, 3);
+    if (stop !== null) return stop;
+    const family = raw.callableFamilies[position];
+    if (family === undefined) return fail();
+    const implementation = family.implementation;
+    const owner = associationOf(implementation);
+    if (owner?.body.kind !== "available" || owner.body.value.module !== raw.module || owner.bodyParameters.kind !== "available"
+      || implementations.has(implementation.node) || advertised.has(implementation.node) || family.headers.length === 0) return fail();
+    implementations.add(implementation.node);
+    const headers: DefId[] = [];
+    let previous = -1;
+    for (let index = 0; index < family.headers.length; index += 1) {
+      const paid = admitTypePublicationStep(deps.typeWork, 1, 2);
+      if (paid !== null) return paid;
+      const header = family.headers[index];
+      if (header === undefined || header.node <= previous || header.node >= implementation.node
+        || advertised.has(header.node) || implementations.has(header.node)) return fail();
+      const offered = associationOf(header);
+      if (offered?.body.kind !== "available" || !sameSource(offered.body.value, owner.body.value)
+        || offered.bodyParameters.kind !== "available" || offered.bodyParameters.value.length !== owner.bodyParameters.value.length)
+        return fail();
+      for (let formal = 0; formal < owner.bodyParameters.value.length; formal += 1) {
+        const paid = admitTypePublicationStep(deps.typeWork);
+        if (paid !== null) return paid;
+        const expected = owner.bodyParameters.value[formal];
+        const actual = offered.bodyParameters.value[formal];
+        if (expected === undefined || actual === undefined || !sameSource(actual, expected)) return fail();
+      }
+      previous = header.node;
+      advertised.add(header.node);
+      headers.push(deps.definitionOf(header));
+    }
+    families.push({ implementation: deps.definitionOf(implementation), headers });
+  }
+  return { kind: "complete", value: { families, advertised } };
+}
+
 export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredModule> {
   const layout = layoutSourceRoles(raw);
-  refuseUnwritten(raw.tree, layout);
+  const associations = new Map(raw.callableAssociations.filter(entry => entry.declaration.module === raw.module).map(entry => [entry.declaration.node, entry]));
+  const callables = lowerCallableFamilies(deps, raw, associations);
+  if (callables.kind !== "complete") return publicationRefusal(raw, callables);
+  refuseUnwritten(raw.tree, layout, callables.value.advertised);
   const exported = deps.exportsOf(raw.module);
   if (exported === null || exported.module !== raw.module)
     return throwInvariant(invariant("Checked lowering requires the actual completed B1 module export and binding inventory."));
@@ -1956,7 +2016,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
     calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), candidateLists: new Map(),
-    associations: new Map(raw.callableAssociations.filter(entry => entry.declaration.module === raw.module).map(entry => [entry.declaration.node, entry])),
+    associations, advertised: callables.value.advertised,
     authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null,
   };
   for (const { node, mutable, local, role } of structure.variables) {
@@ -2048,7 +2108,8 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
   const nativeArrayAnnotations = lowering.nativeArrayAnnotations;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, nativeArrayAnnotationOf: node => nativeArrayAnnotations?.get(node) ?? null, module: {
     module: raw.module, tree, items, bodies, exports: exported.entries,
-    bindings: exported.bindings, moduleLinks: links, checkerDiagnostics: raw.checkerDiagnostics, obligations: [] } } };
+    bindings: exported.bindings, moduleLinks: links, callableFamilies: callables.value.families,
+    checkerDiagnostics: raw.checkerDiagnostics, obligations: [] } } };
 }
 
 function publicationRefusal(raw: RawModule, stop: ConversionStop): Result<never> {

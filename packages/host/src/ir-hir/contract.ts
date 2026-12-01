@@ -4899,6 +4899,11 @@ export interface HirModuleLink {
   readonly evaluation: ModuleEvaluation;
 }
 
+export interface HirCallableFamily {
+  readonly implementation: DefId;
+  readonly headers: readonly DefId[];
+}
+
 export interface HirModule {
   readonly module: ModuleId;
   readonly tree: SourceFile<CheckedPhase>;
@@ -4907,6 +4912,7 @@ export interface HirModule {
   readonly exports: readonly HirModuleExport[];
   readonly bindings: readonly HirModuleBinding[];
   readonly moduleLinks: readonly HirModuleLink[];
+  readonly callableFamilies: readonly HirCallableFamily[];
   readonly checkerDiagnostics: readonly Diagnostic[];
   readonly obligations: readonly HirDiagnosticRoot[];
 }

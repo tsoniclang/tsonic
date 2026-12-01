@@ -124,6 +124,10 @@ export const printModuleBodies: PrintModuleBodies = (_index, module) => {
   const arena = createSyntaxText(module);
   const chunks = [emitText(deferred(module, () => record("ModuleBodies", [
     field("module", identity("mod", module.module)), field("tree", arena.context.tree(module.tree)),
+    field("callableFamilies", sequence(module.callableFamilies, family => deferred(family, () => record("HirCallableFamily", [
+      field("implementation", identity("def", family.implementation)),
+      field("headers", sequence(family.headers, header => identity("def", header))),
+    ])))),
     field("bodies", sequence(module.bodies, body => publishedBody(body, arena.context))),
   ])), "ModuleBodies"), arena.checked];
   if (arena.nodes.length === 0) return [...chunks, "TypedDeclarations()"].join("\n");

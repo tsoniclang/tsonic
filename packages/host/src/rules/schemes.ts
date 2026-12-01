@@ -291,7 +291,8 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, s
   if (term.kind === "open" || term.kind === "error")
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
   const field = storage?.field;
-  if (field !== undefined && (term.kind !== "shape" || field.receiver !== receiver.type || field.field !== origin.declaration
+  const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration;
+  if (field !== undefined && (!held || field.receiver !== receiver.type || field.field !== origin.declaration
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
     return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);
   return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, declaration: origin.declaration, access,

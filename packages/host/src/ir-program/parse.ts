@@ -1,7 +1,7 @@
 import type { TextParseResult } from "../diag/contract.js";
 import type { ParseModuleBodies, ModuleBodies, PublishedBody } from "./contract.js";
 import type { ModuleId } from "../ids/contract.js";
-import type { CheckedPhase, HirModuleBinding, HirModuleExport, SourceFile } from "../ir-hir/contract.js";
+import type { CheckedPhase, HirCallableFamily, HirModuleBinding, HirModuleExport, SourceFile } from "../ir-hir/contract.js";
 import type { TirBody, TirChapterTree, TirModuleRoot } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { BodyFacts, BodyObservations } from "../ir-facts/contract.js";
@@ -55,18 +55,32 @@ function readChapterTree<Root>(cursor: Cursor, chapter: ChapterReadPorts, finish
     }));
 }
 
+function readCallableFamily(cursor: Cursor): TextParseResult<HirCallableFamily> {
+  const opened = openRecord(cursor, "HirCallableFamily");
+  if (opened.kind === "invalid-text") return opened;
+  const fields = opened.value;
+  const implementation = readField(cursor, fields, "implementation", readDefinitionId);
+  if (implementation.kind === "invalid-text") return implementation;
+  const headers = readField(cursor, fields, "headers", next => readArray(next, readDefinitionId));
+  if (headers.kind === "invalid-text") return headers;
+  const closed = closeRecord(cursor, fields);
+  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { implementation: implementation.value, headers: headers.value } };
+}
+
 function readModuleBodiesText<Root>(cursor: Cursor, chapter: ChapterReadPorts, finish: (value: SyntaxValue<ModuleBodies>) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "ModuleBodies"), fields =>
     fieldText<ModuleId, Root>(cursor, fields, "module", (next, done) => atomicText(next, readModuleId, done), module =>
       fieldText<SyntaxValue<TirChapterTree>, Root>(cursor, fields, "tree", (next, done) => readChapterTree(next, chapter, done), tree =>
+        fieldText<readonly HirCallableFamily[], Root>(cursor, fields, "callableFamilies",
+          (next, done) => atomicText(next, current => readArray(current, readCallableFamily), done), callableFamilies =>
         fieldText<readonly SyntaxValue<PublishedBody>[], Root>(cursor, fields, "bodies", (next, done) => arrayText(next, (next, done) => readPublishedBodyText(next, chapter, done), done), bodies => {
           const published = syntaxArray(bodies);
           return finishSyntaxRecord<ModuleBodies, Root>(cursor, fields, {
             resolve: () => resolveSyntaxValue(tree, source => resolveSyntaxValue(published, values => ({
-              module, tree: source, bodies: values,
+              module, tree: source, callableFamilies, bodies: values,
             }))),
           }, finish);
-        }))));
+        })))));
 }
 
 export const parseModuleBodies: ParseModuleBodies = (_index, text) => {
