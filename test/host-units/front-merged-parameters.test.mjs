@@ -2,6 +2,46 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
 
+test("a reached interface accessor earns the same neutral recipe from either access arm", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const fixture = await loadFrontFixture();
+  const declarations = "interface Box { get value():true; set value(next:boolean); } ";
+  for (const source of [
+    "export function run(box:Box):true { return box.value; }",
+    "export function run(box:Box,next:boolean):void { box.value=next; }",
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", declarations + source, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { modules, interfaceDescriptionOf, types } = captured.value;
+    const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [owner] = module.tree.statements.nodes;
+    const [getter, setter] = owner.members.nodes;
+    const ready = interfaceDescriptionOf(owner.tsonic.definition);
+    assert.ok(ready);
+    assert.deepEqual(ready.group.definitions, [owner.tsonic.definition]);
+    assert.equal(getter.tsonic.body, null);
+    assert.equal(setter.tsonic.body, null);
+    const inventory = ready.recipe.inventory({ query: "membersOf", key: "exact checked interface receiver" });
+    assert.equal(inventory.kind, "ok");
+    const [property] = inventory.value.members;
+    assert.equal(property.kind, "accessor");
+    assert.deepEqual(property.readOrigins, [{ kind: "declared", declaration: getter.tsonic.definition }]);
+    assert.deepEqual(property.writeOrigins, [{ kind: "declared", declaration: setter.tsonic.definition }]);
+    const read = ready.recipe.member({ query: "memberTypeOf", key: "exact getter" }, 0, "read");
+    const write = ready.recipe.member({ query: "memberTypeOf", key: "exact setter" }, 0, "write");
+    assert.equal(read.kind, "ok");
+    assert.equal(write.kind, "ok");
+    assert.equal(read.value.access, "read");
+    assert.equal(write.value.access, "write");
+    const sourceType = readType(types, read.value.read);
+    assert.deepEqual([sourceType.kind, sourceType.value.kind, sourceType.value.value], ["literal", "boolean", true]);
+    assert.deepEqual(readType(types, write.value.write), { kind: "primitive", primitive: "bool" });
+  }
+});
+
 async function selectedInterfaceMember(member, declarations, shared = "", interfaceName = "Box") {
   const fixture = await loadFrontFixture();
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");

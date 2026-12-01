@@ -3755,8 +3755,7 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (selected === null) throw new TypeError("front: selected property transport requires its actual source declaration");
   if (selectedMember === undefined || !captured.declarations.has(selectedMember))
     throw new TypeError("front: the selected declaration is missing from its actual receiver member inventory");
-  if (selector === undefined && member.readKind === "property" && info.accessMode === "read" && !info.callCallee
-    && snapshotDeclaration(scope.program, selected)) {
+  if (selector === undefined && snapshotDeclaration(scope.program, selected)) {
     if (!admit(scope, "edges")) return null;
     const owner = ast.parent(primary);
     if (owner !== undefined && ast.kindName(owner) === "KindInterfaceDeclaration") {
