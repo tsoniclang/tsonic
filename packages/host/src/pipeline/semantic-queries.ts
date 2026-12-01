@@ -248,7 +248,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     const publication = completeInference(group, constraints, step.value.value,
       inputs.verification(group, constraints, step.value.value), placements, inputs.inference.hirBody, inference.readySourceField);
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
-      diagnostics: step.value.diagnostics, emissions: [] } };
+      diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };
   }
 
   function finishConstraints(group: InferenceGroup, unit: UnitRequest, inference: InferDeps<MemberRuleContinuation>,

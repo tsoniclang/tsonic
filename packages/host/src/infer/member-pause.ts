@@ -1,4 +1,4 @@
-import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
@@ -61,6 +61,7 @@ export interface SolveFrame<Deps, Generated> {
   readonly enumerated: Enumerated[];
   readonly storage: StorageDependencies | null;
   readonly positions: UnitAnswerPosition[];
+  readonly emissions: UnitDiagnostic[];
   readonly bounds: FiledBound[][];
   readonly decisions: Map<ConstraintSet["body"], Map<number, ConstraintDecision>>;
   readonly sourceErrors: Map<string, { readonly node: NodeRef; readonly errors: ErrorValue[] }>;

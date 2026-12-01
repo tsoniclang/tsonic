@@ -1,5 +1,5 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitRef, UnitRequest, Violation } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
@@ -807,7 +807,12 @@ export interface PaidConstraintScheme<ConstraintKind extends Constraint> {
 export interface FlowContributionScheme {
   readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
-    readonly optionalTarget: QualifiedReferencePresence | null }, work: RuleWork) => Result<ContributionOutcome>;
+    readonly optionalTarget: QualifiedReferencePresence | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
+}
+
+export interface DetectedFlowContribution extends ContributionOutcome {
+  readonly decision: Extract<ConstraintDecision, { readonly kind: "error" }>;
+  readonly emission: UnitDiagnostic;
 }
 
 export interface QualifiedReferencePresence {

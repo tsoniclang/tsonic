@@ -17,7 +17,7 @@ import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
 import type { Database } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
-import type { ElaborateDeps, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
+import type { ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
 import type { QueryRefusal } from "../query/contract.js";
 import type { FormDiagnosticSite } from "../validate/contract.js";
 import type { SourceBarrier, SourceModule } from "./source-barrier.js";
@@ -79,6 +79,7 @@ export interface TypedSourceBarrier {
 
 export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarrier, account: DataflowAccount): Result<TypedSourceBarrier> {
   const roots = source.modules;
+  const unit = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
   const project = new Set(inputs.snapshot.source.input.packages.modules.filter(module => module.package === inputs.snapshot.source.input.packages.rootPackage)
     .map(module => module.id));
   const base: SourceSemanticInputs = { declarations: { modules: source.modules, types: source.types, typeWork: source.typeWork,
@@ -172,7 +173,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts });
   const grouped = pipelineWiring.infer.groupsOf(inference, [...sources.bodies.keys()].filter(body => !sources.structuralCuts.body(body)));
   if (grouped.kind === "refused") return refusal(grouped);
-  const groupOf = new Map<BodyId, { readonly group: InferenceGroup; result?: ScopedInferencePublication | QueryRefusal }>();
+  type Detected = Extract<ElaborationCause, { readonly kind: "inference" }>;
+  const groupOf = new Map<BodyId, { readonly group: InferenceGroup; result?: ScopedInferencePublication | QueryRefusal;
+    detectors?: ReadonlyMap<BodyId, Detected> }>();
   for (const group of grouped.value) {
     const root = { group };
     for (const body of group.bodies) groupOf.set(body, root);
@@ -209,6 +212,24 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const shared = [typeStopped, productionStopped].filter(stop => stop !== null);
     if (completed.kind === "refused" && database.isRecordLimitRefusal(completed)) return refusal(completed, ...shared);
     if (shared.length !== 0) return refusal(...shared);
+    let detectors: Map<BodyId, Detected> | undefined;
+    if (completed.kind === "completed") for (const emission of completed.value.emissions) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return refusal(analysisStop(read, unit));
+      const { identity } = emission;
+      if (identity.kind !== "host" || identity.unit.position.kind !== "source-node" || identity.unit.position.node.kind !== "body")
+        return fail("A detected inference error must retain its actual qualified body position.");
+      const owner = identity.unit.position.node.value.body;
+      if (groupOf.get(owner) !== root) return fail("A detected inference error must belong to its completed group.");
+      if (detectors?.has(owner) === true) continue;
+      const room = chargeWork(account, 1) ?? chargeResultEntries(account, detectors === undefined ? 3 : 2);
+      if (room !== null) return refusal(analysisStop(room, unit));
+      const detector = database.errorOf(identity.unit);
+      if (detector.kind !== "completed" || detector.error === null)
+        return fail("A detected inference error requires its original completed detector.");
+      (detectors ??= new Map()).set(owner, { kind: "inference", unit: identity.unit, error: detector.error });
+    }
+    if (detectors !== undefined) root.detectors = detectors;
     root.result = completed.kind === "refused" ? completed : completed.value;
     return null;
   };
@@ -267,8 +288,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     | { readonly kind: "visit"; readonly body: BodyId }
     | { readonly kind: "elaborate"; readonly body: HirBody; readonly instance: BodyInstance; readonly key: string;
         readonly scope: BindingScope; readonly publication: ScopedInferencePublication | QueryRefusal; readonly template: TirBody | null;
-        readonly initializers: readonly BodyId[] };
-  const unit = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
+        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[] };
   let layoutAliases: Map<BodyId, CheckedLayoutAlias> | null = null;
   const layoutsAvailable = source.layoutOperands !== null || inputs.snapshot.nativeFacts.geometry.layouts.length !== 0;
   const aliasOf = (body: BodyId): CheckedLayoutAlias | null => layoutAliases?.get(body) ?? null;
@@ -318,10 +338,23 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (mode === "instantiated" && scoped(scope)) continue;
           const stopped = solve(checked.body);
           if (stopped !== null) return stopped;
-          const publication = groupOf.get(checked.body)?.result;
-          if (publication === undefined) return fail("Elaboration requires the actual completed inference attempt.");
-          if ("kind" in publication && checked.root.kind !== "SourceFile") {
-            refusedInstances.set(key, blocked(instance, publication));
+          const root = groupOf.get(checked.body);
+          if (root?.result === undefined) return fail("Elaboration requires the actual completed inference attempt.");
+          const publication = root.result;
+          let failure: ElaborationNoResult | null = null;
+          if ("kind" in publication) failure = blocked(instance, publication);
+          else if (root.detectors !== undefined) {
+            const read = chargeWork(account, 1);
+            if (read !== null) return refusal(analysisStop(read, unit));
+            const detector = root.detectors.get(checked.body);
+            if (detector !== undefined) {
+              const room = chargeResultEntries(account, 2);
+              if (room !== null) return refusal(analysisStop(room, unit));
+              failure = { kind: "no-result", instance, causes: [detector], diagnostics: [] };
+            }
+          }
+          if (failure !== null && checked.root.kind !== "SourceFile") {
+            refusedInstances.set(key, failure);
             continue;
           }
           const prior = mode === "parametric" ? null : instanceResult(
@@ -329,7 +362,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (prior !== null && "kind" in prior) { refusedInstances.set(key, { ...prior, instance, diagnostics: [] }); continue; }
           const template = prior;
           const initializers = checked.params.flatMap(parameter => parameter.initializer === null ? [] : [parameter.initializer]);
-          pending.push({ kind: "elaborate", body: checked, instance, key, scope, publication, template, initializers });
+          pending.push({ kind: "elaborate", body: checked, instance, key, scope, publication, template, failure, initializers });
           const eagerDefaults = mode === "parametric" && project.has(checked.root.origin.module) ? initializers : [];
           for (const children of [eagerDefaults, checked.nestedBodies]) {
             for (let index = children.length - 1; index >= 0; index -= 1) {
@@ -369,10 +402,10 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         }
         const result = pipelineWiring.elaborate.elaborate("kind" in publication ? elaboration : { ...elaboration, cuts: publication.checkedCuts },
           { instance, scope, body: checked, layoutAlias: aliasOf(checked.body),
-          typing: "kind" in publication ? blocked(instance, publication) : {
+          typing: next.failure ?? ("kind" in publication ? fail("An unavailable group must retain its original cause.") : {
             kind: "ready", constraints: constraints ?? fail("Elaboration requires the actual verified completed group solution."),
             solution: publication.solution, template,
-          }, nestedBodies, initializers });
+          }), nestedBodies, initializers });
         for (const diagnostic of result.diagnostics) elaborationDiagnostics.push(diagnostic);
         const stopped = typesRefusal();
         if (stopped !== null) return refusal(stopped);

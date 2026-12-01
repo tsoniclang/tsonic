@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
 import type { TyId } from "../ids/contract.js";
 import type {
-  AtomicContribution, BoundSourceObjectField, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, FinalVariable, InferenceGroup,
+  AtomicContribution, BoundSourceObjectField, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
@@ -54,7 +54,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   }
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
-    positions: paused.positions, memberInventories: paused.memberInventories }, diagnostics: [] } };
+    positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories }, diagnostics: [] } };
 };
 
 type Frame<State> = SolveFrame<InferDeps<State>, GroupConstraints>;
@@ -118,7 +118,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
       oriented.kind === "resource-limit" && oriented.dimension === "result-entries" ? deps.graph.maximumResultEntries : deps.graph.maximumWork));
     ({ storage, work } = oriented.value);
   }
-  const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, work, completed: 0,
+  const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
     variables: owned.map(() => undefined), checks: [], memberInventories: [] };
@@ -175,12 +175,13 @@ function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, d
   return true;
 }
 
-function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome>,
+function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
   inventory: MemberInventory | null): Step<State> | null {
   const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
   if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
   diagnostics.push(...evaluated.diagnostics);
-  const outcome: ContributionOutcome = evaluated.value;
+  const outcome = evaluated.value;
+  if ("emission" in outcome) frame.emissions.push(outcome.emission);
   const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
   if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
     || outcome.decision.application.candidate !== outcome.selectedCandidate
@@ -344,7 +345,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
 }
 
 function finishSolve<State>(frame: Frame<State>): Step<State> {
-  const { deps, group, generated, unit, owned, enumerated, positions, sourceErrors, decisions, variables, checks, diagnostics, memberInventories } = frame;
+  const { deps, group, generated, unit, owned, enumerated, positions, emissions, sourceErrors, decisions, variables, checks, diagnostics, memberInventories } = frame;
   const sets = generated.constraints;
   if (frame.completed !== owned.length + enumerated.length) return notInferredYet(PORT, "a seeded or unseeded cyclic contribution component", null);
   for (const source of sourceErrors.values()) {
@@ -451,7 +452,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     .map(position => ({ kind: "unit", unit: { request: unit, position: position.position } }));
   const [firstCause, ...restCauses] = causes;
   positions.push({ position: { kind: "result" }, error: firstCause === undefined ? null : { kind: "error", causes: [firstCause, ...restCauses] } });
-  const paused: PlacementPaused = { kind: "placement", unit, positions, group, constraints: generated,
+  const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
     contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, requests: pending, memberInventories };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }
@@ -507,7 +508,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome> {
+  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const resolved = (type: TyId) => {

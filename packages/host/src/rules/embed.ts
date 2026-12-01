@@ -2,7 +2,7 @@ import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { Result } from "../diag/contract.js";
 import type { EmbeddingDecision, FlowRole, QualifiedReferencePresence, RuleWork } from "../ir-infer/contract.js";
 import type { ExactRational, LiteralTypeValue, SourceObjectFieldPresence, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -41,6 +41,8 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint")
     && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive))
     return integerLiteralFit(deps, source.value, to, work);
+  if (source.kind === "primitive" && isNativeBinaryFloatPrimitive(source.primitive)
+    && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) return "lossy-numeric";
   if (source.kind === "literal" && source.base === to) {
     return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
       || source.value.kind === "string" && target.kind === "string"

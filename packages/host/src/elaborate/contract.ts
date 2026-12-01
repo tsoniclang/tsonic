@@ -1,4 +1,4 @@
-import type { Diagnostic, Result } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, Result, UnitRef } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
@@ -27,6 +27,7 @@ export interface ElaborateDeps<State> extends HirBindingViews {
 
 export type ElaborationCause =
   | { readonly kind: "form"; readonly cut: CheckedTypingCut }
+  | { readonly kind: "inference"; readonly unit: UnitRef; readonly error: ErrorValue }
   | { readonly kind: "producer"; readonly refusal: Extract<Result<never>, { readonly kind: "refused" }> };
 
 export interface ElaborationNoResult {

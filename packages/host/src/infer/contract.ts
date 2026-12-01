@@ -1,4 +1,4 @@
-import type { Diagnostic, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
+import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
@@ -82,6 +82,7 @@ export interface PlacementPaused {
   readonly kind: "placement";
   readonly unit: UnitRequest;
   readonly positions: readonly UnitAnswerPosition[];
+  readonly emissions: readonly UnitDiagnostic[];
   readonly group: InferenceGroup;
   readonly constraints: GroupConstraints;
   readonly contributions: readonly AtomicContribution[];
@@ -111,6 +112,7 @@ export interface GroupConstraints {
 
 export interface GroupSolution {
   readonly positions: readonly UnitAnswerPosition[];
+  readonly emissions: readonly UnitDiagnostic[];
   readonly solution: Solution;
   readonly contributions: readonly AtomicContribution[];
   readonly memberInventories: readonly ReadyMemberInventory[];

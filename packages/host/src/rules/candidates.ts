@@ -144,7 +144,7 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
         code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
         source: "rules", evidence: [], message: form === "incompatible-domain"
           ? "No native call candidate accepts supplied absence for this Boolean parameter."
-          : "The supplied literal does not fit the selected native integer parameter.",
+          : "The supplied value does not fit the selected native integer parameter.",
         arguments: [], related: [], fix: null,
       }] };
     }

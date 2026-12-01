@@ -1,7 +1,8 @@
-import type { ErrorValue, Result } from "../diag/contract.js";
-import type { GroupId, NodeRef, TyId } from "../ids/contract.js";
+import type { DiagnosticIdentity, ErrorValue, Result, UnitDiagnostic } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
+import type { GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
-  AtomicContribution, BoundSourceObjectField, ContributionKey, ContributionOutcome, FlowContributionScheme, InferenceValue,
+  AtomicContribution, BoundSourceObjectField, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
@@ -10,7 +11,7 @@ import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys,
   nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding } from "./embed.js";
-import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
+import { at as where, callerDefect, notDecidedYet, termName } from "./frontier.js";
 import { decideOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { MemberSuspension } from "./member-pause.js";
@@ -353,6 +354,30 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
   };
 }
 
+function detectedFlow(deps: RulesDeps, flow: FlowConstraint, from: TyId, to: TyId, origin: Origin,
+  reason: Extract<EmbeddingDecision, { readonly kind: "refused" }>["reason"], work: RuleWork): Result<DetectedFlowContribution> {
+  const identityRecords = 4;
+  const diagnosticRecords = 11;
+  const outcomeRecords = 8;
+  const room = admitTypePublicationStep(work.typeWork, 3, identityRecords + diagnosticRecords + outcomeRecords);
+  if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
+  const code = hostDiagnosticCode("TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+  const identity: DiagnosticIdentity = { kind: "host", code, unit: { request: work.unit, position: {
+    kind: "source-node", node: { kind: "body", value: flow.occurrence },
+  } } };
+  const emission: UnitDiagnostic = { identity, diagnostic: {
+    code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin }, source: "rules",
+    evidence: [], message: "The selected native value does not fit its required destination.",
+    arguments: [{ kind: "text", value: termName(readType(deps.types, from)) },
+      { kind: "text", value: termName(readType(deps.types, to)) },
+      { kind: "text", value: flow.role }, { kind: "text", value: reason }],
+    related: [], fix: null,
+  } };
+  return { kind: "ok", value: { bounds: [], selectedCandidate: null, emission, decision: {
+    kind: "error", error: { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] },
+  } }, diagnostics: [emission.diagnostic] };
+}
+
 export function flowScheme(deps: RulesDeps): FlowContributionScheme {
   return {
     enumerate: input => {
@@ -399,8 +424,10 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       const embedding = decideEmbedding(deps, { ...source.value, component: fromEvidence.value.component },
         { ...destination.value, component: toEvidence.value.component },
         value.role, value.occurrence, input.origin, work, input.optionalTarget);
-      return embedding.kind === "refused" ? embedding
-        : ok({ bounds: [], decision: { kind: "flow", embedding: embedding.value }, selectedCandidate: null });
+      if (embedding.kind === "refused") return embedding;
+      if (embedding.value.kind === "refused")
+        return detectedFlow(deps, value, source.value.type, destination.value.type, input.origin, embedding.value.reason, work);
+      return ok({ bounds: [], decision: { kind: "flow", embedding: embedding.value }, selectedCandidate: null });
     },
   };
 }

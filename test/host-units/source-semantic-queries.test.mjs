@@ -48,6 +48,84 @@ const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit)
 };
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
+
+test("a concrete incompatible native return reports one completed detector and leaves independent typing available", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function incompatible(value: number): Native { return value; }
+    export function independent(value: Native): Native { return value; }
+  `, true, ["incompatible", "independent"]);
+  const resume = wiring.infer.resumeSolveGroup;
+  const elaborate = wiring.elaborate.elaborate;
+  const createRules = wiring.rules.createRuleTable;
+  const detectors = [];
+  const ready = [];
+  const reached = [];
+  try {
+    wiring.rules.createRuleTable = deps => {
+      const rules = createRules(deps);
+      const flow = rules.constraints.flow;
+      return { ...rules, constraints: { ...rules.constraints, flow: { ...flow, evaluate: (value, work) => {
+        const result = flow.evaluate(value, work);
+        if (result.kind === "ok" && "emission" in result.value)
+          reached.push(typeWork => flow.evaluate(value, { ...work, typeWork }));
+        return result;
+      } } } };
+    };
+    wiring.infer.resumeSolveGroup = (deps, paused, answers) => {
+      const step = resume(deps, paused, answers);
+      if (step.kind === "done" && step.value.kind === "ok") for (const emission of step.value.value.emissions) {
+        const { position } = emission.identity.unit;
+        assert.equal(position.kind, "source-node");
+        const occurrence = deps.checkedNodeOf(position.node);
+        assert.equal(occurrence.kind, "Identifier");
+        assert.equal(occurrence.text, "value");
+        assert.equal(emission.diagnostic.site.origin === occurrence.origin, true);
+        const actual = step.value.value.positions.find(row => row.position.kind === "source-node"
+          && row.position.node.value.body === position.node.value.body && row.position.node.value.node === position.node.value.node);
+        assert.equal(actual.error.causes[0].diagnostic === emission.identity, true);
+        detectors.push(emission);
+      }
+      return step;
+    };
+    wiring.elaborate.elaborate = (deps, selected) => {
+      assert.equal(selected.body.body.includes(";incompatible];"), false);
+      const result = elaborate(deps, selected);
+      if (selected.body.body.includes(";independent];")) ready.push(result.kind);
+      return result;
+    };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.equal(detectors.length, 1);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0] === detectors[0].diagnostic, true);
+    assert.equal(detectors[0].diagnostic.code.rendered, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+    assert.deepEqual(detectors[0].diagnostic.arguments.map(argument => argument.value), ["float64", "int32", "return", "lossy-numeric"]);
+    assert.ok(ready.length > 0);
+    assert.equal(ready.every(kind => kind === "ok"), true);
+    assert.equal(reached.length, 1);
+    for (const [maximumWork, maximumCreatedRecords, expected] of [[2, 23, "work"], [3, 22, "created-records"], [3, 23, null]]) {
+      const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+      const decision = reached[0](account);
+      if (expected === null) {
+        assert.equal(decision.kind, "ok");
+        assert.equal(decision.value.decision.kind, "error");
+        assert.deepEqual(decision.value.emission.diagnostic, detectors[0].diagnostic);
+      } else {
+        assert.equal(decision.kind, "refused");
+        assert.deepEqual(decision.diagnostics[0].evidence.slice(0, 1), [expected]);
+        assert.equal(decision === typePublicationRefusalOf(account), true);
+        assert.equal(reached[0](account) === decision, true);
+      }
+    }
+  } finally {
+    wiring.infer.resumeSolveGroup = resume;
+    wiring.elaborate.elaborate = elaborate;
+    wiring.rules.createRuleTable = createRules;
+  }
+});
 const readyTyping = (constraints, solution, template = null) => ({ kind: "ready", constraints, solution, template });
 
 test("a refused required child does not hide its module's independent authored annotation error", async () => {
