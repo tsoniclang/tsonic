@@ -102,6 +102,38 @@ test("written class fields and static blocks retain their own checked roots and 
   assert.deepEqual(cross(), []);
 });
 
+test("a static class-field read uses the actual class value facet without converting its synthetic prototype", async () => {
+  const { checked, interner, raw } = checkedModuleOf(`
+    class Owner<Value> {
+      static ready: boolean = true;
+      static { const observed: boolean = Owner.ready; }
+    }
+    export type Static = typeof Owner;
+    export type Instance = Owner<boolean>;
+  `);
+  const [owner, staticAlias, instanceAlias] = checked.tree.statements.nodes;
+  const [field, staticBlock] = owner.members.nodes;
+  const property = staticBlock.body.statements.nodes[0].declarationList.declarations.nodes[0].initializer;
+  const types = await import("../../packages/host/dist/ir-types/index.js");
+  const staticType = types.readType(interner, staticAlias.type.tsonic.type.value);
+  const instanceType = types.readType(interner, instanceAlias.type.tsonic.type.value);
+  assert.deepEqual(staticType, { kind: "declared", definition: owner.tsonic.definition, facet: "value", extent: null, arguments: [] });
+  assert.equal(instanceType.kind, "declared");
+  assert.equal(instanceType.facet, "instance");
+  assert.equal(instanceType.definition, owner.tsonic.definition);
+  assert.equal(instanceType.arguments.length, 1);
+  assert.equal(property.expression.tsonic.value.views.read.value, staticAlias.type.tsonic.type.value);
+  assert.deepEqual(property.tsonic.origins.value, [{ kind: "declared", declaration: field.tsonic.declaration.definition }]);
+  const sourceAlias = raw.tree.statements.nodes[1];
+  const sourceType = raw.types.types.find(row => row.authoredTypeNode?.node === sourceAlias.type.id).form.value;
+  assert.equal(sourceType.facet, "value");
+  const inventory = raw.types.members[sourceType.inventory];
+  const prototype = inventory.members.find(row => row.readKind === "class-prototype");
+  assert.deepEqual(prototype.origins, [{ kind: "class-prototype", declaration: { module: raw.module, node: owner.id }, facet: "value" }]);
+  assert.equal(prototype.write.kind, "unavailable");
+  assert.deepEqual(verifyChecked(checked, interner), []);
+});
+
 test("native inferred storage keeps the exact alias of its binding, not its structural shape", () => {
   const { raw } = checkedModuleOf(`
     export type Box = { flag: boolean };

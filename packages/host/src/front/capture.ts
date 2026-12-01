@@ -3383,27 +3383,28 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     bindingUse?.kind === "tuple-projection" || bindingUse?.kind === "contextual-tuple" || bindingUse?.kind === "literal-tuple"
       || bindingUse?.kind === "binding-pattern-tuple" ? bindingUse : null, projection, task.contextual);
   const preparing = bindingUse?.kind === "interface-description";
-  type DeclaredInstance = Extract<RawTypeForm, { readonly kind: "declared" }>;
-  let declaredClass: Node | undefined;
-  let classInstance: DeclaredInstance | null = null;
-  if (!preparing && symbol !== undefined && classCount === 1 && shape.isTypeReference(type)) {
+  type DeclaredType = Extract<RawTypeForm, { readonly kind: "declared" }>;
+  let classFacet: DeclaredType["facet"] | null = null;
+  let nominalClass: DeclaredType | null = null;
+  if (!preparing && symbol !== undefined && classCount === 1 && classDeclaration !== undefined) {
     if (!admit(scope, "edges")) return null;
-    if (shape.getTypeReferenceTarget(type) === scope.checker.getDeclaredTypeOfSymbol(symbol)) declaredClass = classDeclaration;
+    if (shape.isTypeReference(type) && shape.getTypeReferenceTarget(type) === scope.checker.getDeclaredTypeOfSymbol(symbol))
+      classFacet = "instance";
+    else if (scope.checker.getTypeOfSymbol(symbol) === type) classFacet = "value";
   }
-  const instanceDeclaration = declaredClass ?? (classCount === 0 && interfaceFragments === 1 ? interfaceFragment : undefined);
-  if (!preparing && symbol !== undefined && instanceDeclaration !== undefined) {
-    const native = declaredClass !== undefined || declarations.length === 1 ? undefined
+  const declaration = classFacet !== null ? classDeclaration : classCount === 0 && interfaceFragments === 1 ? interfaceFragment : undefined;
+  if (!preparing && symbol !== undefined && declaration !== undefined) {
+    const native = classFacet !== null || declarations.length === 1 ? undefined
       : nativeInterfaceDeclarations(scope, shape.getTypeReferenceTarget(type) ?? type);
     if (native === null) return null;
     if (native !== undefined && (native.length !== 1 || native[0] !== interfaceFragment))
       return throwInvariant(invariant("A native instance must retain its actual interface facet declaration."));
-    if (declaredClass !== undefined || declarations.length === 1 || native !== undefined) {
-      const declaration = instanceDeclaration;
+    if (classFacet !== null || declarations.length === 1 || native !== undefined) {
       const source = referenceTo(scope, scope.program, declaration);
       if (scope.meter.refusal !== null) return null;
-      if (source === null) return throwInvariant(invariant("A declared instance type requires its actual admitted declaration."));
+      if (source === null) return throwInvariant(invariant("A declared type requires its actual admitted declaration."));
       const parameters: RawNodeRef[] = [];
-      for (const parameter of scope.checked.ast.typeParameters(declaration)) {
+      for (const parameter of classFacet === "value" ? [] : scope.checked.ast.typeParameters(declaration)) {
         if (!admit(scope, "edges")) return null;
         if (parameter === undefined) return throwInvariant(invariant("A declared type's actual parameter inventory must be dense."));
         const reference = referenceTo(scope, scope.program, parameter);
@@ -3429,7 +3430,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if (!admit(scope, "edges")) return null;
         if (shape.getTypeReferenceTarget(type) === bindingUse.nativeTarget) rest = bindingUse;
       }
-      const readonly = declaredClass === undefined ? nativeArrayReadonly(scope, type, infos) : null;
+      const readonly = classFacet === null ? nativeArrayReadonly(scope, type, infos) : null;
       if (scope.meter.refusal !== null) return null;
       const nativeElement = readonly !== null && scope.sourcePrimitiveFacts && bindingUse === null
         ? authoredNativeArrayElement(scope, syntax, type, symbol, infos) : null;
@@ -3483,10 +3484,10 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         }
       }
       if (scope.meter.refusal !== null) return null;
-      const instance: DeclaredInstance = { kind: "declared", declaration: source, facet: "instance",
+      const selectedForm: DeclaredType = { kind: "declared", declaration: source, facet: classFacet ?? "instance",
         parameters, arguments: arguments_, inventory: null, extent, nativeArrayReadonly: readonly };
-      if (declaredClass === undefined) return instance;
-      classInstance = instance;
+      if (classFacet === null) return selectedForm;
+      nominalClass = selectedForm;
     }
   }
   const merged = interfaceFragments > 1 && classCount === 0 ? symbol : undefined;
@@ -3522,7 +3523,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       authoredObject = checked?.type === type && checked.causes.length === 0;
     }
   }
-  if (hasInventory || properties.mayHaveRows || authoredObject || preparing || classInstance !== null) {
+  if (hasInventory || properties.mayHaveRows || authoredObject || preparing || nominalClass !== null) {
     if (!admit(scope, "facts")) return null;
     if (expandMerged !== undefined) scope.tables.pending.push({ kind: "merged-inventory-scope", symbol: expandMerged, type, enter: false });
     const inventory = rawMemberTableId(scope.tables.nextMember++);
@@ -3594,12 +3595,12 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     }
     const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null);
     if (members === null) return null;
-    if (!hasInventory && !authoredObject && members.length === 0 && !preparing && classInstance === null)
+    if (!hasInventory && !authoredObject && members.length === 0 && !preparing && nominalClass === null)
       throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
     scope.tables.members[inventory] = { id: inventory, component: position, members, indexes, elementBinders: available([]),
       calls: callSignatures, constructs: constructSignatures };
     if (expandMerged !== undefined) scope.tables.pending.push({ kind: "merged-inventory-scope", symbol: expandMerged, type, enter: true });
-    return classInstance === null ? { kind: "structure", inventory } : { ...classInstance, inventory };
+    return nominalClass === null ? { kind: "structure", inventory } : { ...nominalClass, inventory };
   }
   throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
 }
