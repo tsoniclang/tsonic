@@ -38,8 +38,9 @@ async function fixture(entries, action, catalogue = hostCatalogue) {
   };
   for (const [file, text] of entries) write(file, text);
   const inspection = { ...createInspectionDeps(quarantineRoots), catalogue };
-  const deps = { ...isolationDeps(tooling, quarantineRoots), inspect: (root, files) => inspectHost(inspection,
-    { root, files, catalogue, loadedFiles: [], configurations: [] }) };
+  const deps = { ...isolationDeps(tooling, quarantineRoots),
+    inspect: async (root, files, configurations) => inspectHost(inspection,
+      { root, files, catalogue, loadedFiles: [], configurations }) };
   try { await action({ root, deps, write }); }
   finally { rmSync(root, { recursive: true }); }
 }
@@ -411,12 +412,12 @@ test("pipeline source preparation borrows only the genuine opaque Front receipt"
   await fixture([[front, valid], [handle,
     'export class CompilerPreparation { readonly #state: number; private constructor(state: number) { this.#state = state; } static state(receipt: CompilerPreparation): number { return receipt.#state; } }'],
   [pipeline, input]], async ({ root, deps, write }) => {
-    assert.deepEqual(deps.inspect(root, [front, handle, pipeline]).findings, []);
+    assert.deepEqual((await deps.inspect(root, [front, handle, pipeline], [])).findings, []);
     write(front, 'export type SourcePreparationReceipt = { readonly state: number };');
-    assert.ok(deps.inspect(root, [front, pipeline]).findings.some(row => row.code === "source-preparation-receipt"));
+    assert.ok((await deps.inspect(root, [front, pipeline], [])).findings.some(row => row.code === "source-preparation-receipt"));
     write(front, valid);
     write(pipeline, 'import type { CompilerPreparation } from "../front/handles.js"; export interface Input { readonly receipt: CompilerPreparation; }');
-    assert.ok(deps.inspect(root, [front, handle, pipeline]).findings.some(row => row.code === "forbidden-import" && row.path === pipeline));
+    assert.ok((await deps.inspect(root, [front, handle, pipeline], [])).findings.some(row => row.code === "forbidden-import" && row.path === pipeline));
   });
 });
 
@@ -497,9 +498,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
   assert.equal(modules.length, 32, "complete current contract owners");
   const deps = isolationDeps(tooling, quarantineRoots);
   const inventory = deps.enumerate(resolve(repository, host)).map(path => relative(repository, path)).sort();
-  const { findings: inspection, graph } = inspectHost(createInspectionDeps(quarantineRoots), {
-    root: repository, files: inventory, catalogue: hostCatalogue, loadedFiles: [], configurations: ["packages/host/tsconfig.json"],
-  });
+  const { findings: inspection, graph } = await deps.inspect(repository, inventory, ["packages/host/tsconfig.json"]);
   assert.equal(JSON.stringify(inspection), "[]", `actual contract findings: ${JSON.stringify(inspection).slice(0, 6000)}`);
   const expectedInventory = [...modules.map(module => module.contract),
     ...["index.ts", "invariant.ts", "order.ts"].map(name => `${host}/diag/${name}`),
@@ -740,7 +739,7 @@ test("A7 through A13 genuine emitted contracts accept current forms and reject e
 test("the real MJS public entrypoints and readonly tooling declarations pass the pinned strict compiler", () => {
   const deps = isolationDeps(tooling, quarantineRoots);
   const files = ["test/architecture/host/contracts.d.mts", "test/host-cases/contracts.d.mts",
-    ...["catalogue", "import-graph", "inspect", "source-rules", "isolation", "coverage"].map(name => `test/architecture/host/${name}.mjs`),
+    ...["catalogue", "import-graph", "inspect", "source-rules", "isolation", "isolation-check", "coverage"].map(name => `test/architecture/host/${name}.mjs`),
     "test/host-cases/case.mjs", "test/host-cases/compare.mjs"];
   const result = spawnSync(process.execPath, [deps.compiler, "--ignoreConfig", "--strict", "--allowJs", "--checkJs", "false", "--noEmit",
     "--skipLibCheck", "false", "--types", "node", "--typeRoots", deps.nodeTypes, "--target", "es2022", "--module", "nodenext",

@@ -84,8 +84,8 @@ export interface IsolationDeps {
   readonly fresh: (directory: string) => string;
   readonly discard: (directory: string) => void;
   readonly enumerate: (directory: string) => readonly string[];
-  readonly inspect: (root: string, files: readonly string[]) => InspectionReport;
-  readonly graph: (files: ReadonlyMap<string, string>) => readonly ImportEdge[];
+  readonly inspect: (root: string, files: readonly string[], configurations: readonly string[]) => Promise<InspectionReport>;
+  readonly graph: (files: ReadonlyMap<string, string>) => Promise<readonly ImportEdge[]>;
   readonly run: (directory: string, config: string) => CompilerResult;
 }
 
