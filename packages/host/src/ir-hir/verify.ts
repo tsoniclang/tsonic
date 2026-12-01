@@ -169,7 +169,7 @@ function syntaxViolations(module: HirModule, inventory: HirInventory, report: Hi
 function declarationViolations(module: HirModule, inventory: HirInventory, paths: HirIdentityPaths, report: HirReport): void {
   const seen = new Set<string>();
   const definitions = new Set<DefId>([module.tree.tsonic.definition, ...module.items.map(item => item.definition)]);
-  let namespaceDefinitions: ReadonlyMap<NodeId, DefId> | null = null;
+  let definitionsByNode: ReadonlyMap<NodeId, DefId> | null = null;
   let layoutParents: Set<DefId> | null = null;
   let previous: string | null = null;
   for (const item of module.items) {
@@ -184,10 +184,10 @@ function declarationViolations(module: HirModule, inventory: HirInventory, paths
     if (node === undefined) { report("node-reference", site, "definition node does not exist"); continue; }
     const metadata = node.tsonic;
     if (node.kind === "ModuleDeclaration") {
-      namespaceDefinitions ??= new Map(module.items.map(member => [member.node, member.definition]));
+      definitionsByNode ??= new Map(module.items.map(member => [member.node, member.definition]));
       const selected: DefId[] = [];
       const member = (child: HirNode): void => {
-        const identity = namespaceDefinitions?.get(child.id);
+        const identity = definitionsByNode?.get(child.id);
         if (identity !== undefined) selected.push(identity);
       };
       const body = node.body;
@@ -198,6 +198,20 @@ function declarationViolations(module: HirModule, inventory: HirInventory, paths
       }
       if (selected.length !== node.tsonic.members.length || selected.some((definition, position) => node.tsonic.members[position] !== definition))
         report("definition-reference", site, "a namespace must retain exactly its own ordered checked declarations");
+    }
+    if (node.kind === "ClassDeclaration" || node.kind === "ClassExpression") {
+      definitionsByNode ??= new Map(module.items.map(member => [member.node, member.definition]));
+      let position = 0;
+      let same = true;
+      for (const member of node.members.nodes) {
+        if (member.kind === "SemicolonClassElement") continue;
+        const identity = definitionsByNode.get(member.id);
+        if (identity === undefined || identity !== node.tsonic.members[position] || member.tsonic.parent !== item.definition
+          || inventory.entriesById.get(member.id)?.parent?.node !== node) same = false;
+        position += 1;
+      }
+      if (!same || position !== node.tsonic.members.length)
+        report("definition-reference", site, "a class must retain exactly its own ordered checked members");
     }
     if (node.kind === "CallExpression") {
       const capture = checkedLayoutConstructionOf(node);
@@ -638,6 +652,13 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       if (body === undefined || body.root !== root || "definition" in metadata && body.owner !== metadata.definition)
         report("body-owner", site, "body metadata must retain its exact owner and syntax root");
     }
+    if (node.kind === "ClassStaticBlockDeclaration") {
+      const body = inventory.bodies.get(node.tsonic.body);
+      const path = paths.bodyPathOf(node.tsonic.body);
+      if (body === undefined || body.params.length !== 0 || inventory.bodyParents.get(body) !== entry.body
+        || path.kind !== "known" || path.value.role !== "class-static-initializer" || path.value.ordinal !== 0)
+        report("body-owner", site, "a static block must retain its own qualified initializer body");
+    }
     if (node.kind === "VariableDeclaration") {
       const ownsStorage = "declaration" in node.tsonic;
       if (ownsStorage !== (node.name.kind === "Identifier")
@@ -708,6 +729,16 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         const body = inventory.bodies.get(initializer);
         if (body === undefined || body.root !== node.initializer)
           report("body-owner", site, "initializer body must retain its actual syntax initializer");
+      }
+      if (node.kind === "PropertyDeclaration") {
+        const body = initializer === null ? undefined : inventory.bodies.get(initializer);
+        const path = initializer === null ? null : paths.bodyPathOf(initializer);
+        const target = variable.declaration;
+        if (target.kind !== "definition" || target.definition !== entry.item || node.initializer !== null && initializer === null
+          || body !== undefined && body.root === node.initializer && (body.owner !== target.definition
+            || body.params.length !== 0 || inventory.bodyParents.get(body) !== entry.body
+            || path?.kind !== "known" || path.value.role !== "field-initializer" || path.value.ordinal !== 0))
+          report("body-owner", site, "a field must retain its own initializer body or its authored absence");
       }
     }
     if (node.kind === "EnumDeclaration") {

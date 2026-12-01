@@ -588,10 +588,12 @@ function annotationName(ast: OpenedProgramView["ast"], node: Node, parent: Node 
   }
 }
 
-function interfaceHeritage(ast: OpenedProgramView["ast"], node: Node | undefined): boolean {
+function authoredHeritage(ast: OpenedProgramView["ast"], node: Node | undefined): boolean {
   if (ast.kindName(node) !== "KindExpressionWithTypeArguments") return false;
   const clause = ast.parent(node);
-  return ast.kindName(clause) === "KindHeritageClause" && ast.kindName(ast.parent(clause)) === "KindInterfaceDeclaration";
+  if (ast.kindName(clause) !== "KindHeritageClause") return false;
+  const owner = ast.kindName(ast.parent(clause));
+  return owner === "KindInterfaceDeclaration" || owner === "KindClassDeclaration" || owner === "KindClassExpression";
 }
 
 function referenceTo(scope: CaptureScope, program: CheckedProgram, declaration: Node): RawNodeRef | null {
@@ -3274,14 +3276,15 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
   if (symbol !== undefined && declarations.length === 0 && shape.isGlobalScopeObject(type)) return sourceEnvironment(scope, type);
   let interfaceFragments = 0;
   let interfaceFragment: Node | undefined;
-  let classFacet = false;
+  let classDeclaration: Node | undefined;
+  let classCount = 0;
   for (let index = 0; index < declarations.length; index += 1) {
     if (!admit(scope, "edges")) return null;
     const candidate = declarations[index];
     if (candidate === undefined) return throwInvariant(invariant("A type's declaration inventory cannot contain an absent row."));
     const kind = scope.checked.ast.kindName(candidate);
     if (kind === "KindInterfaceDeclaration") { interfaceFragments += 1; interfaceFragment = candidate; }
-    if (kind === "KindClassDeclaration") classFacet = true;
+    if (kind === "KindClassDeclaration" || kind === "KindClassExpression") { classDeclaration = candidate; classCount += 1; }
     if (kind !== "KindTypeParameter") continue;
     if (declarations.length > 1 && originalUse !== null && syntax === undefined)
       return throwInvariant(invariant("An authored type occurrence must retain its actual numbered checker node."));
@@ -3380,27 +3383,36 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     bindingUse?.kind === "tuple-projection" || bindingUse?.kind === "contextual-tuple" || bindingUse?.kind === "literal-tuple"
       || bindingUse?.kind === "binding-pattern-tuple" ? bindingUse : null, projection, task.contextual);
   const preparing = bindingUse?.kind === "interface-description";
-  if (!preparing && symbol !== undefined && interfaceFragments === 1 && interfaceFragment !== undefined) {
-    const native = declarations.length === 1 ? undefined : nativeInterfaceDeclarations(scope, shape.getTypeReferenceTarget(type) ?? type);
+  type DeclaredInstance = Extract<RawTypeForm, { readonly kind: "declared" }>;
+  let declaredClass: Node | undefined;
+  let classInstance: DeclaredInstance | null = null;
+  if (!preparing && symbol !== undefined && classCount === 1 && shape.isTypeReference(type)) {
+    if (!admit(scope, "edges")) return null;
+    if (shape.getTypeReferenceTarget(type) === scope.checker.getDeclaredTypeOfSymbol(symbol)) declaredClass = classDeclaration;
+  }
+  const instanceDeclaration = declaredClass ?? (classCount === 0 && interfaceFragments === 1 ? interfaceFragment : undefined);
+  if (!preparing && symbol !== undefined && instanceDeclaration !== undefined) {
+    const native = declaredClass !== undefined || declarations.length === 1 ? undefined
+      : nativeInterfaceDeclarations(scope, shape.getTypeReferenceTarget(type) ?? type);
     if (native === null) return null;
     if (native !== undefined && (native.length !== 1 || native[0] !== interfaceFragment))
       return throwInvariant(invariant("A native instance must retain its actual interface facet declaration."));
-    if (declarations.length === 1 || native !== undefined) {
-      const declaration = interfaceFragment;
+    if (declaredClass !== undefined || declarations.length === 1 || native !== undefined) {
+      const declaration = instanceDeclaration;
       const source = referenceTo(scope, scope.program, declaration);
       if (scope.meter.refusal !== null) return null;
-      if (source === null) return throwInvariant(invariant("A declared interface type requires its actual admitted declaration."));
+      if (source === null) return throwInvariant(invariant("A declared instance type requires its actual admitted declaration."));
       const parameters: RawNodeRef[] = [];
       for (const parameter of scope.checked.ast.typeParameters(declaration)) {
         if (!admit(scope, "edges")) return null;
-        if (parameter === undefined) return throwInvariant(invariant("An interface's actual parameter inventory must be dense."));
+        if (parameter === undefined) return throwInvariant(invariant("A declared type's actual parameter inventory must be dense."));
         const reference = referenceTo(scope, scope.program, parameter);
         if (scope.meter.refusal !== null) return null;
-        if (reference === null) return throwInvariant(invariant("An interface parameter must retain its actual admitted declaration."));
+        if (reference === null) return throwInvariant(invariant("A type parameter must retain its actual admitted declaration."));
         parameters.push(reference);
       }
       const infos = parameters.length === 0 ? [] : shape.getTypeReferenceArgumentInfos(type);
-      if (infos === undefined) return throwInvariant(invariant("A selected generic interface requires its actual checked argument associations."));
+      if (infos === undefined) return throwInvariant(invariant("A selected generic instance requires its actual checked argument associations."));
       const qualified = bindingUse?.kind === "declared-arguments" ? bindingUse
         : bindingUse === null && originalUse !== null && infos.length !== 0 && syntax !== undefined
           ? authoredArgumentSources(scope, syntax, symbol, infos, () => {
@@ -3417,7 +3429,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if (!admit(scope, "edges")) return null;
         if (shape.getTypeReferenceTarget(type) === bindingUse.nativeTarget) rest = bindingUse;
       }
-      const readonly = nativeArrayReadonly(scope, type, infos);
+      const readonly = declaredClass === undefined ? nativeArrayReadonly(scope, type, infos) : null;
       if (scope.meter.refusal !== null) return null;
       const nativeElement = readonly !== null && scope.sourcePrimitiveFacts && bindingUse === null
         ? authoredNativeArrayElement(scope, syntax, type, symbol, infos) : null;
@@ -3428,7 +3440,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if (!admit(scope, "edges")) return null;
         const info = infos[index];
         const parameter = parameters[index];
-        if (info === undefined || parameter === undefined) return throwInvariant(invariant("An interface's checked arguments must match its actual ordered parameters."));
+        if (info === undefined || parameter === undefined) return throwInvariant(invariant("A declared instance's arguments must match its actual ordered parameters."));
         const ordinal = info.scope === "local" ? local++ : null;
         const capturedUse = qualified?.slots.get(info.parameter);
         const receiverSlot = bindingUse?.kind === "receiver" && bindingUse.type === type && bindingUse.target === symbol
@@ -3460,7 +3472,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if (argument === null) return null;
         arguments_.push({ parameter, declaration: null, argument: available(argument), explicitTypeNode, defaultTypeNode: null, scope: info.scope });
       }
-      if (arguments_.length !== parameters.length) return throwInvariant(invariant("Every selected interface parameter requires its actual checked argument."));
+      if (arguments_.length !== parameters.length) return throwInvariant(invariant("Every selected type parameter requires its actual checked argument."));
       let extent: RawFact<null> = notProvided();
       if (scope.closedOrdinaryExtent) {
         if (snapshotDeclaration(scope.program, source)) extent = available(null);
@@ -3470,13 +3482,15 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
           if (provider !== undefined) extent = available(null);
         }
       }
-      return scope.meter.refusal !== null ? null
-        : { kind: "declared", declaration: source, facet: "instance", parameters, arguments: arguments_, definition: null,
-            extent, nativeArrayReadonly: readonly };
+      if (scope.meter.refusal !== null) return null;
+      const instance: DeclaredInstance = { kind: "declared", declaration: source, facet: "instance",
+        parameters, arguments: arguments_, inventory: null, extent, nativeArrayReadonly: readonly };
+      if (declaredClass === undefined) return instance;
+      classInstance = instance;
     }
   }
-  const merged = interfaceFragments > 1 && !classFacet ? symbol : undefined;
-  if (preparing && (interfaceFragments === 0 || classFacet || bindingUse.target !== type))
+  const merged = interfaceFragments > 1 && classCount === 0 ? symbol : undefined;
+  if (preparing && (interfaceFragments === 0 || classCount !== 0 || bindingUse.target !== type))
     return throwInvariant(invariant("An interface description requires its actual neutral target."));
   if (merged !== undefined && !preparing) {
     const application = nativeInterfaceApplication(scope, type);
@@ -3508,7 +3522,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       authoredObject = checked?.type === type && checked.causes.length === 0;
     }
   }
-  if (hasInventory || properties.mayHaveRows || authoredObject || preparing) {
+  if (hasInventory || properties.mayHaveRows || authoredObject || preparing || classInstance !== null) {
     if (!admit(scope, "facts")) return null;
     if (expandMerged !== undefined) scope.tables.pending.push({ kind: "merged-inventory-scope", symbol: expandMerged, type, enter: false });
     const inventory = rawMemberTableId(scope.tables.nextMember++);
@@ -3580,12 +3594,12 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     }
     const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null);
     if (members === null) return null;
-    if (!hasInventory && !authoredObject && members.length === 0 && !preparing)
+    if (!hasInventory && !authoredObject && members.length === 0 && !preparing && classInstance === null)
       throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
     scope.tables.members[inventory] = { id: inventory, component: position, members, indexes, elementBinders: available([]),
       calls: callSignatures, constructs: constructSignatures };
     if (expandMerged !== undefined) scope.tables.pending.push({ kind: "merged-inventory-scope", symbol: expandMerged, type, enter: true });
-    return { kind: "structure", inventory };
+    return classInstance === null ? { kind: "structure", inventory } : { ...classInstance, inventory };
   }
   throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
 }
@@ -6326,8 +6340,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     }
     let failedSelection = false;
     const numericAnnotationLiteral = parent !== undefined && scope.numericLiterals.has(parent) && ast.kindName(parent) === "KindLiteralType";
-    const heritage = interfaceHeritage(ast, node);
-    const heritageName = kind === "KindIdentifier" && interfaceHeritage(ast, parent) &&
+    const heritage = authoredHeritage(ast, node);
+    const heritageName = kind === "KindIdentifier" && authoredHeritage(ast, parent) &&
       ast.as.AsExpressionWithTypeArguments(parent)?.Expression === node;
     if (isEnumQualifier(reference.node)) {
       if (!admit(scope, "facts") || !admit(scope, "edges")) break;

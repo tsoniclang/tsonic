@@ -25,7 +25,7 @@ import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
 import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
 import { numericTypeSpelling, writtenCompoundAssignmentKinds } from "./syntax-support.js";
-import { declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
+import { declarationName, lowerCheckedAlias, lowerCheckedBodylessFunction, lowerCheckedHeritage, lowerCheckedInterface, lowerCheckedModifiers, lowerCheckedParameters, lowerCheckedType, propertyName, typeParameters } from "./checked-declarations.js";
 import type { DeclarationLowering, TypeReader } from "./checked-declarations.js";
 
 type Syntax = Hir.SyntaxPhase;
@@ -53,6 +53,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
+  "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "StaticKeyword", "PublicKeyword", "ProtectedKeyword", "PrivateKeyword", "AbstractKeyword",
   "ModuleDeclaration", "ModuleBlock",
   "TypeAliasDeclaration", "TypeLiteral", "TypeParameter", "PropertySignature",
   "EnumDeclaration", "EnumMember", "ConstKeyword",
@@ -155,7 +156,9 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const assertion = next.kind === "AssertsKeyword" && parent?.kind === "TypePredicate" && parent.assertsModifier === next;
     const intrinsicAlias = next.kind === "IntrinsicKeyword" && parent?.kind === "TypeAliasDeclaration" && parent.type === next;
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
-    if (!namespaceBody || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
+    const classMember = next.kind !== "PropertyDeclaration" && next.kind !== "ClassStaticBlockDeclaration" && next.kind !== "SemicolonClassElement"
+      || parent?.kind === "ClassDeclaration";
+    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
     if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
@@ -689,7 +692,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
         ? form.group.evidence.declarations
         : form?.kind === "declared" && form.facet === "instance" || form?.kind === "alias-application" ? [form.declaration] : null;
       if (declarations === null || declarations.length === 0)
-        return throwInvariant(invariant("An interface base must retain its actual checked declaration group."));
+        return throwInvariant(invariant("A heritage annotation must retain its actual checked declaration group."));
       const admitted = admitTypePublicationStep(lowering.typeWork, declarations.length + 1);
       if (admitted !== null) return admitted;
       return { kind: "complete", value: { type, declarations: { kind: "available", value: declarations.map(lowering.deps.definitionOf) } } };
@@ -1473,6 +1476,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
     case "FunctionDeclaration": return node.body === null ? lowerCheckedBodylessFunction(declarationLowering(lowering), node, owner,
       lowering.advertised.has(node.id) ? "advertised" : "api-signature")
       : functionDeclaration(lowering, node, owner);
+    case "ClassDeclaration": return classDeclaration(lowering, node, owner);
     case "InterfaceDeclaration": return lowerCheckedInterface(declarationLowering(lowering), node, owner);
     case "TypeAliasDeclaration": return lowerCheckedAlias(declarationLowering(lowering), node, owner);
     case "ModuleBlock": return { kind: "complete", value: { ...headerOf(node), kind: node.kind,
@@ -1659,6 +1663,60 @@ function block(lowering: Lowering, node: Hir.Block<Syntax>): Hir.Block<Checked> 
   return lowered.kind === "Block" ? lowered : throwInvariant(invariant("A checked block has another syntax kind."));
 }
 
+function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>, owner: DefId): ConversionResult<Hir.ClassDeclaration<Checked>> {
+  const definition = definitionOf(lowering, node.id);
+  const context = declarationLowering(lowering);
+  const readType: TypeReader = (node, owner) => lowerCheckedType(context, node, owner);
+  const parameters = typeParameters(context, node.typeParameters, definition, readType);
+  if (parameters.kind !== "complete") return parameters;
+  const bases = lowerCheckedHeritage(context, node, definition, readType);
+  if (bases.kind !== "complete") return bases;
+  const members: Hir.ClassElement<Checked>[] = [];
+  const identities: DefId[] = [];
+  const completeBody = (owner: DefId, root: Hir.HirBody["root"]): BodyId => {
+    const body = lowering.bodyOf.get(root.id);
+    if (body === undefined) return throwInvariant(invariant("A class initializer requires its actual qualified source body."));
+    lowering.bodies.push({ body, owner, root, params: [], locals: lowering.variableLocals.get(body) ?? [], captures: [], scopes: [],
+      asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [] });
+    return body;
+  };
+  for (const member of node.members.nodes) {
+    if (member.kind === "SemicolonClassElement") {
+      members.push({ ...headerOf(member), kind: member.kind, tsonic: null });
+      continue;
+    }
+    const identity = definitionOf(lowering, member.id);
+    const common = { ...headerOf(member), modifiers: lowerCheckedModifiers(member.modifiers) };
+    const facts = { core: coreOf(lowering, member.id), parent: definition, attributes: [], memory: memoryOf(lowering, member.id) };
+    if (member.kind === "PropertyDeclaration") {
+      const name = propertyName(context, member.name, identity);
+      if (name.kind !== "complete") return name;
+      const annotation = member.type === null ? null : typeNode(lowering, member.type, identity);
+      if (annotation !== null && annotation.kind !== "complete") return annotation;
+      const initializer = member.initializer === null ? null : expression(lowering, member.initializer);
+      const body = initializer === null ? null : completeBody(identity, initializer);
+      members.push({ ...common, kind: member.kind, name: name.value,
+        postfixToken: member.postfixToken === null ? null : token(member.postfixToken),
+        type: annotation?.value.node ?? null, initializer,
+        tsonic: { ...facts, declaration: { kind: "definition", definition: identity },
+          declaredType: annotation?.value.type ?? { kind: "available", value: null }, inferredTypeBound: null, initializer: body } });
+    } else if (member.kind === "ClassStaticBlockDeclaration") {
+      const root = block(lowering, member.body);
+      const body = completeBody(identity, root);
+      members.push({ ...common, kind: member.kind, body: root, tsonic: { ...facts, definition: identity, body } });
+    } else {
+      return throwInvariant(invariant("A class member of an unwritten kind passed the written-kinds check."));
+    }
+    identities.push(identity);
+  }
+  return { kind: "complete", value: { ...headerOf(node), kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers),
+    name: node.name === null ? null : declarationName(context, node.name, definition),
+    typeParameters: parameters.value, heritageClauses: bases.value.clauses, members: { loc: node.members.loc, nodes: members },
+    tsonic: { core: coreOf(lowering, node.id), parent: owner, attributes: [], memory: memoryOf(lowering, node.id),
+      definition, parameters: parameters.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [], heritage: bases.value.heritage,
+      members: identities } } };
+}
+
 type CheckedWork =
   | { readonly kind: "expression"; readonly node: Hir.Expression<Syntax>; readonly owner: DefId }
   | { readonly kind: "statement"; readonly node: Hir.Statement<Syntax>; readonly owner: DefId };
@@ -1731,6 +1789,11 @@ function* checkedChildren(work: CheckedWork): Generator<CheckedWork, void, undef
     } else if (node.kind === "EnumDeclaration" && child.kind === "EnumMember") {
       if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
       if (child.initializer !== null) yield { kind: "expression", node: child.initializer, owner };
+    } else if (node.kind === "ClassDeclaration") {
+      if (child.kind === "PropertyDeclaration") {
+        if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
+        if (child.initializer !== null) yield { kind: "expression", node: child.initializer, owner };
+      } else if (child.kind === "ClassStaticBlockDeclaration") yield { kind: "statement", node: child.body, owner };
     } else if (node.kind === "FunctionDeclaration") {
       if (child.kind === "Parameter") {
         for (const parameterChild of iterateChildrenOfSyntax(child))
@@ -1752,7 +1815,7 @@ function lowerStatements(lowering: Lowering, owner: DefId): ConversionResult<voi
   const pending: Frame[] = [];
   const enter = (work: CheckedWork): Frame => {
     const node = work.node;
-    if (work.kind === "statement" && (node.kind === "FunctionDeclaration" || node.kind === "ModuleDeclaration")) {
+    if (work.kind === "statement" && (node.kind === "FunctionDeclaration" || node.kind === "ModuleDeclaration" || node.kind === "ClassDeclaration")) {
       const definition = definitionOf(lowering, node.id);
       return { work, children: checkedChildren({ ...work, owner: definition }), context: "execution" };
     }

@@ -472,13 +472,26 @@ export function lowerCheckedInterface(context: DeclarationLowering, source: Hir.
   if (formals.kind !== "complete") return formals;
   const members = typeElements(context, source.members.nodes, definition, typeOf);
   if (members.kind !== "complete") return members;
+  const bases = lowerCheckedHeritage(context, source, definition, typeOf);
+  if (bases.kind !== "complete") return bases;
+  return { kind: "complete", value: { ...header(source), kind: "InterfaceDeclaration", name: declarationName(context, source.name, definition),
+    modifiers: lowerCheckedModifiers(source.modifiers), typeParameters: formals.value,
+    heritageClauses: bases.value.clauses,
+    members: { loc: source.members.loc, nodes: members.value },
+    tsonic: { ...facts(context, source, owner), definition, parameters: formals.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
+      heritage: bases.value.heritage, members: source.members.nodes.map(node => definitionOf(context, node.id)) } } };
+}
+
+export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.InterfaceDeclaration<Syntax> | Hir.ClassDeclaration<Syntax>,
+  definition: DefId, typeOf: TypeReader): ConversionResult<{ readonly clauses: Hir.NodeList<Hir.HeritageClause<Checked>> | null;
+    readonly heritage: readonly Hir.HirHeritage[] }> {
   const clauses: Hir.HeritageClause<Checked>[] = [];
   const heritage: Hir.HirHeritage[] = [];
   for (const clause of source.heritageClauses?.nodes ?? []) {
-    if (clause.token !== "ExtendsKeyword") return fail("an interface base must be an extends clause");
+    if (source.kind === "InterfaceDeclaration" && clause.token !== "ExtendsKeyword") return fail("an interface base must be an extends clause");
     const bases: Hir.ExpressionWithTypeArguments<Checked>[] = [];
     for (const base of clause.types.nodes) {
-      if (base.expression.kind !== "Identifier") return fail("a qualified interface base");
+      if (base.expression.kind !== "Identifier") return fail("a qualified base");
       const name = checkedTypeIdentifier(context, base.expression);
       if (name.kind !== "complete") return name;
       const checked = context.heritage(base.id);
@@ -497,17 +510,12 @@ export function lowerCheckedInterface(context: DeclarationLowering, source: Hir.
       bases.push({ ...header(base), kind: base.kind, expression: name.value,
         typeArguments: base.typeArguments === null ? null : { loc: base.typeArguments.loc, nodes: arguments_ },
         tsonic: { core: context.core(base.id), role: "heritage", type, declarations } });
-      if (type.kind === "available") heritage.push({ role: "extends", type: type.value });
+      if (type.kind === "available") heritage.push({ role: clause.token === "ExtendsKeyword" ? "extends" : "implements", type: type.value });
     }
     clauses.push({ ...header(clause), kind: clause.kind, token: clause.token,
       types: { loc: clause.types.loc, nodes: bases }, tsonic: null });
   }
-  return { kind: "complete", value: { ...header(source), kind: "InterfaceDeclaration", name: declarationName(context, source.name, definition),
-    modifiers: lowerCheckedModifiers(source.modifiers), typeParameters: formals.value,
-    heritageClauses: source.heritageClauses === null ? null : { loc: source.heritageClauses.loc, nodes: clauses },
-    members: { loc: source.members.loc, nodes: members.value },
-    tsonic: { ...facts(context, source, owner), definition, parameters: formals.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
-      heritage, members: source.members.nodes.map(node => definitionOf(context, node.id)) } } };
+  return { kind: "complete", value: { clauses: source.heritageClauses === null ? null : { loc: source.heritageClauses.loc, nodes: clauses }, heritage } };
 }
 
 export function lowerCheckedAlias(context: DeclarationLowering, source: Hir.TypeAliasDeclaration<Syntax>,

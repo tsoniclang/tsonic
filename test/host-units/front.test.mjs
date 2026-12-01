@@ -41,6 +41,67 @@ function lowerWithReadyExports(deps, raw) {
   return lowerSingleCheckedModule(front, { ...deps, exportsOf: module => module === raw.module ? exported.value : null }, raw);
 }
 
+test("written class fields and static blocks retain their own checked roots and member order", async () => {
+  const { checked, interner } = checkedModuleOf(`
+    interface Shape { first: boolean }
+    interface Parent<Value> { basis?: Value }
+    class Parent<Value> { basis?: Value; }
+    export class Box extends Parent<boolean> implements Shape {
+      first: boolean = true;
+      ;
+      static shared: boolean = false;
+      static { let local: boolean = true; local = false; }
+      later?: boolean;
+    }
+    class Neighbor { first: boolean = true; }
+  `);
+  const findClass = name => checked.tree.statements.nodes.find(node => node.kind === "ClassDeclaration" && node.name.text === name);
+  const box = findClass("Box");
+  const neighbor = findClass("Neighbor");
+  const parent = findClass("Parent");
+  assert.ok(box && neighbor && parent);
+  assert.deepEqual(verifyChecked(checked, interner), []);
+  assert.deepEqual(box.heritageClauses.nodes.map(clause => clause.token), ["ExtendsKeyword", "ImplementsKeyword"]);
+  assert.deepEqual(box.tsonic.heritage.map(row => row.role), ["extends", "implements"]);
+  const types = await import("../../packages/host/dist/ir-types/index.js");
+  const base = types.readType(interner, box.tsonic.heritage[0].type);
+  assert.equal(base.kind, "declared");
+  assert.equal(base.facet, "instance");
+  assert.equal(base.definition, parent.tsonic.definition);
+  assert.equal(base.arguments.length, 1);
+  assert.deepEqual(types.readType(interner, base.arguments[0]), { kind: "primitive", primitive: "bool" });
+  const [first, separator, shared, staticBlock, later] = box.members.nodes;
+  assert.equal(separator.kind, "SemicolonClassElement");
+  const memberDefinition = member => checked.items.find(row => row.node === member.id).definition;
+  assert.deepEqual(box.tsonic.members, [first, shared, staticBlock, later].map(memberDefinition));
+  const bodyOf = member => checked.bodies.find(row => row.body === (member.tsonic.initializer ?? member.tsonic.body));
+  for (const field of [first, shared]) {
+    const body = bodyOf(field);
+    assert.equal(body?.owner, memberDefinition(field));
+    assert.equal(body?.root === field.initializer, true);
+    assert.equal(ids.decodeBodyId(body.body).value.role, "field-initializer");
+  }
+  const block = bodyOf(staticBlock);
+  assert.equal(block?.root === staticBlock.body, true);
+  assert.equal(block?.owner, memberDefinition(staticBlock));
+  assert.equal(ids.decodeBodyId(block.body).value.role, "class-static-initializer");
+  assert.deepEqual(block.locals.map(row => row.name), ["local"]);
+  assert.equal(later.initializer, null);
+  assert.equal(later.tsonic.initializer, null);
+  const cross = () => verifyChecked(checked, interner);
+  const originalMembers = box.tsonic.members;
+  box.tsonic.members = [memberDefinition(neighbor.members.nodes[0]), ...originalMembers.slice(1)];
+  assert.ok(cross().some(row => row.rule === "definition-reference"
+    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("own ordered checked members"))));
+  box.tsonic.members = originalMembers;
+  const originalInitializer = first.tsonic.initializer;
+  first.tsonic.initializer = neighbor.members.nodes[0].tsonic.initializer;
+  assert.ok(cross().some(row => row.rule === "body-owner"
+    && row.detail.some(detail => detail.kind === "text" && detail.value.includes("actual syntax initializer"))));
+  first.tsonic.initializer = originalInitializer;
+  assert.deepEqual(cross(), []);
+});
+
 test("native inferred storage keeps the exact alias of its binding, not its structural shape", () => {
   const { raw } = checkedModuleOf(`
     export type Box = { flag: boolean };
@@ -4594,9 +4655,10 @@ test("the actual raw receiver distinguishes two private names and the equally sp
   const declaration = variable.declarationList.declarations.nodes[0];
   const view = raw.checkerViews.find(row => row.node.node === declaration.id);
   assert.equal(view.read.kind, "available");
-  let receiver = raw.types.types[view.read.value].form.value;
-  if (receiver.kind === "declared") receiver = raw.types.types[receiver.definition].form.value;
-  assert.equal(receiver.kind, "structure");
+  const receiver = raw.types.types[view.read.value].form.value;
+  assert.equal(receiver.kind, "declared");
+  assert.equal(receiver.facet, "instance");
+  assert.deepEqual(receiver.declaration, { module, node: derived.id });
   const actual = raw.types.members[receiver.inventory].members.filter(member => member.name === "#value");
   assert.deepEqual(actual.map(member => member.key), [
     { kind: "private", owner: { module, node: derived.id }, name: "#value" },
@@ -4609,9 +4671,6 @@ test("the actual raw receiver distinguishes two private names and the equally sp
 test("the identity inputs through the real producer: captureModule and lowerModuleDefinitions give exactly the authored rows, or a named frontier refusal, in a stated split", () => {
   const { cases } = JSON.parse(readFileSync(resolve(repository, "test/host-units/fixtures/front/identity-cases.json"), "utf8"));
   const libraries = bundled();
-  const remainingFrontiers = new Map([
-    ["unnamed-class-members /project/src/a.ts", "front: the captured form of the checker type K is not implemented"],
-  ]);
   let agreed = 0;
   for (const entry of cases) {
     const sourceFiles = {};
@@ -4628,13 +4687,7 @@ test("the identity inputs through the real producer: captureModule and lowerModu
     for (const [path, expected] of Object.entries(entry.definitions ?? {})) {
       const module = path.startsWith("/library/") ? moduleOf(packageOf("/library"), path.slice("/library/".length)) : moduleOf(packageOf("/project"), `src/${path.slice("/project/src/".length)}`);
       const label = `${entry.name} ${path}`;
-      let raw;
-      try { raw = captureSingleModule(front, deps, program, module); } catch (error) {
-        assert.equal(error instanceof TypeError, true, label);
-        assert.equal(error.message, remainingFrontiers.get(label), label);
-        remainingFrontiers.delete(label);
-        continue;
-      }
+      const raw = captureSingleModule(front, deps, program, module);
       assert.equal(raw.kind, "ok", label);
       const definitions = identifySingleModule(front, { module: raw.value, componentRoots: raw.value.types.components.map(component => component.root).filter(root => root.module === raw.value.module) });
       assert.equal(definitions.kind, "ok", label);
@@ -4642,13 +4695,12 @@ test("the identity inputs through the real producer: captureModule and lowerModu
       agreed += 1;
     }
   }
-  assert.deepEqual([...remainingFrontiers], []);
-  assert.equal(agreed, 41);
+  assert.equal(agreed, 42);
 });
 
 test("interface fragments keep their authored identities without assigning an interface recipe to a class facet", () => {
   for (const [center, groupCount, form] of [
-    ["export class Shape { own: number = 0; }", 0, "structure"],
+    ["export class Shape { own: number = 0; }", 0, "declared"],
     ["export declare const Shape: boolean;", 1, "merged-interface-dependency"],
   ]) {
     const snapshot = projectSnapshot({ sourceFiles: { "main.ts": `
@@ -4662,7 +4714,7 @@ test("interface fragments keep their authored identities without assigning an in
     assert.equal(captured.kind, "ok");
     assert.deepEqual(captured.diagnostics, []);
     const raw = captured.value;
-    const [left, , right, chosen] = raw.tree.statements.nodes;
+    const [left, centerDeclaration, right, chosen] = raw.tree.statements.nodes;
     const definitions = identifySingleModule(front, { module: raw, componentRoots: raw.types.components.map(component => component.root).filter(root => root.module === raw.module) });
     assert.equal(definitions.kind, "ok");
     assert.deepEqual(definitions.value.rows.filter(row => row.kind === "InterfaceDeclaration").map(row => row.node), [left.id, right.id]);
@@ -4671,6 +4723,10 @@ test("interface fragments keep their authored identities without assigning an in
       [left, right].map(declaration => ({ module: raw.module, node: declaration.id })));
     const resolved = raw.types.types.find(row => row.authoredTypeNode?.node === chosen.type.id);
     assert.equal(resolved.form.value.kind, form);
+    if (form === "declared") {
+      assert.deepEqual(resolved.form.value.declaration, { module: raw.module, node: centerDeclaration.id });
+      assert.deepEqual(raw.types.members[resolved.form.value.inventory].members.map(member => member.name).sort(), ["left", "own", "right"]);
+    }
   }
 });
 
