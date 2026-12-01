@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -961,6 +961,7 @@ export interface InferenceDeclaration {
   readonly scope: BindingScope;
   readonly parameterCount: number | null;
   readonly endpoints: readonly HirCallableEndpoint[];
+  readonly family: HirCallableFamilyMember | null;
 }
 
 export interface InferenceBindingInput {

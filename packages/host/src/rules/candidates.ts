@@ -25,6 +25,7 @@ interface PreparedCandidate {
   readonly candidate: CandidateEndpoint;
   readonly signature: Signature;
   readonly original: Signature;
+  readonly advertised: Signature;
 }
 
 function originalCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, origin: Origin): PreparedCandidate {
@@ -37,9 +38,13 @@ function originalCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
     return notDecidedYet("the original conditional candidate failure", origin);
   const signature = readSignature(deps.types, candidate.apiSignature);
   const original = candidate.api.signature === signature.id ? signature : readSignature(deps.types, candidate.api.signature);
-  if (signature.declaration !== candidate.declaration || candidate.advertised.declaration !== candidate.declaration
-    || candidate.api.declaration !== candidate.declaration || original.declaration !== candidate.declaration
-    || candidate.advertised.signature !== original.id || candidate.advertisedSignature !== signature.id)
+  const split = candidate.advertised.declaration !== candidate.api.declaration;
+  const advertised = split ? readSignature(deps.types, candidate.advertisedSignature) : signature;
+  if (signature.declaration !== candidate.api.declaration || original.declaration !== candidate.api.declaration
+    || candidate.advertised.declaration !== candidate.declaration || advertised.declaration !== candidate.declaration
+    || (split ? candidate.advertised.role !== "advertised" || candidate.advertised.body !== null
+      || candidate.api.role !== "api-body" || candidate.api.body === null || candidate.advertised.signature !== advertised.id
+      : candidate.advertised.signature !== original.id || candidate.advertisedSignature !== signature.id))
     return callerDefect("a candidate must retain its actual authoritative declaration and endpoints", origin);
   if (input.typeArguments.length > original.typeParameters.length || input.typeArguments.some((argument, index) => {
     const binding = candidate.bindings.methodBindings[index];
@@ -48,10 +53,10 @@ function originalCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
   if (signature.kind !== "call" || signature.receiver !== null || signature.typeParameters.length !== 0)
     return notDecidedYet("the native applicability of a receiver, formal or generic candidate", origin);
   const callee = readType(deps.types, input.callee.type);
-  const valueSignature = original.typeParameters.length !== 0 ? original.id : signature.id;
+  const valueSignature = split ? candidate.advertised.signature : original.typeParameters.length !== 0 ? original.id : signature.id;
   if (callee.kind !== "callable" || !callee.calls.includes(valueSignature))
     return callerDefect("the callee must contain its actual callable value signature", origin);
-  return { candidate, signature, original };
+  return { candidate, signature, original, advertised };
 }
 
 function* fixedOperands(deps: RulesDeps, input: Omit<CandidateInput, "context">, origin: Origin) {
@@ -75,7 +80,15 @@ function* fixedOperands(deps: RulesDeps, input: Omit<CandidateInput, "context">,
 
 function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
-  const { candidate, signature, original } = ready;
+  const { candidate, signature, original, advertised } = ready;
+  const split = advertised !== signature;
+  if (split) {
+    const read = admitTypePublicationStep(work.typeWork);
+    if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
+    if (advertised.kind !== signature.kind || advertised.receiver !== signature.receiver
+      || advertised.parameters.length !== signature.parameters.length)
+      return notDecidedYet("the native ABI correspondence of an executable overload", origin);
+  }
   const parameters: ParameterMapping[] = [];
   const supplied = fixedOperands(deps, input, origin);
   let nextAuthored = 0;
@@ -84,6 +97,8 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
   for (const [index, parameter] of signature.parameters.entries()) {
     if (parameter.passing !== "by-value")
       return notDecidedYet("the actual selected spread or non-value argument transport", origin);
+    if (split && parameter.kind !== "required")
+      return notDecidedYet("the precise selected formals of an executable overload", origin);
     if (parameter.kind === "rest") {
       const declared = original.parameters[index];
       if (index !== signature.parameters.length - 1 || index !== original.parameters.length - 1 || partialSpread)
@@ -141,6 +156,17 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
     const argument = next.value;
     nextAuthored = argument.index + 1;
     partialSpread = argument.component !== null && argument.component + 1 !== input.arguments[argument.index]?.tuple?.length;
+    if (split) {
+      const admitted = admitTypePublicationStep(work.typeWork);
+      if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
+      const promise = advertised.parameters[index];
+      if (promise?.kind !== "required" || parameter.kind !== "required" || promise.passing !== parameter.passing)
+        return notDecidedYet("the precise selected formals of an executable overload", origin);
+      const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
+      if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
+      if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
+        return notDecidedYet("the native applicability of the selected overload header", origin);
+    }
     const referenceShape = argument.component === null && candidate.api.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
     let needsReferenceProof = false;
@@ -200,6 +226,18 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
     parameters.push({ kind: "argument", parameter: index, argument: argument.index, component: argument.component, passing: parameter.passing });
   }
   if (!rest && !supplied.next().done) return notDecidedYet("the actual selected extra or rest formal transport", origin);
+  if (split) {
+    const read = admitTypePublicationStep(work.typeWork);
+    if (read !== null) return refuseTypeConstruction(work.typeWork, read, origin, work.unit);
+    if (advertised.result !== signature.result) {
+      const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+      return { kind: "refused", diagnostics: [{
+        code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
+        source: "rules", evidence: [], message: "The selected overload's native result is not proved by its implementation.",
+        arguments: [], related: [], fix: null,
+      }] };
+    }
+  }
   return { kind: "ok", diagnostics: [], value: { candidate: candidate.ordinal, advertised: candidate.advertised, api: candidate.api,
     bindings: candidate.bindings, implementationBindings: candidate.bindings, parameters,
     completion: { signature: signature.id, completion: signature.result, yielded: null, sent: null },
@@ -311,7 +349,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
       const operands = { kind: "call", callee: callee.value, receiver: null,
         typeArguments: typeArguments.map(argument => argument.value), arguments: arguments_, candidates: [candidate] } satisfies Omit<CandidateInput, "context">;
       const prepared = originalCandidate(deps, operands, input.origin);
-      const type = prepared.signature.result;
+      const type = prepared.advertised.result;
       if (destination === null && constraint.application.result !== type)
         return callerDefect("a closed application result must agree with the authoritative completion", null);
       const term = readType(deps.types, type);

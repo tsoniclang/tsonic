@@ -164,11 +164,11 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     if (item === undefined) return null;
     return { scope: scopeOf(definition), parameterCount: "parameters" in item && item.parameters !== null
       && "nodes" in item.parameters ? item.parameters.nodes.length : null,
-      endpoints: item.tsonic !== null && "signatures" in item.tsonic ? item.tsonic.signatures : [] };
+      endpoints: item.tsonic !== null && "signatures" in item.tsonic ? item.tsonic.signatures : [], family: source.callableFamilyOf(definition) };
   };
   const inference = inferDepsOf({ rules: { libraries: source.libraries, types: source.types, selectedNativeFacts: inputs.snapshot.nativeFacts,
     typeExpansion: inputs.limits.instantiation.typeExpansion }, hirBody: bodyOf, itemOf, bindingScopeOf: scopeOf,
-    checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, typeWork: source.typeWork,
+    checkerDiagnosticsOf, checkedNodeOf: sources.nodeOf, callableFamilyOf: source.callableFamilyOf, typeWork: source.typeWork,
     bindings: source.modules.map(module => module.module.bindings), bindingOf: source.bindingOf, limits: inputs.limits.inference,
     graph: inputs.limits.dataflow, structuralCuts: sources.structuralCuts, cuts });
   const grouped = pipelineWiring.infer.groupsOf(inference, [...sources.bodies.keys()].filter(body => !sources.structuralCuts.body(body)));
@@ -488,24 +488,25 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       const checked = bodyOf(instance.body);
       const scope = scopeOf(checked.owner);
       if (scoped(scope)) {
-        const source = bodies.get(instanceKey({ body: instance.body, bindings: parametric }));
-        if (source === undefined) return refusal();
-        const request = source.placed.request;
+        const template = bodies.get(instanceKey({ body: instance.body, bindings: parametric }));
+        if (template === undefined) return refusal();
+        const request = template.placed.request;
         const verified = verifyBindings([{ vector: instance.bindings.bindings, scope }], viewTypes(elaboration.types).terms.length,
           (work, scratch) => chargeWork(account, work + scratch));
         if (verified.kind === "resource-stop") return analysisStop(verified.stop, unit);
         if (verified.violations.length !== 0) return fail("A required specialization needs its actual complete checked bindings.");
         let placement: TirSpecializationPlacement;
-        if (request === null) placement = { kind: "execution", template: source.placed };
+        if (request === null) placement = { kind: "execution", template: template.placed };
         else {
           const selectedRequest = { ...request, bindings: instance.bindings };
           const selected = declaredSignature(selectedRequest);
           if (selected.kind === "refused") return refusal(selected);
-          placement = { kind: "endpoint", template: source.placed, selected: { request: selectedRequest, signature: selected.value } };
+          placement = { kind: "endpoint", template: template.placed, selected: { request: selectedRequest, signature: selected.value } };
         }
         replayResources ??= createProgramVerificationWork(inputs.limits.instantiation, account);
-        const specialized = specializeTir(source.body, instance, placement, elaboration.types, replayResources, {
-          replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit, body => sources.bodies.get(body) ?? null),
+        const specialized = specializeTir(template.body, instance, placement, elaboration.types, replayResources, {
+          replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit,
+            body => sources.bodies.get(body) ?? null, source.callableFamilyOf),
           embedding: (input, result) => {
             const cost = chargeWork(account, 1);
             if (cost !== null) return cost;
@@ -578,7 +579,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         if (specialized.kind === "refused") return refusedInstances.get(key) ?? refusal(specialized);
         if (specialized.kind === "resource-limit") return refusal({ kind: "refused", diagnostics: [resourceLimitDiagnostic({
           owner: "ir-program", limit: specialized.dimension, maximum: specialized.maximum,
-          site: { kind: "source", origin: source.body.root.origin }, unit: { request: unit, position: { kind: "result" } },
+          site: { kind: "source", origin: template.body.root.origin }, unit: { request: unit, position: { kind: "result" } },
         })] });
         const placed = placement.kind === "endpoint" ? placement.selected
           : { request: null, signature: readSignature(elaboration.types, specialized.value.signature) };

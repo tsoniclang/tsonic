@@ -1,7 +1,7 @@
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { Diagnostic } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, SourceNodeRef } from "../ids/contract.js";
-import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import { checkedSourceObjectFieldsOf } from "../ir-hir/index.js";
 import type { InferDeps, InferenceLimits, StructuralTypingCuts } from "../infer/contract.js";
 import type { MemberRuleContinuation, RulesDeps } from "../rules/contract.js";
@@ -13,6 +13,7 @@ export interface InferenceRun extends HirBindingViews {
   readonly structuralCuts: StructuralTypingCuts;
   readonly cuts: CheckedTypingCuts;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
   readonly rules: RulesDeps;
   readonly hirBody: (body: BodyId) => HirBody;
@@ -38,7 +39,7 @@ export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation
     (readers ??= new Map()).set(body, selected);
     return selected;
   };
-  return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
+  return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, callableFamilyOf: run.callableFamilyOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
     sourceFields, readySourceField: occurrence => readers?.get(occurrence.body)?.ready(occurrence.node) ?? null,
     bindingScopeOf: run.bindingScopeOf, types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
     limits: run.limits, graph: run.graph };

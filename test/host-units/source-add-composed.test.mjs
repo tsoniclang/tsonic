@@ -105,6 +105,108 @@ test("an authored overload family survives independent Program publication witho
   assert.deepEqual(headerReads, []);
 });
 
+test("a selected overload keeps its own header and separate actual implementation", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const source = `
+    function pick(value:true):boolean;
+    function pick(value:boolean):boolean;
+    function pick(value:boolean):boolean { return value; }
+    function different(value:true):boolean;
+    function different(value:boolean):boolean;
+    function different(value:boolean):boolean { return !value; }
+    export function first():boolean { return pick(true); }
+    export function second(value:boolean):boolean { return pick(value); }
+    function relay<T extends boolean>(value:T):boolean { return pick(value); }
+    export function bound(value:boolean):boolean { return relay<boolean>(value); }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["first", "second", "bound"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const chapter = modules.find(module => module.module === input.snapshot.entryPoint);
+  const family = chapter.callableFamilies.find(row => row.implementation.includes(";pick"));
+  const foreign = chapter.callableFamilies.find(row => row !== family);
+  assert.ok(family);
+  assert.ok(foreign);
+  const implementation = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === family.implementation);
+  assert.ok(implementation);
+  for (const [position, name] of ["first", "second"].entries()) {
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    const invoked = caller.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+    assert.equal(invoked.callee.kind, "direct");
+    const { decision, activation } = invoked.callee.resolution;
+    assert.deepEqual([decision.advertised.declaration, decision.advertised.role, decision.advertised.body],
+      [family.headers[position], "advertised", null]);
+    assert.deepEqual([decision.api.declaration, decision.api.role, decision.api.body],
+      [family.implementation, "api-body", implementation.tir.body]);
+    assert.equal(activation.body, implementation.tir.body);
+    assert.equal(decision.completion.signature, implementation.tir.signature);
+    assert.equal(decision.completion.completion, decision.result);
+    assert.notEqual(invoked.destination, null);
+    assert.equal(caller.mir.places[invoked.destination].storage, decision.result);
+    const returned = caller.mir.blocks.find(block => block.terminator.kind === "return").terminator.value;
+    assert.deepEqual(returned, { kind: "place", place: invoked.destination });
+    const conversions = caller.mir.blocks.flatMap(block => block.statements.filter(row => row.kind === "assign"
+      && row.value.kind === "convert"));
+    assert.equal(conversions.length, position === 0 ? 1 : 0);
+    if (position === 0) {
+      assert.equal(conversions[0].value.operation.decision.operation.kind, "conversion");
+      assert.equal(conversions[0].value.operation.decision.operation.embedding.conversion, "literal-fit");
+      assert.deepEqual(invoked.arguments[0].operand, { kind: "place", place: conversions[0].place });
+    }
+  }
+  const relay = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";relay]"));
+  const relayCall = relay.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+  assert.equal(relayCall.callee.kind, "direct");
+  assert.deepEqual([relayCall.callee.resolution.decision.advertised.declaration, relayCall.callee.resolution.decision.api.declaration,
+    relayCall.callee.resolution.activation.body], [family.headers[1], family.implementation, implementation.tir.body]);
+  assert.equal(relayCall.callee.resolution.decision.completion.signature, implementation.tir.signature);
+  assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.owner === foreign.implementation), false);
+  const wire = printModuleBodies(index, chapter);
+  const parsed = parseModuleBodies(index, wire);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(printModuleBodies(index, parsed.value) === wire, true);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
+  const body = proof.module.bodies.find(row => row.owner.endsWith(";second]") && row.bindings.kind === "instantiated");
+  const wrongFamily = checked.value.callableFamilyOf(foreign.implementation);
+  assert.equal(wrongFamily.kind, "implementation");
+  assert.deepEqual(verifyBody(proof, body), []);
+  const crossed = { ...proof, declarationOf: definition => {
+    const actual = proof.declarationOf(definition);
+    return definition === family.implementation ? { ...actual, family: wrongFamily } : actual;
+  } };
+  assert.equal(verifyBody(crossed, body).some(finding => finding.rule === "call-endpoints"), true);
+
+  const refusedSource = `
+    function bad(value:boolean):true;
+    function bad(value:boolean):boolean;
+    function bad(value:boolean):boolean { if (value) return true; return false; }
+    export function run(value:boolean):boolean { return bad(value); }
+  `;
+  const refusedInput = analysisInput(fixture, "sdk-minimal", refusedSource, ["run"]);
+  const lower = wiring.lowerMir.lowerToMir;
+  try {
+    wiring.lowerMir.lowerToMir = () => assert.fail("an unproved selected native result must not reach LowerMir");
+    const refused = analyzeHostProgram(refusedInput);
+    assert.equal(refused.kind, "refused");
+    assert.equal(refused.diagnostics.length, 1);
+    const [diagnostic] = refused.diagnostics;
+    assert.equal(diagnostic.source, "rules");
+    assert.equal(diagnostic.code.rendered, "TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+    assert.equal(refusedSource.slice(diagnostic.site.origin.start, diagnostic.site.origin.start + diagnostic.site.origin.length), "bad(value)");
+  } finally {
+    wiring.lowerMir.lowerToMir = lower;
+  }
+});
+
 test("named receiver fields retain the bound declaration, by-reference place and actual read footprint", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -526,6 +628,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
   };
   const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION };
   const deps = pipeline.inferDepsOf({ typeWork, structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
+    callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
     rules: { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
       selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION },

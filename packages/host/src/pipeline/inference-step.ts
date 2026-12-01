@@ -1,14 +1,14 @@
 import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, NodeId, SourceNodeRef } from "../ids/contract.js";
-import type { HirBody } from "../ir-hir/contract.js";
-import { checkedReferenceArgumentViewOf } from "../ir-hir/index.js";
+import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { HirBody, HirCallableEndpoint, HirCallableFamilyMember } from "../ir-hir/contract.js";
+import { checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { GroupConstraints, GroupSolution, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
 import type { ArtifactBindings, BodyInstance, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
-import type { DataflowAccount } from "../dataflow/contract.js";
+import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { ElaborateDeps } from "../elaborate/contract.js";
 import { admitArtifactIdentity } from "../ir-facts/index.js";
@@ -37,7 +37,7 @@ function fail(message: string): never {
 
 export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: DataflowAccount, checked: HirBody, instance: BodyInstance,
   declaredSignature: (request: SignatureRequest) => Result<Signature>, unit: UnitRequest,
-  bodyOf: (body: BodyId) => HirBody | null): ReplayTirCandidate {
+  bodyOf: (body: BodyId) => HirBody | null, callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null): ReplayTirCandidate {
   return (input, result) => {
     const header = chargeWork(account, 1);
     if (header !== null) return header;
@@ -75,39 +75,51 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         || original.kind !== argument.kind)
         return fail("A binding-dependent call must transport its actual authored argument roles.");
     }
-    const endpointRead = chargeWork(account, 1);
-    if (endpointRead !== null) return endpointRead;
-    const declaration = deps.itemOf(candidate.declaration);
-    const endpoint = candidate.api;
-    if (declaration.kind !== "FunctionDeclaration" || endpoint.declaration !== candidate.declaration
-      || candidate.advertised.signature !== endpoint.signature || candidate.advertised.role !== endpoint.role
-      || candidate.advertised.body !== endpoint.body || candidate.advertised.declaration !== candidate.declaration)
+    const { advertised, api } = candidate;
+    const split = advertised.declaration !== api.declaration;
+    if (advertised.declaration !== candidate.declaration || (!split
+      && (advertised.signature !== api.signature || advertised.role !== api.role || advertised.body !== api.body)))
       return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
-    let ordinal = 0;
-    let found = false;
-    for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
-      const rowRead = chargeWork(account, 1);
-      if (rowRead !== null) return rowRead;
-      const original = declaration.tsonic.signatures[position];
-      if (original === undefined) return fail("A checked signature inventory must be dense.");
-      if (original.role !== endpoint.role) continue;
-      if (original.declaration === endpoint.declaration && original.signature === endpoint.signature && original.body === endpoint.body) {
-        found = true;
-        break;
-      }
-      ordinal += 1;
+    if (split) {
+      const admission = chargeWork(account, 2);
+      if (admission !== null) return admission;
+      if (!isCallableFamilyPair(advertised, callableFamilyOf(advertised.declaration), api, callableFamilyOf(api.declaration)))
+        return fail("A binding-dependent overload must retain its actual checked family.");
     }
-    if (!found) return fail("A binding-dependent call must resume the exact original checked endpoint.");
     const bindings: ArtifactBindings = { kind: "instantiated", bindings: candidate.bindings };
-    const cost = chargeWork(account, endpoint.declaration.length) ?? admitArtifactIdentity(bindings, account) ?? chargeResultEntries(account, 1);
-    if (cost !== null) return cost;
-    const requested: SignatureRequest = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal, bindings };
-    const selected = declaredSignature(requested);
-    if (selected.kind === "refused") return selected;
-    const { id } = selected.value;
-    if (selected.value.declaration !== candidate.declaration || selected.value.result !== result)
-      return fail("A replayed candidate must retain the independently selected result and declaration.");
-    const settled = deps.rules.candidate({ ...input, candidates: [{ ...candidate, advertisedSignature: id, apiSignature: id }] },
+    const place = (endpoint: HirCallableEndpoint): Result<Signature> | DataflowStop => {
+      const endpointRead = chargeWork(account, 1);
+      if (endpointRead !== null) return endpointRead;
+      const declaration = deps.itemOf(endpoint.declaration);
+      if (declaration.kind !== "FunctionDeclaration")
+        return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
+      let ordinal = 0;
+      for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
+        const rowRead = chargeWork(account, 1);
+        if (rowRead !== null) return rowRead;
+        const original = declaration.tsonic.signatures[position];
+        if (original === undefined) return fail("A checked signature inventory must be dense.");
+        if (original.role !== endpoint.role) continue;
+        if (original.declaration === endpoint.declaration && original.signature === endpoint.signature && original.body === endpoint.body) {
+          const cost = chargeWork(account, endpoint.declaration.length) ?? admitArtifactIdentity(bindings, account) ?? chargeResultEntries(account, 1);
+          if (cost !== null) return cost;
+          const selected = declaredSignature({ definition: endpoint.declaration, endpoint: endpoint.role, ordinal, bindings });
+          if (selected.kind === "ok" && selected.value.declaration !== endpoint.declaration)
+            return fail("A replayed endpoint must retain its independently selected declaration.");
+          return selected;
+        }
+        ordinal += 1;
+      }
+      return fail("A binding-dependent call must resume the exact original checked endpoint.");
+    };
+    const placedHeader = place(advertised);
+    if (placedHeader.kind !== "ok") return placedHeader;
+    if (placedHeader.value.result !== result)
+      return fail("A replayed candidate must retain the independently selected advertised result.");
+    const implementation = split ? place(api) : placedHeader;
+    if (implementation.kind !== "ok") return implementation;
+    const settled = deps.rules.candidate({ ...input, candidates: [{ ...candidate,
+      advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
       request => checkedReferenceArgumentViewOf({ ...request, body: checked }, {
         bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
         admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,

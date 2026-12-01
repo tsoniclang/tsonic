@@ -21,6 +21,8 @@ import { printCheckedDeclarations as printChecked, printHir as print } from "./p
 import { binaryOperatorOf as operatorOf, compoundAssignmentOperatorOf as compoundOf, prefixOperatorOf as prefixOf, shortCircuitOperatorOf as shortCircuitOf, verifyHir as verify } from "./verify.js";
 import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedParameterHeadersOf as parameterHeaders, hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
+import type { IsCallableFamilyPair } from "./contract.js";
+import { isCallableFamilyPair as familyPair } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedMemberStorageOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
@@ -97,3 +99,4 @@ export const orderPragmaArguments: OrderPragmaArguments = orderPragmas;
 export const callableEndpointKey: CallableEndpointKey = endpointKey;
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;
+export const isCallableFamilyPair: IsCallableFamilyPair = familyPair;

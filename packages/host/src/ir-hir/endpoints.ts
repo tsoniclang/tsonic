@@ -1,5 +1,5 @@
 import { encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, SelectedEndpointRoleFaults } from "./contract.js";
+import type { CallableEndpointKey, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
@@ -49,3 +49,9 @@ export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = (overloade
     api.role === "api-signature" && api.body !== null;
   return advertisedFault ? apiFault ? 3 : 1 : apiFault ? 2 : 0;
 };
+
+export const isCallableFamilyPair: IsCallableFamilyPair = (advertised, header, api, implementation) =>
+  advertised.role === "advertised" && advertised.body === null && api.role === "api-body" && api.body !== null
+  && header?.kind === "header" && implementation?.kind === "implementation" && header.family === implementation.family
+  && Number.isSafeInteger(header.ordinal) && header.ordinal >= 0 && !Object.is(header.ordinal, -0)
+  && header.family.headers[header.ordinal] === advertised.declaration && header.family.implementation === api.declaration;

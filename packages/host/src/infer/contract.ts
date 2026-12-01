@@ -1,7 +1,7 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { AtomicContribution, CaptureRow, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -31,6 +31,7 @@ export interface InferenceInputs extends GroupDeps, HirBindingViews {
   readonly cuts: CheckedTypingCuts;
   readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
   readonly types: TypeInterner;
   readonly typeWork: TypePublicationWork;

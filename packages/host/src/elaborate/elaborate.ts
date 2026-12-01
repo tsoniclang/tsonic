@@ -719,16 +719,28 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (definition === undefined) {
           const owner = calleeOf === null ? -1 : nodePosition(calleeOf);
           const application = applications[owner];
-          if (application?.kind !== "decided" || application.decision.api.body !== null)
+          const retained = application?.kind === "deferred" && application.deferred.invocation.rule === "candidate"
+            && application.deferred.invocation.input.candidates.length === 1
+            ? application.deferred.invocation.input.candidates[0] : undefined;
+          const endpoints = application?.kind === "decided" ? application.decision : retained;
+          if (endpoints === undefined)
             return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
-          const selected = application.decision.advertised.declaration;
+          const selected = endpoints.advertised.declaration;
+          const api = endpoints.api;
+          const implementation = api.body === null ? null : api.declaration;
+          if (implementation !== null && (endpoints.advertised.role !== "advertised" || implementation === selected))
+            return callerDefect("a selected executable overload requires its separate advertised declaration", node.origin);
+          let foundImplementation = implementation === null;
           for (let index = 0; index < resolution.definitions.length; index += 1) {
             const stop = admitTypePublicationStep(deps.typeWork);
             if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
-            if (resolution.definitions[index] === selected) { definition = selected; break; }
+            const actual = resolution.definitions[index];
+            if (actual === selected) definition = selected;
+            if (actual === implementation) foundImplementation = true;
+            if (definition !== undefined && foundImplementation) break;
           }
-          if (definition === undefined)
-            return callerDefect("a selected declared callee must belong to its actual checked declaration group", node.origin);
+          if (definition === undefined || !foundImplementation)
+            return callerDefect("a selected callee and its implementation must belong to the actual checked declaration group", node.origin);
         }
         names[position] = { resolution: { kind: "definition", definition, aliases }, storage: callee, role: checked.role };
         return;

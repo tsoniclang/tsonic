@@ -1,6 +1,6 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, CategoryEvidence, Signature, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
@@ -11,7 +11,7 @@ import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
-import { candidateEndpoint, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
+import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 
@@ -200,9 +200,11 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     if (originalDiagnostics.size !== 0) continue;
     for (const list of lists) for (const candidate of list.candidates) {
       if (unavailableCandidate(candidate) !== null) continue;
-      const endpoint = candidateEndpoint(deps, candidate);
+      const { advertised, api } = candidateEndpoints(deps, candidate);
       if (candidate.bindings.kind !== "available") return callerDefect(PORT, "a candidate must retain its actual complete bindings");
-      signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, endpoint,
+      signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, advertised,
+        { kind: "instantiated", bindings: candidate.bindings.value }) });
+      if (advertised !== api) signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, api,
         { kind: "instantiated", bindings: candidate.bindings.value }) });
     }
   }
@@ -670,8 +672,16 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
           return callerDefect(PORT, "a checked call must retain its actual candidate list");
         if (!selectedLists.has(list)) {
           for (const candidate of list.candidates) {
-            const definition = candidate.declaration;
-            if (deps.structuralCuts.declaration(definition)) {
+            let definition = candidate.declaration;
+            let blocked = deps.structuralCuts.declaration(definition);
+            if (!blocked) {
+              const member = deps.callableFamilyOf(definition);
+              if (member?.kind === "header") {
+                definition = member.family.implementation;
+                blocked = deps.structuralCuts.declaration(definition);
+              }
+            }
+            if (blocked) {
               cut = { depth: pending.length, request: { kind: "form-cut", definition, at: { body: body.body, node: current.id } } };
               break;
             }
@@ -1612,13 +1622,14 @@ function readyCandidates(state: Generation, lists: readonly HirCandidateList[]):
         candidates.push({ ...candidate, endpoints: unavailable });
         continue;
       }
-      const endpoint = candidateEndpoint(state.deps, candidate);
+      const { advertised, api } = candidateEndpoints(state.deps, candidate);
       if (candidate.bindings.kind !== "available" || candidate.appliedSignature.kind !== "available")
         return callerDefect(PORT, "a candidate must retain its complete bindings and checked signature");
-      const request = endpointRequest(state.deps, endpoint, { kind: "instantiated", bindings: candidate.bindings.value });
+      const environment = { kind: "instantiated", bindings: candidate.bindings.value } satisfies SignatureRequest["bindings"];
+      const request = endpointRequest(state.deps, advertised, environment);
       const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");
-      const endpointSignature = readSignature(types, endpoint.signature);
-      if ((endpoint.body === null || endpointSignature.typeParameters.length !== 0) && signature.id !== candidate.appliedSignature.value) {
+      const endpointSignature = readSignature(types, advertised.signature);
+      if ((advertised.body === null || endpointSignature.typeParameters.length !== 0) && signature.id !== candidate.appliedSignature.value) {
         const checked = readSignature(types, candidate.appliedSignature.value);
         if (readSignature(types, signature.id) !== signature)
           return callerDefect(PORT, "the applied signature must be the actual placed Types row");
@@ -1627,8 +1638,12 @@ function readyCandidates(state: Generation, lists: readonly HirCandidateList[]):
         if (typeof native !== "boolean") return native;
         if (!native) return callerDefect(PORT, "the authoritative applied signature differs from the checked declared application");
       }
-      candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised: endpoint, advertisedSignature: signature.id,
-        api: endpoint, apiSignature: signature.id } } });
+      const physical = api === advertised ? signature : present(state.signatures.get(signatureRequestKey(endpointRequest(state.deps, api, environment))),
+        "the actual independent implementation signature");
+      if (physical.declaration !== api.declaration)
+        return callerDefect(PORT, "a candidate implementation must retain its own actual declaration");
+      candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised, advertisedSignature: signature.id,
+        api, apiSignature: physical.id } } });
     }
     result.push({ id: list.id, candidates });
   }

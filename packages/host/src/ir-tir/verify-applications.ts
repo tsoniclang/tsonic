@@ -1,7 +1,7 @@
 import type { BodyId, NodeId, SigId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
-import { callableEndpointKey, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
@@ -68,6 +68,14 @@ export const verifyCallEndpoints = <Stop extends object>(
   const advertisedSignature = types.signatures[decision.advertised.signature];
   const apiSignature = types.signatures[decision.api.signature];
   const activated = declarations.activated;
+  const split = decision.advertised.declaration !== decision.api.declaration;
+  let selectedFamily = false;
+  if (split) {
+    const familyRead = admit({ kind: "row" });
+    if (familyRead !== null) return familyRead;
+    selectedFamily = isCallableFamilyPair(decision.advertised, declarations.advertised?.declaration.family ?? null,
+      decision.api, declarations.api?.declaration.family ?? null);
+  }
   const checked = checkedAppliedSignature(decision, candidate);
   let applied = activated !== undefined ? activated?.signature : checked ?? decision.api.signature;
   if (activated === undefined && applied !== decision.completion.signature && checked !== null && apiSignature !== undefined
@@ -85,7 +93,7 @@ export const verifyCallEndpoints = <Stop extends object>(
   let valid = declarations.advertised !== null && declarations.api !== null &&
     declarations.advertised.endpoints.has(callableEndpointKey(decision.advertised)) &&
     declarations.api.endpoints.has(callableEndpointKey(decision.api)) &&
-    declarations.advertised.endpoints.has(callableEndpointKey(decision.api)) &&
+    (split ? selectedFamily : declarations.advertised.endpoints.has(callableEndpointKey(decision.api))) &&
     selectedEndpointRoleFaults(declarations.advertised.overloaded, decision.advertised, decision.api) === 0 &&
     advertisedSignature !== undefined && apiSignature !== undefined;
   if (declarations.candidates !== null) {
@@ -94,6 +102,10 @@ export const verifyCallEndpoints = <Stop extends object>(
   }
   if (advertisedSignature?.declaration !== null && advertisedSignature?.declaration !== decision.advertised.declaration) valid = false;
   if (apiSignature?.declaration !== null && apiSignature?.declaration !== decision.api.declaration) valid = false;
+  if (split && (advertisedSignature === undefined || apiSignature === undefined
+    || advertisedSignature.result !== apiSignature.result || decision.result !== advertisedSignature.result
+    || candidate !== undefined && (candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== advertisedSignature.id)))
+    valid = false;
   if (!valid) emit("call-endpoints", node, "selected callable endpoints do not belong to their actual declarations and candidate");
   const completion = decision.completion;
   if (activated !== undefined && activated !== null) {

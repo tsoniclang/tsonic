@@ -4908,6 +4908,15 @@ export interface HirCallableFamily {
   readonly headers: readonly DefId[];
 }
 
+export type HirCallableFamilyMember =
+  | { readonly kind: "header"; readonly ordinal: number; readonly family: HirCallableFamily }
+  | { readonly kind: "implementation"; readonly family: HirCallableFamily };
+
+export type IsCallableFamilyPair = (
+  advertised: HirCallableEndpoint, header: HirCallableFamilyMember | null,
+  api: HirCallableEndpoint, implementation: HirCallableFamilyMember | null,
+) => boolean;
+
 export interface HirModule {
   readonly module: ModuleId;
   readonly tree: SourceFile<CheckedPhase>;

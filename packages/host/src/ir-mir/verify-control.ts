@@ -1,7 +1,7 @@
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import { callableEndpointKey, hasOverloadEndpoints, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
@@ -553,8 +553,18 @@ export function verifySelections(
         members: new Set(declaration.endpoints.map(endpoint => callableEndpointKey(endpoint))) };
       families.set(owner, family);
     }
-    return family === null || family.members.has(callableEndpointKey(decision.advertised)) &&
-      family.members.has(callableEndpointKey(decision.api)) &&
+    const separated = decision.advertised.declaration !== decision.api.declaration;
+    if (family === null) return !separated;
+    let implementation = false;
+    if (separated) {
+      if (!admitWork(meter, 1)) return false;
+      const header = context.declarationOf(owner);
+      const api = context.declarationOf(decision.api.declaration);
+      implementation = header !== null && api !== null && isCallableFamilyPair(decision.advertised, header.family, decision.api, api.family)
+        && api.endpoints.some(endpoint => callableEndpointKey(endpoint) === callableEndpointKey(decision.api));
+    } else implementation = family.members.has(callableEndpointKey(decision.api));
+    return family.members.has(callableEndpointKey(decision.advertised)) &&
+      implementation &&
       selectedEndpointRoleFaults(family.overloaded, decision.advertised, decision.api) === 0;
   };
   const member = (selection: MemberSelection, site: MirViolationSite): void => {

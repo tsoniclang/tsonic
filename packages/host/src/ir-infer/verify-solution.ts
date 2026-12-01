@@ -7,7 +7,7 @@ import type {
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
-import { callableEndpointKey, hasOverloadEndpoints, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import { isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
@@ -36,6 +36,13 @@ function actualEndpoint(input: InferVerificationInput, endpoint: HirCallableEndp
     endpoints.set(owner, values);
   }
   return values.has(callableEndpointKey(endpoint));
+}
+
+export function executableFamilyMatch(input: InferVerificationInput, advertised: HirCallableEndpoint, api: HirCallableEndpoint): boolean {
+  const header = input.declarationOf(advertised.declaration);
+  const implementation = input.declarationOf(api.declaration);
+  return header !== null && implementation !== null && isCallableFamilyPair(advertised, header.family, api, implementation.family)
+    && implementation.endpoints.some(endpoint => callableEndpointKey(endpoint) === callableEndpointKey(api));
 }
 
 function actualBodyEndpoint(input: InferVerificationInput, declaration: DefId, body: BodyId,
@@ -77,9 +84,16 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
   output: Violation<InferRule, InferSite>[], applied: SigId): void {
   const { input, endpoints, overloads, bodies, finalizedType } = context;
   const signature = ordinal(applied) ? input.types.signatures[applied] : undefined;
+  const split = decision.advertised.declaration !== decision.api.declaration;
   if (!actualEndpoint(input, decision.advertised, endpoints) ||
-    !actualEndpoint(input, decision.api, endpoints, decision.advertised.declaration))
+    (split ? !executableFamilyMatch(input, decision.advertised, decision.api) : !actualEndpoint(input, decision.api, endpoints)))
     emit(output, "endpoint-agreement", site, "endpoints");
+  if (split) {
+    const promised = input.types.signatures[decision.advertised.signature];
+    if (promised === undefined || signature === undefined || promised.result !== signature.result
+      || promised.result !== decision.result || signature.result !== decision.completion.completion)
+      emit(output, "endpoint-agreement", site, "overload-result");
+  }
   if (signature === undefined || decision.parameters.length !== signature.parameters.length)
     emit(output, "parameter-mapping-total", site, "parameters");
   let previous: number | null = null;
@@ -237,7 +251,8 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
         candidate.advertised.declaration === candidate.declaration &&
         selectedEndpointRoleFaults(overloadedDeclaration(input, candidate.declaration, overloads), candidate.advertised, candidate.api) === 0 &&
         actualEndpoint(input, candidate.advertised, endpoints, candidate.declaration) &&
-        actualEndpoint(input, candidate.api, endpoints, candidate.declaration));
+        (candidate.api.declaration === candidate.declaration ? actualEndpoint(input, candidate.api, endpoints)
+          : executableFamilyMatch(input, candidate.advertised, candidate.api)));
       if (candidateInput.kind === "accessor-get" || candidateInput.kind === "accessor-set") break;
       if (value.kind !== "call" && value.kind !== "construct") {
         matches = false;
@@ -262,7 +277,7 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
             candidate.apiSignature === original.endpoints.value.apiSignature;
         });
       if (matches && candidateInput.candidates.length === 1) {
-        const applied = candidateInput.candidates[0]?.apiSignature;
+        const applied = candidateInput.candidates[0]?.advertisedSignature;
         if (applied === undefined || input.types.signatures[applied]?.result !== record.result)
           emit(output, "deferred-invocation", site, "result");
       }

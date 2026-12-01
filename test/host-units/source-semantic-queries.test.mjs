@@ -1506,6 +1506,7 @@ function ready(source, scope = "post-forms owner") {
   const rulesDeps = { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
+    callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual checked body"),
     checkerDiagnosticsOf: module => module === checked.module ? checked.checkerDiagnostics : assert.fail("actual diagnostic module"),
@@ -1517,6 +1518,7 @@ function ready(source, scope = "post-forms owner") {
     const node = items.get(definition);
     const description = descriptions.get(definition);
     return node === undefined || description === undefined ? null : { scope: description.generics,
+      family: domain.callableFamilyOf(definition),
       parameterCount: "parameters" in node && "nodes" in node.parameters ? node.parameters.nodes.length : null,
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };

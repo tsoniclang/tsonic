@@ -4,7 +4,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId, decodeModuleId } from "../ids/index.js";
 import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
-import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirDeclarationScopes, NativeArrayAnnotation } from "../ir-hir/contract.js";
+import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes, NativeArrayAnnotation } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
@@ -44,6 +44,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly libraries: Libraries;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
+  readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
 }
 
 type InterfaceGroup = Extract<NominalDefinition, { readonly kind: "merged-interface" }>
@@ -298,6 +299,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
   };
   const table = viewTypes(types);
+  let callableFamilies: Map<DefId, HirCallableFamilyMember> | null = null;
   for (const { module } of modules) {
     const violations = verifyHir(module, {
       types: table, moduleOf: identity => checked.get(identity)?.module ?? null,
@@ -313,6 +315,31 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       nodeOf: sources.nodeOf, localExists: sources.localExists,
     });
     if (violations.length !== 0) return fail(`The actual Front checked module failed its owning HIR verification barrier: ${violations[0]?.rule}.`);
+    const families = module.callableFamilies;
+    if (families.length === 0) continue;
+    const unit = { query: "checkedCallableFamilies", key: module.module };
+    for (let position = 0; position < families.length; position += 1) {
+      const cut = admitTypePublicationStep(typeWork);
+      if (cut !== null) return refuseTypeConstruction(typeWork, cut, module.tree.origin, unit);
+      const family = families[position];
+      if (family === undefined) return fail("A checked callable family inventory must be dense.");
+      const implementation = family.implementation;
+      const keep = admitTypePublicationStep(typeWork, implementation.length, callableFamilies === null ? 3 : 2);
+      if (keep !== null) return refuseTypeConstruction(typeWork, keep, module.tree.origin, unit);
+      const owners = callableFamilies ??= new Map<DefId, HirCallableFamilyMember>();
+      if (owners.has(implementation)) return fail("A checked implementation belongs to one actual callable family.");
+      owners.set(implementation, { kind: "implementation", family });
+      for (let ordinal = 0; ordinal < family.headers.length; ordinal += 1) {
+        const row = admitTypePublicationStep(typeWork);
+        if (row !== null) return refuseTypeConstruction(typeWork, row, module.tree.origin, unit);
+        const declaration = family.headers[ordinal];
+        if (declaration === undefined) return fail("A checked callable family retains each authored header.");
+        const admitted = admitTypePublicationStep(typeWork, declaration.length, 2);
+        if (admitted !== null) return refuseTypeConstruction(typeWork, admitted, module.tree.origin, unit);
+        if (owners.has(declaration)) return fail("A checked header belongs to one actual callable family.");
+        owners.set(declaration, { kind: "header", ordinal, family });
+      }
+    }
   }
   const views = createModuleBindingViews(modules.map(module => module.module.bindings));
   const exportNames = new Map<ModuleId, Map<DefId, DefinitionExport[]>>();
@@ -408,5 +435,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, libraries: admitted.value,
-      nativeArrayAnnotationOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf } };
+      nativeArrayAnnotationOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
+      callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

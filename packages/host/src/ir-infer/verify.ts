@@ -10,7 +10,7 @@ import type { TextRoot } from "./text-decisions.js";
 import { candidateKey, compareNumber, compareText, constraintKey, emit, makeInventory, nodeKey, ordinal, signatureReferences, termReferences, verifyContributions } from "./verify-contributions.js";
 import type { Inventory } from "./verify-contributions.js";
 import { inferredPartKey } from "./inferred-parts.js";
-import { verifySolution, visitBindings } from "./verify-solution.js";
+import { executableFamilyMatch, verifySolution, visitBindings } from "./verify-solution.js";
 import { callableEndpointKey, hasOverloadEndpoints, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 
 const parts: readonly string[] = ["return", "yield", "variable", "field", "parameter-initializer", "enum-member-value"];
@@ -92,7 +92,9 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
           }
           const selected = candidate.endpoints.value;
           if (declaration === null || selected.advertised.declaration !== candidate.declaration
-            || !declaration.endpoints.has(callableEndpointKey(selected.advertised)) || !declaration.endpoints.has(callableEndpointKey(selected.api))
+            || !declaration.endpoints.has(callableEndpointKey(selected.advertised))
+            || (selected.advertised.declaration === selected.api.declaration ? !declaration.endpoints.has(callableEndpointKey(selected.api))
+              : !executableFamilyMatch(input, selected.advertised, selected.api))
             || selectedEndpointRoleFaults(declaration.overloaded, selected.advertised, selected.api) !== 0)
             emit(output, "endpoint-agreement", bodySite, "candidate");
           if (!signatureOwnerMatches(input.types, selected.advertised, selected.advertisedSignature)

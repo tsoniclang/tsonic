@@ -177,7 +177,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       const node = checkedImage.syntax.nodeOf(sourceNode);
       if (node === null) return fail("The actual checked declaration syntax was not transported.");
       const payload = node.tsonic;
-      declarations.set(item.definition, { scope: old.scope, parameterCount: old.parameterCount,
+      declarations.set(item.definition, { scope: old.scope, parameterCount: old.parameterCount, family: old.family,
         endpoints: payload !== null && "signatures" in payload ? payload.signatures : [] });
     }
     tirInputs.set(module, { ...originalTir, source: checkedImage.module, module: { module, tree, bodies }, types,
