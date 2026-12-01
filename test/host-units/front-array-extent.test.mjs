@@ -67,10 +67,11 @@ test("a native extent reads the original receiver once and uses the independentl
     ["readonly boolean[]", "int32", "by-reference"],
   ]) {
     const text = `export function size(values: ${receiver}) { return values.length; }`;
-    const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts"]) });
+    const inputs = analysisInput(fixture, "es5", text, ["size"]);
+    const { snapshot } = inputs;
     const nativeFacts = { ...snapshot.nativeFacts, arrayExtents: [{ carrier: "array", result: primitive }],
       carrierHolding: snapshot.nativeFacts.carrierHolding.map(row => row.carrier === "array" ? { ...row, holding } : row) };
-    const result = analyzeHostProgram({ ...analysisInput(fixture, "sdk-minimal", text), snapshot: { ...snapshot, nativeFacts } });
+    const result = analyzeHostProgram({ ...inputs, snapshot: { ...snapshot, nativeFacts } });
     assert.equal(result.kind, "ok", receiver);
     const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
     const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
@@ -103,10 +104,11 @@ test("a native extent reads the original receiver once and uses the independentl
 test("in-place native extent lowering borrows the original verified receiver place", async () => {
   const fixture = await loadFrontFixture();
   const text = "export function size(values: boolean[], other: boolean[]) { return values.length + other.length; }";
-  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: fixture.sdk.getBundledLibraryClosure(["lib.es5.d.ts"]) });
+  const selected = analysisInput(fixture, "es5", text, ["size"]);
+  const { snapshot } = selected;
   const nativeFacts = { ...snapshot.nativeFacts, carrierHolding: snapshot.nativeFacts.carrierHolding.map(row =>
     row.carrier === "array" ? { ...row, holding: "in-place" } : row) };
-  const inputs = { ...analysisInput(fixture, "sdk-minimal", text), snapshot: { ...snapshot, nativeFacts } };
+  const inputs = { ...selected, snapshot: { ...snapshot, nativeFacts } };
   const source = captureSourceBarrier(inputs);
   assert.equal(source.kind, "ok");
   const typed = typeSourceBarrier(inputs, source.value, createAccount(inputs.limits.dataflow));
