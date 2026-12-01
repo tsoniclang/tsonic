@@ -2151,11 +2151,11 @@ function unionArmUse(scope: CaptureScope, type: Type, use: OriginalTypeUse | nul
   if (scope.tables.mergedParameterOwners?.has(symbol) !== true) {
     const declarations = scope.checker.getSymbolDeclarations(symbol);
     if (declarations.length === 0) return null;
-    for (let index = 0; index < declarations.length; index += 1) {
+    if (declarations.length === 1) {
       if (!admit(scope, "edges")) return null;
-      const declaration = declarations[index];
+      const declaration = declarations[0];
       if (declaration === undefined || scope.checked.ast.kindName(declaration) !== "KindTypeParameter") return null;
-    }
+    } else if (classifyMergedParameter(scope, symbol, declarations) === undefined) return null;
   }
   const parameter = sourceType(scope, { kind: "annotation", node: syntax.parameter });
   if (parameter?.type !== arms.value || parameter.causes.length !== 0 || !admit(scope, "edges")) return null;
@@ -2296,29 +2296,43 @@ function selectedMergedIndexArgument(scope: CaptureScope, reference: Type, selec
   return declarations === null ? null : { source: null, slot: { kind: "merged-slot", type: argument, declarations } };
 }
 
+function classifyMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, declarations: readonly (Node | undefined)[]):
+  ReadonlyMap<Node, Node> | undefined {
+  const held = scope.tables.mergedParameterOwners?.get(symbol);
+  if (held !== undefined) return held;
+  if (!admit(scope, "edges")) return undefined;
+  const ast = scope.checked.ast;
+  let indexed: Map<Node, Node> | undefined;
+  let nonParameter = false;
+  for (let index = 0; index < declarations.length; index += 1) {
+    if (!admit(scope, "edges")) return undefined;
+    const declaration = declarations[index];
+    if (declaration === undefined) return throwInvariant(invariant("A native declaration group cannot contain an absent row."));
+    const isParameter = ast.kindName(declaration) === "KindTypeParameter";
+    if (isParameter ? nonParameter : indexed !== undefined)
+      throw new TypeError("front: a merged type parameter requires its actual selected declaration association");
+    if (!isParameter) {
+      nonParameter = true;
+      continue;
+    }
+    const owner = ast.parent(declaration);
+    if (owner === undefined || indexed?.has(owner) === true)
+      return throwInvariant(invariant("A merged type parameter requires distinct actual enclosing declarations."));
+    (indexed ??= new Map()).set(owner, declaration);
+  }
+  if (indexed === undefined) return undefined;
+  (scope.tables.mergedParameterOwners ??= new Map()).set(symbol, indexed);
+  return indexed;
+}
+
 function selectMergedParameter(scope: CaptureScope, symbol: CheckerSymbol, declarations: readonly (Node | undefined)[],
   source: Node | undefined): Node | undefined {
   if (source === undefined || !admit(scope, "edges")) return undefined;
   const ast = scope.checked.ast;
   const name = parameterReferenceName(scope, source);
   if (name === undefined || scope.checker.getSymbolAtLocation(name) !== symbol) return undefined;
-  let byOwner = scope.tables.mergedParameterOwners?.get(symbol);
-  if (byOwner === undefined) {
-    if (!admit(scope, "edges")) return undefined;
-    const indexed = new Map<Node, Node>();
-    for (let index = 0; index < declarations.length; index += 1) {
-      if (!admit(scope, "edges")) return undefined;
-      const declaration = declarations[index];
-      if (declaration === undefined) return throwInvariant(invariant("A native declaration group cannot contain an absent row."));
-      if (ast.kindName(declaration) !== "KindTypeParameter") return undefined;
-      const owner = ast.parent(declaration);
-      if (owner === undefined || indexed.has(owner))
-        return throwInvariant(invariant("A merged type parameter requires distinct actual enclosing declarations."));
-      indexed.set(owner, declaration);
-    }
-    (scope.tables.mergedParameterOwners ??= new Map()).set(symbol, indexed);
-    byOwner = indexed;
-  }
+  const byOwner = classifyMergedParameter(scope, symbol, declarations);
+  if (byOwner === undefined) return undefined;
   let selected: Node | undefined;
   for (let node: Node | undefined = source; node !== undefined; node = ast.parent(node)) {
     if (!admit(scope, "edges")) return undefined;
