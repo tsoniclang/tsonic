@@ -4008,7 +4008,7 @@ function enqueueRawType(scope: CaptureScope, answer: ResolvedSourceTypeInfo | un
   selectedPrimitive?: SelectedPrimitive): RawTypeId {
   if (answer === undefined) return throwInvariant(invariant("The checker returned no type at a position that has one."));
   const id = rawTypeId(scope.tables.nextType++);
-  const task = { kind: "type" as const, id, answer, position, originalUse, bindingUse, literalNode, contextual };
+  const task: TypeCapture = { kind: "type", id, answer, position, originalUse, bindingUse, literalNode, contextual };
   scope.tables.pending.push(selectedPrimitive === undefined ? task : { ...task, selectedPrimitive });
   return id;
 }
