@@ -1,6 +1,6 @@
 import { analysisInput } from "./analysis-input.mjs";
 
-export function layoutInput(fixture) {
+export function layoutInput(fixture, { nativeObservations = false } = {}) {
   const root = "/layout-provider";
   const specifier = "native:layout";
   const providerModuleId = "native.layout";
@@ -10,6 +10,7 @@ export function layoutInput(fixture) {
   const fieldTypes = ["T", "TField"].map(name => ({ name }));
   const fieldArguments = fieldTypes.map(({ name }) => ({ kind: "type-parameter", name }));
   const selector = id => ({ kind: "function", id, parameters: [{ name: "target", type: fieldArguments[0] }], returnType: fieldArguments[1] });
+  const observationResult = nativeObservations ? { kind: "source-primitive", name: "native-uint" } : { kind: "number" };
   const provider = {
     identity: { id: "test.layout", version: "1.0.0", extensionContractVersion: fixture.sdk.TstsSourceProviderContractVersion,
       diagnosticRange: { start: 9_900_000, end: 9_900_099 } },
@@ -18,6 +19,7 @@ export function layoutInput(fixture) {
     resolveModule: requested => ({ kind: "virtual", moduleSpecifier: requested, virtualFileName: "/provider/native/layout.d.ts", providerModuleId }),
     getDeclarationModel: () => ({ moduleSpecifier: specifier, providerModuleId, exports: [
       { id: "Abi", name: "Abi", kind: "value", type: { kind: "boolean" } },
+      ...(nativeObservations ? [{ id: "nativeUint", name: "nativeUint", kind: "type", type: { kind: "number" } }] : []),
       { id: "ValueLayoutDescriptor", name: "ValueLayoutDescriptor", kind: "interface", members: [
         ...geometry,
         { id: "descriptor.fields", name: "fields", kind: "property", type: { kind: "array", elementType: { kind: "boolean" } } },
@@ -39,7 +41,7 @@ export function layoutInput(fixture) {
         parameters: [{ name: "descriptor", type: { kind: "provider-ref", moduleSpecifier: specifier, exportName: "ArrayLayoutDescriptor",
           typeArguments: [{ kind: "type-parameter", name: "N" }] } }], returnType: { kind: "boolean" } }] },
       { id: "size", name: "size", kind: "function", signatures: [{ id: "size.call",
-        parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: { kind: "number" } }] },
+        parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: observationResult }] },
       { id: "field", name: "field", kind: "function", signatures: [{ id: "field.call", typeParameters: fieldTypes,
         parameters: [{ name: "descriptor", type: { kind: "provider-ref", moduleSpecifier: specifier, exportName: "FieldLayoutDescriptor",
           typeArguments: fieldArguments } }], returnType: { kind: "boolean" } }] },
@@ -47,12 +49,13 @@ export function layoutInput(fixture) {
         parameters: [{ name: "descriptor", type: { kind: "boolean" } }, { name: "select", type: selector("offset.select.signature") }],
         returnType: { kind: "number" } }] },
       { id: "stride", name: "stride", kind: "function", signatures: [{ id: "stride.call",
-        parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: { kind: "number" } }] },
+        parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: observationResult }] },
     ] }),
   };
   const registration = { reference: reference("provider"), value: { kind: "declaration-provider", value: provider } };
   const roles = { reference: reference("roles"), value: { kind: "semantics-module", value: { moduleSpecifier: specifier,
-    exports: [{ kind: "call-marker", exportName: "layout", marker: "memory-value-layout" },
+    exports: [...(nativeObservations ? [{ kind: "source-primitive", exportName: "nativeUint", primitive: "native-uint", runtimeBase: "number", signed: false }] : []),
+      { kind: "call-marker", exportName: "layout", marker: "memory-value-layout" },
       { kind: "call-marker", exportName: "array", marker: "memory-array-layout" },
       { kind: "call-marker", exportName: "field", marker: "memory-field-layout" },
       { kind: "call-marker", exportName: "offset", marker: "memory-field-offset" },

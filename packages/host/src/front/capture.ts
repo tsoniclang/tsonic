@@ -329,7 +329,7 @@ interface SignatureBindingUse {
 type CaptureTask =
   | { readonly kind: "type"; readonly id: RawTypeId; readonly answer: ResolvedSourceTypeInfo; readonly position: RawComponentId;
       readonly originalUse: OriginalTypeUse | null; readonly bindingUse: TypeBindingUse | null; readonly literalNode: Node | null;
-      readonly contextual: boolean }
+      readonly contextual: boolean; readonly selectedPrimitive?: SelectedPrimitive }
   | { readonly kind: "leave-type"; readonly id: RawTypeId; readonly type: Type; readonly key: BindingUse | null }
   | { readonly kind: "indexed-alias-scope"; readonly declaration: Node; readonly enter: boolean }
   | { readonly kind: "merged-inventory-scope"; readonly symbol: CheckerSymbol; readonly type: Type; readonly enter: boolean }
@@ -4004,10 +4004,12 @@ function rawType(scope: CaptureScope, read: () => ResolvedSourceTypeInfo | undef
 }
 
 function enqueueRawType(scope: CaptureScope, answer: ResolvedSourceTypeInfo | undefined, position: RawComponentId,
-  originalUse: OriginalTypeUse | null, bindingUse: TypeBindingUse | null, literalNode: Node | null, contextual = false): RawTypeId {
+  originalUse: OriginalTypeUse | null, bindingUse: TypeBindingUse | null, literalNode: Node | null, contextual = false,
+  selectedPrimitive?: SelectedPrimitive): RawTypeId {
   if (answer === undefined) return throwInvariant(invariant("The checker returned no type at a position that has one."));
   const id = rawTypeId(scope.tables.nextType++);
-  scope.tables.pending.push({ kind: "type", id, answer, position, originalUse, bindingUse, literalNode, contextual });
+  const task = { kind: "type" as const, id, answer, position, originalUse, bindingUse, literalNode, contextual };
+  scope.tables.pending.push(selectedPrimitive === undefined ? task : { ...task, selectedPrimitive });
   return id;
 }
 
@@ -4601,30 +4603,52 @@ function exactNumericUnion(scope: CaptureScope, task: TypeCapture): RawTypeForm 
     numericOrigin: sources === null ? { kind: "authored", annotation } : { kind: "indexed-read", annotation, sources } };
 }
 
-function capturedSourcePrimitive(scope: CaptureScope, row: TypeCapture): RawCheckedType["primitive"] | null {
-  const annotation = row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse);
-  if (annotation === undefined) return notProvided();
-  const kind = scope.checked.ast.kindName(annotation);
-  if (kind !== "KindTypeReference" && kind !== "KindImportType") return notProvided();
-  if (!admit(scope, "edges")) return null;
+function primitiveAnnotationKind(kind: string): boolean {
+  return kind === "KindTypeReference" || kind === "KindImportType" || kind === "KindNumberKeyword"
+    || kind === "KindBigIntKeyword" || kind === "KindStringKeyword" || kind === "KindBooleanKeyword";
+}
+
+type SelectedPrimitive = Extract<RawCheckedType["primitive"], { readonly kind: "available" }>;
+
+function sourcePrimitiveAt(scope: CaptureScope, written: Node | undefined, type: Type): SelectedPrimitive | undefined {
+  const annotation = unparenthesizedType(scope, written);
+  if (annotation === undefined || !primitiveAnnotationKind(scope.checked.ast.kindName(annotation)) || !admit(scope, "edges")) return undefined;
   const primitive = scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey);
-  if (primitive === undefined) return notProvided();
+  if (primitive === undefined) return undefined;
   const selected = sourceType(scope, { kind: "annotation", node: annotation });
-  if (scope.meter.refusal !== null) return null;
-  if (selected?.type !== row.answer.type || selected.causes.length !== 0) return notProvided();
-  return admit(scope, "facts") ? available({ primitive: primitive.kind, runtimeBase: primitive.runtimeBase }) : null;
+  if (selected?.type !== type || selected.causes.length !== 0) return undefined;
+  return admit(scope, "facts") ? { kind: "available", value: { primitive: primitive.kind, runtimeBase: primitive.runtimeBase } } : undefined;
+}
+
+function primitiveCallResult(scope: CaptureScope, call: ResolvedSourceCallInfo, answer: ResolvedSourceTypeInfo): SelectedPrimitive | undefined {
+  if (call.kind !== "applicable" || call.resultType !== answer.type || !admit(scope, "edges")) return undefined;
+  const { application } = call.selection;
+  const { signature, instantiatedSignature, signatureShape } = application;
+  const declaration = signatureShape.declaration;
+  if (application.invocation !== call.call || application.kind !== "call" || signatureShape.composite !== undefined
+    || declaration === undefined || signature.declaration !== declaration
+    || instantiatedSignature !== signature && (instantiatedSignature.target !== signature || instantiatedSignature.declaration !== declaration))
+    return undefined;
+  const selected = sourcePrimitiveAt(scope, scope.checked.ast.typeNode(declaration), answer.type);
+  if (selected === undefined) return undefined;
+  const original = sourceType(scope, { kind: "signature-return", signature });
+  if (original?.type !== answer.type || original.causes.length !== 0) return undefined;
+  if (instantiatedSignature === signature) return selected;
+  const applied = sourceType(scope, { kind: "signature-return", signature: instantiatedSignature });
+  return applied?.type === answer.type && applied.causes.length === 0 ? selected : undefined;
 }
 
 function storeRawType(scope: CaptureScope, row: TypeCapture, form: RawFact<RawTypeForm>, literal: RawLiteral | null,
   alias: RawCheckedType["alias"]): void {
-  const primitive: RawCheckedType["primitive"] | null = scope.sourcePrimitiveFacts && form.kind === "available" && literal === null
-    ? capturedSourcePrimitive(scope, row) : notProvided();
-  if (primitive === null) return;
+  const primitive = scope.sourcePrimitiveFacts && form.kind === "available" && literal === null
+    ? row.selectedPrimitive ?? sourcePrimitiveAt(scope, row.originalUse === null ? row.answer.typeSource : admittedTypeUse(scope, row.originalUse),
+      row.answer.type) : undefined;
+  if (scope.meter.refusal !== null) return;
   scope.tables.types[row.id] = {
     id: row.id, component: row.position, authoredTypeNode: row.originalUse !== null && "module" in row.originalUse ? row.originalUse : null,
     declaration: null, definitionOwner: null, definitionFacet: null,
     definitionParameters: available([]), alias, instantiatedBases: available([]), literal: available(literal),
-    primitive, form,
+    primitive: primitive ?? notProvided(), form,
   };
 }
 
@@ -5333,7 +5357,7 @@ function captureSignatureTail(scope: CaptureScope, draft: SignatureDraft): void 
   const resultSyntax = declared === undefined ? undefined : scope.checked.ast.typeNode(declared);
   const resultKind = scope.checked.ast.kindName(resultSyntax);
   const originalUse = resultSyntax !== undefined && (resultKind === "KindUnionType" || resultKind === "KindThisType" ||
-    scope.sourcePrimitiveFacts && (resultKind === "KindTypeReference" || resultKind === "KindImportType" || resultKind === "KindArrayType") ||
+    scope.sourcePrimitiveFacts && (primitiveAnnotationKind(resultKind) || resultKind === "KindParenthesizedType" || resultKind === "KindArrayType") ||
     declared !== undefined && scope.checked.ast.kindName(declared) === "KindFunctionType" && parameterReferenceName(scope, resultSyntax) !== undefined ||
     receiverInput(scope, resultSyntax) !== undefined || tupleReference(scope, resultSyntax) !== undefined) ? resultSyntax : null;
   const resultPosition = component(scope, owner, { kind: "result", signature: id });
@@ -5954,10 +5978,11 @@ function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCa
   return written?.type === type && written.causes.length === 0 ? annotation : null;
 }
 
-function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined): RawCallSelection | null {
+function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, contextual: ResolvedSourceTypeInfo | undefined,
+  prepared: ResolvedSourceCallInfo | null, sharedResult: RawTypeId | null): RawCallSelection | null {
   if (!admit(scope, "facts") || scope.tables.tupleCalls !== null && !admit(scope, "edges")) return null;
   const tuple = scope.tables.tupleCalls?.get(node);
-  const info = tuple?.call ?? acquireCallEvidence(scope, node);
+  const info = prepared ?? tuple?.call ?? acquireCallEvidence(scope, node);
   if (info === null) return null;
   if (!scope.emptyCoreInventory && info.kind === "conditional-candidates" && !info.optionalChain &&
       info.candidates.length === 1 && info.diagnostics.length !== 0) {
@@ -6112,7 +6137,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
     return throwInvariant(invariant("An applicable call must retain its actual selected position in declaration order."));
   const capturedBindings = captureSelectedBindings(scope, selected, invocation, original, contextual, tupleProjection);
   if (capturedBindings === null) return null;
-  const result = rawType(scope, () => withoutTypeCause(info.resultType), component(scope, invocation, null),
+  const result = sharedResult ?? rawType(scope, () => withoutTypeCause(info.resultType), component(scope, invocation, null),
     tupleRead !== null && "Kind" in tupleRead ? tupleRead : null, tupleProjection);
   if (result === null) return null;
   const candidates = rawCandidateListId(scope.tables.candidates.length);
@@ -6383,6 +6408,8 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       enums.push(captured);
     }
     let callContext: ResolvedSourceTypeInfo | undefined;
+    let preparedCall: ResolvedSourceCallInfo | null = null;
+    let sharedCallResult: RawTypeId | null = null;
     let patternName: Node | undefined;
     if (kind === "KindBindingElement" && parent !== undefined && executingPatterns !== null) {
       if (!admit(scope, "edges")) break;
@@ -6541,8 +6568,17 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
           }
         }
       }
+      let selectedPrimitive: SelectedPrimitive | undefined;
+      if (scope.sourcePrimitiveFacts && kind === "KindCallExpression" && declarationNameRoot === null && answer.causes.length === 0
+        && !scope.shape.isTuple(answer.type)) {
+        preparedCall = acquireCallEvidence(scope, node);
+        if (preparedCall === null) break;
+        selectedPrimitive = primitiveCallResult(scope, preparedCall, answer);
+        if (scope.meter.refusal !== null) break;
+      }
       const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, authoredRead, tupleValue ?? shapedRead ?? spreadView,
-        kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null);
+        kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null, false, selectedPrimitive);
+      if (selectedPrimitive !== undefined) sharedCallResult = read;
       let contextualSource = tupleEvidence !== null && "Kind" in tupleEvidence ? tupleEvidence : null;
       if (tupleEvidence === null && scope.sourcePrimitiveFacts && kind === "KindArrayLiteralExpression" && parent !== undefined
         && contextual !== undefined && contextual.causes.length === 0 && !scope.shape.isTuple(contextual.type))
@@ -6651,7 +6687,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       break;
     }
     if ((kind === "KindCallExpression" || kind === "KindNewExpression") && declarationNameRoot === null && !failedSelection) {
-      const call = captureCall(scope, node, reference, callContext);
+      const call = captureCall(scope, node, reference, callContext, preparedCall, sharedCallResult);
       if (call === null) break;
       calls.push(call);
     }

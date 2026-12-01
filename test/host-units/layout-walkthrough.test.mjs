@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeBodyId, decodeDefId } from "../../packages/host/dist/ids/index.js";
+import { decodeBodyId, decodeDefId, encodeKey } from "../../packages/host/dist/ids/index.js";
+import { evaluate, resumeEvaluate } from "../../packages/host/dist/evaluate/index.js";
+import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
@@ -37,6 +39,57 @@ function roundTrip(program, module) {
   assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
   assert.equal(printModuleBodies(index.value, decoded.value), chapterWire);
 }
+
+test("actual layout observations retain native unsigned results and evaluate the authored sum", async () => {
+  const fixture = await loadFrontFixture();
+  const { create } = layoutInput(fixture, { nativeObservations: true });
+  const baseline = create(`${geometry}
+    import type { nativeUint } from "native:layout";
+    export const total: nativeUint = measure(packed) + measure(alias) + stride(padded);`);
+  const facts = baseline.snapshot.nativeFacts;
+  const nativeFacts = { ...facts, integerOverflow: [...facts.integerOverflow,
+    { carrier: "native-uint", operation: "add", result: "native-uint", law: "wrap" }]
+    .sort((left, right) => encodeKey([left.carrier, left.operation]) < encodeKey([right.carrier, right.operation]) ? -1 : 1),
+    carrierHolding: [...facts.carrierHolding, { carrier: "native-uint", holding: "in-place" }]
+      .sort((left, right) => left.carrier < right.carrier ? -1 : 1) };
+  const input = { ...baseline, snapshot: { ...baseline.snapshot, nativeFacts } };
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  const total = chapter.bodies.find(row => row.kind === "selected" && row.observations.rows.length === 3);
+  assert.ok(total);
+  const { instance, mir } = total;
+  const type = total.tir.completion;
+  assert.deepEqual(index.types.terms[type], { kind: "primitive", primitive: "native-uint" });
+  assert.deepEqual(total.observations.rows.map(row => [row.operation, row.result, row.value]), [
+    ["size", type, 6n], ["size", type, 8n], ["stride", type, 8n],
+  ]);
+  assert.deepEqual(total.observations.rows[1].layout.metadata, total.observations.rows[2].layout.metadata);
+  const { types } = index;
+  const deps = { types, typeOf: type => types.terms[type], signatureOf: signature => types.signatures[signature],
+    selectedNativeFacts: nativeFacts, limits: input.limits.evaluation };
+  let step = evaluate(deps, instance, mir, [], "compile-time", { query: "constValue", key: [instanceKey(instance)] });
+  const evaluated = [];
+  while (step.kind === "paused") {
+    const answers = step.requests.map(request => {
+      assert.equal(request.kind, "observation-value");
+      assert.deepEqual(request.instance, instance);
+      const row = total.observations.rows.find(candidate => candidate.node === request.at.node);
+      assert.ok(row);
+      evaluated.push(row.node);
+      const position = { kind: "result" };
+      const unit = { request: { query: "observationOf", key: [instanceKey(request.instance), request.at.node] }, position };
+      return { kind: "observation-value", unit, value: { value: { kind: "value", value: row.value }, positions: [{ position, error: null }] } };
+    });
+    step = resumeEvaluate(deps, step.paused, answers);
+  }
+  assert.deepEqual(evaluated, total.observations.rows.map(row => row.node));
+  assert.equal(step.value.kind, "ok");
+  assert.deepEqual(step.value.value, { kind: "value", value: { kind: "number", type,
+    value: { numerator: 22n, denominator: 1n, negativeZero: false } } });
+  roundTrip(result.value, input.snapshot.entryPoint);
+});
 
 test("the early enum producer observes the two actual layout descriptors, including immutable alias and stride", async () => {
   const { create } = layoutInput(await loadFrontFixture());
