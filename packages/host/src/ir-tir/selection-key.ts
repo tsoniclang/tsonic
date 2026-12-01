@@ -23,7 +23,8 @@ const embeddingKey = (fit: EmbeddingDecision): KeyData => fit.kind === "identity
 
 const arrayPlanKey = ({ operation, operands, result }: NativeArrayPlan): KeyData => [
   operation.extent, operation.holding, operation.extentFailure, operation.allocationFailure, operands, result,
-  each(operation.parts, part => [part.kind, part.source.body, part.source.node, part.kind === "spread" ? null : embeddingKey(part.embedding)]),
+  each(operation.parts, part => part.kind === "spread" ? [part.kind, part.source.body, part.source.node]
+    : [part.kind, part.source.body, part.source.node, part.component, embeddingKey(part.embedding)]),
 ];
 
 const parameterKey = (parameter: ParameterMapping): KeyData => {

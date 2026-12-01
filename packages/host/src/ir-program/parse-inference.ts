@@ -371,8 +371,10 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
       const fields: RecordFields = { given: new Set<string>() };
       return fieldText<NodeRef, Root>(cursor, fields, "source", (next, done) => atomicText(next, readNodeRef, done), source =>
         kind === "spread" ? atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind, source }, finish))
-          : fieldText<EmbeddingDecision, Root>(cursor, fields, "embedding", readEmbeddingDecisionText, embedding =>
-            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind, source, embedding }, finish))));
+          : fieldText<number | null, Root>(cursor, fields, "component", (next, done) =>
+            nullableText(next, (current, accept) => atomicText(current, readNumber, accept), done), component =>
+            fieldText<EmbeddingDecision, Root>(cursor, fields, "embedding", readEmbeddingDecisionText, embedding =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind, source, component, embedding }, finish)))));
     }));
 }
 

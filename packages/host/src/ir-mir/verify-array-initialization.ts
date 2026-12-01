@@ -2,9 +2,10 @@ import type { Violation } from "../diag/contract.js";
 import type { BlockId, LocalId, NodeId, PlaceId, TyId } from "../ids/contract.js";
 import type { NativeArrayConstructionOperation } from "../ir-infer/contract.js";
 import type { TypeTable } from "../ir-types/contract.js";
-import type { MirBody, MirOperand, MirRule, MirTerminator, MirUnwind, MirViolationSite } from "./contract.js";
+import type { MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirUnwind, MirViolationSite } from "./contract.js";
+import { tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWork, densePosition, edgePosition, findSourceNode, reversePostorder } from "./verify-control.js";
-import type { ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
 import type { PlaceLocation } from "./verify-storage.js";
 
 interface Stage {
@@ -31,7 +32,7 @@ function sameTransfer(first: MirUnwind, second: MirUnwind): boolean {
 }
 
 export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<NodeId, SourceNode>, types: TypeTable,
-  places: ReadonlyMap<number, PlaceLocation>, control: ControlFlow, meter: WorkMeter): readonly Violation<MirRule, MirViolationSite>[] {
+  places: ReadonlyMap<number, PlaceLocation>, control: ControlFlow, texts: WireTexts, meter: WorkMeter): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const reject = (block: BlockId, statement: number | null, reason: string): void => {
     violations.push({ rule: "array-initialization-exact", site: { kind: "instruction", body: body.body, block, statement },
@@ -51,6 +52,11 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
   const temporaries = new Set<LocalId>();
   let restStages: Map<NodeId, PlaceId> | null = null;
   let restPlaces: Set<PlaceId> | null = null;
+  let projected: {
+    readonly writers: Map<LocalId, Extract<MirStatement, { readonly kind: "assign" }> | null>;
+    readonly uses: { readonly stage: Stage; readonly row: Extract<MirStatement, { readonly kind: "array-element" }>;
+      readonly block: BlockId; readonly statement: number }[];
+  } | null = null;
   for (let index = 0; index < body.blocks.length; index += 1) {
     if (!admitWork(meter, 1)) return [];
     const block = body.blocks[index];
@@ -77,7 +83,15 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       reject(block.id, null, "backing");
       continue;
     }
-    const rangeIndex = operation.parts.findIndex(part => part?.kind === "spread");
+    let rangeIndex = -1;
+    for (let position = 0; position < operation.parts.length; position += 1) {
+      const part = operation.parts[position];
+      if (part?.kind === "spread" && rangeIndex === -1) rangeIndex = position;
+      if (part?.kind === "element" && part.component !== null && projected === null) {
+        if (!admitWork(meter, 3)) return [];
+        projected = { writers: new Map(), uses: [] };
+      }
+    }
     const range = start.range;
     if (rangeIndex < 0 ? range !== null : range === null || typeOf(range) !== decision.operands[rangeIndex]
       || operation.holding === "in-place" && range.kind !== "place"
@@ -133,6 +147,14 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       if (row === undefined) continue;
       if (row.kind === "assign") {
         if (restPlaces?.has(row.place) === true) reject(block.id, position, "rest-overwrite");
+        if (projected !== null) {
+          if (!admitWork(meter, 1)) return [];
+          const root = places.get(row.place)?.root;
+          if (root?.role.kind === "temporary") {
+            if (!admitWork(meter, 1)) return [];
+            projected.writers.set(root.id, projected.writers.has(root.id) ? null : row);
+          }
+        }
         continue;
       }
       if (row.kind === "storage-live" || row.kind === "storage-dead") {
@@ -150,9 +172,58 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
           || part.kind !== (row.kind === "array-element" ? "element" : "spread")
           || row.kind === "array-element" && typeOf(row.operand) !== stage.operands[row.part]) {
           reject(block.id, position, "part");
+        } else if (row.kind === "array-element" && part.kind === "element" && part.component !== null) {
+          if (projected === null) throw new TypeError("A reached tuple write requires its admitted projection inventory.");
+          if (!admitWork(meter, 1)) return [];
+          projected.uses.push({ stage, row, block: block.id, statement: position });
         }
       }
     }
+  }
+  if (projected !== null) for (const { stage, row, block, statement } of projected.uses) {
+    if (!admitWork(meter, 4)) return [];
+    const part = stage.parts[row.part];
+    const target = stage.operands[row.part];
+    if (part?.kind !== "element" || part.component === null || target === undefined || row.operand.kind !== "place") {
+      reject(block, statement, "tuple-element");
+      continue;
+    }
+    let source = row.operand;
+    let writer: Extract<MirStatement, { readonly kind: "assign" }> | null = null;
+    const direct = body.places[source.place];
+    if (direct?.base.kind === "local") {
+      const local = places.get(source.place)?.root;
+      writer = local === null || local === undefined ? null : projected.writers.get(local.id) ?? null;
+      const saved = writer?.value;
+      if (saved?.kind === "use" || saved?.kind === "convert") {
+        if (saved.operand.kind === "place") source = saved.operand;
+      }
+    }
+    const selected = body.places[source.place];
+    const base = selected?.base;
+    const typed = findSourceNode(nodes, part.source.node)?.node;
+    const parent = base?.kind === "place" ? body.places[base.place] : undefined;
+    const tuple = parent === undefined ? undefined : types.terms[parent.storage];
+    const element = tuple?.kind === "tuple" ? tuple.elements[part.component] : undefined;
+    let exact = base?.kind === "place" && base.tir.body === part.source.body && base.tir.node === part.source.node
+      && base.projection.kind === "element" && Object.is(base.projection.index, part.component)
+      && element?.kind === "required" && selected?.storage === element.type;
+    if (exact && base?.kind === "place" && typed?.kind === "Identifier" && typed.tsonic.role === "value"
+      && typed.tsonic.resolution.kind === "local") {
+      const sourceLocal = places.get(base.place)?.root?.source;
+      const actual = typed.tsonic.resolution.local;
+      exact = sourceLocal?.body === actual.body && sourceLocal.local === actual.local;
+    }
+    if (exact && element?.kind === "required") {
+      if (part.embedding.kind === "identity") {
+        exact = element.type === target && (writer === null || writer.value.kind === "use" && writer.tir.body === part.source.body
+          && writer.tir.node === part.source.node);
+      } else if (writer?.value.kind === "convert" && writer.tir.body === stage.start.tir.body && writer.tir.node === stage.start.tir.node) {
+        const expected = tupleArrayElementOperation(part, element.type, target);
+        exact = expected !== null && texts.operation(expected) === texts.operation(writer.value.operation);
+      } else exact = false;
+    }
+    if (!exact) reject(block, statement, "tuple-element");
   }
   if (violations.length !== 0) return violations;
   if (!admitWork(meter, 3 * control.length + control.entries.length)) return [];

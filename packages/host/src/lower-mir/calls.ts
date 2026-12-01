@@ -38,9 +38,14 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
   const parameters = application.callee.decision.parameters;
   let { end, authoredEnd } = validateCallArguments(node, application, signature, arguments_);
   const rest = parameters.at(-1);
+  let shared = false;
   if (rest?.kind === "array-rest") {
     if (arguments_ === undefined) return callerDefect("a rest call has no authored argument vector", node.origin);
-    lowering.work.push({ kind: "call-rest", node, arguments: arguments_, mapping: rest });
+    const fixed = parameters[end - 1];
+    shared = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.component !== null
+      && fixed.argument === authoredEnd && rest.arguments[0] === authoredEnd;
+    if (shared) authoredEnd += 1;
+    lowering.work.push({ kind: "call-rest", node, arguments: arguments_, mapping: rest, shared });
   }
   for (let position = authoredEnd - 1; position >= 0; position -= 1) {
     const argument = requirePresent(arguments_?.[position], failure("a call argument list contains a hole", node.origin));
@@ -60,7 +65,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
           return callerDefect("a finite call spread must retain its ordered selected value slots", argument.origin);
       }
       lowering.work.push(count === 0 ? { kind: "discard", node: argument, read: null }
-        : { kind: "call-spread", node: argument, invocation: node, application, first: end, count });
+        : { kind: "call-spread", node: argument, invocation: node, application, first: end, count,
+          shared: shared && position === authoredEnd - 1 });
       lowering.work.push({ kind: "expression", node: argument.expression });
       continue;
     }
@@ -90,7 +96,7 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
       const formal = signature.parameters[position];
       if (position !== parameters.length - 1 || formal?.kind !== "rest" || formal.type !== mapping.plan.result
         || formal.passing !== "by-value" || mapping.passing !== "by-value"
-        || mapping.arguments.length > authoredEnd || mapping.plan.operation.parts.length !== mapping.arguments.length
+        || mapping.arguments.length > authoredEnd
         || (selected.kind === "rest" ? selected.parts.length !== mapping.arguments.length
           : selected.kind !== "omitted" || selected.value.kind !== "empty-rest" || mapping.arguments.length !== 0))
         return callerDefect("a rest call requires its actual staged array and final physical formal", node.origin);
@@ -126,19 +132,19 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
   return { end: provided, authoredEnd };
 }
 
-export function beginCallRest(lowering: Lowering, { node, arguments: arguments_, mapping }:
+export function beginCallRest(lowering: Lowering, { node, arguments: arguments_, mapping, shared }:
   Extract<Work, { readonly kind: "call-rest" }>): boolean {
   return beginNativeArray(lowering, node, mapping.plan, mapping.arguments.length, position => {
     const argument = mapping.arguments[position];
     return argument === undefined ? undefined : arguments_[argument];
-  });
+  }, shared);
 }
 
-export function finishCallSpread(lowering: Lowering, { node, invocation, application, first, count }:
+export function finishCallSpread(lowering: Lowering, { node, invocation, application, first, count, shared }:
   Extract<Work, { readonly kind: "call-spread" }>): boolean {
   const source = popOperand(lowering, failure("a call spread completed without its actual operand", node.origin));
   const tuple = lowering.typeOf(source.storage);
-  if (tuple.kind !== "tuple" || tuple.elements.length !== count || source.operand.kind !== "place")
+  if (tuple.kind !== "tuple" || (shared ? tuple.elements.length <= count : tuple.elements.length !== count) || source.operand.kind !== "place")
     return callerDefect("a finite call spread requires its evaluated tuple place and exact selected slots", node.origin);
   const site = siteOf(lowering.body, node);
   for (let index = 0; index < count; index += 1) {
@@ -166,6 +172,7 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, applica
       pushOperand(lowering, held(destination, conversion.to, selected));
     }
   }
+  if (shared) pushOperand(lowering, source);
   return true;
 }
 

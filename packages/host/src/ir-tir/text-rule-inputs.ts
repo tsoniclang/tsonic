@@ -130,8 +130,9 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
   const nativeElement = defineRecord<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("NativeArrayConstructionPart#element", "NativeArrayConstructionPart", { field: "kind", value: "element" }, "element", null, null,
     fields => fields
       .field("source", "NodeRef", value => read.work_NodeRef.write(value.source), lazyReader(() => read.work_NodeRef.reader))
+      .field("component", "?number", value => nullableWork(value.component, actual => scalarWork("number", actual)), nullableReader(numberReader))
       .field("embedding", "EmbeddingDecision", value => read.work_EmbeddingDecision.write(value.embedding), lazyReader(() => read.work_EmbeddingDecision.reader))
-      .finish((source, embedding) => ({ kind: "element", source, embedding })));
+      .finish((source, component, embedding) => ({ kind: "element", source, component, embedding })));
   const nativeSpread = defineRecord<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("NativeArrayConstructionPart#spread", "NativeArrayConstructionPart", { field: "kind", value: "spread" }, "spread", null, null,
     fields => fields
       .field("source", "NodeRef", value => read.work_NodeRef.write(value.source), lazyReader(() => read.work_NodeRef.reader))

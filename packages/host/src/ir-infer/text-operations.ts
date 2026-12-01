@@ -322,8 +322,10 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
   const arrayElementSchema = recordSchema<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("NativeArrayElement", "element", read => {
     const source = read("source", () => nodeRefSchema, value => value.source);
+    const component = read("component", () => nullableSchema(numberSchema), value => value.component);
     const embedding = read("embedding", () => embeddingDecisionSchema, value => value.embedding);
-    return { fields: [source, embedding], value: () => ({ kind: "element", source: source.value(), embedding: embedding.value() }) };
+    return { fields: [source, component, embedding], value: () => ({ kind: "element", source: source.value(),
+      component: component.value(), embedding: embedding.value() }) };
   });
   const arraySpreadSchema = recordSchema<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("NativeArraySpread", "spread", read => {
     const source = read("source", () => nodeRefSchema, value => value.source);

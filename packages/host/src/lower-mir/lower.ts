@@ -411,7 +411,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       value(lowering, phase, node);
       if (phase.construction.decision.decision.operation.kind === "exact-array-construction")
         return beginNativeArray(lowering, node, phase.construction.decision.decision, node.elements.nodes.length,
-          position => node.elements.nodes[position]);
+          position => node.elements.nodes[position], false);
       return tupleValue(lowering, { kind: "tuple-value", node, operation: phase.construction.decision, position: 0 });
     }
     case "ConditionalExpression": {

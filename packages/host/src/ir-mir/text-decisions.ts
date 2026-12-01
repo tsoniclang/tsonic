@@ -640,7 +640,9 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   }
   const nativeElement = record<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("element", () =>
     field("source", () => nodeRefWire, value => value.source, source =>
-      field("embedding", () => embeddingWire, value => value.embedding, embedding => finish(() => ({ kind: "element", source, embedding })))));
+      field("component", () => nullable(() => numberWire), value => value.component, component =>
+        field("embedding", () => embeddingWire, value => value.embedding, embedding =>
+          finish(() => ({ kind: "element", source, component, embedding }))))));
   const nativeSpread = record<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("spread", () =>
     field("source", () => nodeRefWire, value => value.source, source => finish(() => ({ kind: "spread", source }))));
   const nativePart: Wire<NativeArrayConstructionPart> = variants([choice("element", () => nativeElement), choice("spread", () => nativeSpread)],

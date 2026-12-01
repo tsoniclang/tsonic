@@ -83,12 +83,15 @@ export interface NativeArrayWork {
   readonly kind: "native-array";
   readonly node: NodeHeader;
   readonly argumentAt: (position: number) => Expression<TypedPhase> | undefined;
+  readonly limit: number;
   readonly operation: NativeArrayConstructionOperation;
   readonly operands: readonly TyId[];
   readonly result: TyId;
   readonly range: number;
   readonly position: number;
+  readonly argument: number;
   readonly afterOperand: boolean;
+  readonly prefix: { readonly site: MirSite; operand: MirOperand | null }[] | null;
   readonly started: { readonly start: BlockId; readonly place: PlaceId } | null;
 }
 
@@ -111,11 +114,12 @@ export type Work =
   | { readonly kind: "tuple-value"; readonly node: ArrayLiteralExpression<TypedPhase>; readonly operation: TypedOperation; readonly position: number }
   | NativeArrayWork
   | { readonly kind: "call-rest"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
-      readonly arguments: readonly Expression<TypedPhase>[]; readonly mapping: Extract<ParameterMapping, { readonly kind: "array-rest" }> }
+      readonly arguments: readonly Expression<TypedPhase>[]; readonly mapping: Extract<ParameterMapping, { readonly kind: "array-rest" }>;
+      readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>; readonly application: TirApplication; readonly direct: boolean }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;
-      readonly application: TirApplication; readonly first: number; readonly count: number }
+      readonly application: TirApplication; readonly first: number; readonly count: number; readonly shared: boolean }
   | { readonly kind: "field-read"; readonly node: NodeHeader; readonly member: MemberSelection; readonly storage: TyId;
     readonly receiver: FieldReceiver }
   | { readonly kind: "field-assignment"; readonly node: BinaryExpression<TypedPhase>; readonly target: PropertyAccessExpression<TypedPhase>;

@@ -5,7 +5,7 @@ import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, select
 import type { ApplicationDecision } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
-import { chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArgumentOperation } from "../ir-tir/index.js";
+import { chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArgumentOperation, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirControlProjection, MirExecutionEdge, MirExecutionPoint, MirFixedControlEdge, MirRule, MirSite, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite, VisitMirControlEdges } from "./contract.js";
@@ -467,7 +467,30 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
       if ("conversion" in payload && (payload.conversion.kind === "convert" || payload.conversion.kind === "backed-convert"))
         operation(payload.conversion.operation);
       if ("application" in payload && payload.application !== null && payload.application.kind === "decided"
-        && "callee" in payload.application.decision) callees.add(texts.callee(payload.application.decision.callee));
+        && "callee" in payload.application.decision) {
+        const selected = payload.application.decision;
+        callees.add(texts.callee(selected.callee));
+        const mapping = selected.callee.decision.parameters.at(-1);
+        const rest = mapping?.kind === "array-rest" ? selected.arguments[mapping.parameter] : undefined;
+        if (mapping?.kind === "array-rest" && rest?.kind === "rest") {
+          let authored = 0;
+          for (let position = 0; position < mapping.plan.operation.parts.length; position += 1) {
+            if (!admitWork(meter, 1)) return null;
+            const part = mapping.plan.operation.parts[position];
+            if (part?.kind !== "element" || part.component === null || part.embedding.kind !== "conversion") continue;
+            let actual = rest.parts[authored];
+            while (actual !== undefined && actual.expression !== part.source.node) {
+              if (!admitWork(meter, 1)) return null;
+              actual = rest.parts[++authored];
+            }
+            const from = actual?.kind === "spread" ? actual.tuple?.[part.component] : undefined;
+            const to = mapping.plan.operands[position];
+            if (from === undefined || to === undefined) continue;
+            const converted = tupleArrayElementOperation(part, from, to);
+            if (converted !== null) operation(converted);
+          }
+        }
+      }
       if ("selection" in payload && payload.selection !== null && payload.selection.kind === "decided") {
         selection(payload.selection.decision);
       }

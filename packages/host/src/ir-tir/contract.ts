@@ -3,7 +3,7 @@ import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
-import type { InferenceNativeFacts } from "../ir-infer/contract.js";
+import type { InferenceNativeFacts, NativeArrayConstructionPart } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedLayoutAlias, LayoutCallRole, ObjectLiteralExpression, TextRange } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
@@ -12,6 +12,7 @@ export interface TypedOperation {
 }
 
 export type TupleArgumentOperation = (application: TirApplication, invocation: NodeRef, parameter: number) => TypedOperation | null;
+export type TupleArrayElementOperation = (part: NativeArrayConstructionPart, from: TyId, to: TyId) => TypedOperation | null;
 
 export interface TypedCase {
   readonly operation: RuleOutcome<TypedOperation>;

@@ -3,7 +3,7 @@ import { hostDiagnosticCode } from "../diag/index.js";
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { ConstructionContributionScheme, ConstructionPartDecision, InferenceValue, LiteralConstructionInput, LiteralConstructionPart,
   NativeArrayConstructionPart, NativeArrayPlan, OperationDecision, RuleOutcome, RuleWork, VariableBound } from "../ir-infer/contract.js";
-import type { TypeComponent } from "../ir-types/contract.js";
+import type { TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, internTypeGraph, nativeArrayExtentOf, nativeCarrierHoldingOf, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { componentEmbedding, decideComponentEmbedding } from "./embed.js";
@@ -19,7 +19,10 @@ type NativeArrayDestination =
   | { readonly kind: "inferred"; readonly readonly: boolean; readonly elementComponent: TypeComponent }
   | { readonly kind: "fixed"; readonly type: TyId; readonly element: TyId; readonly elementComponent: TypeComponent };
 
-export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Origin, operandsAt: readonly LiteralConstructionPart[],
+export type NativeArrayOperand = LiteralConstructionPart
+  | { readonly kind: "tuple-element"; readonly occurrence: NodeRef; readonly component: number; readonly value: TypeEvidence };
+
+export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Origin, operandsAt: readonly NativeArrayOperand[],
   destination: NativeArrayDestination, work: RuleWork): Result<NativeArrayPlan> {
   const { typeWork, unit } = work;
   const reject = (message: string): Result<never> => {
@@ -80,13 +83,19 @@ export function nativeArrayPlan(deps: RulesDeps, occurrence: NodeRef, origin: Or
       operands.push(part.value.type);
       parts.push({ kind: "spread", source: part.occurrence });
     } else {
+      const component = part.kind === "tuple-element" ? part.component : null;
+      if (component !== null) {
+        const projection = admitTypePublicationStep(typeWork, 1, 1);
+        if (projection !== null) return refuseTypeConstruction(typeWork, projection, origin, unit);
+      }
       const fit = componentEmbedding(deps,
-        { type: part.value.type, at: { root: { kind: "body", value: part.occurrence }, path: [] } },
+        { type: part.value.type, at: { root: { kind: "body", value: part.occurrence },
+          path: component === null ? [] : [{ kind: "tuple-element", index: component }] } },
         { type: element, at: destination.elementComponent }, origin, work, null);
       if (fit?.kind === "refused") return fit;
       if (fit === null || fit.value.kind === "refused") return reject("An array element does not fit its selected native storage.");
       operands.push(element);
-      parts.push({ kind: "element", source: part.occurrence, embedding: fit.value });
+      parts.push({ kind: "element", source: part.occurrence, component, embedding: fit.value });
     }
   }
   const completed = admitTypePublicationStep(typeWork, 1, 1);

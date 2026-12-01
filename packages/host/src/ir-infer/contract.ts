@@ -573,7 +573,7 @@ export interface ConstructionPartDecision {
 }
 
 export type NativeArrayConstructionPart =
-  | { readonly kind: "element"; readonly source: NodeRef; readonly embedding: EmbeddingDecision }
+  | { readonly kind: "element"; readonly source: NodeRef; readonly component: number | null; readonly embedding: EmbeddingDecision }
   | { readonly kind: "spread"; readonly source: NodeRef };
 
 export interface NativeArrayConstructionOperation {

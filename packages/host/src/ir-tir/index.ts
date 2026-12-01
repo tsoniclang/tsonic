@@ -10,8 +10,8 @@ import { admitDefaultInitializer as admitInitializer, bodyOccurrenceSlots as occ
 import { parseTypedBody } from "./parse.js";
 import { printTypedBody } from "./print.js";
 import { selectionKey } from "./selection-key.js";
-import type { TupleArgumentOperation } from "./contract.js";
-import { tupleArgumentOperation as argumentOperation } from "./verify-applications.js";
+import type { TupleArgumentOperation, TupleArrayElementOperation } from "./contract.js";
+import { tupleArgumentOperation as argumentOperation, tupleArrayElementOperation as arrayElementOperation } from "./verify-applications.js";
 import { tirOperationsOf as operationsOf, verifyTypedBody, verifyTypedModule } from "./verify.js";
 
 export const printTir: PrintTir = printTypedBody;
@@ -36,3 +36,4 @@ export const layoutBindingOf: LayoutBindingOf = layoutBinding;
 export const layoutObservationOf: LayoutObservationOf = layoutObservation;
 export const rawValueTypeOf: RawValueTypeOf = rawValueType;
 export const tupleArgumentOperation: TupleArgumentOperation = argumentOperation;
+export const tupleArrayElementOperation: TupleArrayElementOperation = arrayElementOperation;

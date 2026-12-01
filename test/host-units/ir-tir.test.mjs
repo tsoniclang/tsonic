@@ -1564,7 +1564,7 @@ for (const path of [...functionCases, ...verifierCases]) {
 test("exact annotated runtime ports include the owning operation projection and retire the second binding walk", () => {
   assertCompleteValue(Object.keys(product).sort(), ["admitDefaultInitializer", "bodyOccurrenceSlots", "chapterStatementSyntax", "chapterSyntaxSlots", "chapterTransportSlots",
     "defaultInitializerSlot", "defaultInitializerSyntax", "indexChapterSyntax", "isLayoutOperandBody", "layoutArgumentSlots", "layoutBindingOf", "layoutObservationOf", "memberSelectionKey", "parseTir", "printTir", "rawValueTypeOf", "readChapterSyntaxSlot", "tirBodySyntaxOf",
-    "tirOperationsOf", "tupleArgumentOperation", "verifyTir", "verifyTirModule"]);
+    "tirOperationsOf", "tupleArgumentOperation", "tupleArrayElementOperation", "verifyTir", "verifyTirModule"]);
 });
 
 test("operation projection retains the actual ready body domain", () => {

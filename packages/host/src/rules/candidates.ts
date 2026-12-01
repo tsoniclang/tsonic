@@ -1,5 +1,5 @@
 import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, ConstraintDecision, InferenceCandidateList, InferenceValue,
-  LiteralConstructionPart, ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
+  ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
 import type { NodeRef, Origin } from "../ids/contract.js";
@@ -13,6 +13,7 @@ import { mergeErrors } from "./errors.js";
 import { variableOf } from "./schemes.js";
 import { embeddingForm } from "./embed.js";
 import { nativeArrayPlan } from "./construction.js";
+import type { NativeArrayOperand } from "./construction.js";
 
 export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
   const { occurrence, origin } = input.context;
@@ -92,7 +93,7 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
   const parameters: ParameterMapping[] = [];
   const supplied = fixedOperands(deps, input, origin);
   let nextAuthored = 0;
-  let partialSpread = false;
+  let nextComponent = 0;
   let rest = false;
   for (const [index, parameter] of signature.parameters.entries()) {
     if (parameter.passing !== "by-value")
@@ -101,8 +102,8 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
       return notDecidedYet("the precise selected formals of an executable overload", origin);
     if (parameter.kind === "rest") {
       const declared = original.parameters[index];
-      if (index !== signature.parameters.length - 1 || index !== original.parameters.length - 1 || partialSpread)
-        return notDecidedYet("a split effective tuple across fixed and rest formals", origin);
+      if (index !== signature.parameters.length - 1 || index !== original.parameters.length - 1)
+        return callerDefect("a native array rest formal must be the actual tail", origin);
       if (declared?.kind !== "rest" || declared.declaration !== parameter.declaration || declared.passing !== parameter.passing
         || declared.initializer !== null || parameter.initializer !== null)
         return callerDefect("an array rest transport requires its actual original and selected tail formal", origin);
@@ -110,17 +111,33 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
       if (workRead !== null) return refuseTypeConstruction(work.typeWork, workRead, origin, work.unit);
       const array = readType(deps.types, parameter.type);
       if (array.kind !== "array") return notDecidedYet("a rest formal without its actual native array carrier", origin);
-      const parts: LiteralConstructionPart[] = [];
+      const parts: NativeArrayOperand[] = [];
       const arguments_: number[] = [];
       for (let position = nextAuthored; position < input.arguments.length; position += 1) {
         const reserve = admitTypePublicationStep(work.typeWork, 1, 2);
         if (reserve !== null) return refuseTypeConstruction(work.typeWork, reserve, origin, work.unit);
         const actual = input.arguments[position];
         if (actual === undefined) return callerDefect("rest preparation requires its dense actual authored argument inventory", origin);
-        if (actual.kind === "spread" && actual.tuple !== null)
-          return notDecidedYet("the native rest plan of a fixed tuple spread", origin);
         arguments_.push(position);
-        parts.push({ kind: actual.kind === "value" ? "element" : "spread", occurrence: actual.occurrence, value: actual.value });
+        if (actual.kind === "spread" && actual.tuple !== null) {
+          const selected = readType(deps.types, actual.value.type);
+          if (selected.kind !== "tuple" || selected.elements.length !== actual.tuple.length)
+            return callerDefect("a finite rest spread must retain the complete selected tuple", origin);
+          const first = position === nextAuthored ? nextComponent : 0;
+          for (let component = first; component < actual.tuple.length; component += 1) {
+            const reached = admitTypePublicationStep(work.typeWork, 2, 1);
+            if (reached !== null) return refuseTypeConstruction(work.typeWork, reached, origin, work.unit);
+            const value = actual.tuple[component];
+            const element = selected.elements[component];
+            if (value === undefined || element?.kind !== "required" || value.type !== element.type)
+              return callerDefect("a finite rest spread must retain its actual required tuple slot", origin);
+            parts.push({ kind: "tuple-element", occurrence: actual.occurrence, component, value });
+          }
+        } else {
+          if (position === nextAuthored && nextComponent !== 0)
+            return callerDefect("the fixed prefix and rest suffix must project the same finite tuple", origin);
+          parts.push({ kind: actual.kind === "value" ? "element" : "spread", occurrence: actual.occurrence, value: actual.value });
+        }
       }
       const plan = nativeArrayPlan(deps, occurrence, origin, parts, { kind: "fixed", type: parameter.type, element: array.element,
         elementComponent: { root: { kind: "body", value: occurrence }, path: [
@@ -154,8 +171,9 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
       return notDecidedYet("the selected value of an omitted fixed formal", origin);
     }
     const argument = next.value;
-    nextAuthored = argument.index + 1;
-    partialSpread = argument.component !== null && argument.component + 1 !== input.arguments[argument.index]?.tuple?.length;
+    nextComponent = argument.component !== null && argument.component + 1 !== input.arguments[argument.index]?.tuple?.length
+      ? argument.component + 1 : 0;
+    nextAuthored = nextComponent === 0 ? argument.index + 1 : argument.index;
     if (split) {
       const admitted = admitTypePublicationStep(work.typeWork);
       if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);

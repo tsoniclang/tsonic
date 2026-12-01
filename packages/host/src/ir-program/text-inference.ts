@@ -332,7 +332,8 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
           field("extentFailure", text(value.extentFailure)), field("allocationFailure", text(value.allocationFailure)),
           field("parts", sequence(value.parts, part => record(part.kind, part.kind === "spread"
             ? [field("source", textNodeRef(part.source))]
-            : [field("source", textNodeRef(part.source)), field("embedding", textEmbeddingDecision(part.embedding))]))),
+            : [field("source", textNodeRef(part.source)), field("component", part.component === null ? token("null") : numeric(part.component)),
+              field("embedding", textEmbeddingDecision(part.embedding))]))),
         ]);
       case "protocol":
         return record(value.kind, [

@@ -998,7 +998,7 @@ test("native array inference verifies its exact result producer and independent 
     constraint: { body, index: 0 } };
   const construction = { kind: "exact-array-construction", extent: "int32", holding: "by-reference",
     extentFailure: "abort", allocationFailure: "unwind",
-    parts: [{ kind: "element", source: scalar, embedding: { kind: "identity" } }, { kind: "spread", source: range }] };
+    parts: [{ kind: "element", source: scalar, component: null, embedding: { kind: "identity" } }, { kind: "spread", source: range }] };
   const selected = { kind: "selected", operation: construction, operands: [0, 3], result: 3, execution: { kind: "array-initialization" } };
   const native = { ...verificationInput().selectedNativeFacts, arrayExtents: [{ carrier: "array", result: "int32" }],
     arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } };
@@ -2650,7 +2650,7 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     recordGolden("construct-literal", { operation: operationGolden(recordGolden("exact-array-construction", {
       extent: scalarGolden("int32"), holding: scalarGolden("by-reference"),
       extentFailure: scalarGolden("abort"), allocationFailure: scalarGolden("unwind"),
-      parts: arrayGolden([recordGolden("element", { source: nodeGolden, embedding: identityGolden }, "element"),
+      parts: arrayGolden([recordGolden("element", { source: nodeGolden, component: nullGolden, embedding: identityGolden }, "element"),
         recordGolden("spread", { source: nodeGolden }, "spread")]),
     }, "exact-array-construction"), recordGolden("array-initialization", {}, "array-initialization")) }, "construct-literal"),
     recordGolden("protocol", { operation: operationGolden(operations[7]) }, "protocol"),

@@ -1,4 +1,4 @@
-import type { Diagnostic, ErrorValue, Result, UnitRef } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
@@ -61,14 +61,20 @@ export type Elaborate = <State>(deps: ElaborateDeps<State>, input: ElaborateInpu
 
 export interface SelectedCallDeps {
   readonly signatureOf: SignatureOf;
+  readonly typeWork: TypePublicationWork;
 }
 
 export interface SelectedCallOperands {
-  readonly argumentAt: (position: number) => { readonly kind: "value" | "spread"; readonly expression: NodeId } | undefined;
+  readonly argumentAt: (position: number) =>
+    | { readonly kind: "value"; readonly expression: NodeId }
+    | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: {
+        readonly length: number; readonly typeAt: (position: number) => TyId | undefined;
+      } | null }
+    | undefined;
 }
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,
-  operands: SelectedCallOperands, origin: Origin) => TirApplication;
+  operands: SelectedCallOperands, origin: Origin, unit: UnitRequest) => Result<TirApplication>;
 
 export interface SelectedConversionDeps {
   readonly types: TypeInterner;

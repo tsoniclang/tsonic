@@ -316,9 +316,12 @@ function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstru
         const part = read();
         const { body, node } = part.source;
         const source = { body, node };
-        return part.kind === "spread" ? { kind: "copied", value: () => ({ kind: "spread", source }) }
-          : withPlan(prepareEmbedding(scan, part.embedding, at + ".parts[" + index + "].embedding"), embedding =>
-            ({ kind: "copied", value: image => ({ kind: "element", source, embedding: embedding(image) }) }));
+        if (part.kind === "spread") return { kind: "copied", value: () => ({ kind: "spread", source }) };
+        const stop = inventoryFields(scan, 1);
+        if (stop !== null) return { kind: "refused", stop };
+        const component = part.component;
+        return withPlan(prepareEmbedding(scan, part.embedding, at + ".parts[" + index + "].embedding"), embedding =>
+          ({ kind: "copied", value: image => ({ kind: "element", source, component, embedding: embedding(image) }) }));
       }));
     return { kind: "copied", value: image => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts: parts(image) }) };
   });

@@ -5,7 +5,7 @@ import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expressi
 import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
-import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
+import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
@@ -1167,10 +1167,11 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
     }
     let declaredSignature: Signature | undefined;
     let effective = 0;
+    const fixed = signature === null ? 0 : fixedFormalCount(signature);
     if (endpoints !== null && signature !== null && signature.kind === "call" && signature.receiver === null && signature.typeParameters.length === 0)
       for (const [authored, argument] of arguments_.entries()) {
       const index = effective;
-      if (signature.parameters[index]?.kind === "rest") break;
+      if (index >= fixed) break;
       if (argument.kind === "spread") {
         if (argument.tuple === null) return callerDefect(PORT, "a fixed spread must retain its actual selected tuple slots");
         effective += argument.tuple.length;

@@ -582,7 +582,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
       originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
       arrays.set(block, origins);
-      if (packed !== null && packed.arguments.length !== 0) {
+      if (packed !== null && packed.plan.operation.parts.length !== 0) {
         const retain = chargeWork(account, 1) ?? chargeResultEntries(account, restParts === null ? 3 : 2);
         if (retain !== null) return retain;
         restParts ??= new Map();
@@ -1100,32 +1100,41 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const origins = originsOf(value.value);
             if (typeof origins !== "number") return origins;
             arguments_.push({ kind: "provided", origins });
-            if (selected.arguments.length !== 0) {
+            if (selected.plan.operation.parts.length !== 0) {
               const paid = chargeWork(account, 1);
               if (paid !== null) return paid;
               const parts = restParts?.get(terminator.tir.node);
-              if (parts === undefined) return bodyFrontier("A staged rest binding retains its own operands.");
-              for (let position = 0; position < selected.arguments.length; position += 1) {
+              if (parts === undefined || sourceArgument?.kind !== "rest") return bodyFrontier("A staged rest binding retains its own operands.");
+              let authored = 0;
+              for (let position = 0; position < selected.plan.operation.parts.length; position += 1) {
                 const paid = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
                 if (paid !== null) return paid;
-                const authoredIndex = selected.arguments[position];
                 const part = selected.plan.operation.parts[position];
-                const actual = parts[position];
-                if (authoredIndex === undefined || part === undefined || actual === undefined)
+                const selectedOrigins = parts[position];
+                let source = sourceArgument.parts[authored];
+                while (source?.kind === "spread" && source.tuple !== null && source.tuple.length === 0) {
+                  const reached = chargeWork(account, 1);
+                  if (reached !== null) return reached;
+                  source = sourceArgument.parts[++authored];
+                }
+                const authoredIndex = selected.arguments[authored];
+                if (authoredIndex === undefined || part === undefined || selectedOrigins === undefined || source?.expression !== part.source.node)
                   return bodyFrontier("A staged rest binding must keep each actual operand from its evaluation point.");
                 let projection: ProjectionPathId | null = null;
-                if (part.kind === "spread") {
+                const component = part.kind === "element" ? part.component : null;
+                if (part.kind === "spread" || component !== null) {
                   if (projectionEffects === null) {
                     const growth = chargeResultEntries(account, 2);
                     if (growth !== null) return growth;
                     projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, arena.projections, admitRelations, admitDepth, callBindings);
                   }
-                  const projected = projectionEffects.remember({ kind: "element" }, null);
+                  const projected = projectionEffects.remember(component === null ? { kind: "element" } : { kind: "index", constant: BigInt(component) }, null);
                   if (typeof projected !== "number") return projected;
                   projection = projected;
                 }
                 transports.push({ kind: "provided", authoredIndex, parameter: parameter.declaration, parameterIndex: index,
-                  repeated: part.kind === "spread", passing: "by-value", actual, formal, projection });
+                  repeated: part.kind === "spread", passing: "by-value", actual: selectedOrigins, formal, projection });
+                if (component === null || source.kind !== "spread" || source.tuple?.length === component + 1) authored += 1;
               }
             }
             continue;

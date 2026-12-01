@@ -128,11 +128,16 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (settled.kind === "refused") return settled;
     if (settled.value.kind !== "decided" || settled.value.decision.result !== result)
       return fail("A bound candidate must produce a completed selected application.");
-    return { kind: "complete", value: pipelineWiring.elaborate.elaborateSelectedCall(deps, settled.value.decision, instance.bindings,
+    const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, settled.value.decision, instance.bindings,
       { argumentAt: position => {
         const argument = input.arguments[position];
-        return argument === undefined ? undefined : { kind: argument.kind, expression: argument.occurrence.node };
-      } }, origin) };
+        if (argument === undefined) return undefined;
+        if (argument.kind === "value") return { kind: "value", expression: argument.occurrence.node };
+        const tuple = argument.tuple;
+        return { kind: "spread", expression: argument.occurrence.node, tuple: tuple === null ? null
+          : { length: tuple.length, typeAt: position => tuple[position]?.type } };
+      } }, origin, unit);
+    return applied.kind === "refused" ? applied : { kind: "complete", value: applied.value };
   };
 }
 

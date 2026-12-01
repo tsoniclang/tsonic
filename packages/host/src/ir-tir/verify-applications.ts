@@ -3,11 +3,11 @@ import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
-import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeTable } from "../ir-types/contract.js";
+import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
-import type { TupleArgumentOperation } from "./contract.js";
+import type { TupleArgumentOperation, TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
 
 export interface TirDeclarationInventory {
@@ -37,6 +37,13 @@ export const tupleArgumentOperation: TupleArgumentOperation = (application, invo
       operands: [from], result: to, execution: { kind: "pure" },
     },
   };
+};
+
+export const tupleArrayElementOperation: TupleArrayElementOperation = (part, from, to) => {
+  if (part.kind !== "element" || part.component === null || part.embedding.kind !== "conversion"
+    || part.embedding.check.kind !== "none" || from === to) return null;
+  return { permissionScope: null, decision: { kind: "selected", operation: { kind: "conversion", from, to, embedding: part.embedding },
+    operands: [from], result: to, execution: { kind: "pure" } } };
 };
 
 export interface TirCallDeclarations {
@@ -260,7 +267,8 @@ export const verifyArgumentTransport = <Stop extends object>(
       }
     }
   }
-  if (original !== null && signature.parameters.some(parameter => parameter?.kind === "rest")) {
+  const rest = decision.parameters.at(-1);
+  if (original !== null && rest?.kind !== "array-rest" && signature.parameters.some(parameter => parameter?.kind === "rest")) {
     for (let position = 0; position < original.arguments.length; position++) {
       const source = original.arguments[position];
       if (source?.kind === "spread" && source.tuple.kind === "available" && source.tuple.value !== null &&
@@ -274,11 +282,10 @@ export const verifyArgumentTransport = <Stop extends object>(
   if (!omissions) emit("omission-valid", node, "omission does not match the selected capability, default initializer or rest formal");
   if (!authoredOrder) emit("authored-order-preserved", node, "argument transport does not retain the original authored argument sequence");
   if (!emptySpreads) emit("empty-spread-preserved", node, "authored empty spread is not retained in the whole spread tuple and rest source indices");
-  const rest = decision.parameters.at(-1);
   if (rest?.kind === "array-rest")
     return verifyArrayRest(rest, application, node, signature, original, body, types, native, admit, emit);
   return spread && original !== null && node.kind === "CallExpression"
-    ? verifyFixedCallSpread(application, node, signature, original, types, admit, emit) : null;
+    ? verifyFixedCallSpread(application, node, signature, original, types, null, admit, emit) : null;
 };
 
 function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { readonly kind: "array-rest" }>, application: TirApplication,
@@ -298,26 +305,81 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   if (!policy || plan.execution.kind !== "array-initialization" || original === null || sources === null
     || rest.parameter !== ordinal || disposition?.parameter !== ordinal || formal?.kind !== "rest" || formal.type !== plan.result
     || rest.passing !== "by-value" || formal.passing !== rest.passing || target?.kind !== "array"
-    || rest.arguments.length > sources.length || rest.arguments.length !== parts.length || plan.operands.length !== parts.length
-    || (parts.length === 0 ? disposition.kind !== "omitted" || disposition.value.kind !== "empty-rest"
-      : disposition.kind !== "rest" || disposition.parts.length !== parts.length)) {
+    || rest.arguments.length > sources.length || plan.operands.length !== parts.length
+    || (rest.arguments.length === 0 ? disposition.kind !== "omitted" || disposition.value.kind !== "empty-rest"
+      : disposition.kind !== "rest" || disposition.parts.length !== rest.arguments.length)) {
     emit("argument-total", node, "a native rest call must retain its actual final ABI formal and complete staged array plan");
     return null;
   }
   let range = false;
+  let selected = 0;
   const first = sources.length - rest.arguments.length;
-  for (let position = 0; position < parts.length; position += 1) {
+  const fixed = application.callee.decision.parameters[ordinal - 1];
+  const split = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.argument === first
+    && fixed.component !== null ? fixed.component + 1 : null;
+  if (node.kind === "CallExpression" && (ordinal !== 0 || first !== 0 || split !== null)) {
+    const stop = verifyFixedCallSpread(application, node, signature, original, types,
+      { firstRest: first, limit: ordinal, split }, admit, emit);
+    if (stop !== null) return stop;
+  }
+  const destination = (component: TypeComponent) => {
+    const formal = component.path[0];
+    return component.root.kind === "body" && component.root.value.body === body && component.root.value.node === node.id
+      && component.path.length === 2 && formal?.kind === "parameter" && formal.index === ordinal
+      && formal.signature === signature.id && component.path[1]?.kind === "array-element";
+  };
+  for (let position = 0; position < rest.arguments.length; position += 1) {
     const reached = admit({ kind: "row" });
     if (reached !== null) return reached;
     const authored = first + position;
     const source = sources[authored];
     const originalArgument = original.arguments[authored];
     const operand = source?.kind === "SpreadElement" ? source.expression : source;
-    const part = parts[position];
     const carried = disposition.kind === "rest" ? disposition.parts[position] : undefined;
     const value = operand === undefined ? null : typedValueOf(operand);
     if (rest.arguments[position] !== authored || source === undefined || operand === undefined || originalArgument?.expression !== operand.id
-      || part?.source.body !== body || part.source.node !== operand.id || carried?.expression !== operand.id || value === null) {
+      || carried?.expression !== operand.id || value === null) {
+      emit("authored-order-preserved", node, "native rest staging must retain its exact qualified authored suffix");
+      continue;
+    }
+    const actual = originalArgument.kind === "spread" && originalArgument.tuple.kind === "available" ? originalArgument.tuple.value : null;
+    if (actual !== null) {
+      const tuple = types.terms[value.convertedType];
+      if (source.kind !== "SpreadElement" || !("role" in source.tsonic) || source.tsonic.role !== "finite-call-argument"
+        || carried.kind !== "spread" || carried.tuple === null || value.conversion.kind !== "identity"
+        || tuple?.kind !== "tuple" || tuple.elements.length !== actual.length || carried.tuple.length !== actual.length) {
+        emit("argument-passing", source, "a staged finite spread must retain the actual complete tuple and authored operand");
+        continue;
+      }
+      const offset = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.argument === authored
+        && fixed.component !== null ? fixed.component + 1 : 0;
+      let exact = offset === 0 || offset < tuple.elements.length;
+      for (let component = 0; component < tuple.elements.length; component += 1) {
+        const admitted = admit({ kind: "row" });
+        if (admitted !== null) return admitted;
+        const element = tuple.elements[component];
+        if (element?.kind !== "required" || carried.tuple[component] !== element.type) { exact = false; continue; }
+        if (component < offset) continue;
+        const part = parts[selected];
+        if (part?.kind !== "element" || part.component !== component || part.source.body !== body || part.source.node !== operand.id
+          || plan.operands[selected] !== target.element) exact = false;
+        else if (part.embedding.kind === "identity") exact &&= element.type === target.element;
+        else if (part.embedding.kind !== "conversion" || part.embedding.check.kind !== "none") exact = false;
+        else {
+          const step = part.embedding.proof.steps[part.embedding.proof.conclusion];
+          const from = step?.from;
+          exact &&= step !== undefined && step.rule === part.embedding.conversion && destination(step.to) && from?.root.kind === "body"
+            && from.root.value.body === body && from.root.value.node === operand.id && from.path.length === 1
+            && from.path[0]?.kind === "tuple-element" && from.path[0].index === component;
+        }
+        selected += 1;
+      }
+      if (!exact) emit("conversion-carried", source, "staged tuple elements must retain their exact ordered projections and selected fits");
+      continue;
+    }
+    const selectedIndex = selected++;
+    const part = parts[selectedIndex];
+    if (part?.source.body !== body || part.source.node !== operand.id) {
       emit("authored-order-preserved", node, "native rest staging must retain its exact qualified authored suffix");
       continue;
     }
@@ -325,33 +387,33 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
       const array = types.terms[value.convertedType];
       if (range || source.kind !== "SpreadElement" || !("role" in source.tsonic) || source.tsonic.role !== "native-array-range"
         || originalArgument.kind !== "spread" || carried.kind !== "spread" || carried.tuple !== null
-        || array?.kind !== "array" || array.element !== target.element || value.convertedType !== plan.operands[position])
+        || array?.kind !== "array" || array.element !== target.element || value.convertedType !== plan.operands[selectedIndex])
         emit("argument-passing", source, "a staged rest range must retain its actual contiguous native array");
       range = true;
     } else if (source.kind === "SpreadElement" || originalArgument.kind !== "value" || carried.kind !== "value"
-      || plan.operands[position] !== target.element || value.convertedType !== target.element
-      || !nativeArrayElementFit(part, body, operand.id, target.element, value, component => {
-        const formal = component.path[0];
-        return component.root.kind === "body" && component.root.value.body === body && component.root.value.node === node.id
-          && component.path.length === 2 && formal?.kind === "parameter" && formal.index === ordinal
-          && formal.signature === signature.id && component.path[1]?.kind === "array-element";
-      })) emit("conversion-carried", source, "a staged rest element must retain its actual native element fit");
+      || plan.operands[selectedIndex] !== target.element || value.convertedType !== target.element
+      || !nativeArrayElementFit(part, body, operand.id, target.element, value, destination))
+      emit("conversion-carried", source, "a staged rest element must retain its actual native element fit");
   }
+  if (selected !== parts.length) emit("argument-total", node, "a staged rest array must cover exactly its reached slots");
   return null;
 }
 
 function verifyFixedCallSpread<Stop extends object>(application: TirApplication, node: CallExpression<TypedPhase>,
-  signature: Signature, original: HirApplication, types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  signature: Signature, original: HirApplication, types: TypeTable,
+  prefix: { readonly firstRest: number; readonly limit: number; readonly split: number | null } | null,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   if ("kind" in node.arguments) return null;
   const syntax = node.arguments.nodes;
-  for (let position = 0; position < signature.parameters.length; position += 1) {
+  for (let position = 0; prefix === null && position < signature.parameters.length; position += 1) {
     const paid = admit({ kind: "row" });
     if (paid !== null) return paid;
     if (signature.parameters[position]?.kind === "rest") return null;
   }
   let effective = 0;
   let exact = syntax.length === original.arguments.length;
-  for (let authored = 0; authored < original.arguments.length; authored += 1) {
+  const end = prefix === null ? original.arguments.length : prefix.firstRest + (prefix.split === null ? 0 : 1);
+  for (let authored = 0; authored < end; authored += 1) {
     const paid = admit({ kind: "row" });
     if (paid !== null) return paid;
     const source = original.arguments[authored];
@@ -360,7 +422,11 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
     let arity = 1;
     let tuple: Extract<TypeTable["terms"][number], { readonly kind: "tuple" }> | null = null;
     if (source.kind === "spread") {
-      if (source.tuple.kind !== "available" || source.tuple.value === null) return null;
+      if (source.tuple.kind !== "available" || source.tuple.value === null) {
+        if (prefix === null) return null;
+        exact = false;
+        break;
+      }
       const type = argument.kind === "SpreadElement" ? typedValueOf(argument.expression)?.convertedType : undefined;
       const selected = type === undefined ? undefined : types.terms[type];
       if (argument.kind !== "SpreadElement" || !("role" in argument.tsonic) || argument.tsonic.role !== "finite-call-argument"
@@ -369,6 +435,10 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
       tuple = selected;
       arity = selected.elements.length;
     } else if (argument.kind === "SpreadElement" || argument.id !== source.expression) { exact = false; break; }
+    if (prefix !== null && authored === prefix.firstRest && prefix.split !== null) {
+      if (tuple === null || prefix.split >= arity) { exact = false; break; }
+      arity = prefix.split;
+    }
     for (let component = 0; component < arity; component += 1, effective += 1) {
       const paid = admit({ kind: "row" });
       if (paid !== null) return paid;
@@ -395,7 +465,8 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
       }
     }
   }
-  for (; exact && effective < application.arguments.length; effective += 1) {
+  const limit = prefix?.limit ?? application.arguments.length;
+  for (; exact && effective < limit; effective += 1) {
     const paid = admit({ kind: "row" });
     if (paid !== null) return paid;
     if (application.arguments[effective]?.kind !== "omitted") exact = false;

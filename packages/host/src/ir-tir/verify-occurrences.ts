@@ -792,6 +792,7 @@ function verifyExactArray<Stop extends object>(node: ArrayLiteralExpression<Type
 
 export function nativeArrayElementFit(part: Extract<NativeArrayConstructionOperation["parts"][number], { readonly kind: "element" }>,
   body: BodyId, operand: NodeId, target: TyId, value: TypedValue, slot: (component: TypeComponent) => boolean): boolean {
+  if (part.component !== null) return false;
   const { embedding } = part;
   if (embedding.kind === "identity") return value.conversion.kind === "identity" && value.type === target;
   if (embedding.kind !== "conversion" || value.conversion.kind !== "convert") return false;

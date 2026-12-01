@@ -215,6 +215,129 @@ test("external native rest uses one incoming array at both fixed counts", async 
   assert.deepEqual(reached.toSorted(), [["Block", 0], ["Block", 1]]);
 });
 
+test("one evaluated tuple feeds fixed and rest slots without crossing their physical projections", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");
+  const source = `
+    function receive(first:Native,...values:Native[]):Native { return values.length; }
+    export function run(tuple:[Native,Native,Native]):Native { return receive(...tuple); }
+  `;
+  const input = await buildNativeInt32Input(fixture, source, true, ["run"]);
+  const facts = input.snapshot.nativeFacts;
+  const prepared = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
+  } } };
+  const result = analyzeHostProgram(prepared);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+  const run = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const call = run.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  const stages = run.mir.blocks.flatMap(row => row.statements).filter(row => row.kind === "array-element");
+  assert.equal(stages.length, 2);
+  const fixed = run.mir.blocks.flatMap(row => row.statements)
+    .find(row => row.kind === "assign" && row.place === call.arguments[0].operand.place && row.value.kind === "use");
+  const places = [fixed.value.operand, ...stages.map(row => row.operand)].map(operand => run.mir.places[operand.place].base);
+  assert.deepEqual(places.map(place => place.projection.index), [0, 1, 2]);
+  assert.equal(places.every(place => place.place === places[0].place), true);
+  const [entry] = run.facts;
+  const [invocation] = entry.origins.invocations;
+  const [selected] = invocation.alternatives;
+  assert.deepEqual(selected.arguments.filter(row => row.kind === "provided").map(row => [
+    row.authoredIndex, row.parameterIndex, entry.arena.projections[row.projection].projection.constant,
+  ]), [[0, 0, 0n], [0, 1, 1n], [0, 1, 2n]]);
+  const wire = printModuleBodies(index, chapter);
+  const parsed = parseModuleBodies(index, wire);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(printModuleBodies(index, parsed.value) === wire, true);
+
+  const callSyntax = run.tir.root.statements.nodes[0].expression;
+  const application = callSyntax.tsonic.application.decision;
+  const [sourcePart] = application.arguments[1].parts;
+  const limit = sourcePart.tuple.length + 1;
+  for (const dimension of ["maximumWork", "maximumCreatedRecords"]) for (let cap = 0; cap <= limit; cap += 1) {
+    const work = createTypePublicationWork({ maximumWork: limit, maximumCreatedRecords: limit, [dimension]: cap });
+    const read = [];
+    const result = pipelineWiring.elaborate.elaborateSelectedCall({
+      signatureOf: signature => index.types.signatures[signature], typeWork: work,
+    }, application.callee.decision, run.tir.bindings, { argumentAt: authored => {
+      assert.equal(authored, 0);
+      return { kind: "spread", expression: sourcePart.expression, tuple: { length: sourcePart.tuple.length,
+        typeAt: position => { read.push(position); return sourcePart.tuple[position]; },
+      } };
+    } }, callSyntax.origin, { query: "elaborateBody", key: run.tir.body });
+    assert.deepEqual(read, [0, 1, 2].slice(0, Math.max(0, cap - 1)));
+    if (cap === limit) {
+      assert.equal(result.kind, "ok");
+      assert.deepEqual(result.value, application);
+    } else {
+      assert.equal(result.kind, "refused");
+      assert.equal(result.diagnostics[0] === typePublicationRefusalOf(work).diagnostics[0], true);
+    }
+  }
+
+  const lower = pipelineWiring.lowerMir.lowerToMir;
+  let crossed = false;
+  try {
+    pipelineWiring.lowerMir.lowerToMir = (...args) => {
+      const actual = lower(...args);
+      if (actual.kind !== "ok" || args[1].body !== run.tir.body) return actual;
+      const { value } = actual;
+      const parts = value.blocks.flatMap(row => row.statements).filter(row => row.kind === "array-element");
+      const [first, second] = parts;
+      assert.equal(value.places[first.operand.place].storage, value.places[second.operand.place].storage);
+      crossed = true;
+      return { ...actual, value: { ...value, blocks: value.blocks.map(block => ({
+        ...block, statements: block.statements.map(row => row === first ? { ...row, operand: second.operand } : row),
+      })) } };
+    };
+    assert.throws(() => analyzeHostProgram(prepared), /The actual LowerMir result violates array-initialization-exact\./u);
+    assert.equal(crossed, true);
+  } finally {
+    pipelineWiring.lowerMir.lowerToMir = lower;
+  }
+});
+
+test("the split tuple tail precedes the reached range and its later mutation", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function receive(first:Native,...values:Native[]):Native { return values.length; }
+    function later(items:Native[],value:Native):Native { items[0]=value; return value; }
+    export function run(tuple:[Native,Native],items:Native[],value:Native):Native {
+      return receive(...tuple,...items,later(items,value));
+    }
+  `, true, ["run"]);
+  const facts = input.snapshot.nativeFacts;
+  const prepared = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
+  } } };
+  const result = analyzeHostProgram(prepared);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const run = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const { blocks } = run.mir;
+  const array = blocks.find(row => row.terminator.kind === "array-start");
+  const afterRange = blocks[array.terminator.next];
+  const [tail, range] = afterRange.statements;
+  assert.deepEqual([tail.kind, tail.start, tail.part], ["array-element", array.id, 0]);
+  assert.deepEqual([range.kind, range.start, range.part], ["array-range", array.id, 1]);
+  const [savedValue] = array.statements.filter(row => row.kind === "assign" && row.place === tail.operand.place);
+  assert.equal(run.mir.places[savedValue.value.operand.place].base.projection.index, 1);
+  assert.equal(afterRange.terminator.kind, "call");
+  assert.equal(afterRange.terminator.callee.resolution.decision.api.declaration.endsWith(";later]"), true);
+  const receive = blocks[afterRange.terminator.next];
+  assert.deepEqual(receive.statements.slice(0, 2).map(row => row.kind), ["array-element", "array-finish"]);
+  assert.equal(receive.terminator.callee.resolution.decision.api.declaration.endsWith(";receive]"), true);
+  const [bodyFacts] = run.facts;
+  const receiving = bodyFacts.origins.invocations.find(row => row.node === receive.terminator.tir.node);
+  assert.deepEqual(receiving.alternatives[0].arguments.map(row => [row.authoredIndex, row.parameterIndex, row.repeated]),
+    [[0, 0, false], [0, 1, false], [1, 1, true], [2, 1, false]]);
+});
+
 test("a selected generic rest proves the actual native element beneath the erased checker array", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -107,7 +107,7 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
       (parameter.kind === "rest" || parameter.kind === "array-rest") && (formal.kind !== "rest" || formal.passing !== parameter.passing) ||
       parameter.kind === "array-rest" && (signature === undefined || index !== signature.parameters.length - 1 || parameter.plan.result !== formal.type
         || input.types.terms[parameter.plan.result]?.kind !== "array" || parameter.passing !== "by-value"
-        || parameter.plan.operands.length !== parameter.arguments.length || parameter.plan.operation.parts.length !== parameter.arguments.length) ||
+        || parameter.plan.operands.length !== parameter.plan.operation.parts.length) ||
       (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument")
         && (formal.kind === "rest" || formal.passing !== parameter.passing) ||
       parameter.kind === "reference-argument" && (decision.api.body === null || formal.type !== parameter.view.formal))
@@ -528,7 +528,7 @@ function constructionTypes(input: InferVerificationInput, finals: ReadonlyMap<nu
       if (spread || source !== selected || range?.kind !== "array" || range.element !== result.element)
         emit(output, "construction-part-total", site, "parts");
       spread = true;
-    } else if (selected !== result.element || source === undefined || part.embedding.kind === "refused"
+    } else if (part.component !== null || selected !== result.element || source === undefined || part.embedding.kind === "refused"
       || part.embedding.kind === "identity" && source !== selected)
       emit(output, "construction-part-total", site, "parts");
   }

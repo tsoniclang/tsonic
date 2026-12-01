@@ -252,13 +252,20 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const formal = signature.parameters[parameter];
         if (mapping?.kind === "array-rest") {
           if (parameter !== fixedFormalCount(signature) || parameter !== mapping.parameter || formal?.kind !== "rest"
-            || mapping.plan.result !== formal.type || mapping.passing !== "by-value" || component !== 0
+            || mapping.plan.result !== formal.type || mapping.passing !== "by-value"
             || authored + mapping.arguments.length !== captured.arguments.length) return null;
+          if (component !== 0) {
+            if (chargeWork(account, 1) !== null) return null;
+            const split = captured.arguments[authored];
+            if (split?.kind !== "spread" || split.tuple.kind !== "available" || split.tuple.value === null
+              || component >= split.tuple.value.length || mapping.arguments[0] !== authored) return null;
+          }
           for (let position = 0; position < mapping.arguments.length; position += 1) {
             if (chargeWork(account, 1) !== null) return null;
             if (mapping.arguments[position] !== authored) return null;
             authored += 1;
           }
+          component = 0;
           continue;
         }
         if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument") {

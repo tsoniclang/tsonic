@@ -530,7 +530,7 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
       return { kind: "complete", violations: [...rows, ...values.violations, ...edges.violations, ...selections, execution.violation, ...decisions] };
     control = execution.control;
   }
-  const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, meter) : [];
+  const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, texts, meter) : [];
   if (meter.exhausted) return refusal;
   const storage = verifyStorage(body, places, control, meter);
   if (meter.exhausted) return refusal;
