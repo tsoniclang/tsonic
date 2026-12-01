@@ -4979,6 +4979,122 @@ test("S-7: static initializer and static block run at the class declaration in m
 
 const squash = items => items.filter((item, index) => index === 0 || item !== items[index - 1]);
 
+test("authored MIR: selected exits cross only the enclosing cleanup regions they leave", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
+  const product = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function run(mode: number, once: boolean, score: number): number {
+      outer: for (; once; once = false, score = 5.25) {
+        try {
+          inner: while (once) {
+            try {
+              switch (mode) {
+                case 0.25: break inner;
+                case 1.25: continue outer;
+                case 2.25: break outer;
+                default: return score;
+              }
+            } finally { score = 1.25; }
+          }
+          score = 2.25;
+        } finally { score = 3.25; }
+        score = 4.25;
+      }
+      return score;
+    }`, ["run"]);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
+  const { index: { types }, modules } = output.value;
+  const module = modules.find(row => row.module === input.snapshot.entryPoint);
+  const [callable] = module.tree.root.statements.nodes;
+  const body = module.bodies.find(row => row.kind === "selected" && row.instance.body === callable.node.tsonic.signatures[0].body);
+  assert.ok(body);
+  const { instance, tir, mir } = body;
+  const [label] = tir.root.statements.nodes;
+  const outer = label.statement;
+  const [protectedOuter, afterProtected] = outer.statement.statements.nodes;
+  const [innerLabel, afterInner] = protectedOuter.tryBlock.statements.nodes;
+  const inner = innerLabel.statement;
+  const [protectedInner] = inner.statement.statements.nodes;
+  const [choice] = protectedInner.tryBlock.statements.nodes;
+  const clauses = choice.caseBlock.clauses.nodes;
+  const [first, second, third, earlyReturn] = clauses.map(clause => clause.statements.nodes[0]);
+  assert.deepEqual([first, second, third].map(transfer => transfer.tsonic.target),
+    [innerLabel, label, label].map(target => ({ body: instance.body, node: target.id })));
+  const cleanup = statement => {
+    const [write] = statement.finallyBlock.statements.nodes;
+    const blocks = blocksWithStatementAt(mir, write.expression.id);
+    assert.equal(blocks.length, 1);
+    return blocks[0].id;
+  };
+  const innerCleanup = cleanup(protectedInner);
+  const outerCleanup = cleanup(protectedOuter);
+  const firstWrite = protectedInner.finallyBlock.statements.nodes[0].expression.id;
+  const outerWrite = protectedOuter.finallyBlock.statements.nodes[0].expression.id;
+  const innerRemainder = afterInner.expression.id;
+  const outerRemainder = afterProtected.expression.id;
+  const update = outer.incrementor.right.id;
+  const writes = new Set([firstWrite, outerWrite, innerRemainder, outerRemainder, update]);
+  const evaluation = { types, typeOf: type => types.terms[type], signatureOf: id => types.signatures[id],
+    selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation };
+  const native = (type, value) => {
+    const bits = new DataView(new ArrayBuffer(8));
+    bits.setFloat64(0, value);
+    return { kind: "floating", type, bits: bits.getBigUint64(0) };
+  };
+  const labelOfCase = new Map(clauses.slice(0, 3).map((clause, position) => [clause.id, position + 0.25]));
+  for (const [mode, enters, initial, expected, expectedCleanup, expectedWrites] of [
+    [0.25, true, 0, 5.25, [[innerCleanup, first.id], [outerCleanup, protectedOuter.id]],
+      [firstWrite, innerRemainder, outerWrite, outerRemainder, update]],
+    [1.25, true, 0, 5.25, [[innerCleanup, second.id], [outerCleanup, second.id]], [firstWrite, outerWrite, update]],
+    [2.25, true, 0, 3.25, [[innerCleanup, third.id], [outerCleanup, third.id]], [firstWrite, outerWrite]],
+    [3.25, true, 7, 7, [[innerCleanup, earlyReturn.id], [outerCleanup, earlyReturn.id]], [firstWrite, outerWrite]],
+    [0.25, false, 8, 8, [], []],
+  ]) {
+    let outerHead = enters;
+    const route = walk(mir, { decide: point => {
+      if (point.kind !== "switch") return "normal";
+      if (point.node === outer.id) {
+        const reached = outerHead;
+        outerHead = false;
+        return reached;
+      }
+      if (point.node === inner.id) return true;
+      assert.equal(labelOfCase.has(point.node), true, `unexpected switch at ${point.node}`);
+      return labelOfCase.get(point.node) === mode;
+    } });
+    assert.equal(route.end, "return");
+    assert.deepEqual(route.events.filter(point => point.statement === null && point.kind === "cleanup-enter")
+      .map(point => [point.record.entry, point.node]), expectedCleanup, `mode ${mode}, enters ${enters}`);
+    assert.deepEqual(route.events.filter(point => point.kind === "assign" && writes.has(point.node))
+      .map(point => point.node), expectedWrites, `mode ${mode}, enters ${enters}`);
+    const operands = [native(tir.params[0].tsonic.storage, mode), { kind: "boolean", type: tir.params[1].tsonic.storage, value: enters },
+      native(tir.params[2].tsonic.storage, initial)];
+    const result = evaluate(evaluation, instance, mir, operands, "compile-time", { query: "constValue", key: [instance, "compile-time"] });
+    assert.equal(result.kind, "done");
+    assert.equal(result.value.kind, "ok");
+    assert.deepEqual(result.value.value, { kind: "value", value: native(tir.completion, expected) });
+    assert.deepEqual(result.value.diagnostics, []);
+  }
+  const interner = admitFixtureTable(product, types);
+  const unit = { request: { query: "mirBody", key: instanceKey(instance) }, position: { kind: "result" } };
+  const ready = { defs: { completionSelector: product.internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: product.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    typeOf: type => product.readType(interner, type), signatureOf: id => product.readSignature(interner, id) };
+  const exact = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
+    + mir.blocks.reduce((total, block) => total + block.statements.length, 0);
+  const lowerAt = maximum => produced({ ...ready, limits: { maximumRecords: maximum }, unit }, tir, []);
+  for (let maximum = 0; maximum < exact; maximum += 1) {
+    const diagnostic = resourceLimitDiagnostic({ owner: "lower-mir", limit: "lower-mir.maximumRecords", maximum,
+      site: { kind: "source", origin: tir.root.origin }, unit });
+    assert.deepEqual(lowerAt(maximum), { kind: "refused", diagnostics: [diagnostic] }, `limit ${maximum}`);
+  }
+  assert.deepEqual(lowerAt(exact), { kind: "ok", value: mir, diagnostics: [] });
+});
+
 test("S-2 switch: clauses run in source order with fallthrough; default only when no case matches", () => {
   const program = s2().program;
   const mir = lower(program);

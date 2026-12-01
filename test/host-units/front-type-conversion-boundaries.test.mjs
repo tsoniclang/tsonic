@@ -317,7 +317,7 @@ test("captured type boundary failures do not publish an invented graph or mutate
     [{ ...row, form: unavailable }, /actual captured component\/error association/u],
     [{ ...row, literal: unavailable }, /actual captured literal association/u],
     [{ ...row, literal: { kind: "available", value: { kind: "absence", spelling: "null" } } }, /checked literal conversion of absence/u],
-    [{ ...row, form: { kind: "available", value: { kind: "array", readonly: false, element: row.id } } }, /checker type form array/u],
+    [{ ...row, form: { kind: "available", value: { kind: "array", readonly: false, element: row.id } } }, /^TypeError: front: unexpected checked type form$/u],
     [{ ...row, form: { kind: "available", value: { kind: "union", members: [undefined] } } }, /composite type cannot lose a member/u],
     [{ ...row, component: actual.raw.types.components.length }, /actual captured type and component/u],
   ]) {

@@ -1535,7 +1535,7 @@ test("selected endpoint roles follow the endpoint family of the selected declara
     "an API endpoint outside the selected declaration's family");
 });
 
-test("bodyless APIs retain their own complete generic environment independently of advertised bindings", () => {
+test("a bodyless API retains its own complete generic environment at both application roles", () => {
   const apiDefinition = `D[${moduleIdentity};nativeRun]`;
   const advertisedParameter = typeParameterDeclaration(definition, 0);
   const apiParameter = typeParameterDeclaration(apiDefinition, 0);
@@ -1543,20 +1543,20 @@ test("bodyless APIs retain their own complete generic environment independently 
   const apiScope = { ...emptyScope, methodParameters: [apiParameter] };
   const advertisedBindings = { ...emptyBindings, methodBindings: [{ kind: "rigid", parameter: advertisedParameter }] };
   const apiBindings = { ...emptyBindings, methodBindings: [{ kind: "rigid", parameter: apiParameter }] };
-  const advertised = { declaration: definition, role: "advertised", signature: 0, body: null };
+  const unrelated = { declaration: definition, role: "api-signature", signature: 0, body: null };
   const api = { declaration: apiDefinition, role: "api-signature", signature: 1, body: null };
-  const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(advertised, api) } };
+  const candidate = { ordinal: 0, declaration: apiDefinition, appliedSignature: { kind: "available", value: 1 },
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(api, api) } };
   const raw = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application: raw }]), candidates: [{ id: 0, candidates: [candidate] }] };
-  const application = { candidate: 0, advertised, api, bindings: advertisedBindings, implementationBindings: apiBindings,
+  const application = { candidate: 0, advertised: api, api, bindings: apiBindings, implementationBindings: apiBindings,
     parameters: [], completion: { signature: 1, completion: 0, yielded: null, sent: null }, result: 0, activation: null };
   const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
     decision: { kind: "call", application, operation: null } }] };
   const parameter = declaration => ({ declaration, constraint: null, default: null });
-  const input = { constraints: [set], solution, bindingScopes: [advertisedScope, apiScope], declarations: [
-    [definition, { ...declarationFacts, scope: advertisedScope, endpoints: [...declarationFacts.endpoints, api] }],
+  const input = { constraints: [set], solution, bindingScopes: [apiScope, apiScope], declarations: [
+    [definition, { ...declarationFacts, scope: advertisedScope }],
     [apiDefinition, { scope: apiScope, parameterCount: 0, endpoints: [api] }],
     ...parameterFacts([advertisedParameter, apiParameter]),
   ], types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [
@@ -1567,8 +1567,16 @@ test("bodyless APIs retain their own complete generic environment independently 
   ruleCase("binding-vector-complete", input, { ...input, solution: { ...solution, constraints: [{ constraint: { body, index: 0 },
     decision: { kind: "call", application: { ...application, implementationBindings: emptyBindings }, operation: null } }] } },
   [violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "missing actual bodyless API generic tail");
+  ruleCase("binding-vector-complete", input, { ...input, solution: { ...solution, constraints: [{ constraint: { body, index: 0 },
+    decision: { kind: "call", application: { ...application, implementationBindings: advertisedBindings }, operation: null } }] } },
+  [violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "a different complete binder cannot satisfy the bodyless endpoint");
+  const crossing = { ...candidate, declaration: definition,
+    endpoints: { kind: "available", value: selectedEndpoints({ ...unrelated, role: "advertised" }, api) } };
+  ruleCase("endpoint-agreement", input, { ...input, constraints: [{ ...set, candidates: [{ id: 0, candidates: [crossing] }] }] },
+    [violation("endpoint-agreement", bodySite, "candidate"), violation("endpoint-agreement", constraintSite(0), "candidate")],
+    "an unrelated bodyless endpoint cannot supply an advertised declaration's family");
   const nongeneric = { ...input, bindingScopes: [emptyScope, emptyScope], declarations: [
-    [definition, { ...declarationFacts, endpoints: [...declarationFacts.endpoints, api] }],
+    [definition, declarationFacts],
     [apiDefinition, { scope: emptyScope, parameterCount: 0, endpoints: [api] }],
   ], types: { ...input.types, signatures: input.types.signatures.map(value => ({ ...value, typeParameters: [] })) },
   solution: { ...solution, constraints: [{ constraint: { body, index: 0 }, decision: { kind: "call",
@@ -1576,12 +1584,12 @@ test("bodyless APIs retain their own complete generic environment independently 
   fullEqual(product.verifyInference(verificationInput(nongeneric)), [], "nongeneric API has a genuine complete empty vector, never null");
   const apiDefinitionGolden = scalarGolden(apiDefinition, "def");
   const parameterGolden = scalarGolden(apiParameter, "def");
-  const advertisedParameterGolden = scalarGolden(advertisedParameter, "def");
   const bindings = value => recordGolden("BindingVector", { classBindings: emptyGolden,
     methodBindings: arrayGolden([recordGolden("rigid", { parameter: value }, "rigid")]), capturedBindings: emptyGolden, selfBindings: emptyGolden });
-  const bodyless = recordGolden("ApplicationDecision", { candidate: scalarGolden(0), advertised: endpointGolden(),
-    api: recordGolden("HirCallableEndpoint", { declaration: apiDefinitionGolden, role: scalarGolden("api-signature"),
-      signature: scalarGolden(1, "sig"), body: nullGolden }), bindings: bindings(advertisedParameterGolden),
+  const endpoint = recordGolden("HirCallableEndpoint", { declaration: apiDefinitionGolden, role: scalarGolden("api-signature"),
+    signature: scalarGolden(1, "sig"), body: nullGolden });
+  const bodyless = recordGolden("ApplicationDecision", { candidate: scalarGolden(0), advertised: endpoint,
+    api: endpoint, bindings: bindings(parameterGolden),
     implementationBindings: bindings(parameterGolden), parameters: emptyGolden,
     completion: recordGolden("CompletionEndpoint", { signature: scalarGolden(1, "sig"), completion: typeGolden,
       yielded: nullGolden, sent: nullGolden }), result: typeGolden, activation: nullGolden });
