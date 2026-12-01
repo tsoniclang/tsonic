@@ -10,6 +10,7 @@ import type { TirBody } from "../ir-tir/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { artifactBindingsKey, instanceKey, readSignature, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
+import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
@@ -42,9 +43,11 @@ export interface RequiredExecutions {
   readonly declaredPlacements: ReadonlyMap<string, DeclaredPlacement> | null;
 }
 
+export type RequiredBody = Result<TirBody> | ElaborationNoResult;
+
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
-  requireBody: (instance: BodyInstance) => Result<TirBody>, readDeclared: (request: SignatureRequest) => Signature | null,
-  account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> {
+  requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
+  account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> | ElaborationNoResult {
   const setup = chargeResultEntries(account, 7);
   if (setup !== null) return analysisStop(setup, unit);
   const operations: SummaryKey[] = [];
@@ -141,6 +144,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     return null;
   };
+  let noResult: ElaborationNoResult | null = null;
   for (let index = 0; index < operations.length; index += 1) {
     const operation = operations[index];
     if (operation === undefined) return fail("The required execution inventory must be dense.");
@@ -152,6 +156,10 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     const required = requireBody(operation.execution.instance);
     if (required.kind === "refused") return required;
+    if (required.kind === "no-result") {
+      noResult ??= required;
+      continue;
+    }
     const body = required.value;
     if (body.root.kind === "SourceFile") {
       const admit = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
@@ -349,6 +357,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
   }
 
+  if (noResult !== null) return noResult;
   const retain = chargeResultEntries(account, 1);
   if (retain !== null) return analysisStop(retain, unit);
   const provided = new Map<string, readonly number[]>();

@@ -305,6 +305,61 @@ test("a concrete incompatible native return reports one completed detector and l
     wiring.rules.createRuleTable = createRules;
   }
 });
+
+test("a failed recursive native specialization leaves an independently demanded binding ready in either order", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const original = "function choose<T extends number>(value:T, again:boolean):Native{if(again){return choose<T>(value,false);}return value;}";
+  const createRules = wiring.rules.createRuleTable;
+  const lower = wiring.lowerMir.lowerToMir;
+  const discover = wiring.summaries.dependenciesOf;
+  const earned = [];
+  const inspected = [];
+  try {
+    wiring.rules.createRuleTable = deps => {
+      const rules = createRules(deps);
+      return { ...rules, embed: (input, work) => {
+        const answer = rules.embed(input, work);
+        if (answer.kind === "ok") earned.push({ input, answer, unit: work.unit });
+        return answer;
+      } };
+    };
+    wiring.summaries.dependenciesOf = (deps, input) => {
+      if (input.tir.body.includes(";choose];")) inspected.push(input.tir);
+      return discover(deps, input);
+    };
+    wiring.lowerMir.lowerToMir = () => assert.fail("a failed required execution never publishes an executable closure");
+    for (const badFirst of [true, false]) {
+      const bad = badFirst ? "aBad" : "zBad";
+      const good = badFirst ? "zGood" : "aGood";
+      const badSource = `export function ${bad}(value:number):Native{return choose<number>(value,true);}`;
+      const goodSource = `export function ${good}(value:Native):Native{return choose<Native>(value,true);}`;
+      const first = badFirst ? bad : good;
+      const second = badFirst ? good : bad;
+      const input = await buildNativeInt32Input(fixture, original + (badFirst ? badSource + goodSource : goodSource + badSource),
+        true, [first, second]);
+      earned.length = 0;
+      inspected.length = 0;
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "refused");
+      assert.deepEqual(earned.map(row => row.answer.value.kind), badFirst ? ["error", "decided"] : ["decided", "error"]);
+      const invalid = earned.find(row => row.answer.value.kind === "error");
+      const valid = earned.find(row => row.answer.value.kind === "decided");
+      assert.deepEqual(invalid.input.context.occurrence, valid.input.context.occurrence);
+      assert.notDeepEqual(invalid.unit.key, valid.unit.key);
+      assert.equal(result.diagnostics.length, 1);
+      assert.strictEqual(result.diagnostics[0], invalid.answer.emissions[0].diagnostic);
+      assert.equal(inspected.length, 1);
+      const [healthy] = inspected;
+      const healthyReturn = healthy.root.statements.nodes[1].expression;
+      assert.deepEqual(healthyReturn.tsonic.conversion, { kind: "identity" });
+      assert.equal(healthyReturn.tsonic.type, valid.input.from.type);
+    }
+  } finally {
+    wiring.rules.createRuleTable = createRules;
+    wiring.summaries.dependenciesOf = discover;
+    wiring.lowerMir.lowerToMir = lower;
+  }
+});
 const readyTyping = (constraints, solution, template = null) => ({ kind: "ready", constraints, solution, template });
 
 test("a refused required child does not hide its module's independent authored annotation error", async () => {

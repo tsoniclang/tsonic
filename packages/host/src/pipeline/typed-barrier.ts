@@ -29,7 +29,7 @@ import { createSourceSemanticDatabase } from "./semantic-queries.js";
 import { pipelineWiring } from "./wiring.js";
 import { analysisStop } from "./analysis-stop.js";
 import { selectExternalEntries, type ExternalEntrySelection } from "./external-entries.js";
-import { prepareRequiredExecutions, type RequiredExecutions } from "./required-executions.js";
+import { prepareRequiredExecutions, type RequiredBody, type RequiredExecutions } from "./required-executions.js";
 import { planModuleInitialization } from "./module-initialization.js";
 
 function fail(message: string): never {
@@ -468,13 +468,16 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       return elaboration.rules.embed(input, { typeWork: elaboration.typeWork, unit: { query: context.fact.query, key: context.fact.key } });
     },
   };
-  const requireBody = (instance: BodyInstance): Result<TirBody> => {
+  const requireBody = (instance: BodyInstance): RequiredBody => {
     const key = instanceKey(instance);
     const existing = bodies.get(key);
     if (existing !== undefined) return { kind: "ok", diagnostics: [], value: existing.body };
+    const failed = refusedInstances.get(key);
+    if (failed !== undefined) return failed;
     const stop = produce([instance.body], parametric);
     if (stop !== null) return stop;
-    if (refusedInstances.has(key)) return refusal();
+    const unavailable = refusedInstances.get(key);
+    if (unavailable !== undefined) return unavailable;
     if (instance.bindings.kind === "instantiated") {
       const checked = bodyOf(instance.body);
       const scope = scopeOf(checked.owner);
@@ -514,7 +517,23 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
             const stopped = typesRefusal();
             if (stopped !== null) return selected.kind === "refused" ? refusal(selected, stopped) : refusal(stopped);
             if (selected.kind === "refused") return selected;
-            if (selected.value.kind === "error") return refusal();
+            if (selected.value.kind === "error") {
+              const room = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
+              if (room !== null) return room;
+              const { error } = selected.value;
+              const [cause] = error.causes;
+              const [diagnostic] = selected.diagnostics;
+              if (cause?.kind !== "diagnostic" || cause.diagnostic.kind !== "host"
+                || diagnostic === undefined || selected.diagnostics.length !== 1)
+                return fail("A completed bound error needs its actual detector.");
+              const detector = cause.diagnostic.unit;
+              const completed = database.errorOf(detector);
+              if (completed.kind !== "completed" || completed.error !== error)
+                return fail("A bound error must retain its actual completed error position.");
+              refusedInstances.set(key, { kind: "no-result", instance,
+                causes: [{ kind: "inference", unit: detector, error }], diagnostics: [] });
+              return { kind: "refused", diagnostics: [diagnostic] };
+            }
             return { kind: "complete", value: pipelineWiring.elaborate.elaborateSelectedConversion(elaboration, selected.value.decision,
               from.type, to.type, role, origin) };
           },
@@ -550,7 +569,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
             return { kind: "complete", value: authored.initializer };
           },
         });
-        if (specialized.kind === "refused") return refusal(specialized);
+        if (specialized.kind === "refused") return refusedInstances.get(key) ?? refusal(specialized);
         if (specialized.kind === "resource-limit") return refusal({ kind: "refused", diagnostics: [resourceLimitDiagnostic({
           owner: "ir-program", limit: specialized.dimension, maximum: specialized.maximum,
           site: { kind: "source", origin: source.body.root.origin }, unit: { request: unit, position: { kind: "result" } },
@@ -580,7 +599,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     const selectionStop = produce([instance.body], instance.bindings);
     if (selectionStop !== null) return selectionStop;
-    if (refusedInstances.has(key)) return refusal();
+    const rejected = refusedInstances.get(key);
+    if (rejected !== undefined) return rejected;
     const ready = bodies.get(key);
     if (ready === undefined) return fail("A required execution needs its actual bound local Typed producer.");
     return { kind: "ok", diagnostics: [], value: ready.body };
@@ -589,19 +609,20 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   for (const root of initialization.value) {
     const result = requireBody({ body: root.tsonic.body, bindings: empty });
     if (result.kind === "refused") return result;
-    explicit.push(result.value);
+    if (result.kind === "ok") explicit.push(result.value);
   }
   for (const [body, mode] of exposure.value.bodies) {
     const result = requireBody({ body, bindings: mode === "parametric" ? parametric : empty });
     if (result.kind === "refused") return result;
-    if (mode === "instantiated") explicit.push(result.value);
+    if (result.kind === "ok" && mode === "instantiated") explicit.push(result.value);
   }
   const readDeclared = (request: SignatureRequest): Signature | null => {
     const answer = database.readCompleted(queries.declaredSignatureOf, request);
     return answer?.kind === "completed" ? answer.value : null;
   };
   const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared, account, unit);
-  if (required.kind === "refused") return required;
+  if (required.kind === "refused") return refusedInstances.size === 0 ? required : refusal(required);
+  if (required.kind === "no-result" || refusedInstances.size !== 0) return refusal();
   let constantEntries: Map<TirBody, readonly number[]> | null = null;
   if (source.enumInitializers.size !== 0) for (const body of source.enumInitializers) {
     const admission = chargeWork(account, 1 + body.length);
@@ -610,6 +631,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const initializer = { body, bindings: empty };
     const demanded = requireBody(initializer);
     if (demanded.kind === "refused") return demanded;
+    if (demanded.kind === "no-result") return refusal();
     const selected = bodies.get(instanceKey(initializer));
     if (selected === undefined) return fail("A demanded enum constant retains its independently placed initializer.");
     if (selected.placed.request !== null || selected.placed.signature.parameters.length !== 0
