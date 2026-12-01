@@ -49,6 +49,37 @@ const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit)
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
+test("an unopened generic retains its authored native return as a qualified deferred embedding", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    export function choose<T extends number>(value: T): Native { return value; }
+  `, true);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
+  assert.deepEqual(output.diagnostics, []);
+  const chapter = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const published = chapter.bodies.filter(row => row.instance.body.includes(";choose];"));
+  assert.deepEqual(published.map(row => row.kind), ["template"]);
+  const [template] = published;
+  const [returned] = template.tir.root.statements.nodes;
+  const { expression } = returned;
+  const value = expression.tsonic;
+  assert.equal(value.conversion.kind, "deferred");
+  const { result, invocation } = value.conversion.deferred;
+  assert.equal(invocation.rule, "embed");
+  assert.equal(invocation.input.role, "return");
+  assert.deepEqual(invocation.input.context.occurrence, { body: template.tir.body, node: expression.id });
+  assert.deepEqual(invocation.input.context.origin, expression.origin);
+  assert.equal(invocation.input.from.type, value.type);
+  assert.equal(invocation.input.to.type, value.convertedType);
+  assert.equal(result, value.convertedType);
+  const { terms } = output.value.index.types;
+  assert.equal(terms[value.type].kind, "param");
+  assert.deepEqual(invocation.input.context.bindings.methodBindings,
+    [{ kind: "rigid", parameter: terms[value.type].parameter }]);
+  assert.deepEqual(terms[result], { kind: "primitive", primitive: "int32" });
+});
+
 test("a concrete incompatible native return reports one completed detector and leaves independent typing available", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");

@@ -30,7 +30,7 @@ function matchesNumericLiteral(node: HirNode | undefined, value: LiteralValue): 
 }
 
 interface Flow {
-  readonly embedding: EmbeddingDecision;
+  readonly embedding: EmbeddingDecision | Extract<RuleOutcome<EmbeddingDecision>, { readonly kind: "deferred" }>;
   readonly source: TyId;
   readonly destination: TyId;
   readonly role: FlowRole;
@@ -317,7 +317,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return callerDefect("a compound storage equality must keep both actual positions on the same selected carrier", origin);
     } else if (constraint.kind === "flow") {
       if (flows[position] !== undefined) callerDefect("two flow decisions at one occurrence", origin);
-      if (decision.kind === "deferred") notElaboratedYet("a deferred conversion", origin);
+      if (decision.kind === "deferred") {
+        const { deferred } = decision;
+        if (instance.bindings.kind !== "parametric" || deferred.invocation.rule !== "embed"
+          || deferred.invocation.input.from.type !== finalType(constraint.from, origin)
+          || deferred.result !== finalType(constraint.to, origin)
+          || deferred.invocation.input.to.type !== deferred.result || deferred.invocation.input.role !== constraint.role)
+          return callerDefect("a deferred conversion must retain its parametric flow and actual endpoints", origin);
+        flows[position] = { embedding: decision, source: deferred.invocation.input.from.type,
+          destination: deferred.result, role: constraint.role };
+        continue;
+      }
       if (decision.kind !== "flow") return callerDefect(`a flow constraint solved by a decision of kind ${decision.kind}`, origin);
       flows[position] = { embedding: decision.embedding, source: finalType(constraint.from, origin),
         destination: finalType(constraint.to, origin), role: constraint.role };
@@ -567,7 +577,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     let conversion: TypedValue["conversion"] = { kind: "identity" };
     let convertedType = type;
     if (flow !== undefined) {
-      if (flow.embedding.kind === "identity") {
+      if (flow.embedding.kind === "deferred") {
+        convertedType = flow.destination;
+        conversion = flow.embedding;
+      } else if (flow.embedding.kind === "identity") {
         if (flow.destination !== type) callerDefect("an identity flow whose destination is not the value's type", origin);
       } else if (flow.embedding.kind === "conversion" && flow.embedding.check.kind === "none") {
         const destination = readType(deps.types, flow.destination);

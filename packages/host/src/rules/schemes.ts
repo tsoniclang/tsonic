@@ -7,7 +7,7 @@ import type {
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, SourceObjectFieldPresence, TypeEvidence } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, internType, isNativeIntegerPrimitive, memberTypeRequestData,
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding } from "./embed.js";
@@ -421,9 +421,30 @@ export function flowScheme(deps: RulesDeps): FlowContributionScheme {
       validateValue(deps, destination);
       const error = mergeErrors([source, destination]);
       if (error !== null) return ok({ bounds: [], decision: { kind: "error", error }, selectedCandidate: null });
+      const fromType = source.value.type;
+      const toType = destination.value.type;
+      const { classBindings, methodBindings, capturedBindings, selfBindings } = value.bindings;
+      if (fromType !== toType && classBindings.length + methodBindings.length + capturedBindings.length + selfBindings.length !== 0) {
+        const room = admitTypePublicationStep(work.typeWork, 1, 1);
+        if (room !== null) return refuseTypeConstruction(work.typeWork, room, input.origin, work.unit);
+        const support = hasLexicalTypeDependency(deps.types, [fromType, toType], input.scopeOf(), work.typeWork);
+        if (support.kind !== "complete") return refuseTypeConstruction(work.typeWork, support, input.origin, work.unit);
+        if (support.value) {
+          if (input.optionalTarget !== null)
+            return notDecidedYet("a binding-dependent optional reference destination", input.origin);
+          const retained = admitTypePublicationStep(work.typeWork, 3, 10);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, input.origin, work.unit);
+          return ok({ bounds: [], selectedCandidate: null, decision: { kind: "deferred", deferred: { result: toType,
+            invocation: { rule: "embed", input: {
+              context: { occurrence: value.occurrence, origin: input.origin, bindings: value.bindings },
+              role: value.role, from: { ...source.value, component: fromEvidence.value.component },
+              to: { ...destination.value, component: toEvidence.value.component },
+            } },
+          } } });
+        }
+      }
       const embedding = decideEmbedding(deps, { ...source.value, component: fromEvidence.value.component },
-        { ...destination.value, component: toEvidence.value.component },
-        value.role, value.occurrence, input.origin, work, input.optionalTarget);
+        { ...destination.value, component: toEvidence.value.component }, value.role, value.occurrence, input.origin, work, input.optionalTarget);
       if (embedding.kind === "refused") return embedding;
       if (embedding.value.kind === "refused")
         return detectedFlow(deps, value, source.value.type, destination.value.type, input.origin, embedding.value.reason, work);

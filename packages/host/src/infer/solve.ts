@@ -643,7 +643,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
         }
       }
-      return deps.rules.constraints.flow.evaluate({ ...input, constraint, optionalTarget }, work);
+      return deps.rules.constraints.flow.evaluate({ ...input, constraint, optionalTarget,
+        scopeOf: () => deps.bindingScopeOf(deps.hirBody(item.set.body).owner) }, work);
     }
     case "call": return deps.rules.constraints.call.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin,
       scope: item.reached.scope, typeWork: deps.typeWork, unit, referenceArgument: request => {

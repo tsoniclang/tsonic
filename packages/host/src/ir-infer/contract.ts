@@ -807,6 +807,7 @@ export interface PaidConstraintScheme<ConstraintKind extends Constraint> {
 export interface FlowContributionScheme {
   readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
+    readonly scopeOf: () => BindingScope;
     readonly optionalTarget: QualifiedReferencePresence | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
 }
 
