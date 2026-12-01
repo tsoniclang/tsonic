@@ -11,7 +11,10 @@ for (const fixed of [false, true]) test(`declared extent retains the actual ${fi
     : { kind: "call-marker", exportName: "struct", marker: "struct" };
   const manifest = { moduleSpecifier: "extent-markers", packageName: "extent-markers", packageVersion: "1.0.0",
     capabilities: [marker.kind], exports: [marker] };
-  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": 'import type { Buffer } from "extent-markers"; export type Example = Buffer<boolean>;' },
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": `import type { Buffer as NativeBuffer } from "extent-markers";
+    interface Buffer<T> { readonly item: T; }
+    export type Example = NativeBuffer<boolean>;
+    export type Ordinary = Buffer<boolean>;` },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
     providerPackages: [{ root: "/source-semantics", name: "source-semantics" }], semanticModules: [registration],
     extraFiles: { [root + "/package.json"]: '{"name":"extent-markers","version":"1.0.0","types":"index.d.ts"}' },
@@ -23,12 +26,19 @@ for (const fixed of [false, true]) test(`declared extent retains the actual ${fi
   const captured = captureSingleModule(fixture.front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");
   assert.deepEqual(captured.value.checkerDiagnostics, []);
-  const alias = captured.value.tree.statements.nodes.find(statement => statement.kind === "TypeAliasDeclaration");
-  const authored = captured.value.types.types.find(type => type.authoredTypeNode?.node === alias.type.id && type.authoredTypeNode.module === module);
+  const [, local, alias, ordinary] = captured.value.tree.statements.nodes;
+  const authoredType = node => captured.value.types.types.find(type => type.authoredTypeNode?.node === node.type.id && type.authoredTypeNode.module === module);
+  const authored = authoredType(alias);
   assert.equal(authored.form.kind, "available");
   assert.equal(authored.form.value.kind, "declared");
   assert.deepEqual(authored.form.value.extent, fixed ? { kind: "unavailable", reason: "not-provided", causes: [] }
     : { kind: "available", value: null });
+  const sameSpelling = authoredType(ordinary);
+  assert.equal(sameSpelling.form.kind, "available");
+  assert.equal(sameSpelling.form.value.kind, "declared");
+  assert.deepEqual(sameSpelling.form.value.declaration, { module, node: local.id });
+  assert.notDeepEqual(sameSpelling.form.value.declaration, authored.form.value.declaration);
+  assert.deepEqual(sameSpelling.form.value.extent, { kind: "available", value: null });
 });
 
 test("actual marker calls retain the declared binder, instantiated signature and authored type arguments", async () => {

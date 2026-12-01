@@ -376,7 +376,7 @@ interface CaptureScope extends CaptureAdmission {
   readonly emptyCoreInventory: boolean;
   readonly emptyObservationInventory: boolean;
   readonly closedOrdinaryPassing: boolean;
-  readonly closedOrdinaryExtent: boolean;
+  readonly registeredFixedArrayTypes: boolean;
   readonly closedOrdinaryApplication: boolean;
   readonly sourcePrimitiveFacts: boolean;
   readonly diagnosticRoots: Map<CheckerDiagnostic, CheckerDiagnosticRef>;
@@ -3512,7 +3512,9 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       }
       if (arguments_.length !== parameters.length) return throwInvariant(invariant("Every selected type parameter requires its actual checked argument."));
       let extent: RawFact<null> = notProvided();
-      if (scope.closedOrdinaryExtent) {
+      const marked = scope.closedOrdinaryPassing && scope.registeredFixedArrayTypes && hasFixedArrayMarker(scope, declaration, symbol, syntax);
+      if (scope.meter.refusal !== null) return null;
+      if (scope.closedOrdinaryPassing && !marked) {
         if (snapshotDeclaration(scope.program, source)) extent = available(null);
         else {
           const provider = providerDeclaration(scope, declaration, source);
@@ -3857,8 +3859,18 @@ function snapshotDeclaration(program: CheckedProgram, reference: RawNodeRef): bo
   return OpenedProgram.file(program, reference.module)?.origin.kind === "snapshot";
 }
 
+function hasFixedArrayMarker(scope: CaptureScope, declaration: Node, symbol: CheckerSymbol | undefined,
+  written: Node | undefined): boolean {
+  const matches = (subject: Node | CheckerSymbol | undefined): boolean => {
+    if (subject === undefined || !admit(scope, "edges")) return false;
+    const fact = scope.checked.sourceFacts.getFact(subject, sourceMarkerFactKey);
+    return fact?.kind === "type-marker" && fact.marker === "fixed-array";
+  };
+  return matches(declaration) || matches(symbol) || (written !== declaration && matches(written));
+}
+
 function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
-  "emptyCoreInventory" | "emptyObservationInventory" | "closedOrdinaryPassing" | "closedOrdinaryExtent" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
+  "emptyCoreInventory" | "emptyObservationInventory" | "closedOrdinaryPassing" | "registeredFixedArrayTypes" | "closedOrdinaryApplication" | "sourcePrimitiveFacts"> {
   const contributions = OpenedProgram.contributions(program);
   const table = OpenedProgram.table(program);
   const noRoles = OpenedProgram.libraryData(program).every(entry => entry.roles.length === 0);
@@ -3872,8 +3884,8 @@ function closedCoreInventory(program: CheckedProgram): Pick<CaptureScope,
     closedOrdinaryPassing,
     closedOrdinaryApplication,
     sourcePrimitiveFacts: !closedCheckerExtensions || semantics.some(module => module.exports.some(entry => entry.kind === "source-primitive")),
-    closedOrdinaryExtent: closedOrdinaryPassing && semantics.every(module =>
-      module.exports.every(entry => entry.kind !== "type-marker" || entry.marker !== "fixed-array")),
+    registeredFixedArrayTypes: semantics.some(module =>
+      module.exports.some(entry => entry.kind === "type-marker" && entry.marker === "fixed-array")),
     emptyCoreInventory: closedOrdinaryApplication && contributions.declarationProviders.length === 0 &&
       ExtensionTable.entries(table).every(entry => entry.kind === "semantics-module"),
     emptyObservationInventory: closedOrdinaryApplication && contributions.dataLayouts.length === 0,
@@ -5513,7 +5525,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     return throwInvariant(invariant("A selected application must retain its complete original signature bindings."));
   if (nativeContributions.length !== 0 && !admit(scope, "edges")) return null;
   const binders = nativeContributions.length === 0 ? null : new Map<Type, RawNodeRef>();
-  const vector = (rows: typeof nativeArguments, written: readonly (Node | undefined)[],
+  const vector = (role: "class" | "signature", rows: typeof nativeArguments, written: readonly (Node | undefined)[],
     declarations: readonly (Node | undefined)[], types: readonly (Type | undefined)[] | null): readonly RawTypeArgument[] | null => {
     const captured: RawTypeArgument[] = [];
     for (let index = 0; index < rows.length; index += 1) {
@@ -5523,7 +5535,7 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
         || types !== null && binding.typeParameter !== types[index] || binding.declaration === undefined
         || binding.declaration !== declarations[index] || ast.kindName(binding.declaration) !== "KindTypeParameter"
         || binding.checkedArgument === undefined || binding.explicitTypeNode !== written[index])
-        return throwInvariant(invariant("A selected binding must retain its actual original parameter and argument."));
+        return throwInvariant(invariant(`A selected ${role} binding must retain its actual original parameter and argument.`));
       if (binding.defaultTypeNode !== undefined && (binding.explicitTypeNode !== undefined
         || ast.as.AsTypeParameterDeclaration(binding.declaration)?.DefaultType !== binding.defaultTypeNode))
         return throwInvariant(invariant("A selected default type argument must retain the original parameter's default."));
@@ -5554,11 +5566,11 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     const declaredParameters = ast.typeParameters(classDeclaration);
     if (selectedClass.typeArguments.length !== declaredParameters.length)
       return throwInvariant(invariant("The selected class must retain every actual declared type argument."));
-    const captured = vector(selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
+    const captured = vector("class", selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
     if (captured === null) return null;
     classArguments = captured;
   }
-  const arguments_ = vector(nativeArguments, constructor ? [] : authored, originalNodes, constructor ? null : parameters);
+  const arguments_ = vector("signature", nativeArguments, constructor ? [] : authored, originalNodes, constructor ? null : parameters);
   if (arguments_ === null) return null;
   const contributions: RawInferenceContribution[] = [];
   for (let index = 0; index < nativeContributions.length; index += 1) {
