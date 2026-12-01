@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
-import { checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf } from "../ir-hir/index.js";
+import { checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
@@ -388,6 +388,35 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
               }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
             });
             return accountFailure(account) ?? { kind: "complete", value: holding };
+          },
+          sourceResultHolding: (meter, callee) => {
+            const setup = chargeWork(meter, 1);
+            if (setup !== null) return setup;
+            const { activation, decision } = callee;
+            const { api, advertised, completion, result } = decision;
+            if (activation === null || api.role !== "api-body" || api.body !== activation.body
+              || selectedEndpointRoleFaults(false, advertised, api) !== 0
+              || completion.completion !== result || completion.yielded !== null || completion.sent !== null)
+              return { kind: "complete", value: null };
+            const admission = chargeWork(meter, 2 + activation.body.length + api.declaration.length)
+              ?? admitArtifactIdentity(activation.bindings, meter);
+            if (admission !== null) return admission;
+            const placed = typed.placedSignatureOf(activation);
+            if (placed?.request?.definition !== api.declaration || placed.request.endpoint !== api.role || placed.request.ordinal !== 0
+              || placed.signature.id !== completion.signature || placed.signature.result !== result)
+              return { kind: "complete", value: null };
+            const itemOf = (definition: DefId) => {
+              if (chargeWork(meter, 12 + definition.length) !== null) return null;
+              const reference = sources.declarationSourceOf(definition);
+              return reference === null ? null : sources.nodeOf(reference);
+            };
+            const declaration = itemOf(api.declaration);
+            const holding = declaration === null ? null : checkedSourceResultHoldingOf(declaration, api, result, {
+              bodyOf: id => sources.bodies.get(id) ?? null, nodeOf: sources.nodeOf, itemOf, bindingOf: source.bindingOf,
+              typeOf: type => readType(source.types, type),
+              admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+            });
+            return accountFailure(meter) ?? { kind: "complete", value: holding };
           },
           sourceObjectFields: (meter, identity) => {
             const admitted = chargeWork(meter, 1 + identity.length) ?? chargeResultEntries(meter, 4);

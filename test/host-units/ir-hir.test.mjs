@@ -121,6 +121,51 @@ test("a mutable reference holds only its actual closed source declarations and s
   }
 });
 
+test("a checked return holding borrows the actual authored endpoint and annotation before opening its type", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Box = { flag: boolean };
+    export function reference(value: Box): Box { return value; }
+    export function twin(value: Box): Box { return value; }
+    export function optional(value: Box | undefined): Box | undefined { return value; }
+    export function scalar(value: boolean): boolean { return value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [, reference, twin, optional, scalar] = module.tree.statements.nodes;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const storage = { bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf, bindingOf,
+    typeOf: type => readType(types, type) };
+  for (const [declaration, expected] of [[reference, "reference"], [optional, "reference-optional"], [scalar, null]]) {
+    const [endpoint] = declaration.tsonic.signatures;
+    const { result } = readSignature(types, endpoint.signature);
+    let work = 0;
+    const full = product.checkedSourceResultHoldingOf(declaration, endpoint, result, { ...storage,
+      admit: amount => { work += amount; return true; } });
+    assert.equal(full, expected);
+    if (expected === null) continue;
+    let remaining = work - 1;
+    let stopped = false;
+    assert.equal(product.checkedSourceResultHoldingOf(declaration, endpoint, result, { ...storage,
+      admit: amount => {
+        if (stopped || amount > remaining) { stopped = true; return false; }
+        remaining -= amount;
+        return true;
+      },
+    }), null);
+    assert.equal(stopped, true);
+    const [other] = twin.tsonic.signatures;
+    assert.equal(product.checkedSourceResultHoldingOf(declaration, other, result, {
+      ...storage, admit: () => true, typeOf: () => assert.fail("a crossed endpoint must not open its type"),
+    }), null);
+  }
+});
+
 test("a named field receiver preserves its own alias and the field that supplied it", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2018,7 +2063,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedBindingKeyOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedBindingKeyOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

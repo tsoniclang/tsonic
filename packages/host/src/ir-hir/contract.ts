@@ -4073,6 +4073,10 @@ export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, stor
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;
 
+export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirCallableEndpoint, result: TyId,
+  read: CheckedSourceObjectRead,
+) => "reference" | "reference-optional" | null;
+
 export interface ReferenceArgumentRequest {
   readonly argument: NodeRef;
   readonly caller: TyId;

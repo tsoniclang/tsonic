@@ -12,6 +12,7 @@ import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/co
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
+import { selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
 import { projectOrigins, valueKind } from "./values.js";
@@ -55,7 +56,7 @@ export interface HeldProjections {
   readonly copies: ReadonlyMap<LocalId, ReferenceCopy> | null;
 }
 
-type ReferenceDestination = MirStatement | "control" | "exposure";
+type ReferenceDestination = MirStatement | Call | "control" | "exposure";
 
 function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
   visit: (local: LocalId, destination: ReferenceDestination) => DataflowStop | null): DataflowStop | null {
@@ -88,10 +89,12 @@ function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
       if (stopped !== null) return stopped;
     }
     let stopped: DataflowStop | null = null;
-    const edges = visitMirControlEdges(block.terminator, {
+    const terminator = block.terminator;
+    const edges = visitMirControlEdges(terminator, {
       kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
-      visit: (_role, _target, destination) => {
-        if (destination !== null) stopped ??= observe(destination, "control");
+      visit: (role, _target, destination) => {
+        if (destination !== null) stopped ??= observe(destination,
+          role === "normal" && terminator.kind === "call" && terminator.destination === destination ? terminator : "control");
       },
     });
     const cut = edges ?? stopped;
@@ -108,44 +111,60 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
     const copy = copies.get(local);
     if (copy === undefined || destination === copy.statement) return null;
     if (destination === "exposure") return bodyFrontier("A saved projected value cannot lend its temporary storage.");
-    if (destination === "control") return bodyFrontier("A control result cannot replace a saved projected value.");
+    if (destination === "control" || destination.kind === "call")
+      return bodyFrontier("A control result cannot replace a saved projected value.");
     return bodyFrontier("A saved projected value has only its actual copy as producer.");
   });
 }
 
-export type LocalReferenceCopies = ReadonlyMap<LocalId, ReferenceCopy["statement"] | null>;
+type ReferenceProducer = ReferenceCopy["statement"] | Call;
+export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
-export function localReferenceCopies(body: MirBody, account: DataflowAccount): DataflowResult<LocalReferenceCopies> {
+export function localReferenceProducers(body: MirBody, account: DataflowAccount): DataflowResult<LocalReferenceProducers> {
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (setup !== null) return setup;
-  const copies = new Map<LocalId, ReferenceCopy["statement"] | null>();
+  const producers = new Map<LocalId, ReferenceProducer | null>();
   const stopped = visitReferenceDestinations(body, account, (id, destination) => {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const local = body.locals[id];
     if (local?.id !== id || local.role.kind !== "temporary" || local.mode !== "local" || local.source !== null) return null;
-    const previous = copies.get(id);
+    const previous = producers.get(id);
     if (previous === null) return null;
     if (previous === undefined) {
       const growth = chargeResultEntries(account, 1);
       if (growth !== null) return growth;
     }
-    const statement = previous === undefined && typeof destination !== "string" && destination.kind === "assign"
-      && destination.value.kind === "use" && destination.value.operand.kind === "place" ? destination : null;
-    copies.set(id, statement);
+    const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call"
+      || destination.kind === "assign" && destination.value.kind === "use" && destination.value.operand.kind === "place")
+      ? destination : null;
+    producers.set(id, producer);
     return null;
   });
-  return stopped ?? { kind: "complete", value: copies };
+  return stopped ?? { kind: "complete", value: producers };
 }
 
-export function localReferenceCopyKind(deps: BodyRoundDeps, input: BodyRoundInput,
+export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRoundInput,
   source: () => DataflowResult<ReadonlyMap<NodeId, TirSyntaxOccurrence>>,
-  copies: LocalReferenceCopies, local: MirLocal): DataflowResult<ReferenceCopy["value"] | null> {
+  statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | null> {
   const { account } = deps;
-  const read = chargeWork(account, 1);
-  if (read !== null) return read;
-  const statement = copies.get(local.id);
-  if (statement == null || statement.tir.body !== input.tir.body || statement.value.kind !== "use"
+  if (statement == null || statement.tir.body !== input.tir.body) return { kind: "complete", value: null };
+  if (statement.kind === "call") {
+    const fields = chargeWork(account, 4);
+    if (fields !== null) return fields;
+    if (statement.callee.kind !== "direct" || statement.destination === null) return { kind: "complete", value: null };
+    const place = input.mir.places[statement.destination];
+    if (place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
+      return { kind: "complete", value: null };
+    const ready = source();
+    if (ready.kind !== "complete") return ready;
+    const node = ready.value.get(statement.tir.node);
+    const callee = node?.kind === "CallExpression" ? selectedSourceApplication(node)?.callee : undefined;
+    if (callee === undefined || callee !== statement.callee.resolution || callee.decision.result !== local.storage)
+      return { kind: "complete", value: null };
+    return deps.sourceResultHolding(account, callee);
+  }
+  if (statement.value.kind !== "use"
     || statement.value.operand.kind !== "place") return { kind: "complete", value: null };
   const fields = chargeWork(account, 4);
   if (fields !== null) return fields;

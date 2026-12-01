@@ -273,6 +273,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
   assert.equal(storage.kind, "ok", "the actual MIR-only Liveness producer completes");
   const input = { execution, mir: lowered.value, tir: program.tir, liveness: storage.value };
   const deps = { types: TABLE, typeOf, signatureOf, bindingScopeOf: () => null, sourceObjectHolding: () => ({ kind: "complete", value: null }),
+    sourceResultHolding: () => ({ kind: "complete", value: null }),
     sourceObjectFields: () => ({ kind: "complete", value: () => ({ kind: "complete", value: null }) }),
     carrierHoldingOf: (meter, carrier) => accountFailure(meter) ?? { kind: "complete",
       value: nativeCarrierHoldingOf(canonical.selectedNativeFacts.carrierHolding, carrier) },
@@ -2414,7 +2415,7 @@ test("a placed binding default retains the captured reference at its actual earl
 
 test("an actual native address loan is not a saved reference-copy destination", async () => {
   const { wt6 } = await import("./fixtures/lower-mir/programs/wt6.mjs");
-  const { localReferenceCopies } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
+  const { localReferenceProducers } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
   const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const program = wt6({ bounds: "unwind", absent: "unwind" }).orderFixedAliased;
   const { input: { mir } } = fixture(program);
@@ -2436,7 +2437,7 @@ test("an actual native address loan is not a saved reference-copy destination", 
   const run = account => {
     const prior = accountFailure(account);
     const before = reads;
-    const result = localReferenceCopies(observed, account);
+    const result = localReferenceProducers(observed, account);
     if (prior !== null) assert.equal(reads, before);
     return result.kind !== "complete" ? result : { kind: "complete", value: [result.value.has(borrowed), result.value.get(temporary) === saved] };
   };
@@ -5270,6 +5271,102 @@ test("a direct reference throw carries its original value through cleanup unless
   }
 });
 
+test("ordinary reference call results retain their actual producer through direct, placed and copied values", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { localReferenceProducerKind, localReferenceProducers } = await import("../../packages/host/dist/analyses/body/projection-effects.js");
+  const { sourceOccurrences } = await import("../../packages/host/dist/analyses/body/source.js");
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+    type Box = { flag: boolean | undefined };
+    function replace(value: Box): Box { return value; }
+    function twin(value: Box): Box { return value; }
+    function either(value: Box, fail: boolean): Box { if (fail) throw true; return value; }
+    export function direct(value: Box): Box { return replace(value); }
+    export function placed(value: Box): Box { const selected: Box = replace(value); return selected; }
+    export function saved(value: Box, other: Box): Box {
+      let current: Box = value; const saved = current; current = replace(other); twin(current); return saved;
+    }
+    export function unwind(value: Box, other: Box, fail: boolean): Box {
+      let saved: Box = value; try { saved = either(other, fail); } catch { return saved; } return value;
+    }
+  `, ["direct", "placed", "saved", "unwind"]);
+  const rounds = [];
+  const { bodyAnalysis } = pipelineWiring;
+  const original = bodyAnalysis.analyzeBodyRound;
+  bodyAnalysis.analyzeBodyRound = (deps, round) => {
+    if (round.mir.blocks.some(block => block.terminator.kind === "call"
+      && block.terminator.callee.kind === "direct" && block.terminator.destination !== null)) rounds.push({ deps, round });
+    return original(deps, round);
+  };
+  let result;
+  try {
+    result = analyzeHostProgram(input);
+  } finally {
+    bodyAnalysis.analyzeBodyRound = original;
+  }
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const findOwner = name => chapter.tree.root.statements.nodes.find(slot => slot.kind === "ready-callable"
+    && slot.node.name.text === name).node.tsonic.definition;
+  const findBody = name => chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === findOwner(name)).tir.body;
+  const summaryOf = name => result.value.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === findBody(name));
+  assert.equal(summaryOf("either").returns && summaryOf("either").unwinds, true);
+  for (const name of ["direct", "placed", "saved", "unwind"]) {
+    const summary = summaryOf(name);
+    assert.equal(summary.returns, true, name);
+    const origins = summary.arena.origins[summary.result];
+    assert.equal(origins.includesAbsence, false, name);
+    assert.deepEqual(origins.producers.map(id => {
+      const bound = summary.arena.boundProducers[id];
+      const producer = summary.arena.producers[bound.producer];
+      return [producer.kind, producer.index, producer.path];
+    }), [["parameter", 0, null]], name);
+  }
+  const originalOwner = findOwner("replace");
+  const twinOwner = findOwner("twin");
+  const specimen = rounds.find(({ round }) => round.tir.body === findBody("saved"));
+  const { deps, round } = specimen;
+  const active = round.mir.blocks.map(block => block.terminator).filter(term => term.kind === "call" && term.callee.kind === "direct");
+  const selected = active.find(term => term.callee.resolution.decision.api.declaration === originalOwner);
+  const crossed = active.find(term => term.callee.resolution.decision.api.declaration === twinOwner);
+  const local = round.mir.locals[round.mir.places[selected.destination].base.local];
+  const available = createAccount(input.limits.dataflow);
+  const rows = localReferenceProducers(round.mir, available);
+  assert.equal(rows.kind, "complete");
+  assert.equal(rows.value.get(local.id) === selected, true);
+  const source = sourceOccurrences(round.tir, available);
+  assert.equal(source.kind, "complete");
+  let holdingReads = 0;
+  const read = (account, operation) => localReferenceProducerKind({ ...deps, account,
+    sourceResultHolding: (meter, callee) => {
+      holdingReads += 1;
+      return deps.sourceResultHolding(meter, callee);
+    } }, round, () => source, operation, local);
+  assert.equal(crossed.callee.resolution.decision.result, local.storage);
+  assert.deepEqual(read(available, { ...selected, callee: crossed.callee }), { kind: "complete", value: null });
+  assert.equal(holdingReads, 0);
+  const before = remainingWork(available);
+  assert.deepEqual(read(available, selected), { kind: "complete", value: "reference" });
+  const work = before - remainingWork(available);
+  assert.equal(holdingReads, 1);
+  const under = createAccount({ ...input.limits.dataflow, maximumWork: work - 1 });
+  const stopped = read(under, selected);
+  assert.equal(stopped.kind, "resource-limit");
+  assert.equal(stopped === accountFailure(under), true);
+  const blocked = createAccount({ ...input.limits.dataflow, maximumWork: 3 });
+  const untouched = localReferenceProducerKind({ ...deps, account: blocked }, round,
+    () => { assert.fail("the checked source must not be read before the paid destination"); }, selected, local);
+  assert.equal(untouched === accountFailure(blocked), true);
+  const noStorage = createAccount({ ...input.limits.dataflow, maximumResultEntries: 0 });
+  const withheld = { ...round.mir, get blocks() { assert.fail("the block vector must not open before the producer inventory is retained"); } };
+  const records = localReferenceProducers(withheld, noStorage);
+  assert.equal(records.kind, "resource-limit");
+  assert.equal(records === accountFailure(noStorage), true);
+});
+
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -5293,7 +5390,7 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
     dataflow: { maximumWork, maximumResultEntries },
   } });
   assert.equal(bounded(140753, 18815).kind, "ok");
-  const maximumWork = 134832;
+  const maximumWork = 134838;
   const maximumRecords = 18040;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));

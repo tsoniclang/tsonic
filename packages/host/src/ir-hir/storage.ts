@@ -1,4 +1,4 @@
-import type { CheckedBindingKeyOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldReader,
+import type { CheckedBindingKeyOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
   HirBody, HirCoreCapture, HirLocal, HirNode, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode, WritableRootStorageOf } from "./contract.js";
 import type { DefId, LocalId, LocalRef, NodeId, TyId } from "../ids/contract.js";
@@ -337,6 +337,26 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = (body, local, storage, read) =>
   settleHolding(sourceObjectHolding((holding, _container, presence): "reference" | "reference-optional" | null =>
     holding.receiver !== storage ? null : presence === null ? "reference" : "reference-optional", body, local, read), read);
+
+export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (declaration, endpoint, result, read) => {
+  if (!read.admit(1, 0)) return null;
+  if (declaration.kind !== "FunctionDeclaration" || endpoint.role !== "api-body" || endpoint.body === null
+    || declaration.tsonic.definition !== endpoint.declaration || declaration.tsonic.body !== endpoint.body
+    || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
+  const endpoints = declaration.tsonic.signatures;
+  if (endpoints.length !== 1 || !read.admit(1, 0)) return null;
+  const original = endpoints[0];
+  if (original?.role !== endpoint.role || original.declaration !== endpoint.declaration || original.body !== endpoint.body
+    || original.signature !== endpoint.signature || !read.admit(1, 0)) return null;
+  const annotation = declaration.type;
+  if (annotation === null || annotation.parent !== declaration.id) return null;
+  return objectAnnotation<"reference" | "reference-optional">(annotation, result, read, "storage", (syntax, alias) => {
+    if (syntax.kind === "TypeLiteral" || syntax.kind === "InterfaceDeclaration") return "reference";
+    if (syntax.kind !== "UnionType" || !read.admit(1, 0)) return null;
+    const value = optionalObjectValue(syntax, alias, result, read);
+    return value?.presence == null ? null : "reference-optional";
+  }) ?? null;
+};
 
 type Property = Extract<HirNode, { readonly kind: "PropertySignature" }>;
 type TypeLiteral = Extract<HirNode, { readonly kind: "TypeLiteral" }>;
