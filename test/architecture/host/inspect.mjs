@@ -154,5 +154,6 @@ export function inspectHost(deps, inputs) {
     };
     visit(data);
   }
-  return (findings.sort((left, right) => left.path.localeCompare(right.path) || left.line - right.line || left.column - right.column || left.code.localeCompare(right.code)));
+  findings.sort((left, right) => left.path.localeCompare(right.path) || left.line - right.line || left.column - right.column || left.code.localeCompare(right.code));
+  return { findings, sources: files, graph };
 }

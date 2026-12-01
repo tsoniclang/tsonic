@@ -54,7 +54,13 @@ export interface InspectionInputs {
   readonly configurations: readonly string[];
 }
 
-export type InspectHost = (deps: InspectionDeps, inputs: InspectionInputs) => readonly GateFinding[];
+export interface InspectionReport {
+  readonly findings: readonly GateFinding[];
+  readonly sources: ReadonlyMap<string, string>;
+  readonly graph: readonly ImportEdge[];
+}
+
+export type InspectHost = (deps: InspectionDeps, inputs: InspectionInputs) => InspectionReport;
 
 export interface CompilerResult {
   readonly status: number;
@@ -78,7 +84,7 @@ export interface IsolationDeps {
   readonly fresh: (directory: string) => string;
   readonly discard: (directory: string) => void;
   readonly enumerate: (directory: string) => readonly string[];
-  readonly inspect: (root: string, files: readonly string[]) => readonly GateFinding[];
+  readonly inspect: (root: string, files: readonly string[]) => InspectionReport;
   readonly graph: (files: ReadonlyMap<string, string>) => readonly ImportEdge[];
   readonly run: (directory: string, config: string) => CompilerResult;
 }
@@ -164,7 +170,7 @@ export type CheckCoverage = (deps: CoverageDeps, productFiles: readonly string[]
 
 export declare const hostCatalogue: readonly HostModule[];
 export declare function createInspectionDeps(quarantineRoots: readonly string[]): InspectionDeps;
-export declare function inspectHost(deps: InspectionDeps, inputs: InspectionInputs): readonly GateFinding[];
+export declare const inspectHost: InspectHost;
 export declare function isolationDeps(toolingRoot: string, quarantineRoots: readonly string[]): IsolationDeps;
 export declare function compileIsolated(deps: IsolationDeps, module: HostModule, inputs: IsolationInputs): Promise<IsolationReport>;
 export declare function checkCoverage(deps: CoverageDeps, productFiles: readonly string[], rawV8: readonly CoverageCapture[]): CoverageReport;

@@ -91,20 +91,14 @@ export async function compileIsolated(deps, module, inputs) {
   const stage = deps.fresh(output);
   if (!deps.canonical(stage).startsWith(`${root}${sep}`)) throw new Error("Isolation stage escaped its source root.");
   const diagnostics = [];
-  const sourceText = new Map([...sources, ...production].map(path => [path, deps.readText(original(path))]));
   const expectedInventory = new Set();
   const loadedInventory = new Set();
   const provenance = [];
-  const sourceInventory = ([...sourceText].map(([path, text]) => ({ path: original(path),
-    hash: createHash("sha256").update(text).digest("hex") })));
   const findings = [];
   const sdk = module.name === "front" || inputs.interfaceSources.includes(hostCatalogue.find(candidate => candidate.name === "front").contract);
   const platform = [...deps.platform.language,
     ...(sdk || ["driver", "orchestration", "cli"].includes(module.kind) ? deps.platform.node : []),
     ...(sdk ? deps.platform.sdk : [])];
-  const report = status => ({ status, diagnostics: (diagnostics), findings: (findings),
-    expectedInventory: ([...expectedInventory].sort()), loadedInventory: ([...loadedInventory].sort()),
-    provenance: (provenance), sourceInventory });
   const compile = (directory, files, outDir) => {
     const config = resolve(directory, "tsconfig.json");
     const node = sdk || ["driver", "orchestration", "cli"].includes(module.kind);
@@ -131,10 +125,14 @@ export async function compileIsolated(deps, module, inputs) {
     return result.status === 0 && findings.length === 0;
   };
   try {
-    const originalFindings = deps.inspect(root, [...sources, ...production]);
+    const { findings: originalFindings, sources: sourceText, graph: originalGraph } = deps.inspect(root, [...sources, ...production]);
+    const sourceInventory = [...sourceText].map(([path, text]) => ({ path: original(path),
+      hash: createHash("sha256").update(text).digest("hex") }));
+    const report = status => ({ status, diagnostics, findings,
+      expectedInventory: [...expectedInventory].sort(), loadedInventory: [...loadedInventory].sort(),
+      provenance, sourceInventory });
     findings.push(...originalFindings);
     if (findings.length > 0) return report("failed");
-    const originalGraph = deps.graph(sourceText);
     for (const edge of originalGraph) if (sources.includes(edge.source) && edge.target !== null &&
       !sources.includes(edge.target) && !inputs.interfaceSources.includes(edge.target))
       findings.push(({ code: "forbidden-import", path: edge.source, line: edge.line, column: edge.column }));
@@ -162,7 +160,7 @@ export async function compileIsolated(deps, module, inputs) {
       }
       const declarations = new Map(actual.map(path => [path, deps.readText(resolve(emitted, path))]));
       publicDeclarations = reachable(inputs.interfaceSources.map(path => path.replace(/\.ts$/u, ".d.ts")), deps.graph(declarations));
-      const declarationFindings = deps.inspect(emitted, publicDeclarations);
+      const { findings: declarationFindings } = deps.inspect(emitted, publicDeclarations);
       findings.push(...declarationFindings);
       if (findings.length > 0) return report("failed");
     }

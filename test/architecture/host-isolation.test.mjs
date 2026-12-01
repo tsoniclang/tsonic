@@ -411,12 +411,12 @@ test("pipeline source preparation borrows only the genuine opaque Front receipt"
   await fixture([[front, valid], [handle,
     'export class CompilerPreparation { readonly #state: number; private constructor(state: number) { this.#state = state; } static state(receipt: CompilerPreparation): number { return receipt.#state; } }'],
   [pipeline, input]], async ({ root, deps, write }) => {
-    assert.deepEqual(deps.inspect(root, [front, handle, pipeline]), []);
+    assert.deepEqual(deps.inspect(root, [front, handle, pipeline]).findings, []);
     write(front, 'export type SourcePreparationReceipt = { readonly state: number };');
-    assert.ok(deps.inspect(root, [front, pipeline]).some(row => row.code === "source-preparation-receipt"));
+    assert.ok(deps.inspect(root, [front, pipeline]).findings.some(row => row.code === "source-preparation-receipt"));
     write(front, valid);
     write(pipeline, 'import type { CompilerPreparation } from "../front/handles.js"; export interface Input { readonly receipt: CompilerPreparation; }');
-    assert.ok(deps.inspect(root, [front, handle, pipeline]).some(row => row.code === "forbidden-import" && row.path === pipeline));
+    assert.ok(deps.inspect(root, [front, handle, pipeline]).findings.some(row => row.code === "forbidden-import" && row.path === pipeline));
   });
 });
 
@@ -475,8 +475,14 @@ test("whole-source inventories, admission, paths and repeated fresh declarations
     await assert.rejects(compileIsolated(deps, module("infer"), { ...input, sourceFiles: [inferContract] }), /complete exact/u);
     await assert.rejects(compileIsolated(deps, module("infer"), { ...input, interfaceSources: [contract, contract] }), /Distinct/u);
     await assert.rejects(compileIsolated(deps, module("infer"), { ...input, outputDirectory: "../outside" }), /owned .temp/u);
-    const first = await compileIsolated(deps, module("infer"), input);
+    const graphInputs = [];
+    const first = await compileIsolated({ ...deps, graph: files => {
+      graphInputs.push([...files.keys()].sort());
+      return deps.graph(files);
+    } }, module("infer"), input);
     assert.equal(first.status, "passed", label(first));
+    assert.deepEqual(graphInputs, [[contract.replace(/\.ts$/u, ".d.ts"), entry.replace(/\.ts$/u, ".d.ts")]],
+      "the authored graph is earned by inspection without rechecking; only the fresh emitted declarations need a separate graph");
     write(contract, 'export type Term = { readonly kind: "integer"; readonly value: string }; export type Substitute = (term: Term, bindings: readonly Term[]) => Term;');
     const fresh = await compileIsolated(deps, module("infer"), input);
     assert.equal(fresh.status, "failed");
@@ -491,9 +497,8 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
   assert.equal(modules.length, 32, "complete current contract owners");
   const deps = isolationDeps(tooling, quarantineRoots);
   const inventory = deps.enumerate(resolve(repository, host)).map(path => relative(repository, path)).sort();
-  const files = new Map(inventory.map(path => [path, readFileSync(resolve(repository, path), "utf8")]));
-  const inspection = inspectHost(createInspectionDeps(quarantineRoots), {
-    root: repository, files: [...files.keys()], catalogue: hostCatalogue, loadedFiles: [], configurations: ["packages/host/tsconfig.json"],
+  const { findings: inspection, graph } = inspectHost(createInspectionDeps(quarantineRoots), {
+    root: repository, files: inventory, catalogue: hostCatalogue, loadedFiles: [], configurations: ["packages/host/tsconfig.json"],
   });
   assert.equal(JSON.stringify(inspection), "[]", `actual contract findings: ${JSON.stringify(inspection).slice(0, 6000)}`);
   const expectedInventory = [...modules.map(module => module.contract),
@@ -565,7 +570,6 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
     ...["budget.ts", "comparison.ts", "conversions.ts", "data.ts", "execution.ts", "index.ts", "integer.ts", "machine.ts", "pause.ts"].map(name => `${host}/evaluate/${name}`),
     ...["index.ts", "materialize.ts"].map(name => `${host}/metadata/${name}`)].sort();
   assert.equal(JSON.stringify(inventory), JSON.stringify(expectedInventory), "the complete actual current root equals the explicit reviewed inventory");
-  const graph = deps.graph(files);
   for (const module of modules) await context.test(module.name, async () => {
     const ownSources = inventory.filter(path => sourceOwner(hostCatalogue, path)?.name === module.name);
     const closure = new Set(ownSources);

@@ -50,7 +50,7 @@ function inspect(entries, extra = {}, authority = hostCatalogue) {
       writeFileSync(resolve(root, path), text);
     }
     return inspectHost({ ...inspectionDeps, catalogue: authority }, { root, files: entries.map(([path]) => path), catalogue: authority,
-      loadedFiles: [], configurations: [], ...extra });
+      loadedFiles: [], configurations: [], ...extra }).findings;
   } finally { rmSync(root, { recursive: true }); }
 }
 
