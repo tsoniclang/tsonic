@@ -29,7 +29,8 @@ const available = <Value>(value: Value): RawFact<Value> => ({ kind: "available",
 const notProvided = <Value>(): RawFact<Value> => ({ kind: "unavailable", reason: "not-provided", causes: [] });
 
 /** The declaration kinds whose node is the declaration of a callable with a signature and possibly a body. */
-const callableKinds: readonly string[] = ["KindFunctionDeclaration", "KindCallSignature", "KindConstructSignature", "KindMethodSignature", "KindGetAccessor", "KindSetAccessor"];
+const callableKinds: readonly string[] = ["KindFunctionDeclaration", "KindCallSignature", "KindConstructSignature",
+  "KindConstructor", "KindMethodDeclaration", "KindMethodSignature", "KindGetAccessor", "KindSetAccessor"];
 function wellKnownSymbol(kind: NonNullable<ReturnType<TypeCheckerQueries["getResolvedWellKnownSymbolInfo"]>>["kind"]):
   NonNullable<Extract<RawMemberKey, { readonly kind: "symbol" }>["wellKnown"]> {
   switch (kind) {
@@ -809,10 +810,12 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
       seen.add(source);
       const kind = scope.checked.ast.kindName(source);
       if (kind === "KindInterfaceDeclaration" || kind === "KindTypeAliasDeclaration") continue;
+      const parameterProperty = kind === "KindParameter" ? isParameterProperty(scope, source) : false;
+      if (scope.meter.refusal !== null) return null;
       if (kind !== "KindVariableDeclaration" && kind !== "KindFunctionDeclaration" && kind !== "KindModuleDeclaration"
         && kind !== "KindPropertyDeclaration" && kind !== "KindPropertyAssignment"
         && kind !== "KindPropertySignature" && kind !== "KindMethodDeclaration" && kind !== "KindMethodSignature"
-        && kind !== "KindGetAccessor" && kind !== "KindSetAccessor")
+        && kind !== "KindGetAccessor" && kind !== "KindSetAccessor" && !parameterProperty)
         throw new TypeError(`front: property origin transport for the actual ${kind} declaration is not implemented`);
       const reference = referenceTo(scope, scope.program, source);
       if (scope.meter.refusal !== null) return null;
@@ -836,6 +839,25 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
   return { origin, setter, declarations: seen, header: { key, name: property.name, origins, declarations, getters, setters,
     optional: property.optional, readonly: property.readonly,
     readKind: getters.length !== 0 || setters.length !== 0 ? "accessor" : method ? "method" : "property" } };
+}
+
+function isParameterProperty(scope: CaptureScope, parameter: Node): boolean {
+  if (!admit(scope, "edges")) return false;
+  const ast = scope.checked.ast;
+  const constructor = ast.parent(parameter);
+  if (ast.kindName(constructor) !== "KindConstructor" || !admit(scope, "edges")) return false;
+  const owner = ast.kindName(ast.parent(constructor));
+  if (owner !== "KindClassDeclaration" && owner !== "KindClassExpression") return false;
+  if (!admit(scope, "edges")) return false;
+  const modifiers = ast.modifiers(parameter);
+  for (let index = 0; index < modifiers.length; index += 1) {
+    if (!admit(scope, "edges")) return false;
+    switch (ast.kindName(modifiers[index])) {
+      case "KindPublicKeyword": case "KindProtectedKeyword": case "KindPrivateKeyword":
+      case "KindReadonlyKeyword": case "KindOverrideKeyword": return true;
+    }
+  }
+  return false;
 }
 
 interface PrimitiveFieldSource {
@@ -5400,7 +5422,8 @@ function contributedFormalType(scope: CaptureScope, application: ResolvedChecked
     ast.kindName(declaration) !== "KindParameter" || !admit(scope, "edges")) return undefined;
   const formal = ast.as.AsParameterDeclaration(declaration);
   const annotation = formal?.Type;
-  if (formal?.Initializer === undefined || formal.QuestionToken !== undefined || annotation === undefined || !admit(scope, "edges"))
+  if (formal === undefined || (formal.Initializer === undefined) === (formal.QuestionToken === undefined)
+    || annotation === undefined || !admit(scope, "edges"))
     return undefined;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== projection.member || written.causes.length !== 0) return undefined;
@@ -5443,44 +5466,72 @@ function contextualTupleContribution(scope: CaptureScope, contribution: Resolved
 function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence, invocation: RawNodeRef, original: RawSignatureId,
   contextual: ResolvedSourceTypeInfo | undefined, tuple: AppliedTupleResult | null): {
   readonly arguments: readonly RawTypeArgument[];
+  readonly classOwner: RawNodeRef | null;
+  readonly classArguments: readonly RawTypeArgument[];
   readonly contributions: RawFact<readonly RawInferenceContribution[]>;
 } | null {
   const { application, inferenceContributions } = selected;
   const parameters = application.signature.typeParameters;
   const nativeArguments = application.signatureTypeArguments;
+  const selectedClass = application.class;
+  const constructor = application.kind === "construct" && selectedClass !== undefined;
   const nativeContributions = inferenceContributions.kind === "available" ? inferenceContributions.contributions : [];
   const ast = scope.checked.ast;
   const declared = application.signatureShape.declaration;
   const originalNodes = declared === undefined ? [] : ast.typeParameters(declared);
   const authored = ast.typeArguments(application.invocation);
-  if (nativeArguments.length !== parameters.length || authored.length > nativeArguments.length)
+  if (constructor ? nativeArguments.length !== 0 || selectedClass.typeArguments.length !== parameters.length
+    || authored.length > selectedClass.typeArguments.length : nativeArguments.length !== parameters.length || authored.length > nativeArguments.length)
     return throwInvariant(invariant("A selected application must retain its complete original signature bindings."));
-  const arguments_: RawTypeArgument[] = [];
   if (nativeContributions.length !== 0 && !admit(scope, "edges")) return null;
   const binders = nativeContributions.length === 0 ? null : new Map<Type, RawNodeRef>();
-  for (let index = 0; index < nativeArguments.length; index += 1) {
+  const vector = (rows: typeof nativeArguments, written: readonly (Node | undefined)[],
+    declarations: readonly (Node | undefined)[], types: readonly (Type | undefined)[] | null): readonly RawTypeArgument[] | null => {
+    const captured: RawTypeArgument[] = [];
+    for (let index = 0; index < rows.length; index += 1) {
+      if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+      const binding = rows[index];
+      if (binding === undefined || binding.typeParameter === undefined
+        || types !== null && binding.typeParameter !== types[index] || binding.declaration === undefined
+        || binding.declaration !== declarations[index] || ast.kindName(binding.declaration) !== "KindTypeParameter"
+        || binding.checkedArgument === undefined || binding.explicitTypeNode !== written[index])
+        return throwInvariant(invariant("A selected binding must retain its actual original parameter and argument."));
+      if (binding.defaultTypeNode !== undefined && (binding.explicitTypeNode !== undefined
+        || ast.as.AsTypeParameterDeclaration(binding.declaration)?.DefaultType !== binding.defaultTypeNode))
+        return throwInvariant(invariant("A selected default type argument must retain the original parameter's default."));
+      const parameter = requiredCallReference(scope, binding.declaration);
+      if (parameter === null) return null;
+      const authoredNode = binding.explicitTypeNode ?? binding.defaultTypeNode;
+      const argumentNode = authoredNode === undefined ? null : requiredCallReference(scope, authoredNode);
+      if (authoredNode !== undefined && argumentNode === null) return null;
+      const argument = rawType(scope, () => withoutTypeCause(binding.checkedArgument),
+        component(scope, invocation, { kind: "type-argument", declaration: parameter, index }), argumentNode);
+      if (argument === null) return null;
+      binders?.set(binding.typeParameter, parameter);
+      captured.push({ parameter, declaration: parameter, argument: available(argument), scope: "local",
+        explicitTypeNode: binding.explicitTypeNode === undefined ? null : argumentNode,
+        defaultTypeNode: binding.defaultTypeNode === undefined ? null : argumentNode });
+    }
+    return captured;
+  };
+  let classOwner: RawNodeRef | null = null;
+  let classArguments: readonly RawTypeArgument[] = [];
+  if (selectedClass !== undefined) {
     if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
-    const binding = nativeArguments[index];
-    if (binding === undefined || binding.typeParameter !== parameters[index] || binding.declaration === undefined
-      || binding.declaration !== originalNodes[index] || ast.kindName(binding.declaration) !== "KindTypeParameter"
-      || binding.checkedArgument === undefined || binding.explicitTypeNode !== authored[index])
-      return throwInvariant(invariant("A selected signature binding must retain its actual original parameter and argument."));
-    if (binding.defaultTypeNode !== undefined && (binding.explicitTypeNode !== undefined
-      || ast.as.AsTypeParameterDeclaration(binding.declaration)?.DefaultType !== binding.defaultTypeNode))
-      return throwInvariant(invariant("A selected default type argument must retain the original parameter's default."));
-    const parameter = requiredCallReference(scope, binding.declaration);
-    if (parameter === null) return null;
-    const authoredNode = binding.explicitTypeNode ?? binding.defaultTypeNode;
-    const argumentNode = authoredNode === undefined ? null : requiredCallReference(scope, authoredNode);
-    if (authoredNode !== undefined && argumentNode === null) return null;
-    const argument = rawType(scope, () => withoutTypeCause(binding.checkedArgument),
-      component(scope, invocation, { kind: "type-argument", declaration: parameter, index }), argumentNode);
-    if (argument === null) return null;
-    binders?.set(binding.typeParameter, parameter);
-    arguments_.push({ parameter, declaration: parameter, argument: available(argument), scope: "local",
-      explicitTypeNode: binding.explicitTypeNode === undefined ? null : argumentNode,
-      defaultTypeNode: binding.defaultTypeNode === undefined ? null : argumentNode });
+    const classDeclaration = selectedClass.declaration;
+    if (ast.kindName(classDeclaration) !== "KindClassDeclaration" && ast.kindName(classDeclaration) !== "KindClassExpression")
+      return throwInvariant(invariant("The selected class must retain its actual authored declaration."));
+    classOwner = requiredCallReference(scope, classDeclaration);
+    if (classOwner === null) return null;
+    const declaredParameters = ast.typeParameters(classDeclaration);
+    if (selectedClass.typeArguments.length !== declaredParameters.length)
+      return throwInvariant(invariant("The selected class must retain every actual declared type argument."));
+    const captured = vector(selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
+    if (captured === null) return null;
+    classArguments = captured;
   }
+  const arguments_ = vector(nativeArguments, constructor ? [] : authored, originalNodes, constructor ? null : parameters);
+  if (arguments_ === null) return null;
   const contributions: RawInferenceContribution[] = [];
   for (let index = 0; index < nativeContributions.length; index += 1) {
     if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
@@ -5526,7 +5577,8 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     if (formal === null) return null;
     contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal });
   }
-  return { arguments: arguments_, contributions: inferenceContributions.kind === "available" ? available(contributions) : notProvided() };
+  return { arguments: arguments_, classOwner, classArguments,
+    contributions: inferenceContributions.kind === "available" ? available(contributions) : notProvided() };
 }
 
 function captureCallOrder(scope: CaptureScope, invocation: RawNodeRef, signatures: readonly (Signature | undefined)[],
@@ -5595,7 +5647,8 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       known.set(diagnostic, captured);
     }
   }
-  const declared = captureCallOrder(scope, invocation, call.declarationOrder.signatures, "call", null);
+  const kind = scope.checked.ast.kindName(call.call) === "KindNewExpression" ? "construct" : "call";
+  const declared = captureCallOrder(scope, invocation, call.declarationOrder.signatures, kind, null);
   if (declared === null) return null;
   const candidates: RawCallCandidate[] = [];
   for (let ordinal = 0; ordinal < call.candidates.length; ordinal += 1) {
@@ -5605,14 +5658,16 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
     const application = candidate.application;
     const applied = application.instantiatedSignature;
     const original = scope.tables.signatureIds.get(application.signature);
-    if (applied === undefined || application.invocation !== call.call || application.kind !== "call" || original === undefined
-      || application.class !== undefined || application.receiver !== undefined || application.signatureShape.composite !== undefined
+    if (applied === undefined || application.invocation !== call.call || application.kind !== kind || original === undefined
+      || application.signatureShape.composite !== undefined
       || applied !== application.signature && applied.target !== application.signature)
       throw new TypeError("front: rejected call candidate lacks its actual applied signature association");
     const signature = rawSignature(scope, applied, invocation, application.kind);
     if (signature === null) return null;
     const callee = requiredCallReference(scope, application.callee.expression);
     if (callee === null) return null;
+    const receiver = application.receiver === undefined ? null : requiredCallReference(scope, application.receiver.expression);
+    if (receiver === null && application.receiver !== undefined) return null;
     const binding = captureSelectedBindings(scope, candidate, invocation, original, undefined, null);
     if (binding === null) return null;
     const sourceArguments: RawAuthoredArgument[] = [];
@@ -5691,8 +5746,8 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       }
       coverage.push({ kind: "complete", root, obligations, purpose: { kind: "alternative-applicability", invocation, notes } });
     }
-    candidates.push({ ordinal, application: { invocation, kind: application.kind, callee, receiver: null, signature,
-      classArguments: [], signatureArguments: binding.arguments }, sourceArguments, arguments: notProvided(),
+    candidates.push({ ordinal, application: { invocation, kind: application.kind, callee, receiver, signature,
+      classOwner: binding.classOwner, classArguments: binding.classArguments, signatureArguments: binding.arguments }, sourceArguments, arguments: notProvided(),
       inferenceContributions: binding.contributions, constraints, diagnostics: causes, diagnosticCoverage: coverage });
   }
   if (!admit(scope, "facts")) return null;
@@ -5891,20 +5946,22 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   const application = selected.application;
   const tupleRead = tuple?.read ?? null;
   const tupleProjection = tupleRead !== null && !("Kind" in tupleRead) ? tupleRead : null;
-  if (application.invocation !== node)
+  if (application.invocation !== node || application.kind !== (scope.checked.ast.kindName(node) === "KindNewExpression" ? "construct" : "call"))
     return throwInvariant(invariant("A selected call must retain its actual invocation."));
   if (info.declarationOrder.kind !== "available" || info.declarationOrder.signatures.length === 0)
     return throwInvariant(invariant("An applicable call requires its actual checked declaration order."));
   if (application.instantiatedSignature !== application.signature && application.instantiatedSignature.target !== application.signature)
     return throwInvariant(invariant("An applicable call must retain its actual declared and instantiated signature association."));
-  if (application.class !== undefined || application.receiver !== undefined || application.signatureShape.composite !== undefined)
-    throw new TypeError("front: class-bound, receiver-bearing or composed call capture is not implemented");
+  if (application.signatureShape.composite !== undefined)
+    throw new TypeError("front: composed call capture is not implemented");
   if (selected.constraints.length !== 0 || selected.diagnostics.length !== 0 || selected.diagnosticCoverage.length !== 0)
     throw new TypeError("front: call diagnostic obligations capture is not implemented");
   const signature = rawSignature(scope, application.instantiatedSignature, invocation, application.kind, null, tupleProjection);
   if (signature === null) return null;
   const callee = referenceTo(scope, scope.program, application.callee.expression);
   if (callee === null) return scope.meter.refusal !== null ? null : throwInvariant(invariant("The selected callee has no source identity."));
+  const receiver = application.receiver === undefined ? null : requiredCallReference(scope, application.receiver.expression);
+  if (receiver === null && application.receiver !== undefined) return null;
   const sourceArguments: RawAuthoredArgument[] = [];
   let tupleSources: Map<number, { readonly type: Type; readonly read: TupleValueRead }> | null = null;
   for (let index = 0; index < selected.sourceArguments.length; index += 1) {
@@ -6020,8 +6077,8 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (result === null) return null;
   const candidates = rawCandidateListId(scope.tables.candidates.length);
   if (!admit(scope, "facts") || !admit(scope, "facts")) return null;
-  const rawApplication: RawApplication = { invocation, kind: application.kind, signature, callee, receiver: null,
-    classArguments: [], signatureArguments: capturedBindings.arguments };
+  const rawApplication: RawApplication = { invocation, kind: application.kind, signature, callee, receiver,
+    classOwner: capturedBindings.classOwner, classArguments: capturedBindings.classArguments, signatureArguments: capturedBindings.arguments };
   scope.tables.candidates.push({ id: candidates, candidates: [{ ordinal: 0,
     application: rawApplication, sourceArguments,
     arguments: available(bindings), inferenceContributions: capturedBindings.contributions,
@@ -6376,7 +6433,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         && scope.shape.isError(answer.type);
       const contextual = sourceType(scope, { kind: "contextual", node });
       if (scope.meter.refusal !== null) break;
-      if (kind === "KindCallExpression") callContext = contextual;
+      if (kind === "KindCallExpression" || kind === "KindNewExpression") callContext = contextual;
       const tupleEvidence = contextualTupleEvidence(scope, node, parent, contextual);
       const tupleContext = tupleEvidence !== null && !("Kind" in tupleEvidence) ? tupleEvidence : null;
       if (scope.meter.refusal !== null) break;
@@ -6488,7 +6545,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     if (callableKinds.includes(kind)) {
       const signature = scope.checker.getSignatureFromDeclaration(node);
       if (signature === undefined) return throwInvariant(invariant("The checker gave no signature for a callable declaration."));
-      const advertised = rawSignature(scope, signature, reference, kind === "KindConstructSignature" ? "construct" : "call");
+      const advertised = rawSignature(scope, signature, reference, kind === "KindConstructSignature" || kind === "KindConstructor" ? "construct" : "call");
       if (advertised === null) break;
       captureFacts(scope);
       if (scope.meter.refusal !== null) break;
@@ -6553,7 +6610,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       unavailableLayoutSelector(scope, invalidSelector);
       break;
     }
-    if (kind === "KindCallExpression" && declarationNameRoot === null && !failedSelection) {
+    if ((kind === "KindCallExpression" || kind === "KindNewExpression") && declarationNameRoot === null && !failedSelection) {
       const call = captureCall(scope, node, reference, callContext);
       if (call === null) break;
       calls.push(call);

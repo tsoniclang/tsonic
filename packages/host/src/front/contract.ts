@@ -360,6 +360,7 @@ export interface RawApplication {
   readonly signature: RawSignatureId;
   readonly callee: RawNodeRef;
   readonly receiver: RawNodeRef | null;
+  readonly classOwner: RawNodeRef | null;
   readonly classArguments: readonly RawTypeArgument[];
   readonly signatureArguments: readonly RawTypeArgument[];
 }

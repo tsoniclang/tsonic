@@ -30,6 +30,13 @@ import type { DeclarationLowering, TypeReader } from "./checked-declarations.js"
 
 type Syntax = Hir.SyntaxPhase;
 type Checked = Hir.CheckedPhase;
+type WrittenClassCallable = Hir.ConstructorDeclaration<Syntax> | Hir.MethodDeclaration<Syntax>
+  | Hir.GetAccessorDeclaration<Syntax> | Hir.SetAccessorDeclaration<Syntax>;
+type WrittenCallable = Hir.FunctionDeclaration<Syntax> | WrittenClassCallable;
+
+function isClassCallable(node: Hir.SyntaxNode<Syntax>): node is WrittenClassCallable {
+  return node.kind === "Constructor" || node.kind === "MethodDeclaration" || node.kind === "GetAccessor" || node.kind === "SetAccessor";
+}
 
 const invariant = (message: string): InvariantFailure => ({ owner: "front", query: null, origin: null, message });
 
@@ -53,7 +60,8 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
-  "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "StaticKeyword", "PublicKeyword", "ProtectedKeyword", "PrivateKeyword", "AbstractKeyword",
+  "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
+  "StaticKeyword", "PublicKeyword", "ProtectedKeyword", "PrivateKeyword", "AbstractKeyword", "OverrideKeyword",
   "ModuleDeclaration", "ModuleBlock",
   "TypeAliasDeclaration", "TypeLiteral", "TypeParameter", "PropertySignature",
   "EnumDeclaration", "EnumMember", "ConstKeyword",
@@ -75,7 +83,9 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
         && node.keyword !== "GlobalKeyword" && (node.body?.kind === "ModuleBlock" || node.body?.kind === "ModuleDeclaration")
         ? null : "ModuleDeclaration without a nonexecuting identifier namespace body";
     case "Parameter": return node.dotDotDotToken !== null ? "rest Parameter" : null;
-    case "GetAccessor": case "SetAccessor": return node.body !== null || node.asteriskToken !== null ? `${node.kind} with an execution body or generator marker` : null;
+    case "GetAccessor": case "SetAccessor": return node.asteriskToken !== null ? `${node.kind} with a generator marker` : null;
+    case "Constructor": case "MethodDeclaration":
+      return node.body?.kind !== "Block" || node.asteriskToken !== null ? `${node.kind} without an ordinary block body` : null;
     case "LiteralType":
       return node.literal.kind === "NullKeyword" || node.literal.kind === "TrueKeyword" || node.literal.kind === "FalseKeyword"
         || node.literal.kind === "StringLiteral" || node.literal.kind === "NoSubstitutionTemplateLiteral" || numericTypeSpelling(node.literal) !== null
@@ -121,7 +131,7 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
 function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.SyntaxNode<Syntax> | undefined): boolean {
   if (owner === undefined) return false;
   switch (owner.kind) {
-    case "FunctionDeclaration":
+    case "FunctionDeclaration": case "Constructor": case "MethodDeclaration":
       if (owner.body !== null) return owner.parameters.nodes.at(-1) === node && node.name.kind === "Identifier"
         && node.type !== null && node.initializer === null && node.questionToken === null && node.modifiers === null;
       return owner.parameters.nodes.includes(node);
@@ -143,7 +153,9 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const enclosing = pending[pending.length - 1];
     const parent = enclosing?.node;
     const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
-      && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature") && parent.name === next;
+      && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature"
+        || parent?.kind === "PropertyDeclaration" || parent?.kind === "MethodDeclaration"
+        || parent?.kind === "GetAccessor" || parent?.kind === "SetAccessor") && parent.name === next;
     const form = unwrittenForm(next, declarationName, advertised);
     const restFormal: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && writtenRestFormal(next, parent)
       || enclosing?.restFormal === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
@@ -157,7 +169,10 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const intrinsicAlias = next.kind === "IntrinsicKeyword" && parent?.kind === "TypeAliasDeclaration" && parent.type === next;
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
     const classMember = next.kind !== "PropertyDeclaration" && next.kind !== "ClassStaticBlockDeclaration" && next.kind !== "SemicolonClassElement"
+      && (!isClassCallable(next) || (next.kind === "GetAccessor" || next.kind === "SetAccessor") && next.body === null)
       || parent?.kind === "ClassDeclaration";
+    if ((next.kind === "GetAccessor" || next.kind === "SetAccessor") && parent?.kind === "ClassDeclaration" && next.body?.kind !== "Block")
+      throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
     if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
     if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
@@ -389,7 +404,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
     bodies.set(node.id, body);
     const context = enterSourceBody(node, scope, definitionAt, layout);
     const boundary = context.boundary;
-    if (node.kind === "FunctionDeclaration" && boundary !== null) {
+    if ((node.kind === "FunctionDeclaration" || isClassCallable(node) && node.body !== null) && boundary !== null) {
       for (const [index, parameter] of node.parameters.nodes.entries()) locals.set(parameter.id, { body: boundary.body, local: localId(index) });
       localCounts.set(boundary.body, node.parameters.nodes.length);
     } else if (boundary?.kind === "initializer") {
@@ -1704,6 +1719,17 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
       const root = block(lowering, member.body);
       const body = completeBody(identity, root);
       members.push({ ...common, kind: member.kind, body: root, tsonic: { ...facts, definition: identity, body } });
+    } else if (isClassCallable(member)) {
+      const callable = callableBody(lowering, member, definition);
+      if (callable.kind !== "complete") return callable;
+      const shape = { ...common, ...callable.value, fullSignature: null, asteriskToken: null };
+      if (member.kind === "Constructor") members.push({ ...shape, kind: member.kind });
+      else {
+        const name = propertyName(context, member.name, identity);
+        if (name.kind !== "complete") return name;
+        const postfixToken = member.postfixToken === null ? null : token(member.postfixToken);
+        members.push({ ...shape, kind: member.kind, name: name.value, postfixToken });
+      }
     } else {
       return throwInvariant(invariant("A class member of an unwritten kind passed the written-kinds check."));
     }
@@ -1741,8 +1767,25 @@ function* declarationInitializers(list: Hir.VariableDeclarationList<Syntax>, own
   }
 }
 
-function* checkedChildren(work: CheckedWork): Generator<CheckedWork, void, undefined> {
+function* callableChildren(node: WrittenCallable, owner: DefId): Generator<CheckedWork, void, undefined> {
+  for (const child of iterateChildrenOfSyntax(node)) {
+    if (child.kind === "Parameter") {
+      for (const item of iterateChildrenOfSyntax(child))
+        if (item === child.initializer && child.initializer !== null)
+          yield { kind: "expression", node: child.initializer, owner };
+    } else if (child === node.body && node.body !== null) {
+      if (node.body.kind !== "Block") return throwInvariant(invariant("A callable of a written form has no block body."));
+      yield { kind: "statement", node: node.body, owner };
+    }
+  }
+}
+
+function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): Generator<CheckedWork, void, undefined> {
   const { node, owner } = work;
+  if (node.kind === "FunctionDeclaration") {
+    yield* callableChildren(node, owner);
+    return;
+  }
   let statementIndex = 0;
   for (const child of iterateChildrenOfSyntax(node)) {
     if (work.kind === "expression") {
@@ -1793,15 +1836,12 @@ function* checkedChildren(work: CheckedWork): Generator<CheckedWork, void, undef
       if (child.kind === "PropertyDeclaration") {
         if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
         if (child.initializer !== null) yield { kind: "expression", node: child.initializer, owner };
-      } else if (child.kind === "ClassStaticBlockDeclaration") yield { kind: "statement", node: child.body, owner };
-    } else if (node.kind === "FunctionDeclaration") {
-      if (child.kind === "Parameter") {
-        for (const parameterChild of iterateChildrenOfSyntax(child))
-          if (parameterChild === child.initializer && child.initializer !== null)
-            yield { kind: "expression", node: child.initializer, owner };
-      } else if (child === node.body && node.body !== null) {
-        if (node.body.kind !== "Block") return throwInvariant(invariant("A function of a written form has no block body."));
-        yield { kind: "statement", node: node.body, owner };
+      } else if (child.kind === "ClassStaticBlockDeclaration") yield { kind: "statement", node: child.body, owner: ownerOf(child.id) };
+      else if (isClassCallable(child)) {
+        const memberOwner = ownerOf(child.id);
+        if (child.kind !== "Constructor" && child.name.kind === "ComputedPropertyName")
+          yield { kind: "expression", node: child.name.expression, owner: memberOwner };
+        yield* callableChildren(child, memberOwner);
       }
     }
   }
@@ -1812,18 +1852,19 @@ function lowerStatements(lowering: Lowering, owner: DefId): ConversionResult<voi
     readonly context: "execution" | FieldSelectorContext };
   const declarations = declarationLowering(lowering);
   const typeOf: TypeReader = (node, owner) => lowerCheckedType(declarations, node, owner);
+  const ownerOf = (node: NodeId) => definitionOf(lowering, node);
   const pending: Frame[] = [];
   const enter = (work: CheckedWork): Frame => {
     const node = work.node;
     if (work.kind === "statement" && (node.kind === "FunctionDeclaration" || node.kind === "ModuleDeclaration" || node.kind === "ClassDeclaration")) {
       const definition = definitionOf(lowering, node.id);
-      return { work, children: checkedChildren({ ...work, owner: definition }), context: "execution" };
+      return { work, children: checkedChildren({ ...work, owner: definition }, ownerOf), context: "execution" };
     }
     const role = node.kind === "ArrowFunction" ? lowering.layoutSelectors?.get(node.id) : undefined;
-    if (role === undefined) return { work, children: checkedChildren(work), context: "execution" };
+    if (role === undefined) return { work, children: checkedChildren(work, ownerOf), context: "execution" };
     const use = lowering.memberUses.get(role.selector.access.node);
     if (use?.kind !== "property") return throwInvariant(invariant("A field selector requires the captured actual property use."));
-    return { work, children: checkedChildren(work), context: { kind: "layout-selector", role, use } };
+    return { work, children: checkedChildren(work, ownerOf), context: { kind: "layout-selector", role, use } };
   };
   for (const node of lowering.raw.tree.statements.nodes) {
     pending.push(enter({ kind: "statement", node, owner }));
@@ -1844,6 +1885,20 @@ function lowerStatements(lowering: Lowering, owner: DefId): ConversionResult<voi
 }
 
 function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<Syntax>, owner: DefId): ConversionResult<Hir.FunctionDeclaration<Checked>> {
+  const callable = callableBody(lowering, node, owner);
+  if (callable.kind !== "complete") return callable;
+  const name = node.name;
+  return { kind: "complete", value: { ...headerOf(node), ...callable.value, kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers),
+    fullSignature: null, asteriskToken: null,
+    name: name === null ? null : { ...headerOf(name), kind: "Identifier", text: name.text,
+      tsonic: { core: coreOf(lowering, name.id), role: "declaration-name", declaration: targetOf(lowering, node.id) } } } };
+}
+
+type CheckedCallableBody = Pick<Hir.FunctionDeclaration<Checked>, "typeParameters" | "parameters" | "type" | "tsonic"> & {
+  readonly body: Hir.Block<Checked>;
+};
+
+function callableBody(lowering: Lowering, node: WrittenCallable, owner: DefId): ConversionResult<CheckedCallableBody> {
   const definition = definitionOf(lowering, node.id);
   const bodyNode = node.body;
   if (bodyNode === null || bodyNode.kind !== "Block") return throwInvariant(invariant("A function of a written form has no block body."));
@@ -1856,8 +1911,11 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
   const association = lowering.associations.get(node.id);
   const advertised = association?.advertised[0];
   const rawSignature = advertised === undefined ? undefined : lowering.raw.types.signatures[advertised];
-  if (association === undefined || association.advertised.length !== 1 || rawSignature === undefined)
-    return throwInvariant(invariant("A function of a written form has no captured signature."));
+  if (association === undefined || association.advertised.length !== 1 || rawSignature === undefined
+    || !sameSource(rawSignature.declaration, { module: lowering.raw.module, node: node.id })
+    || association.body.kind !== "available" || !sameSource(association.body.value, { module: lowering.raw.module, node: bodyNode.id })
+    || rawSignature.kind !== (node.kind === "Constructor" ? "construct" : "call"))
+    return throwInvariant(invariant("A callable must retain its actual captured signature and body."));
   // An explicit this receiver is not an ordinary parameter (K-3361): its lowering is outside the written slice.
   if (rawSignature.receiver.kind !== "available" || rawSignature.receiver.value !== null)
     throw new TypeError("front: a function with an explicit this receiver, or whose receiver is not captured, is not implemented");
@@ -1900,7 +1958,8 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
     const passing = checkedParameter.passing.value;
     if (core.argumentPassing.kind === "available" && core.argumentPassing.value !== null && core.argumentPassing.value.mode !== passing)
       return throwInvariant(invariant("A formal's declaration passing fact must agree with its actual signature."));
-    const lowered: Hir.ParameterDeclaration<Checked> = { ...headerOf(parameter), kind: "Parameter", modifiers: null, dotDotDotToken: rest === null ? null : token(rest),
+    const lowered: Hir.ParameterDeclaration<Checked> = { ...headerOf(parameter), kind: "Parameter", modifiers: lowerCheckedModifiers(parameter.modifiers),
+      dotDotDotToken: rest === null ? null : token(rest),
       name: { ...headerOf(parameter.name), kind: "Identifier", text: parameter.name.text, tsonic: { core: coreOf(lowering, parameter.name.id), role: "declaration-name", declaration: target } },
       questionToken: parameter.questionToken === null ? null : token(parameter.questionToken),
       type: declared === null ? null : declared.value.node, initializer,
@@ -1925,15 +1984,11 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
       ...lowering.variableLocals.get(body) ?? []],
     root: loweredBody, captures: [], scopes: [], asynchronous: false, generator: false, candidateLists: lowering.candidateLists.get(body) ?? [], nestedBodies: [],
   });
-  const name = node.name;
-  return { kind: "complete", value: { ...headerOf(node), kind: "FunctionDeclaration", modifiers: lowerCheckedModifiers(node.modifiers), typeParameters: own.value,
-    parameters: { loc: node.parameters.loc, nodes: parameters.map(parameter => parameter.lowered) }, type: returnType === null ? null : returnType.value.node, fullSignature: null, asteriskToken: null,
-    body: loweredBody,
-    name: name === null ? null : { ...headerOf(name), kind: "Identifier", text: name.text, tsonic: { core: coreOf(lowering, name.id), role: "declaration-name", declaration: targetOf(lowering, node.id) } },
+  return { kind: "complete", value: { typeParameters: own.value,
+    parameters: { loc: node.parameters.loc, nodes: parameters.map(parameter => parameter.lowered) },
+    type: returnType === null ? null : returnType.value.node, body: loweredBody,
     tsonic: { core: coreOf(lowering, node.id), parent: owner, attributes: [], memory: memoryOf(lowering, node.id), definition,
       parameters: own.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
-      // One API body endpoint with its real body: a written function is not overloaded (an overload family is refused
-      // by the written-kinds check, as a FunctionDeclaration without a body), so it has no advertised row (K-3312.1).
       signatures: [{ declaration: definition, role: "api-body", signature: signature.value, body }], body } } };
 }
 
