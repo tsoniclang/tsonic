@@ -9,17 +9,18 @@ import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { layoutInput } from "./fixtures/front/layout-input.mjs";
 
-const geometry = `import { stride } from "native:layout";
-interface Header { count: boolean; tag: boolean }
-const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
-const half = make<boolean>({ datalayout: Abi, bytesize: 2, bytealignment: 2, stride: 2, fields: [] });
-const packedCount = field<Header, boolean>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 2 });
-const packedTag = field<Header, boolean>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
-const paddedCount = field<Header, boolean>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 4 });
-const paddedTag = field<Header, boolean>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
+const geometryOf = (word, half) => `import { stride } from "native:layout";
+interface Header { count: ${word}; tag: ${half} }
+const word = make<${word}>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+const half = make<${half}>({ datalayout: Abi, bytesize: 2, bytealignment: 2, stride: 2, fields: [] });
+const packedCount = field<Header, ${word}>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 2 });
+const packedTag = field<Header, ${half}>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
+const paddedCount = field<Header, ${word}>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 4 });
+const paddedTag = field<Header, ${half}>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
 const packed = make<Header>({ datalayout: Abi, bytesize: 6, bytealignment: 2, stride: 6, fields: [packedCount, packedTag] });
 const padded = make<Header>({ datalayout: Abi, bytesize: 8, bytealignment: 4, stride: 8, fields: [paddedCount, paddedTag] });
 const alias = padded;`;
+const geometry = geometryOf("boolean", "boolean");
 
 function nameOf(definition) {
   const decoded = decodeDefId(definition);
@@ -40,17 +41,17 @@ function roundTrip(program, module) {
   assert.equal(printModuleBodies(index.value, decoded.value), chapterWire);
 }
 
-test("actual layout observations retain native unsigned results and evaluate the authored sum", async () => {
+test("actual native fields and unsigned layout observations evaluate the authored sum", async () => {
   const fixture = await loadFrontFixture();
-  const { create } = layoutInput(fixture, { nativeObservations: true });
-  const baseline = create(`${geometry}
-    import type { nativeUint } from "native:layout";
+  const { create } = layoutInput(fixture, { nativeFields: true });
+  const baseline = create(`${geometryOf("uint32", "uint16")}
+    import type { nativeUint, uint32, uint16 } from "native:layout";
     export const total: nativeUint = measure(packed) + measure(alias) + stride(padded);`);
   const facts = baseline.snapshot.nativeFacts;
   const nativeFacts = { ...facts, integerOverflow: [...facts.integerOverflow,
     { carrier: "native-uint", operation: "add", result: "native-uint", law: "wrap" }]
     .sort((left, right) => encodeKey([left.carrier, left.operation]) < encodeKey([right.carrier, right.operation]) ? -1 : 1),
-    carrierHolding: [...facts.carrierHolding, { carrier: "native-uint", holding: "in-place" }]
+    carrierHolding: [...facts.carrierHolding, ...["native-uint", "uint16", "uint32"].map(carrier => ({ carrier, holding: "in-place" }))]
       .sort((left, right) => left.carrier < right.carrier ? -1 : 1) };
   const input = { ...baseline, snapshot: { ...baseline.snapshot, nativeFacts } };
   const result = analyzeHostProgram(input);
@@ -66,6 +67,17 @@ test("actual layout observations retain native unsigned results and evaluate the
     ["size", type, 6n], ["size", type, 8n], ["stride", type, 8n],
   ]);
   assert.deepEqual(total.observations.rows[1].layout.metadata, total.observations.rows[2].layout.metadata);
+  for (const [ordinal, alignment] of [2n, 4n].entries()) {
+    const key = total.observations.rows[ordinal].layout.metadata;
+    const value = index.metadata.find(row => row.kind === "memory-layout" && row.key.definition === key.definition);
+    assert.deepEqual(value.key, key);
+    const root = value.layouts[value.root];
+    assert.equal(root.kind, "value");
+    assert.deepEqual(root.fields.map(id => {
+      const field = value.fields[id];
+      return [index.types.terms[field.value].primitive, field.byteOffset, field.byteAlignment];
+    }), [["uint32", 0n, alignment], ["uint16", 4n, 2n]]);
+  }
   const { types } = index;
   const deps = { types, typeOf: type => types.terms[type], signatureOf: signature => types.signatures[signature],
     selectedNativeFacts: nativeFacts, limits: input.limits.evaluation };

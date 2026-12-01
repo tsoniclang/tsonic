@@ -1114,7 +1114,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
       && node.tsonic.core.provider.value === null && captured.value.arguments.length !== 0
       ? candidate.endpoints.value : null;
     const signature = endpoints === null ? null : readSignature(walk.generation.deps.types, endpoints.apiSignature);
-    const arguments_ = captured.value.arguments.map((argument, index): DraftArgument => {
+    const arguments_: DraftArgument[] = [];
+    for (const [index, argument] of captured.value.arguments.entries()) {
       const syntax = node.arguments.nodes[index];
       const source = syntax?.kind === "SpreadElement" ? syntax.expression : syntax;
       if (source === undefined || argument.kind !== (syntax?.kind === "SpreadElement" ? "spread" : "value") || argument.expression !== source.id)
@@ -1123,23 +1124,36 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
       if (argument.kind === "spread") {
         if (argument.tuple.kind !== "available" || argument.tuple.value === null && signature?.parameters.at(-1)?.kind !== "rest")
           return notInferredYet(PORT, "the selected protocol of a nonfinite call spread", source.origin);
-        return { occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null };
+        arguments_.push({ occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null });
+        continue;
       }
       const quote = layoutQuotation(source);
+      let contextualType = type;
       if (quote !== null) {
+        const { deps, group } = walk.generation;
+        const read = admitTypePublicationStep(deps.typeWork, 4);
+        if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, { query: "constraintsOf", key: group.id });
         const capturedSignature = captured.value.resolvedSignature;
         const selected = capturedSignature.kind === "available" && capturedSignature.value !== null
-          ? readSignature(walk.generation.deps.types, capturedSignature.value) : null;
+          ? readSignature(deps.types, capturedSignature.value) : null;
+        const endpoint = candidate?.endpoints.kind === "available" ? candidate.endpoints.value : null;
+        const native = endpoint === null ? null : readSignature(deps.types, endpoint.apiSignature);
         const descriptor = quote.role === "layout-quote";
         const expected = descriptor ? 1 : 2;
+        const formal = selected?.parameters[index];
+        const applied = native?.parameters[index];
         if (quote.call.body !== walk.draft.body.body || quote.call.node !== node.id
           || index !== (descriptor ? 0 : 1) || captured.value.arguments.length !== expected
           || (descriptor ? checkedLayoutConstructionOf(node) === null : checkedLayoutRoleOf(node) !== "field-offset")
-          || selected?.kind !== "call" || selected.parameters.length !== expected || selected.parameters[index]?.type !== type)
+          || selected?.kind !== "call" || selected.parameters.length !== expected || formal?.type !== type
+          || candidate?.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== selected.id
+          || native?.kind !== "call" || native.declaration !== selected.declaration || native.parameters.length !== expected
+          || applied === undefined || applied.declaration !== formal.declaration || applied.passing !== "by-value")
           return callerDefect(PORT, "a layout quote must retain the actual selected signature's contextual formal");
+        contextualType = applied.type;
       }
-      return { occurrence: refOf(walk, source), kind: argument.kind, type, tuple: null, closure: null };
-    });
+      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: null });
+    }
     const result = present(walk.operators.get(node.id), "the actual application result position");
     const callee = typeAt(walk, node.expression);
     if (typeof callee !== "number") return notInferredYet(PORT, "a callee whose signature is an unresolved inferred part", node.origin);

@@ -1,6 +1,6 @@
 import { analysisInput } from "./analysis-input.mjs";
 
-export function layoutInput(fixture, { nativeObservations = false } = {}) {
+export function layoutInput(fixture, { nativeFields = false } = {}) {
   const root = "/layout-provider";
   const specifier = "native:layout";
   const providerModuleId = "native.layout";
@@ -10,7 +10,12 @@ export function layoutInput(fixture, { nativeObservations = false } = {}) {
   const fieldTypes = ["T", "TField"].map(name => ({ name }));
   const fieldArguments = fieldTypes.map(({ name }) => ({ kind: "type-parameter", name }));
   const selector = id => ({ kind: "function", id, parameters: [{ name: "target", type: fieldArguments[0] }], returnType: fieldArguments[1] });
-  const observationResult = nativeObservations ? { kind: "source-primitive", name: "native-uint" } : { kind: "number" };
+  const observationResult = nativeFields ? { kind: "source-primitive", name: "native-uint" } : { kind: "number" };
+  const primitives = nativeFields ? [
+    { exportName: "nativeUint", primitive: "native-uint" },
+    { exportName: "uint32", primitive: "uint32", width: 32 },
+    { exportName: "uint16", primitive: "uint16", width: 16 },
+  ] : [];
   const provider = {
     identity: { id: "test.layout", version: "1.0.0", extensionContractVersion: fixture.sdk.TstsSourceProviderContractVersion,
       diagnosticRange: { start: 9_900_000, end: 9_900_099 } },
@@ -19,7 +24,7 @@ export function layoutInput(fixture, { nativeObservations = false } = {}) {
     resolveModule: requested => ({ kind: "virtual", moduleSpecifier: requested, virtualFileName: "/provider/native/layout.d.ts", providerModuleId }),
     getDeclarationModel: () => ({ moduleSpecifier: specifier, providerModuleId, exports: [
       { id: "Abi", name: "Abi", kind: "value", type: { kind: "boolean" } },
-      ...(nativeObservations ? [{ id: "nativeUint", name: "nativeUint", kind: "type", type: { kind: "number" } }] : []),
+      ...primitives.map(({ exportName }) => ({ id: exportName, name: exportName, kind: "type", type: { kind: "number" } })),
       { id: "ValueLayoutDescriptor", name: "ValueLayoutDescriptor", kind: "interface", members: [
         ...geometry,
         { id: "descriptor.fields", name: "fields", kind: "property", type: { kind: "array", elementType: { kind: "boolean" } } },
@@ -54,7 +59,7 @@ export function layoutInput(fixture, { nativeObservations = false } = {}) {
   };
   const registration = { reference: reference("provider"), value: { kind: "declaration-provider", value: provider } };
   const roles = { reference: reference("roles"), value: { kind: "semantics-module", value: { moduleSpecifier: specifier,
-    exports: [...(nativeObservations ? [{ kind: "source-primitive", exportName: "nativeUint", primitive: "native-uint", runtimeBase: "number", signed: false }] : []),
+    exports: [...primitives.map(entry => ({ ...entry, kind: "source-primitive", runtimeBase: "number", signed: false })),
       { kind: "call-marker", exportName: "layout", marker: "memory-value-layout" },
       { kind: "call-marker", exportName: "array", marker: "memory-array-layout" },
       { kind: "call-marker", exportName: "field", marker: "memory-field-layout" },

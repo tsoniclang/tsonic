@@ -40,12 +40,12 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     if (actual.has(binding.parameter)) return false;
     actual.set(binding.parameter, binding.type);
   }
-  const slot = (authored: TyId, erased: TyId, native: TyId, restArray: boolean): boolean | NonNullable<ReturnType<typeof admit>> => {
+  const slot = (authored: TyId, erased: TyId, native: TyId, role: "formal" | "rest" | "operand"): boolean | NonNullable<ReturnType<typeof admit>> => {
     const read = admit(1, 0);
     if (read !== null) return read;
     const term = table.terms[authored];
     if (term === undefined) return false;
-    if (restArray && term.kind === "array" && (authored !== native || erased !== native)) {
+    if (role === "rest" && term.kind === "array" && (authored !== native || erased !== native)) {
       const pair = admit(2, 0);
       if (pair !== null) return pair;
       const checkedArray = table.terms[erased];
@@ -53,7 +53,33 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
       if (checkedArray?.kind !== "array" || nativeArray?.kind !== "array"
         || checkedArray.readonly !== term.readonly || nativeArray.readonly !== term.readonly) return false;
       const elements = admit(3, 0);
-      return elements ?? slot(term.element, checkedArray.element, nativeArray.element, false);
+      return elements ?? slot(term.element, checkedArray.element, nativeArray.element, "operand");
+    }
+    if (role !== "operand" && term.kind === "declared" && (authored !== native || erased !== native)) {
+      const pair = admit(2, 0);
+      if (pair !== null) return pair;
+      const checkedApplication = table.terms[erased];
+      const nativeApplication = table.terms[native];
+      if (term.facet !== "instance" || term.extent !== null
+        || checkedApplication?.kind !== "declared" || checkedApplication.facet !== term.facet || checkedApplication.extent !== null
+        || nativeApplication?.kind !== "declared" || nativeApplication.facet !== term.facet || nativeApplication.extent !== null)
+        return false;
+      const identities = admit(term.definition.length * 2 + checkedApplication.definition.length + nativeApplication.definition.length, 0);
+      if (identities !== null) return identities;
+      if (term.definition !== checkedApplication.definition || term.definition !== nativeApplication.definition
+        || checkedApplication.arguments.length !== term.arguments.length || nativeApplication.arguments.length !== term.arguments.length)
+        return false;
+      for (let position = 0; position < term.arguments.length; position += 1) {
+        const reached = admit(3, 0);
+        if (reached !== null) return reached;
+        const source = term.arguments[position];
+        const checker = checkedApplication.arguments[position];
+        const selected = nativeApplication.arguments[position];
+        if (source === undefined || checker === undefined || selected === undefined) return false;
+        const agreement = slot(source, checker, selected, "operand");
+        if (agreement !== true) return agreement;
+      }
+      return true;
     }
     const key = term.kind === "param" ? admit(term.parameter.length, 0) : null;
     if (key !== null) return key;
@@ -76,11 +102,11 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     if (source === undefined || erased === undefined || native === undefined || !sameFormal(source, erased) || !sameFormal(source, native))
       return false;
     const agreement = slot(source.type, erased.type, native.type, source.kind === "rest" && source.passing === "by-value"
-      && position === original.parameters.length - 1);
+      && position === original.parameters.length - 1 ? "rest" : "formal");
     if (agreement !== true) return agreement;
   }
   const result = admit(3, 0);
-  return result ?? slot(original.result, checked.result, selected.result, false);
+  return result ?? slot(original.result, checked.result, selected.result, "formal");
 };
 
 type BaseResult =

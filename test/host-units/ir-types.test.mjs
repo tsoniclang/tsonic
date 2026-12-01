@@ -59,6 +59,54 @@ const parameterDeclaration = (owner, ordinal) => {
 };
 const owner = definition("Owner");
 const other = definition("Other");
+test("native signature proof admits each direct nominal argument and rejects crossed owners and binders", () => {
+  const parameter = parameterDeclaration(owner, 0);
+  const selectedFormal = parameterDeclaration(owner, 1);
+  const container = definition("Descriptor");
+  const closed = arguments_ => ({ kind: "declared", definition: container, facet: "instance", extent: null, arguments: arguments_ });
+  const calls = [];
+  let spent = 0;
+  const readOrdinal = Object.defineProperty([3, 2], 1, {
+    get() { calls.push(spent); return 2; },
+  });
+  const table = { terms: [
+    { kind: "primitive", primitive: "int32" },
+    { kind: "primitive", primitive: "float64" },
+    { kind: "primitive", primitive: "bool" },
+    { kind: "param", parameter },
+    closed(readOrdinal), closed([1, 2]), closed([0, 2]),
+    { ...closed([1, 2]), definition: other },
+    closed([2, 2]), closed([5, 2]), closed([6, 2]),
+  ], signatures: [] };
+  const site = { kind: "item", value: { owner, node: 0 } };
+  const signatureRow = (id, type, typeParameters = []) => ({
+    id, declaration: owner, owner: site, composition: null, kind: "call", typeParameters, receiver: null,
+    parameters: [{ declaration: selectedFormal, kind: "required", type, passing: "by-value", initializer: null, acceptsOmission: false }],
+    result: 2,
+  });
+  const original = signatureRow(0, 4, [{ declaration: parameter, constraint: null, default: null }]);
+  const erased = signatureRow(1, 5);
+  const selected = signatureRow(2, 6);
+  const bindings = { classBindings: [], methodBindings: [{ kind: "bound", parameter, type: 0 }], capturedBindings: [], selfBindings: [] };
+  const verify = product.verifyDirectNativeSignature;
+  assert.equal(verify(table, original, erased, selected, bindings, work => { spent += work; return null; }), true);
+  assert.equal(calls.length, 1);
+  const stopBeforeLaterSlot = calls.pop() - 1;
+  const work = product.createTypePublicationWork({ maximumWork: stopBeforeLaterSlot, maximumCreatedRecords: 10 });
+  const admit = (count, entries) => product.admitTypePublicationStep(work, count, entries);
+  const stopped = verify(table, original, erased, selected, bindings, admit);
+  assert.deepEqual(stopped, { kind: "resource-limit", dimension: "work", maximum: stopBeforeLaterSlot });
+  assert.equal(stopped === product.typePublicationRefusalOf(work), true);
+  assert.deepEqual(calls, []);
+  assert.equal(verify(table, original, signatureRow(1, 7), selected, bindings, () => null), false);
+  assert.equal(verify(table, original, erased, signatureRow(2, 8), bindings, () => null), false);
+  assert.equal(verify(table, original, erased, erased, bindings, () => null), false);
+  const nestedTable = { ...table, terms: [...table.terms, closed([4, 2])] };
+  const nested = signatureRow(0, 11, original.typeParameters);
+  assert.equal(verify(nestedTable, nested, signatureRow(1, 9), signatureRow(2, 10), bindings, () => null), false);
+  assert.deepEqual(calls, [], "an invalid early slot does not open a later argument");
+});
+
 test("field scopes borrow the selected binding rows in their own families at exact cuts", () => {
   const own = parameterDeclaration(owner, 0);
   const outer = parameterDeclaration(other, 0);
