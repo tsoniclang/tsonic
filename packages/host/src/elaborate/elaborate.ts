@@ -450,7 +450,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   if (initializers.size !== expectedInitializers.size)
     return callerDefect("the formal initializer inputs must be exactly the actual selected parameter initializers", rootOrigin);
   for (const [position, row] of body.params.entries()) {
-    if (row.role !== "required" && row.role !== "optional" && row.role !== "default") notElaboratedYet(`a parameter of role ${row.role}`, rootOrigin);
+    if (row.role === "this") notElaboratedYet(`a parameter of role ${row.role}`, rootOrigin);
     const parameter = requirePresent(signature.parameters[position], failure("compiler defect", "a parameter position past the count", rootOrigin));
     if (parameter.kind !== row.role || parameter.initializer !== row.initializer)
       callerDefect("the selected parameter and its signature disagree on kind or initializer body", rootOrigin);

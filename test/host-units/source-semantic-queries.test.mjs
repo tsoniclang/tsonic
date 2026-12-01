@@ -49,6 +49,43 @@ const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit)
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
+test("an unopened named array rest retains one authored tail formal without acquiring an entry", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    "export function unopened(flag:boolean,...values:boolean[]):boolean { return flag; }", []);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const chapter = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [declaration] = chapter.module.tree.statements.nodes;
+  const checked = chapter.module.bodies.find(body => body.body === declaration.tsonic.body);
+  const [, formal] = declaration.parameters.nodes;
+  assert.equal(formal.dotDotDotToken.kind, "DotDotDotToken");
+  assert.equal(formal.initializer, null);
+  assert.deepEqual(checked.params.map(row => row.role), ["required", "rest"]);
+  const description = captured.value.descriptions.get(checked.params[1].declaration);
+  assert.equal(description.definition, checked.params[1].declaration);
+  assert.equal(description.parent, checked.owner);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
+  const published = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const instances = published.bodies.filter(row => row.instance.body === checked.body);
+  assert.deepEqual(instances.map(row => row.kind), ["template"]);
+  const [template] = instances;
+  const selected = template.tir.params[1];
+  assert.equal(selected.dotDotDotToken.id, formal.dotDotDotToken.id);
+  assert.equal(selected.tsonic.role, "rest");
+  assert.equal(selected.tsonic.declaration, checked.params[1].declaration);
+  assert.deepEqual(selected.initializer, { kind: "none" });
+  const { signatures, terms } = output.value.index.types;
+  const rest = signatures[template.tir.signature].parameters[1];
+  assert.equal(rest.kind, "rest");
+  assert.equal(rest.type, selected.tsonic.storage);
+  assert.equal(terms[rest.type].kind, "array");
+  assert.equal(output.value.index.summaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
+});
+
 test("an unopened generic retains its authored native return as a qualified deferred embedding", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = await buildNativeInt32Input(fixture, `
@@ -312,9 +349,17 @@ test("a failed recursive native specialization leaves an independently demanded 
   const createRules = wiring.rules.createRuleTable;
   const lower = wiring.lowerMir.lowerToMir;
   const discover = wiring.summaries.dependenciesOf;
+  const constrain = wiring.infer.constraintsOf;
   const earned = [];
   const inspected = [];
+  const originals = [];
   try {
+    wiring.infer.constraintsOf = (deps, group) => {
+      const result = constrain(deps, group);
+      if (result.kind === "done" && result.value.kind === "refused")
+        originals.push(...result.value.diagnostics.filter(row => row.code.rendered === "TS2304"));
+      return result;
+    };
     wiring.rules.createRuleTable = deps => {
       const rules = createRules(deps);
       return { ...rules, embed: (input, work) => {
@@ -328,17 +373,20 @@ test("a failed recursive native specialization leaves an independently demanded 
       return discover(deps, input);
     };
     wiring.lowerMir.lowerToMir = () => assert.fail("a failed required execution never publishes an executable closure");
-    for (const badFirst of [true, false]) {
+    for (const [badFirst, withTemplate] of [[true, false], [false, false], [true, true], [false, true]]) {
       const bad = badFirst ? "aBad" : "zBad";
       const good = badFirst ? "zGood" : "aGood";
       const badSource = `export function ${bad}(value:number):Native{return choose<number>(value,true);}`;
       const goodSource = `export function ${good}(value:Native):Native{return choose<Native>(value,true);}`;
       const first = badFirst ? bad : good;
       const second = badFirst ? good : bad;
-      const input = await buildNativeInt32Input(fixture, original + (badFirst ? badSource + goodSource : goodSource + badSource),
-        true, [first, second]);
+      const template = withTemplate ? "export function template<U>(value:U):boolean{return missing;}" : "";
+      const independent = "export function independent(value:Native):Native{return value;}";
+      const input = await buildNativeInt32Input(fixture, template + original + (badFirst ? badSource + goodSource : goodSource + badSource) + independent,
+        true, withTemplate ? ["template", first, second, "independent"] : [first, second, "independent"]);
       earned.length = 0;
       inspected.length = 0;
+      originals.length = 0;
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, "refused");
       assert.deepEqual(earned.map(row => row.answer.value.kind), badFirst ? ["error", "decided"] : ["decided", "error"]);
@@ -346,8 +394,10 @@ test("a failed recursive native specialization leaves an independently demanded 
       const valid = earned.find(row => row.answer.value.kind === "decided");
       assert.deepEqual(invalid.input.context.occurrence, valid.input.context.occurrence);
       assert.notDeepEqual(invalid.unit.key, valid.unit.key);
-      assert.equal(result.diagnostics.length, 1);
-      assert.strictEqual(result.diagnostics[0], invalid.answer.emissions[0].diagnostic);
+      assert.equal(result.diagnostics.length, withTemplate ? 2 : 1);
+      assert.strictEqual(result.diagnostics.find(row => row.source === "rules"), invalid.answer.emissions[0].diagnostic);
+      assert.equal(originals.length, Number(withTemplate));
+      if (withTemplate) assert.strictEqual(result.diagnostics.find(row => row.code.rendered === "TS2304"), originals[0]);
       assert.equal(inspected.length, 1);
       const [healthy] = inspected;
       const healthyReturn = healthy.root.statements.nodes[1].expression;
@@ -357,6 +407,7 @@ test("a failed recursive native specialization leaves an independently demanded 
   } finally {
     wiring.rules.createRuleTable = createRules;
     wiring.summaries.dependenciesOf = discover;
+    wiring.infer.constraintsOf = constrain;
     wiring.lowerMir.lowerToMir = lower;
   }
 });

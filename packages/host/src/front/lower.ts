@@ -117,10 +117,14 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
   }
 }
 
-function bodylessFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.SyntaxNode<Syntax> | undefined): boolean {
+function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.SyntaxNode<Syntax> | undefined): boolean {
   if (owner === undefined) return false;
   switch (owner.kind) {
-    case "FunctionDeclaration": case "GetAccessor": case "SetAccessor":
+    case "FunctionDeclaration":
+      if (owner.body !== null) return owner.parameters.nodes.at(-1) === node && node.name.kind === "Identifier"
+        && node.type !== null && node.initializer === null && node.questionToken === null && node.modifiers === null;
+      return owner.parameters.nodes.includes(node);
+    case "GetAccessor": case "SetAccessor":
       return owner.body === null && owner.parameters.nodes.includes(node);
     case "MethodSignature": case "CallSignature": case "ConstructSignature": case "IndexSignature":
     case "FunctionType": case "ConstructorType":
@@ -131,7 +135,7 @@ function bodylessFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.Synta
 
 /** The one check of lowering's development frontier; it names the first unwritten form in preorder. */
 function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlySet<NodeId>): void {
-  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly bodylessRest: boolean;
+  const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly restFormal: boolean;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined> }[] = [];
   let next: Hir.SyntaxNode<Syntax> | undefined = tree;
   while (next !== undefined) {
@@ -140,8 +144,8 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
       && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature") && parent.name === next;
     const form = unwrittenForm(next, declarationName, advertised);
-    const bodylessRest: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && bodylessFormal(next, parent)
-      || enclosing?.bodylessRest === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
+    const restFormal: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && writtenRestFormal(next, parent)
+      || enclosing?.restFormal === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
         || parent?.kind === "ArrayBindingPattern" && next.kind === "BindingElement" && parent.elements.nodes.includes(next));
     const quoted = next.kind === "ArrayLiteralExpression" && layout?.quotes.has(next.id) === true
       || next.kind === "ArrowFunction" && layout?.selectors.has(next.id) === true
@@ -151,9 +155,9 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
     const assertion = next.kind === "AssertsKeyword" && parent?.kind === "TypePredicate" && parent.assertsModifier === next;
     const intrinsicAlias = next.kind === "IntrinsicKeyword" && parent?.kind === "TypeAliasDeclaration" && parent.type === next;
     const namespaceBody = next.kind !== "ModuleBlock" || parent?.kind === "ModuleDeclaration" && parent.body === next;
-    if (!namespaceBody || form !== null && !quoted && !bodylessRest && !abstractType && !assertion && !intrinsicAlias)
+    if (!namespaceBody || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
-    if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, bodylessRest, children: iterateChildrenOfSyntax(next) });
+    if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
     while (pending.length !== 0) {
       const cursor = pending[pending.length - 1];
@@ -1812,6 +1816,15 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
       throw new TypeError("front: a callable parameter whose captured passing mode is unavailable is not implemented (" + checkedParameter.passing.reason + ")");
     const checkedType = typeOf(lowering, checkedParameter.type);
     if (checkedType.kind !== "complete") return checkedType;
+    const rest = parameter.dotDotDotToken;
+    if ((checkedParameter.kind === "rest") !== (rest !== null))
+      return throwInvariant(invariant("A rest formal must keep its one authored, unexpanded signature position."));
+    if (rest !== null) {
+      const stop = admitTypePublicationStep(lowering.typeWork);
+      if (stop !== null) return stop;
+      if (readType(lowering.deps.types, checkedType.value).kind !== "array")
+        throw new TypeError("front: a non-array executable rest formal is not implemented");
+    }
     const initializerBody = parameter.initializer === null ? null : encodeBodyId({ owner: parameterDefinition, role: "default-argument", ordinal: 0 });
     const initializer = parameter.initializer === null ? null : expression(lowering, parameter.initializer);
     if (initializerBody !== null && initializer !== null) lowering.bodies.push({
@@ -1824,13 +1837,13 @@ function functionDeclaration(lowering: Lowering, node: Hir.FunctionDeclaration<S
     const passing = checkedParameter.passing.value;
     if (core.argumentPassing.kind === "available" && core.argumentPassing.value !== null && core.argumentPassing.value.mode !== passing)
       return throwInvariant(invariant("A formal's declaration passing fact must agree with its actual signature."));
-    const lowered: Hir.ParameterDeclaration<Checked> = { ...headerOf(parameter), kind: "Parameter", modifiers: null, dotDotDotToken: null,
+    const lowered: Hir.ParameterDeclaration<Checked> = { ...headerOf(parameter), kind: "Parameter", modifiers: null, dotDotDotToken: rest === null ? null : token(rest),
       name: { ...headerOf(parameter.name), kind: "Identifier", text: parameter.name.text, tsonic: { core: coreOf(lowering, parameter.name.id), role: "declaration-name", declaration: target } },
       questionToken: parameter.questionToken === null ? null : token(parameter.questionToken),
       type: declared === null ? null : declared.value.node, initializer,
       tsonic: { core, parent: definition, attributes: [], memory: memoryOf(lowering, parameter.id), declaration: target,
         declaredType, inferredTypeBound: null, initializer: initializerBody } };
-    const role = initializerBody !== null ? "default" : checkedParameter.kind === "optional" ? "optional" : "required";
+    const role = rest !== null ? "rest" : initializerBody !== null ? "default" : checkedParameter.kind === "optional" ? "optional" : "required";
     parameters.push({ lowered, definition: parameterDefinition, role, checkedType: checkedType.value, passing, initializer: initializerBody });
   }
   const returnType = node.type === null ? null : typeNode(lowering, node.type, definition);

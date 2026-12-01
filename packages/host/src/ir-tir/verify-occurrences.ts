@@ -366,9 +366,7 @@ export const verifyValueEndpoints = (body: TirBody, node: TirNode, emit: TirOccu
   } else if (conversion.kind === "deferred") {
     const { result, invocation } = conversion.deferred;
     const { occurrence } = invocation.input.context;
-    if (result !== value.convertedType || occurrence.body !== body.body || occurrence.node !== node.id
-      || invocation.rule === "embed" && (body.bindings.kind !== "parametric"
-        || invocation.input.from.type !== value.type || invocation.input.to.type !== result)) {
+    if (result !== value.convertedType || occurrence.body !== body.body || occurrence.node !== node.id) {
       emit("conversion-deferred", node, "deferred conversion does not retain its occurrence and result");
     }
   }
@@ -1024,11 +1022,13 @@ export function verifyDeferredParameters<Stop extends object>(
     if (binding !== undefined) selfOwners.push(binding.owner);
   }
   const roots: TyId[] = [];
+  let completeRoots = true;
   for (const evidence of deferredEvidence(deferred)) {
     const step = admit({ kind: "deferred-type-support", work: 1, records: 1 });
     if (step !== null) return step;
     const type = evidence.type;
     if (Number.isSafeInteger(type) && !Object.is(type, -0) && type >= 0 && type < table.terms.length) roots.push(type);
+    else completeRoots = false;
   }
   const admitSupport = (work: number, records: number): { readonly kind: "resource-limit"; readonly stop: Stop } | null => {
     const stop = admit({ kind: "deferred-type-support", work, records });
@@ -1039,5 +1039,12 @@ export function verifyDeferredParameters<Stop extends object>(
   if (support.value === "invalid") emit("type-closed", node, "typed reference does not reach a present closed type/signature graph");
   if (!valid || support.value === "foreign")
     emit("deferred-parameters", node, "saved invocation does not retain its occurrence and complete captured rigid-parameter support");
+  if (completeRoots && support.value !== "invalid" && deferred.invocation.rule === "embed") {
+    const value = typedValueOf(node);
+    if (value?.conversion.kind === "deferred" && value.conversion.deferred === deferred
+      && (body.bindings.kind !== "parametric" || value.type !== deferred.invocation.input.from.type
+        || deferred.result !== deferred.invocation.input.to.type))
+      emit("conversion-deferred", node, "deferred embedding must retain its actual unopened value and destination types");
+  }
   return null;
 }

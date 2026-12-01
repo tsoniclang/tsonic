@@ -444,12 +444,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const stop = produce(seeds, parametric);
     if (stop !== null) return stop;
   }
-  const diagnostics = [...new Set([...database.diagnostics(), ...elaborationDiagnostics])];
-  if (refusedInstances.size !== 0 || diagnostics.some(diagnostic => diagnostic.severity === "error")) {
-    const [first, ...remaining] = orderDiagnostics(diagnostics);
-    if (first === undefined) return fail("A typing refusal must retain its actual diagnostic.");
-    return { kind: "refused", diagnostics: [first, ...remaining] };
-  }
+  const hasTemplateError = refusedInstances.size !== 0
+    || database.diagnostics().some(diagnostic => diagnostic.severity === "error")
+    || elaborationDiagnostics.some(diagnostic => diagnostic.severity === "error");
   const admit = tirReadyReadAdmission(account);
   let replayResources: ProgramVerificationWork | null = null;
   const declaredSignature = (request: SignatureRequest): Result<Signature> => {
@@ -479,6 +476,15 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const unavailable = refusedInstances.get(key);
     if (unavailable !== undefined) return unavailable;
     if (instance.bindings.kind === "instantiated") {
+      const original = refusedInstances.size === 0 ? undefined
+        : refusedInstances.get(instanceKey({ body: instance.body, bindings: parametric }));
+      if (original !== undefined) {
+        const room = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+        if (room !== null) return analysisStop(room, unit);
+        const blocked: ElaborationNoResult = { kind: "no-result", instance, causes: original.causes, diagnostics: [] };
+        refusedInstances.set(key, blocked);
+        return blocked;
+      }
       const checked = bodyOf(instance.body);
       const scope = scopeOf(checked.owner);
       if (scoped(scope)) {
@@ -608,21 +614,22 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const explicit: TirBody[] = [];
   for (const root of initialization.value) {
     const result = requireBody({ body: root.tsonic.body, bindings: empty });
-    if (result.kind === "refused") return result;
+    if (result.kind === "refused") return hasTemplateError ? refusal(result) : result;
     if (result.kind === "ok") explicit.push(result.value);
   }
   for (const [body, mode] of exposure.value.bodies) {
     const result = requireBody({ body, bindings: mode === "parametric" ? parametric : empty });
-    if (result.kind === "refused") return result;
+    if (result.kind === "refused") return hasTemplateError ? refusal(result) : result;
     if (result.kind === "ok" && mode === "instantiated") explicit.push(result.value);
   }
   const readDeclared = (request: SignatureRequest): Signature | null => {
     const answer = database.readCompleted(queries.declaredSignatureOf, request);
     return answer?.kind === "completed" ? answer.value : null;
   };
+  if (explicit.length === 0 && (hasTemplateError || refusedInstances.size !== 0)) return refusal();
   const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared, account, unit);
-  if (required.kind === "refused") return refusedInstances.size === 0 ? required : refusal(required);
-  if (required.kind === "no-result" || refusedInstances.size !== 0) return refusal();
+  if (required.kind === "refused") return !hasTemplateError && refusedInstances.size === 0 ? required : refusal(required);
+  if (required.kind === "no-result" || hasTemplateError || refusedInstances.size !== 0) return refusal();
   let constantEntries: Map<TirBody, readonly number[]> | null = null;
   if (source.enumInitializers.size !== 0) for (const body of source.enumInitializers) {
     const admission = chargeWork(account, 1 + body.length);
@@ -841,6 +848,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     }
     return { kind: "complete", value: { checked, members, signatures, storage, layoutOperands } };
   };
+  const diagnostics = [...new Set([...database.diagnostics(), ...elaborationDiagnostics])];
   return { kind: "ok", diagnostics, value: { source, modules, verifierOf, sourceNodeOf: sources.nodeOf, declarationOf, database, staticStorageOf, constantEntriesOf, layoutOnly,
     bodies: { get: key => bodies.get(key)?.body, *values() { for (const entry of bodies.values()) yield entry.body; } },
     placedSignatureOf, signatureIdOf, programEvidence, required: required.value, exposure: exposure.value, initializationRoots: initialization.value } };

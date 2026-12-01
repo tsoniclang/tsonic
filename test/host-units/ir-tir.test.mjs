@@ -5888,6 +5888,21 @@ for (const shared of [false, true]) {
     assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
   });
 }
+
+test("a deferred embedding rejects another present source or destination type", () => {
+  const scenario = deferredConversionScenario();
+  const { deferred, body, input, value } = scenario;
+  const { invocation } = deferred;
+  const actual = invocation.input.from;
+  assertCompleteValue(verifyBody(input, body), []);
+  for (const endpoint of ["from", "to"]) {
+    invocation.input[endpoint] = { ...actual, type: 0 };
+    assertCompleteValue(verifyBody(input, body), [nodeViolation("conversion-deferred", value.id,
+      "deferred embedding must retain its actual unopened value and destination types")]);
+    invocation.input[endpoint] = actual;
+  }
+  assertCompleteValue(verifyBody(input, body), []);
+});
 test("one typed arena node cannot collapse two different authentic authored sibling identities", () => {
   const fixture = siblingIdentityScenario(false, true);
   assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("authored-node-ids-preserved", 1,
