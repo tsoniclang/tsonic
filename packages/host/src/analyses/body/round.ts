@@ -8,7 +8,7 @@ import { admitSummaryIdentity, countedLoopsOf, fieldRefinementsOf } from "../../
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../../ir-mir/index.js";
 import type { TirApplication, TirArgument, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
-import { sameInstance } from "../../ir-types/index.js";
+import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallError, ReadAppliedValue, ReadCallApplication } from "./calls.js";
 import type { ArrayReturn } from "./array-results.js";
@@ -160,6 +160,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let objectValues: Map<LocalId, "reference" | "reference-optional"> | null = null;
   let inlineRoots: Map<number, ReadonlySet<TyId> | null> | null = null;
   let referenceProducers: LocalReferenceProducers | null = null;
+  let uncountedArray: MirLocal | null = null;
+  let uncountedIndex = -1;
   for (const local of mir.locals) {
     if (local.role.kind === "capture") {
       const captureWork = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
@@ -288,6 +290,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("An incoming value retains its actual signature formal or receiver producer.");
       if (local.role.kind === "parameter" && local.role.index < execution.provided || local.role.kind === "receiver")
         valueEntries.push({ local: local.id, role: local.role, copied: kind === "primitive-optional" });
+      else if (local.role.kind === "parameter" && kind === "array-reference" && local.role.index > uncountedIndex) {
+        uncountedArray = local;
+        uncountedIndex = local.role.index;
+      }
     }
     const origins = kind === "absence" ? absent : empty;
     hasAbsence ||= kind === "absence";
@@ -377,6 +383,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const signature = deps.signatureOf(tir.signature);
   const signatureStop = accountFailure(account);
   if (signatureStop !== null) return signatureStop;
+  const fixed = fixedFormalCount(signature);
+  const rest = fixed === signature.parameters.length ? null : fixed;
+  if (rest !== null) {
+    if (uncountedArray?.role.kind !== "parameter" || uncountedIndex !== rest
+      || uncountedArray.storage !== signature.parameters[rest]?.type)
+      return bodyFrontier("A rest entry retains its actual incoming native array formal.");
+    valueEntries.push({ local: uncountedArray.id, role: uncountedArray.role, copied: false });
+  }
   const summaryWork = chargeResultEntries(account, 40 + signature.parameters.length * 4);
   if (summaryWork !== null) return summaryWork;
   const bounded = (limit: "maximumRelationalRecordsPerBody" | "maximumRelationalReferencesPerBody" | "maximumConditionAlternatives" | "maximumOriginAlternatives" | "maximumProjectionDepth",
@@ -401,7 +415,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const imported: { value: StaticCallInventory | null } = { value: null };
   const calledSlot: StaticCalleeCells = (summary, sourceCell) => imported.value?.slotOf(summary, sourceCell);
   let hasOpenCalls = false;
-  const solved = solveAssigned(deps, input, selectedApplication, storageSlots, directStatics.length, summary => {
+  const solved = solveAssigned(deps, input, selectedApplication, rest, storageSlots, directStatics.length, summary => {
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
     if (imported.value === null) {
@@ -512,7 +526,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   if (argumentWork !== null) return argumentWork;
   const contexts: ValueContext[] = [{ id: valueContextId(0), receiver: signature.receiver === null ? null
     : requirePresent(receiverOrigins, { owner: "analyses/body", query: null, origin: null, message: "A selected receiver retains its actual scalar origins." }),
-    arguments: signature.parameters.map((_, index) => index >= execution.provided ? { kind: "omitted" }
+    arguments: signature.parameters.map((_, index) => index !== rest && index >= execution.provided ? { kind: "omitted" }
       : { kind: "provided", origins: requirePresent(parameterOrigins[index],
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null;

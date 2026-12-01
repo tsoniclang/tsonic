@@ -8,7 +8,7 @@ import type { ParameterMapping, PlacedSignature } from "../ir-infer/contract.js"
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { TirBody } from "../ir-tir/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, instanceKey, readSignature, signatureRequestKey } from "../ir-types/index.js";
+import { artifactBindingsKey, fixedFormalCount, instanceKey, readSignature, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
@@ -100,8 +100,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const instance = { body: body.body, bindings: body.bindings };
     const signatureWork = chargeWork(account, 1);
     if (signatureWork !== null) return analysisStop(signatureWork, unit);
-    const formals = readSignature(source.types, body.signature).parameters;
-    for (let provided = formals.length; ; provided -= 1) {
+    const signature = readSignature(source.types, body.signature);
+    const formals = signature.parameters;
+    for (let provided = fixedFormalCount(signature); ; provided -= 1) {
       const execution: Execution = { instance, provided };
       const stopped = add({ kind: "body", execution });
       if (stopped !== null) return analysisStop(stopped, unit);
@@ -135,7 +136,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const instance: BodyInstance = { body, bindings: { kind: "instantiated",
         bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } };
       const entries: SummaryKey[] = [];
-      for (let provided = signature.parameters.length; ; provided -= 1) {
+      for (let provided = fixedFormalCount(signature); ; provided -= 1) {
         if (chargeWork(account, 1) ?? chargeResultEntries(account, 2)) return null;
         entries.push({ kind: "body", execution: { instance, provided } });
         if (provided === 0 || !signature.parameters[provided - 1]?.acceptsOmission) break;

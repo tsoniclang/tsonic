@@ -409,7 +409,8 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
   };
 }
 
-export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallApplication, slots: StorageSlots = null,
+export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallApplication,
+  rest: number | null, slots: StorageSlots = null,
   staticCellCount = 0, observeCall: ((summary: Summary) => DataflowStop | null) | null = null, staticSlot: StaticCalleeCells | null = null):
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null;
@@ -422,7 +423,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (setup !== null) return setup;
   const boundary = new Set<LocalId>();
   for (const local of body.locals) {
-    if (local.role.kind === "parameter" && local.role.index < provided
+    if (local.role.kind === "parameter" && (local.role.index < provided || local.role.index === rest)
       || local.role.kind === "receiver"
       || local.role.kind === "capture" && localOwnershipOfMir(local.mode) === "body") boundary.add(local.id);
   }

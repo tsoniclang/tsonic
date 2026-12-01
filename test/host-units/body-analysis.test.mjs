@@ -212,7 +212,7 @@ before(async () => {
   const storage = await import("../../packages/host/dist/analyses/body/storage.js");
   ({ transferAssigned, statementOperands, terminatorOperands, assignedLattice, assignedEntry,
     localSlotLifetimes, solveStorageLive, storageLiveLattice, taintUnwritten, unwrittenCause } = storage);
-  solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication);
+  solveAssigned = (deps, input) => storage.solveAssigned(deps, input, unexpectedExpandedApplication, null);
   ({ readLocal } = await import("../../packages/host/dist/analyses/body/places.js"));
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
   ({ bodyNodes } = await import("../../packages/host/dist/ir-facts/verify-body-nodes.js"));

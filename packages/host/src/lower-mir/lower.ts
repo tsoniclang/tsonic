@@ -9,7 +9,7 @@ import type { TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedOperation,
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { LiteralValue } from "../ir-types/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
-import { isNativeIntegerPrimitive } from "../ir-types/index.js";
+import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, Lowering, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
@@ -92,7 +92,8 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
     const parameterLocal = executionParameterLocal(header, body.body);
     if (row.passing === null)
       return callerDefect("a parameter requires its actual executing body local and passing", header.origin);
-    if (row.role === "rest") return notLoweredYet("a parameter of role rest", root.origin);
+    if (row.role === "rest" && (row.passing !== "by-value" || row.initializer !== null || header.initializer.kind !== "none"
+      || lowering.typeOf(row.storage).kind !== "array")) return notLoweredYet("a parameter of role rest", root.origin);
     if (header.initializer.kind !== "none" && row.initializer === null)
       return notLoweredYet("a parameter initializer without its placed execution", header.origin);
     if (row.role === "this" && lowering.receiver !== null) return callerDefect("two selected receiver parameter rows", root.origin);
@@ -232,7 +233,7 @@ function finish(lowering: Lowering, entries: readonly number[]): MirBody | null 
 function omittedEntries(lowering: Lowering, entries: readonly number[]): boolean {
   const { state, body } = lowering;
   const signature = lowering.signatureOf(body.signature);
-  let provided = signature.parameters.length;
+  let provided = fixedFormalCount(signature);
   let next = requirePresent(state.blocks[0], failure("a completed body has no initial block", body.root.origin)).id;
   if (entries.length === 0) return callerDefect("a selected body requires at least one offered entry", body.root.origin);
   let positionInEntries = 0;
@@ -243,8 +244,8 @@ function omittedEntries(lowering: Lowering, entries: readonly number[]): boolean
   for (let position = body.params.length - 1; position >= 0 && positionInEntries < entries.length; position -= 1) {
     const header = requirePresent(body.params[position], failure("a parameter vector has a hole", body.root.origin));
     const row = header.tsonic;
+    if (row.role === "this" || row.role === "rest") continue;
     const parameterLocal = executionParameterLocal(header, body.body);
-    if (row.role === "this") continue;
     provided -= 1;
     const formal = requirePresent(signature.parameters[provided], failure("a parameter has no selected formal", header.origin));
     if (!formal.acceptsOmission) break;

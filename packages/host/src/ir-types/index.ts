@@ -19,6 +19,7 @@ import { projectBindingScope as projectScope, verifyBindings as verifyBindingVec
 import type { LiteralTypeValuesEqual, ProjectBindingScope, VerifyBindings } from "./contract.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, VerifyDirectNativeSignature } from "./contract.js";
+import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier, optionalValueDomainOf as optionalValueDomain,
   verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility } from "./literal-compatibility.js";
@@ -70,6 +71,8 @@ export const printTypes: PrintTypes = print;
 export const parseTypes: ParseTypes = parse;
 export const verifyTypes: VerifyTypes = verify;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
+export const fixedFormalCount: FixedFormalCount = ({ parameters }) =>
+  parameters.length - (parameters.at(-1)?.kind === "rest" ? 1 : 0);
 export const compareIndexSignatures: CompareIndexSignatures = compareIndexes;
 export const compareMemberKeys: CompareMemberKeys = compareMembers;
 export const admitMemberKeyEncoding: AdmitMemberKeyEncoding = admitKeyEncoding;

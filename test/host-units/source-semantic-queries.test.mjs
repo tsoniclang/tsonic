@@ -86,6 +86,34 @@ test("an unopened named array rest retains one authored tail formal without acqu
   assert.equal(output.value.index.summaries.some(row => row.key.kind === "body" && row.key.execution.instance.body === checked.body), false);
 });
 
+test("external native rest uses one incoming array at both fixed counts", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
+  const input = await buildNativeInt32Input(fixture, "export function rest(flag:boolean=true,...values:Native[]):Native{return values.length;}", true, ["rest"]);
+  const nativeFacts = { ...input.snapshot.nativeFacts, arrayExtents: input.snapshot.nativeFacts.arrayExtents
+    .map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+  const prepared = { ...input, snapshot: { ...input.snapshot, nativeFacts } };
+  const answer = analyzeHostProgram(prepared);
+  assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
+  const chapter = answer.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";rest];"));
+  assert.deepEqual(body.mir.entries.map(row => [row.provided, row.block === 0]), [[1, true], [0, false]]);
+  assert.equal(body.mir.blocks.some(block => block.terminator.kind === "array-start"), false);
+  assert.deepEqual(body.facts.map(row => row.execution.provided), [0, 1]);
+  for (const facts of body.facts) {
+    const [flag, tail] = facts.arena.contexts[0].arguments;
+    assert.equal(flag.kind, facts.execution.provided === 0 ? "omitted" : "provided");
+    assert.equal(tail.kind, "provided");
+    const [bound] = facts.arena.origins[tail.origins].producers;
+    assert.deepEqual(facts.arena.producers[facts.arena.boundProducers[bound].producer].kind, "parameter");
+    assert.equal(facts.arena.producers[facts.arena.boundProducers[bound].producer].index, 1);
+  }
+  const reached = await checkActualBodyRoundCuts(() => {
+    assert.equal(analyzeHostProgram(prepared).kind, "ok");
+  }, input => input.execution.instance.body === body.instance.body);
+  assert.deepEqual(reached.toSorted(), [["Block", 0], ["Block", 1]]);
+});
+
 test("an unopened generic retains its authored native return as a qualified deferred embedding", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = await buildNativeInt32Input(fixture, `
