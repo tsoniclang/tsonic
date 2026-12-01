@@ -6343,6 +6343,18 @@ test("HIR class static initializer is one real nested body owned by its own decl
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   const decoded = roundtrip((value), "class static initializer");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+  node.tsonic.members = [definition];
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [
+    violation("definition-reference", { kind: "definition", definition }, "a class must retain exactly its own ordered checked members"),
+  ]);
+  node.tsonic.members = [owner];
+  const wrongRole = `B[${owner};initializer;0]`;
+  member.tsonic.body = wrongRole;
+  value.bodies = value.bodies.map(row => row.body === body ? { ...row, body: wrongRole }
+    : { ...row, nestedBodies: row.nestedBodies.map(nested => nested === body ? wrongRole : nested) });
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [
+    violation("body-owner", nodeSite(member.id), "a static block must retain its own qualified initializer body"),
+  ]);
 });
 
 test("HIR catch locals and lexical scopes retain actual declarations, outer owners and authored attribute order", () => {
@@ -6599,6 +6611,18 @@ for (const kind of ["VariableDeclaration", "PropertyDeclaration", "EnumMember"])
     const decoded = roundtrip((value), `initializer/${kind}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
   });
+
+test("HIR a class field cannot lose its actual initializer association or borrow another body role", () => {
+  const { value, declaration, body, definition } = initializerModule("PropertyDeclaration");
+  const finding = violation("body-owner", nodeSite(declaration.id), "a field must retain its own initializer body or its authored absence");
+  declaration.tsonic.initializer = null;
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [finding]);
+  const wrongRole = `B[${definition};initializer;0]`;
+  declaration.tsonic.initializer = wrongRole;
+  value.bodies = value.bodies.map(row => row.body === body ? { ...row, body: wrongRole }
+    : { ...row, nestedBodies: row.nestedBodies.map(nested => nested === body ? wrongRole : nested) });
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [finding]);
+});
 
 test("an implicit enum member cannot erase its actual preceding type source", () => {
   const { value, declaration, definition, body } = initializerModule("EnumMember");
