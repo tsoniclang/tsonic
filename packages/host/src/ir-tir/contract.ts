@@ -104,11 +104,13 @@ export type BackedConversionIdentity = OperationIdentity & { readonly kind: "lib
 export type TypedOperationOf<Identity extends OperationIdentity> =
   TypedOperation & { readonly decision: OperationDecision & { readonly operation: Identity } };
 
-export type ConversionDecision =
+export type CompletedConversionDecision =
   | { readonly kind: "identity" }
   | { readonly kind: "convert"; readonly role: FlowRole; readonly operation: TypedOperationOf<ConversionIdentity> }
   | { readonly kind: "backed-convert"; readonly role: FlowRole; readonly embedding: EmbeddingDecision;
-      readonly operation: TypedOperationOf<BackedConversionIdentity> }
+      readonly operation: TypedOperationOf<BackedConversionIdentity> };
+
+export type ConversionDecision = CompletedConversionDecision
   | { readonly kind: "deferred"; readonly deferred: DeferredDecision };
 
 export interface TypedValue {
@@ -853,6 +855,7 @@ export type TirReadyRead =
   | { readonly kind: "prior" | "row" }
   | { readonly kind: "retain-publication-entry" }
   | { readonly kind: "deferred-type-support"; readonly work: number; readonly records: number }
+  | { readonly kind: "native-signature-proof"; readonly work: number; readonly records: number }
   | { readonly kind: "source-field-proof"; readonly work: number; readonly records: number }
   | { readonly kind: "artifact"; readonly instance: BodyInstance }
   | { readonly kind: "bindings"; readonly bindings: BindingVector }

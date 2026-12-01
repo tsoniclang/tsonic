@@ -1131,7 +1131,7 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
   const copy = (maximumWork, maximumCreatedRecords, stopAt = null) => {
     const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
       typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
-    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
     const admit = (work, records) => admitCheckedProjection(meter, work, records);
     const result = product.copyCheckedModule(checked, forest(), {
       admit, syntaxNode: () => admit(1, 2),
@@ -2600,7 +2600,7 @@ test("Block and Binary materialize only actual paid fields, not post-admission g
     const issued = fixture.types.exportTypes(interner, limits(100000, 100000));
     assert.equal(issued.kind, "complete");
     const meter = createInstantiationMeter(limits(maximumWork, maximumRecords));
-    const scan = createProjectionInventory(meter, publicationRewrite(issued.value), path => assert.fail(path));
+    const scan = createProjectionInventory(meter, publicationRewrite(issued.value), path => assert.fail(path), null);
     const admit = (work, records) => admitCheckedProjection(meter, work, records);
     const edge = () => chargeInstantiationWork(meter);
     const seen = [];

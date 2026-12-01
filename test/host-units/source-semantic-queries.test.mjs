@@ -80,6 +80,154 @@ test("an unopened generic retains its authored native return as a qualified defe
   assert.deepEqual(terms[result], { kind: "primitive", primitive: "int32" });
 });
 
+test("a demanded generic settles the retained embedding once and publishes its authored identity", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function choose<T extends boolean>(value:T):boolean { return value; }
+    export function first(value:boolean):boolean { return choose<boolean>(value); }
+    export function second(value:boolean):boolean { return choose<boolean>(value); }
+  `, ["first", "second"]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok");
+  const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const bodies = [...typed.value.bodies.values()].filter(body => body.body.includes(";choose];"));
+  const template = bodies.find(body => body.bindings.kind === "parametric");
+  const selected = bodies.find(body => body.bindings.kind === "instantiated");
+  assert.equal(bodies.length, 2);
+  const original = template.root.statements.nodes[0].expression;
+  const completed = selected.root.statements.nodes[0].expression;
+  assert.equal(original.tsonic.conversion.kind, "deferred");
+  assert.equal(completed.id, original.id);
+  assert.strictEqual(completed.origin, original.origin);
+  assert.deepEqual(completed.tsonic.conversion, { kind: "identity" });
+  assert.equal(completed.tsonic.type, completed.tsonic.convertedType);
+  const [embedding] = typed.value.database.stats().filter(row => row.name === "boundEmbedding");
+  assert.equal(embedding.computed, 1);
+  const output = analyzeHostProgram(input);
+  assert.equal(output.kind, "ok", JSON.stringify(output.diagnostics));
+  const chapter = output.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const execution = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === selected.body);
+  assert.deepEqual(execution.tir.root.statements.nodes[0].expression.tsonic.conversion, { kind: "identity" });
+  assert.equal(execution.facts.length, 1);
+});
+
+test("a native generic uses its placed integer signature and reports only the incompatible binding", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { admitTypePublicationStep, createTypePublicationWork, typePublicationRefusalOf, verifyDirectNativeSignature, viewTypes }
+    = await import("../../packages/host/dist/ir-types/index.js");
+  const definition = "function choose<T extends number>(value:T):Native { return value; }";
+  const good = await buildNativeInt32Input(fixture, definition
+    + " export function run(value:Native):Native { return choose<Native>(value); }", true, ["run"]);
+  const captured = captureSourceBarrier(good);
+  assert.equal(captured.kind, "ok");
+  const ready = typeSourceBarrier(good, captured.value, createAccount(good.limits.dataflow));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const bodies = [...ready.value.bodies.values()];
+  const call = bodies.find(body => body.body.includes(";run];") && body.bindings.kind === "instantiated");
+  const chosen = bodies.find(body => body.body.includes(";choose];") && body.bindings.kind === "instantiated");
+  const original = bodies.find(body => body.body === chosen.body && body.bindings.kind === "parametric");
+  const checked = captured.value.modules.flatMap(source => source.module.bodies).find(body => body.body === call.body);
+  const [inventory] = checked.candidateLists;
+  const { appliedSignature, bindings } = inventory.candidates[0];
+  const table = viewTypes(captured.value.types);
+  const erased = table.signatures[appliedSignature.value];
+  const source = table.signatures[original.signature];
+  const selected = table.signatures[chosen.signature];
+  assert.notEqual(selected.id, erased.id);
+  assert.equal(table.terms[erased.result].primitive, "float64");
+  assert.equal(table.terms[selected.result].primitive, "int32");
+  assert.equal(table.terms[selected.parameters[0].type].primitive, "int32");
+  assert.equal(chosen.root.statements.nodes[0].expression.tsonic.conversion.kind, "identity");
+  assert.equal(analyzeHostProgram(good).kind, "ok");
+  const unopened = await buildNativeInt32Input(fixture, definition
+    + " export function run<T>(value:Native):Native { return choose<Native>(value); }", true);
+  const published = analyzeHostProgram(unopened);
+  assert.equal(published.kind, "ok");
+  const chapter = published.value.modules.find(row => row.module === unopened.snapshot.entryPoint);
+  const called = chapter.bodies.filter(body => body.instance.body.includes(";choose];"));
+  assert.deepEqual(called.map(body => body.kind), ["template"]);
+
+  const steps = [];
+  assert.equal(verifyDirectNativeSignature(table, source, erased, selected, bindings.value, (work, entries) => {
+    steps.push({ work, entries });
+    return null;
+  }), true);
+  const total = key => steps.reduce((sum, step) => sum + step[key], 0);
+  for (const [maximumWork, maximumCreatedRecords] of [[total("work") - 1, total("entries")], [total("work"), total("entries") - 1]]) {
+    const work = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const admit = (steps, entries) => admitTypePublicationStep(work, steps, entries);
+    const stopped = verifyDirectNativeSignature(table, source, erased, selected, bindings.value, admit);
+    assert.equal(stopped === typePublicationRefusalOf(work), true);
+    const unread = { get declaration() { assert.fail("a stopped signature proof cannot reopen the original"); } };
+    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, bindings.value, admit) === stopped, true);
+  }
+  assert.equal(verifyDirectNativeSignature(table, source, erased, erased, bindings.value, () => null), false,
+    "the checker row cannot itself satisfy the selected native completion");
+
+  const loss = await buildNativeInt32Input(fixture, definition
+    + " export function run(value:number):Native { return choose<number>(value); }", true, ["run"]);
+  const ruleTable = wiring.rules.createRuleTable;
+  const lower = wiring.lowerMir.lowerToMir;
+  const earned = [];
+  try {
+    wiring.rules.createRuleTable = deps => {
+      const rules = ruleTable(deps);
+      return { ...rules, embed: (input, work) => {
+        const result = rules.embed(input, work);
+        if (result.kind === "ok" && result.value.kind === "error")
+          earned.push({ input, unit: work.unit, result, run: typeWork => rules.embed(input, { ...work, typeWork }) });
+        return result;
+      } };
+    };
+    wiring.lowerMir.lowerToMir = () => assert.fail("no error-bearing specialization reaches Lower");
+    const refused = analyzeHostProgram(loss);
+    assert.equal(refused.kind, "refused");
+    assert.equal("value" in refused, false);
+    assert.equal(earned.length, 1);
+    const [own] = earned;
+    const [emission] = own.result.emissions;
+    assert.equal(refused.diagnostics.length, 1);
+    assert.strictEqual(refused.diagnostics[0], emission.diagnostic);
+    assert.equal(emission.diagnostic.code.rendered, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+    assert.deepEqual(emission.diagnostic.arguments.map(argument => argument.value), ["float64", "int32", "return", "lossy-numeric"]);
+    assert.deepEqual(emission.identity.unit, { request: own.unit,
+      position: { kind: "source-node", node: { kind: "body", value: own.input.context.occurrence } } });
+    assert.equal(own.unit.query, "boundEmbedding");
+    assert.strictEqual(emission.diagnostic.site.origin, own.input.context.origin);
+    assert.strictEqual(own.result.positions[0].error.causes[0].diagnostic, emission.identity);
+    for (const [maximumWork, maximumCreatedRecords] of [[2, 22], [3, 21]]) {
+      const work = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+      const stopped = own.run(work);
+      assert.equal(stopped.kind, "refused");
+      assert.strictEqual(stopped, typePublicationRefusalOf(work));
+      assert.strictEqual(own.run(work), stopped);
+    }
+    for (const [maximumRecords, reached, complete] of [[22, false, false], [23, true, false], [26, true, false], [27, true, true]]) {
+      earned.length = 0;
+      const bounded = analyzeHostProgram({ ...loss, limits: { ...loss.limits, query: { maximumRecords } } });
+      assert.equal(bounded.kind, "refused");
+      assert.equal(earned.length, Number(reached));
+      const diagnostics = bounded.diagnostics;
+      if (reached) assert.strictEqual(diagnostics[0], earned[0].result.emissions[0].diagnostic);
+      const stop = diagnostics.filter(row => row.source === "query");
+      assert.equal(stop.length, Number(!complete));
+      if (!complete) assert.equal(stop[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+      assert.equal(diagnostics.length, Number(reached) + Number(!complete));
+    }
+  } finally {
+    wiring.rules.createRuleTable = ruleTable;
+    wiring.lowerMir.lowerToMir = lower;
+  }
+});
+
 test("a concrete incompatible native return reports one completed detector and leaves independent typing available", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");

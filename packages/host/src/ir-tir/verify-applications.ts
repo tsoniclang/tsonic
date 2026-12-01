@@ -4,7 +4,7 @@ import type { CallExpression, HirApplication, HirCallableEndpoint, HirCandidate,
 import { callableEndpointKey, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeTable } from "../ir-types/contract.js";
-import { bindingVectorKey } from "../ir-types/index.js";
+import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArgumentOperation } from "./contract.js";
@@ -60,15 +60,27 @@ export function checkedAppliedSignature(decision: ApplicationDecision, candidate
     ? candidate.appliedSignature.value : null;
 }
 
-export const verifyCallEndpoints = (
-  decision: ApplicationDecision, node: TirNode, types: TypeTable, declarations: TirCallDeclarations, emit: TirOccurrenceEmit,
-): void => {
+export const verifyCallEndpoints = <Stop extends object>(
+  decision: ApplicationDecision, node: TirNode, types: TypeTable, declarations: TirCallDeclarations, admit: TirReadyReadAdmission<Stop>,
+  emit: TirOccurrenceEmit,
+): Stop | null => {
   const candidate = declarations.candidates?.[decision.candidate];
   const advertisedSignature = types.signatures[decision.advertised.signature];
   const apiSignature = types.signatures[decision.api.signature];
   const activated = declarations.activated;
-  const applied = activated !== undefined ? activated?.signature
-    : checkedAppliedSignature(decision, candidate) ?? decision.api.signature;
+  const checked = checkedAppliedSignature(decision, candidate);
+  let applied = activated !== undefined ? activated?.signature : checked ?? decision.api.signature;
+  if (activated === undefined && applied !== decision.completion.signature && checked !== null && apiSignature !== undefined
+    && candidate?.bindings.kind === "available") {
+    const source = types.signatures[checked];
+    const completed = types.signatures[decision.completion.signature];
+    if (source !== undefined && completed !== undefined) {
+      const matched = verifyDirectNativeSignature(types, apiSignature, source, completed, candidate.bindings.value,
+        (work, records) => admit({ kind: "native-signature-proof", work, records }));
+      if (typeof matched !== "boolean") return matched;
+      if (matched) applied = completed.id;
+    }
+  }
   const appliedSignature = applied === undefined ? undefined : types.signatures[applied];
   let valid = declarations.advertised !== null && declarations.api !== null &&
     declarations.advertised.endpoints.has(callableEndpointKey(decision.advertised)) &&
@@ -94,6 +106,7 @@ export const verifyCallEndpoints = (
     emit("completion-endpoint", node, "selected completion does not retain its actual API signature");
   }
   if (appliedSignature !== undefined) verifyDecisionFormals(decision, node, appliedSignature, emit);
+  return null;
 };
 
 const verifyDecisionFormals = (decision: ApplicationDecision, node: TirNode, signature: Signature, emit: TirOccurrenceEmit): void => {

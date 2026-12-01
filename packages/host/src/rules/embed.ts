@@ -1,11 +1,47 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { Result } from "../diag/contract.js";
-import type { EmbeddingDecision, FlowRole, QualifiedReferencePresence, RuleWork } from "../ir-infer/contract.js";
+import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedReferencePresence, RuleWork } from "../ir-infer/contract.js";
 import type { ExactRational, LiteralTypeValue, SourceObjectFieldPresence, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
+
+type EmbeddingRefusal = Extract<EmbeddingDecision, { readonly kind: "refused" }>;
+type FlowDiagnostic = UnitDiagnostic & { readonly identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> };
+
+export function incompatibleFlow(deps: RulesDeps, from: TyId, to: TyId, role: FlowRole, occurrence: NodeRef, origin: Origin,
+  reason: EmbeddingRefusal["reason"], unit: UnitRequest): { readonly error: ErrorValue; readonly emission: FlowDiagnostic } {
+  const code = hostDiagnosticCode("TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+  const identity: DiagnosticIdentity = { kind: "host", code, unit: { request: unit, position: {
+    kind: "source-node", node: { kind: "body", value: occurrence },
+  } } };
+  const emission: FlowDiagnostic = { identity, diagnostic: {
+    code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin }, source: "rules",
+    evidence: [], message: "The selected native value does not fit its required destination.",
+    arguments: [{ kind: "text", value: termName(readType(deps.types, from)) },
+      { kind: "text", value: termName(readType(deps.types, to)) },
+      { kind: "text", value: role }, { kind: "text", value: reason }],
+    related: [], fix: null,
+  } };
+  return { error: { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] }, emission };
+}
+
+export function settleEmbedding(deps: RulesDeps, input: EmbedInput, work: RuleWork): UnitResult<BoundEmbedding> {
+  const { from, to, role, context: { occurrence, origin } } = input;
+  const decision = decideEmbedding(deps, from, to, role, occurrence, origin, work, null);
+  if (decision.kind === "refused") return decision;
+  const selected = decision.value;
+  const room = admitTypePublicationStep(work.typeWork, selected.kind === "refused" ? 3 : 1, selected.kind === "refused" ? 22 : 5);
+  if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
+  if (selected.kind !== "refused")
+    return { kind: "ok", value: { kind: "decided", decision: selected },
+      positions: [{ position: { kind: "result" }, error: null }], diagnostics: [], emissions: [] };
+  const { error, emission } = incompatibleFlow(deps, from.type, to.type, role, occurrence, origin, selected.reason, work.unit);
+  const position: UnitAnswerPosition = { position: emission.identity.unit.position, error };
+  return { kind: "ok", value: { kind: "error", error }, positions: [position], diagnostics: [emission.diagnostic], emissions: [emission] };
+}
 
 export function fitsFloat64(deps: RulesDeps, value: ExactRational): boolean {
   const format = deps.selectedNativeFacts.floatingFormats.find(candidate => candidate.carrier === "float64");

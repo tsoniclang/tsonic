@@ -197,7 +197,7 @@ function inlineCycle(path: string): never {
 
 export const canonicalizeProgram: CanonicalizeProgram = (program, publication, resources, mode) => {
   const rewrite = publicationRewrite(publication);
-  const scan = createProjectionInventory(ProgramWork.state(resources), rewrite, inlineCycle);
+  const scan = createProjectionInventory(ProgramWork.state(resources), rewrite, inlineCycle, null);
   const setup = projectRecord(scan, 7, () => copiedProjection({
     trees: new Map<TirModule["tree"], PreparedModuleSyntax>(),
     tir: new Map<TirBody, TirBody>(), mir: new Map<MirBody, MirBody>(), facts: new Map<BodyFacts, BodyFacts>(),

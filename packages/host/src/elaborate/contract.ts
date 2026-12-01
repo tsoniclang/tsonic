@@ -2,8 +2,8 @@ import type { Diagnostic, ErrorValue, Result, UnitRef } from "../diag/contract.j
 import type { BodyId, DefId, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, ConstraintSet, RuleTable, Solution } from "../ir-infer/contract.js";
-import type { StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
+import type { ApplicationDecision, ConstraintSet, FlowRole, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
+import type { CompletedConversionDecision, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
 export interface ElaborateDeps<State> extends HirBindingViews {
   readonly cuts: CheckedTypingCuts;
@@ -69,6 +69,14 @@ export interface SelectedCallOperands {
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,
   operands: SelectedCallOperands, origin: Origin) => TirApplication;
+
+export interface SelectedConversionDeps {
+  readonly types: TypeInterner;
+}
+
+export type ElaborateSelectedConversion = (deps: SelectedConversionDeps,
+  embedding: SelectedEmbedding, from: TyId, to: TyId, role: FlowRole,
+  origin: Origin) => CompletedConversionDecision;
 
 export interface DefaultAttachmentDeps {
   readonly signatureOf: SignatureOf;

@@ -17,6 +17,7 @@ import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { ProgramRule, SummaryArtifactReference } from "./work-data.js";
 import type { BodyRecord, ProgramIndex } from "./data.js";
 import type { SummaryKey } from "../ir-facts/contract.js";
+import type { ReplayTirCandidate, ReplayTirEmbedding } from "./contract.js";
 
 export function programChildRule(
   group: "tir-valid" | "mir-valid" | "facts-valid" | "metadata-valid" | "summary-valid" | "dependency-inventory-valid", child: string,
@@ -72,18 +73,25 @@ export function createBindingLookup(
   };
 }
 
+export interface SpecializationReplay {
+  readonly candidate: ReplayTirCandidate;
+  readonly embedding: ReplayTirEmbedding;
+  readonly pending: ((image: TypeReferenceRewrite) => InstantiationStop | null)[];
+}
+
 export interface ProjectionInventory extends BindingLookup {
   readonly meter: InstantiationMeter;
   readonly componentCycle: (path: string) => never;
   readonly pending: (() => InstantiationStop | null)[];
   readonly types: Set<TyId>;
   readonly signatures: Set<SigId>;
+  readonly replay: SpecializationReplay | null;
 }
 
 export function createProjectionInventory(meter: InstantiationMeter, bindings: BindingLookup,
-  componentCycle: (path: string) => never,
+  componentCycle: (path: string) => never, replay: SpecializationReplay | null,
 ): ProjectionInventory {
-  return { ...bindings, componentCycle, meter, pending: [], types: new Set(), signatures: new Set() };
+  return { ...bindings, componentCycle, meter, pending: [], types: new Set(), signatures: new Set(), replay };
 }
 
 export function inventoryFields(scan: ProjectionInventory, count: number): InstantiationStop | null {

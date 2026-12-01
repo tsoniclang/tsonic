@@ -1,7 +1,76 @@
-import type { TyId } from "../ids/contract.js";
-import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf } from "./contract.js";
-import type { CategoryEvidence, LiteralTypeValue, TypeTable, TypeTerm } from "./data.js";
+import type { DefId, TyId } from "../ids/contract.js";
+import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf,
+  VerifyDirectNativeSignature } from "./contract.js";
+import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeTable, TypeTerm } from "./data.js";
 import { isNativeIntegerPrimitive } from "./native-facts.js";
+
+function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]): boolean {
+  if (left === null || right === null || left.value.node !== right.value.node) return false;
+  if (left.kind === "item") return right.kind === "item" && left.value.owner === right.value.owner;
+  return right.kind === "body" && left.value.body === right.value.body;
+}
+
+function sameFormal(left: SignatureParameter, right: SignatureParameter): boolean {
+  return left.declaration === right.declaration && left.kind === right.kind && left.passing === right.passing
+    && left.acceptsOmission === right.acceptsOmission && left.initializer === right.initializer;
+}
+
+export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, original, checked, selected, bindings, admit) => {
+  const setup = admit(1, 0);
+  if (setup !== null) return setup;
+  if (original.declaration === null || original.declaration !== checked.declaration || original.declaration !== selected.declaration
+    || !sameSignatureSite(original.owner, checked.owner) || !sameSignatureSite(original.owner, selected.owner)
+    || original.kind !== checked.kind || original.kind !== selected.kind || original.receiver !== null || checked.receiver !== null || selected.receiver !== null
+    || original.composition !== null || checked.composition !== null || selected.composition !== null
+    || checked.parameters.length !== original.parameters.length || selected.parameters.length !== original.parameters.length
+    || checked.typeParameters.length !== 0 || selected.typeParameters.length !== 0
+    || bindings.classBindings.length !== 0 || bindings.selfBindings.length !== 0 || bindings.capturedBindings.length !== 0
+    || bindings.methodBindings.length !== original.typeParameters.length) return false;
+  const reserve = admit(1, 1);
+  if (reserve !== null) return reserve;
+  const actual = new Map<DefId, TyId>();
+  for (let position = 0; position < bindings.methodBindings.length; position += 1) {
+    const row = admit(1, 0);
+    if (row !== null) return row;
+    const binder = original.typeParameters[position];
+    const binding = bindings.methodBindings[position];
+    if (binder === undefined || binding?.kind !== "bound" || binding.parameter !== binder.declaration) return false;
+    const retain = admit(1 + binding.parameter.length, 1);
+    if (retain !== null) return retain;
+    if (actual.has(binding.parameter)) return false;
+    actual.set(binding.parameter, binding.type);
+  }
+  const slot = (authored: TyId, erased: TyId, native: TyId) => {
+    const read = admit(1, 0);
+    if (read !== null) return read;
+    const term = table.terms[authored];
+    if (term === undefined) return false;
+    const key = term.kind === "param" ? admit(term.parameter.length, 0) : null;
+    if (key !== null) return key;
+    const expected = term.kind === "param" ? actual.get(term.parameter) : authored;
+    if (expected !== native) return false;
+    if (erased === native) return true;
+    const carriers = admit(2, 0);
+    if (carriers !== null) return carriers;
+    const checkedType = table.terms[erased];
+    const selectedType = table.terms[native];
+    return checkedType?.kind === "primitive" && checkedType.primitive === "float64"
+      && selectedType?.kind === "primitive" && isNativeIntegerPrimitive(selectedType.primitive);
+  };
+  for (let position = 0; position < original.parameters.length; position += 1) {
+    const step = admit(3, 0);
+    if (step !== null) return step;
+    const source = original.parameters[position];
+    const erased = checked.parameters[position];
+    const native = selected.parameters[position];
+    if (source === undefined || erased === undefined || native === undefined || !sameFormal(source, erased) || !sameFormal(source, native))
+      return false;
+    const agreement = slot(source.type, erased.type, native.type);
+    if (agreement !== true) return agreement;
+  }
+  const result = admit(3, 0);
+  return result ?? slot(original.result, checked.result, selected.result);
+};
 
 type BaseResult =
   | { readonly kind: "type"; readonly type: TyId; readonly term: Exclude<TypeTerm, { readonly kind: "literal" }> }

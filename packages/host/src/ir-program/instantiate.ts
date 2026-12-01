@@ -10,7 +10,7 @@ import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { SyntaxCopyResult } from "../ir-hir/contract.js";
 import { admitBindingVector, createBindingLookup, createProjectionInventory, drainProjectionInventory, inventoryRecord, summaryBindingsOf, summaryReferenceKey, summaryReferenceOf } from "./program-values.js";
 import { chargeInstantiationWork, createInstantiationMeter, ProgramWork } from "./work.js";
-import type { ProjectionInventory } from "./program-values.js";
+import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import { foreignTypeDetail, programTypeWork } from "./verification-work.js";
 import { prepareSummary } from "./instantiate-facts.js";
 import { inventoryTirBody } from "./instantiate-tir.js";
@@ -19,7 +19,6 @@ import { inventoryBodySyntax } from "./instantiate-syntax.js";
 import type { SpecializationDefaults } from "./instantiate-syntax.js";
 import { rewriteBodySyntax } from "./canonical-syntax.js";
 import { typedSyntaxPhaseCopy } from "./canonical-phase.js";
-import type { CandidateReplayPlan } from "./instantiate-phase.js";
 
 type ParametricArtifact = Extract<InstantiatedArtifact, { readonly kind: "tir" | "summary" }>;
 type ArtifactCandidate =
@@ -163,7 +162,7 @@ type ArtifactProjection = {
   readonly project: (rewrite: TypeReferenceRewrite) => SyntaxCopyResult<ParametricArtifact, InstantiationStop>;
 };
 
-type SpecializationProjection = CandidateReplayPlan & { readonly defaults: SpecializationDefaults };
+type SpecializationProjection = SpecializationReplay & { readonly defaults: SpecializationDefaults };
 
 function prepareArtifact(scan: ProjectionInventory, artifact: ParametricArtifact,
   bindings: ArtifactBindings, placement: ArtifactPlacement, replay: SpecializationProjection | null,
@@ -175,7 +174,7 @@ function prepareArtifact(scan: ProjectionInventory, artifact: ParametricArtifact
       const body = inventoryTirBody(scan, artifact.body);
       if (body.kind !== "complete") return body;
       const prepared = body.value;
-      const syntax = inventoryBodySyntax(scan, prepared.roots, typedSyntaxPhaseCopy(scan, "Instantiation.root", replay), replay?.defaults ?? null);
+      const syntax = inventoryBodySyntax(scan, prepared.roots, typedSyntaxPhaseCopy(scan, "Instantiation.root"), replay?.defaults ?? null);
       if (syntax.kind !== "complete") return syntax;
       return {
         kind: "complete",
@@ -287,7 +286,7 @@ function projectArtifact(meter: InstantiationMeter, interner: TypeInterner, arti
   if (lookup.kind !== "complete") return lookup;
   const scan = createProjectionInventory(meter, lookup.lookup, () => {
     throw new TypeError("Inline cycle in instantiation TypeComponent");
-  });
+  }, replay);
   const projection = prepareArtifact(scan, artifact, instance, placement, replay);
   if (projection.kind !== "complete") return projection;
   const expansion: TypeExpansionLimits = meter.limits.typeExpansion;
@@ -321,7 +320,8 @@ export const specializeTir: SpecializeTir = (template, instance, placement, type
   const meter = ProgramWork.state(resources);
   const initial = chargeInstantiationWork(meter);
   if (initial !== null) return initial;
-  if (typeof evidence?.replay !== "function" || typeof evidence.checkedDefaultOf !== "function") return throwInvariant(wrongSpecialization);
+  if (typeof evidence?.replay !== "function" || typeof evidence.embedding !== "function" || typeof evidence.checkedDefaultOf !== "function")
+    return throwInvariant(wrongSpecialization);
   const original = placement.template;
   if (instance.body !== template.body || instance.bindings.kind !== "instantiated" || template.bindings.kind !== "parametric"
     || template.dependence !== "parametric" || original.signature.id !== template.signature
@@ -346,7 +346,7 @@ export const specializeTir: SpecializeTir = (template, instance, placement, type
   }
   const defaults: SpecializationDefaults = { checkedRootOf: evidence.checkedDefaultOf, owners: null };
   const projected = projectArtifact(meter, types, { kind: "tir", body: template }, instance.bindings, artifactPlacement,
-    { settle: evidence.replay, pending: [], defaults });
+    { candidate: evidence.replay, embedding: evidence.embedding, pending: [], defaults });
   if (projected.kind !== "instantiated") return projected;
   if (projected.artifact.kind !== "tir") return throwInvariant(wrongSpecialization);
   return { kind: "complete", value: projected.artifact.body, defaults: defaults.owners ?? [] };

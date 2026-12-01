@@ -26,7 +26,7 @@ export async function cellTransportCases(suite) {
   const identity = { type: value => value, signature: value => value, parameterBinding: value => value, selfBinding: value => value };
   const inventory = (value, maximumWork, maximumCreatedRecords) => {
     const meter = createInstantiationMeter(limits(maximumWork, maximumCreatedRecords));
-    const scan = createProjectionInventory(meter, identity, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, identity, path => assert.fail(path), null);
     const result = prepareSummary(scan, value, null);
     const stop = result.kind === "refused" ? result.stop : drainProjectionInventory(scan);
     return { stop, meter, scan, project: stop === null ? result.value : null };

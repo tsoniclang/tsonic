@@ -923,7 +923,7 @@ await suite.test("Program inventories only the two actual fields of a resolved n
   const lookup = { parameterBinding: identity, selfBinding: identity };
   const run = (visit, limits = input.limits.instantiation) => {
     const meter = createInstantiationMeter(limits);
-    const scan = createProjectionInventory(meter, lookup, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, lookup, path => assert.fail(path), null);
     const stop = visit(scan) ?? drainProjectionInventory(scan);
     return { stop, work: limits.maximumWork - remainingWork(meter.account), created: meter.created };
   };
@@ -938,7 +938,7 @@ await suite.test("Program inventories only the two actual fields of a resolved n
   });
   assert.equal(decision.stop, null);
   assert.equal(different.stop, null);
-  const prepared = createProjectionInventory(createInstantiationMeter(input.limits.instantiation), lookup, path => assert.fail(path));
+  const prepared = createProjectionInventory(createInstantiationMeter(input.limits.instantiation), lookup, path => assert.fail(path), null);
   const calleePlan = prepareCallee(prepared, callee, "transport");
   assert.equal(calleePlan.kind, "copied");
   assert.equal(drainProjectionInventory(prepared), null);
@@ -955,7 +955,7 @@ await suite.test("Program inventories only the two actual fields of a resolved n
     { stop: null, work, created });
   assert.deepEqual(run(visit(independent)), { stop: null, work: decision.work + different.work + 3,
     created: decision.created + different.created + 1 });
-  const other = createProjectionInventory(createInstantiationMeter(input.limits.instantiation), lookup, path => assert.fail(path));
+  const other = createProjectionInventory(createInstantiationMeter(input.limits.instantiation), lookup, path => assert.fail(path), null);
   const independentPlan = prepareCallee(other, independent, "transport");
   assert.equal(independentPlan.kind, "copied");
   assert.equal(drainProjectionInventory(other), null);

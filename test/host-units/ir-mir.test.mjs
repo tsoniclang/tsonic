@@ -138,7 +138,7 @@ test("MIR keys admit the complete signed width before encoding their actual immu
   const key = (value, account, maximumCreatedRecords = limits.maximumCreatedRecords, readType = () => 0) => {
     const meter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords }, account));
     const scan = createProjectionInventory(meter, { parameterBinding: value => value, selfBinding: value => value },
-      path => assert.fail(path));
+      path => assert.fail(path), null);
     const refusal = stop => stop === null ? null : { kind: "refused", stop };
     return product.projectMirConstantKey(readType, () => value, {
       work: count => refusal(chargeWork(account, count)), record: (fields, build) => projectRecord(scan, fields, build),
@@ -269,7 +269,7 @@ test("MIR keys admit the complete signed width before encoding their actual immu
   const borrowedAccount = create(6);
   const borrowedMeter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords: 1 }, borrowedAccount));
   const borrowedScan = createProjectionInventory(borrowedMeter, { parameterBinding: value => value, selfBinding: value => value },
-    path => assert.fail(path));
+    path => assert.fail(path), null);
   const rigid = { kind: "rigid", parameter };
   const borrowed = finishProjection(borrowedScan, prepareBindingsProjection(borrowedScan, { ...bindingVector, methodBindings: [rigid] }),
     { type: value => value, signature: value => value });
@@ -289,7 +289,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
   const setup = bounded => {
     const meter = createInstantiationMeter(bounded);
     const scan = createProjectionInventory(meter, { parameterBinding: value => value, selfBinding: value => value },
-      path => assert.fail(path));
+      path => assert.fail(path), null);
     const ops = {
       read: build => projectRead(scan, build), record: (fields, build) => projectRecord(scan, fields, build),
       rows: (source, row) => projectRows(scan, source, row),

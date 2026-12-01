@@ -1,7 +1,7 @@
-import type { Result } from "../diag/contract.js";
+import type { Result, UnitResult } from "../diag/contract.js";
 import type { SelectedNativeFacts, TypeExpansionLimits, TypeInterner, TypeTerm } from "../ir-types/contract.js";
 import type {
-  ApplicationDecision, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
+  ApplicationDecision, BoundEmbedding, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
   EmbeddingDecision, IndexDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralFitInput,
   MemoryEquivalentInput, OperationDecision, OperatorInput,
   ProtocolInput, ReadReferenceArgument, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
@@ -22,7 +22,7 @@ export type Embed = (
   deps: RulesDeps,
   input: EmbedInput,
   work: RuleWork,
-) => Result<RuleOutcome<EmbeddingDecision>>;
+) => UnitResult<BoundEmbedding>;
 
 export type DomainFit = (
   deps: RulesDeps,

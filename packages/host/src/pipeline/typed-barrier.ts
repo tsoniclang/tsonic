@@ -5,7 +5,7 @@ import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
 import { resolveCheckedLayoutAlias } from "../ir-hir/index.js";
-import type { InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
+import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
 import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
@@ -15,7 +15,7 @@ import type { StaticStorageOf, TirBindingOwnerVisit, TirBindingTarget, TirBody, 
 import { layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
-import type { Database } from "../query/contract.js";
+import type { Database, Query } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
 import type { QueryRefusal } from "../query/contract.js";
@@ -458,6 +458,16 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     if (stopped !== null) return selected.kind === "refused" ? refusal(selected, stopped) : refusal(stopped);
     return selected.kind === "refused" ? selected : { kind: "ok", value: selected.value, diagnostics: [] };
   };
+  const boundEmbedding: Query<SourceSemanticInputs, { readonly instance: string; readonly input: EmbedInput },
+    BoundEmbedding, SourceSemanticWitness, DeclaredSignatureErrorData> = {
+    name: "boundEmbedding", keyData: ({ instance, input }) =>
+      [instance, input.context.occurrence.node, input.role, input.from.type, input.to.type],
+    answerPolicy: { kind: "refusal-only" },
+    compute: (context, { input }) => {
+      if (context.inputs !== base) return fail("A bound embedding needs its actual immutable Query base.");
+      return elaboration.rules.embed(input, { typeWork: elaboration.typeWork, unit: { query: context.fact.query, key: context.fact.key } });
+    },
+  };
   const requireBody = (instance: BodyInstance): Result<TirBody> => {
     const key = instanceKey(instance);
     const existing = bodies.get(key);
@@ -487,6 +497,27 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         replayResources ??= createProgramVerificationWork(inputs.limits.instantiation, account);
         const specialized = specializeTir(source.body, instance, placement, elaboration.types, replayResources, {
           replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit, body => sources.bodies.get(body) ?? null),
+          embedding: (input, result) => {
+            const cost = chargeWork(account, 1);
+            if (cost !== null) return cost;
+            const { occurrence, origin } = input.context;
+            const { from, to, role } = input;
+            if (occurrence.body !== checked.body || from.component.kind !== "body" || from.component.value.body !== checked.body
+              || from.component.value.node !== occurrence.node || to.type !== result)
+              return fail("A bound embedding must retain its actual qualified flow endpoints.");
+            const authored = sources.nodeOf(from.component);
+            if (authored?.origin !== origin || sources.nodeOf(to.component) === null)
+              return fail("A bound embedding must retain both actual checked source components.");
+            if (role === "return" && placement.kind === "endpoint" && placement.selected.signature.result !== result)
+              return fail("A bound return embedding must use its actual selected result.");
+            const selected = database.run(boundEmbedding, { instance: key, input });
+            const stopped = typesRefusal();
+            if (stopped !== null) return selected.kind === "refused" ? refusal(selected, stopped) : refusal(stopped);
+            if (selected.kind === "refused") return selected;
+            if (selected.value.kind === "error") return refusal();
+            return { kind: "complete", value: pipelineWiring.elaborate.elaborateSelectedConversion(elaboration, selected.value.decision,
+              from.type, to.type, role, origin) };
+          },
           checkedDefaultOf: owner => {
             const field = chargeWork(account, 1);
             if (field !== null) return field;

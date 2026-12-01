@@ -1311,9 +1311,10 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
         else verifyPublishedInstance(activated, application.node, emit);
       }
     }
-    verifyCallEndpoints(decision, application.node, input.types,
+    const endpointStop = verifyCallEndpoints(decision, application.node, input.types,
       { advertised: declarationOf(decision.advertised.declaration), api: declarationOf(decision.api.declaration),
-        candidates: actualCandidates, activated }, emit);
+        candidates: actualCandidates, activated }, admit, emit);
+    if (endpointStop !== null) return { kind: "resource-stop", stop: endpointStop };
   }
   for (const instance of semantics.initializers) {
     const paid = admit({ kind: "artifact", instance: instance.value });

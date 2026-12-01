@@ -1,5 +1,4 @@
-import type { DiagnosticIdentity, ErrorValue, Result, UnitDiagnostic } from "../diag/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
+import type { ErrorValue, Result } from "../diag/contract.js";
 import type { GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AtomicContribution, BoundSourceObjectField, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
@@ -10,8 +9,8 @@ import type { CategoryEvidence, SourceObjectFieldPresence, TypeEvidence } from "
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { decideEmbedding } from "./embed.js";
-import { at as where, callerDefect, notDecidedYet, termName } from "./frontier.js";
+import { decideEmbedding, incompatibleFlow } from "./embed.js";
+import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { MemberSuspension } from "./member-pause.js";
@@ -361,20 +360,9 @@ function detectedFlow(deps: RulesDeps, flow: FlowConstraint, from: TyId, to: TyI
   const outcomeRecords = 8;
   const room = admitTypePublicationStep(work.typeWork, 3, identityRecords + diagnosticRecords + outcomeRecords);
   if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
-  const code = hostDiagnosticCode("TSONIC_INCOMPATIBLE_NATIVE_FLOW");
-  const identity: DiagnosticIdentity = { kind: "host", code, unit: { request: work.unit, position: {
-    kind: "source-node", node: { kind: "body", value: flow.occurrence },
-  } } };
-  const emission: UnitDiagnostic = { identity, diagnostic: {
-    code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin }, source: "rules",
-    evidence: [], message: "The selected native value does not fit its required destination.",
-    arguments: [{ kind: "text", value: termName(readType(deps.types, from)) },
-      { kind: "text", value: termName(readType(deps.types, to)) },
-      { kind: "text", value: flow.role }, { kind: "text", value: reason }],
-    related: [], fix: null,
-  } };
+  const { error, emission } = incompatibleFlow(deps, from, to, flow.role, flow.occurrence, origin, reason, work.unit);
   return { kind: "ok", value: { bounds: [], selectedCandidate: null, emission, decision: {
-    kind: "error", error: { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] },
+    kind: "error", error,
   } }, diagnostics: [emission.diagnostic] };
 }
 

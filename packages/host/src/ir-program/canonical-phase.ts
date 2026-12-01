@@ -12,8 +12,8 @@ import type {
 } from "../ir-tir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { InstantiationStop } from "./work.js";
-import type { ProjectionInventory } from "./program-values.js";
-import type { CandidateReplayPlan, PreparedPhase } from "./instantiate-phase.js";
+import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
+import type { PreparedPhase } from "./instantiate-phase.js";
 import {
   inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareParameterProjection, prepareProjectionRows,
 } from "./program-values.js";
@@ -241,11 +241,11 @@ function prepareTypedElement(scan: ProjectionInventory, value: TypedElement, at:
 }
 
 function prepareTypedApplication(scan: ProjectionInventory, value: TypedApplication, at: string,
-  replay: CandidateReplayPlan | null): PreparedPhase<TypedApplication>;
+  replay: SpecializationReplay | null): PreparedPhase<TypedApplication>;
 function prepareTypedApplication(scan: ProjectionInventory, value: TypedApplication | TypedLayoutApplication, at: string,
-  replay: CandidateReplayPlan | null): PreparedPhase<TypedApplication | TypedLayoutApplication>;
+  replay: SpecializationReplay | null): PreparedPhase<TypedApplication | TypedLayoutApplication>;
 function prepareTypedApplication(scan: ProjectionInventory, value: TypedApplication | TypedLayoutApplication, at: string,
-  replay: CandidateReplayPlan | null): PreparedPhase<TypedApplication | TypedLayoutApplication> {
+  replay: SpecializationReplay | null): PreparedPhase<TypedApplication | TypedLayoutApplication> {
   return paidPhase(scan, 8, () => withPlan(prepareValue(scan, value, at), common =>
     withPlan(replay === null ? prepareOutcome(scan, () => value.application, application => prepareTirApplication(scan, application, "transport"), at + ".application")
       : prepareReplayedApplication(scan, () => value.application, at + ".application", replay), (application): PreparedPhase<TypedApplication | TypedLayoutApplication> =>
@@ -585,8 +585,7 @@ function prepareExportAssignmentPhase(scan: ProjectionInventory, source: TypedEx
   return { kind: "copied", value: rewrite => ({ definition, type: rewrite.type(type) }) };
 }
 
-export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string,
-  replay: CandidateReplayPlan | null): SyntaxPhaseCopy<TypedPhase, InstantiationStop, TypeReferenceRewrite> {
+export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string): SyntaxPhaseCopy<TypedPhase, InstantiationStop, TypeReferenceRewrite> {
   return {
     ArrayLiteralExpression: value => prepareConstruction(scan, value, at + ".ArrayLiteralExpression.tsonic"),
     ArrayTypeNode: value => prepareTypePhase(scan, value),
@@ -597,7 +596,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string,
     BinaryExpression: value => prepareBinary(scan, value, at + ".BinaryExpression.tsonic"),
     BindingElement: value => prepareBindingElement(scan, value),
     BindingPattern: value => prepareOmissionPhase(scan, value),
-    CallExpression: value => "role" in value ? holdPhase(value) : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", replay),
+    CallExpression: value => "role" in value ? holdPhase(value) : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
     CallSignatureDeclaration: value => prepareCallablePhase(scan, value),
     CaseClause: value => paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.operation, at + ".CaseClause.tsonic.operation"),
       operation => ({ kind: "copied", value: image => ({ operation: operation(image) }) }))),

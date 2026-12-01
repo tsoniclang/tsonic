@@ -14,14 +14,14 @@ import type { TyId } from "../ids/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { PreparedReferenceProjection, ProjectionInventory } from "./program-values.js";
+import type { PreparedReferenceProjection, ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import type { InstantiationStop } from "./work.js";
 import {
   deferComponentProjection, deferProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType,
   prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
 } from "./program-values.js";
 import { chargeInstantiationWork, reserveInstantiationRecord } from "./work.js";
-import type { ReplayTirCandidate } from "./contract.js";
+import type { DataflowResult } from "../dataflow/contract.js";
 
 export type PreparedPhase<Value> = PreparedReferenceProjection<Value>;
 export type PhaseProject<Value> = PreparedSyntaxSlot<Value, TypeReferenceRewrite>;
@@ -584,29 +584,30 @@ export function prepareOutcome<Decision>(scan: ProjectionInventory, read: () => 
     ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) })));
 }
 
-export interface CandidateReplayPlan {
-  readonly settle: ReplayTirCandidate;
-  readonly pending: ((image: TypeReferenceRewrite) => InstantiationStop | null)[];
+const missingReplay: InvariantFailure = { owner: "ir-program", query: null, origin: null,
+  message: "A selected Typed decision requires its actual completed replay." };
+
+function prepareReplay<Value>(scan: ProjectionInventory, value: DeferredDecision, at: string, replay: SpecializationReplay,
+  settle: (input: DeferredDecision) => DataflowResult<Value>): PreparedPhase<Value> {
+  return withPlan(prepareDeferredInDomain(scan, value, at, "original"), deferred => paidPhase(scan, 1, () => {
+    let selected: Value | undefined;
+    replay.pending.push(image => {
+      const result = settle(deferred(image));
+      if (result.kind !== "complete") return result;
+      selected = result.value;
+      return null;
+    });
+    return { kind: "copied", value: () => requirePresent(selected, missingReplay) };
+  }));
 }
 
-const missingReplayedApplication: InvariantFailure = { owner: "ir-program", query: null, origin: null,
-  message: "A selected Typed call requires its actual completed candidate replay." };
-
 export function prepareReplayedApplication(scan: ProjectionInventory, read: () => RuleOutcome<TirApplication>, at: string,
-  replay: CandidateReplayPlan): PreparedPhase<RuleOutcome<TirApplication>> {
+  replay: SpecializationReplay): PreparedPhase<RuleOutcome<TirApplication>> {
   return prepareRuleOutcome(scan, read, value => prepareTirApplication(scan, value, "selected"), value =>
-    withPlan(prepareDeferredInDomain(scan, value, at + ".deferred", "original"), deferred => paidPhase(scan, 1, () => {
-      let selected: TirApplication | undefined;
-      replay.pending.push(image => {
-        const input = deferred(image);
-        if (input.invocation.rule !== "candidate") throw new TypeError("A selected application needs an actual deferred candidate.");
-        const result = replay.settle(input.invocation.input, input.result);
-        if (result.kind !== "complete") return result;
-        selected = result.value;
-        return null;
-      });
-      return { kind: "copied", value: () => ({ kind: "decided", decision: requirePresent(selected, missingReplayedApplication) }) };
-    })));
+    withPlan(prepareReplay(scan, value, at + ".deferred", replay, input => {
+      if (input.invocation.rule !== "candidate") throw new TypeError("A selected application needs an actual deferred candidate.");
+      return replay.candidate(input.invocation.input, input.result);
+    }), selected => ({ kind: "copied", value: image => ({ kind: "decided", decision: selected(image) }) })));
 }
 
 type CallExecution = "transport" | "selected";
@@ -690,7 +691,7 @@ function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, 
       const instance = prepareInstanceWith<ArtifactBindings | null>(scan, value.instance, bindings => {
         if (execution === "selected" && bindings.kind === "parametric") {
           const stop = inventoryFields(scan, 1);
-          return stop === null ? { kind: "copied", value: (_image, activation) => requirePresent(activation ?? undefined, missingReplayedApplication) }
+          return stop === null ? { kind: "copied", value: (_image, activation) => requirePresent(activation ?? undefined, missingReplay) }
             : { kind: "refused", stop };
         }
         return prepareArtifactBindingsWith<ArtifactBindings | null>(scan, bindings, vector => prepareBindingsProjection(scan, vector));
@@ -751,9 +752,15 @@ function prepareConversion(scan: ProjectionInventory, value: ConversionDecision,
           const { role } = value;
           return { kind: "copied", value: image => ({ kind: "backed-convert", role, embedding: embedding(image), operation: operation(image) }) };
         })));
-    case "deferred": return paidPhase(scan, 2, () =>
-      withPlan(prepareDeferred(scan, value.deferred, at + ".deferred"), deferred =>
-        ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) })));
+    case "deferred": return paidPhase<ConversionDecision>(scan, 2, () => {
+      const replay = scan.replay;
+      if (replay === null) return withPlan(prepareDeferred(scan, value.deferred, at + ".deferred"), deferred =>
+        ({ kind: "copied", value: image => ({ kind: "deferred", deferred: deferred(image) }) }));
+      return prepareReplay(scan, value.deferred, at + ".deferred", replay, deferred => {
+        if (deferred.invocation.rule !== "embed") throw new TypeError("A selected conversion needs its actual deferred embedding.");
+        return replay.embedding(deferred.invocation.input, deferred.result);
+      });
+    });
   }
 }
 

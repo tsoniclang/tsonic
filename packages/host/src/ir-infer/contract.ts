@@ -1,5 +1,5 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, Violation } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
@@ -487,10 +487,16 @@ export interface EmbeddingProof {
   readonly conclusion: number;
 }
 
-export type EmbeddingDecision =
+export type SelectedEmbedding =
   | { readonly kind: "identity" }
-  | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement }
+  | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement };
+
+export type EmbeddingDecision = SelectedEmbedding
   | { readonly kind: "refused"; readonly reason: "incompatible-domain" | "lossy-numeric" | "missing-correspondence" | "passing-mode" | "rigid-parameter" };
+
+export type BoundEmbedding =
+  | { readonly kind: "decided"; readonly decision: SelectedEmbedding }
+  | { readonly kind: "error"; readonly error: ErrorValue };
 
 export interface MemberDecision extends MemberStorageSelection {
   readonly read: TyId | null;
@@ -876,7 +882,7 @@ export interface VariableRules {
 export interface RuleTable<State> {
   readonly decideCaptureModes: (input: readonly CaptureModeEvidence[]) => Result<readonly CaptureRow[]>;
   readonly checkThrowOperandUse: (input: ThrowOperandUseInput) => Result<null>;
-  readonly embed: (input: EmbedInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
+  readonly embed: (input: EmbedInput, work: RuleWork) => UnitResult<BoundEmbedding>;
   readonly domainFit: (input: DomainFitInput) => Result<RuleOutcome<boolean>>;
   readonly memoryEquivalent: (input: MemoryEquivalentInput) => Result<RuleOutcome<boolean>>;
   readonly member: (input: MemberInput, storage: BoundSourceObjectField | null) => MemberRuleStep<MemberRuleCompletion, State>;

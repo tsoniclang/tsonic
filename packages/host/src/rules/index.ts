@@ -3,7 +3,7 @@ import { hostDiagnosticCode } from "../diag/index.js";
 import type { Constraint, ConstraintScheme, RuleContext, RuleOutcome, ThrowOperandUseInput, VariableRule } from "../ir-infer/contract.js";
 import { readType } from "../ir-types/index.js";
 import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js";
-import { decideEmbedding } from "./embed.js";
+import { settleEmbedding } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator } from "./operators.js";
 import { decideIndex, flowScheme, indexScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
@@ -52,10 +52,7 @@ export const createRuleTable: CreateRuleTable = deps => {
   return {
     decideCaptureModes: input => decideCaptureModes(deps, input),
     checkThrowOperandUse: input => checkThrowOperandUse(deps, input),
-    embed: (input, work) => {
-      const selected = decideEmbedding(deps, input.from, input.to, input.role, input.context.occurrence, input.context.origin, work, null);
-      return selected.kind === "refused" ? selected : decided(selected.value);
-    },
+    embed: (input, work) => settleEmbedding(deps, input, work),
     domainFit: atContext("domain-fit"),
     memoryEquivalent: atContext("memory-equivalent"),
     member,

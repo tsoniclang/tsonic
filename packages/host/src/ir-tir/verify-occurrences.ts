@@ -364,9 +364,11 @@ export const verifyValueEndpoints = (body: TirBody, node: TirNode, emit: TirOccu
       emit("conversion-destination", node, "conversion does not retain its destination endpoint");
     }
   } else if (conversion.kind === "deferred") {
-    const deferred = conversion.deferred;
-    if (deferred.result !== value.convertedType || deferred.invocation.input.context.occurrence.body !== body.body ||
-      deferred.invocation.input.context.occurrence.node !== node.id) {
+    const { result, invocation } = conversion.deferred;
+    const { occurrence } = invocation.input.context;
+    if (result !== value.convertedType || occurrence.body !== body.body || occurrence.node !== node.id
+      || invocation.rule === "embed" && (body.bindings.kind !== "parametric"
+        || invocation.input.from.type !== value.type || invocation.input.to.type !== result)) {
       emit("conversion-deferred", node, "deferred conversion does not retain its occurrence and result");
     }
   }

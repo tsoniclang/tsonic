@@ -557,7 +557,7 @@ test("a real placed captured-location initializer discharges its root read again
   const binding = { parameterBinding: () => assert.fail("No selected local transport substitution."),
     selfBinding: () => assert.fail("No selected local transport self substitution.") };
   const scan = createProjectionInventory(createInstantiationMeter({ maximumWork: 100000, maximumCreatedRecords: 10000,
-    maximumBindingVectorsPerArtifact: 1, typeExpansion: { maximumDepth: 10, maximumVisits: 100, maximumUnionMembers: 10, maximumIntersectionMembers: 10 } }), binding, path => assert.fail(path));
+    maximumBindingVectorsPerArtifact: 1, typeExpansion: { maximumDepth: 10, maximumVisits: 100, maximumUnionMembers: 10, maximumIntersectionMembers: 10 } }), binding, path => assert.fail(path), null);
   const projected = projectBodyFacts(scan, { type: type => type, signature: signature => signature }, pair.facts);
   assert.equal(projected.kind, "copied");
   const canonical = projected.value;

@@ -289,6 +289,11 @@ export interface TypeVerificationInput {
 
 export type VerifyTypes = (input: TypeVerificationInput) => readonly Violation<TypeRule, TypeSite>[];
 
+export type VerifyDirectNativeSignature = <Stop extends object>(
+  table: TypeTable, original: Signature, checked: Signature, selected: Signature, bindings: BindingVector,
+  admit: (work: number, entries: number) => Stop | null,
+) => boolean | Stop;
+
 /**
  * The one encoding of a selector path as key data: the only producer of the path of a "component" unit position
  * (diag). Equal paths give equal key data; different paths give different key data.

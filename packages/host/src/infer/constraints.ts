@@ -1,12 +1,12 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, CategoryEvidence, Signature, TypeTerm } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, CategoryEvidence, Signature, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
-  refuseTypeConstruction, signatureRequestKey, viewTypes } from "../ir-types/index.js";
+  refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -287,13 +287,16 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   const generation: Generation = { deps, group, parts: ownedParts(deps, group), partTypes: new Map(), nextVariable: 0, selectionContexts: [],
     ownParts: new Set(group.signatures.map(inferredPartKey)), ownDefinitions: new Set(group.signatures.map(part => part.definition)), signatures, parameters: new Map(),
     outsideParts: new Map(outsideParts.map(part => [inferredPartKey(part.part), part])), directLiterals: new Map(), carrierDemands: [] };
-  const drafts: Draft[] = group.bodies.map((reference, position) => {
+  const drafts: Draft[] = [];
+  for (const [position, reference] of group.bodies.entries()) {
     const body = deps.hirBody(reference);
     const candidates = readyCandidates(generation, present(eligibleCandidates[position], "the body's eligible candidate rows"));
+    if (candidates.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, candidates,
+      body.root.origin, { query: "constraintsOf", key: group.id }) };
     const scope = deps.bindingScopeOf(body.owner);
-    return { body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.map(list => [list.id, list])),
-      variables: [], constraints: [], evidence: [] };
-  });
+    drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
+      variables: [], constraints: [], evidence: [] });
+  }
   for (const draft of drafts) {
     const { body } = draft;
     const reference = body.body;
@@ -1596,21 +1599,39 @@ function ownReadySignature(state: Generation, body: HirBody): Signature | undefi
   return request === null ? undefined : state.signatures.get(signatureRequestKey(request.request));
 }
 
-function readyCandidates(state: Generation, lists: readonly HirCandidateList[]): readonly InferenceCandidateList[] {
-  return lists.map(list => ({ id: list.id, candidates: list.candidates.map(candidate => {
-    const unavailable = unavailableCandidate(candidate);
-    if (unavailable !== null) return { ...candidate, endpoints: unavailable };
-    const endpoint = candidateEndpoint(state.deps, candidate);
-    if (candidate.bindings.kind !== "available") return callerDefect(PORT, "a candidate must retain its complete bindings");
-    const request = endpointRequest(state.deps, endpoint, { kind: "instantiated", bindings: candidate.bindings.value });
-    const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");
-    const endpointSignature = readSignature(state.deps.types, endpoint.signature);
-    if ((endpoint.body === null || endpointSignature.typeParameters.length !== 0)
-      && (candidate.appliedSignature.kind !== "available" || signature.id !== candidate.appliedSignature.value))
-      return callerDefect(PORT, "the authoritative applied signature differs from the checked declared application");
-    return { ...candidate, endpoints: { kind: "available", value: { advertised: endpoint, advertisedSignature: signature.id,
-      api: endpoint, apiSignature: signature.id } } };
-  }) }));
+function readyCandidates(state: Generation, lists: readonly HirCandidateList[]):
+  { readonly kind: "complete"; readonly value: readonly InferenceCandidateList[] } | TypePublicationStop {
+  const { types, typeWork } = state.deps;
+  const result: InferenceCandidateList[] = [];
+  for (const list of lists) {
+    const candidates: InferenceCandidateList["candidates"][number][] = [];
+    for (const candidate of list.candidates) {
+      const unavailable = unavailableCandidate(candidate);
+      if (unavailable !== null) {
+        candidates.push({ ...candidate, endpoints: unavailable });
+        continue;
+      }
+      const endpoint = candidateEndpoint(state.deps, candidate);
+      if (candidate.bindings.kind !== "available" || candidate.appliedSignature.kind !== "available")
+        return callerDefect(PORT, "a candidate must retain its complete bindings and checked signature");
+      const request = endpointRequest(state.deps, endpoint, { kind: "instantiated", bindings: candidate.bindings.value });
+      const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");
+      const endpointSignature = readSignature(types, endpoint.signature);
+      if ((endpoint.body === null || endpointSignature.typeParameters.length !== 0) && signature.id !== candidate.appliedSignature.value) {
+        const checked = readSignature(types, candidate.appliedSignature.value);
+        if (readSignature(types, signature.id) !== signature)
+          return callerDefect(PORT, "the applied signature must be the actual placed Types row");
+        const native = verifyDirectNativeSignature(viewTypes(types), endpointSignature, checked, signature, candidate.bindings.value,
+          (work, entries) => admitTypePublicationStep(typeWork, work, entries));
+        if (typeof native !== "boolean") return native;
+        if (!native) return callerDefect(PORT, "the authoritative applied signature differs from the checked declared application");
+      }
+      candidates.push({ ...candidate, endpoints: { kind: "available", value: { advertised: endpoint, advertisedSignature: signature.id,
+        api: endpoint, apiSignature: signature.id } } });
+    }
+    result.push({ id: list.id, candidates });
+  }
+  return { kind: "complete", value: result };
 }
 
 function present<Value>(value: Value | undefined, what: string): Value {

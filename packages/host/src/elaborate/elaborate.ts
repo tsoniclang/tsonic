@@ -10,7 +10,7 @@ import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBod
 import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { BodyInstance, LiteralValue, TypeEvidence, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
-import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborationChild, ElaborationNoResult, ElaborationResult } from "./contract.js";
+import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationType } from "./declarations.js";
 
@@ -38,6 +38,26 @@ interface Flow {
 
 const header = (node: NodeHeader): NodeHeader =>
   ({ id: node.id, origin: node.origin, parent: node.parent, flags: node.flags, loc: node.loc });
+
+export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types }, embedding, from, to, role, origin) => {
+  if (embedding.kind === "identity") {
+    if (from !== to) return callerDefect("an identity flow whose destination is not the value's type", origin);
+    return { kind: "identity" };
+  }
+  if (embedding.check.kind !== "none") return notElaboratedYet("a checked native conversion", origin);
+  const destination = readType(types, to);
+  const source = readType(types, from);
+  const absence = embedding.conversion === "absence" && destination.kind === "optional"
+    && source.kind === "intrinsic" && source.intrinsic === "absence";
+  const injection = embedding.conversion === "union-injection"
+    && optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value";
+  if (!absence && !injection && embedding.conversion !== "literal-fit")
+    return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
+  return { kind: "convert", role, operation: { permissionScope: null, decision: {
+    kind: "selected", operation: { kind: "conversion", from, to, embedding },
+    operands: [from], result: to, execution: { kind: "pure" },
+  } } };
+};
 
 export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf }, application, bindings, { argumentAt }, origin) => {
   const implementation = application.implementationBindings;
@@ -580,22 +600,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (flow.embedding.kind === "deferred") {
         convertedType = flow.destination;
         conversion = flow.embedding;
-      } else if (flow.embedding.kind === "identity") {
-        if (flow.destination !== type) callerDefect("an identity flow whose destination is not the value's type", origin);
-      } else if (flow.embedding.kind === "conversion" && flow.embedding.check.kind === "none") {
-        const destination = readType(deps.types, flow.destination);
-        const source = readType(deps.types, type);
-        const absence = flow.embedding.conversion === "absence" && destination.kind === "optional"
-          && source.kind === "intrinsic" && source.intrinsic === "absence";
-        const injection = flow.embedding.conversion === "union-injection"
-          && optionalValueDomainOf(destination, value => readType(deps.types, value)).kind === "optional-value";
-        if (!absence && !injection && flow.embedding.conversion !== "literal-fit")
-          return notElaboratedYet(`a conversion of kind ${flow.embedding.conversion}`, origin);
+      } else if (flow.embedding.kind !== "refused") {
         convertedType = flow.destination;
-        conversion = { kind: "convert", role: flow.role, operation: { permissionScope: null, decision: {
-          kind: "selected", operation: { kind: "conversion", from: type, to: convertedType, embedding: flow.embedding },
-          operands: [type], result: convertedType, execution: { kind: "pure" },
-        } } };
+        conversion = elaborateSelectedConversion(deps, flow.embedding, type, convertedType, flow.role, origin);
       } else notElaboratedYet(`a conversion of kind ${flow.embedding.kind}`, origin);
     }
     const value: TypedValue = { type, convertedType, conversion, narrowing, evidenceIndex: null, demand: demands[position] ?? { kind: "always" } };

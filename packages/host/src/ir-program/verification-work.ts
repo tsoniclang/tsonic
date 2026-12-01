@@ -19,6 +19,7 @@ export const tirReadyReadAdmission: CreateTirReadyReadAdmission = account => req
     case "row": return chargeWork(account, 1);
     case "retain-publication-entry": return chargeResultEntries(account, 1);
     case "deferred-type-support":
+    case "native-signature-proof":
     case "source-field-proof": return chargeWork(account, request.work) ?? chargeResultEntries(account, request.records);
     case "artifact":
       return chargeWork(account, request.instance.body.length) ?? admitArtifactIdentity(request.instance.bindings, account);

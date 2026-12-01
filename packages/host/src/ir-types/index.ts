@@ -18,8 +18,9 @@ import { admitTypePublicationStep as publicationStep, createTypePublicationWork 
 import { projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
 import type { LiteralTypeValuesEqual, ProjectBindingScope, VerifyBindings } from "./contract.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
-import type { NativeAbsenceComparisonOf } from "./contract.js";
-import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier, optionalValueDomainOf as optionalValueDomain } from "./native-carrier.js";
+import type { NativeAbsenceComparisonOf, VerifyDirectNativeSignature } from "./contract.js";
+import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier, optionalValueDomainOf as optionalValueDomain,
+  verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility } from "./literal-compatibility.js";
 import { selectorPathKey, typeProductionRequestData as projectTypeProductionRequest } from "./selector-path.js";
 import { admitMemberKeyEncoding as admitKeyEncoding, compareAdmittedMemberKeys as compareAdmittedMembers, compareMemberKeys as compareMembers, findMemberByKey as findMember } from "./canonical.js";
@@ -68,6 +69,7 @@ export const readLexicalTypeSupport: ReadLexicalTypeSupport = readLexicalSupport
 export const printTypes: PrintTypes = print;
 export const parseTypes: ParseTypes = parse;
 export const verifyTypes: VerifyTypes = verify;
+export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
 export const compareIndexSignatures: CompareIndexSignatures = compareIndexes;
 export const compareMemberKeys: CompareMemberKeys = compareMembers;
 export const admitMemberKeyEncoding: AdmitMemberKeyEncoding = admitKeyEncoding;

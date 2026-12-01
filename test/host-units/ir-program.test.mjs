@@ -867,6 +867,7 @@ export function second(value:string):string { return echo<string>(value); }`, ["
   const crossed = typed.value.placedSignatureOf(instanceOf(choices[1]));
   const resources = product.createProgramVerificationWork(input.limits.instantiation, account);
   const evidence = { replay: () => assert.fail("a substitution-ready body does not request candidate replay"),
+    embedding: () => assert.fail("a substitution-ready body does not request embedding replay"),
     checkedDefaultOf: () => assert.fail("a body with no authored defaults does not request a checked root") };
   const specialize = (placement, resources) =>
     product.specializeTir(template, instance, placement, typed.value.source.types, resources, evidence);
@@ -917,7 +918,8 @@ test("specialization admits the actual Checked default without pulling the templ
     const work = product.createProgramVerificationWork({ ...input.limits.instantiation, maximumCreatedRecords }, account);
     const meter = ProgramWork.state(work);
     const pulls = [];
-    const evidence = { replay: () => assert.fail("this template already has its actual independent decisions"), checkedDefaultOf: owner => {
+    const evidence = { replay: () => assert.fail("this template already has its actual independent decisions"),
+      embedding: () => assert.fail("this template already has its actual embeddings"), checkedDefaultOf: owner => {
       assert.equal(owner === template.params[1], true);
       pulls.push({ work: maximumWork - remainingWork(account), created: meter.created });
       return refuse ? chargeWork(account, maximumWork + 1) : { kind: "complete", value: checkedSlot.root };
@@ -972,7 +974,8 @@ export function run(value:boolean):boolean { return take(value); }`, ["run"]);
     assert.equal(result, ready.completion);
     return chargeWork(account, maximumWork + 1);
   };
-  const evidence = { replay, checkedDefaultOf: () => assert.fail("a call does not request a default root") };
+  const evidence = { replay, embedding: () => assert.fail("a deferred call does not request an embedding"),
+    checkedDefaultOf: () => assert.fail("a call does not request a default root") };
   const stopped = product.specializeTir(template, target, placement, source.value.types, resources, evidence);
   assert.equal(stopped.kind === "resource-limit" && stopped === accountFailure(account), true);
   assert.deepEqual(calls, [{ body: template.body, node: template.root.statements.nodes[0].expression.id }]);
@@ -2761,7 +2764,7 @@ test("Program pre-copy allowance does not count a borrowed checked marker applic
   const lookup = { parameterBinding: identity, selfBinding: identity };
   const run = (captured, bounds) => {
     const meter = createInstantiationMeter(bounds);
-    const scan = createProjectionInventory(meter, lookup, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, lookup, path => assert.fail(path), null);
     const prepared = prepareDeferred(scan, { ...deferred,
       invocation: { ...deferred.invocation, input: { ...deferred.invocation.input, captured } } }, "core");
     const stop = prepared.kind === "refused" ? prepared.stop : drainProjectionInventory(scan);
@@ -2774,7 +2777,7 @@ test("Program pre-copy allowance does not count a borrowed checked marker applic
   assert.equal(nullApplication.value, null);
   assert.equal(actualApplication.value.role, "struct");
   const withApplication = { ...declared, markers: { ...declared.markers, value: { ...declared.markers.value, application: actualApplication } } };
-  const scan = createProjectionInventory(createInstantiationMeter(limits), lookup, path => assert.fail(path));
+  const scan = createProjectionInventory(createInstantiationMeter(limits), lookup, path => assert.fail(path), null);
   const prepared = prepareCoreProjection(scan, withApplication, "core", path => assert.fail(path));
   assert.equal(prepared.kind, "copied");
   assert.equal(drainProjectionInventory(scan), null);
@@ -3118,7 +3121,7 @@ test("ir-program complete relational member references retain field, method and 
   const lookup = { parameterBinding: identity, selfBinding: identity };
   const scan = (visit, bounds = limits) => {
     const meter = createInstantiationMeter(bounds);
-    const inventory = createProjectionInventory(meter, lookup, path => assert.fail(path));
+    const inventory = createProjectionInventory(meter, lookup, path => assert.fail(path), null);
     const prepared = visit(inventory);
     const stop = prepared.kind === "refused" ? prepared.stop : drainProjectionInventory(inventory);
     return { stop, work: bounds.maximumWork - remainingWork(meter.account), created: meter.created,
@@ -3189,7 +3192,7 @@ test("Program pays mixed Summary and application rows before pulling the actual 
   for (const [kind, plan] of Object.entries(fields)) {
     const run = bounds => {
       const meter = createInstantiationMeter(bounds);
-      const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path));
+      const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path), null);
       const pulls = [];
       let readable = true;
       const tagged = values => {
@@ -3243,7 +3246,7 @@ test("TIR application retains paid spread tuples and borrows its actual value an
   const identity = value => value;
   const run = bounds => {
     const meter = createInstantiationMeter(bounds);
-    const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path), null);
     const pulls = [];
     let readable = true;
     const pull = (label, value) => {
@@ -3321,7 +3324,7 @@ test("final Summary projection orders the actual qualified retention at two dist
     const borrowed = createAccount({ ...input.limits.dataflow, maximumWork });
     const resources = product.createProgramVerificationWork({ ...input.limits.instantiation, maximumCreatedRecords }, borrowed);
     const meter = ProgramWork.state(resources);
-    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
     const outcome = projectSummary(scan, rewrite, original);
     return { outcome, work: maximumWork - remainingWork(borrowed), records: meter.created,
       stop: meter.failure ?? accountFailure(borrowed) };
@@ -3415,7 +3418,7 @@ test("stable text merge clears reused span starts and pays only metadata consume
   const run = (rows, maximumWork = 10000, maximumCreatedRecords = 10000, scalar = false) => {
     const account = createAccount({ maximumWork, maximumResultEntries: 10000 });
     const meter = ProgramWork.state(product.createProgramVerificationWork({ ...limits, maximumCreatedRecords }, account));
-    const scan = createProjectionInventory(meter, { parameterBinding: row => row, selfBinding: row => row }, assert.fail);
+    const scan = createProjectionInventory(meter, { parameterBinding: row => row, selfBinding: row => row }, assert.fail, null);
     const reads = [];
     const source = [];
     for (const [position, row] of rows.entries()) Object.defineProperty(source, position, { get() {
@@ -3960,7 +3963,7 @@ test("final MIR moves a dense two-target switch through the actual nonidentity t
   assert.ok(constantKeyOfMir(rewrite.type(2), constants[1].value) < constantKeyOfMir(rewrite.type(1), constants[0].value));
   const run = bounds => {
     const meter = createInstantiationMeter(bounds);
-    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
     const reads = [];
     const tracked = (values, name) => {
       const rows = [];
@@ -4061,7 +4064,7 @@ test("verified MIR definition constants earn owned rigid bindings at the Program
   const run = (bounds = limits) => {
     const account = createAccount({ ...host.limits.dataflow, maximumWork: bounds.maximumWork });
     const meter = ProgramWork.state(product.createProgramVerificationWork(bounds, account));
-    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
     const reads = [];
     const once = (label, value) => {
       assert.equal(reads.includes(label), false, label + " raw reader was repeated");
@@ -4117,7 +4120,7 @@ test("actual TIR node prepare reads its lexical payload once before later siblin
   const identity = value => value;
   function prepare(bounds, instrument) {
     const meter = createInstantiationMeter(bounds);
-    const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path));
+    const scan = createProjectionInventory(meter, { parameterBinding: identity, selfBinding: identity }, path => assert.fail(path), null);
     const root = structuredClone(specimen.module.tree.root);
     const cast = root.statements.nodes[0].node.expression;
     const original = cast.type.types.nodes;
