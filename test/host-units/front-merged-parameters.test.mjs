@@ -1274,7 +1274,7 @@ for (const wrapped of [false, true]) test(wrapped ? "an alias-wrapped callback r
     assert.deepEqual(reads, ["original", "annotation", "selected"]);
     return;
   }
-  assertSelectedResultStop(probe, original, selected, [result], 129, 135);
+  assertSelectedResultStop(probe, original, selected, [result], 129, 136);
 });
 
 test("a direct undefined union retains the original result binder and each applied arm's qualified source", async () => {
@@ -2322,7 +2322,7 @@ for (const forged of [false, true]) test(forged ? "an alias result cannot borrow
     assert.equal(raw.types.types[answer.arguments[0].argument.value].form.value.kind, "tuple");
     return;
   }
-  assertSelectedResultStop(probe, original, selected, [result, binder], 88, 107);
+  assertSelectedResultStop(probe, original, selected, [result, binder], 88, 108);
 });
 
 test("an alias-wrapped result cannot borrow a matching inner union by native pointer", async () => {
@@ -2357,7 +2357,7 @@ test("the exact union result limits preserve the original signature reader stop"
   const [slot] = typeShape.getTypeReferenceArgumentInfos(receiver);
   assert.equal(checker.getReturnTypeOfSignature(original)?.type === checker.getTypeFromTypeNode(syntax).type, true);
   assert.equal(typeShape.getUnionOrIntersectionTypes(checker.getReturnTypeOfSignature(selected)?.type).includes(slot.argument), true);
-  assertSelectedResultStop(probe, original, selected, [syntax, parameter, absent], 109, 123);
+  assertSelectedResultStop(probe, original, selected, [syntax, parameter, absent], 109, 124);
 });
 
 test("a union arm cannot classify a mixed declaration inventory from its first native row", async () => {
