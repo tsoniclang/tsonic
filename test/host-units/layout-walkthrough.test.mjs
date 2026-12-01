@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { decodeBodyId, decodeDefId } from "../../packages/host/dist/ids/index.js";
+import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { layoutInput } from "./fixtures/front/layout-input.mjs";
+
+const geometry = `import { stride } from "native:layout";
+interface Header { count: boolean; tag: boolean }
+const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+const half = make<boolean>({ datalayout: Abi, bytesize: 2, bytealignment: 2, stride: 2, fields: [] });
+const packedCount = field<Header, boolean>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 2 });
+const packedTag = field<Header, boolean>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
+const paddedCount = field<Header, boolean>({ select: (value: Header) => value.count, fieldlayout: word, byteoffset: 0, bytealignment: 4 });
+const paddedTag = field<Header, boolean>({ select: (value: Header) => value.tag, fieldlayout: half, byteoffset: 4, bytealignment: 2 });
+const packed = make<Header>({ datalayout: Abi, bytesize: 6, bytealignment: 2, stride: 6, fields: [packedCount, packedTag] });
+const padded = make<Header>({ datalayout: Abi, bytesize: 8, bytealignment: 4, stride: 8, fields: [paddedCount, paddedTag] });
+const alias = padded;`;
+
+function nameOf(definition) {
+  const decoded = decodeDefId(definition);
+  assert.equal(decoded.kind, "decoded");
+  return decoded.value.segments.map(segment => segment.name).join(".");
+}
+
+function roundTrip(program, module) {
+  const wire = printProgramIndex(program.index);
+  const index = parseProgramIndex(wire);
+  assert.equal(index.kind, "parsed", JSON.stringify(index.diagnostics));
+  assert.equal(printProgramIndex(index.value), wire);
+  const chapter = program.modules.find(row => row.module === module);
+  assert.ok(chapter);
+  const chapterWire = printModuleBodies(program.index, chapter);
+  const decoded = parseModuleBodies(index.value, chapterWire);
+  assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
+  assert.equal(printModuleBodies(index.value, decoded.value), chapterWire);
+}
+
+test("the early enum producer observes the two actual layout descriptors, including immutable alias and stride", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const input = create(`${geometry}
+    export enum Level { Low = 1, High = Low + 1, Next }
+    export enum Bytes { Packed = measure(packed), Padded = measure(alias), Stride = stride(padded) }`);
+  const observe = pipelineWiring.metadata.observeLayout;
+  const liveness = pipelineWiring.liveness.analyzeStorageUse;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const events = [];
+  pipelineWiring.metadata.observeLayout = (...args) => {
+    const result = observe(...args);
+    if (result.kind === "complete") events.push({ kind: "observed", operation: args[2].kind, value: result.value });
+    return result;
+  };
+  pipelineWiring.liveness.analyzeStorageUse = (...args) => {
+    events.push({ kind: "liveness" });
+    return liveness(...args);
+  };
+  pipelineWiring.summaries.convergeComponent = (...args) => {
+    events.push({ kind: "flow" });
+    return converge(...args);
+  };
+  let result;
+  try {
+    result = analyzeHostProgram(input);
+  } finally {
+    pipelineWiring.metadata.observeLayout = observe;
+    pipelineWiring.liveness.analyzeStorageUse = liveness;
+    pipelineWiring.summaries.convergeComponent = converge;
+  }
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  assert.equal(events.some(event => event.kind === "flow"), true);
+  assert.equal(events.some(event => event.kind === "liveness"), true);
+  const observations = events.slice(0, events.findIndex(event => event.kind !== "observed"));
+  assert.deepEqual(observations.map(row => [row.kind, row.operation, row.value.value]), [
+    ["observed", "size", 6n], ["observed", "size", 8n], ["observed", "stride", 8n],
+  ]);
+  assert.equal(events.filter(event => event.kind === "observed").length, observations.length);
+  const [first, second, third] = observations.map(row => row.value.layout);
+  assert.equal(first.source, second.source);
+  assert.equal(first.abi === second.abi, true);
+  assert.notEqual(first.key.definition, second.key.definition);
+  assert.equal(second === third, true);
+  assert.notEqual(first.fields[0].key.definition, second.fields[0].key.definition);
+  assert.notEqual(first.fields[1].key.definition, second.fields[1].key.definition);
+  assert.deepEqual([first, second].map(row => [row.byteSize, row.byteAlignment, row.stride,
+    row.fields.map(field => [field.byteOffset, field.byteAlignment])]), [
+    [6n, 2n, 6n, [[0n, 2n], [4n, 2n]]], [8n, 4n, 8n, [[0n, 4n], [4n, 2n]]],
+  ]);
+  const { index } = result.value;
+  const constants = index.constants.filter(row => row.reference.context === "enum-member");
+  const actual = new Map(constants.map(({ reference, value }) => [nameOf(reference.member), [value.kind,
+    index.types.terms[value.type].primitive, value.kind === "floating" ? value.bits : value.value]]));
+  assert.equal(constants.length, 6);
+  assert.deepEqual(actual, new Map([
+    ...["Level.Low", "Level.High", "Level.Next"].map((name, ordinal) => [name, ["number", "int64",
+      { numerator: BigInt(ordinal + 1), denominator: 1n, negativeZero: false }]]),
+    ["Bytes.Packed", ["floating", "float64", 0x4018000000000000n]],
+    ["Bytes.Padded", ["floating", "float64", 0x4020000000000000n]],
+    ["Bytes.Stride", ["floating", "float64", 0x4020000000000000n]],
+  ]));
+  assert.equal(index.dependencyInventory.operations.some(operation => operation.kind === "body" &&
+    decodeBodyId(operation.execution.instance.body).value.role === "enum-member-initializer"), false);
+  roundTrip(result.value, input.snapshot.entryPoint);
+});
+
+test("the selected layout constructor consumes the checked typeof extent and independently evaluated length", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const input = bytes => create(`const SIZE = 4;
+    const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+    export const measured = measure(makeArray<boolean, typeof SIZE>({ datalayout: Abi,
+      elementlayout: word, length: 4, bytesize: ${bytes}, bytealignment: 4, stride: 16 }));`);
+  const selected = input("16");
+  const result = analyzeHostProgram(selected);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index } = result.value;
+  const layout = index.metadata.find(record => record.kind === "memory-layout" && record.layouts[record.root].kind === "array");
+  assert.ok(layout);
+  const array = layout.layouts[layout.root];
+  const child = layout.layouts[array.element];
+  assert.deepEqual(index.types.terms[array.source], { kind: "fixed-array", element: child.source,
+    extent: { length: 4n, runtimeBase: "number" } });
+  assert.deepEqual([array.byteSize, array.byteAlignment, array.stride], [16n, 4n, 16n]);
+  const extent = index.constants.find(row => row.reference.context === "fixed-array-extent");
+  assert.ok(extent);
+  assert.equal(decodeBodyId(extent.reference.initializer.body).value.role, "layout-operand");
+  assert.deepEqual(extent.value, { kind: "floating", type: extent.value.type, bits: 0x4010000000000000n });
+  roundTrip(result.value, selected.snapshot.entryPoint);
+  const crossed = analyzeHostProgram(input("12"));
+  assert.equal(crossed.kind, "refused");
+  assert.equal("value" in crossed, false);
+  assert.deepEqual(crossed.diagnostics.map(row => [row.source, row.message]),
+    [["metadata", "An array must contain its actual element layout in the same selected platform descriptor."]]);
+});
+
+test("a real enum/layout cycle returns the first owner's refusal before convergence", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const classify = pipelineWiring.decls.classifyCycle;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const enumeration = "export enum Width { Measured = measure(deck) }";
+  const layout = `const deck: boolean = make<boolean>({ datalayout: Abi,
+    bytesize: Width.Measured, bytealignment: 8, stride: 8, fields: [] });`;
+  for (const declarations of [[enumeration, layout], [layout, enumeration]]) {
+    let diagnostic;
+    pipelineWiring.decls.classifyCycle = (...args) => {
+      const outcomes = classify(...args);
+      assert.equal(diagnostic, undefined);
+      assert.equal(args[1][0].unit.query, "enumOf");
+      assert.ok(outcomes.length > 1);
+      diagnostic = outcomes[0].diagnostic;
+      assert.ok(outcomes.every(row => row.kind === "refused" && row.diagnostic === diagnostic));
+      return outcomes;
+    };
+    pipelineWiring.summaries.convergeComponent = () => assert.fail("a constant cycle cannot request converged flow");
+    let result;
+    try {
+      result = analyzeHostProgram(create([...declarations, "export const size = measure(deck);"].join("\n")));
+    } finally {
+      pipelineWiring.decls.classifyCycle = classify;
+      pipelineWiring.summaries.convergeComponent = converge;
+    }
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.equal(result.diagnostics.length, 1);
+    assert.equal(result.diagnostics[0] === diagnostic, true);
+    assert.equal(diagnostic.code.rendered, "TSONIC_CONSTANT_EVALUATION_FAILED");
+    assert.equal(diagnostic.message, "The constant value depends on its own completion.");
+  }
+});
+
+test("a real early evaluator work cut escapes unchanged without entering geometry or convergence", async () => {
+  const { create, baseline } = layoutInput(await loadFrontFixture());
+  const input = create(`${geometry} export enum Bytes { Packed = measure(packed) }`, {
+    ...baseline, limits: { ...baseline.limits, evaluation: { ...baseline.limits.evaluation, maximumSteps: 0 } },
+  });
+  const evaluate = pipelineWiring.evaluate.evaluate;
+  const layout = pipelineWiring.metadata.layoutOf;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  let diagnostic;
+  pipelineWiring.evaluate.evaluate = (...args) => {
+    assert.equal(diagnostic, undefined);
+    assert.equal(args[4], "enum-member");
+    const step = evaluate(...args);
+    assert.equal(step.kind, "done");
+    assert.equal(step.value.kind, "refused");
+    diagnostic = step.value.diagnostics[0];
+    return step;
+  };
+  pipelineWiring.metadata.layoutOf = () => assert.fail("the first evaluator step cut cannot open Layout");
+  pipelineWiring.summaries.convergeComponent = () => assert.fail("the first evaluator step cut cannot open flow");
+  let result;
+  try {
+    result = analyzeHostProgram(input);
+  } finally {
+    pipelineWiring.evaluate.evaluate = evaluate;
+    pipelineWiring.metadata.layoutOf = layout;
+    pipelineWiring.summaries.convergeComponent = converge;
+  }
+  assert.equal(result.kind, "refused");
+  assert.equal("value" in result, false);
+  assert.equal(result.diagnostics.length, 1);
+  assert.equal(result.diagnostics[0] === diagnostic, true);
+  assert.equal(diagnostic.source, "evaluate");
+  assert.deepEqual(diagnostic.arguments, [{ kind: "text", value: "evaluation.maximumSteps" }, { kind: "number", value: 0 }]);
+});

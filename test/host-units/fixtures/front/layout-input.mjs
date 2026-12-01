@@ -46,6 +46,8 @@ export function layoutInput(fixture) {
       { id: "offset", name: "offset", kind: "function", signatures: [{ id: "offset.call", typeParameters: fieldTypes,
         parameters: [{ name: "descriptor", type: { kind: "boolean" } }, { name: "select", type: selector("offset.select.signature") }],
         returnType: { kind: "number" } }] },
+      { id: "stride", name: "stride", kind: "function", signatures: [{ id: "stride.call",
+        parameters: [{ name: "descriptor", type: { kind: "boolean" } }], returnType: { kind: "number" } }] },
     ] }),
   };
   const registration = { reference: reference("provider"), value: { kind: "declaration-provider", value: provider } };
@@ -54,7 +56,8 @@ export function layoutInput(fixture) {
       { kind: "call-marker", exportName: "array", marker: "memory-array-layout" },
       { kind: "call-marker", exportName: "field", marker: "memory-field-layout" },
       { kind: "call-marker", exportName: "offset", marker: "memory-field-offset" },
-      { kind: "call-marker", exportName: "size", marker: "memory-size" }] } } };
+      { kind: "call-marker", exportName: "size", marker: "memory-size" },
+      { kind: "call-marker", exportName: "stride", marker: "memory-stride" }] } } };
   const declaration = { providerId: provider.identity.id, providerVersion: provider.identity.version,
     providerModuleId, moduleSpecifier: specifier, exportId: "Abi" };
   const native = { fingerprint: "selected-layout", byteOrder: "big", addressWidth: 64 };
