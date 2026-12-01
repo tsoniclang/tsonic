@@ -2655,11 +2655,8 @@ function deferredAliasApplication(scope: CaptureScope, type: Type, parent: RawCo
   return { kind: "alias-application", declaration, arguments: arguments_ };
 }
 
-interface TypeInterfaceApplication {
-  readonly target: Type;
-  readonly declarations: readonly [Node, ...Node[]];
-  readonly arguments: readonly TypeReferenceArgumentInfo[];
-}
+type TypeInterfaceApplication =
+  Extract<ReturnType<TypeShapeQueries["acquireInterfaceApplication"]>, { readonly kind: "complete" }>["value"];
 
 function nativeInterfaceDeclarations(scope: CaptureScope, target: Type): readonly [Node, ...Node[]] | undefined | null {
   if (!admit(scope, "edges")) return null;
@@ -2675,25 +2672,32 @@ function nativeInterfaceDeclarations(scope: CaptureScope, target: Type): readonl
   return result.value;
 }
 
-function nativeInterfaceApplication(scope: CaptureScope, type: Type): TypeInterfaceApplication | null {
+function readInterfaceApplication(scope: CaptureScope, type: Type, expected?: Type): TypeInterfaceApplication | null | undefined {
   if (!admit(scope, "edges")) return null;
   const capture = scope.tables.interfaceCapture;
   const known = capture.applications?.get(type);
-  if (known !== undefined) return known;
-  const target = scope.shape.getTypeReferenceTarget(type) ?? type;
+  if (known !== undefined) return expected === undefined || known.target === expected ? known : undefined;
+  const target = expected ?? scope.shape.getTypeReferenceTarget(type) ?? type;
   const declarations = nativeInterfaceDeclarations(scope, target);
-  if (declarations === null) return null;
-  if (declarations === undefined)
-    return throwInvariant(invariant("A merged interface must borrow its actual native declaration target."));
-  const result = scope.shape.acquireInterfaceArguments(type, target, nativeCaptureAdmission(scope));
+  if (declarations === null || declarations === undefined) return declarations;
+  const result = scope.shape.acquireInterfaceApplication(type, target, nativeCaptureAdmission(scope));
   if (result.kind === "complete") {
-    if (!admit(scope, "facts", capture.applications === null ? 3 : 2)) return null;
-    const value = { target, declarations, arguments: result.value };
-    (capture.applications ??= new Map()).set(type, value);
-    return value;
+    if (result.value.source !== type || result.value.target !== target)
+      return throwInvariant(invariant("A native interface must borrow its actual source and target application."));
+    if (!admit(scope, "facts", capture.applications === null ? 2 : 1)) return null;
+    (capture.applications ??= new Map()).set(type, result.value);
+    return result.value;
   }
   if (result.kind === "refused" && result.stop === scope.meter.refusal) return null;
-  return throwInvariant(invariant("A merged interface must borrow its actual native declaration application."));
+  if (result.kind === "unavailable") return undefined;
+  return throwInvariant(invariant("A native interface must retain its actual application refusal."));
+}
+
+function nativeInterfaceApplication(scope: CaptureScope, type: Type): TypeInterfaceApplication | null {
+  const application = readInterfaceApplication(scope, type);
+  return application === undefined
+    ? throwInvariant(invariant("A native interface must borrow its actual native declaration application."))
+    : application;
 }
 
 function mergedArgumentGroup(scope: CaptureScope, argument: Type): readonly [RawNodeRef, ...RawNodeRef[]] | null {
@@ -2749,22 +2753,26 @@ function restArgumentForSlot(rest: ReceiverUse | DeclaredRestUse | null, selecte
 
 function retainInterfaceGroup(scope: CaptureScope, application: TypeInterfaceApplication): RawInterfaceGroup | null {
   const { byTarget, rows } = scope.tables.interfaceGroups;
-  const known = byTarget.get(application.target);
+  const { target, arguments: nativeArguments } = application;
+  const known = byTarget.get(target);
   if (known !== undefined) return known;
   const { interfaceCapture } = scope.tables;
   const register = (evidence: RawInterfaceGroupEvidence): RawInterfaceGroup => {
     const group: RawInterfaceGroup = { ordinal: rows.length, evidence };
-    byTarget.set(application.target, group);
+    byTarget.set(target, group);
     rows.push(group);
     return group;
   };
   if (!admit(scope, "edges")) return null;
-  const recorded = interfaceCapture.groups?.get(application.target);
+  const recorded = interfaceCapture.groups?.get(target);
   if (recorded !== undefined) return admit(scope, "facts", 3) ? register(recorded) : null;
+  const nativeDeclarations = interfaceCapture.declarations?.get(target);
+  if (nativeDeclarations === undefined)
+    return throwInvariant(invariant("An interface application must retain its actual declarations."));
   if (!admit(scope, "facts", interfaceCapture.groups === null ? 8 : 7)) return null;
   const captureDeclaration = (index: number): RawNodeRef | null => {
     if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
-    const source = application.declarations[index];
+    const source = nativeDeclarations[index];
     const reference = source === undefined ? null : referenceTo(scope, scope.program, source);
     if (scope.meter.refusal !== null) return null;
     if (reference === null) return throwInvariant(invariant("An interface recipe requires every actual declaration."));
@@ -2773,15 +2781,15 @@ function retainInterfaceGroup(scope: CaptureScope, application: TypeInterfaceApp
   const first = captureDeclaration(0);
   if (first === null) return null;
   const declarations: [RawNodeRef, ...RawNodeRef[]] = [first];
-  for (let index = 1; index < application.declarations.length; ++index) {
+  for (let index = 1; index < nativeDeclarations.length; ++index) {
     const reference = captureDeclaration(index);
     if (reference === null) return null;
     declarations.push(reference);
   }
   const slots: RawInterfaceGroupEvidence["slots"][number][] = [];
-  for (let index = 0; index < application.arguments.length; ++index) {
+  for (let index = 0; index < nativeArguments.length; ++index) {
     if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
-    const selected = application.arguments[index];
+    const selected = nativeArguments[index];
     const binder = selected === undefined ? undefined : scope.checker.getTypeSymbol(selected.parameter);
     if (selected === undefined || binder === undefined)
       return throwInvariant(invariant("A merged interface slot needs its actual parameter symbol."));
@@ -2792,7 +2800,7 @@ function retainInterfaceGroup(scope: CaptureScope, application: TypeInterfaceApp
     slots.push({ scope: selected.scope, parameters });
   }
   const evidence: RawInterfaceGroupEvidence = { declarations, slots };
-  (interfaceCapture.groups ??= new Map()).set(application.target, evidence);
+  (interfaceCapture.groups ??= new Map()).set(target, evidence);
   return register(evidence);
 }
 
@@ -2874,17 +2882,6 @@ function bindsWrittenTypeTarget(scope: CaptureScope, name: Node, target: Checker
   return selected === target;
 }
 
-function nativeArrayReadonly(scope: CaptureScope, type: Type, arguments_: readonly TypeReferenceArgumentInfo[]): boolean | null {
-  if (arguments_.length !== 1) return null;
-  const receipt = scope.shape.acquireNativeArrayType(type, nativeCaptureAdmission(scope));
-  if (receipt.kind !== "complete") return null;
-  if (!admit(scope, "edges")) return null;
-  const slot = arguments_[0];
-  if (slot?.scope !== "local" || slot.argument !== receipt.value.element)
-    return throwInvariant(invariant("A native array must retain its actual selected element slot."));
-  return receipt.value.readonly;
-}
-
 function authoredNativeArrayElement(scope: CaptureScope, syntax: Node | undefined, type: Type, target: CheckerSymbol,
   inputs: readonly TypeReferenceArgumentInfo[]): DeclaredArgumentUse | null {
   if (syntax === undefined || !admit(scope, "edges")) return null;
@@ -2908,20 +2905,22 @@ function retainInterfaceDescription(scope: CaptureScope, application: TypeInterf
   const group = retainInterfaceGroup(scope, application);
   if (group === null) return null;
   if (!admit(scope, "edges")) return null;
-  if (scope.tables.interfaceCapture.descriptions?.has(application.target) !== true &&
-    !scope.tables.interfaceDescriptions.has(application.target)) {
+  const { target } = application;
+  if (scope.tables.interfaceCapture.descriptions?.has(target) !== true &&
+    !scope.tables.interfaceDescriptions.has(target)) {
     if (!admit(scope, "facts", 3)) return null;
     const anchor = component(scope, group.evidence.declarations[0], null);
-    const description = rawType(scope, () => withoutTypeCause(application.target), anchor, null,
-      { kind: "interface-description", target: application.target });
+    const description = rawType(scope, () => withoutTypeCause(target), anchor, null,
+      { kind: "interface-description", target });
     if (description === null) return null;
-    scope.tables.interfaceDescriptions.set(application.target, { group, shape: description });
+    scope.tables.interfaceDescriptions.set(target, { group, shape: description });
   }
   return group;
 }
 
 function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
   rest: ReceiverUse | DeclaredRestUse | null, source: OriginalTypeUse | null, selectedType: Type): RawTypeForm | null {
+  const { target, arguments: nativeArguments, nativeArrayReadonly } = application;
   const group = retainInterfaceDescription(scope, application);
   if (group === null) return null;
   const parent = scope.tables.components[position];
@@ -2931,8 +2930,8 @@ function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId
   let direct: readonly (Node | undefined)[] = [];
   if (written !== null && written.arguments.length !== 0) {
     if (!admit(scope, "edges")) return null;
-    if (written.name === null ? application.arguments.length === 1
-      : bindsWrittenTypeTarget(scope, written.name, scope.checker.getTypeSymbol(application.target))) {
+    if (written.name === null ? nativeArguments.length === 1
+      : bindsWrittenTypeTarget(scope, written.name, scope.checker.getTypeSymbol(target))) {
       const actual = sourceType(scope, { kind: "annotation", node: sourceNode });
       if (scope.meter.refusal !== null) return null;
       if (actual?.type === selectedType && actual.causes.length === 0) direct = written.arguments;
@@ -2941,9 +2940,9 @@ function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId
   }
   let local = 0;
   const arguments_: RawTypeId[] = [];
-  for (let index = 0; index < application.arguments.length; index += 1) {
+  for (let index = 0; index < nativeArguments.length; index += 1) {
     if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
-    const selected = application.arguments[index];
+    const selected = nativeArguments[index];
     const slot = group.evidence.slots[index];
     if (selected === undefined || slot === undefined || selected.scope !== slot.scope)
       return throwInvariant(invariant("A recursive merged interface must retain each actual parameter slot."));
@@ -2973,8 +2972,7 @@ function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId
     if (argument === null) return null;
     arguments_.push(argument);
   }
-  const readonly = nativeArrayReadonly(scope, selectedType, application.arguments);
-  return scope.meter.refusal !== null ? null : { kind: "merged-interface-dependency", group, arguments: arguments_, nativeArrayReadonly: readonly };
+  return { kind: "merged-interface-dependency", group, arguments: arguments_, nativeArrayReadonly };
 }
 
 function authoredOperatorComponent(scope: CaptureScope, component: RawComponent | undefined, operator: RawNodeRef,
@@ -3449,7 +3447,15 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         if (reference === null) return throwInvariant(invariant("A type parameter must retain its actual admitted declaration."));
         parameters.push(reference);
       }
-      const infos = parameters.length === 0 ? [] : shape.getTypeReferenceArgumentInfos(type);
+      const application = classFacet === null && parameters.length !== 0 ? nativeInterfaceApplication(scope, type) : null;
+      if (scope.meter.refusal !== null) return null;
+      if (application !== null) {
+        const owned = scope.tables.interfaceCapture.declarations?.get(application.target);
+        if (owned?.length !== 1 || owned[0] !== declaration)
+          return throwInvariant(invariant("A native instance must retain its actual interface facet declaration."));
+      }
+      const infos = application !== null ? application.arguments
+        : parameters.length === 0 ? [] : shape.getTypeReferenceArgumentInfos(type);
       if (infos === undefined) return throwInvariant(invariant("A selected generic instance requires its actual checked argument associations."));
       const qualified = bindingUse?.kind === "declared-arguments" ? bindingUse
         : bindingUse === null && originalUse !== null && infos.length !== 0 && syntax !== undefined
@@ -3465,10 +3471,9 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       let rest: DeclaredRestUse | null = null;
       if (bindingUse?.kind === "declared-rest" && bindingUse.type === type && type.alias === undefined) {
         if (!admit(scope, "edges")) return null;
-        if (shape.getTypeReferenceTarget(type) === bindingUse.nativeTarget) rest = bindingUse;
+        if ((application === null ? shape.getTypeReferenceTarget(type) : application.target) === bindingUse.nativeTarget) rest = bindingUse;
       }
-      const readonly = classFacet === null ? nativeArrayReadonly(scope, type, infos) : null;
-      if (scope.meter.refusal !== null) return null;
+      const readonly = application?.nativeArrayReadonly ?? null;
       const nativeElement = readonly !== null && scope.sourcePrimitiveFacts && bindingUse === null
         ? authoredNativeArrayElement(scope, syntax, type, symbol, infos) : null;
       if (scope.meter.refusal !== null) return null;
@@ -4517,13 +4522,13 @@ function indexedTupleArgument(scope: CaptureScope, receiver: Type, object: Node,
   if (scope.meter.refusal !== null || application === null && bracketed === undefined) return undefined;
   if (application?.name !== undefined && application.name !== null && !bindsWrittenTypeTarget(scope, application.name, symbol))
     return undefined;
-  const binding = scope.shape.acquireInterfaceArguments(receiver, target, nativeCaptureAdmission(scope));
-  if (binding.kind === "refused" && binding.stop === scope.meter.refusal || binding.kind === "unavailable") return undefined;
-  if (binding.kind !== "complete") return throwInvariant(invariant("An indexed tuple must retain its actual native binding refusal."));
+  const binding = readInterfaceApplication(scope, receiver, target);
+  if (binding == null) return undefined;
+  const inputs = binding.arguments;
   let ordinal = 0;
-  for (let position = 0; position < binding.value.length; ++position) {
+  for (let position = 0; position < inputs.length; ++position) {
     if (!admit(scope, "edges")) return undefined;
-    const entry = binding.value[position];
+    const entry = inputs[position];
     if (entry === undefined) return throwInvariant(invariant("An indexed tuple must retain each actual native slot."));
     if (entry.scope !== "local") continue;
     const index = ordinal++;

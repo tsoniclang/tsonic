@@ -38,6 +38,75 @@ async function capture(source, inspect) {
   return captureSingleModule(fixture.front, deps, program, module);
 }
 
+test("a checked interface application admits its native mode and actual argument slot together", async () => {
+  const { program, module } = await opened(`
+    interface ReadonlyArray<Item> { readonly length: number; }
+    interface Box<Item> { value: Item; }
+    interface Box<Item> { other: Item; }
+    interface Single<Item> { value: Item; }
+    interface Probe {
+      mutable: boolean[];
+      readonlyArray: readonly number[];
+      merged: Box<boolean>;
+      single: Single<number>;
+    }
+  `);
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const checked = OpenedProgram.checked(program);
+  const file = OpenedProgram.file(program, module).file;
+  const { ast } = checked;
+  const { checker, typeShape } = checked.getSourceFileQueries(file);
+  assert.equal("acquireInterfaceArguments" in typeShape, false);
+  const probe = ast.statements(file).find(node => ast.text(ast.name(node)) === "Probe");
+  const inputs = ast.members(probe).map(node => checker.getTypeFromTypeNode(ast.typeNode(node)).type);
+  const targets = inputs.map(type => typeShape.getTypeReferenceTarget(type));
+  for (const [index, mode] of [false, true, null, null].entries()) {
+    const type = inputs[index];
+    const target = targets[index];
+    const [expected] = typeShape.getTypeReferenceArgumentInfos(type);
+    const vector = type.data.AsTypeReference().resolvedTypeArguments;
+    const descriptor = Object.getOwnPropertyDescriptor(vector, "0");
+    const actual = descriptor.value;
+    assert.equal(actual === expected.argument, true);
+    let reads = 0;
+    Object.defineProperty(vector, "0", { configurable: true, get() {
+      reads += 1;
+      assert.equal(reads, 1, "the actual native slot cannot be repulled");
+      return actual;
+    } });
+    try {
+      const stop = { dimension: "capture" };
+      for (const [dimension, maximum, expectedReads] of [
+        ["work", 0, 0], ["work", 1, 0], ["work", 2, 0],
+        ["retained", 0, 0], ["retained", 1, 1], ["retained", 2, 1], ["retained", 3, 1],
+      ]) {
+        reads = 0;
+        let spent = 0;
+        const refused = typeShape.acquireInterfaceApplication(type, target, (cost, units) => {
+          if (cost !== dimension) return null;
+          spent += units;
+          return spent > maximum ? stop : null;
+        });
+        assert.equal(refused.kind === "refused" && refused.stop === stop, true, `${index} ${dimension} ${maximum}`);
+        assert.equal(reads, expectedReads, `${index} ${dimension} ${maximum}`);
+      }
+      reads = 0;
+      assert.equal(typeShape.acquireInterfaceApplication(type, targets[(index + 1) % targets.length], () => null).kind, "unavailable");
+      assert.equal(reads, 0, "crossed target never reaches the native argument");
+      const admitted = typeShape.acquireInterfaceApplication(type, target, () => null);
+      assert.equal(admitted.kind, "complete");
+      assert.equal(admitted.value.source === type && admitted.value.target === target, true);
+      assert.equal(admitted.value.nativeArrayReadonly, mode);
+      assert.equal(admitted.value.arguments.length, 1);
+      const [slot] = admitted.value.arguments;
+      assert.equal(slot.scope === "local" && slot.parameter === expected.parameter && slot.argument === actual, true);
+      assert.equal(reads, 1);
+    } finally {
+      Object.defineProperty(vector, "0", descriptor);
+    }
+  }
+});
+
 const receiver = "interface ReadonlyArray<T> { select(value: T): boolean; } interface ReadonlyArray<T> { flag: boolean; }";
 const direct = "readonly (readonly [K,V])[]";
 const bracketed = (result = "T[]", other = "") =>
@@ -513,7 +582,7 @@ test("the exact bracketed result allowance bounds every cut before the actual or
       if (request.kind === "annotation" && request.node === syntax) reads.push("written");
     }) }, { ...limits, [dimension]: cap });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 177], ["maximumCapturedEdgesPerModule", 242]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 184], ["maximumCapturedEdgesPerModule", 251]]) {
     for (let cap = 0; cap < exact; cap += 1) {
       const reads = [];
       const result = await run(dimension, cap, reads);
@@ -645,7 +714,7 @@ test("the callback formal proof stops at its actual original root without readin
       return checker.getRootSymbols(symbol);
     } }, { ...limits, [dimension]: cap });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 484]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 344], ["maximumCapturedEdgesPerModule", 488]]) {
     for (let cap = 0; cap < exact; cap += 1) {
       const reads = [];
       const result = await run(dimension, cap, reads);
@@ -786,7 +855,7 @@ test("the changed nested slot reads only after its unchanged sibling and the exa
       if (request.kind === "annotation" && request.node === changed) { reads.push("changed"); throw stop; }
     }) }, { ...limits, [dimension]: cap });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 142], ["maximumCapturedEdgesPerModule", 227]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 149], ["maximumCapturedEdgesPerModule", 236]]) {
     for (let cap = 0; cap < exact; cap += 1) {
       const reads = [];
       const result = await run(dimension, cap, reads);
@@ -1004,8 +1073,8 @@ test("direct result and index value binders preserve the exact paid stops", asyn
   const callbackAnnotation = callback.ast.typeNode(callback.ast.parameters(callbackOwner)[0]);
   const indexDeclaration = index.receipt.declaration;
   const endpoints = [
-    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 448],
-    [callback, callbackAnnotation, undefined, 340, 522],
+    [member, member.checker.getSignatureDeclaration(member.method.target), undefined, 281, 454],
+    [callback, callbackAnnotation, undefined, 340, 528],
     [index, indexDeclaration, index.syntax.IndexType, 7, 27],
   ];
   for (const [probe, declaration, key, facts, edges] of endpoints) {
@@ -1099,13 +1168,18 @@ test("the changed merged dependency retains each actual composed rest union's ow
   }
 });
 
-test("a crossed changed target or slot cannot carry the earlier proved tuple into a different dependency", async () => {
+test("a crossed changed target or acquired application cannot carry the earlier proved tuple into a different dependency", async () => {
   const { rest: [first, second], arguments_, checker, typeShape, foreignTarget, element, capture, limits } =
     await restDependencyProbe("V,K", true);
   assert.equal(typeShape.getTypeReferenceTarget(first.type) === foreignTarget, false);
   assert.equal(first.type === second.type, false);
   assert.equal(arguments_[0].parameter === arguments_[1].parameter && arguments_[0].argument !== arguments_[1].argument, true);
-  for (const kind of ["actual", "target", "slot"]) {
+  const sharedTarget = typeShape.getTypeReferenceTarget(first.type);
+  const crossedApplication = typeShape.acquireInterfaceApplication(second.type, sharedTarget, () => null);
+  assert.equal(crossedApplication.kind, "complete");
+  assert.equal(crossedApplication.value.source === second.type, true);
+  assert.equal(crossedApplication.value.arguments[0].argument === arguments_[1].argument, true);
+  for (const kind of ["actual", "target", "application"]) {
     let changedRead = false;
     let elementReads = 0;
     const run = () => capture({ acquireSourceType: observeSourceType(checker, request => {
@@ -1115,11 +1189,11 @@ test("a crossed changed target or slot cannot carry the earlier proved tuple int
         if (kind === "target" && type === first.type) { changedRead = true; return foreignTarget; }
         return typeShape.getTypeReferenceTarget(type);
       },
-      acquireInterfaceArguments(type, target, admit) {
-        const result = typeShape.acquireInterfaceArguments(type, target, admit);
+      acquireInterfaceApplication(type, target, admit) {
+        const result = typeShape.acquireInterfaceApplication(type, target, admit);
         if (type !== first.type || result.kind !== "complete") return result;
         changedRead = true;
-        if (kind === "slot") return { ...result, value: [arguments_[1]] };
+        if (kind === "application") return crossedApplication;
         return result;
       },
     });
@@ -1134,8 +1208,8 @@ test("a crossed changed target or slot cannot carry the earlier proved tuple int
       assert.deepEqual(raw.types.types[formal.arguments[0]].form.value.members.map(id => raw.types.types[id].form.value.kind).sort(),
         ["declared", "tuple"]);
     } else {
-      const message = kind === "target" ? "A merged interface must borrow its actual native declaration application."
-        : "A native array must retain its actual selected element slot.";
+      const message = kind === "target" ? "A native interface must borrow its actual native declaration application."
+        : "A native interface must borrow its actual source and target application.";
       assert.throws(run, { message }, kind);
       assert.equal(elementReads, 0, kind);
     }
@@ -1145,7 +1219,7 @@ test("a crossed changed target or slot cannot carry the earlier proved tuple int
 
 test("the changed dependency application preserves the original stop before its target and completed vector", async () => {
   const { rest: [first], capture, limits, typeShape, checker, element } = await restDependencyProbe("K,V", true);
-  for (const [reader, facts, edges] of [["target", 318, 594], ["vector", 336 - 13, 622 - 2]]) {
+  for (const [reader, facts, edges] of [["target", 325, 608], ["vector", 331, 635]]) {
     const stop = new Error(`actual changed dependency ${reader} reader stopped`);
     const run = navigationCapture => {
       let stopped = false;
@@ -1157,9 +1231,9 @@ test("the changed dependency application preserves the original stop before its 
           if (type === first.type && reader === "target") { stopped = true; throw stop; }
           return typeShape.getTypeReferenceTarget(type);
         },
-        acquireInterfaceArguments(type, target, admit) {
+        acquireInterfaceApplication(type, target, admit) {
           assert.equal(stopped, false);
-          const result = typeShape.acquireInterfaceArguments(type, target, admit);
+          const result = typeShape.acquireInterfaceApplication(type, target, admit);
           if (type !== first.type || reader !== "vector") return result;
           if (result.kind === "complete") { stopped = true; throw stop; }
           return result;
@@ -1315,7 +1389,7 @@ test("the original declared rest inner target stop is paid before selected slots
       },
     });
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 301], ["maximumCapturedEdgesPerModule", 528]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 308], ["maximumCapturedEdgesPerModule", 542]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });
@@ -1414,7 +1488,7 @@ test("two qualified receiver applications share one paid neutral native descript
   assert.equal(complete.kind, "ok");
   assert.deepEqual(reads, ["neutral"]);
   assert.equal(complete.value.memberUses.length, 2);
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 56], ["maximumCapturedEdgesPerModule", 83]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 56], ["maximumCapturedEdgesPerModule", 84]]) {
     const attempt = cap => run({ ...limits, [dimension]: cap }, true);
     primeCaptureReader(attempt, limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
@@ -1553,7 +1627,7 @@ test("the joint rest and result declaration proof keeps its first paid reader st
       }),
     }, navigationCapture);
   };
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 350], ["maximumCapturedEdgesPerModule", 643]]) {
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 357], ["maximumCapturedEdgesPerModule", 659]]) {
     primeCaptureReader(cap => run({ ...limits, [dimension]: cap }), limits[dimension], stop);
     for (let cap = 0; cap < exact; cap += 1) {
       const result = run({ ...limits, [dimension]: cap });

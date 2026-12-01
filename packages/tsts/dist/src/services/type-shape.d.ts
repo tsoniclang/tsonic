@@ -25,6 +25,12 @@ export interface TypeReferenceArgumentInfo {
     readonly argument: Type;
     readonly scope: "outer" | "local";
 }
+export interface TypeInterfaceApplicationInfo {
+    readonly source: Type;
+    readonly target: Type;
+    readonly arguments: readonly TypeReferenceArgumentInfo[];
+    readonly nativeArrayReadonly: boolean | null;
+}
 export interface TypeConditionalBranch {
     readonly kind: "completed" | "invariant-atom";
     readonly type: Type;
@@ -158,7 +164,7 @@ export interface TypeShapeQueries {
     readonly getTypeArguments: (type: GoPtr<Type>) => readonly GoPtr<Type>[];
     readonly getTypeReferenceArgumentInfos: (type: GoPtr<Type>) => readonly TypeReferenceArgumentInfo[] | undefined;
     readonly acquireInterfaceDeclarations: <Stop extends object>(target: GoPtr<Type>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<readonly [Node, ...Node[]], Stop>;
-    readonly acquireInterfaceArguments: <Stop extends object>(type: GoPtr<Type>, target: GoPtr<Type>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<readonly TypeReferenceArgumentInfo[], Stop>;
+    readonly acquireInterfaceApplication: <Stop extends object>(type: GoPtr<Type>, target: GoPtr<Type>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<TypeInterfaceApplicationInfo, Stop>;
     readonly acquireCompletedTypeArgument: <Stop extends object>(type: GoPtr<Type>, parameter: GoPtr<Type>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<Type, Stop>;
     readonly getInstantiatedBaseTypes: (type: GoPtr<Type>) => readonly Type[] | undefined;
     readonly getKeyOfComponents: (type: GoPtr<Type>) => TypeKeyOfComponents | undefined;

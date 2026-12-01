@@ -22,7 +22,7 @@ import { querySourceType, resolveSourceTypeAnswer } from "./source-type-answer.j
 import { Background } from "../go/context.js";
 import { Checker_GetApparentType, Checker_GetExpandedParameters, Checker_GetIndexInfosOfType, Checker_GetReturnTypeOfSignature, Checker_GetSignaturesOfType, Checker_GetTypeArguments, Checker_GetWidenedType, Checker_IsArrayLikeType, Checker_RemoveMissingOrUndefinedType, IsTupleType, } from "../internal/checker/exports.js";
 import { Checker_getTypeOfSymbol, Checker_getInstantiatedBaseTypes, Checker_resolveStructuredTypeMembers, } from "../internal/checker/checker/symbols.js";
-import { Checker_getBaseTypeOfLiteralType, Checker_getElementTypeOfArrayType, Checker_getPropertiesOfObjectType, Checker_iteratePropertiesOfUnionOrIntersectionType, Checker_getReducedApparentType, Checker_GetNonNullableType } from "../internal/checker/checker/types.js";
+import { Checker_getBaseTypeOfLiteralType, Checker_getPropertiesOfObjectType, Checker_iteratePropertiesOfUnionOrIntersectionType, Checker_getReducedApparentType, Checker_GetNonNullableType } from "../internal/checker/checker/types.js";
 import { Checker_isOptionalParameter } from "../internal/checker/utilities.js";
 import { Checker_getSignatureFromDeclaration } from "../internal/checker/checker/signatures.js";
 import { getBigIntLiteralValue, getNumberLiteralValue, getStringLiteralValue, signatureHasRestParameter, } from "../internal/checker/checker/state.js";
@@ -33,11 +33,21 @@ import { Checker_TypeToString } from "../internal/checker/printer.js";
 import { ElementFlagsOptional, ElementFlagsRest, ElementFlagsVariadic, ObjectFlagsReference, ObjectFlagsClassOrInterface, ObjectFlagsInterface, SignatureKindCall, SignatureKindConstruct, StructuredType_Properties, TypeFlagsAny, TypeFlagsBigIntLike, TypeFlagsBigIntLiteral, TypeFlagsBooleanLike, TypeFlagsBooleanLiteral, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsESSymbolLike, TypeFlagsIntersection, TypeFlagsNever, TypeFlagsNonPrimitive, TypeFlagsNull, TypeFlagsNumberLike, TypeFlagsNumberLiteral, TypeFlagsObject, TypeFlagsStringLike, TypeFlagsStringLiteral, TypeFlagsStructuredType, TypeFlagsStructuredOrInstantiable, TypeFlagsUnion, TypeFlagsUnknown, TypeFlagsVoidLike, TypeFlagsUndefined, TypeFlagsVoid, Type_Target, Type_TargetTupleType, Type_AsConditionalType, Type_AsInterfaceType, Type_AsTypeReference, Type_AsUnionOrIntersectionType, Type_AsLiteralType, LiteralType_Value, Type_Types, Signature_ThisParameter, } from "../internal/checker/types.js";
 export function readNativeArrayType(checker, type) {
     admitNativeChecker(checker, "work");
-    const element = Checker_getElementTypeOfArrayType(checker, type);
+    if ((type.objectFlags & ObjectFlagsReference) === 0)
+        return undefined;
+    const readonly = nativeArrayMode(checker, Type_Target(type));
+    if (readonly === null)
+        return undefined;
+    const element = Checker_GetTypeArguments(checker, type)[0];
     if (element === undefined)
         return undefined;
     admitNativeChecker(checker, "retained");
-    return Object.freeze({ element, readonly: Type_Target(type) !== checker.globalArrayType });
+    return Object.freeze({ element, readonly });
+}
+function nativeArrayMode(checker, target) {
+    if (target === undefined)
+        return null;
+    return target === checker.globalArrayType ? false : target === checker.globalReadonlyArrayType ? true : null;
 }
 export function createTypeShapeQueries(program, defaultOptions) {
     if (program === undefined || defaultOptions.sourceFile === undefined) {
@@ -147,10 +157,10 @@ export function createTypeShapeQueries(program, defaultOptions) {
         getTypeReferenceArgumentInfos: (type) => withCheckerForType(program, type, defaultOptions, (checker) => {
             if (type === undefined || checker === undefined || !hasFlags(type, TypeFlagsObject))
                 return undefined;
-            return referenceArguments(checker, type, Type_Target(type) ?? type);
+            return referenceArguments(checker, type, Type_Target(type) ?? type, false);
         }),
         acquireInterfaceDeclarations: (target, admit) => acquireTypeEvidence(target, admit, interfaceDeclarations),
-        acquireInterfaceArguments: (type, target, admit) => acquireTypeEvidence(type, admit, (checker, source) => target !== undefined && interfaceTarget(checker, source) === target ? referenceArguments(checker, source, target) : undefined),
+        acquireInterfaceApplication: (type, target, admit) => acquireTypeEvidence(type, admit, (checker, source) => interfaceApplication(checker, source, target)),
         acquireCompletedTypeArgument: (type, parameter, admit) => {
             if (type === undefined || parameter === undefined || type.checker !== parameter.checker)
                 return { kind: "unavailable" };
@@ -216,7 +226,18 @@ export function createTypeShapeQueries(program, defaultOptions) {
 function hasFlags(type, flags) {
     return type !== undefined && (type.flags & flags) !== 0;
 }
-function referenceArguments(checker, type, target) {
+function interfaceApplication(checker, source, target) {
+    if (target === undefined || interfaceTarget(checker, source) !== target)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const nativeArrayReadonly = (source.objectFlags & ObjectFlagsReference) === 0 ? null : nativeArrayMode(checker, target);
+    const arguments_ = referenceArguments(checker, source, target, nativeArrayReadonly !== null);
+    if (arguments_ === undefined)
+        return undefined;
+    admitNativeChecker(checker, "retained");
+    return { source, target, arguments: arguments_, nativeArrayReadonly };
+}
+function referenceArguments(checker, type, target, nativeArray) {
     if ((target.objectFlags & ObjectFlagsClassOrInterface) === 0)
         return undefined;
     const definition = Type_AsInterfaceType(target);
@@ -224,14 +245,16 @@ function referenceArguments(checker, type, target) {
         return undefined;
     const parameters = definition.allTypeParameters;
     const count = Math.max(0, parameters.length - 1);
+    const outer = definition.outerTypeParameterCount;
+    if (nativeArray && (count !== 1 || outer !== 0))
+        return undefined;
     if ((type.objectFlags & ObjectFlagsReference) === 0) {
-        if (count !== 0 || definition.outerTypeParameterCount !== 0)
+        if (count !== 0 || outer !== 0)
             return undefined;
         admitNativeChecker(checker, "retained");
         return Object.freeze([]);
     }
     const arguments_ = Checker_GetTypeArguments(checker, type);
-    const outer = definition.outerTypeParameterCount;
     if (!Number.isSafeInteger(outer) || outer < 0 || outer > count ||
         arguments_.length < count ||
         arguments_.length > count + (definition.thisType === undefined ? 0 : 1))

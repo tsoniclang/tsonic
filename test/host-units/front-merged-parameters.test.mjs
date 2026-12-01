@@ -830,25 +830,37 @@ test("recursive receiver admission preserves the actual source-reader stop befor
   assert.equal(checker.getTypeFromTypeNode(recursive).type === receiver, true);
   assert.equal(propertyRows(typeShape, receiver).find(entry => entry.name === "recursive").type === receiver, true);
   const stop = new Error("actual recursive source reader stopped");
+  let stopAtRecursive = true;
   let reachedLater = false;
   let attempts = 0;
+  let acquired = 0;
   const observed = OpenedProgram.create({ ...checked, getSourceFileQueries(sourceFile) {
     const views = checked.getSourceFileQueries(sourceFile);
     if (sourceFile !== file) return views;
-    return { ...views, checker: { ...checker, acquireSourceType(request, admit) {
+    return { ...views, typeShape: { ...typeShape, acquireInterfaceApplication(type, target, admit) {
+      const result = typeShape.acquireInterfaceApplication(type, target, admit);
+      if (type === receiver && result.kind === "complete") {
+        assert.equal(result.value.nativeArrayReadonly, null);
+        acquired += 1;
+      }
+      return result;
+    }, acquireNativeArrayType(type, admit) {
+      assert.equal(type === receiver, false, "the completed negative application is not reopened");
+      return typeShape.acquireNativeArrayType(type, admit);
+    } }, checker: { ...checker, acquireSourceType(request, admit) {
       if (request.kind === "annotation" && request.node === tail) reachedLater = true;
       const acquired = checker.acquireSourceType(request, admit);
       if (request.kind === "annotation" && request.node === recursive && acquired.kind === "complete") {
         assert.equal(acquired.value.type === receiver, true);
         attempts += 1;
-        throw stop;
+        if (stopAtRecursive) throw stop;
       }
       return acquired;
     } } };
   } }, OpenedProgram.table(program), set.modules.map(entry =>
     OpenedProgram.file(program, entry.kind === "snapshot" ? entry.module : entry.document.module)),
   OpenedProgram.libraryData(program), OpenedProgram.contributions(program));
-  for (const [limit, exact] of [["maximumCapturedFactsPerModule", 173], ["maximumCapturedEdgesPerModule", 232]]) {
+  for (const [limit, exact] of [["maximumCapturedFactsPerModule", 173], ["maximumCapturedEdgesPerModule", 233]]) {
     const captureAt = maximum => captureSingleModule(fixture.front, { ...deps,
       navigationCapture: { ...deps.navigationCapture, [limit]: maximum } }, observed, module);
     primeCaptureReader(captureAt, deps.navigationCapture[limit], stop);
@@ -864,6 +876,12 @@ test("recursive receiver admission preserves the actual source-reader stop befor
     assert.equal(attempts, 1);
     assert.equal(reachedLater, false);
   }
+  stopAtRecursive = false;
+  acquired = 0;
+  const full = captureSingleModule(fixture.front, deps, observed, module);
+  assert.equal(full.kind, "ok");
+  assert.equal(acquired, 1);
+  assert.equal(reachedLater, true);
 });
 
 test("a direct optional callback keeps the selected receiver binder in each qualified applied signature", async () => {
@@ -995,7 +1013,7 @@ test("the exact callback evidence limits preserve the actual annotation reader s
       }
       return acquired;
   } };
-  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 316]]) {
+  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 243], ["maximumCapturedEdgesPerModule", 320]]) {
     const run = cap => capture(observe, { ...limits, [limit]: cap });
     primeCaptureReader(run, limits[limit], stop);
     reads = 0;
@@ -2222,7 +2240,7 @@ for (const wrapped of [false, true]) test(wrapped ? "a same-pointer alias cannot
     assert.equal(read.indexOf(binder) > read.indexOf(first), true);
     return;
   }
-  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 110], ["maximumCapturedEdgesPerModule", 172]]) {
+  for (const [limit, maximum] of [["maximumCapturedFactsPerModule", 117], ["maximumCapturedEdgesPerModule", 181]]) {
     primeCaptureReader(cap => run(limit, cap), limits[limit], stop);
     tupleReads = 0;
     propertyReads = 0;
