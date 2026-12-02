@@ -2338,11 +2338,15 @@ test("every signature part retains its complete group codec value", () => {
 });
 
 test("every closed constraint and variable arm has an independently authored complete wire value", () => {
-  const application = recordGolden("ApplicationConstraintData", { captured: captureGolden, permissionScope: nodeGolden,
-    callee: typeGolden, receiver: typeGolden, typeArguments: arrayGolden([typeGolden]), arguments: arrayGolden([
+  const applicationFields = { captured: captureGolden, permissionScope: nodeGolden, callee: typeGolden,
+    typeArguments: arrayGolden([typeGolden]), arguments: arrayGolden([
       recordGolden("value", { occurrence: nodeGolden, type: typeGolden, tuple: nullGolden, closure: nullGolden }, "value"),
       recordGolden("spread", { occurrence: nodeGolden, type: typeGolden, tuple: arrayGolden([typeGolden, typeGolden]), closure: bodyGolden }, "spread"),
-    ]), candidates: scalarGolden(0, "cand"), result: typeGolden });
+    ]), candidates: scalarGolden(0, "cand"), result: typeGolden };
+  const application = receiver => {
+    const { typeArguments, arguments: arguments_, candidates, result, ...head } = applicationFields;
+    return recordGolden("ApplicationConstraintData", { ...head, receiver, typeArguments, arguments: arguments_, candidates, result });
+  };
   const constraints = [
     recordGolden("eq", { occurrence: nodeGolden, left: typeGolden, right: typeGolden }, "eq"),
     recordGolden("flow", { occurrence: nodeGolden, from: typeGolden, to: typeGolden, role: scalarGolden("initialization"), bindings: bindingGolden }, "flow"),
@@ -2350,7 +2354,9 @@ test("every closed constraint and variable arm has an independently authored com
     recordGolden("op", { occurrence: nodeGolden, operator: scalarGolden("+"), operands: arrayGolden([typeGolden, typeGolden]), result: typeGolden, permissionScope: nullGolden }, "op"),
     recordGolden("member", { occurrence: nodeGolden, receiver: typeGolden, key: textKeyGolden, access: scalarGolden("read"), result: typeGolden, origins: emptyGolden, bindings: bindingGolden }, "member"),
     recordGolden("index", { occurrence: nodeGolden, receiver: typeGolden, key: typeGolden, access: scalarGolden("write"), result: typeGolden, bindings: bindingGolden }, "index"),
-    recordGolden("call", { occurrence: nodeGolden, application }, "call"), recordGolden("construct", { occurrence: nodeGolden, application }, "construct"),
+    recordGolden("call", { occurrence: nodeGolden,
+      application: application(recordGolden("ApplicationReceiver", { occurrence: nodeGolden, type: typeGolden })) }, "call"),
+    recordGolden("construct", { occurrence: nodeGolden, application: application(nullGolden) }, "construct"),
     recordGolden("construct-literal", { occurrence: nodeGolden, construction: scalarGolden("object"), parts: arrayGolden([
       recordGolden("element", { occurrence: nodeGolden, type: typeGolden }, "element"),
       recordGolden("property", { occurrence: nodeGolden, key: textKeyGolden, type: typeGolden }, "property"),
@@ -2374,6 +2380,8 @@ test("every closed constraint and variable arm has an independently authored com
   assertRoundTrip("Constraints", golden.value, golden.text, "13 constraint arms and 4 variable arms with three distinct binder families");
   const reversed = constraintsGolden([...constraints].reverse(), [...variables].reverse());
   assertRoundTrip("Constraints", reversed.value, reversed.text, "element ordering is data, not parser normalization");
+  const unqualified = constraintsGolden([recordGolden("call", { occurrence: nodeGolden, application: application(typeGolden) }, "call")]);
+  assert.notEqual(product.parseConstraints(unqualified.text).kind, "parsed");
 });
 
 test("all seventeen contribution roles preserve complete key payloads and both equality directions", () => {
@@ -2392,7 +2400,7 @@ test("all seventeen contribution roles preserve complete key payloads and both e
 });
 
 test("all contribution role ranks and numeric payload columns have complete adjacent-order opposites", () => {
-  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: 0,
+  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 },
     typeArguments: [], arguments: [
       { kind: "value", occurrence, type: 0, tuple: [0, 0], closure: body },
       { kind: "spread", occurrence, type: 0, tuple: null, closure: body },
@@ -2448,14 +2456,17 @@ test("all contribution role ranks and numeric payload columns have complete adja
       [violation("contribution-order", { kind: "contribution", key: contributions[index].key }, "key")],
       `adjacent canonical keys ${index}/${index + 1}: complete one-error opposite`);
   }
-  fullEqual(product.verifyInference(verificationInput({ ...input, constraints: [{ ...set, constraints: constraints.map((value, index) =>
-    index === 2 ? { ...value, kind: "construct" } : value) }] })), [], "construct applications own the same complete role domains");
+  fullEqual(product.verifyInference(verificationInput({ ...input,
+    contributions: contributions.filter(value => value.key.role.kind !== "receiver-flow"),
+    constraints: [{ ...set, constraints: constraints.map((value, index) =>
+      index === 2 ? { ...value, kind: "construct", application: { ...application, receiver: null } } : value) }],
+  })), [], "constructor applications have no authored receiver contribution");
 });
 
 test("application contribution roles retain actual arguments, closures, receivers and original candidates", () => {
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
-  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: 0, typeArguments: [], arguments: [
+  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 }, typeArguments: [], arguments: [
     { kind: "value", occurrence, type: 0, tuple: null, closure: null },
     { kind: "spread", occurrence, type: 0, tuple: [0, 0], closure: body },
   ], candidates: 0, result: 0 };
@@ -2487,6 +2498,14 @@ test("application contribution roles retain actual arguments, closures, receiver
   ruleCase("contribution-role", { constraints: [set], contributions: [receiver] }, { constraints: [{ ...set,
     constraints: [{ kind: "call", occurrence, application: { ...application, receiver: null } }] }], contributions: [receiver] },
   [violation("contribution-role", { kind: "contribution", key: receiver.key }, "role")], "receiver flow requires the actual receiver");
+  const foreignBody = `B[${definition};default-argument;1]`;
+  const foreignReceiver = { body: foreignBody, node: 0 };
+  const nodes = [{ owner: source, ids: [0] }, { owner: { kind: "body", value: foreignReceiver }, ids: [0] }];
+  for (const [kind, actual] of [["call", foreignReceiver], ["construct", occurrence]]) {
+    const changed = { ...set, constraints: [{ kind, occurrence, application: { ...application, receiver: { occurrence: actual, type: 0 } } }] };
+    ruleCase("constraint-reference", { constraints: [set], nodes }, { constraints: [changed], nodes },
+      [violation("constraint-reference", constraintSite(0), "receiver")], "a receiver is a source operand of a call in its own body");
+  }
   for (const original of [2, 4]) {
     const originalSet = { ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }] };
     const valid = contribution({ kind: "application-result" }, original);
@@ -4705,7 +4724,8 @@ test("the independent logic inventory includes every approved port and every nam
   deepEqual([...resultArms.operations].sort(), ["native-operator", "bigint-operator", "string-operator", "boolean-operator",
     "absence-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion",
     "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort());
-  assert.equal(resultArms.deferred.size, 14);
+  deepEqual([...resultArms.deferred].sort(), ["embed", "domain-fit", "memory-equivalent", "member", "index", "construct-literal",
+    "candidate", "authored-candidate", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort());
   assert.equal(resultArms.public.size, 10);
   deepEqual([...nestedArms.stringOperators].sort(), ["+", "==", "!=", "===", "!==", "<", "<=", ">", ">="].sort());
   deepEqual([...nestedArms.booleanOperators].sort(), ["!", "&&", "||", "==", "!=", "===", "!=="].sort());

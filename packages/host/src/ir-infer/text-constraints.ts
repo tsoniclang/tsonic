@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationConstraintData, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationConstraintData, ApplicationReceiver, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -499,12 +499,18 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     const captured = read("captured", () => hirCoreCaptureSchema, value => value.captured);
     const permissionScope = read("permissionScope", () => nullableSchema(nodeRefSchema), value => value.permissionScope);
     const callee = read("callee", () => tSchema, value => value.callee);
-    const receiver = read("receiver", () => nullableSchema(tSchema), value => value.receiver);
+    const receiver = read("receiver", () => nullableSchema(applicationReceiverSchema), value => value.receiver);
     const typeArguments = read("typeArguments", () => arraySchema(tSchema), value => value.typeArguments);
     const argumentsField = read("arguments", () => arraySchema(applicationArgumentSchema), value => value.arguments);
     const candidates = read("candidates", () => candSchema, value => value.candidates);
     const result = read("result", () => tSchema, value => value.result);
     return { fields: [captured, permissionScope, callee, receiver, typeArguments, argumentsField, candidates, result], value: () => ({ captured: captured.value(), permissionScope: permissionScope.value(), callee: callee.value(), receiver: receiver.value(), typeArguments: typeArguments.value(), arguments: argumentsField.value(), candidates: candidates.value(), result: result.value() }) };
+  });
+
+  const applicationReceiverSchema = recordSchema<ApplicationReceiver>("ApplicationReceiver", "ApplicationReceiver", read => {
+    const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
+    const type = read("type", () => tSchema, value => value.type);
+    return { fields: [occurrence, type], value: () => ({ occurrence: occurrence.value(), type: type.value() }) };
   });
 
   const applicationArgumentSchema: RecordSchema<ApplicationArgument> = unionSchema<ApplicationArgument>("ApplicationArgument",

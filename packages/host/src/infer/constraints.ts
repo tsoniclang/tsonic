@@ -41,7 +41,10 @@ type DraftLiteralPart = DraftProperty
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
 type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type"> & { readonly type: Slot };
 type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
-  readonly application: Omit<CallConstraint["application"], "arguments"> & { readonly arguments: readonly DraftArgument[] };
+  readonly application: Omit<CallConstraint["application"], "arguments" | "receiver"> & {
+    readonly receiver: { readonly occurrence: NodeRef; readonly type: Slot } | null;
+    readonly arguments: readonly DraftArgument[];
+  };
 };
 type DraftConstraint =
   | Omit<FlowConstraint, "from" | "to"> & { readonly from: Slot; readonly to: Slot }
@@ -464,6 +467,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       : constraint.kind === "index" ? { ...constraint, receiver: typeOf(constraint.receiver), key: typeOf(constraint.key) }
       : constraint.kind === "literal" ? { ...constraint, destination: typeOf(constraint.destination) }
       : constraint.kind === "call" || constraint.kind === "construct" ? { ...constraint, application: { ...constraint.application,
+        receiver: constraint.application.receiver === null ? null
+          : { occurrence: constraint.application.receiver.occurrence, type: typeOf(constraint.application.receiver.type) },
         arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type) })) } }
       : constraint.kind === "construct-literal" ? { ...constraint, parts: constraint.parts.map(part => ({ ...part, type: typeOf(part.type) })) }
       : constraint),
@@ -1225,8 +1230,19 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const captured = node.tsonic.application;
     if (captured.kind !== "available" || captured.value.kind !== mode || captured.value.candidates.kind !== "available")
       return notInferredYet(PORT, "the actual captured application candidate inventory", node.origin);
-    if (captured.value.receiver !== null)
-      return notInferredYet(PORT, "the authoritative receiver contribution of a call", node.origin);
+    const receiverId = captured.value.receiver;
+    let receiverNode: Expression<CheckedPhase> | null = null;
+    if (receiverId !== null) {
+      const read = admitTypePublicationStep(deps.typeWork, 2);
+      if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, { query: "constraintsOf", key: group.id });
+      const callee = unparenthesizedExpression<CheckedPhase>(node.expression);
+      if (kind !== "call" || (callee.kind !== "PropertyAccessExpression" && callee.kind !== "ElementAccessExpression")
+        || callee.expression.id !== receiverId)
+        return callerDefect(PORT, "a call receiver contribution must retain its actual checked callee operand");
+      const retain = admitTypePublicationStep(deps.typeWork, 2, 5);
+      if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, node.origin, { query: "constraintsOf", key: group.id });
+      receiverNode = callee.expression;
+    }
     const authoredTypes = node.typeArguments?.nodes ?? [];
     const authoredArguments = node.arguments?.nodes ?? [];
     const typeArguments = captured.value.typeArguments;
@@ -1305,13 +1321,18 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     walk.generation.selectionContexts.push(construction === null
       ? { kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope, authored: walk.draft.authored?.(node.id) ?? null }
       : { kind: "construct", occurrence, origin: node.origin, bindings: walk.draft.bindings, ...construction });
+    walk.draft.evidence.push({ type: callee, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
+      { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
+    let receiver: DraftApplication["application"]["receiver"] = null;
+    if (receiverNode !== null) {
+      receiver = { occurrence: refOf(walk, receiverNode), type: typeAt(walk, receiverNode) };
+      walk.draft.evidence.push({ type: receiver.type, node: receiverNode, component: { kind: "body", value: receiver.occurrence } });
+    }
     const application = {
-      captured: node.tsonic.core, permissionScope: null, callee, receiver: null, typeArguments, arguments: arguments_,
+      captured: node.tsonic.core, permissionScope: null, callee, receiver, typeArguments, arguments: arguments_,
       candidates: captured.value.candidates.value, result,
     } satisfies DraftApplication["application"];
     walk.draft.constraints.push({ kind, occurrence, application });
-    walk.draft.evidence.push({ type: callee, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
-      { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     for (const [index, source] of authoredTypes.entries()) {
       const type = typeArguments[index];
       if (type === undefined || source.tsonic.type.kind !== "available" || source.tsonic.type.value !== type)

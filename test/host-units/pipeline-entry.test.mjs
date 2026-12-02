@@ -27,6 +27,33 @@ test(`public Host analysis source barrier captures the complete actual ${library
   assert.equal(result.value.modules.some(module => module.module.module === fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts")), true);
 });
 
+test("a void receiver call in a base constructor retains its declaration and lexical Self without guessing an override", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      constructor() { this.init(); }
+      init():void {}
+    }
+    class Derived extends Base { init():void {} }
+    export function start():Derived { return new Derived(); }
+  `, ["start"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [base, derived] = module.tree.statements.nodes;
+  const [constructor, method] = base.members.nodes;
+  const activation = module.bodies.find(body => body.body === constructor.tsonic.body);
+  const call = activation.root.statements.nodes[0].expression;
+  const application = call.tsonic.application.value;
+  assert.equal(application.receiver, call.expression.expression.id);
+  const [candidate] = activation.candidateLists[application.candidates.value].candidates;
+  assert.equal(candidate.declaration, method.tsonic.definition);
+  assert.notEqual(candidate.declaration, derived.members.nodes[0].tsonic.definition);
+  assert.deepEqual(candidate.bindings, { kind: "available", value: { classBindings: [], methodBindings: [], capturedBindings: [],
+    selfBindings: [{ kind: "bound", owner: base.tsonic.definition, type: call.expression.expression.tsonic.value.views.read.value }] } });
+});
+
 test("an explicitly selected inline tuple initializes the authored binding destinations through verified Program", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

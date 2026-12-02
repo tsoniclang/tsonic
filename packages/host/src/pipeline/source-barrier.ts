@@ -120,6 +120,12 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       const receiver = signature.receiver.kind === "available" ? signature.receiver.value?.declaration : null;
       if (receiver != null) request(receiver);
     }
+    for (const list of captured.types.candidates) for (const candidate of list.candidates) {
+      const application = candidate.application;
+      if (application.kind !== "call" || application.receiver === null) continue;
+      const declaration = captured.types.signatures[candidate.offer]?.declaration;
+      if (declaration != null) request(declaration);
+    }
     for (const entry of captured.exports) if (entry.typeOnlyStar !== null) request(entry.typeOnlyStar);
     for (const table of captured.types.members) for (const member of table.members) {
       for (const origin of member.origins) if (origin.kind === "source-member") request(origin.occurrence);

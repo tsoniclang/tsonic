@@ -24,12 +24,12 @@ const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
 function ready(source) {
   const { checked, interner, snapshot } = fixture.checkedModuleOf(source);
-  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
   const domain = checkedDomain(checked, fixture.hir);
   const { nodes } = domain;
   const items = new Map(checked.items.map(item => [item.definition, nodes[item.node]]));
   items.set(checked.tree.tsonic.definition, checked.tree);
   const scopes = fixture.hir.deriveDeclarationScopes(checked, nodes);
+  assert.deepEqual(fixture.verifyChecked(checked, interner, [], scopes.bindingScopeOf), []);
   const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes }, scopes, []).definitions
     .map(item => [item.definition, item]));
   const typeWork = fixtureTypeWork(fixture.types);
@@ -98,6 +98,76 @@ function verifyRecord(program, record) {
     readyStaticField: program.deps.readyStaticField,
     authoredCallOffersOf: () => null });
 }
+
+test("selected call contributions retain the actual checked receiver before native dispatch", () => {
+  const program = ready(`
+    class Cell { read(flag:boolean):boolean { return flag; } }
+    export function use(first:Cell, second:Cell, flag:boolean):boolean {
+      first.read(flag);
+      second.read(flag);
+      return new Cell().read(flag);
+    }
+  `);
+  const use = program.checked.tree.statements.nodes[1];
+  const owner = program.groups.find(group => group.bodies.includes(use.tsonic.body));
+  const body = program.domain.bodyOf.get(use.tsonic.body);
+  const calls = body.root.statements.nodes.map(statement => statement.expression);
+  const unit = { query: "solutionOf", key: owner.id };
+  let step = wiring.infer.constraintsOf(program.deps, owner);
+  if (step.kind === "paused") step = wiring.infer.resumeConstraintsOf(program.deps, step.paused, step.requests.map(request => {
+    assert.equal(request.kind, "declaredSignatureOf");
+    const answer = wiring.decls.declaredSignatureOf(program.inputs, request.request, program.domain.sources.cuts);
+    assert.deepEqual([answer.kind, answer.value.kind], ["done", "ok"]);
+    return { kind: request.kind, value: answer.value.value };
+  }));
+  assert.deepEqual([step.kind, step.value.kind], ["done", "ok"]);
+  const generated = step.value.value;
+  const constraints = generated.constraints.find(set => set.body === body.body);
+  const decoded = irInfer.parseConstraints(irInfer.printConstraints(constraints));
+  assert.equal(decoded.kind, "parsed");
+  assert.deepEqual(decoded.value.constraints.filter(constraint => constraint.kind === "call"),
+    constraints.constraints.filter(constraint => constraint.kind === "call"));
+
+  const received = [];
+  const complete = new Error("all actual call contributions observed");
+  const table = program.deps.rules;
+  const observed = { ...program.deps, rules: { ...table, constraints: { ...table.constraints,
+    call: { ...table.constraints.call, enumerate(input) {
+      const scheme = table.constraints.call.enumerate(input);
+      assert.equal(scheme.kind, "ok");
+      const call = calls[received.length];
+      const receiver = input.constraint.application.receiver;
+      assert.deepEqual(receiver.occurrence, { body: body.body, node: call.expression.expression.id });
+      assert.equal(receiver.occurrence.node, call.tsonic.application.value.receiver);
+      assert.deepEqual(input.evidence[2].value.component, { kind: "body", value: receiver.occurrence });
+      assert.equal(input.evidence[2].value.type, receiver.type);
+      const term = fixture.types.readType(program.interner, receiver.type);
+      if (received.length === 2) {
+        assert.equal(term.kind, "open");
+        assert.equal(scheme.value[0].reads.includes(term.variable), true, "a computed receiver is an actual solver dependency");
+      }
+      received.push({ input, contribution: scheme.value[0], origin: call.origin });
+      if (received.length === calls.length) throw complete;
+      return scheme;
+    } },
+  } } };
+  assert.throws(() => wiring.infer.solveGroup(observed, owner, generated, unit), error => error === complete);
+  const [first, second] = received;
+  assert.equal(first.input.evidence[2].value.type, second.input.evidence[2].value.type);
+  const evidence = first.input.evidence.slice();
+  evidence[2] = second.input.evidence[2];
+  Object.defineProperty(evidence, 3, { get() { assert.fail("a crossed receiver cannot open a later authored operand"); } });
+  const scope = program.deps.bindingScopeOf(body.owner);
+  const evaluate = typeWork => table.constraints.call.evaluate({ ...first.input, evidence, contribution: first.contribution,
+    reads: [], authored: null, scope, typeWork, unit, origin: first.origin,
+    referenceArgument: () => assert.fail("a crossed receiver cannot choose argument transport") });
+  assert.throws(() => evaluate(program.deps.typeWork), /requires its actual qualified operand evidence/u);
+  Object.defineProperty(evidence, 2, { get() { assert.fail("a first work refusal cannot open receiver evidence"); } });
+  const work = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 0 });
+  const refusal = evaluate(work);
+  assert.equal(refusal.kind, "refused");
+  assert.equal(evaluate(work).diagnostics[0] === refusal.diagnostics[0], true);
+});
 
 test("ordered native offer continuations stop before reading a later Checked row", async () => {
   const { usedPublicationWork, usedPublicationRecords, publicationRefusalOf } = await import("../../packages/host/dist/ir-types/work.js");
@@ -963,7 +1033,7 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
 function callContext(program, group, constraint) {
   const body = program.domain.bodyOf.get(constraint.occurrence.body);
   const node = program.domain.nodeOf({ kind: "body", value: constraint.occurrence });
-  return { origin: node.origin, authored: false, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
+  return { origin: node.origin, authored: null, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
     unit: { query: "solutionOf", key: group.id } };
 }
 

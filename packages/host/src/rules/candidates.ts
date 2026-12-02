@@ -404,14 +404,15 @@ function commonAuthoredResult(deps: RulesDeps, authored: AuthoredExecutableOffer
 function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConstraint | ConstructConstraint>,
   ordinal: number | null, applied: SigId | null, origin: Origin | null): ReturnType<CallContributionScheme["enumerate"]> {
   const { application, occurrence } = input.constraint;
-  if (application.receiver !== null)
-    return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
+  if (input.constraint.kind === "construct" && application.receiver !== null)
+    return callerDefect("a construction has no authored receiver contribution", origin);
   const reads = new Set<number>();
   const read = (type: typeof application.result): void => {
     const variable = variableOf(deps, type, occurrence, input.group);
     if (variable !== null) reads.add(variable);
   };
   read(application.callee);
+  if (application.receiver !== null) read(application.receiver.type);
   for (const type of application.typeArguments) read(type);
   let rangeAllowed: boolean | null = null;
   for (const argument of application.arguments) {
@@ -436,7 +437,9 @@ function resolveApplication(deps: RulesDeps, input: ApplicationEvaluation) {
   const { application, occurrence } = input.constraint;
   const capturedCallee = input.evidence[0];
   const result = input.evidence[1];
-  const argumentStart = 2 + application.typeArguments.length;
+  const receiverInput = application.receiver;
+  const typeArgumentStart = receiverInput === null ? 2 : 3;
+  const argumentStart = typeArgumentStart + application.typeArguments.length;
   const evidenceCount = argumentStart + application.arguments.reduce((count, argument) => count + 1 + (argument.tuple?.length ?? 0), 0);
   if (input.evidence.length !== evidenceCount || capturedCallee === undefined || result === undefined
     || capturedCallee.value.type !== application.callee || result.value.type !== application.result)
@@ -449,9 +452,19 @@ function resolveApplication(deps: RulesDeps, input: ApplicationEvaluation) {
     if (final === undefined) return callerDefect("an application requires the actual final value of every declared variable read", input.origin);
     return { value: { ...final.value, component: evidence.value.component }, error: final.error };
   };
+  let receiver: InferenceValue | null = null;
+  if (receiverInput !== null) {
+    const evidence = input.evidence[2];
+    const component = evidence?.value.component;
+    if (input.constraint.kind !== "call" || evidence?.value.type !== receiverInput.type || component?.kind !== "body"
+      || receiverInput.occurrence.body !== occurrence.body || component.value.body !== receiverInput.occurrence.body
+      || component.value.node !== receiverInput.occurrence.node)
+      return callerDefect("an application receiver requires its actual qualified operand evidence", input.origin);
+    receiver = resolved(evidence);
+  }
   const callee = resolved(capturedCallee);
   const typeArguments = application.typeArguments.map((type, index) => {
-    const evidence = input.evidence[index + 2];
+    const evidence = input.evidence[index + typeArgumentStart];
     if (evidence === undefined || evidence.value.type !== type)
       return callerDefect("a type argument requires its actual checked occurrence evidence", input.origin);
     return resolved(evidence);
@@ -476,7 +489,8 @@ function resolveApplication(deps: RulesDeps, input: ApplicationEvaluation) {
     return { occurrence: argument.occurrence, kind: argument.kind, value: value.value, tuple };
   });
   const destination = variableOf(deps, application.result, occurrence, null);
-  return { callee, typeArguments, arguments_, destination, error: mergeErrors([callee, ...typeArguments, ...argumentValues]) };
+  return { callee, receiver, typeArguments, arguments_, destination,
+    error: mergeErrors(receiver === null ? [callee, ...typeArguments, ...argumentValues] : [callee, receiver, ...typeArguments, ...argumentValues]) };
 }
 
 function applicationError(deps: RulesDeps, input: ApplicationEvaluation, destination: number | null, error: ErrorValue): Result<ContributionOutcome> {
@@ -581,13 +595,13 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
     evaluate: input => {
       const constraint = input.constraint;
       const { authored, scope, typeWork, origin, unit } = input;
-      if (authored !== null) {
-        const stopped = admitTypePublicationStep(input.typeWork, 0);
+      if (authored !== null || constraint.application.receiver !== null) {
+        const stopped = admitTypePublicationStep(input.typeWork, constraint.application.receiver === null ? 0 : 1);
         if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
       }
-      const { callee, typeArguments, arguments_, destination, error } = resolveApplication(deps, input);
+      const { callee, receiver, typeArguments, arguments_, destination, error } = resolveApplication(deps, input);
       if (error !== null) return applicationError(deps, input, destination, error);
-      const operands = { kind: "call", callee: callee.value, receiver: null,
+      const operands = { kind: "call", callee: callee.value, receiver: receiver?.value ?? null,
         typeArguments: typeArguments.map(argument => argument.value), arguments: arguments_ } satisfies CallOperands;
       const scoped = scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0;
       const publish = (type: TyId, outcome: ConstraintDecision): Result<ContributionOutcome> => {

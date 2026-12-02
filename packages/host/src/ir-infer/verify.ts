@@ -112,6 +112,11 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
         (constraint.kind !== "call" ||
           (input.authoredCallOffersOf(constraint.occurrence, constraint.application.candidates)?.declarations.length ?? 0) < 2))
         emit(output, "candidate-reference", site, "candidates");
+      if ((constraint.kind === "call" || constraint.kind === "construct") && constraint.application.receiver !== null) {
+        const receiver = constraint.application.receiver.occurrence;
+        if (constraint.kind === "construct" || receiver.body !== set.body)
+          emit(output, "constraint-reference", site, "receiver");
+      }
       if (constraint.kind === "discharge") {
         for (const obligation of constraint.obligations)
           if (!ordinal(obligation.index) || !inventory.constraints.has(constraintKey(obligation)))

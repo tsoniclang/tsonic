@@ -171,7 +171,7 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
         value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
       case "closure-result-flow": return ordinal(role.argument) && ordinal(role.result) &&
         value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
-      case "receiver-flow": return value.application.receiver !== null;
+      case "receiver-flow": return value.kind === "call" && value.application.receiver !== null;
       case "application-result": return true;
       case "equality": case "flow": case "member": case "index": case "operator": case "literal": case "protocol":
       case "refinement": case "discharge": case "default": case "construction": return false;

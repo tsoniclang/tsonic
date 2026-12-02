@@ -126,11 +126,16 @@ export interface ApplicationArgument {
   readonly closure: BodyId | null;
 }
 
+export interface ApplicationReceiver {
+  readonly occurrence: NodeRef;
+  readonly type: TyId;
+}
+
 export interface ApplicationConstraintData {
   readonly captured: HirCoreCapture;
   readonly permissionScope: NodeRef | null;
   readonly callee: TyId;
-  readonly receiver: TyId | null;
+  readonly receiver: ApplicationReceiver | null;
   readonly typeArguments: readonly TyId[];
   readonly arguments: readonly ApplicationArgument[];
   readonly candidates: CandidateListId;

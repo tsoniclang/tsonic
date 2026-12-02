@@ -345,7 +345,11 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
       }
       const application = value.application;
       const candidates = inventory.candidates.get(candidateKey(constraint.set.body, application.candidates));
-      matches = matches && candidateInput.kind === value.kind && (candidateInput.receiver === null) === (application.receiver === null) &&
+      const { receiver } = application;
+      const actualReceiver = candidateInput.receiver;
+      const receiverMatches = receiver === null ? actualReceiver === null : actualReceiver?.component.kind === "body"
+        && sameNode(actualReceiver.component.value, receiver.occurrence) && actualReceiver.type === context.finalizedType(receiver.type);
+      matches = matches && candidateInput.kind === value.kind && receiverMatches &&
         candidateInput.typeArguments.length === application.typeArguments.length &&
         candidateInput.arguments.length === application.arguments.length && candidateInput.arguments.every((argument, index) => {
           const original = application.arguments[index];
