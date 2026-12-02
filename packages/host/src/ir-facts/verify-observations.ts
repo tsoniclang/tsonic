@@ -186,9 +186,9 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
     { const stop = chargeResultEntries(account, 2); if (stop !== null) return stop; }
     descriptorPositions.set(row.node, { layout: layoutPosition, field: fieldPosition });
   }
-  let selected: ProjectedBindingValues = { types, bindings };
+  let selected: ProjectedBindingValues = { types, signatures: [], bindings };
   if (instance.bindings.kind === "instantiated" && (types.length !== 0 || bindings.length !== 0)) {
-    const transformed = projectBindingValues(input.types, { types, bindings }, instance.bindings.bindings, input.typeExpansion, {
+    const transformed = projectBindingValues(input.types, { types, signatures: [], bindings }, instance.bindings.bindings, input.typeExpansion, {
       work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count),
     });
     if (transformed.kind !== "complete") return transformed;

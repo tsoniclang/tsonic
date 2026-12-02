@@ -4,6 +4,7 @@ import type {
   BodyId,
   ConstId,
   DefId,
+  ItemNodeRef,
   LocalId,
   LocalRef,
   NodeRef,
@@ -12,7 +13,7 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyInstance, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
@@ -60,6 +61,7 @@ export type MirOperand =
 
 export type MirProjection =
   | { readonly kind: "field"; readonly member: MemberSelection }
+  | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number }
   | { readonly kind: "index"; readonly operand: MirOperand }
   | { readonly kind: "element"; readonly index: number }
   | { readonly kind: "deref" }
@@ -235,6 +237,7 @@ export type MirCallArgument =
 export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
+  | { readonly kind: "construction"; readonly placement: number; readonly execution: Execution }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge
@@ -266,6 +269,7 @@ export type MirTerminator = MirSite & (
       readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "invoke"; readonly operation: TypedOperation; readonly operands: readonly MirOperand[];
       readonly destination: PlaceId | null; readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
+  | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
   | { readonly kind: "array-start"; readonly place: PlaceId; readonly range: MirOperand | null;
       readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
   | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId;

@@ -2,8 +2,10 @@ import type { Violation } from "../diag/contract.js";
 import type { DefId, LocalId, NodeId, PlaceId, SigId, TyId } from "../ids/contract.js";
 import { localId, placeId } from "../ids/index.js";
 import type { Expression } from "../ir-hir/contract.js";
+import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
-import type { ExactRational, LiteralValue, TypeTerm } from "../ir-types/contract.js";
+import { classConstructionOf } from "../ir-tir/index.js";
+import type { ExactRational, LiteralValue, Signature, TypeTerm } from "../ir-types/contract.js";
 import { literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirRule, MirRvalue, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
@@ -48,6 +50,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       for (const operand of terminator.operands) operands.push(operand);
       if (terminator.destination !== null) operands.push({ kind: "place", place: terminator.destination });
       break;
+    case "class-allocate": operands.push({ kind: "place", place: terminator.destination }); break;
     case "check": operands.push({ kind: "place", place: terminator.place }); break;
     case "array-start":
       if (terminator.range !== null) operands.push(terminator.range);
@@ -577,6 +580,13 @@ export function verifyValues(
   const types: TypeReference[] = [];
   const signatures: SignatureReference[] = [];
   const result = { violations, types, signatures, stages: false };
+  let classAllocations: Set<NodeId> | null = null;
+  const hasAllocated = (node: NodeId): boolean => {
+    const known = classAllocations ??= new Set();
+    if (known.has(node)) return true;
+    known.add(node);
+    return false;
+  };
   if (meter.exhausted) return result;
   const reference = (type: TyId, site: MirViolationSite): boolean => {
     chargeWork(meter, 1);
@@ -613,11 +623,13 @@ export function verifyValues(
       ? staticTarget(node.operand) : null;
   };
   const placeType = (place: PlaceId, site: MirViolationSite, staticTarget?: DefId | null,
-    staticRule: "static-read-exact" | "static-write-exact" = "static-read-exact"): TyId | null => {
+    staticRule: "static-read-exact" | "static-write-exact" = "static-read-exact", initialize = false): TyId | null => {
     const selected = densePosition(place, body.places.length) ? body.places[place] : undefined;
     if (selected === undefined || !Object.is(selected.id, place)) { report("operand-resolves", site); return null; }
     if (staticTarget !== undefined && (selected.base.kind === "static" ? selected.base.definition !== staticTarget : staticTarget !== null))
       report(staticRule, site);
+    if (!initialize && (selected.base.kind === "place" || selected.base.kind === "checked")
+      && selected.base.projection.kind === "initialization-field") report("projection-valid", site);
     return selected.storage;
   };
   const operandType = (operand: MirOperand, site: MirViolationSite, readFrom: DefId | null = null): TyId | null => {
@@ -629,6 +641,28 @@ export function verifyValues(
   };
   const match = (actual: TyId | null, expected: TyId, rule: MirRule, site: MirViolationSite): void => {
     if (actual !== null && !Object.is(actual, expected)) report(rule, site);
+  };
+  const callArguments = (call: Extract<MirTerminator, { readonly kind: "call" }>, signature: Signature,
+    mappings: readonly ParameterMapping[], hasSource: boolean, site: MirViolationSite): void => {
+    if (signature.parameters.length !== call.arguments.length) report("call-arguments-total", site);
+    let omitting = false;
+    for (const [position, argument] of call.arguments.entries()) {
+      const parameter = signature.parameters[position];
+      if (argument.kind === "omitted") {
+        if (parameter === undefined || !parameter.acceptsOmission || parameter.kind === "rest") report("omission-admitted", site);
+        omitting = true;
+        continue;
+      }
+      if (omitting && (parameter === undefined || parameter.kind !== "rest")) report("omission-admitted", site);
+      const actual = argument.kind === "value" ? operandType(argument.operand, site) : placeType(argument.place, site);
+      if (parameter !== undefined) {
+        const mapping = mappings[position];
+        const exact = mapping?.kind === "reference-argument" ? hasSource && argument.kind === "value" && argument.passing === "by-value"
+          && actual === mapping.view.caller && mapping.view.formal === parameter.type : actual === null || Object.is(actual, parameter.type);
+        if (argument.passing !== parameter.passing || !exact)
+          violations.push({ rule: "argument-passing-exact", site, detail: [{ kind: "number", value: position }] });
+      }
+    }
   };
   const selectedType = (node: SourceNode | undefined): TyId | null => {
     if (node === undefined) return null;
@@ -866,11 +900,23 @@ export function verifyValues(
     if (place.base.kind !== "place" && place.base.kind !== "checked" || !densePosition(place.base.place, position)) continue;
     const parent = body.places[place.base.place];
     if (parent === undefined || !Object.is(parent.id, place.base.place)) continue;
+    if ((parent.base.kind === "place" || parent.base.kind === "checked") && parent.base.projection.kind === "initialization-field")
+      report("projection-valid", site);
     const parentTerm = term(parent.storage);
     const projection = place.base.projection;
     let projected: TyId | null = null;
     switch (projection.kind) {
       case "field": break;
+      case "initialization-field": {
+        if (!admitWork(meter, 2)) return result;
+        const node = place.base.tir.body === body.body ? findSourceNode(nodes, place.base.tir.node)?.node : undefined;
+        const plan = classConstructionOf(node);
+        const step = plan !== null && densePosition(projection.placement, plan.steps.length) ? plan.steps[projection.placement] : undefined;
+        if (place.base.kind !== "place" || step?.kind !== "initialize-field" || step.declaration.owner !== projection.field.owner
+          || step.declaration.node !== projection.field.node || parent.storage !== plan?.receiver.storage)
+          report("projection-valid", site);
+        break;
+      }
       case "element":
         if (place.base.tir.body === context.source.body) {
           const source = findSourceNode(nodes, place.base.tir.node);
@@ -1006,12 +1052,57 @@ export function verifyValues(
         }
         break;
       case "check": placeType(terminator.place, site); break;
+      case "class-allocate": {
+        chargeWork(meter, 1);
+        if (meter.exhausted) return result;
+        const source = sourceNode?.node;
+        const plan = source?.kind === "NewExpression" ? source.tsonic.classConstruction : null;
+        const actual = placeType(terminator.destination, site);
+        const place = body.places[terminator.destination];
+        const local = place?.base.kind === "local" ? body.locals[place.base.local] : undefined;
+        if (plan === null || plan.decision.execution.kind !== "allocation"
+          || actual !== plan.receiver.storage || local?.role.kind !== "temporary"
+          || (plan.decision.execution.failure === "abort" ? terminator.unwind.kind !== "abort"
+            : terminator.unwind.kind !== "handler" && terminator.unwind.kind !== "carry" && terminator.unwind.kind !== "escape")
+          || hasAllocated(terminator.tir.node))
+          report("operation-selected", site);
+        break;
+      }
       case "array-start":
         result.stages = true;
         placeType(terminator.place, site);
         if (terminator.range !== null) operandType(terminator.range, site);
         break;
       case "call": {
+        if (terminator.callee.kind === "construction") {
+          if (!admitWork(meter, 1)) return result;
+          const plan = classConstructionOf(sourceNode?.node);
+          const placement = terminator.callee.placement;
+          const step = plan !== null && densePosition(placement, plan.steps.length) ? plan.steps[placement] : undefined;
+          if (plan === null || step === undefined) { report("operation-selected", site); break; }
+          if (step.kind === "initialize-field") {
+            if (terminator.arguments.length !== 0) report("call-arguments-total", site);
+            if (terminator.destination === null) report("call-destination-type", site);
+            else placeType(terminator.destination, site, undefined, "static-write-exact", true);
+          } else {
+            const { target } = plan.decision;
+            if (target.kind !== "declared") { report("operation-selected", site); break; }
+            if (!signatureReference(target.signature, site)) return result;
+            const signature = context.types.signatures[target.signature];
+            if (signature !== undefined) callArguments(terminator, signature, target.parameters, true, site);
+            if (terminator.destination !== null) report("call-destination-type", site);
+          }
+          const receiver = terminator.receiver;
+          if (receiver?.kind !== "place") report("call-receiver-exact", site);
+          else {
+            match(placeType(receiver.place, site), plan.receiver.storage, "call-receiver-exact", site);
+            const place = body.places[receiver.place];
+            const local = place?.base.kind === "local" ? body.locals[place.base.local] : undefined;
+            if (local?.role.kind !== (plan.decision.execution.kind === "allocation" ? "temporary" : "receiver"))
+              report("call-receiver-exact", site);
+          }
+          break;
+        }
         if (terminator.callee.kind === "body") {
           // The signature of an internal body is not a record of this context; operands and the destination resolve.
           for (const capture of terminator.callee.captures) {
@@ -1042,7 +1133,7 @@ export function verifyValues(
           const actual = operandType(terminator.callee.operand, site);
           if (sourceNode !== undefined) {
             const node = sourceNode.node;
-            if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+            if (node.kind === "CallExpression") {
               const payload = node.expression.tsonic;
               if (payload !== null && "convertedType" in payload) match(actual, payload.convertedType, "operation-selected", site);
             }
@@ -1057,29 +1148,7 @@ export function verifyValues(
             if (terminator.receiver !== null) { operandType(terminator.receiver, site); report("call-receiver-exact", site); }
           } else if (terminator.receiver === null) report("call-receiver-exact", site);
           else match(operandType(terminator.receiver, site), signature.receiver, "call-receiver-exact", site);
-          if (signature.parameters.length !== terminator.arguments.length) report("call-arguments-total", site);
-          let omitting = false;
-          for (const [position, argument] of terminator.arguments.entries()) {
-            const parameter = signature.parameters[position];
-            if (argument.kind === "omitted") {
-              // A call may omit only what the callee's signature lets be omitted.
-              if (parameter === undefined || !parameter.acceptsOmission || parameter.kind === "rest") report("omission-admitted", site);
-              omitting = true;
-              continue;
-            }
-            // Omitted fixed arguments are a suffix: an entry is named by a count. The rest vector is always supplied.
-            if (omitting && (parameter === undefined || parameter.kind !== "rest")) report("omission-admitted", site);
-            const actual = argument.kind === "value" ? operandType(argument.operand, site) : placeType(argument.place, site);
-            if (parameter !== undefined) {
-              const mapping = decision.parameters[position];
-              const exact = mapping?.kind === "reference-argument"
-                ? sourceNode !== undefined && argument.kind === "value" && argument.passing === "by-value"
-                  && actual === mapping.view.caller && mapping.view.formal === parameter.type
-                : actual === null || Object.is(actual, parameter.type);
-              if (argument.passing !== parameter.passing || !exact)
-                violations.push({ rule: "argument-passing-exact", site, detail: [{ kind: "number", value: position }] });
-            }
-          }
+          callArguments(terminator, signature, decision.parameters, sourceNode !== undefined, site);
         } else {
           if (terminator.receiver !== null) operandType(terminator.receiver, site);
           for (const argument of terminator.arguments) {

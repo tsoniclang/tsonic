@@ -142,6 +142,7 @@ export function verifyLaws(
         written(terminator.destination);
         completion(terminator.step, terminator.tir.node, sourceOf(terminator.tir), terminator.destination, block.id, null);
         break;
+      case "class-allocate": written(terminator.destination); break;
       case "await": written(terminator.destination); break;
       case "yield": case "delegate": written(terminator.destination); written(terminator.return.destination); break;
       case "goto": case "switch": case "check": case "throw": case "return": case "unreachable": break;
@@ -193,7 +194,7 @@ export function verifyLaws(
       if (projection.kind !== "index" || projection.operand.kind === "constant" || indexCell >= 0 && handedOut[indexCell] !== 1)
         privateLocation[position] = 1;
     }
-    if (place.base.kind === "checked" && Object.is(place.id, position)) {
+    if (place.base.kind === "checked" && place.base.projection.kind !== "initialization-field" && Object.is(place.id, position)) {
       if (place.base.tir.body === context.source.body) {
         // One node can carry checks of several kinds (an element that is also narrowed); each kind has one view.
         const key = place.base.tir.node * 6 + viewKind(place.base.projection);
@@ -262,7 +263,7 @@ export function verifyLaws(
   /** The block a terminator continues to, or -1. */
   const continues = (block: MirBlock, position: number): number => {
     switch (block.terminator.kind) {
-      case "goto": case "check": case "call": case "invoke": case "array-start": case "await": case "yield": case "delegate":
+      case "goto": case "check": case "call": case "invoke": case "array-start": case "class-allocate": case "await": case "yield": case "delegate":
       case "cleanup-enter": case "cleanup-discard": case "cleanup-resume":
         return readContinuation(control, position);
       case "switch": case "throw": case "return": case "unreachable": case "unwind-propagate": return -1;
@@ -739,9 +740,10 @@ export function verifyLaws(
     let occurrence: string | null = null;
     switch (terminator.kind) {
       case "call": {
-        const callee = terminator.callee.kind === "body" ? null : texts.callee(terminator.callee.resolution);
+        const callee = terminator.callee.kind === "direct" || terminator.callee.kind === "indirect" ? texts.callee(terminator.callee.resolution) : null;
         step(terminator.step, source, callee, null, terminator.destination, block.id, null);
-        occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}` : `call:${callee}`;
+        occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}`
+          : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}` : `call:${callee}`;
         break;
       }
       case "invoke": {
@@ -841,6 +843,7 @@ function decisionOfLocation(location: AccessLocation): ViewDecision | null {
  */
 function decisionOfView(base: ProjectedBase, source: SourceNode | undefined): ViewDecision | null {
   if (base.projection.kind === "field") return decisionOfLocation(base.projection.member.decision.location);
+  if (base.projection.kind === "initialization-field") return { check: { kind: "none" }, receiver: "by-reference" };
   if (source === undefined) return null;
   const payload = source.node.tsonic;
   if (base.projection.kind === "refined") {
@@ -886,7 +889,7 @@ interface StableSet {
 type CheckedBase = Extract<MirPlaceBase, { readonly kind: "checked" }>;
 
 /** The position of a projection kind among the six kinds. */
-function viewKind(projection: MirProjection): number {
+function viewKind(projection: Exclude<MirProjection, { readonly kind: "initialization-field" }>): number {
   switch (projection.kind) {
     case "field": return 0;
     case "index": return 1;

@@ -6,7 +6,7 @@ import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./veri
 import { escapeTargetKey } from "./escape-key.js";
 import { summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { Violation } from "../diag/contract.js";
-import type { BlockId, NodeId, NodeRef } from "../ids/contract.js";
+import type { BlockId, NodeId, NodeRef, OriginsId, PlaceId } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey } from "../ids/index.js";
 import type { DeclarationTarget } from "../ir-hir/contract.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
@@ -296,7 +296,7 @@ for (const violation of rows) {
         { const stop = path(value.path, site); if (stop !== null) return stop; } break;
       case "receiver":
         if (!validIndex(tir.signature, context.types.signatures.length) || !Object.is(context.types.signatures[tir.signature]?.id, tir.signature) ||
-          context.types.signatures[tir.signature]?.receiver === null) { const stop = report("producer-resolves", site, "A receiver escape retains an actual receiver slot."); if (stop !== null) return stop; }
+          context.types.signatures[tir.signature]?.receiver === null && tir.classReceiver === undefined) { const stop = report("producer-resolves", site, "A receiver escape retains an actual receiver slot."); if (stop !== null) return stop; }
         { const stop = path(value.path, site); if (stop !== null) return stop; } break;
       case "callback": case "suspension":
         if (value.at.kind === "node") {
@@ -331,7 +331,8 @@ for (const violation of rows) {
     if (row.kind === "parameter" && (!validIndex(row.index, tir.params.length) || tir.params[row.index] === undefined) ||
       row.kind === "capture" && (!validIndex(row.index, tir.captures.length) || tir.captures[row.index] === undefined) ||
       row.kind === "receiver" && (!validIndex(tir.signature, context.types.signatures.length) ||
-        !Object.is(context.types.signatures[tir.signature]?.id, tir.signature) || context.types.signatures[tir.signature]?.receiver === null)) {
+        !Object.is(context.types.signatures[tir.signature]?.id, tir.signature)
+        || context.types.signatures[tir.signature]?.receiver === null && tir.classReceiver === undefined)) {
       { const stop = report("producer-resolves", site, "A producer retains its actual body parameter, receiver or captured-location slot."); if (stop !== null) return stop; }
     }
   }
@@ -561,6 +562,22 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  { const stop = node(read.node); if (stop !== null) return stop; } { const stop = place(read.place, at(read.node)); if (stop !== null) return stop; } { const stop = origins(read.origins, at(read.node)); if (stop !== null) return stop; } }
+  const readOriginsAt = (node: NodeId, place: PlaceId): OriginsId | DataflowStop | null => {
+    let lower = 0;
+    let upper = facts.origins.reads.length;
+    while (lower < upper) {
+      const probe = chargeWork(account, 1);
+      if (probe !== null) return probe;
+      const middle = lower + Math.floor((upper - lower) / 2);
+      const actual = facts.origins.reads[middle];
+      if (actual === undefined) return null;
+      const order = compareNumbers(actual.node, node) || compareNumbers(actual.place, place);
+      if (order < 0) lower = middle + 1;
+      else if (order > 0) upper = middle;
+      else return actual.origins;
+    }
+    return null;
+  };
   { const stop = ordered(facts.origins.subjects, "subjects-order", (left, right) => compareNumbers(left.node, right.node) || compareText(left.role, right.role) ||
     compareNullableNumber(left.path, right.path, -1), row => at(row.node)); if (stop !== null) return stop; }
   for (const subject of facts.origins.subjects) {
@@ -663,16 +680,18 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     if (read !== null) return read;
     const block = validIndex(invocation.point.block, mir.blocks.length) ? mir.blocks[invocation.point.block] : undefined;
     const operation = invocation.point.statement === null ? block?.terminator : undefined;
-    if (operation?.kind !== "call" || operation.tir.body !== facts.execution.instance.body || operation.tir.node !== invocation.node) {
+    const syntax = nodes.get(invocation.node);
+    if (operation?.kind !== "call" || operation.callee.kind === "construction" || syntax?.kind === "NewExpression"
+      || syntax?.kind === "CallExpression" && "classConstruction" in syntax.tsonic
+      || operation.tir.body !== facts.execution.instance.body || operation.tir.node !== invocation.node) {
       const stop = report("cross-owner-qualified", site, "An invocation retains its actual MIR call occurrence and qualified source node.");
       if (stop !== null) return stop;
     }
-    const syntax = nodes.get(invocation.node);
-    const phase = syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression" || syntax?.kind === "TaggedTemplateExpression"
+    const phase = syntax?.kind === "CallExpression" || syntax?.kind === "TaggedTemplateExpression"
       ? syntax.tsonic : null;
     const application = phase !== null && "application" in phase && phase.application.kind === "decided" ? phase.application.decision : null;
     const authored = new Map<NodeId, number>();
-    if (syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression") {
+    if (syntax?.kind === "CallExpression") {
       const args = syntax.arguments;
       if (args !== null && "kind" in args) {
         const stop = report("cross-owner-qualified", site, "A layout quotation is not a runtime invocation.");
@@ -722,19 +741,9 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
           const incoming = receiver?.arguments[mapping.parameter];
           let found = false;
           if (argument?.kind === "value" && argument.operand.kind === "place" && incoming?.kind === "provided") {
-            let lower = 0;
-            let upper = facts.origins.reads.length;
-            while (lower < upper) {
-              const probe = chargeWork(account, 1);
-              if (probe !== null) return probe;
-              const middle = lower + Math.floor((upper - lower) / 2);
-              const actual = facts.origins.reads[middle];
-              if (actual === undefined) break;
-              const order = compareNumbers(actual.node, invocation.node) || compareNumbers(actual.place, argument.operand.place);
-              if (order < 0) lower = middle + 1;
-              else if (order > 0) upper = middle;
-              else { found = actual.origins === incoming.origins; break; }
-            }
+            const actual = readOriginsAt(invocation.node, argument.operand.place);
+            if (actual !== null && typeof actual !== "number") return actual;
+            found = actual === incoming.origins;
           }
           if (!found) {
             const stop = report("context-arguments-total", site, "A native rest context retains the Origins of the actual assembled ABI operand.");
@@ -1052,7 +1061,8 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
-      const selected = call.callee.kind === "body" ? call.callee.instance : call.callee.resolution.activation;
+      const selected = call.callee.kind === "body" ? call.callee.instance
+        : call.callee.kind === "construction" ? call.callee.execution.instance : call.callee.resolution.activation;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
         if (work !== null) return work;
@@ -1060,6 +1070,16 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (selected === null || selected.body !== activated.body || !sameBindings(selected.bindings, activated.bindings)) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the complete selected instance of its actual MIR callee.");
         if (stop !== null) return stop;
+      } else if (call.callee.kind === "construction" || call.callee.kind === "body" && call.receiver !== null) {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        const receiver = facts.arena.contexts[activation.context]?.receiver;
+        const actual = call.receiver?.kind === "place" ? readOriginsAt(activation.node, call.receiver.place) : null;
+        if (actual !== null && typeof actual !== "number") return actual;
+        if (actual === null || receiver !== actual) {
+          const stop = report("cross-owner-qualified", site, "A construction activation retains its actual physical receiver argument.");
+          if (stop !== null) return stop;
+        }
       } else if (call.callee.kind !== "body" && !selectedActivations.has(selectedActivationKey(activation.point, activation.node, activation.context, activated))) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");
         if (stop !== null) return stop;

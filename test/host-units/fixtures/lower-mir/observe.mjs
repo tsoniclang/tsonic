@@ -4,7 +4,7 @@
 
 import { transferMirCompletion } from "../../../../packages/host/dist/ir-mir/index.js";
 
-const EFFECT_KINDS = new Set(["call", "invoke", "await", "yield", "delegate", "throw", "check"]);
+const EFFECT_KINDS = new Set(["call", "invoke", "await", "yield", "delegate", "throw", "check", "class-allocate"]);
 
 export const blockOf = (mir, id) => {
   const block = mir.blocks.find(candidate => candidate.id === id);
@@ -27,7 +27,7 @@ export function edgesOf(terminator) {
     case "goto": return [{ edge: "normal", target: terminator.target }];
     case "switch": return [...terminator.targets.map(target => ({ edge: "case", constant: target.constant, target: target.target })),
       { edge: "otherwise", target: terminator.otherwise }];
-    case "call": case "invoke": case "check": return [{ edge: "normal", target: terminator.next }, ...unwind];
+    case "call": case "invoke": case "check": case "class-allocate": return [{ edge: "normal", target: terminator.next }, ...unwind];
     case "await": return [{ edge: "resume", target: terminator.resume }, ...unwind];
     case "yield": case "delegate": return [{ edge: "resume", target: terminator.resume },
       { edge: "return", target: terminator.return.target }, ...unwind];

@@ -3821,7 +3821,9 @@ for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indi
     ...setup.body.blocks[0].terminator, callee: { kind: "indirect", resolution: selected, operand: { kind: "constant", constant: callee.id } },
   } }, setup.body.blocks[1]] };
   const at = { kind: "instruction", block: 0, statement: null };
-  same(verified(body, input), [], "the verifier transports the complete supplied selection; it does not rerun source overload rules");
+  const expected = constructor ? [expectedViolation("operation-selected", at)] : [];
+  same(verified(body, input), expected, constructor ? "a new expression cannot issue an ordinary indirect call"
+    : "the verifier transports the complete supplied selection; it does not rerun source overload rules");
   const wrong = { ...body, constants: [argument, { ...callee, type: identities.tyId(4) }] };
   same(verified(wrong, input), [expectedViolation("operation-selected", at)], "the actual expression/tag callable type cannot be replaced with unknown");
 });

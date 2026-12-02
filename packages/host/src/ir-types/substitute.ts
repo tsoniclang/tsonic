@@ -553,24 +553,44 @@ export const substituteSignature: SubstituteSignature = (interner, roots, bindin
   return transformRoots(interner, "signature", roots, bindings, limits, signatureIdentifier, mode, constructionAdmission(commitment));
 };
 
+function projectRoots<Identity extends number, Stop extends TypeTableAdmissionStop>(
+  environment: SubstitutionEnvironment, kind: "type" | "signature", roots: readonly Identity[],
+  identity: (value: number) => Identity, account: TypeTableAdmissionWork<Stop>,
+): ExpansionResult<readonly (Identity | null)[]> | Stop {
+  const values: (Identity | null)[] = [];
+  for (let position = 0; position < roots.length; position += 1) {
+    const stop = visitBindingValue(environment) ?? account.work(1) ?? account.retain(1);
+    if (stop !== null) return stop;
+    const root = roots[position];
+    if (root === undefined) throw new TypeError("ir-types: a substitution root vector contains no holes.");
+    const result = transform(environment, kind, root, "lexical", account);
+    if (result.kind !== "complete") return result;
+    values.push(result.value === null ? null : identity(result.value));
+  }
+  return { kind: "complete", value: values };
+}
+
+const noProjectedSignatures: readonly (SigId | null)[] = [];
+
 export const projectBindingValues: ProjectBindingValues = (interner, input, bindings, limits, account) => {
   const initial = account.work(0) ?? account.retain(2);
   if (initial !== null) return initial;
   const prepared = prepareSubstitution(interner, bindings, limits, account, "project");
   if (prepared.kind !== "complete") return prepared;
   const environment = prepared.value;
-  const types: (TyId | null)[] = [];
+  const types = projectRoots(environment, "type", input.types, typeIdentifier, account);
+  if (types.kind !== "complete") return types;
+  const offeredSignatures = input.signatures;
+  let signatures = noProjectedSignatures;
+  if (offeredSignatures.length !== 0) {
+    const retained = account.retain(1);
+    if (retained !== null) return retained;
+    const projected = projectRoots(environment, "signature", offeredSignatures, signatureIdentifier, account);
+    if (projected.kind !== "complete") return projected;
+    signatures = projected.value;
+  }
   const values: (BindingVector | null)[] = [];
   const entry = (records: number) => visitBindingValue(environment) ?? account.work(1) ?? account.retain(records);
-  for (let position = 0; position < input.types.length; position += 1) {
-    const stop = entry(1);
-    if (stop !== null) return stop;
-    const type = input.types[position];
-    if (type === undefined) throw new TypeError("ir-types: a substitution root vector contains no holes.");
-    const result = transform(environment, "type", type, "lexical", account);
-    if (result.kind !== "complete") return result;
-    types.push(result.value === null ? null : typeIdentifier(result.value));
-  }
   for (let position = 0; position < input.bindings.length; position += 1) {
     const stop = entry(1);
     if (stop !== null) return stop;
@@ -619,5 +639,5 @@ export const projectBindingValues: ProjectBindingValues = (interner, input, bind
     }
     values.push(complete ? output : null);
   }
-  return { kind: "complete", value: { types, bindings: values } };
+  return { kind: "complete", value: { types: types.value, signatures, bindings: values } };
 };

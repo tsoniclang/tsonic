@@ -10,8 +10,9 @@ import { admitDefaultInitializer as admitInitializer, bodyOccurrenceSlots as occ
 import { parseTypedBody } from "./parse.js";
 import { printTypedBody } from "./print.js";
 import { selectionKey } from "./selection-key.js";
-import type { CallArgumentOperation, TupleArrayElementOperation } from "./contract.js";
+import type { CallArgumentOperation, ClassConstructionOf, TupleArrayElementOperation, VisitConstructionPlacements } from "./contract.js";
 import { callArgumentOperation as argumentOperation } from "./argument-operation.js";
+import { classConstructionOf as constructionOf, visitConstructionPlacements as constructionPlacements } from "./class-construction.js";
 import { tupleArrayElementOperation as arrayElementOperation } from "./verify-applications.js";
 import { tirOperationsOf as operationsOf, verifyTypedBody, verifyTypedModule } from "./verify.js";
 
@@ -22,6 +23,8 @@ export const verifyTir: VerifyTir = verifyTypedBody;
 export const verifyTirModule: VerifyTirModule = verifyTypedModule;
 export const memberSelectionKey: MemberSelectionKey = selectionKey;
 export const tirOperationsOf: TirOperationsOf = operationsOf;
+export const visitConstructionPlacements: VisitConstructionPlacements = constructionPlacements;
+export const classConstructionOf: ClassConstructionOf = constructionOf;
 export const chapterSyntaxSlots: ChapterSyntaxSlots = chapterSlots;
 export const chapterTransportSlots: ChapterSyntaxSlots = transportSlots;
 export const isLayoutOperandBody: IsLayoutOperandBody = layoutOperandBody;

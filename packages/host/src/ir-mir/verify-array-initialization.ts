@@ -3,7 +3,7 @@ import type { BlockId, LocalId, NodeId, PlaceId, TyId } from "../ids/contract.js
 import type { NativeArrayConstructionOperation } from "../ir-infer/contract.js";
 import type { TypeTable } from "../ir-types/contract.js";
 import type { MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirUnwind, MirViolationSite } from "./contract.js";
-import { tupleArrayElementOperation } from "../ir-tir/index.js";
+import { classConstructionOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWork, densePosition, edgePosition, findSourceNode, reversePostorder } from "./verify-control.js";
 import type { ControlFlow, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
 import type { PlaceLocation } from "./verify-storage.js";
@@ -65,7 +65,9 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
     const node = start.tir.body === body.body ? findSourceNode(nodes, start.tir.node)?.node : undefined;
     const construction = node?.kind === "ArrayLiteralExpression" && node.tsonic.role === "value" ? node.tsonic.construction : null;
     const application = node?.kind === "CallExpression" && "application" in node.tsonic ? node.tsonic.application : null;
-    const mapping = application?.kind === "decided" ? application.decision.callee.decision.parameters.at(-1) : undefined;
+    const target = classConstructionOf(node)?.decision.target;
+    const mapping = target?.kind === "declared" ? target.parameters.at(-1)
+      : application?.kind === "decided" ? application.decision.callee.decision.parameters.at(-1) : undefined;
     const rest = mapping?.kind === "array-rest" ? mapping : null;
     const decision = rest?.plan ?? (construction?.kind === "decided" ? construction.decision.decision : null);
     const operation = decision?.operation;
@@ -139,7 +141,10 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
     if (block === undefined) continue;
     const call = block.terminator;
     if (call.kind === "call" && call.callee.kind !== "body") {
-      const mapping = call.callee.resolution.decision.parameters.at(-1);
+      const target = call.callee.kind === "construction" && call.tir.body === body.body
+        ? classConstructionOf(findSourceNode(nodes, call.tir.node)?.node)?.decision.target : undefined;
+      const mapping = call.callee.kind === "construction" ? target?.kind === "declared" ? target.parameters.at(-1) : undefined
+        : call.callee.resolution.decision.parameters.at(-1);
       if (mapping?.kind === "array-rest") {
         if (!admitWork(meter, 1)) return [];
         const actual = call.arguments[mapping.parameter];

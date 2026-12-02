@@ -1,7 +1,7 @@
 import type { DefId, TyId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { BindingVector, ExactRational, MemberKey } from "../ir-types/contract.js";
 import type { CapturedFact, ImportTarget, DeclarationTarget, LayoutCallRole } from "../ir-hir/contract.js";
-import type { DeclarationNameExpression, TirEnumResolution, TypedCall, TypedLayoutApplication, TypedValueOccurrence, TypedValue } from "../ir-tir/contract.js";
+import type { DeclarationNameExpression, TirClassConstruction, TirEnumResolution, TypedCall, TypedClassConstruction, TypedLayoutApplication, TypedValueOccurrence, TypedValue } from "../ir-tir/contract.js";
 import type { ApplicationDecision, ClosureDecision, ConstructionPartDecision, RuleOutcome, RefinementDecision } from "../ir-infer/contract.js";
 import type { TypedOperation, TirResolution, MemberSelection, TirApplication, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedName, TypedPropertyKey, TypedString, TypedNumber, TypedBigInt, TypedKeyword, TypedBinary, TypedUnary, TypedPrefix, TypedUpdate, TypedConditional, TargetAccess, TypedMember, TypedApplication, TypedProtocolValue, TypedSpread, TypedObjectSpread, TypedConstruction, TypedTemplate, TypedInstantiation, TypedProperty, TypedShorthand, TypedOmission, TypedIteration, TypedControlTransfer, TypedDecorator, TypedVariableList, TypedCallable, TypedClosure, TypedClass, TypedClassValue } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextStep } from "./parse-values.js";
@@ -15,16 +15,18 @@ import { readCapturedFactText, readDeclarationTargetText, readImportTargetText }
 import { readApplicationDecisionText, readClosureDecisionText, readConstructionPartDecisionText, readRefinementDecisionText, readRuleOutcomeText } from "./parse-inference.js";
 import { readConversionDecisionText, readTirDemandText, readTirResolutionText, readTargetAccessText, readTirApplicationText, readTirProtocolText, readTypedOperationText, readTirSelectionText, readMemberSelectionText } from "./parse-tir.js";
 import { readTypedCallableText, readTypedClassText } from "./parse-phase-declarations.js";
-import { readEnumResolutionText, readTypedValueFields } from "./parse-tir.js";
+import { readEnumResolutionText, readTypedValueFields, readTypedValuePayload } from "./parse-tir.js";
+import { readClassConstructionText } from "./parse-class-construction.js";
 
 function readNameableText<Value, Root>(cursor: Cursor, label: string, read: (fields: RecordFields) => TextStep<Root>,
   finish: (value: Value | DeclarationNameExpression) => TextStep<Root>,
-  alternate: { readonly label: string; readonly read: (fields: RecordFields) => TextStep<Root> } | null = null): TextStep<Root> {
-  const labels = alternate === null ? [label, "DeclarationNameExpression"] : [label, "DeclarationNameExpression", alternate.label];
+  alternates: readonly { readonly label: string; readonly read: (fields: RecordFields) => TextStep<Root> }[] = []): TextStep<Root> {
+  const labels = [label, "DeclarationNameExpression", ...alternates.map(alternate => alternate.label)];
   return atomicText(cursor, next => choice(next, labels), selected =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
-      if (alternate !== null && selected === alternate.label) return alternate.read(fields);
+      const alternate = alternates.find(entry => entry.label === selected);
+      if (alternate !== undefined) return alternate.read(fields);
       if (selected !== "DeclarationNameExpression") return read(fields);
       return fieldText<DeclarationNameExpression["role"], Root>(cursor, fields, "role",
         (next, done) => atomicText(next, value => readStringChoice(value, ["declaration-name-expression"]), done), role =>
@@ -492,7 +494,7 @@ function readIndexDecisionText<Root>(cursor: Cursor, finish: (value: IndexDecisi
 }
 
 export function readTypedElementText<Root>(cursor: Cursor, finish: (value: TypedElement) => TextStep<Root>): TextStep<Root> {
-  return readNameableText<TypedElement, Root>(cursor, "TypedMember", fields => readTypedMemberFields(cursor, fields, finish), finish, {
+  return readNameableText<TypedElement, Root>(cursor, "TypedMember", fields => readTypedMemberFields(cursor, fields, finish), finish, [{
     label: "TypedIndex",
     read: fields => fieldText<"value" | "assignment-target", Root>(cursor, fields, "role", (next, done) =>
       atomicText(next, value => readStringChoice(value, ["value", "assignment-target"]), done), role =>
@@ -500,7 +502,7 @@ export function readTypedElementText<Root>(cursor: Cursor, finish: (value: Typed
         ? readTypedValueFields(cursor, fields, value => acceptText({ ...value, role, index }, finish))
         : fieldText<TargetAccess, Root>(cursor, fields, "access", readTargetAccessText, access =>
           atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, index, access }, finish))))),
-  });
+  }]);
 }
 
 export function readTypedApplicationText<Root>(cursor: Cursor, finish: (value: TypedApplication) => TextStep<Root>): TextStep<Root> {
@@ -509,10 +511,21 @@ export function readTypedApplicationText<Root>(cursor: Cursor, finish: (value: T
 
 export function readTypedCallText<Root>(cursor: Cursor, finish: (value: TypedCall) => TextStep<Root>): TextStep<Root> {
   return readNameableText<TypedApplication, Root>(cursor, "TypedApplication", fields => readTypedApplicationFields(cursor, fields, finish), finish,
-    { label: "TypedLayoutApplication", read: fields => readApplicationPrefix(cursor, fields, common =>
+    [{ label: "TypedLayoutApplication", read: fields => readApplicationPrefix(cursor, fields, common =>
       fieldText<LayoutCallRole, Root>(cursor, fields, "layout", (next, done) => atomicText(next,
         value => readStringChoice(value, ["value-layout", "array-layout", "field-layout", "size", "alignment", "stride", "field-offset"]), done),
-      layout => atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ ...common, layout }, finish)))) });
+      layout => atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ ...common, layout }, finish)))) },
+    { label: "TypedClassConstruction", read: fields => readTypedClassConstructionFields(cursor, fields, finish) }]);
+}
+
+export function readTypedClassConstructionText<Root>(cursor: Cursor, finish: (value: TypedClassConstruction) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TypedClassConstruction"), fields => readTypedClassConstructionFields(cursor, fields, finish));
+}
+
+function readTypedClassConstructionFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedClassConstruction) => TextStep<Root>): TextStep<Root> {
+  return readTypedValuePayload(cursor, fields, value =>
+    fieldText<TirClassConstruction, Root>(cursor, fields, "classConstruction", readClassConstructionText, classConstruction =>
+      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ ...value, classConstruction }, finish))));
 }
 
 function readApplicationPrefix<Root>(cursor: Cursor, fields: RecordFields,

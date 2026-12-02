@@ -378,7 +378,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
       signatureOf: signature => readSignature(source.types, signature), calleeAt, initializerAt,
-      operationEntriesAt: () => null, dispatchEntriesAt: () => null },
+      operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });
     if (discovered.kind !== "complete") return analysisStop(discovered, unit);
     for (const key of discovered.value.operations) {

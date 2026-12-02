@@ -85,7 +85,7 @@ const UNIT = { request: { query: "mirBody", key: ["unit"] }, position: { kind: "
 // The coverage gate: every runtime file of lower-mir at 100% of lines, branches and functions over this bank and the
 // case modules it loads; the type-only contract is not applicable.
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "array-initialization"]
+const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "array-initialization", "class-construction"]
   .map(name => resolve(repository, `packages/host/dist/lower-mir/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
@@ -2585,43 +2585,51 @@ test("assignment rejects unavailable selected inputs rather than inventing a tar
   }
 });
 
-test("selected constructor applications use the actual construct endpoint, arguments and original failure continuation", () => {
-  for (const count of [0, 2]) {
-    for (const absentSyntax of [false, true]) {
-      if (count !== 0 && absentSyntax) continue;
-      const name = `construct.direct.${count}.${absentSyntax}`;
-      const target = `${name}.target`;
-      const signatureId = signature(target, Array.from({ length: count }, (_, index) => [`p${index}`, T.int32]), T.counter, null, "construct");
-      const program = shaped(name, [["x", "required", T.int32]], T.counter, builder => {
-        const args = count === 0 ? [] : [
-          { ...directApplication(builder, `${name}.first`, [builder.id("x", 0, T.int32)]), $: "first" },
-          { ...directApplication(builder, `${name}.second`, [builder.id("x", 0, T.int32)]), $: "second" },
-        ];
-        const created = { $: "construct", ...builder.construct(builder.global(target, target, T.unknown), args, T.counter, at => ({
-          callee: callee(target, signatureId, args.map((_, index) => mapped(index, index)), T.counter), receiver: null,
-          arguments: args.map((arg, parameter) => ({ kind: "provided", parameter, expression: at(arg.$) })),
-        })) };
-        if (absentSyntax) created.arguments = null;
-        return builder.block(builder.returns(created));
-      });
-      const mir = lower(program);
-      const calls = controlPoints(mir).filter(point => point.kind === "call");
-      const construction = calls.at(-1);
-      assert.equal(construction.record.callee.resolution.decision.api.signature, signatureId);
-      assert.equal(construction.record.arguments.length, count);
-      assert.equal(construction.node, program.at("construct"));
-      assert.deepEqual(construction.record.unwind, { kind: "escape" });
-      if (count === 2) assert.deepEqual(calls.map(point => point.node), [program.at("first"), program.at("second"), program.at("construct")]);
-      const size = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
-        + mir.blocks.reduce((count, block) => count + block.statements.length, 0);
-      for (let maximumRecords = 0; maximumRecords < size; maximumRecords += 1)
-        assert.equal(produced({ ...deps, limits: { maximumRecords } }, program.tir, []).kind, "refused");
-      assert.equal(produced({ ...deps, limits: { maximumRecords: size } }, program.tir, []).kind, "ok");
-      const original = TABLE.signatures[signatureId].kind;
-      TABLE.signatures[signatureId].kind = "call";
-      assert.throws(() => produced(deps, program.tir, []), /another selected invocation kind/u);
-      TABLE.signatures[signatureId].kind = original;
+test("selected constructor applications use the actual construct endpoint, arguments and original failure continuation", async () => {
+  const fixture = await loadFrontFixture();
+  const entries = ["absent", "empty", "supplied"];
+  const source = `
+    class Empty {}
+    class Pair { constructor(first:boolean, second:boolean) {} }
+    function sample(value:boolean):boolean { return value; }
+    export function absent():Empty { return new Empty; }
+    export function empty():Empty { return new Empty(); }
+    export function supplied(first:boolean, second:boolean):Pair {
+      return new Pair(sample(first), sample(second));
     }
+  `;
+  const lowerSelected = await lowerAuthoredEntries(fixture, analysisInput(fixture, "sdk-minimal", source, entries));
+  for (const name of entries) {
+    const { body, context, cut, size, mir, attempt } = lowerSelected(name);
+    const expression = body.root.statements.nodes[0].expression;
+    assert.equal(expression.kind, "NewExpression");
+    assert.equal(expression.arguments === null, name === "absent");
+    const plan = expression.tsonic.classConstruction;
+    const [allocation] = controlPoints(mir).filter(point => point.kind === "class-allocate");
+    const calls = controlPoints(mir).filter(point => point.kind === "call");
+    assert.equal(allocation.node, expression.id);
+    assert.equal(verifyMir(mir, context).violations.length, 0);
+    if (name === "supplied") {
+      const [first, second, construction] = calls;
+      assert.equal(plan.decision.target.kind, "declared");
+      assert.equal(context.types.signatures[plan.decision.target.signature].kind, "construct");
+      assert.deepEqual([first.node, second.node], expression.arguments.nodes.map(node => node.id));
+      assert.deepEqual([first.record.next, second.record.next], [second.block, allocation.block]);
+      assert.equal(allocation.record.next, construction.block);
+      assert.equal(construction.node, expression.id);
+      assert.equal(construction.record.callee.kind, "construction");
+      assert.deepEqual(construction.record.callee.execution, plan.steps[0].execution);
+      assert.deepEqual(construction.record.arguments.map(argument => argument.operand.place),
+        [first.record.destination, second.record.destination]);
+      assert.deepEqual(construction.record.receiver, { kind: "place", place: allocation.record.destination });
+      assert.deepEqual(construction.record.unwind, { kind: "escape" });
+    } else {
+      assert.deepEqual(calls, []);
+      assert.equal(plan.decision.target.kind, "implicit");
+      assert.deepEqual(plan.steps, []);
+    }
+    for (let maximum = 0; maximum < size; maximum += 1) cut(maximum);
+    assert.deepEqual(attempt(size), { kind: "ok", value: mir, diagnostics: [] });
   }
 });
 
@@ -5637,15 +5645,38 @@ for (const variant of ["unwind", "abort"]) {
   });
 }
 
-test("S-3 risky: the thrown value is constructed, then thrown out of the body", () => {
-  const program = s3("unwind").risky;
-  const mir = lower(program);
-  // Program text: `if (n < 0) throw new Failure(n); return n;`. R5: authored order.
+test("S-3 risky: the thrown value is constructed, then thrown out of the body", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture, `
+    class Failure { constructor(code:Native) {} }
+    export function risky(n:Native):Native {
+      const zero:Native = 0;
+      if (n < zero) throw new Failure(n);
+      return n;
+    }
+  `, true, ["risky"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  const { tir, mir } = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
+    && row.tir.root.statements.nodes[1]?.kind === "IfStatement");
+  const source = tir.root.statements.nodes[1].thenStatement;
+  assert.equal(source.kind, "ThrowStatement");
+  assert.equal(source.expression.kind, "NewExpression");
   const thrown = walk(mir, { decide: point => point.kind === "switch" ? true : "normal" });
-  assert.deepEqual(labelled(program, nodesOn(thrown)), ["new Failure(n)", "throw"]);
+  const onThrow = effectsOn(thrown).filter(point => point.node === source.expression.id || point.node === source.id);
+  const [allocated, constructed, escaped] = onThrow;
+  assert.deepEqual(onThrow.map(point => [point.kind, point.node]),
+    [["class-allocate", source.expression.id], ["call", source.expression.id], ["throw", source.id]]);
+  assert.equal(constructed.record.callee.kind, "construction");
+  const object = { kind: "place", place: allocated.record.destination };
+  assert.deepEqual(constructed.record.receiver, object);
+  assert.deepEqual(escaped.record.operand, object);
   assert.equal(thrown.end, "unwind");
   const returned = walk(mir, { decide: point => point.kind === "switch" ? false : "normal" });
-  assert.deepEqual(nodesOn(returned), []);
+  assert.equal(effectsOn(returned).some(point => point.node === source.expression.id || point.node === source.id), false);
   assert.equal(returned.end, "return");
 });
 

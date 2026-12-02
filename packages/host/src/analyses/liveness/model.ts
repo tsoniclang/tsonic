@@ -212,6 +212,9 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
       if (!readPlace(analysis, uses, terminator.place) || !edge(terminator.next, null, null)) return [];
       unwind(terminator.unwind);
       break;
+    case "class-allocate":
+      if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);
+      break;
     case "array-start":
       if (terminator.range !== null && !operandReads(analysis, uses, terminator.range)
         || !edge(terminator.next, null, null) || !unwind(terminator.extentFailure)) return [];

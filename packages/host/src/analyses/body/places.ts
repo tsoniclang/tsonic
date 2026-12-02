@@ -23,6 +23,11 @@ export interface StaticCells {
   readonly external: ReadonlySet<PlaceId>;
 }
 
+export function isFieldInitialization(body: MirBody, destination: PlaceId | null): boolean {
+  const base = destination === null ? undefined : body.places[destination]?.base;
+  return base?.kind === "place" && base.projection.kind === "initialization-field";
+}
+
 export function rootSlot(body: MirBody, place: PlaceId, slots: StorageSlots): number {
   const base = body.places[place]?.base;
   if (base?.kind === "local") return base.local;

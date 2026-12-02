@@ -8,10 +8,11 @@ import { printTypes } from "../ir-types/index.js";
 import { textArtifactBindings, textBindingVector, textBodyInstance, textConstantReference, textConstValue, textTypeEvidence } from "./text-types.js";
 import { textHirLexicalScope } from "./text-core.js";
 import { textBodyCaptureRow } from "./text-inference.js";
+import { textClassReceiver } from "./text-tir.js";
 import { textModuleBinding, textModuleExport } from "./text-module-bindings.js";
 import { textProgramInitialization } from "./initialization-text.js";
 import { createSyntaxText } from "./print-syntax.js";
-import { boolean, deferred, emitText, field, identity, nullable, numeric, numericIdentity, record, sequence, text, textDiagnostic, textItemNodeRef, textLocalRef, textSourceNodeRef, token } from "./text-values.js";
+import { boolean, deferred, emitText, field, identity, nullable, numeric, numericIdentity, record, sequence, text, textDiagnostic, textLocalRef, textSourceNodeRef, token } from "./text-values.js";
 
 function packageRecord(value: PackageRecord): TextWork {
   return deferred(value, () => record("PackageRecord", [
@@ -89,9 +90,7 @@ function tirBodyRecord(value: TirBody, context: ChapterTextContext): TextWork {
   return deferred(value, () => {
     const receiver = value.classReceiver;
     return record(receiver === undefined ? "TirBody" : "TirClassBody", [
-      ...(receiver === undefined ? [] : [field("classReceiver", record("TirClassReceiver", [
-        field("declaration", textItemNodeRef(receiver.declaration)), field("storage", numericIdentity("t", receiver.storage)),
-      ]))]),
+      ...(receiver === undefined ? [] : [field("classReceiver", textClassReceiver(receiver))]),
       field("body", identity("body", value.body)), field("owner", identity("def", value.owner)),
       field("bindings", textArtifactBindings(value.bindings)), field("lexicalBindings", textBindingVector(value.lexicalBindings)),
       field("dependence", text(value.dependence)), field("signature", numericIdentity("sig", value.signature)),

@@ -42,7 +42,8 @@ const runtimeNames = [
   "parse-syntax-values", "parse-syntax-statements", "parse-syntax-expressions", "parse-syntax-types",
   "parse-syntax-auxiliary", "parse-syntax-jsdoc", "parse-syntax-references", "parse-syntax", "instantiate-phase",
   "verification-work", "work", "verify-metadata-operands",
-  "instantiate-tir", "instantiate-facts", "instantiate-syntax", "initialization-text", "verify-initialization",
+  "instantiate-tir", "instantiate-facts", "instantiate-syntax", "instantiate-construction", "initialization-text", "verify-initialization",
+  "parse-class-construction", "text-class-construction", "member-image",
 ];
 const typeOnlyNames = ["contract", "data", "work-data"];
 const sourceFiles = [...typeOnlyNames, ...runtimeNames].map(name => `packages/host/src/ir-program/${name}.ts`);
@@ -868,7 +869,7 @@ export function second(value:string):string { return echo<string>(value); }`, ["
   const resources = product.createProgramVerificationWork(input.limits.instantiation, account);
   const evidence = { replay: () => assert.fail("a substitution-ready body does not request candidate replay"),
     embedding: () => assert.fail("a substitution-ready body does not request embedding replay"),
-    checkedDefaultOf: () => assert.fail("a body with no authored defaults does not request a checked root") };
+    checkedDefaultOf: () => assert.fail("a body with no authored defaults does not request a checked root"), members: null };
   const specialize = (placement, resources) =>
     product.specializeTir(template, instance, placement, typed.value.source.types, resources, evidence);
   assert.throws(() => product.specializeTir(template, instance, { kind: "endpoint", template: original, selected },
@@ -919,7 +920,7 @@ test("specialization admits the actual Checked default without pulling the templ
     const meter = ProgramWork.state(work);
     const pulls = [];
     const evidence = { replay: () => assert.fail("this template already has its actual independent decisions"),
-      embedding: () => assert.fail("this template already has its actual embeddings"), checkedDefaultOf: owner => {
+      embedding: () => assert.fail("this template already has its actual embeddings"), members: null, checkedDefaultOf: owner => {
       assert.equal(owner === template.params[1], true);
       pulls.push({ work: maximumWork - remainingWork(account), created: meter.created });
       return refuse ? chargeWork(account, maximumWork + 1) : { kind: "complete", value: checkedSlot.root };
@@ -976,7 +977,7 @@ export function run(value:boolean):boolean { return take(value); }`, ["run"]);
     return chargeWork(account, maximumWork + 1);
   };
   const evidence = { replay, embedding: () => assert.fail("a deferred call does not request an embedding"),
-    checkedDefaultOf: () => assert.fail("a call does not request a default root") };
+    checkedDefaultOf: () => assert.fail("a call does not request a default root"), members: null };
   const stopped = product.specializeTir(template, target, placement, source.value.types, resources, evidence);
   assert.equal(stopped.kind === "resource-limit" && stopped === accountFailure(account), true);
   assert.deepEqual(calls, [{ body: template.body, node: template.root.statements.nodes[0].expression.id }]);

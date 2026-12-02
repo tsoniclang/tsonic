@@ -115,6 +115,7 @@ function verifyReferenceRoots(
     }
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, path + ".terminator.callee.instance");
+      else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, path + ".terminator.callee.execution.instance");
       else callee(block.terminator.callee.resolution, path + ".terminator.callee.resolution");
     }
   }
@@ -234,11 +235,13 @@ export function verifyPublishedChildren(
   lookup: ProgramLookup,
 ): ProgramVerificationResult {
   const violations: ProgramViolation[] = [];
-  const admit = tirReadyReadAdmission(ProgramWork.state(context.resources).account);
-  if (input === null) {
+  const meter = ProgramWork.state(context.resources);
+  const admit = tirReadyReadAdmission(meter.account);
+  const verifier = input === null ? null : { ...input, bindingProjection: { interner: types, limits: meter.limits.typeExpansion } };
+  if (verifier === null) {
     violations.push({ rule: "tir-valid", site: { kind: "module", module: module.module }, detail: [textDetail("missing-module-data")] });
   } else {
-    const checked = verifyTirModule(input, {
+    const checked = verifyTirModule(verifier, {
       module: module.module, tree: module.tree, bodies: module.bodies.map(published => published.tir),
     }, admit);
     if (checked.kind === "resource-stop") return checked.stop;
@@ -248,7 +251,7 @@ export function verifyPublishedChildren(
     }
   }
   const sourceBodies = uniqueRows(input === null ? [] : input.source.bodies, body => body.body);
-  const verifyBody = input === null ? null : verifyTir(input, admit);
+  const verifyBody = verifier === null ? null : verifyTir(verifier, admit);
   for (const published of module.bodies) {
     const site: ProgramSite = { kind: "body", instance: published.instance };
     if (verifyBody !== null) {

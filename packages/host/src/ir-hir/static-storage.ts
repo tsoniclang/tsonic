@@ -1,5 +1,5 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
+import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode, VisitCheckedClassInitializers } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { ordinaryObjectRepresentation } from "./storage.js";
@@ -45,6 +45,43 @@ export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field
     if (modifier.kind === "StaticKeyword") placement = "static";
   }
   return placement;
+};
+
+export const visitCheckedClassInitializers: VisitCheckedClassInitializers = (owner, phase, admit, visit) => {
+  const start = admit(1);
+  if (start !== null) return start;
+  if (phase === "unless-derived") {
+    const clauses = owner.heritageClauses?.nodes;
+    if (clauses !== undefined) for (let position = 0; position < clauses.length; position += 1) {
+      const paid = admit(1);
+      if (paid !== null) return paid;
+      const clause = clauses[position];
+      if (clause === undefined) return false;
+      if (clause.token === "ExtendsKeyword") return null;
+    }
+  }
+  const members = owner.members.nodes;
+  for (let position = 0; position < members.length; position += 1) {
+    const paid = admit(1);
+    if (paid !== null) return paid;
+    const member = members[position];
+    if (member === undefined) return false;
+    if (member.kind !== "PropertyDeclaration") continue;
+    let stopped: ReturnType<typeof admit> = null;
+    const placement = checkedClassFieldPlacementOf(member, () => (stopped = admit(1)) === null);
+    if (placement === null) return stopped;
+    if (placement !== "instance") continue;
+    const fields = admit(1);
+    if (fields !== null) return fields;
+    const { declaration, initializer, parent } = member.tsonic;
+    const root = member.initializer;
+    if (initializer === null && root === null) continue;
+    if (initializer === null || root === null || declaration.kind !== "definition"
+      || parent !== owner.tsonic.definition || member.parent !== owner.id || root.parent !== member.id) return false;
+    const result = visit(member, declaration.definition, initializer, root);
+    if (result !== null) return result;
+  }
+  return null;
 };
 
 export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, itemOf, admit) => {

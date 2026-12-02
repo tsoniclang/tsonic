@@ -51,7 +51,6 @@ export interface DependencyDeps {
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;
     readonly callee: ResolvedCallee }) => SummaryKey | null;
   readonly operationEntriesAt: (at: NodeRef, operation: TypedOperation) => readonly SummaryKey[] | null;
-  readonly dispatchEntriesAt: (at: NodeRef) => readonly SummaryKey[] | null;
 }
 
 export interface DependencyInput {

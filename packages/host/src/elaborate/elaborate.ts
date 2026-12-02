@@ -2,9 +2,9 @@ import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js"
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
-import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
@@ -13,6 +13,7 @@ import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optiona
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
+import { prepareClassConstruction } from "./class-construction.js";
 
 const failure = (kind: string, what: string, origin: Origin | null): InvariantFailure =>
   ({ owner: "elaborate", query: null, origin, message: `${kind}: ${what}` });
@@ -59,9 +60,10 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
   } } };
 };
 
-function prepareSelectedArguments({ signatureOf, typeWork }: SelectedCallDeps, selectedSignature: () => SigId,
+function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () => SigId,
   mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: SelectedCallOperands,
   origin: Origin, unit: UnitRequest): Result<readonly TirArgument[]> {
+  const { signatureOf, typeWork } = deps;
   let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
   const operands: TirArgument[] = [];
   for (const [parameter, mapping] of mappings.entries()) {
@@ -341,6 +343,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
+  let constructions: Map<number, ClassConstructionDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
   const indexes: (IndexDecision | undefined)[] = [];
   const calleeTypes = new Map<NodeId, TyId>();
@@ -523,6 +526,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+    } else if (constraint.kind === "construct") {
+      const node = nodes[position];
+      if (decision.kind !== "construct" || constructions?.has(position) === true
+        || node?.kind !== "NewExpression" && (node?.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword")
+        || (node.kind === "NewExpression") !== (decision.construction.execution.kind === "allocation"))
+        return callerDefect("a construction must retain its one actual solved allocation or base initialization", origin);
+      const paid = admitTypePublicationStep(deps.typeWork, 1, constructions === null ? 2 : 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+      (constructions ??= new Map()).set(position, decision.construction);
+      if (node.kind === "NewExpression") calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
     } else if (constraint.kind === "default") {
       if (constraint.rule === "signature-producers") {
         if (position !== 0 || root.kind !== "Block" || decision.kind !== "default"
@@ -1280,6 +1293,79 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (!("declaration" in declaration.tsonic) && declaration.initializer !== null) visit(declaration.initializer);
     }
   };
+  const executionUnit = { query: "elaborateBody", key: body.body };
+  const argumentAt = (node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, at: number): ReturnType<SelectedCallOperands["argumentAt"]> => {
+    const syntax = node.arguments?.nodes[at];
+    if (syntax === undefined) return undefined;
+    if (syntax.kind !== "SpreadElement") return { kind: "value", expression: syntax.id };
+    const actual = node.tsonic.application.kind === "available" ? node.tsonic.application.value.arguments[at] : undefined;
+    if (actual?.kind !== "spread" || actual.expression !== syntax.expression.id || actual.tuple.kind !== "available")
+      return callerDefect("a selected spread must retain its actual checked operand and tuple inventory", syntax.origin);
+    const tuple = actual.tuple.value;
+    return { kind: "spread", expression: actual.expression, tuple: tuple === null ? null : {
+      length: tuple.length, typeAt: position => {
+        const type = tuple[position];
+        return type === undefined ? undefined : finalType(type, syntax.origin);
+      },
+    } };
+  };
+  const buildArguments = (node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>,
+    source: NodeList<Expression<CheckedPhase>>, rest: ParameterMapping | undefined, deferred: boolean): NodeList<Expression<TypedPhase>> =>
+    ({ loc: source.loc, nodes: source.nodes.map((syntax, at): Expression<TypedPhase> => {
+      if (syntax.kind !== "SpreadElement") return expressionOf(syntax);
+      const checked = node.tsonic.application;
+      const argument = checked.kind === "available" ? checked.value.arguments[at] : undefined;
+      if (argument?.kind !== "spread" || argument.expression !== syntax.expression.id || argument.tuple.kind !== "available")
+        return callerDefect("an application spread must retain its actual checked operand and selected shape", syntax.origin);
+      const nativeRange = argument.tuple.value === null && (deferred
+        || rest?.kind === "array-rest" && rest.arguments.includes(at));
+      if (argument.tuple.value === null && !nativeRange)
+        return callerDefect("a native application range must have its actual selected rest transport", syntax.origin);
+      return { ...header(syntax), kind: "SpreadElement", expression: expressionOf(syntax.expression),
+        tsonic: { role: nativeRange ? "native-array-range" : "finite-call-argument" } };
+    }) });
+  const buildTypeArguments = (source: TypeArgumentList<CheckedPhase> | null): Result<TypeArgumentList<TypedPhase> | null> => {
+    if (source === null) return { kind: "ok", diagnostics: [], value: null };
+    const nodes: TypeNode<TypedPhase>[] = [];
+    for (const type of source.nodes) {
+      const selected = declarationType(deps, type);
+      if (selected.kind === "refused") return selected;
+      nodes.push(selected.value ?? compilerDefect("a selected application has no typed source argument", type.origin));
+    }
+    return { kind: "ok", diagnostics: [], value: { loc: source.loc, nodes } };
+  };
+  const buildConstruction = (node: NewExpression<CheckedPhase> | CallExpression<CheckedPhase>, position: number,
+    decision: ClassConstructionDecision): Extract<Result<never>, { readonly kind: "refused" }> | void => {
+    const { execution, selection, target } = decision;
+    const allocated = execution.kind === "allocation";
+    const paid = admitTypePublicationStep(deps.typeWork, 1, allocated ? 4 : 3);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+    const receiver = allocated ? { declaration: selection.targetClass, storage: selection.instance } : classReceiver;
+    if (receiver === undefined) return callerDefect("a base initializer requires its existing physical class receiver", node.origin);
+    const bindings: ArtifactBindings = { kind: "instantiated", bindings: target.bindings };
+    const operands = target.kind === "implicit" ? null : prepareSelectedArguments(deps, () => target.signature,
+      target.parameters, target.endpoint.body === null ? null : bindings, { argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+    if (operands?.kind === "refused") return operands;
+    const plan = prepareClassConstruction(deps, decision, instance.bindings, receiver, bindings, operands?.value ?? [], node.origin, executionUnit);
+    if (plan.kind === "refused") return plan;
+    const syntax = node.arguments;
+    const arguments_ = syntax === null ? null : buildArguments(node, syntax, target.kind === "implicit" ? undefined : target.parameters.at(-1), false);
+    const typeArguments = buildTypeArguments(node.typeArguments);
+    if (typeArguments.kind === "refused") return typeArguments;
+    const tsonic = { ...valueOf(position, allocated ? selection.instance : execution.completion, node.origin), classConstruction: plan.value };
+    if (node.kind === "NewExpression") {
+      expressions[position] = { ...header(node), kind: "NewExpression", expression: expressionOf(node.expression),
+        typeArguments: typeArguments.value, arguments: arguments_, tsonic };
+    } else {
+      const base = node.expression;
+      if (base.kind !== "SuperKeyword" || arguments_ === null || node.questionDotToken !== null)
+        return callerDefect("a base initializer must retain its actual super keyword and arguments", node.origin);
+      expressions[position] = { ...header(node), kind: "CallExpression", expression: { ...header(base), kind: "SuperKeyword",
+        tsonic: { ...valueOf(nodePosition(base.id), receiver.storage, base.origin), role: "super", owner: receiver.declaration.owner,
+          base: selection.instance } }, questionDotToken: null, typeArguments: typeArguments.value, arguments: arguments_, tsonic };
+    }
+    constructions?.delete(position);
+  };
   const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | void => {
     enclosingLoop = frame.loop;
     enclosingBreak = frame.breakTarget;
@@ -1667,7 +1753,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (location?.kind !== "static" || location.qualifier !== "name") visit(node.expression);
         }
         return;
+      case "NewExpression":
       case "CallExpression":
+        if (node.kind === "NewExpression" || node.expression.kind === "SuperKeyword") {
+          const decision = constructions?.get(position);
+          if (decision === undefined) return callerDefect("a construction expression has no solved construction", node.origin);
+          if (building) return buildConstruction(node, position, decision);
+          const arguments_ = node.arguments;
+          if (arguments_ !== null) for (let at = arguments_.nodes.length - 1; at >= 0; at -= 1) {
+            const argument = requirePresent(arguments_.nodes[at], failure("caller defect", "a construction argument list contains a hole", node.origin));
+            visit(argument.kind === "SpreadElement" ? argument.expression : argument);
+          }
+          if (node.kind === "NewExpression") visit(node.expression, enclosingLoop, enclosingBreak, node.id);
+          return;
+        }
         if (building) {
           const application = applications[position] ?? compilerDefect("a call has no solved selected application", node.origin);
           if (node.questionDotToken !== null)
@@ -1677,21 +1776,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (application.kind === "deferred") selected = application;
           else {
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { argumentAt: at => {
-                const syntax = node.arguments.nodes[at];
-                if (syntax === undefined) return undefined;
-                if (syntax.kind !== "SpreadElement") return { kind: "value", expression: syntax.id };
-                const actual = node.tsonic.application.kind === "available" ? node.tsonic.application.value.arguments[at] : undefined;
-                if (actual?.kind !== "spread" || actual.expression !== syntax.expression.id || actual.tuple.kind !== "available")
-                  return callerDefect("a selected spread must retain its actual checked operand and tuple inventory", syntax.origin);
-                const tuple = actual.tuple.value;
-                return { kind: "spread", expression: actual.expression, tuple: tuple === null ? null : {
-                  length: tuple.length, typeAt: position => {
-                    const type = tuple[position];
-                    return type === undefined ? undefined : finalType(type, syntax.origin);
-                  },
-                } };
-              } }, node.origin, { query: "elaborateBody", key: body.body });
+              { argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };
           }
@@ -1707,19 +1792,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             arguments_ = { kind: "field-offset-quote", loc: node.arguments.loc, layout: expressionOf(operand), selector };
           } else if (construction === null) {
             const rest = selected.kind === "decided" ? selected.decision.callee.decision.parameters.at(-1) : undefined;
-            arguments_ = { loc: node.arguments.loc, nodes: node.arguments.nodes.map((syntax, at): Expression<TypedPhase> => {
-              if (syntax.kind !== "SpreadElement") return expressionOf(syntax);
-              const checked = node.tsonic.application;
-              const argument = checked.kind === "available" ? checked.value.arguments[at] : undefined;
-              if (argument?.kind !== "spread" || argument.expression !== syntax.expression.id || argument.tuple.kind !== "available")
-                return callerDefect("a call spread must retain its actual checked operand and selected shape", syntax.origin);
-              const nativeRange = argument.tuple.value === null && (selected.kind === "deferred"
-                || rest?.kind === "array-rest" && rest.arguments.includes(at));
-              if (argument.tuple.value === null && !nativeRange)
-                return callerDefect("a native call range must have its actual selected rest transport", syntax.origin);
-              return { ...header(syntax), kind: "SpreadElement", expression: expressionOf(syntax.expression),
-                tsonic: { role: nativeRange ? "native-array-range" : "finite-call-argument" } };
-            }) };
+            arguments_ = buildArguments(node, node.arguments, rest, selected.kind === "deferred");
           } else {
             const descriptor = node.arguments.nodes[0];
             if (node.arguments.nodes.length !== 1 || descriptor?.kind !== "ObjectLiteralExpression" ||
@@ -1740,18 +1813,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             arguments_ = { kind: "layout-quote", loc: node.arguments.loc, descriptor, operands };
           }
           read.applications.add(position);
-          let typeArguments: TypeArgumentList<TypedPhase> | null = null;
-          if (node.typeArguments !== null) {
-            const typedArguments: TypeNode<TypedPhase>[] = [];
-            for (const type of node.typeArguments.nodes) {
-              const selected = declarationType(deps, type);
-              if (selected.kind === "refused") return selected;
-              typedArguments.push(selected.value ?? compilerDefect("a selected call has no typed source argument", type.origin));
-            }
-            typeArguments = { ...node.typeArguments, nodes: typedArguments };
-          }
+          const typeArguments = buildTypeArguments(node.typeArguments);
+          if (typeArguments.kind === "refused") return typeArguments;
           expressions[position] = { ...header(node), kind: "CallExpression", expression: expressionOf(node.expression),
-            arguments: arguments_, typeArguments, questionDotToken: null,
+            arguments: arguments_, typeArguments: typeArguments.value, questionDotToken: null,
             tsonic: layout === null ? { ...valueOf(position, result, node.origin), operation: null, application: selected }
               : { ...valueOf(position, result, node.origin), layout, application: selected } };
         } else {
@@ -1956,6 +2021,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   refuseUnread(flows, read.flows, "flow decision");
   refuseUnread(variables, read.variables, "variable");
   refuseUnread(applications, read.applications, "application decision");
+  if (constructions !== null && constructions.size !== 0)
+    return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
   refuseUnread(members, read.members, "member decision");
   refuseUnread(indexes, read.indexes, "index decision");
 

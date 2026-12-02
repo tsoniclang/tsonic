@@ -1,4 +1,4 @@
-import type { InvariantFailure } from "../diag/contract.js";
+import type { InvariantFailure, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
@@ -6,7 +6,7 @@ import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultC
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
-import type { MemberSelection, TirApplication, TirBody, TirDemand, TirModuleRoot, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
@@ -119,9 +119,12 @@ export type Work =
       readonly arguments: readonly Expression<TypedPhase>[]; readonly mapping: Extract<ParameterMapping, { readonly kind: "array-rest" }>;
       readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
-  | { readonly kind: "call"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>; readonly application: TirApplication; readonly direct: boolean }
+  | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
+      readonly callee: ResolvedCallee; readonly direct: boolean }
+  | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
+      readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;
-      readonly application: TirApplication; readonly first: number; readonly count: number; readonly shared: boolean }
+      readonly selected: TirSelectedArguments; readonly first: number; readonly count: number; readonly shared: boolean }
   | { readonly kind: "field-read"; readonly node: NodeHeader; readonly member: MemberSelection; readonly storage: TyId;
     readonly receiver: FieldReceiver }
   | { readonly kind: "field-assignment"; readonly node: BinaryExpression<TypedPhase>; readonly target: PropertyAccessExpression<TypedPhase>;
@@ -263,6 +266,8 @@ export interface Lowering {
   readonly state: LowerState;
   readonly typeOf: LowerMirDeps["typeOf"];
   readonly signatureOf: LowerMirDeps["signatureOf"];
+  readonly fieldInitializerOf: LowerMirDeps["fieldInitializerOf"];
+  refusal: Extract<Result<never>, { readonly kind: "refused" }> | null;
   readonly internal: readonly InternalBodyInput[];
   internalOf: ReadonlyMap<BodyId, InternalBodyInput> | null;
   readonly body: TirBody;

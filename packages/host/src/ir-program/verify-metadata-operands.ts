@@ -141,7 +141,7 @@ function authorize(published: Extract<PublishedBody, { readonly kind: "selected"
   let selected: readonly (BindingVector | null)[] = vectors;
   if (published.instance.bindings.kind === "instantiated" && vectors.length !== 0) {
     const meter = ProgramWork.state(context.resources);
-    const transformed = projectBindingValues(types, { types: [], bindings: vectors },
+    const transformed = projectBindingValues(types, { types: [], signatures: [], bindings: vectors },
       published.instance.bindings.bindings, meter.limits.typeExpansion, programTypeWork(meter));
     if (transformed.kind !== "complete") {
       const original = meter.failure ?? accountFailure(meter.account);

@@ -30,6 +30,7 @@ export interface BodyTextReads {
   readonly work_ArtifactBindings: TirRecordCodec<ArtifactBindings>;
   readonly work_BindingVector: TirRecordCodec<BindingVector>;
   readonly work_BodyInstance: TirRecordCodec<BodyInstance>;
+  readonly classReceiver: TirRecordCodec<TirClassReceiver>;
   readonly work_CheckJsDirective: TirRecordCodec<CheckJsDirective>;
   readonly work_CommentDirective: TirRecordCodec<CommentDirective>;
   readonly work_DeferredDecision: TirRecordCodec<DeferredDecision>;
@@ -135,10 +136,6 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const readyCallableRef = roleSyntaxReader<TirReadyCallable>("$TirReadyCallable", value => value.kind === "TirReadyCallable" ? value.value : null);
   const bodyRootRef = syntaxWithRoleReader<TirBodyRoot, BlockOrExpression<TypedPhase>>("$TirBodyRoot", syntaxReads.BlockOrExpression,
     value => value.kind === "TirModuleRoot" ? value.value : null);
-  const classReceiver = defineRecord<TirClassReceiver>("TirClassReceiver", "TirClassReceiver", null, "TirClassReceiver", null, null, fields => fields
-    .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
-    .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
-    .finish((declaration, storage) => ({ declaration, storage })));
   const bodyFields = <Value extends TirBody, Prefix extends readonly unknown[]>(fields: TirRecordFields<Value, Prefix>) => fields
     .field("body", "body", value => scalarWork("body", value.body), bodyReader)
     .field("owner", "def", value => referenceWork("def", value.owner), definitionReader)
@@ -170,7 +167,7 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const hasClassReceiver = (value: TirBody): value is ClassBody => value.classReceiver !== undefined;
   const body = defineRecord<TirBody>("TirBody", "TirBody", null, "TirBody", null, null, fields => bodyFields(fields).finish(makeBody));
   const classBody = defineRecord<ClassBody>("TirClassBody", "TirClassBody", null, "TirClassBody", null, null, fields =>
-    bodyFields(fields.field("classReceiver", "TirClassReceiver", value => classReceiver.write(value.classReceiver), classReceiver.reader))
+    bodyFields(fields.field("classReceiver", "TirClassReceiver", value => read.classReceiver.write(value.classReceiver), lazyReader(() => read.classReceiver.reader)))
       .finish((classReceiver, ...values) => ({ ...makeBody(...values), classReceiver })));
   const work_TirBody = unionRecord<TirBody>("TirBody", value => hasClassReceiver(value) ? classBody.write(value) : body.write(value),
     () => [body.reader, classBody.reader]);

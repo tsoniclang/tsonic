@@ -31,7 +31,7 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
           copied({ kind: value.kind, place: value.place, projection: { kind: "field", member }, tir: value.tir }))));
         case "index": return ops.record(4, () => ops.record(2, () => then(operand(() => projection.operand), index =>
           copied({ kind: value.kind, place: value.place, projection: { kind: "index", operand: index }, tir: value.tir }))));
-        case "capture": case "deref": case "element": case "refined": return copied(value);
+        case "capture": case "deref": case "element": case "refined": case "initialization-field": return copied(value);
       }
     });
   });
@@ -85,6 +85,8 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
         then(operand(() => value.operand), operand => copied({ kind: "indirect", resolution, operand }))));
       case "body": return ops.record(3, () => then(ops.instance(value.instance), instance =>
         copied({ kind: "body", instance, captures: value.captures })));
+      case "construction": return ops.record(5, () => then(ops.instance(value.execution.instance), instance =>
+        copied({ kind: "construction", placement: value.placement, execution: { instance, provided: value.execution.provided } })));
     }
   });
   const terminator = (read: () => MirTerminator, at: string) => ops.read<MirTerminator>(() => {
@@ -108,6 +110,9 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
           origin: value.origin, tir: value.tir, kind: "invoke", operation, operands,
           destination: value.destination, next: value.next, unwind: value.unwind, step: value.step,
         }))));
+      case "class-allocate": return ops.record(6, () => copied({
+        origin: value.origin, tir: value.tir, kind: "class-allocate", destination: value.destination, next: value.next, unwind: value.unwind,
+      }));
       case "array-start": return ops.record(8, () => then(optionalOperand(() => value.range), range => copied({
         origin: value.origin, tir: value.tir, kind: "array-start", place: value.place, range, next: value.next,
         extentFailure: value.extentFailure, allocationFailure: value.allocationFailure,

@@ -2790,23 +2790,16 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.origins.invocations[0].kind = "native-callback";
   }, input => { input.origins.invocations[0].alternatives[0].arguments.pop(); },
   [violation("argument-transports-total", nodeSite(1), "Every non-rest selected formal has its complete actual or explicit omitted transport.")]);
-  for (const kind of ["NewExpression", "TaggedTemplateExpression"]) await factOpposite(`the actual ${kind} application arm retains its own typed shape`, (input, supplied) => {
+  await factOpposite("the actual tagged-template application arm retains its own typed shape", (input, supplied) => {
     invocationFixture(input, supplied); const call = supplied.tir.root;
     const alternative = input.origins.invocations[0].alternatives[0];
     supplied.types.signatures[1].parameters = []; alternative.resolution.decision.parameters = [];
     alternative.arguments = []; input.arena.contexts[0].arguments = []; call.tsonic.application.decision.arguments = [];
-    if (kind === "NewExpression") {
-      supplied.types.signatures[1].kind = "construct"; supplied.types.terms[3] = { kind: "callable", calls: [], constructs: [1] };
-      supplied.tir.root = { ...header(1), kind, expression: call.expression, typeArguments: null, arguments: null, tsonic: call.tsonic };
-      input.origins.invocations[0].kind = "construct";
-      input.refinements.integers = [1, 2].map(node => ({ node, range: null, nonnegative: false }));
-    } else {
-      supplied.types.terms.push({ kind: "string" });
-      supplied.tir.root = { ...header(1), kind, tag: call.expression, questionDotToken: null, typeArguments: null,
-        template: { ...header(3, 1), kind: "NoSubstitutionTemplateLiteral", text: "", rawText: "", tokenFlags: [], templateFlags: [],
-          tsonic: { ...typedValue(4), role: "value", value: "" } }, tsonic: call.tsonic };
-      input.refinements.integers = [1, 2, 3].map(node => ({ node, range: null, nonnegative: false }));
-    }
+    supplied.types.terms.push({ kind: "string" });
+    supplied.tir.root = { ...header(1), kind: "TaggedTemplateExpression", tag: call.expression, questionDotToken: null, typeArguments: null,
+      template: { ...header(3, 1), kind: "NoSubstitutionTemplateLiteral", text: "", rawText: "", tokenFlags: [], templateFlags: [],
+        tsonic: { ...typedValue(4), role: "value", value: "" } }, tsonic: call.tsonic };
+    input.refinements.integers = [1, 2, 3].map(node => ({ node, range: null, nonnegative: false }));
   }, input => { input.origins.invocations[0].alternatives[0].resolution.decision.completion.signature = 99; },
   [violation("signature-resolves", nodeSite(1), "A fact signature resolves in the actual supplied signature table.")]);
   await factOpposite("a supplied deferred application outcome is not re-executed by the facts verifier", (input, supplied) => {

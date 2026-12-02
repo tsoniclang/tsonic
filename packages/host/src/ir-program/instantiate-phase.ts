@@ -127,12 +127,8 @@ export function prepareApplication(scan: ProjectionInventory, value: Application
   return prepareApplicationWith(scan, value, (_bindings, decision) => ({ kind: "copied", value: decision }));
 }
 
-function prepareApplicationWith<Output>(scan: ProjectionInventory, value: ApplicationDecision,
-  finish: (implementation: BindingVector, decision: PhaseProject<ApplicationDecision>) => PreparedPhase<Output>,
-): PreparedPhase<Output> {
-  const header = inventoryRecord(scan, 9);
-  if (header !== null) return { kind: "refused", stop: header };
-  const parameters = prepareProjectionRows<ParameterMapping, ParameterMapping>(scan, value.parameters, read => {
+export function prepareParameterMappings(scan: ProjectionInventory, values: readonly ParameterMapping[]): PhaseProject<readonly ParameterMapping[]> {
+  return prepareProjectionRows<ParameterMapping, ParameterMapping>(scan, values, read => {
     const slot = chargeInstantiationWork(scan.meter);
     if (slot !== null) return { kind: "refused", stop: slot };
     const parameter = read();
@@ -197,6 +193,14 @@ function prepareApplicationWith<Output>(scan: ProjectionInventory, value: Applic
       }
     }
   });
+}
+
+function prepareApplicationWith<Output>(scan: ProjectionInventory, value: ApplicationDecision,
+  finish: (implementation: BindingVector, decision: PhaseProject<ApplicationDecision>) => PreparedPhase<Output>,
+): PreparedPhase<Output> {
+  const header = inventoryRecord(scan, 9);
+  if (header !== null) return { kind: "refused", stop: header };
+  const parameters = prepareParameterMappings(scan, value.parameters);
   const advertised = prepareEndpoint(scan, () => value.advertised, "image");
   if (advertised.kind === "refused") return advertised;
   const api = prepareEndpoint(scan, () => value.api, "image");
@@ -716,7 +720,7 @@ function prepareRestPart(scan: ProjectionInventory, read: () => TirRestPart): Pr
   return { kind: "copied", value: image => ({ kind: "spread", expression, tuple: elements(image) }) };
 }
 
-function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, execution: CallExecution):
+function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, execution: CallExecution, shared: BindingVector | null):
   SyntaxCopyResult<(image: TypeReferenceRewrite, activation: ArtifactBindings | null) => TirArgument, InstantiationStop> {
   const row = chargeInstantiationWork(scan.meter);
   if (row !== null) return { kind: "refused", stop: row };
@@ -743,7 +747,13 @@ function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, 
           return stop === null ? { kind: "copied", value: (_image, activation) => requirePresent(activation ?? undefined, missingReplay) }
             : { kind: "refused", stop };
         }
-        return prepareArtifactBindingsWith<ArtifactBindings | null>(scan, bindings, vector => prepareBindingsProjection(scan, vector));
+        return prepareArtifactBindingsWith<ArtifactBindings | null>(scan, bindings, vector => vector === shared
+          ? { kind: "copied", value: (_image, activation) => {
+            const selected = requirePresent(activation ?? undefined, missingReplay);
+            if (selected.kind !== "instantiated") throw new TypeError("A shared constructor initializer requires its instantiated bindings.");
+            return selected.bindings;
+          } }
+          : prepareBindingsProjection(scan, vector));
       });
       if (instance.kind === "refused") return instance;
       const parameter = argument.parameter;
@@ -755,8 +765,7 @@ function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, 
 
 export function prepareTirApplication(scan: ProjectionInventory, value: TirApplication, execution: CallExecution): PreparedPhase<TirApplication> {
   return paidPhase(scan, 3, () => {
-    const args = prepareProjectionRowsWith<TirArgument, TirArgument, ArtifactBindings | null>(scan, value.arguments,
-      read => prepareTirArgument(scan, read, execution));
+    const args = prepareTirArguments(scan, value.arguments, execution, null);
     return withPlan(prepareCallee(scan, value.callee, execution), callee => {
       const receiver = value.receiver;
       return { kind: "copied", value: image => {
@@ -765,6 +774,12 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
       } };
     });
   });
+}
+
+export function prepareTirArguments(scan: ProjectionInventory, values: readonly TirArgument[], execution: CallExecution, shared: BindingVector | null):
+  (image: TypeReferenceRewrite, activation: ArtifactBindings | null) => readonly TirArgument[] {
+  return prepareProjectionRowsWith<TirArgument, TirArgument, ArtifactBindings | null>(scan, values,
+    read => prepareTirArgument(scan, read, execution, shared));
 }
 
 export function prepareProtocol(scan: ProjectionInventory, value: TirProtocol, at: string): PreparedPhase<TirProtocol> {

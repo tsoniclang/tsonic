@@ -5,7 +5,7 @@ import { encodeKey } from "../ids/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
-import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirNode, TirProtocol, TirTypedSyntax, TypedOperation } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TypedOperation } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { DependenciesOf } from "./contract.js";
@@ -120,6 +120,20 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     }
     return null;
   };
+  const construction = (at: NodeRef, value: TirClassConstruction): DataflowStop | null => {
+    for (let position = 0; position < value.steps.length; position += 1) {
+      const row = chargeWork(account, 1);
+      if (row !== null) return row;
+      const step = value.steps[position];
+      if (step === undefined) throw new TypeError("A selected construction plan has dense ordered placements.");
+      const room = chargeResultEntries(account, step.kind === "initialize-field" ? 2 : 1);
+      if (room !== null) return room;
+      const stop = step.kind === "initialize-field" ? add(at, "initializer", { kind: "body", execution: { instance: step.initializer, provided: 0 } })
+        : add(at, "constructor", { kind: "body", execution: step.execution });
+      if (stop !== null) return stop;
+    }
+    return null;
+  };
   const operation = (at: NodeRef, value: TypedOperation): DataflowStop | null => {
     const identity = value.decision.operation;
     if (identity.kind !== "library" && identity.kind !== "core" && identity.kind !== "protocol") return null;
@@ -155,16 +169,15 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       }
       case "CallExpression": case "TaggedTemplateExpression": case "NewExpression": {
         const phase = node.tsonic;
+        if ("classConstruction" in phase) {
+          selectedTarget = true;
+          return construction(at, phase.classConstruction);
+        }
         if (!("application" in phase)) return null;
         const applied = selected(phase.application);
-        const stop = application(at, applied, node.kind === "NewExpression" ? "constructor" : "call");
+        const stop = application(at, applied, "call");
         if (stop !== null) return stop;
         selectedTarget = true;
-        if (node.kind === "NewExpression") {
-          const lookup = chargeWork(account, 1);
-          if (lookup !== null) return lookup;
-          return entries(at, "dispatch", deps.dispatchEntriesAt(at));
-        }
         return null;
       }
       case "Decorator": return application(at, selected(node.tsonic.application), "call");

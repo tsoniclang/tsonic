@@ -2,7 +2,7 @@ import { lazyReader, literalReader, nullableReader, sequenceReader } from "./tex
 import { unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec, TirRecordFields } from "./text-layouts.js";
 import type { CapturedFact, LayoutCallRole } from "../ir-hir/contract.js";
-import type { DeclarationNameExpression, TirEnumResolution, TypedCall, TypedCase, TypedLayoutApplication, TypedValueOccurrence } from "./contract.js";
+import type { DeclarationNameExpression, TirClassConstruction, TirEnumResolution, TypedCall, TypedCase, TypedClassConstruction, TypedLayoutApplication, TypedValueOccurrence } from "./contract.js";
 import type { TypedElement, TypedIndex } from "./contract.js";
 import type {
   BackedConversionIdentity, ConversionDecision, ConversionIdentity, MemberSelection, TargetAccess, TirApplication, TirDemand, TirProtocol, TirResolution, TirSelection, TypedApplication, TypedBigInt, TypedBinary, TypedConditional, TypedConstruction, TypedControlTransfer, TypedDecorator, TypedInstantiation, TypedIteration, TypedKeyword, TypedMember, TypedName, TypedNumber, TypedObjectSpread, TypedOmission, TypedOperation, TypedOperationOf, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue, TypedShorthand, TypedSpread, TypedString, TypedTemplate, TypedUnary, TypedUpdate, TypedValue
@@ -36,6 +36,7 @@ export interface PhaseValuesTextReads {
   readonly work_O_ApplicationDecision_: TirRecordCodec<RuleOutcome<ApplicationDecision>>;
   readonly work_O_MemberSelection_: TirRecordCodec<RuleOutcome<MemberSelection>>;
   readonly work_O_TirApplication_: TirRecordCodec<RuleOutcome<TirApplication>>;
+  readonly classConstruction: TirRecordCodec<TirClassConstruction>;
   readonly work_O_TirProtocol_: TirRecordCodec<RuleOutcome<TirProtocol>>;
   readonly work_O_TypedOperation_: TirRecordCodec<RuleOutcome<TypedOperation>>;
   readonly work_OperationDecision: TirRecordCodec<OperationDecision>;
@@ -100,6 +101,7 @@ export interface PhaseValuesTextModel {
   readonly work_TypedMember_assignment_target: TirRecordCodec<TypedMember & { readonly role: "assignment-target" }>;
   readonly work_TypedApplication: TirRecordCodec<TypedApplication>;
   readonly work_TypedCall: TirRecordCodec<TypedCall>;
+  readonly classConstruction: TirRecordCodec<TypedClassConstruction>;
   readonly work_TypedProtocolValue: TirRecordCodec<TypedProtocolValue>;
   readonly work_TypedSpread: TirRecordCodec<TypedSpread>;
   readonly work_TypedObjectSpread: TirRecordCodec<TypedObjectSpread>;
@@ -572,10 +574,17 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, application, layout) => ({
         type, convertedType, conversion, narrowing, evidenceIndex, demand, application, layout,
       })));
+  const classConstruction = defineRecord<TypedClassConstruction>("TypedClassConstruction", "TypedClassConstruction", null,
+    "TypedClassConstruction", null, null, fields => typedValueFields(fields)
+      .field("classConstruction", "TirClassConstruction", value => read.classConstruction.write(value.classConstruction),
+        lazyReader(() => read.classConstruction.reader))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, classConstruction) =>
+        ({ type, convertedType, conversion, narrowing, evidenceIndex, demand, classConstruction })));
   const work_TypedCall = unionRecord<TypedCall>("TypedCall",
     value => "role" in value ? declarationNameExpression.write(value)
+      : "classConstruction" in value ? classConstruction.write(value)
       : "layout" in value ? layoutApplication.write(value) : work_TypedApplication.write(value),
-    () => [work_TypedApplication.reader, declarationNameExpression.reader, layoutApplication.reader]);
+    () => [work_TypedApplication.reader, declarationNameExpression.reader, layoutApplication.reader, classConstruction.reader]);
   const protocolValue = (label: "TypedProtocolValue" | "TypedSpread") => defineRecord<TypedProtocolValue>(label, label, null, label, null, null, fields => fields
     .field("type", "t", value => referenceWork("t", value.type), typeReader)
     .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
@@ -797,5 +806,5 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       case "heritage": return work_TypedInstantiation_heritage.write(value);
     }
   }, () => [work_TypedInstantiation_value.reader, work_TypedInstantiation_heritage.reader]);
-  return { work_TypedElement, work_TypedCase, work_TypedOperation_conversion, work_TypedOperation_backed, work_TypedOperation, work_TypedValue, work_TypedValueOccurrence, work_TypedName_value, work_TypedName_shorthand_value, work_TypedName_assignment_target, work_TypedName_binding_name, work_TypedName_declaration_name, work_TypedName_property_name, work_TypedName_type_name, work_TypedName_label, work_TypedName_private_name, work_TypedPropertyKey_constant, work_TypedPropertyKey_computed, work_TypedString_value, work_TypedString_property_name, work_TypedString_declaration_name, work_TypedString_type_literal, work_TypedString_module_specifier, work_TypedString_export_name, work_TypedString_attribute_value, work_TypedNumber_value, work_TypedNumber_property_name, work_TypedNumber_declaration_name, work_TypedNumber_type_literal, work_TypedBigInt_value, work_TypedBigInt_property_name, work_TypedBigInt_declaration_name, work_TypedBigInt_type_literal, work_TypedKeyword_value, work_TypedKeyword_receiver, work_TypedKeyword_super, work_TypedKeyword_type_literal, work_TypedBinary_arithmetic, work_TypedBinary_comparison, work_TypedBinary_short_circuit, work_TypedBinary_assignment, work_TypedBinary_sequence, work_TypedUnary, work_TypedPrefix_value, work_TypedPrefix_update, work_TypedPrefix_type_literal, work_TypedUpdate, work_TypedConditional, work_TypedMember_value, work_TypedMember_assignment_target, work_TypedApplication, work_TypedCall, work_TypedProtocolValue, work_TypedSpread, work_TypedObjectSpread, work_TypedConstruction_value, work_TypedConstruction_assignment_pattern, work_TypedTemplate, work_TypedInstantiation_value, work_TypedInstantiation_heritage, work_TypedProperty, work_TypedShorthand, work_TypedOmission, work_TypedIteration, work_TypedControlTransfer, work_TypedDecorator, work_TypedName, work_TypedPropertyKey, work_TypedString, work_TypedNumber, work_TypedBigInt, work_TypedKeyword, work_TypedBinary, work_TypedPrefix, work_TypedMember, work_TypedConstruction, work_TypedInstantiation };
+  return { classConstruction, work_TypedElement, work_TypedCase, work_TypedOperation_conversion, work_TypedOperation_backed, work_TypedOperation, work_TypedValue, work_TypedValueOccurrence, work_TypedName_value, work_TypedName_shorthand_value, work_TypedName_assignment_target, work_TypedName_binding_name, work_TypedName_declaration_name, work_TypedName_property_name, work_TypedName_type_name, work_TypedName_label, work_TypedName_private_name, work_TypedPropertyKey_constant, work_TypedPropertyKey_computed, work_TypedString_value, work_TypedString_property_name, work_TypedString_declaration_name, work_TypedString_type_literal, work_TypedString_module_specifier, work_TypedString_export_name, work_TypedString_attribute_value, work_TypedNumber_value, work_TypedNumber_property_name, work_TypedNumber_declaration_name, work_TypedNumber_type_literal, work_TypedBigInt_value, work_TypedBigInt_property_name, work_TypedBigInt_declaration_name, work_TypedBigInt_type_literal, work_TypedKeyword_value, work_TypedKeyword_receiver, work_TypedKeyword_super, work_TypedKeyword_type_literal, work_TypedBinary_arithmetic, work_TypedBinary_comparison, work_TypedBinary_short_circuit, work_TypedBinary_assignment, work_TypedBinary_sequence, work_TypedUnary, work_TypedPrefix_value, work_TypedPrefix_update, work_TypedPrefix_type_literal, work_TypedUpdate, work_TypedConditional, work_TypedMember_value, work_TypedMember_assignment_target, work_TypedApplication, work_TypedCall, work_TypedProtocolValue, work_TypedSpread, work_TypedObjectSpread, work_TypedConstruction_value, work_TypedConstruction_assignment_pattern, work_TypedTemplate, work_TypedInstantiation_value, work_TypedInstantiation_heritage, work_TypedProperty, work_TypedShorthand, work_TypedOmission, work_TypedIteration, work_TypedControlTransfer, work_TypedDecorator, work_TypedName, work_TypedPropertyKey, work_TypedString, work_TypedNumber, work_TypedBigInt, work_TypedKeyword, work_TypedBinary, work_TypedPrefix, work_TypedMember, work_TypedConstruction, work_TypedInstantiation };
 };

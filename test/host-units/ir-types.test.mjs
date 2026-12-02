@@ -1462,19 +1462,19 @@ test("plain and binding-value root batches share exact cold, warm, duplicate and
   const table = { terms: [primitive, { kind: "string" }, { kind: "intrinsic", intrinsic: "void" }], signatures: [] };
   for (const bindingValues of [false, true]) {
     const apply = (interner, roots, maximumVisits) => bindingValues
-      ? projectBindingValues(interner, { types: roots, bindings: [] }, emptyBindings(), limits({ maximumVisits }), fixtureTypeAdmission())
+      ? projectBindingValues(interner, { types: roots, signatures: [], bindings: [] }, emptyBindings(), limits({ maximumVisits }), fixtureTypeAdmission())
       : substitute(interner, roots, emptyBindings(), limits({ maximumVisits }), fixtureTypeWork(product));
     for (const maximumVisits of [0, 5]) {
       assert.deepEqual(apply(admitFixtureTable(product, table), [0, 1, 2], maximumVisits),
         { kind: "resource-limit", dimension: "visits", maximum: maximumVisits });
     }
     const interner = admitFixtureTable(product, table);
-    const expected = bindingValues ? { types: [0, 1, 2], bindings: [] } : [0, 1, 2];
+    const expected = bindingValues ? { types: [0, 1, 2], signatures: [], bindings: [] } : [0, 1, 2];
     assert.deepEqual(apply(interner, [0, 1, 2], 6), { kind: "complete", value: expected });
     if (bindingValues) assert.deepEqual(apply(interner, [2, 1, 0, 2, 1, 0], 8),
       { kind: "resource-limit", dimension: "visits", maximum: 8 }, "a new verification call cannot borrow the former private memo");
     assert.deepEqual(apply(interner, [2, 1, 0, 2, 1, 0], bindingValues ? 9 : 6), { kind: "complete",
-      value: bindingValues ? { types: [2, 1, 0, 2, 1, 0], bindings: [] } : [2, 1, 0, 2, 1, 0] });
+      value: bindingValues ? { types: [2, 1, 0, 2, 1, 0], signatures: [], bindings: [] } : [2, 1, 0, 2, 1, 0] });
     assert.deepEqual(apply(interner, [0, 0, 0, 0, 0, 0, 99], 6),
       { kind: "resource-limit", dimension: "visits", maximum: 6 });
     assert.deepEqual(table.terms.map((_value, id) => readType(interner, id)), table.terms);
@@ -1495,25 +1495,25 @@ test("binding-value projection preserves four qualified families and returns onl
     methodBindings: [{ kind: "bound", parameter: methodParameter, type: 4 }],
     capturedBindings: [{ kind: "rigid", parameter: capturedParameter }],
     selfBindings: [{ kind: "rigid", owner }, { kind: "rigid", owner: other }] };
-  const input = { types: [0, 1, 4], bindings: [vector, emptyBindings()] };
+  const input = { types: [0, 1, 4], signatures: [], bindings: [vector, emptyBindings()] };
   const original = structuredClone(input);
   const missing = admitFixtureTable(product, table);
   assert.deepEqual(projectBindingValues(missing, input, outer, limits(), fixtureTypeAdmission()), { kind: "complete", value: {
-    types: [2, 2, null], bindings: [null, emptyBindings()],
+    types: [2, 2, null], signatures: [], bindings: [null, emptyBindings()],
   } });
   assert.equal(viewTypes(missing).terms.length, 5);
   const admitted = { ...table, terms: [...table.terms, { kind: "array", element: 2, readonly: false }] };
   const interner = admitFixtureTable(product, admitted);
   const selected = readType(interner, 5);
   assert.deepEqual(projectBindingValues(interner, input, outer, limits(), fixtureTypeAdmission()), { kind: "complete", value: {
-    types: [2, 2, 5], bindings: [{ classBindings: [{ kind: "bound", parameter, type: 2 }],
+    types: [2, 2, 5], signatures: [], bindings: [{ classBindings: [{ kind: "bound", parameter, type: 2 }],
       methodBindings: [{ kind: "bound", parameter: methodParameter, type: 5 }],
       capturedBindings: [{ kind: "rigid", parameter: capturedParameter }],
       selfBindings: [{ kind: "bound", owner, type: 2 }, { kind: "rigid", owner: other }] }, emptyBindings()],
   } });
   assert.equal(readType(interner, 5) === selected && viewTypes(interner).terms.length === 6, true);
   assert.deepEqual(input, original);
-  for (const [maximumVisits, values] of [[0, input], [1, { types: [], bindings: [vector, { ...vector,
+  for (const [maximumVisits, values] of [[0, input], [1, { types: [], signatures: [], bindings: [vector, { ...vector,
     methodBindings: [{ kind: "bound", parameter: methodParameter, type: 99 }] }] }]]) {
     assert.deepEqual(projectBindingValues(admitFixtureTable(product, table), values, outer, limits({ maximumVisits }), fixtureTypeAdmission()),
       { kind: "resource-limit", dimension: "visits", maximum: maximumVisits });
@@ -1527,24 +1527,24 @@ test("binding-value projection charges each binding traversal before reading lat
     admitFixtureTable(product, table), values, bindings, limits({ maximumVisits }), fixtureTypeAdmission());
   for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"]) {
     const sparse = { ...empty, [family]: new Array(1) };
-    assert.throws(() => invoke({ types: [], bindings: [] }, sparse, 1), /no .*holes/u);
-    assert.deepEqual(invoke({ types: [], bindings: [] }, sparse, 0), { kind: "resource-limit", dimension: "visits", maximum: 0 });
-    assert.throws(() => invoke({ types: [], bindings: [sparse] }, empty, 2), /no .*holes/u);
-    assert.deepEqual(invoke({ types: [], bindings: [sparse] }, empty, 1), { kind: "resource-limit", dimension: "visits", maximum: 1 });
+    assert.throws(() => invoke({ types: [], signatures: [], bindings: [] }, sparse, 1), /no .*holes/u);
+    assert.deepEqual(invoke({ types: [], signatures: [], bindings: [] }, sparse, 0), { kind: "resource-limit", dimension: "visits", maximum: 0 });
+    assert.throws(() => invoke({ types: [], signatures: [], bindings: [sparse] }, empty, 2), /no .*holes/u);
+    assert.deepEqual(invoke({ types: [], signatures: [], bindings: [sparse] }, empty, 1), { kind: "resource-limit", dimension: "visits", maximum: 1 });
     const value = family === "selfBindings" ? { kind: "bound", owner, type: 0 } : { kind: "bound", parameter, type: 0 };
     const vector = { ...empty, [family]: [value] };
-    assert.deepEqual(invoke({ types: [], bindings: [vector] }, empty, 2), { kind: "resource-limit", dimension: "visits", maximum: 2 });
-    assert.deepEqual(invoke({ types: [], bindings: [vector] }, empty, 3), { kind: "complete", value: { types: [], bindings: [vector] } });
+    assert.deepEqual(invoke({ types: [], signatures: [], bindings: [vector] }, empty, 2), { kind: "resource-limit", dimension: "visits", maximum: 2 });
+    assert.deepEqual(invoke({ types: [], signatures: [], bindings: [vector] }, empty, 3), { kind: "complete", value: { types: [], signatures: [], bindings: [vector] } });
     const rigid = { ...empty, [family]: [family === "selfBindings" ? { kind: "rigid", owner } : { kind: "rigid", parameter }] };
-    assert.deepEqual(invoke({ types: [], bindings: [rigid] }, empty, 2), { kind: "complete", value: { types: [], bindings: [rigid] } });
+    assert.deepEqual(invoke({ types: [], signatures: [], bindings: [rigid] }, empty, 2), { kind: "complete", value: { types: [], signatures: [], bindings: [rigid] } });
   }
-  for (const values of [{ types: new Array(1), bindings: [] }, { types: [], bindings: new Array(1) }]) {
+  for (const values of [{ types: new Array(1), signatures: [], bindings: [] }, { types: [], signatures: [], bindings: new Array(1) }]) {
     assert.throws(() => invoke(values, empty, 1), /no holes/u);
   }
   assert.throws(() => substitute(admitFixtureTable(product, table), new Array(1), empty, limits(), fixtureTypeWork(product)), /no holes/u);
   assert.throws(() => substituteSignature(admitFixtureTable(product, table), new Array(1), empty, limits(), "lexical", fixtureTypeWork(product)), /no holes/u);
-  assert.deepEqual(invoke({ types: [0], bindings: [] }, empty, 1), { kind: "resource-limit", dimension: "visits", maximum: 1 });
-  assert.deepEqual(invoke({ types: [], bindings: [empty, { ...empty, classBindings: [99] }] }, empty, 1),
+  assert.deepEqual(invoke({ types: [0], signatures: [], bindings: [] }, empty, 1), { kind: "resource-limit", dimension: "visits", maximum: 1 });
+  assert.deepEqual(invoke({ types: [], signatures: [], bindings: [empty, { ...empty, classBindings: [99] }] }, empty, 1),
     { kind: "resource-limit", dimension: "visits", maximum: 1 });
 });
 
@@ -1574,8 +1574,8 @@ test("projection retains independent outward slots and original work, record and
   const bindings = bound(parameter, 1);
   const unavailable = bound(parameter, 3);
   const available = bound(parameter, 4);
-  const source = { types: [3, 4], bindings: [unavailable, available] };
-  const expected = { kind: "complete", value: { types: [null, 4], bindings: [null, available] } };
+  const source = { types: [3, 4], signatures: [], bindings: [unavailable, available] };
+  const expected = { kind: "complete", value: { types: [null, 4], signatures: [], bindings: [null, available] } };
   const unchanged = () => {
     assert.equal(table.terms.length === rows.length && table.signatures.length === signatures.length, true);
     assert.equal(rows.every((row, position) => table.terms[position] === row), true);
@@ -1621,7 +1621,7 @@ test("verification projection may use an admitted callable signature without pub
     const signatures = [...held.signatures];
     const vector = { ...emptyBindings(), selfBindings: [{ kind: "bound", owner, type: 2 }] };
     const bindings = { ...emptyBindings(), classBindings: [{ kind: "bound", parameter, type: 0 }] };
-    const expected = { kind: "complete", value: { types: [ready ? 3 : null], bindings: [ready
+    const expected = { kind: "complete", value: { types: [ready ? 3 : null], signatures: [ready ? 1 : null], bindings: [ready
       ? { ...emptyBindings(), selfBindings: [{ kind: "bound", owner, type: 3 }] } : null] } };
     const run = (maximumWork, maximumResultEntries, expectedStop) => {
       const account = createAccount({ maximumWork, maximumResultEntries });
@@ -1632,7 +1632,7 @@ test("verification projection may use an admitted callable signature without pub
         return stop;
       };
       const borrowed = { work: charge("work", chargeWork), retain: charge("entries", chargeResultEntries) };
-      const input = { types: [2], bindings: [vector] };
+      const input = { types: [2], signatures: [0], bindings: [vector] };
       const invoke = () => projectBindingValues(types, input, bindings, limits(), borrowed);
       const actual = invoke();
       assert.deepEqual(actual, expectedStop ?? expected);

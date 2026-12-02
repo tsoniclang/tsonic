@@ -4,6 +4,7 @@ import type { SyntaxTextContext, TextWork } from "./text-values.js";
 import { textSyntaxHeader, field, record, sequence, token, text, boolean, textNodeList, textNodeRef, textRange } from "./text-values.js";
 import { textTypedName, textTypedPropertyKey, textTypedDecorator, textTypedOmission, textTypedKeyword, textTypedString, textTypedNumber, textTypedBigInt, textTypedBinary, textTypedPrefix, textTypedUpdate, textTypedProtocolValue, textTypedClosure, textTypedConditional, textTypedMember, textTypedApplication, textTypedSpread, textTypedTemplate, textTypedConstruction, textTypedObjectSpread, textTypedProperty, textTypedShorthand, textTypedUnary, textTypedInstantiation } from "./text-phase.js";
 import { textTypedValue } from "./text-tir.js";
+import { textTypedClassConstruction } from "./text-class-construction.js";
 import { textNameExpression, textTypedElement, textTypedValueOccurrence } from "./text-phase.js";
 
 export function printIdentifier(node: Identifier<TypedPhase>, _context: SyntaxTextContext): TextWork {
@@ -241,7 +242,8 @@ export function printCallExpression(node: CallExpression<TypedPhase>, context: S
       field("operands", sequence(args.operands, operand => record("TirLayoutOperand",
         [field("source", textNodeRef(operand.source)), field("root", context.reference(operand.root))]))),
     ])),
-    field("tsonic", "role" in node.tsonic ? textNameExpression(node.tsonic) : textTypedApplication(node.tsonic)),
+    field("tsonic", "role" in node.tsonic ? textNameExpression(node.tsonic) : "classConstruction" in node.tsonic
+      ? textTypedClassConstruction(node.tsonic) : textTypedApplication(node.tsonic)),
   ]);
 }
 
@@ -251,7 +253,7 @@ export function printNewExpression(node: NewExpression<TypedPhase>, context: Syn
     field("expression", context.reference(node.expression)),
     field("typeArguments", (node.typeArguments === null ? token("null") : textNodeList(node.typeArguments, context))),
     field("arguments", (node.arguments === null ? token("null") : textNodeList(node.arguments, context))),
-    field("tsonic", textTypedApplication(node.tsonic)),
+    field("tsonic", textTypedClassConstruction(node.tsonic)),
   ]);
 }
 

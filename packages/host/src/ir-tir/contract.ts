@@ -1,9 +1,9 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, Execution, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
-import type { InferenceNativeFacts, NativeArrayConstructionPart } from "../ir-infer/contract.js";
+import type { ClassConstructionDecision, InferenceNativeFacts, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedLayoutAlias, ClassFieldPlacement, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
@@ -11,7 +11,13 @@ export interface TypedOperation {
   readonly permissionScope: NodeId | null;
 }
 
-export type CallArgumentOperation = (application: TirApplication, invocation: NodeRef, parameter: number) => TypedOperation | null;
+export interface TirSelectedArguments {
+  readonly signature: SigId;
+  readonly parameters: readonly ParameterMapping[];
+  readonly arguments: readonly TirArgument[];
+}
+
+export type CallArgumentOperation = (selected: TirSelectedArguments, invocation: NodeRef, parameter: number) => TypedOperation | null;
 export type TupleArrayElementOperation = (part: NativeArrayConstructionPart, from: TyId, to: TyId) => TypedOperation | null;
 
 export interface TypedCase {
@@ -76,6 +82,30 @@ export interface TirApplication {
   readonly receiver: NodeId | null;
   readonly arguments: readonly TirArgument[];
 }
+
+export type TirClassConstructionStep =
+  | { readonly kind: "initialize-field"; readonly declaration: ItemNodeRef; readonly initializer: BodyInstance }
+  | { readonly kind: "invoke-constructor"; readonly execution: Execution };
+
+export interface TirClassConstruction {
+  readonly decision: ClassConstructionDecision;
+  readonly receiver: TirClassReceiver;
+  readonly arguments: readonly TirArgument[];
+  readonly steps: readonly TirClassConstructionStep[];
+}
+
+export type ClassConstructionOf = (node: TirSyntaxOccurrence | undefined) => TirClassConstruction | null;
+
+export interface ConstructionPlacementRead<Stop extends object> {
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly admit: (work: number) => Stop | null;
+  readonly field: (owner: DefId, node: NodeId, initializer: BodyId, root: Expression<CheckedPhase>, bindings: BindingVector | null) => Stop | false | null;
+  readonly constructorBody: (owner: DefId, body: BodyId, root: Block<CheckedPhase>, bindings: BindingVector) => Stop | false | null;
+}
+
+export type VisitConstructionPlacements = <Stop extends object>(decision: ClassConstructionDecision, enclosing: ItemNodeRef | null,
+  read: ConstructionPlacementRead<Stop>,
+) => Stop | false | null;
 
 export interface TirProtocolStep {
   readonly role: "acquire" | "next" | "done" | "value" | "finish" | "fail" | "await" | "dispose" | "completion";
@@ -240,7 +270,11 @@ export interface TypedLayoutApplication extends SelectedApplication {
   readonly layout: LayoutCallRole;
 }
 
-export type TypedCall = TypedApplication | TypedLayoutApplication | DeclarationNameExpression;
+export interface TypedClassConstruction extends TypedValue {
+  readonly classConstruction: TirClassConstruction;
+}
+
+export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | DeclarationNameExpression;
 
 export interface TirLayoutOperand {
   readonly source: NodeRef;
@@ -572,7 +606,7 @@ export interface TypedPhase extends Phase {
   readonly PropertyAccessExpression: TypedMember;
   readonly ElementAccessExpression: TypedElement;
   readonly CallExpression: TypedCall;
-  readonly NewExpression: TypedApplication;
+  readonly NewExpression: TypedClassConstruction;
   readonly MetaProperty: TypedValue;
   readonly NonNullExpression: TypedValueOccurrence;
   readonly SpreadElement: TypedSpread;
@@ -823,6 +857,7 @@ export type TirBindingScopesOf = <Stop extends object>(
 
 export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly types: TypeTable;
+  readonly bindingProjection?: { readonly interner: TypeInterner; readonly limits: TypeExpansionLimits };
   readonly selectedNativeFacts: InferenceNativeFacts;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
@@ -927,6 +962,8 @@ export type TirReadyRead =
   | { readonly kind: "deferred-type-support"; readonly work: number; readonly records: number }
   | { readonly kind: "native-signature-proof"; readonly work: number; readonly records: number }
   | { readonly kind: "source-field-proof"; readonly work: number; readonly records: number }
+  | { readonly kind: "binding-projection-limit"; readonly body: BodyId; readonly origin: Origin;
+      readonly limit: Extract<TypeTransform<never>, { readonly kind: "resource-limit" }> }
   | { readonly kind: "artifact"; readonly instance: BodyInstance }
   | { readonly kind: "bindings"; readonly bindings: BindingVector }
   | { readonly kind: "static-item"; readonly declaration: ItemNodeRef }

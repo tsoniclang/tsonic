@@ -3,7 +3,7 @@ import type { SigId, TyId } from "../ids/contract.js";
 import type { BodyCaptureRow } from "../ir-infer/contract.js";
 import type { BodyInstance, SignatureOf, TypeOf } from "../ir-types/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
-import type { TirBody } from "../ir-tir/contract.js";
+import type { TirBody, TirClassReceiver } from "../ir-tir/contract.js";
 
 export interface LowerMirDefs {
   readonly completionSelector: TyId;
@@ -20,6 +20,7 @@ export interface LowerMirDeps {
   readonly defs: LowerMirDefs;
   readonly typeOf: TypeOf;
   readonly signatureOf: SignatureOf;
+  readonly fieldInitializerOf: (instance: BodyInstance) => Result<TirBody>;
   readonly limits: LowerMirLimits;
   /** The query unit Pipeline runs this lowering for: the unit a refusal for the size limit is reported against. */
   readonly unit: UnitRef;
@@ -29,6 +30,7 @@ export interface InternalBodyInput {
   readonly instance: BodyInstance;
   readonly captures: readonly BodyCaptureRow[];
   readonly signature: SigId;
+  readonly classReceiver?: TirClassReceiver;
 }
 
 export type LowerToMir = (

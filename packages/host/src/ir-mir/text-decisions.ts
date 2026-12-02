@@ -1,6 +1,6 @@
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
 import type {
-  BlockId, BodyId, ConstId, DefId, Derivation, ExpansionId, LocalId, LocalRef,
+  BlockId, BodyId, ConstId, DefId, Derivation, ExpansionId, ItemNodeRef, LocalId, LocalRef,
   ModuleId, NodeId, NodeRef, Origin, PlaceId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
 import {
@@ -39,6 +39,7 @@ export interface DecisionWires {
   readonly moduleWire: Wire<ModuleId>;
   readonly originWire: Wire<Origin>;
   readonly nodeRefWire: Wire<NodeRef>;
+  readonly itemRef: Wire<ItemNodeRef>;
   readonly localRefWire: Wire<LocalRef>;
   readonly bindingsWire: Wire<BindingVector>;
   readonly artifactWire: Wire<ArtifactBindings>;
@@ -107,7 +108,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("body", () => bodyWire, value => value.body, body =>
       field("local", () => localWire, value => value.local, local => finish(() => ({ body, local })))));
 
-  const itemRef = record<{ readonly owner: DefId; readonly node: NodeId }>("ItemNodeRef", () =>
+  const itemRef = record<ItemNodeRef>("ItemNodeRef", () =>
     field("owner", () => definitionWire, value => value.owner, owner =>
       field("node", () => nodeWire, value => value.node, node => finish(() => ({ owner, node })))));
 
@@ -741,7 +742,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire, restArrayPlan };
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire, restArrayPlan };
 }
 
 export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {

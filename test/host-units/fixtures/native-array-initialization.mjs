@@ -214,7 +214,7 @@ export async function checkPlacedArrayReturn() {
 
 export async function checkNativeArrayAlternatives() {
   const { analyzeHostProgram } = await import("../../../packages/host/dist/pipeline/index.js");
-  const { admitArrayReturn, arrayReturnSource } = await import("../../../packages/host/dist/analyses/body/array-results.js");
+  const { admitCreatedReturn, createdReturnSource } = await import("../../../packages/host/dist/analyses/body/created-results.js");
   const { accountFailure, createAccount } = await import("../../../packages/host/dist/dataflow/index.js");
   const { applySummary } = await import("../../../packages/host/dist/ir-facts/index.js");
   const input = await selectedArrayInput(await loadFrontFixture(), `
@@ -266,19 +266,19 @@ export async function checkNativeArrayAlternatives() {
   assert.equal(applied.value.result.caller.length, 1);
   const [reference] = applied.value.result.callee;
   assert.ok(reference);
-  const offered = arrayReturnSource({ account: createAccount(input.limits.dataflow) }, call, summary);
+  const offered = createdReturnSource({ account: createAccount(input.limits.dataflow) }, call, summary);
   assert.equal(offered.kind, "complete");
   const proof = { ...offered.value, producer: result.producers[1] };
-  assert.equal(admitArrayReturn({ account: createAccount(input.limits.dataflow) }, proof, summary, reference, at, context.id), true);
-  assert.equal(admitArrayReturn({ account: createAccount(input.limits.dataflow) }, proof, summary, reference, at, facts.arena.contexts[0].id), false);
+  assert.equal(admitCreatedReturn({ account: createAccount(input.limits.dataflow) }, proof, summary, reference, at, context.id), true);
+  assert.equal(admitCreatedReturn({ account: createAccount(input.limits.dataflow) }, proof, summary, reference, at, facts.arena.contexts[0].id), false);
   const stopped = createAccount({ ...input.limits.dataflow, maximumWork: 0 });
   const unread = new Proxy(reference, { get() { assert.fail("An unpaid returned origin must remain unread."); } });
-  assert.equal(admitArrayReturn({ account: stopped }, proof, summary, unread, at, context.id) === accountFailure(stopped), true);
+  assert.equal(admitCreatedReturn({ account: stopped }, proof, summary, unread, at, context.id) === accountFailure(stopped), true);
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
     let exact = null;
     for (let cap = 0; cap < 1000; cap += 1) {
       const account = createAccount({ ...input.limits.dataflow, [dimension]: cap });
-      const result = arrayReturnSource({ account }, call, summary);
+      const result = createdReturnSource({ account }, call, summary);
       if (result.kind !== "complete") {
         assert.equal(result === accountFailure(account), true);
         continue;

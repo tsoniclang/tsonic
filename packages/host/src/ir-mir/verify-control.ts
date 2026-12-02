@@ -4,8 +4,8 @@ import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
-import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
-import { callArgumentOperation, chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
+import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirClassConstruction, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
+import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirControlProjection, MirExecutionEdge, MirExecutionPoint, MirFixedControlEdge, MirRule, MirSite, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite, VisitMirControlEdges } from "./contract.js";
@@ -104,7 +104,7 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
       visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
       return null;
     }
-    case "check": case "call": case "invoke": {
+    case "check": case "call": case "invoke": case "class-allocate": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator);
@@ -467,7 +467,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
       // library operation that backs it.
       if ("conversion" in payload && (payload.conversion.kind === "convert" || payload.conversion.kind === "backed-convert"))
         operation(payload.conversion.operation);
-      if ("application" in payload && payload.application !== null && payload.application.kind === "decided"
+      if (node.kind !== "NewExpression" && "application" in payload && payload.application !== null && payload.application.kind === "decided"
         && "callee" in payload.application.decision) {
         const selected = payload.application.decision;
         callees.add(texts.callee(selected.callee));
@@ -545,6 +545,21 @@ export function verifySelections(
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
   let classCalls: Map<NodeId, MirBlock> | null = null;
+  interface ConstructionChain {
+    readonly plan: TirClassConstruction;
+    allocation: MirBlock | null;
+    readonly actions: Map<number, MirBlock>;
+  }
+  let constructionChains: Map<NodeId, ConstructionChain> | null = null;
+  const constructions = (): ReadonlyMap<NodeId, ConstructionChain> | null => constructionChains;
+  const constructionChain = (node: NodeId, plan: TirClassConstruction): ConstructionChain => {
+    const cache = constructionChains ??= new Map();
+    const prior = cache.get(node);
+    if (prior !== undefined) return prior;
+    const chain = { plan, allocation: null, actions: new Map<number, MirBlock>() };
+    cache.set(node, chain);
+    return chain;
+  };
   const knownNode = (node: NodeId): boolean => findSourceNode(nodes, node) !== undefined;
   const parameterDefaults = new Set<BodyId>();
   for (const parameter of context.source.params) if (parameter.tsonic.initializer !== null) parameterDefaults.add(parameter.tsonic.initializer);
@@ -600,19 +615,28 @@ export function verifySelections(
     if (selection.decision.primary !== null) definition(selection.decision.primary, site);
   };
   const projectedConversion = (selected: TypedOperation, node: TirSyntaxOccurrence, operand: MirOperand, offered: string): boolean => {
-    if (node.kind !== "CallExpression" || !("application" in node.tsonic)) return false;
+    if (node.kind !== "CallExpression" && node.kind !== "NewExpression") return false;
+    if (node.kind === "CallExpression" && !("application" in node.tsonic) && !("classConstruction" in node.tsonic)) return false;
     if (!admitWork(meter, 1)) return false;
     const identity = selected.decision.operation;
-    const call = node.tsonic.application;
-    if (identity.kind !== "conversion" || identity.embedding.kind !== "conversion" || call?.kind !== "decided") return false;
+    const call = node.kind === "CallExpression" && "application" in node.tsonic ? node.tsonic.application : null;
+    const plan = call === null ? classConstructionOf(node) : null;
+    if (identity.kind !== "conversion" || identity.embedding.kind !== "conversion"
+      || call?.kind !== "decided" && plan?.decision.target.kind !== "declared") return false;
     if (!admitWork(meter, 2)) return false;
     const selector = identity.embedding.proof.steps[0]?.to.path[0];
     if (selector?.kind !== "parameter") return false;
     if (!admitWork(meter, 3)) return false;
-    const application = call.decision;
-    const mapped = application.callee.decision.parameters[selector.index];
+    const selectedArguments = call?.kind === "decided"
+      ? { arguments: call.decision.arguments, parameters: call.decision.callee.decision.parameters,
+        signature: call.decision.callee.decision.completion.signature }
+      : plan?.decision.target.kind === "declared"
+        ? { arguments: plan.arguments, parameters: plan.decision.target.parameters, signature: plan.decision.target.signature } : null;
+    if (selectedArguments === null) return false;
+    const mapped = selectedArguments.parameters[selector.index];
     const arguments_ = node.arguments;
-    const syntax = mapped?.kind === "converted-argument" && !("kind" in arguments_) ? arguments_.nodes[mapped.argument] : undefined;
+    const syntax = mapped?.kind === "converted-argument" && arguments_ !== null && !("kind" in arguments_)
+      ? arguments_.nodes[mapped.argument] : undefined;
     if (mapped?.kind !== "converted-argument" || syntax === undefined) return false;
     const place = operand.kind === "place" ? body.places[operand.place] : undefined;
     if (mapped.component === null) {
@@ -625,7 +649,7 @@ export function verifySelections(
     } else if (syntax.kind !== "SpreadElement" || place?.base.kind !== "place" || place.base.tir.body !== body.body
       || place.base.tir.node !== syntax.id || place.base.projection.kind !== "element"
       || place.base.projection.index !== mapped.component || place.storage !== identity.from) return false;
-    const required = callArgumentOperation(application, { body: body.body, node: node.id }, selector.index);
+    const required = callArgumentOperation(selectedArguments, { body: body.body, node: node.id }, selector.index);
     return required !== null && offered === texts.operation(required);
   };
   const operation = (selected: TypedOperation, source: SourceNode | undefined, site: MirViolationSite, operand: MirOperand | null = null): void => {
@@ -677,6 +701,7 @@ export function verifySelections(
     // Every projected place names the node of the typed body whose access it implements.
     reference(place.base.tir, site);
     if (place.base.projection.kind === "field") member(place.base.projection.member, site);
+    else if (place.base.projection.kind === "initialization-field") definition(place.base.projection.field.owner, site);
   }
   for (const block of body.blocks) {
     if (block === undefined) continue;
@@ -715,10 +740,54 @@ export function verifySelections(
     const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     const source = at(block.terminator, site);
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, source, site);
+    if (block.terminator.kind === "class-allocate" && source !== undefined) {
+      if (!admitWork(meter, 1)) return violations;
+      const plan = classConstructionOf(source.node);
+      if (plan !== null && plan.steps.length !== 0) constructionChain(source.node.id, plan).allocation = block;
+    }
     if (block.terminator.kind === "call") {
       // An internal body is executed only where the typed body places it: at the node that names that body, or, for
       // the default of a parameter of this body, in the entry that omits the parameter.
-      if (block.terminator.callee.kind !== "body") callee(block.terminator.callee.resolution, source, site);
+      if (block.terminator.callee.kind === "construction") {
+        if (!admitWork(meter, 3)) return violations;
+        const call = block.terminator;
+        const selected = block.terminator.callee;
+        const plan = classConstructionOf(source?.node);
+        const step = plan !== null && densePosition(selected.placement, plan.steps.length) ? plan.steps[selected.placement] : undefined;
+        if (source === undefined || plan === null || step === undefined || call.step !== null) {
+          report("operation-selected", site);
+          continue;
+        }
+        const expectedInstance = step.kind === "initialize-field" ? step.initializer : step.execution.instance;
+        const provided = step.kind === "initialize-field" ? 0 : step.execution.provided;
+        const target = internalBody(selected.execution.instance);
+        if (meter.exhausted) return violations;
+        const expected = internalBody(expectedInstance);
+        if (meter.exhausted) return violations;
+        if (target === undefined || target !== expected || target.captures.length !== 0 || selected.execution.provided !== provided) {
+          report("operation-selected", site);
+        } else if (step.kind === "invoke-constructor") {
+          const result = context.types.terms[target.completion];
+          if (plan.decision.target.kind !== "declared" || target.signature !== plan.decision.target.signature
+            || target.classReceiver?.storage !== plan.decision.target.instance || result?.kind !== "intrinsic" || result.intrinsic !== "void")
+            report("operation-selected", site);
+        } else {
+          if (!admitWork(meter, 3)) return violations;
+          const destination = call.destination === null ? undefined : body.places[call.destination];
+          const base = destination?.base;
+          const signature = context.types.signatures[target.signature];
+          if (target.owner !== step.declaration.owner || target.classReceiver === undefined || signature?.result !== target.completion
+            || signature.receiver !== null || signature.parameters.length !== 0 || base?.kind !== "place"
+            || base.projection.kind !== "initialization-field" || base.projection.placement !== selected.placement
+            || base.projection.field.owner !== step.declaration.owner || base.projection.field.node !== step.declaration.node
+            || base.tir.body !== call.tir.body || base.tir.node !== call.tir.node || destination?.storage !== target.completion
+            || call.receiver?.kind !== "place" || base.place !== call.receiver.place)
+            report("operation-selected", site);
+        }
+        const chain = constructionChain(source.node.id, plan);
+        if (chain.actions.has(selected.placement)) report("operation-selected", site);
+        else chain.actions.set(selected.placement, block);
+      } else if (block.terminator.callee.kind !== "body") callee(block.terminator.callee.resolution, source, site);
       else {
         const selected = block.terminator.callee;
         if (source !== undefined && !source.bodies.has(selected.instance.body)
@@ -736,6 +805,18 @@ export function verifySelections(
             || block.terminator.receiver !== null || target.params.length !== 0) report("operation-selected", site);
         }
         if (target === undefined || target.captures.length !== selected.captures.length) report("capture-location-exact", site);
+        const receiver = block.terminator.receiver;
+        if (target?.classReceiver !== undefined || receiver !== null) {
+          if (!admitWork(meter, 2)) return violations;
+          const expected = target?.classReceiver;
+          const actual = context.source.classReceiver;
+          const place = receiver?.kind === "place" ? body.places[receiver.place] : undefined;
+          const local = place?.base.kind === "local" ? body.locals[place.base.local] : undefined;
+          if (expected === undefined || actual?.storage !== expected.storage || local?.role.kind !== "receiver"
+            || local.storage !== expected.storage || actual.declaration.owner !== expected.declaration.owner
+            || actual.declaration.node !== expected.declaration.node)
+            report("call-receiver-exact", site);
+        }
         for (const [index, capture] of selected.captures.entries()) {
           const expected = target?.captures[index];
           if (expected === undefined || expected.local.body !== capture.local.body || expected.local.local !== capture.local.local)
@@ -744,6 +825,28 @@ export function verifySelections(
             || capture.capture === null && body.bindings.kind !== "parametric") report("local-storage-exact", site);
         }
       }
+    }
+  }
+  const chains = constructions();
+  if (chains !== null) for (const chain of chains.values()) {
+    if (!admitWork(meter, 1)) return violations;
+    const allocation = chain.allocation;
+    const anchor = allocation ?? chain.actions.values().next().value;
+    if (anchor === undefined) continue;
+    const site: MirViolationSite = { kind: "instruction", body: body.body, block: anchor.id, statement: null };
+    if ((allocation !== null) !== (chain.plan.decision.execution.kind === "allocation")
+      || chain.actions.size !== chain.plan.steps.length) { report("operation-selected", site); continue; }
+    let previous: BlockId | null = allocation?.terminator.kind === "class-allocate" ? allocation.terminator.next : null;
+    const receiver = allocation?.terminator.kind === "class-allocate" ? allocation.terminator.destination : null;
+    for (let position = 0; position < chain.plan.steps.length; position += 1) {
+      if (!admitWork(meter, 1)) return violations;
+      const action = chain.actions.get(position);
+      if (action?.terminator.kind !== "call" || previous !== null && (previous !== action.id || action.statements.length !== 0)
+        || receiver !== null && (action.terminator.receiver?.kind !== "place" || action.terminator.receiver.place !== receiver)) {
+        report("operation-selected", site);
+        break;
+      }
+      previous = action.terminator.next;
     }
   }
   if (classCalls !== null && context.source.root.kind === "SourceFile") {

@@ -6,7 +6,7 @@ import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from
 import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
-import type { CallError, ReadCallApplication, SelectedCall } from "./calls.js";
+import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
 import { callSummary, isCallError, isLeastCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
@@ -149,7 +149,7 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
           if ((unwind.kind === "carry" || unwind.kind === "handler") && !edge(unwind.target, next)) return outgoing;
         }
       }
-      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check") {
+      else if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
         if (!edge(terminator.next)) return outgoing;
         if (terminator.unwind.kind === "carry" || terminator.unwind.kind === "handler") edge(terminator.unwind.target);
       } else if (terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
@@ -216,7 +216,8 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
     case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
     case "array-start": return terminator.range === null ? [] : [terminator.range];
-    case "goto": case "unreachable": case "check": case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
+    case "goto": case "unreachable": case "check": case "class-allocate":
+    case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
     default: return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   }
 }
@@ -245,7 +246,7 @@ function assignDestination(body: MirBody, place: PlaceId, state: AssignedState, 
   slots: StorageSlots, clearsTaint: boolean): AssignedState {
   if (chargeWork(account, 1) !== null) return state;
   const target = body.places[place]?.base;
-  if (target?.kind === "place" && target.projection.kind === "field"
+  if (target?.kind === "place" && (target.projection.kind === "field" || target.projection.kind === "initialization-field")
     || target?.kind === "checked" && target.projection.kind === "index") return state;
   if (chargeWork(account, state.written.size) !== null || chargeResultEntries(account, state.written.size + 2) !== null) return state;
   const local = rootSlot(body, place, slots);
@@ -409,12 +410,13 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
   };
 }
 
-export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallApplication,
+export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallSource,
   rest: number | null, slots: StorageSlots = null,
   staticCellCount = 0, observeCall: ((summary: Summary) => DataflowStop | null) | null = null, staticSlot: StaticCalleeCells | null = null):
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null;
-    readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null }> {
+    readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
+    readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
   const { account } = deps;
   const entry = chargeWork(account, 1);
   if (entry !== null) return entry;
@@ -430,6 +432,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
+  let classes: Map<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null = null;
   let answers: Map<string, RoundCallRead> | null = null;
   const problem: ForwardProblem<Assigned> = {
     direction: "forward", boundary: { written: boundary, taint: null },
@@ -455,11 +458,19 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
         }
         return targets;
       }
-      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check") {
+      if (terminator.kind === "call" || terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "class-allocate") {
         if (state === null) return [];
         let next = state;
         let failure: { readonly target: BlockId; readonly state: AssignedState } | null = null;
-        if (terminator.kind === "invoke" || terminator.kind === "check") {
+        if (terminator.kind !== "call") {
+          if (terminator.kind === "class-allocate") {
+            if (chargeWork(borrowed, 1) !== null) return [];
+            if (classes?.has(block) !== true) {
+              if (chargeResultEntries(borrowed, classes === null ? 2 : 1) !== null) return [];
+              (classes ??= new Map()).set(block, terminator);
+            }
+            next = assignDestination(body, terminator.destination, state, borrowed, slots, false);
+          }
           if (terminator.kind === "invoke") {
             const destination = nativePrimitiveDestination(deps, body, terminator);
             if (destination.kind !== "complete") return [];
@@ -533,5 +544,5 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, arrays } };
+  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, arrays, classes } };
 }

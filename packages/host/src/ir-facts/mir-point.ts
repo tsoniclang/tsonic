@@ -3,7 +3,8 @@ import type { StoreEdge } from "./relations-data.js";
 
 export const hasStoreEdge = (terminator: MirTerminator, edge: StoreEdge): boolean => {
   switch (terminator.kind) {
-    case "check": case "call": case "invoke": return edge === "continue" || edge === "unwind" && terminator.unwind.kind === "handler";
+    case "check": case "call": case "invoke": case "class-allocate":
+      return edge === "continue" || edge === "unwind" && terminator.unwind.kind === "handler";
     case "array-start": return edge === "continue" || edge === "unwind"
       && (terminator.extentFailure.kind === "handler" || terminator.allocationFailure.kind === "handler");
     case "await": return edge === "resume" || edge === "unwind" && terminator.unwind.kind === "handler";

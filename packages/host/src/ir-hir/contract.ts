@@ -4108,6 +4108,12 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type VisitCheckedClassInitializers = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  phase: "all-instance-fields" | "unless-derived",
+  admit: (work: number) => Stop | null,
+  visit: (member: PropertyDeclaration<CheckedPhase>, declaration: DefId, body: BodyId, root: Expression<CheckedPhase>) => Stop | false | null,
+) => Stop | false | null;
 export type CheckedClassMemberTemplateOf = (
   module: SourceFile<CheckedPhase>, member: HirNode, body: HirBody,
   itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,

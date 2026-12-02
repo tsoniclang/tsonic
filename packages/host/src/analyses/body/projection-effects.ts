@@ -6,7 +6,7 @@ import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Produce
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
 import type { MirBody, MirLocal, MirOperand, MirPlace, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import { visitMirControlEdges, visitMirStorageExposures } from "../../ir-mir/index.js";
-import type { Identifier, PropertyAccessExpression } from "../../ir-hir/contract.js";
+import type { Identifier, PropertyAccessExpression, ThisExpression } from "../../ir-hir/contract.js";
 import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-tir/contract.js";
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
@@ -19,15 +19,20 @@ import { projectOrigins, valueKind } from "./values.js";
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
+type ClassAllocation = Extract<MirTerminator, { readonly kind: "class-allocate" }>;
 type Access = "read" | "write";
 type IncomingFamily = "field" | "array";
-type IncomingRole = "parameter" | "capture";
+type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 type HeldProjection = { readonly holder: LocalId; readonly value: FieldValue } &
   (Exclude<ScalarProjection, { readonly kind: "field" }>
     | Extract<ScalarProjection, { readonly kind: "field" }> & { readonly sourceReference: boolean });
-type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase>;
+type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | ThisExpression<TypedPhase>;
+
+function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
+  return node.kind === "ThisKeyword";
+}
 
 function sameReceiver(previous: ReceiverProducer, current: ReceiverProducer): boolean {
   if (previous === current) return true;
@@ -56,7 +61,7 @@ export interface HeldProjections {
   readonly copies: ReadonlyMap<LocalId, ReferenceCopy> | null;
 }
 
-type ReferenceDestination = MirStatement | Call | "control" | "exposure";
+type ReferenceDestination = MirStatement | Call | ClassAllocation | "control" | "exposure";
 
 function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
   visit: (local: LocalId, destination: ReferenceDestination) => DataflowStop | null): DataflowStop | null {
@@ -93,8 +98,8 @@ function visitReferenceDestinations(body: MirBody, account: DataflowAccount,
     const edges = visitMirControlEdges(terminator, {
       kind: "edges", admit: () => stopped ?? chargeWork(account, 1),
       visit: (role, _target, destination) => {
-        if (destination !== null) stopped ??= observe(destination,
-          role === "normal" && terminator.kind === "call" && terminator.destination === destination ? terminator : "control");
+        if (destination !== null) stopped ??= observe(destination, role === "normal"
+          && (terminator.kind === "call" || terminator.kind === "class-allocate") && terminator.destination === destination ? terminator : "control");
       },
     });
     const cut = edges ?? stopped;
@@ -111,13 +116,13 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
     const copy = copies.get(local);
     if (copy === undefined || destination === copy.statement) return null;
     if (destination === "exposure") return bodyFrontier("A saved projected value cannot lend its temporary storage.");
-    if (destination === "control" || destination.kind === "call")
+    if (destination === "control" || destination.kind === "call" || destination.kind === "class-allocate")
       return bodyFrontier("A control result cannot replace a saved projected value.");
     return bodyFrontier("A saved projected value has only its actual copy as producer.");
   });
 }
 
-type ReferenceProducer = ReferenceCopy["statement"] | Call;
+type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation;
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
 export function localReferenceProducers(body: MirBody, account: DataflowAccount): DataflowResult<LocalReferenceProducers> {
@@ -135,7 +140,7 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
       const growth = chargeResultEntries(account, 1);
       if (growth !== null) return growth;
     }
-    const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call"
+    const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
       || destination.kind === "assign" && destination.value.kind === "use" && destination.value.operand.kind === "place")
       ? destination : null;
     producers.set(id, producer);
@@ -149,6 +154,19 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   statement: ReferenceProducer | null | undefined, local: MirLocal): DataflowResult<ReferenceCopy["value"] | null> {
   const { account } = deps;
   if (statement == null || statement.tir.body !== input.tir.body) return { kind: "complete", value: null };
+  if (statement.kind === "class-allocate") {
+    const fields = chargeWork(account, 4);
+    if (fields !== null) return fields;
+    const place = input.mir.places[statement.destination];
+    if (place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
+      return { kind: "complete", value: null };
+    const ready = source();
+    if (ready.kind !== "complete") return ready;
+    const node = ready.value.get(statement.tir.node);
+    const plan = node?.kind === "NewExpression" ? node.tsonic.classConstruction : null;
+    return { kind: "complete", value: plan?.decision.execution.kind === "allocation" && plan.receiver.storage === local.storage
+      ? "reference" : null };
+  }
   if (statement.kind === "call") {
     const fields = chargeWork(account, 4);
     if (fields !== null) return fields;
@@ -308,7 +326,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         ? receiver : resolution.local
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
-        ? receiver : null;
+        ? receiver : isThisExpression(receiver) && receiver.tsonic.role === "receiver"
+          && tir.classReceiver?.storage === receiver.tsonic.type ? receiver : null;
     const holderBase = mir.places[base.place]?.base;
     const holder = holderBase?.kind === "local" ? mir.locals[holderBase.local] : undefined;
     const previous = holder === undefined ? undefined : holders.get(holder.id);
@@ -474,12 +493,19 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       if ("kind" in expected) {
         const paid = chargeWork(account, 3);
         if (paid !== null) return paid;
-        const original = operand?.kind === "place" ? mir.places[operand.place] : undefined;
-        if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
-          || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
-          || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
-          || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== "reference" : refined?.has(original.id) !== true))
-          return bodyFrontier("A held reference retains one actual projected or checked field operand.");
+        if (expected.kind === "ThisKeyword") {
+          if (sourceLocal?.role.kind !== "receiver" || sourceLocal.mode !== "by-value" || sourceLocal.source !== null
+            || sourceLocal.storage !== tir.classReceiver?.storage || sourceLocal.storage !== targetPlace.storage
+            || statement.tir.body !== tir.body || statement.tir.node !== expected.id)
+            return bodyFrontier("A held this value retains its actual lexical class receiver.");
+        } else {
+          const original = operand?.kind === "place" ? mir.places[operand.place] : undefined;
+          if (original === undefined || sourcePlace?.kind !== "place" && sourcePlace?.kind !== "checked"
+            || sourcePlace.tir.body !== tir.body || source.get(sourcePlace.tir.node) !== expected
+            || statement.tir.body !== tir.body || statement.tir.node !== expected.id || original.storage !== targetPlace.storage
+            || (sourcePlace.kind === "place" ? places.get(original.id)?.value !== "reference" : refined?.has(original.id) !== true))
+            return bodyFrontier("A held reference retains one actual projected or checked field operand.");
+        }
       } else {
         if (sourceLocal?.source?.body !== expected.body || sourceLocal.source.local !== expected.local || sourceLocal.storage !== targetPlace.storage)
           return bodyFrontier("A held reference retains one actual copy of its selected local binding.");
@@ -524,7 +550,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
 }
 
 export function projectionEffects(deps: BodyRoundDeps, referenceFormals: ReadonlyMap<number, IncomingFamily> | null,
-  referenceCaptures: ReadonlySet<number> | null,
+  referenceCaptures: ReadonlySet<number> | null, classReceiver: boolean,
   projections: ProjectionPath[], grow: (records: number, references: number) => DataflowStop | null,
   admitDepth: (depth: number) => DataflowStop | null, bindings: CallFieldBindings) {
   const paths = new Map<string | bigint, ProjectionPathId>();
@@ -536,10 +562,13 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   let writes: Map<number, Set<ProjectionPathId>> | null = null;
   let captureReads: Map<number, Set<ProjectionPathId>> | null = null;
   let captureWrites: Map<number, Set<ProjectionPathId>> | null = null;
+  let receiverReads: Map<number, Set<ProjectionPathId>> | null = null;
+  let receiverWrites: Map<number, Set<ProjectionPathId>> | null = null;
   const related = (kind: IncomingRole, index: number) => kind === "parameter" ? referenceFormals?.get(index)
-    : referenceCaptures?.has(index) === true ? "field" : undefined;
+    : (kind === "receiver" ? classReceiver : referenceCaptures?.has(index) === true) ? "field" : undefined;
   const effectsAt = (kind: IncomingRole, access: Access) => kind === "parameter" ? access === "read" ? reads : writes
-    : access === "read" ? captureReads : captureWrites;
+    : kind === "receiver" ? access === "read" ? receiverReads : receiverWrites
+      : access === "read" ? captureReads : captureWrites;
   function remember(projection: ScalarProjection, parent: ProjectionPathId | null): ProjectionPathId | DataflowStop {
     const { account } = deps;
     const admission = projection.kind === "field" ? admitSelectionIdentity(projection.member, account) : chargeWork(account, 1)
@@ -626,8 +655,10 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         if (typeof path !== "number") return path;
         continue;
       }
-      if (producer?.kind !== "parameter" && producer?.kind !== "capture"
-        || related(producer.kind, producer.index) !== family
+      if (producer?.kind !== "parameter" && producer?.kind !== "capture" && producer?.kind !== "receiver")
+        return bodyFrontier("A held projection requires its actual incoming reference producer and storage family.");
+      const slot = producer.kind === "receiver" ? 0 : producer.index;
+      if (related(producer.kind, slot) !== family
         || producer.path !== null && family !== "field")
         return bodyFrontier("A held projection requires its actual incoming reference producer and storage family.");
       const id = locate(producer.path);
@@ -638,15 +669,18 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         if (retained !== null) return retained;
         inventory = new Map();
         if (producer.kind === "parameter") writes = inventory;
-        else if (access === "read") captureReads = inventory;
+        else if (producer.kind === "receiver") {
+          if (access === "read") receiverReads = inventory;
+          else receiverWrites = inventory;
+        } else if (access === "read") captureReads = inventory;
         else captureWrites = inventory;
       }
-      let effect = inventory.get(producer.index);
+      let effect = inventory.get(slot);
       if (effect === undefined) {
         const retained = chargeResultEntries(account, 2);
         if (retained !== null) return retained;
         effect = new Set();
-        inventory.set(producer.index, effect);
+        inventory.set(slot, effect);
       }
       if (!effect.has(id)) {
         const retained = grow(0, 1) ?? chargeResultEntries(account, 1);
@@ -799,7 +833,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     values: ValueOrigins, bound: BoundProducer[], producers: Producer[], admit: AdmitOrigins): OriginsId | DataflowStop {
     const paid = chargeWork(deps.account, 1);
     if (paid !== null) return paid;
-    const view = callFieldView(operation, producer.kind, producer.index);
+    const view = producer.kind === "receiver" ? null : callFieldView(operation, producer.kind, producer.index);
     return projectValue(receiver, false, values, bound, producers, admit,
       parent => callerPath(callee.arena.projections, path, view, parent));
   }

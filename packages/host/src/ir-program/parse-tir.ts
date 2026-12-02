@@ -286,14 +286,18 @@ export function readTypedValueText<Root>(cursor: Cursor, finish: (value: TypedVa
 }
 
 export function readTypedValueFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedValue) => TextStep<Root>): TextStep<Root> {
+  return readTypedValuePayload(cursor, fields, value => atomicText(cursor, next => closeRecord(next, fields), () => acceptText(value, finish)));
+}
+
+export function readTypedValuePayload<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedValue) => TextStep<Root>): TextStep<Root> {
   return fieldText<TyId, Root>(cursor, fields, "type", (next, done) => atomicText(next, readTypeId, done), typeValue =>
     fieldText<TyId, Root>(cursor, fields, "convertedType", (next, done) => atomicText(next, readTypeId, done), convertedTypeValue =>
       fieldText<ConversionDecision, Root>(cursor, fields, "conversion", readConversionDecisionText, conversionValue =>
         fieldText<RefinementDecision | null, Root>(cursor, fields, "narrowing", (next, done) => nullableText(next, readRefinementDecisionText, done), narrowingValue =>
           fieldText<number | null, Root>(cursor, fields, "evidenceIndex", (next, done) => nullableText(next, (next, done) => atomicText(next, readNumber, done), done), evidenceIndexValue =>
             fieldText<TirDemand, Root>(cursor, fields, "demand", readTirDemandText, demandValue =>
-              atomicText(cursor, next => closeRecord(next, fields), () =>
-                  acceptText({ type: typeValue, convertedType: convertedTypeValue, conversion: conversionValue, narrowing: narrowingValue, evidenceIndex: evidenceIndexValue, demand: demandValue }, finish))))))));
+              acceptText({ type: typeValue, convertedType: convertedTypeValue, conversion: conversionValue, narrowing: narrowingValue,
+                evidenceIndex: evidenceIndexValue, demand: demandValue }, finish)))))));
 }
 
 export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal) => TextStep<Root>): TextStep<Root> {
@@ -309,7 +313,7 @@ export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal)
                     acceptText({ id: idValue, declaration: declarationValue, name: nameValue, role: roleValue, capturedFrom: capturedFromValue, mutable: mutableValue, storage: storageValue }, finish))))))))));
 }
 
-function readClassReceiverText<Root>(cursor: Cursor, finish: (value: TirClassReceiver) => TextStep<Root>): TextStep<Root> {
+export function readClassReceiverText<Root>(cursor: Cursor, finish: (value: TirClassReceiver) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "TirClassReceiver"), fields =>
     fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
     fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storage =>

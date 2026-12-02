@@ -9,17 +9,17 @@ import { bodyFrontier } from "./places.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 
-export interface ArrayReturnSource {
+interface CreatedReturnSource {
   readonly summary: Summary;
   readonly origins: ReadonlySet<BoundProducerId>;
   readonly declaration: DefId;
 }
 
-export interface ArrayReturn extends ArrayReturnSource {
+export interface CreatedReturn extends CreatedReturnSource {
   readonly producer: BoundProducerId;
 }
 
-export type ArrayReturns = ReadonlyMap<BlockId, ArrayReturn> | null;
+export type CreatedReturns = ReadonlyMap<BlockId, CreatedReturn>;
 
 export function isCreatedProducer(summary: Summary, producer: Producer | undefined): boolean {
   if (summary.key.kind !== "body" || producer?.path !== null) return false;
@@ -29,13 +29,13 @@ export function isCreatedProducer(summary: Summary, producer: Producer | undefin
   return producer.kind === "call-result" && producer.callee.kind === "direct" && producer.at.body === body;
 }
 
-export function arrayReturnSource(deps: BodyRoundDeps, call: Call, summary: Summary): DataflowResult<ArrayReturnSource | null> {
+export function createdReturnSource(deps: BodyRoundDeps, call: Call, summary: Summary): DataflowResult<CreatedReturnSource | null> {
   const { account } = deps;
   const setup = chargeWork(account, 1);
   if (setup !== null) return setup;
   if (!summary.returns || summary.key.kind !== "body") return { kind: "complete", value: null };
   const result = summary.arena.origins[summary.result];
-  if (result === undefined || result.id !== summary.result) return bodyFrontier("A selected array call retains its actual summary result.");
+  if (result === undefined || result.id !== summary.result) return bodyFrontier("A selected reference call retains its actual summary result.");
   let created: Set<BoundProducerId> | null = null;
   for (let index = 0; index < result.producers.length; index += 1) {
     const work = chargeWork(account, 2);
@@ -43,7 +43,7 @@ export function arrayReturnSource(deps: BodyRoundDeps, call: Call, summary: Summ
     const identity = result.producers[index];
     const bound = identity === undefined ? undefined : summary.arena.boundProducers[identity];
     if (identity === undefined || bound === undefined || bound.id !== identity)
-      return bodyFrontier("An array return retains its actual qualified producer alternatives.");
+      return bodyFrontier("A reference return retains its actual qualified producer alternatives.");
     if (!isCreatedProducer(summary, summary.arena.producers[bound.producer])) continue;
     const retained = chargeResultEntries(account, created === null ? 2 : 1);
     if (retained !== null) return retained;
@@ -53,9 +53,9 @@ export function arrayReturnSource(deps: BodyRoundDeps, call: Call, summary: Summ
   if (created === null) return { kind: "complete", value: null };
   const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (qualified !== null) return qualified;
-  if (call.callee.kind !== "body") return { kind: "complete", value: {
+  if (call.callee.kind === "direct" || call.callee.kind === "indirect") return { kind: "complete", value: {
     summary, origins: created, declaration: call.callee.resolution.decision.api.declaration } };
-  const body = call.callee.instance.body;
+  const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.execution.instance.body;
   const read = chargeWork(account, body.length);
   if (read !== null) return read;
   const owner = decodeBodyId(body);
@@ -63,7 +63,7 @@ export function arrayReturnSource(deps: BodyRoundDeps, call: Call, summary: Summ
   return { kind: "complete", value: { summary, origins: created, declaration: owner.value.owner } };
 }
 
-export function admitArrayReturn(deps: BodyRoundDeps, proof: ArrayReturn, summary: Summary, value: AppliedProducerValue,
+export function admitCreatedReturn(deps: BodyRoundDeps, proof: CreatedReturn, summary: Summary, value: AppliedProducerValue,
   at: AppliedProducerValue["at"], context: AppliedProducerValue["context"]): DataflowStop | boolean {
   const work = chargeWork(deps.account, 1);
   if (work !== null) return work;

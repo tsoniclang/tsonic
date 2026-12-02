@@ -453,6 +453,7 @@ export function decisionReferences(
     const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, site);
+      else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, site);
       else callee(block.terminator.callee.resolution, site);
     }
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, site, childPath(blockPath, ".terminator.operation"));

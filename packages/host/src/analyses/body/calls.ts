@@ -8,32 +8,38 @@ import type { MirBody, MirOperand, MirTerminator } from "../../ir-mir/contract.j
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, Signature } from "../../ir-types/contract.js";
-import type { TirApplication } from "../../ir-tir/contract.js";
+import type { TirApplication, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
+import { classConstructionOf } from "../../ir-tir/index.js";
 import { bindingVectorKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from "./contract.js";
 import { valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
-import type { ArrayReturn } from "./array-results.js";
-import { admitArrayReturn, isCreatedProducer } from "./array-results.js";
+import type { CreatedReturn } from "./created-results.js";
+import { admitCreatedReturn, isCreatedProducer } from "./created-results.js";
+import { selectedSourceApplication } from "./source.js";
 
 export type CallCaptureTransport = { readonly place: PlaceId } & (
   | { readonly kind: "value" }
   | { readonly kind: "location"; readonly binding: CaptureLocation });
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
-export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" }>;
+export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" | "receiver" }>;
 export type ReadAppliedValue = (call: Call, summary: Summary, producer: IncomingValue, path: ProjectionPathId, actual: OriginsId) => OriginsId | DataflowStop;
 
 export function bindIncomingValue(project: ReadAppliedValue, call: Call, summary: Summary, producer: Producer | undefined,
   captures: readonly CallCaptureTransport[], readCapture: (place: PlaceId) => OriginsId | DataflowStop,
-  readParameter: (index: number) => OriginsId | DataflowStop): OriginsId | DataflowStop {
+  readParameter: (index: number) => OriginsId | DataflowStop,
+  readReceiver: () => OriginsId | DataflowStop): OriginsId | DataflowStop {
   let actual: OriginsId | DataflowStop;
   if (producer?.kind === "capture" && call.callee.kind === "body") {
     const capture = captures[producer.index];
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
     actual = readCapture(capture.place);
-  } else if (producer?.kind === "parameter" && call.callee.kind === "direct") actual = readParameter(producer.index);
+  } else if (producer?.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction"))
+    actual = readParameter(producer.index);
+  else if (producer?.kind === "receiver" && (call.callee.kind === "construction" || call.callee.kind === "body"))
+    actual = readReceiver();
   else return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
   if (typeof actual !== "number" || producer.path === null) return actual;
   return project(call, summary, producer, producer.path, actual);
@@ -47,7 +53,7 @@ export interface CallError {
 }
 
 export type SelectedCall = Summary | CallError | RoundLeast;
-export type ReadCallApplication = (at: NodeRef) => TirApplication | null;
+export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
   return selected === least;
@@ -68,6 +74,8 @@ export function isLeastCall(value: SelectedCall): value is RoundLeast {
 export function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" }>): BodyInstance {
   if (operation.callee.kind === "body") {
     return operation.callee.instance;
+  } else if (operation.callee.kind === "construction") {
+    return operation.callee.execution.instance;
   } else if (operation.callee.kind === "direct" && operation.callee.resolution.activation !== null
     && operation.callee.resolution.decision.activation === null) return operation.callee.resolution.activation;
   return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
@@ -83,8 +91,18 @@ export function scalarArgument(deps: BodyRoundDeps, operation: Extract<MirTermin
   return { kind: "complete", value: argument.operand };
 }
 
+export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
+  readValue: (operand: MirOperand) => OriginsId | DataflowStop): OriginsId | DataflowStop | null {
+  if (operation.callee.kind !== "construction" && (operation.callee.kind !== "body" || operation.receiver === null)) return null;
+  const read = chargeWork(deps.account, 1);
+  if (read !== null) return read;
+  if (operation.receiver?.kind !== "place")
+    return frontier(operation, "A construction call requires its actual physical receiver place.");
+  return readValue(operation.receiver);
+}
+
 export function callSummary(deps: BodyRoundDeps, body: MirBody,
-  operation: Extract<MirTerminator, { readonly kind: "call" }>, source: ReadCallApplication,
+  operation: Extract<MirTerminator, { readonly kind: "call" }>, source: ReadCallSource,
   answers?: Map<string, RoundCallRead>): DataflowResult<SelectedCall> {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -113,15 +131,34 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     if (capture?.capture !== "captured-location" && capture?.capture !== "captured-value")
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
   }
-  if (operation.receiver !== null || operation.callee.kind === "body" && operation.arguments.length !== 0)
+  const receiver = operation.receiver;
+  if (callee.kind === "body" ? operation.arguments.length !== 0 || receiver !== null && receiver.kind !== "place"
+    : callee.kind === "construction" ? receiver?.kind !== "place" : receiver !== null)
     return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+  let construction = null;
+  if (callee.kind === "construction") {
+    const read = chargeWork(deps.account, 3);
+    if (read !== null) return read;
+    const plan = classConstructionOf(source(operation.tir));
+    const target = plan?.decision.target;
+    const step = plan?.steps[callee.placement];
+    if (step === undefined || step.kind === "invoke-constructor" && target?.kind !== "declared")
+      return frontier(operation, "A construction call retains its actual placed constructor and physical receiver.");
+    if (step.kind === "initialize-field") {
+      if (operation.arguments.length !== 0 || operation.destination === null || callee.execution.provided !== 0)
+        return frontier(operation, "A field initializer retains its actual zero-argument entry and projected destination.");
+    } else if (target?.kind === "declared") construction = target;
+  }
+  const ordinary = callee.kind === "direct" || callee.kind === "indirect" ? callee.resolution.decision : null;
+  const parameters = construction?.parameters ?? ordinary?.parameters;
+  const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
   let signature: Signature | null = null;
   if (operation.callee.kind !== "body") for (let index = 0; index < operation.arguments.length; index += 1) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
     const argument = operation.arguments[index];
-    const selected = operation.callee.resolution.decision.parameters[index];
+    const selected = parameters?.[index];
     if (selected?.kind === "array-rest") {
       if (selected.parameter !== index || index !== operation.arguments.length - 1 || argument?.kind !== "value"
         || argument.operand.kind !== "place" || argument.passing !== "by-value")
@@ -129,14 +166,13 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       continue;
     }
     if (argument?.kind === "omitted") {
-      const decision = operation.callee.resolution.decision;
-      const mapping = decision.parameters[index];
-      if (mapping?.parameter !== index || mapping.kind !== "default" && mapping.kind !== "omitted")
+      const mapping = selected;
+      if (selectedSignature === undefined || mapping?.parameter !== index || mapping.kind !== "default" && mapping.kind !== "omitted")
         return frontier(operation, "BodyAnalysis requires the actual selected argument omission and default mapping.");
       if (signature === null) {
         const signatureRead = chargeWork(deps.account, 1);
         if (signatureRead !== null) return signatureRead;
-        signature = deps.signatureOf(decision.completion.signature);
+        signature = deps.signatureOf(selectedSignature);
         const stopped = accountFailure(deps.account);
         if (stopped !== null) return stopped;
       }
@@ -156,6 +192,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
     provided += 1;
   }
+  if (callee.kind === "construction" && callee.execution.provided !== provided)
+    return frontier(operation, "A construction call retains the actual constructor entry and provided count.");
   let key: SummaryKey;
   if (declared !== null) key = declared;
   else if (instance !== null) key = { kind: "body", execution: { instance, provided } };
@@ -230,6 +268,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     || operation.callee.resolution.decision.completion.signature !== signatureId
     || operation.callee.resolution.decision.result !== signature.result))
     return frontier(operation, "A direct call retains its actual selected completion and result association.");
+  if (construction !== null && (construction.signature !== signatureId || construction.parameters.length !== operation.arguments.length))
+    return frontier(operation, "A construction call retains its actual selected constructor signature.");
   if (operation.callee.kind === "direct") {
     let authored = -1;
     let component: number | null = null;
@@ -249,7 +289,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       if (mapping.argument !== index || mapping.component !== null) {
         const use = chargeWork(deps.account, application === null ? 2 : 1);
         if (use !== null) return use;
-        application ??= source(operation.tir);
+        application ??= selectedSourceApplication(source(operation.tir));
         const stopped = accountFailure(deps.account);
         if (stopped !== null) return stopped;
         const selected = application?.callee.decision.parameters[index];
@@ -305,7 +345,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   summary: Summary, arena: RelationalArena, context: ValueContextId,
   entries: readonly ValueEntryBinding[], cells: SummaryApplicationInput["cells"],
   onProjectionEffect: (access: "read" | "write", subject: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number]) => DataflowStop | null,
-  arrayReturn: ArrayReturn | null): DataflowResult<AppliedSummary> {
+  createdReturn: CreatedReturn | null): DataflowResult<AppliedSummary> {
   const admission = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 24);
   if (admission !== null) return admission;
   if (summary.arena.cells.length !== cells.length)
@@ -322,12 +362,12 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const value = applied.value;
   const inspection = chargeWork(deps.account, 16);
   if (inspection !== null) return inspection;
-  if ((value.result.callee.length !== 0 && arrayReturn === null) || value.thrown.callee.length !== 0)
+  if ((value.result.callee.length !== 0 && createdReturn === null) || value.thrown.callee.length !== 0)
     return frontier(operation, "BodyAnalysis requires the actual Origins result and thrown-value binding of this call.");
-  if (arrayReturn !== null) for (const created of value.result.callee) {
-    const accepted = admitArrayReturn(deps, arrayReturn, summary, created, at, context);
+  if (createdReturn !== null) for (const created of value.result.callee) {
+    const accepted = admitCreatedReturn(deps, createdReturn, summary, created, at, context);
     if (typeof accepted !== "boolean") return accepted;
-    if (!accepted) return frontier(operation, "A native array result must retain its actual completed caller application.");
+    if (!accepted) return frontier(operation, "A created reference result must retain its actual completed caller application.");
   }
   const effects = value.events.length + value.concurrentWrites.length
     + value.callbacks.length + value.resultCells.length + value.backing.length;
@@ -345,6 +385,8 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const producer = summary.arena.producers[bound.producer];
     if (isCreatedProducer(summary, producer) && value.subjects[index]?.kind === "callee") continue;
     if (producer === undefined || producer.kind !== "parameter" && producer.kind !== "capture"
+      && !(producer.kind === "receiver" && (operation.callee.kind === "construction" || operation.callee.kind === "body")
+        && operation.receiver !== null)
       || value.subjects[index]?.kind !== "caller")
       return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
   }
@@ -365,8 +407,8 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const retained of value.retention) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
-    if (retained.into.kind === "return" && arrayReturn !== null && retained.value.kind === "callee") {
-      const accepted = admitArrayReturn(deps, arrayReturn, summary, retained.value.value, at, context);
+    if (retained.into.kind === "return" && createdReturn !== null && retained.value.kind === "callee") {
+      const accepted = admitCreatedReturn(deps, createdReturn, summary, retained.value.value, at, context);
       if (typeof accepted !== "boolean") return accepted;
       if (accepted) continue;
     }
@@ -442,7 +484,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, summary: Summary,
   arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
-  arrayReturn: ArrayReturn | null, project: ReadAppliedValue): DataflowResult<CallValueEffects> {
+  createdReturn: CreatedReturn | null, project: ReadAppliedValue): DataflowResult<CallValueEffects> {
   let usePrimitiveContents = true;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
@@ -482,7 +524,9 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   const arguments_: ValueArgument[] = [];
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
-    if (index >= provided && (operation.callee.kind === "body" || operation.callee.resolution.decision.parameters[index]?.kind !== "array-rest")) {
+    const omitted = operation.callee.kind === "construction" ? argument?.kind === "omitted"
+      : index >= provided && (operation.callee.kind === "body" || operation.callee.resolution.decision.parameters[index]?.kind !== "array-rest");
+    if (omitted) {
       arguments_.push({ kind: "omitted" });
       continue;
     }
@@ -492,6 +536,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
     arguments_.push({ kind: "provided", origins });
   }
   const entries: ValueEntryBinding[] = [];
+  const receiver = callReceiverOrigins(deps, operation, readValue);
+  if (receiver !== null && typeof receiver !== "number") return receiver;
   const captureOrigins = (place: PlaceId) => readValue({ kind: "place", place });
   const parameterOrigins = (index: number) => {
     const slot = arguments_[index];
@@ -502,7 +548,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
     if (work !== null) return work;
     const producer = summary.arena.producers[bound.producer];
     if (isCreatedProducer(summary, producer)) continue;
-    const actual = bindIncomingValue(project, operation, summary, producer, captures, captureOrigins, parameterOrigins);
+    const actual = bindIncomingValue(project, operation, summary, producer, captures, captureOrigins, parameterOrigins,
+      () => receiver ?? frontier(operation, "An incoming receiver requires the actual construction reference."));
     if (typeof actual !== "number") return actual;
     entries.push({ formal: bound.id, actual });
   }
@@ -517,8 +564,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   const context = valueContextId(arena.contexts.length);
   const environment = callCaptureBindings(deps, operation, captures, readValue);
   if (environment.kind !== "complete") return environment;
-  const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver: null, arguments: arguments_, captures: environment.value }] };
-  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, arrayReturn);
+  const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver, arguments: arguments_, captures: environment.value }] };
+  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn);
   if (applied.kind !== "complete") return applied;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;

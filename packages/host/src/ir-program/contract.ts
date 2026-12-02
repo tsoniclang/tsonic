@@ -1,5 +1,5 @@
 import type { TextParseResult, Violation } from "../diag/contract.js";
-import type { DefId, DefinitionPath, ItemNodeRef, ModuleId, ModulePath, SigId, TyId } from "../ids/contract.js";
+import type { DefId, DefinitionPath, ItemNodeRef, ModuleId, ModulePath, NodeId, SigId, TyId } from "../ids/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, MemberInventory, SelectedNativeFacts, SignatureEndpoint, SignatureRequest, TypeInterner, TypePublication, TypeTable,
 } from "../ir-types/contract.js";
@@ -128,14 +128,20 @@ export type ReplayTirCandidate = (invocation: Extract<DeferredInvocation, { read
 export type ReplayTirEmbedding = (input: EmbedInput, result: TyId) => DataflowResult<CompletedConversionDecision>;
 export type TirDefaultOwner = DefaultInitializerOwner<TypedPhase>;
 export type ReadSpecializationDefault = (owner: TirDefaultOwner) => DataflowResult<Expression<CheckedPhase>>;
+export interface TirSpecializationMembers {
+  readonly size: number;
+  readonly get: (node: NodeId) => MemberInventory | undefined;
+  readonly entries: () => IterableIterator<readonly [NodeId, MemberInventory]>;
+}
 export interface TirSpecializationEvidence {
   readonly replay: ReplayTirCandidate;
   readonly embedding: ReplayTirEmbedding;
   readonly checkedDefaultOf: ReadSpecializationDefault;
+  readonly members: TirSpecializationMembers | null;
 }
 export type SpecializeTir = (template: TirBody, instance: BodyInstance, placement: TirSpecializationPlacement,
   types: TypeInterner, resources: ProgramVerificationWork, evidence: TirSpecializationEvidence) =>
-  { readonly kind: "complete"; readonly value: TirBody; readonly defaults: readonly TirDefaultOwner[] }
+  { readonly kind: "complete"; readonly value: TirBody; readonly defaults: readonly TirDefaultOwner[]; readonly members: TirSpecializationMembers | null }
   | Extract<InstantiationResult, { readonly kind: "resource-limit" | "refused" }>;
 export type CreateProgramVerificationWork = (limits: ProgramVerificationLimits, account: DataflowAccount) => ProgramVerificationWork;
 export type AdmitProgramReadyRow = (resources: ProgramVerificationWork, work: number, records: number) => InstantiationAllocationStop | null;

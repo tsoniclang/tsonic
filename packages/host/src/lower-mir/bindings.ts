@@ -490,6 +490,16 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
       return callerDefect("a placed static block requires void completion without a destination", node.origin);
   } else if (signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== storage)
     return callerDefect("an initializer signature differs from its selected destination", node.origin);
+  const receiver = input.classReceiver;
+  let receiverPlace = null;
+  if (receiver !== undefined) {
+    const physical = lowering.body.classReceiver;
+    if (lowering.receiver === null || physical?.storage !== receiver.storage
+      || physical.declaration.owner !== receiver.declaration.owner || physical.declaration.node !== receiver.declaration.node)
+      return callerDefect("a placed initializer uses its actual enclosing class receiver", node.origin);
+    receiverPlace = placeOfLocal(lowering.state, lowering.receiver);
+    if (receiverPlace === null) return false;
+  }
   const captures: MirClosureCapture[] = [];
   for (const capture of input.captures) {
     const captured = localFromSource(lowering, capture.local);
@@ -505,7 +515,7 @@ function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceI
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
   terminate(lowering.state, { ...site, kind: "call", callee: { kind: "body", instance: input.instance, captures },
-    receiver: null, arguments: [], destination, next, unwind, step: null });
+    receiver: receiverPlace === null ? null : { kind: "place", place: receiverPlace }, arguments: [], destination, next, unwind, step: null });
   enterBlock(lowering.state, next);
   return true;
 }

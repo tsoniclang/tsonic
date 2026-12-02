@@ -185,12 +185,16 @@ export type Substitute = <Stop extends TypeTableAdmissionStop = never>(
   interner: TypeInterner, types: readonly TyId[], bindings: BindingVector, limits: TypeExpansionLimits,
   commitment: TypePublicationWork | TypeTableAdmissionWork<Stop>,
 ) => TypeTransform<readonly TyId[]> | TypePublicationStop | NoInfer<Stop>;
-export interface BindingValues {
+export interface TypeReferenceRoots {
   readonly types: readonly TyId[];
+  readonly signatures: readonly SigId[];
+}
+export interface BindingValues extends TypeReferenceRoots {
   readonly bindings: readonly BindingVector[];
 }
 export interface ProjectedBindingValues {
   readonly types: readonly (TyId | null)[];
+  readonly signatures: readonly (SigId | null)[];
   readonly bindings: readonly (BindingVector | null)[];
 }
 export type ProjectBindingValues = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, values: BindingValues,

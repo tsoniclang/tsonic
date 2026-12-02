@@ -6,7 +6,7 @@ import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { BodyFacts, BodyObservations, MetadataRecord, Summary, SummaryKey } from "../ir-facts/contract.js";
 import type { TirBody, TirModule } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
-import type { BodyInstance, Execution, MemberInventory } from "../ir-types/contract.js";
+import type { BodyInstance, Execution } from "../ir-types/contract.js";
 import type { CheckedContentImage, CheckedPhase, HirCoreCapture, SyntaxCopyResult, SyntaxImage, SyntaxRootSlot } from "../ir-hir/contract.js";
 import type { OrderedTextRecord, ProjectionInventory, ProjectionResult } from "./program-values.js";
 import type { InstantiationStop } from "./work.js";
@@ -17,12 +17,13 @@ import { projectCheckedContent } from "../ir-hir/index.js";
 import { encodeKey } from "../ids/index.js";
 import { chargeWork } from "../dataflow/index.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
-import { artifactBindingsData, artifactBindingsKey, compareIndexSignatures, constantReferenceKey } from "../ir-types/index.js";
+import { artifactBindingsData, artifactBindingsKey, constantReferenceKey } from "../ir-types/index.js";
 import {
   copiedProjection, createProjectionInventory, finishProjection, followingProjection, inventoryRecord, prepareArtifactBindings,
-  prepareBindingsProjection, prepareComponentProjection, prepareParameterProjection, orderProjection, orderTextProjection, projectRead, projectRecord, projectRows,
+  prepareBindingsProjection, prepareComponentProjection, prepareParameterProjection, orderTextProjection, projectRead, projectRecord, projectRows,
 } from "./program-values.js";
 import { publicationRewrite, rewriteConstant } from "./canonical-types.js";
+import { projectMemberInventory } from "./member-image.js";
 import { projectExecution, projectInstance, projectMetadata, projectSummary, projectSummaryKey } from "./canonical-facts.js";
 import { prepareModuleSyntax } from "./canonical-syntax.js";
 import type { PreparedModuleSyntax } from "./canonical-syntax.js";
@@ -336,40 +337,6 @@ function checkedContent<Stop>(scan: ProjectionInventory, rewrite: TypeReferenceR
   }, independent);
 }
 
-function inventoryImage(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, value: MemberInventory): ProjectionResult<MemberInventory> {
-  return projectRecord(scan, 8, () => {
-    const indexes = projectRows(scan, value.indexes, read => projectRecord(scan, 3, () => {
-      const { origin, readonly, key } = read();
-      return copiedProjection({ origin, readonly, key: rewrite.type(key) });
-    }));
-    if (indexes.kind === "refused") return indexes;
-    const ordered = orderProjection(scan, indexes.value, (left, right) => {
-      const owner = left.origin.kind === "body" ? left.origin.value.body : left.origin.value.owner;
-      const other = right.origin.kind === "body" ? right.origin.value.body : right.origin.value.owner;
-      const stop = chargeWork(scan.meter.account, owner.length + other.length);
-      return stop === null ? copiedProjection(compareIndexSignatures(left, right)) : { kind: "refused", stop };
-    });
-    if (ordered.kind === "refused") return ordered;
-    const signatures = (source: MemberInventory["calls"]) => followingProjection(
-      projectRows(scan, source, read => projectRead(scan, () => copiedProjection(rewrite.signature(read())))),
-      rows => orderProjection(scan, rows, (left, right) => copiedProjection(left - right)));
-    const calls = signatures(value.calls);
-    if (calls.kind === "refused") return calls;
-    const constructs = signatures(value.constructs);
-    if (constructs.kind === "refused") return constructs;
-    const constructors = projectRows(scan, value.constructors, read => projectRecord(scan, 3, () => {
-      const { signature, declaration, body } = read();
-      return copiedProjection({ signature: rewrite.signature(signature), declaration, body });
-    }));
-    if (constructors.kind === "refused") return constructors;
-    const orderedConstructors = orderProjection(scan, constructors.value, (left, right) => copiedProjection(left.signature - right.signature));
-    if (orderedConstructors.kind === "refused") return orderedConstructors;
-    const { members, accessors, completeness } = value;
-    return copiedProjection({ receiver: rewrite.type(value.receiver), members, indexes: ordered.value,
-      calls: calls.value, constructs: constructs.value, accessors, constructors: orderedConstructors.value, completeness });
-  });
-}
-
 function memberImage(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, read: () => ProgramMemberEvidence):
   ProjectionResult<ProgramMemberEvidence> {
   return projectRecord(scan, 3, () => {
@@ -383,7 +350,7 @@ function memberImage(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, r
       destination => copiedProjection({ ...occurrence, destination })));
     if (mapped.kind === "refused") return mapped;
     const inventory = row.inventory;
-    return followingProjection(inventory === null ? copiedProjection(null) : inventoryImage(scan, rewrite, inventory),
+    return followingProjection(inventory === null ? copiedProjection(null) : projectMemberInventory(scan, rewrite, inventory),
       inventory => copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory }));
   });
 }

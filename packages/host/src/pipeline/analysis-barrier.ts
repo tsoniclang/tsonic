@@ -86,7 +86,13 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         exceptionStorage: internType(source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
       lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification,
       declarationOf: typed.declarationOf, bodyOwner: (body: BodyId) => sources.bodies.get(body)?.owner ?? null,
-      bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null };
+      bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null,
+      fieldInitializerOf: (instance: BodyInstance): Result<TirBody> => {
+        const work = chargeWork(account, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, account)
+          ?? chargeResultEntries(account, 1);
+        if (work !== null) return analysisStop(work, unit);
+        return { kind: "ok", value: readyBody(instance), diagnostics: [] };
+      } };
     const internal: InternalBodyInput[] = [];
     const included = new Set<BodyId>();
     const originalRoot = body.root.kind === "SourceFile" ? sources.bodies.get(body.body)?.root : undefined;
@@ -122,7 +128,8 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       const growth = chargeResultEntries(account, 3);
       if (growth !== null) return growth;
       included.add(child);
-      internal.push({ instance, signature: selected.signature, captures: selected.captures });
+      internal.push({ instance, signature: selected.signature, captures: selected.captures,
+        ...(selected.classReceiver === undefined ? {} : { classReceiver: selected.classReceiver }) });
       return null;
     };
     for (const child of body.nestedBodies) {

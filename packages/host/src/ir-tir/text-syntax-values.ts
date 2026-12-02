@@ -2,7 +2,7 @@ import { constructKeywordExpression, constructToken } from "./text-syntax-constr
 import { checkedSyntaxReader, lazyReader, literalReader, nullableReader, sequenceReader } from "./text-construction.js";
 import { checkedSyntaxReference, unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec } from "./text-layouts.js";
-import type { TirCallArguments, TirFieldOffsetArguments, TirLayoutArguments, TirLayoutOperand, TypedCall, TypedValueOccurrence } from "./contract.js";
+import type { TirCallArguments, TirFieldOffsetArguments, TirLayoutArguments, TirLayoutOperand, TypedCall, TypedClassConstruction, TypedValueOccurrence } from "./contract.js";
 import type {
   TypedApplication, TypedBigInt, TypedBinary, TypedConditional, TypedConstruction, TypedDecorator, TypedInstantiation, TypedKeyword, TypedMember, TypedModuleReference, TypedName, TypedNumber, TypedObjectSpread, TypedOmission, TypedPhase, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue, TypedShorthand, TypedSpread, TypedString, TypedTemplate, TypedType, TypedUnary, TypedUpdate, TypedValue
 } from "./contract.js";
@@ -23,6 +23,7 @@ export interface SyntaxValuesTextReads {
   readonly work_TextRange: TirRecordCodec<TextRange>;
   readonly work_TypedApplication: TirRecordCodec<TypedApplication>;
   readonly work_TypedCall: TirRecordCodec<TypedCall>;
+  readonly classConstruction: TirRecordCodec<TypedClassConstruction>;
   readonly work_TypedBigInt: TirRecordCodec<TypedBigInt>;
   readonly work_TypedBinary: TirRecordCodec<TypedBinary>;
   readonly work_TypedConditional: TirRecordCodec<TypedConditional>;
@@ -367,7 +368,7 @@ export const createSyntaxValuesText = (kernel: TirTextKernel, read: SyntaxValues
     .field("expression", "$Expression", value => syntaxReference("$Expression", value.expression), syntaxReads.Expression)
     .field("typeArguments", "?L<TypeNode>", value => nullableWork(value.typeArguments, actual => read.work_L_TypeNode_.write(actual)), nullableReader(lazyReader(() => read.work_L_TypeNode_.reader)))
     .field("arguments", "?L<Expression>", value => nullableWork(value.arguments, actual => work_L_Expression_.write(actual)), nullableReader(lazyReader(() => work_L_Expression_.reader)))
-    .field("tsonic", "TypedApplication", value => read.work_TypedApplication.write(value.tsonic), lazyReader(() => read.work_TypedApplication.reader))
+    .field("tsonic", "TypedClassConstruction", value => read.classConstruction.write(value.tsonic), lazyReader(() => read.classConstruction.reader))
     .finishSyntax((syntaxKind, field_id, field_origin, field_parent, field_flags, field_loc, field_expression, field_typeArguments, field_arguments, field_tsonic) => ({
       id: field_id, origin: field_origin, parent: field_parent, flags: field_flags, loc: field_loc, kind: syntaxKind, expression: field_expression, typeArguments: field_typeArguments, arguments: field_arguments,
       tsonic: field_tsonic }), (kind, make) => ({ kind, value: make(kind),

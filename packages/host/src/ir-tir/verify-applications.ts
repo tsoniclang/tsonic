@@ -1,6 +1,6 @@
 import type { BodyId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
+import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact, NewExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
@@ -210,14 +210,21 @@ export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
   sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
-): Stop | null => {
-  const decision = application.callee.decision;
-  let total = application.arguments.length === signature.parameters.length;
+): Stop | null => verifySelectedArgumentTransport(application.arguments, application.callee.decision.parameters, application.receiver,
+  node, signature, original, sourceNodes, body, types, native, admit, emit);
+
+export function verifySelectedArgumentTransport<Stop extends object>(
+  arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[], receiver: NodeId | null,
+  node: TirNode, signature: Signature, original: HirApplication | null,
+  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
+): Stop | null {
+  let total = arguments_.length === signature.parameters.length;
   let parameterOrder = true;
   let passing = true;
   let omissions = true;
   let scalarConversions = true;
-  let authoredOrder = original === null || application.receiver === original.receiver;
+  let authoredOrder = original === null || receiver === original.receiver;
   let emptySpreads = true;
   const retainedSpreads = new Set<number>();
   const maximumComponent = new Map<number, number>();
@@ -234,13 +241,13 @@ export const verifyArgumentTransport = <Stop extends object>(
   const mappings = new Map<number, ParameterMapping>();
   let previousArgument = -1;
   let previousComponent = -1;
-  for (const [position, mapping] of decision.parameters.entries()) {
+  for (const [position, mapping] of parameters.entries()) {
     if (!Object.is(mapping.parameter, position) || mappings.has(mapping.parameter)) parameterOrder = false;
     mappings.set(mapping.parameter, mapping);
   }
   if (mappings.size !== signature.parameters.length) total = false;
-  for (let position = 0; position < Math.max(application.arguments.length, signature.parameters.length); position++) {
-    const argument = application.arguments[position];
+  for (let position = 0; position < Math.max(arguments_.length, signature.parameters.length); position++) {
+    const argument = arguments_[position];
     const formal = signature.parameters[position];
     const mapping = mappings.get(position);
     if (argument === undefined || formal === undefined || mapping === undefined) { total = false; continue; }
@@ -265,7 +272,8 @@ export const verifyArgumentTransport = <Stop extends object>(
           const paid = admit({ kind: "row" });
           if (paid !== null) return paid;
           const conversion = mapping.conversion;
-          const source = node.kind === "CallExpression" && !("kind" in node.arguments) ? node.arguments.nodes[mapping.argument] : undefined;
+          const source = (node.kind === "CallExpression" || node.kind === "NewExpression") && node.arguments !== null
+            && !("kind" in node.arguments) ? node.arguments.nodes[mapping.argument] : undefined;
           const term = types.terms[conversion.from];
           if (conversion.kind !== "literal-fit" || term?.kind !== "literal" || conversion.from === conversion.to
             || conversion.to !== formal.type || source?.id !== argument.expression || typedValueOf(source)?.convertedType !== conversion.from
@@ -317,7 +325,7 @@ export const verifyArgumentTransport = <Stop extends object>(
       }
     }
   }
-  const rest = decision.parameters.at(-1);
+  const rest = parameters.at(-1);
   if (original !== null && rest?.kind !== "array-rest" && signature.parameters.some(parameter => parameter?.kind === "rest")) {
     for (let position = 0; position < original.arguments.length; position++) {
       const source = original.arguments[position];
@@ -325,7 +333,7 @@ export const verifyArgumentTransport = <Stop extends object>(
         source.tuple.value.length === 0 && !retainedSpreads.has(position)) emptySpreads = false;
     }
   }
-  if (signature.receiver !== null && application.receiver === null) total = false;
+  if (signature.receiver !== null && receiver === null) total = false;
   if (!total) emit("argument-total", node, "application dispositions are not total over the real API formals and receiver");
   if (!parameterOrder) emit("argument-parameter-order", node, "argument and mapping parameters do not retain formal order");
   if (!passing) emit("argument-passing", node, "argument mapping does not retain the formal passing mode");
@@ -334,12 +342,13 @@ export const verifyArgumentTransport = <Stop extends object>(
   if (!authoredOrder) emit("authored-order-preserved", node, "argument transport does not retain the original authored argument sequence");
   if (!emptySpreads) emit("empty-spread-preserved", node, "authored empty spread is not retained in the whole spread tuple and rest source indices");
   if (rest?.kind === "array-rest")
-    return verifyArrayRest(rest, application, node, signature, original, body, types, native, admit, emit);
-  return spread && original !== null && node.kind === "CallExpression"
-    ? verifyFixedCallSpread(application, node, signature, original, types, null, admit, emit) : null;
-};
+    return verifyArrayRest(rest, arguments_, parameters, node, signature, original, body, types, native, admit, emit);
+  return spread && original !== null && (node.kind === "CallExpression" || node.kind === "NewExpression")
+    ? verifyFixedCallSpread(arguments_, parameters, node, signature, original, types, null, admit, emit) : null;
+}
 
-function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { readonly kind: "array-rest" }>, application: TirApplication,
+function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { readonly kind: "array-rest" }>,
+  arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[],
   node: TirNode, signature: Signature, original: HirApplication | null, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const paid = admit({ kind: "row" });
@@ -350,8 +359,9 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   const ordinal = signature.parameters.length - 1;
   const formal = signature.parameters[ordinal];
   const target = types.terms[plan.result];
-  const disposition = application.arguments[ordinal];
-  const sources = node.kind === "CallExpression" && !("kind" in node.arguments) ? node.arguments.nodes : null;
+  const disposition = arguments_[ordinal];
+  const sources = (node.kind === "CallExpression" || node.kind === "NewExpression") && node.arguments !== null
+    && !("kind" in node.arguments) ? node.arguments.nodes : null;
   const parts = plan.operation.parts;
   if (!policy || plan.execution.kind !== "array-initialization" || original === null || sources === null
     || rest.parameter !== ordinal || disposition?.parameter !== ordinal || formal?.kind !== "rest" || formal.type !== plan.result
@@ -365,11 +375,11 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   let range = false;
   let selected = 0;
   const first = sources.length - rest.arguments.length;
-  const fixed = application.callee.decision.parameters[ordinal - 1];
+  const fixed = parameters[ordinal - 1];
   const split = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.argument === first
     && fixed.component !== null ? fixed.component + 1 : null;
-  if (node.kind === "CallExpression" && (ordinal !== 0 || first !== 0 || split !== null)) {
-    const stop = verifyFixedCallSpread(application, node, signature, original, types,
+  if ((node.kind === "CallExpression" || node.kind === "NewExpression") && (ordinal !== 0 || first !== 0 || split !== null)) {
+    const stop = verifyFixedCallSpread(arguments_, parameters, node, signature, original, types,
       { firstRest: first, limit: ordinal, split }, admit, emit);
     if (stop !== null) return stop;
   }
@@ -450,11 +460,12 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   return null;
 }
 
-function verifyFixedCallSpread<Stop extends object>(application: TirApplication, node: CallExpression<TypedPhase>,
+function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[],
+  node: CallExpression<TypedPhase> | NewExpression<TypedPhase>,
   signature: Signature, original: HirApplication, types: TypeTable,
   prefix: { readonly firstRest: number; readonly limit: number; readonly split: number | null } | null,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
-  if ("kind" in node.arguments) return null;
+  if (node.arguments === null || "kind" in node.arguments) return null;
   const syntax = node.arguments.nodes;
   for (let position = 0; prefix === null && position < signature.parameters.length; position += 1) {
     const paid = admit({ kind: "row" });
@@ -493,8 +504,8 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
     for (let component = 0; component < arity; component += 1, effective += 1) {
       const paid = admit({ kind: "row" });
       if (paid !== null) return paid;
-      const mapping = application.callee.decision.parameters[effective];
-      const passed = application.arguments[effective];
+      const mapping = parameters[effective];
+      const passed = arguments_[effective];
       if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
         || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (tuple === null ? null : component)
         || passed?.kind !== "provided" || passed.expression !== source.expression) exact = false;
@@ -516,11 +527,11 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
       }
     }
   }
-  const limit = prefix?.limit ?? application.arguments.length;
+  const limit = prefix?.limit ?? arguments_.length;
   for (; exact && effective < limit; effective += 1) {
     const paid = admit({ kind: "row" });
     if (paid !== null) return paid;
-    if (application.arguments[effective]?.kind !== "omitted") exact = false;
+    if (arguments_[effective]?.kind !== "omitted") exact = false;
   }
   if (!exact) emit("authored-order-preserved", node, "a finite spread must retain its actual operand and each selected fixed slot exactly once in authored order");
   return null;

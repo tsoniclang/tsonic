@@ -23,6 +23,8 @@ import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapte
 import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
 import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
+import { verifyConstruction } from "./verify-construction.js";
+import { verifyBoundReferenceImage } from "./bound-type-image.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
@@ -706,7 +708,8 @@ const verifyScalarReferences = (
 ): void => {
   for (const reference of structure.scalars) {
     const actual = reference.reference;
-    if (actual?.prefix === "n" && reference.ownerType !== "NodeRef" && reference.ownerType !== "ItemNodeRef" &&
+    if (actual?.prefix === "n" && reference.ownerType !== "NodeRef" && reference.ownerType !== "ItemNodeRef"
+      && reference.ownerType !== "AppliedClassBase" &&
       (!Number.isSafeInteger(actual.value) || actual.value < 0 || Object.is(actual.value, -0) || !sourceNodes.has(actual.value))) {
       emit("node-reference", reference.node, "node identity does not name an actual node in its module arena");
     } else if (actual?.prefix === "def" && declarationOf(actual.value) === null) {
@@ -1164,6 +1167,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const layout = verifyLayoutArguments(node, original, body, input, boundary.bodies, admit, emit);
       if (layout !== null) return { kind: "resource-stop", stop: layout };
     }
+    if (node.kind === "NewExpression" || node.kind === "CallExpression"
+      && (node.expression.kind === "SuperKeyword" || "classConstruction" in node.tsonic)) {
+      const plan = verifyConstruction(input, body, node, original, inventory.sourceNodes, admit, emit);
+      if (plan !== null) return { kind: "resource-stop", stop: plan };
+    }
     const arrayAnnotation = verifyNativeArrayAnnotation(node, original, input.types, admit, emit);
     if (arrayAnnotation !== null) return { kind: "resource-stop", stop: arrayAnnotation };
     const receiver = verifyInstanceReceiver(node, original, input.types, body.bindings, admit, emit);
@@ -1173,10 +1181,14 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
       const parent = original?.parent === null || original?.parent === undefined ? undefined : inventory.sourceNodes.get(original.parent);
-      let owner = node.tsonic.role === "finite-call-argument" ? parent?.kind === "CallExpression"
+      let owner = node.tsonic.role === "finite-call-argument" ? parent?.kind === "CallExpression" || parent?.kind === "NewExpression"
         : parent?.kind === "ArrayLiteralExpression";
-      if (node.tsonic.role === "native-array-range" && parent?.kind === "CallExpression") {
+      if (node.tsonic.role === "native-array-range" && (parent?.kind === "CallExpression" || parent?.kind === "NewExpression")) {
         const ready = inventory.typedOfSource.get(parent);
+        if ((ready?.kind === "CallExpression" || ready?.kind === "NewExpression") && "classConstruction" in ready.tsonic) {
+          const target = ready.tsonic.classConstruction.decision.target;
+          owner = target.kind === "declared" && target.parameters.at(-1)?.kind === "array-rest";
+        }
         const application = ready?.kind === "CallExpression" ? applicationOf(ready) : null;
         if (application?.kind === "decided") owner = application.decision.callee.decision.parameters.at(-1)?.kind === "array-rest";
         else if (application?.kind === "deferred") {
@@ -1702,7 +1714,16 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const stopped = fields.stop();
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
       if (holding !== null) {
-        if (table?.receiver !== holding.receiver || primary !== holding.field || location.kind !== "data"
+        let sameReceiver = table?.receiver === holding.receiver;
+        if (!sameReceiver && table !== null && body.bindings.kind === "instantiated") {
+          const paid = admit({ kind: "source-field-proof", work: 1, records: 6 });
+          if (paid !== null) return { kind: "resource-stop", stop: paid };
+          const image = verifyBoundReferenceImage(input, body.body, member.node.origin,
+            { types: [holding.receiver], signatures: [] }, { types: [table.receiver], signatures: [] }, body.bindings.bindings, admit);
+          if (image !== null && image !== false) return { kind: "resource-stop", stop: image };
+          sameReceiver = image === null;
+        }
+        if (!sameReceiver || primary !== holding.field || location.kind !== "data"
           || location.receiver !== "by-reference" || location.check.kind !== "none")
           emit("access-location", member.node, "ordinary object parameter access must retain its actual reference-held field");
         if (holding.presence !== null && original.tsonic.role === "value") {

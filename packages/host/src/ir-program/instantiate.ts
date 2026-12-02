@@ -1,6 +1,6 @@
 import type { ArtifactBindings, BindingVector, BodyInstance, TypeExpansionLimits, TypeInterner, TypeTable,
   TypeTableAdmissionWork, TypeTransform } from "../ir-types/contract.js";
-import type { ArtifactReference, Instantiate, InstantiatedArtifact, InstantiationResult, ModuleBodies, ProgramIndex, SpecializeTir } from "./contract.js";
+import type { ArtifactReference, Instantiate, InstantiatedArtifact, InstantiationResult, ModuleBodies, ProgramIndex, SpecializeTir, TirSpecializationMembers } from "./contract.js";
 import { hostDiagnosticCode, requirePresent, throwInvariant } from "../diag/index.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import type { BodyFacts } from "../ir-facts/contract.js";
@@ -19,6 +19,7 @@ import { inventoryBodySyntax } from "./instantiate-syntax.js";
 import type { SpecializationDefaults } from "./instantiate-syntax.js";
 import { rewriteBodySyntax } from "./canonical-syntax.js";
 import { typedSyntaxPhaseCopy } from "./canonical-phase.js";
+import { finishSpecializedMembers, prepareSpecializedMembers } from "./member-image.js";
 
 type ParametricArtifact = Extract<InstantiatedArtifact, { readonly kind: "tir" | "summary" }>;
 type ArtifactCandidate =
@@ -162,7 +163,11 @@ type ArtifactProjection = {
   readonly project: (rewrite: TypeReferenceRewrite) => SyntaxCopyResult<ParametricArtifact, InstantiationStop>;
 };
 
-type SpecializationProjection = SpecializationReplay & { readonly defaults: SpecializationDefaults };
+type SpecializationProjection = SpecializationReplay & {
+  readonly defaults: SpecializationDefaults;
+  readonly members: TirSpecializationMembers | null;
+  selectedMembers: TirSpecializationMembers | null;
+};
 
 function prepareArtifact(scan: ProjectionInventory, artifact: ParametricArtifact,
   bindings: ArtifactBindings, placement: ArtifactPlacement, replay: SpecializationProjection | null,
@@ -174,7 +179,7 @@ function prepareArtifact(scan: ProjectionInventory, artifact: ParametricArtifact
       const body = inventoryTirBody(scan, artifact.body);
       if (body.kind !== "complete") return body;
       const prepared = body.value;
-      const syntax = inventoryBodySyntax(scan, prepared.roots, typedSyntaxPhaseCopy(scan, "Instantiation.root"), replay?.defaults ?? null);
+      const syntax = inventoryBodySyntax(scan, prepared.roots, typedSyntaxPhaseCopy(scan, "Instantiation.root", bindings), replay?.defaults ?? null);
       if (syntax.kind !== "complete") return syntax;
       return {
         kind: "complete",
@@ -289,6 +294,8 @@ function projectArtifact(meter: InstantiationMeter, interner: TypeInterner, arti
   }, replay);
   const projection = prepareArtifact(scan, artifact, instance, placement, replay);
   if (projection.kind !== "complete") return projection;
+  const members = replay?.members == null ? null : prepareSpecializedMembers(scan, replay.members);
+  if (members?.kind === "refused") return members.stop;
   const expansion: TypeExpansionLimits = meter.limits.typeExpansion;
   const types = substituteReferences(meter, scan.types, roots => substitute(interner, roots, bindings, expansion, typeWork));
   if (types.kind !== "complete") return types;
@@ -306,6 +313,11 @@ function projectArtifact(meter: InstantiationMeter, interner: TypeInterner, arti
   }
   const projected = projection.project(rewrite);
   if (projected.kind === "refused") return projected.stop;
+  if (replay !== null && members !== null) {
+    const ready = finishSpecializedMembers(scan, members.value, rewrite);
+    if (ready.kind === "refused") return ready.stop;
+    replay.selectedMembers = ready.value;
+  }
   return {
     kind: "instantiated",
     artifact: projected.value,
@@ -320,7 +332,8 @@ export const specializeTir: SpecializeTir = (template, instance, placement, type
   const meter = ProgramWork.state(resources);
   const initial = chargeInstantiationWork(meter);
   if (initial !== null) return initial;
-  if (typeof evidence?.replay !== "function" || typeof evidence.embedding !== "function" || typeof evidence.checkedDefaultOf !== "function")
+  if (typeof evidence?.replay !== "function" || typeof evidence.embedding !== "function" || typeof evidence.checkedDefaultOf !== "function"
+    || !("members" in evidence))
     return throwInvariant(wrongSpecialization);
   const original = placement.template;
   if (instance.body !== template.body || instance.bindings.kind !== "instantiated" || template.bindings.kind !== "parametric"
@@ -345,9 +358,10 @@ export const specializeTir: SpecializeTir = (template, instance, placement, type
     artifactPlacement = { kind: "selected", signature: selected.signature.id };
   }
   const defaults: SpecializationDefaults = { checkedRootOf: evidence.checkedDefaultOf, owners: null };
-  const projected = projectArtifact(meter, types, { kind: "tir", body: template }, instance.bindings, artifactPlacement,
-    { candidate: evidence.replay, embedding: evidence.embedding, pending: [], defaults });
+  const replay: SpecializationProjection = { candidate: evidence.replay, embedding: evidence.embedding, pending: [], defaults,
+    members: evidence.members, selectedMembers: null };
+  const projected = projectArtifact(meter, types, { kind: "tir", body: template }, instance.bindings, artifactPlacement, replay);
   if (projected.kind !== "instantiated") return projected;
   if (projected.artifact.kind !== "tir") return throwInvariant(wrongSpecialization);
-  return { kind: "complete", value: projected.artifact.body, defaults: defaults.owners ?? [] };
+  return { kind: "complete", value: projected.artifact.body, defaults: defaults.owners ?? [], members: replay.selectedMembers };
 };

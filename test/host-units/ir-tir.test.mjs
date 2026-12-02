@@ -1826,9 +1826,9 @@ for (const path of [...functionCases, ...verifierCases]) {
   });
 }
 test("exact annotated runtime ports include the owning operation projection and retire the second binding walk", () => {
-  assertCompleteValue(Object.keys(product).sort(), ["admitDefaultInitializer", "bodyOccurrenceSlots", "callArgumentOperation", "chapterStatementSyntax", "chapterSyntaxSlots", "chapterTransportSlots",
+  assertCompleteValue(Object.keys(product).sort(), ["admitDefaultInitializer", "bodyOccurrenceSlots", "callArgumentOperation", "chapterStatementSyntax", "chapterSyntaxSlots", "chapterTransportSlots", "classConstructionOf",
     "defaultInitializerSlot", "defaultInitializerSyntax", "indexChapterSyntax", "isLayoutOperandBody", "layoutArgumentSlots", "layoutBindingOf", "layoutObservationOf", "memberSelectionKey", "parseTir", "printTir", "rawValueTypeOf", "readChapterSyntaxSlot", "tirBodySyntaxOf",
-    "tirOperationsOf", "tupleArrayElementOperation", "verifyTir", "verifyTirModule"]);
+    "tirOperationsOf", "tupleArrayElementOperation", "verifyTir", "verifyTirModule", "visitConstructionPlacements"]);
 });
 
 test("operation projection retains the actual ready body domain", () => {
@@ -3723,18 +3723,16 @@ const codecTirApplicationWire = `TirApplication(callee=${codecCalleeWire}, recei
   `omitted(parameter=1, value=initializer(instance=BodyInstance(body=body:"${bodyId}", bindings=parametric()))), ` +
   'omitted(parameter=2, value=absence()), omitted(parameter=3, value=empty-rest()), ' +
   'rest(parameter=4, parts=[value(expression=n:6), spread(expression=n:6, tuple=[t:0, t:0]), spread(expression=n:6, tuple=null)])])';
-for (const kind of ["CallExpression", "NewExpression"]) {
-  test(`actual ${kind} codec preserves every typed argument disposition and complete callee activation`, () => {
-    assertSyntaxPayload({ ...header(4, 2), kind, expression: codecName(5, 4), ...(kind === "CallExpression" ? { questionDotToken: null } : {}),
-      typeArguments: null, arguments: nodeList([codecName(6, 4)]),
-      tsonic: { ...typedValue(), application: { kind: "decided", decision: codecTirApplication }, operation: { kind: "decided", decision: codecTypedOperation } } }, [
-      `${kind}(${syntaxHeaderWire(4, 2)}, expression=n:5, ${kind === "CallExpression" ? "questionDotToken=null, " : ""}` +
-        'typeArguments=null, arguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[n:6]), ' +
-        `tsonic=TypedApplication(${valueWire}, application=decided(decision=${codecTirApplicationWire}), operation=decided(decision=${codecTypedOperationWire})))`,
-      codecNameWire(5, 4), codecNameWire(6, 4),
-    ], kind);
-  });
-}
+test("actual CallExpression codec preserves every typed argument disposition and complete callee activation", () => {
+  assertSyntaxPayload({ ...header(4, 2), kind: "CallExpression", expression: codecName(5, 4), questionDotToken: null,
+    typeArguments: null, arguments: nodeList([codecName(6, 4)]),
+    tsonic: { ...typedValue(), application: { kind: "decided", decision: codecTirApplication }, operation: { kind: "decided", decision: codecTypedOperation } } }, [
+    `CallExpression(${syntaxHeaderWire(4, 2)}, expression=n:5, questionDotToken=null, ` +
+      'typeArguments=null, arguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[n:6]), ' +
+      `tsonic=TypedApplication(${valueWire}, application=decided(decision=${codecTirApplicationWire}), operation=decided(decision=${codecTypedOperationWire})))`,
+    codecNameWire(5, 4), codecNameWire(6, 4),
+  ], "CallExpression");
+});
 for (const [kind, phaseType, field] of [["AwaitExpression", "TypedProtocolValue", "expression"], ["SpreadElement", "TypedSpread", "expression"]]) {
   test(`actual ${kind} retains all supplied structural protocol channels and steps without a guessed role law`, () => {
     assertSyntaxPayload({ ...header(4, 2), kind, [field]: codecName(5, 4), tsonic: { ...typedValue(), protocol: { kind: "decided", decision: codecProtocol } } }, [
@@ -4389,14 +4387,6 @@ const codecDeferredWire = `DeferredDecision(invocation=DeferredInvocation(rule="
 const codecDeferredOutcome = { kind: "deferred", deferred: codecDeferred };
 const codecDeferredOutcomeWire = `deferred(deferred=${codecDeferredWire})`;
 
-test("a constructor with absent argument syntax is not normalized to an empty argument list", () => {
-  assertSyntaxPayload({ ...header(4, 2), kind: "NewExpression", expression: codecName(5, 4), typeArguments: null, arguments: null,
-    tsonic: { ...typedValue(), application: codecDeferredOutcome, operation: null } }, [
-    `NewExpression(${syntaxHeaderWire(4, 2)}, expression=n:5, typeArguments=null, arguments=null, ` +
-      `tsonic=TypedApplication(${valueWire}, application=${codecDeferredOutcomeWire}, operation=null))`, codecNameWire(5, 4),
-  ], "constructor arguments absent");
-});
-
 test("an authored optional-call token remains distinct from absent optional-call syntax", () => {
   assertSyntaxPayload({ ...header(4, 2), kind: "CallExpression", expression: codecName(5, 4),
     questionDotToken: { ...header(6, 4), kind: "QuestionDotToken", tsonic: null }, typeArguments: null, arguments: nodeList(),
@@ -4795,22 +4785,20 @@ for (const present of [false, true]) {
   }
 }
 
-for (const kind of ["CallExpression", "NewExpression"]) {
-  for (const count of [0, 1, 2]) {
-    test(`F4 complete ${kind} with actual typeArguments count=${count}`, () => {
-      const arguments_ = Array.from({ length: count }, (_, position) => codecType(position + 6, 4));
-      const phase = { ...typedValue(), application: { kind: "decided", decision: codecTirApplication }, operation: null };
-      assertSyntaxPayload({ ...header(4, 2), kind, expression: codecName(5, 4),
-        ...(kind === "CallExpression" ? { questionDotToken: null } : {}), typeArguments: nodeList(arguments_),
-        arguments: nodeList(), tsonic: phase }, [
-        `${kind}(${syntaxHeaderWire(4, 2)}, expression=n:5, ${kind === "CallExpression" ? "questionDotToken=null, " : ""}` +
-          `typeArguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[${arguments_.map(node => `n:${node.id}`).join(", ")}]), ` +
-          `arguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[]), tsonic=TypedApplication(${valueWire}, ` +
-          `application=decided(decision=${codecTirApplicationWire}), operation=null))`,
-        codecNameWire(5, 4), ...arguments_.map(node => codecTypeWire(node.id, 4)),
-      ], `${kind}/typeArguments/${count}`);
-    });
-  }
+for (const count of [0, 1, 2]) {
+  test(`F4 complete CallExpression with actual typeArguments count=${count}`, () => {
+    const arguments_ = Array.from({ length: count }, (_, position) => codecType(position + 6, 4));
+    const phase = { ...typedValue(), application: { kind: "decided", decision: codecTirApplication }, operation: null };
+    assertSyntaxPayload({ ...header(4, 2), kind: "CallExpression", expression: codecName(5, 4),
+      questionDotToken: null, typeArguments: nodeList(arguments_),
+      arguments: nodeList(), tsonic: phase }, [
+      `CallExpression(${syntaxHeaderWire(4, 2)}, expression=n:5, questionDotToken=null, ` +
+        `typeArguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[${arguments_.map(node => `n:${node.id}`).join(", ")}]), ` +
+        `arguments=NodeList(loc=TextRange(pos=0, end=0), nodes=[]), tsonic=TypedApplication(${valueWire}, ` +
+        `application=decided(decision=${codecTirApplicationWire}), operation=null))`,
+      codecNameWire(5, 4), ...arguments_.map(node => codecTypeWire(node.id, 4)),
+    ], `CallExpression/typeArguments/${count}`);
+  });
 }
 
 for (const tokenFlags of [["SingleQuote"], ["UnicodeEscape", "SingleQuote"], ["SingleQuote", "UnicodeEscape"]]) {
@@ -9274,37 +9262,25 @@ test("F4 a genuine captured local cannot substitute another existing foreign loc
   assertCompleteValue(verifyBody(input, body), []);
 });
 
-for (const kind of ["CallExpression", "NewExpression"]) {
-  test(`F4 actual ${kind} deferred application retains its whole captured candidate input`, () => {
-    const fixture = argumentScenario("whole");
-    if (kind === "NewExpression") {
-      fixture.call.kind = kind;
-      delete fixture.call.questionDotToken;
-      const source = fixture.input.source.tree.statements.nodes[0].expression;
-      source.kind = kind;
-      delete source.questionDotToken;
-      fixture.captured.kind = "construct";
-      fixture.input.types.signatures[1].kind = "construct";
-      fixture.input.types.terms[1] = { kind: "callable", calls: [], constructs: [1] };
-    }
-    const evidence = (node, type) => ({ type, component: { kind: "body", value: { body: bodyId, node } },
-      category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null });
-    const context = { occurrence: { body: bodyId, node: 2 }, origin: origin(), bindings: emptyBindings() };
-    const input = { context, kind: kind === "CallExpression" ? "call" : "construct", callee: evidence(3, 1), receiver: null,
-      typeArguments: [], arguments: [{ occurrence: { body: bodyId, node: 5 }, kind: "spread", value: evidence(5, 5), tuple: [evidence(5, 2), evidence(5, 2)] }],
-      candidates: [{ ordinal: 0, declaration: fixture.definition, advertised: fixture.decision.advertised,
-        advertisedSignature: fixture.decision.advertised.signature, api: fixture.decision.api, apiSignature: fixture.decision.api.signature,
-        bindings: emptyBindings(), conditionalFailure: null }] };
-    fixture.call.tsonic.application = { kind: "deferred", deferred: { invocation: { rule: "candidate", input }, result: 0 } };
-    replaceScopeInventory(fixture.input, Array.from({ length: 4 }, emptyScope));
-    assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
-    context.occurrence.node = 3;
-    assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("deferred-parameters", 2,
-      "saved invocation does not retain its occurrence and complete captured rigid-parameter support")]);
-    context.occurrence.node = 2;
-    assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
-  });
-}
+test("F4 actual CallExpression deferred application retains its whole captured candidate input", () => {
+  const fixture = argumentScenario("whole");
+  const evidence = (node, type) => ({ type, component: { kind: "body", value: { body: bodyId, node } },
+    category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null });
+  const context = { occurrence: { body: bodyId, node: 2 }, origin: origin(), bindings: emptyBindings() };
+  const input = { context, kind: "call", callee: evidence(3, 1), receiver: null,
+    typeArguments: [], arguments: [{ occurrence: { body: bodyId, node: 5 }, kind: "spread", value: evidence(5, 5), tuple: [evidence(5, 2), evidence(5, 2)] }],
+    candidates: [{ ordinal: 0, declaration: fixture.definition, advertised: fixture.decision.advertised,
+      advertisedSignature: fixture.decision.advertised.signature, api: fixture.decision.api, apiSignature: fixture.decision.api.signature,
+      bindings: emptyBindings(), conditionalFailure: null }] };
+  fixture.call.tsonic.application = { kind: "deferred", deferred: { invocation: { rule: "candidate", input }, result: 0 } };
+  replaceScopeInventory(fixture.input, Array.from({ length: 4 }, emptyScope));
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+  context.occurrence.node = 3;
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("deferred-parameters", 2,
+    "saved invocation does not retain its occurrence and complete captured rigid-parameter support")]);
+  context.occurrence.node = 2;
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+});
 
 for (const mode of ["absent", "decided", "deferred"]) {
   test(`F4 actual value instantiation application ${mode} retains its full public outcome`, () => {

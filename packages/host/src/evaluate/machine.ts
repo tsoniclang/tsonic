@@ -194,7 +194,8 @@ function call(machine: Machine, terminator: Extract<MirTerminator, { readonly ki
   const frame = current(machine);
   const callee = terminator.callee;
   if (callee.kind === "indirect") return fail("Evaluate needs the actual selected callable value and its environment.", terminator.origin);
-  const instance = callee.kind === "body" ? callee.instance : callee.resolution.activation;
+  const instance = callee.kind === "body" ? callee.instance
+    : callee.kind === "construction" ? callee.execution.instance : callee.resolution.activation;
   if (instance === null) { notConstant(machine, terminator, "external-operation"); return; }
   if (callee.kind === "direct" && callee.resolution.decision.activation !== null)
     return fail("Evaluate needs the selected native handle value and its activation.", terminator.origin);
@@ -335,6 +336,7 @@ function execute(machine: Machine): void {
   switch (terminator.kind) {
     case "goto": frame.block = terminator.target; frame.statement = 0; return;
     case "array-start": return fail("Evaluate has not implemented staged native array storage.", terminator.origin);
+    case "class-allocate": return fail("Evaluate has not implemented native class allocation.", terminator.origin);
     case "return":
       if (terminator.value === null) returnValue(machine, null, terminator);
       else frame.work.push({ kind: "return", site: terminator }, { kind: "read", operand: terminator.value, site: terminator });

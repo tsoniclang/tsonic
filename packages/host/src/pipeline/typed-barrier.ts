@@ -10,7 +10,7 @@ import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, 
 import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
-import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationPlacement } from "../ir-program/contract.js";
+import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
 import type { StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirModule,
   TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
@@ -260,27 +260,24 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const stop = solve(body.body);
     if (stop !== null) return stop;
   }
-  type CompletedBody = { readonly body: TirBody; readonly placed: PlacedSignature; scopes: readonly BindingScope[] | null };
+  type CompletedBody = { readonly body: TirBody; readonly placed: PlacedSignature; readonly members: TirSpecializationMembers | null;
+    scopes: readonly BindingScope[] | null };
   const bodies = new Map<string, CompletedBody>();
   let privateGeometry: Map<TirBody, CompletedBody & TirPrivateExecution> | null = null;
   const preparedGeometry = (): ReadonlyMap<TirBody, CompletedBody & TirPrivateExecution> | null => privateGeometry;
   const retainSelected = (key: string, instance: BodyInstance, checked: HirBody, body: TirBody,
-    placed: PlacedSignature): QueryRefusal | null => {
+    placed: PlacedSignature, members: TirSpecializationMembers | null): QueryRefusal | null => {
     if (source.layoutOperands?.has(checked.body) !== true) {
-      bodies.set(key, { body, placed, scopes: null });
+      bodies.set(key, { body, placed, members, scopes: null });
       return null;
     }
     if (placed.request !== null) return fail("A geometry operand needs its actual execution-only placement.");
     const room = chargeWork(account, 1) ?? chargeResultEntries(account, privateGeometry === null ? 2 : 1);
     if (room !== null) return analysisStop(room, unit);
-    const execution = { body, instance, checked, placed, scopes: null };
+    const execution = { body, instance, checked, placed, members, scopes: null };
     (privateGeometry ??= new Map()).set(body, execution);
     bodies.set(key, execution);
     return null;
-  };
-  const memberInventoriesOf = (body: BodyId) => {
-    const publication = groupOf.get(body)?.result;
-    return publication === undefined || "kind" in publication ? undefined : publication.memberInventories.get(body);
   };
   const refusedInstances = new Map<string, ElaborationNoResult>();
   const instanceResult = (key: string, missing: string): TirBody | ElaborationNoResult => {
@@ -531,8 +528,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (placed === undefined || body.body !== checked.body || body.owner !== checked.owner
             || body.signature !== placed.signature.id || body.bindings !== instance.bindings)
             return fail("Elaboration must preserve the actual completed body and its placed signature.");
+          const members = publication.memberInventories.get(checked.body) ?? null;
           if (body.bindings.kind === "parametric") {
-            bodies.set(key, { body, placed, scopes: null });
+            bodies.set(key, { body, placed, members, scopes: null });
           } else {
             const { classBindings, methodBindings, capturedBindings, selfBindings } = body.bindings.bindings;
             if (template === null || template.body !== body.body || template.owner !== body.owner
@@ -544,7 +542,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
             const request = placed.request;
             const stopped = retainSelected(key, instance, checked, body, request === null ? placed : {
               request: { ...request, bindings: body.bindings }, signature: placed.signature,
-            });
+            }, members);
             if (stopped !== null) return stopped;
           }
         }
@@ -620,6 +618,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         }
         replayResources ??= createProgramVerificationWork(inputs.limits.instantiation, account);
         const specialized = specializeTir(template.body, instance, placement, elaboration.types, replayResources, {
+          members: template.members,
           replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit,
             body => sources.bodies.get(body) ?? null, inference, definition => {
               const site = sources.formOfDeclaration(definition);
@@ -722,7 +721,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           const key = instanceKey(requested);
           attachments.push({ key, complete: ready => pipelineWiring.elaborate.attachDefault(elaboration, owner, unopened, ready) });
         }
-        const stopped = retainSelected(key, instance, checked, specialized.value, placed);
+        const stopped = retainSelected(key, instance, checked, specialized.value, placed, specialized.members);
         if (stopped !== null) return stopped;
         return { kind: "ok", diagnostics: [], value: specialized.value };
       }
@@ -799,6 +798,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const semantic = (original: SourceModule["module"]): TirSemanticVerifierInput => ({
     types: viewTypes(source.types), selectedNativeFacts: inputs.snapshot.nativeFacts,
+    bindingProjection: { interner: source.types, limits: inputs.limits.instantiation.typeExpansion },
     declarationOf, declarationSourceOf: sources.declarationSourceOf, nominalOf: source.nominalOf,
     nodeOf: sources.nodeOf, bindingOf: source.bindingOf, localExists: sources.localExists, staticStorageOf,
     diagnostics: original.checkerDiagnostics, bodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
@@ -817,7 +817,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       return body === undefined ? null : constantEntriesOf(body);
     },
     memberTableOf: (instance, occurrence) => occurrence.kind === "selection" && occurrence.ordinal === 0
-      ? memberInventoriesOf(instance.body)?.get(occurrence.node)
+      ? bodies.get(instanceKey(instance))?.members?.get(occurrence.node)
         ?? fail("A selected member needs its actual ready canonical member inventory.")
       : fail("A constructed member needs its actual ready canonical inventory."),
   });
@@ -1077,7 +1077,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       if (stop !== null) return stop;
       const row = bodyRows.next();
       if (row.done) return fail("The completed placed body evidence retains every original row.");
-      const { body, placed } = row.value;
+      const { body, placed, members: inventory } = row.value;
       signatures.push(placed);
       if (source.layoutOperands?.has(body.body) === true) {
         const retained = chargeWork(account, 1) ?? chargeResultEntries(account, layoutOperands === null ? 3 : 2);
@@ -1087,8 +1087,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           return fail("A geometry operand retains its verified expression and actual module.");
         (layoutOperands ??= []).push({ tree: view.tree, instance: { body: body.body, bindings: body.bindings }, root: body.root });
       }
-      const inventory = memberInventoriesOf(body.body);
-      if (inventory === undefined) continue;
+      if (inventory === null) continue;
       const entries = inventory.entries();
       for (let index = 0; index < inventory.size; index += 1) {
         const admission = chargeWork(account, 1) ?? chargeResultEntries(account, 4);

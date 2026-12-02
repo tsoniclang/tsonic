@@ -191,7 +191,7 @@ export const typedValueOf = (node: TirNode): TypedValue | null =>
 
 export const applicationOf = (node: TirNode): RuleOutcome<TirApplication> | null => {
   if (node.kind === "CallExpression") return "application" in node.tsonic ? node.tsonic.application : null;
-  if (node.kind === "NewExpression" || node.kind === "TaggedTemplateExpression" || node.kind === "Decorator") return node.tsonic.application;
+  if (node.kind === "TaggedTemplateExpression" || node.kind === "Decorator") return node.tsonic.application;
   return null;
 };
 
@@ -303,7 +303,9 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
               signature: application.decision.callee.decision.completion.signature, parameter: argument.parameter,
               activation: application.decision.callee.activation });
           } else if (argument.kind === "provided" && application.decision.callee.decision.parameters[argument.parameter]?.kind === "converted-argument") {
-            const selected = callArgumentOperation(application.decision, { body, node: node.id }, argument.parameter);
+            const completion = application.decision.callee.decision;
+            const selected = callArgumentOperation({ arguments: application.decision.arguments, parameters: completion.parameters,
+              signature: completion.completion.signature }, { body, node: node.id }, argument.parameter);
             if (selected !== null) pending.push({ kind: "operation", value: selected, node });
           }
         }

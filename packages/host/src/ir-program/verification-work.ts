@@ -1,9 +1,10 @@
 import type { CreateProgramVerificationWork, CreateTirReadyReadAdmission, ProgramIndex, ProgramVerificationContext, ProgramVerificationWork } from "./contract.js";
 import type { ProgramVerificationStop } from "./work-data.js";
-import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import { admitArtifactIdentity, admitBindingIdentity } from "../ir-facts/index.js";
 import type { TypeInterner, TypeTable, TypeTableAdmissionWork, TypeRule, TypeTableAdmissionSite } from "../ir-types/contract.js";
 import type { Violation, MessageArgument } from "../diag/contract.js";
+import { resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypeTable, printTypes, viewTypes } from "../ir-types/index.js";
 import { ProgramWork, requireInstantiationMaximum } from "./work.js";
 import type { InstantiationAllocationStop, InstantiationMeter, VerificationSeed } from "./work.js";
@@ -21,6 +22,11 @@ export const tirReadyReadAdmission: CreateTirReadyReadAdmission = account => req
     case "deferred-type-support":
     case "native-signature-proof":
     case "source-field-proof": return chargeWork(account, request.work) ?? chargeResultEntries(account, request.records);
+    case "binding-projection-limit": return refuseAccount(account, { kind: "refused", diagnostics: [resourceLimitDiagnostic({
+      owner: "ir-types", limit: request.limit.dimension, maximum: request.limit.maximum,
+      site: { kind: "source", origin: request.origin },
+      unit: { request: { query: "verifyTirConstruction", key: request.body }, position: { kind: "result" } },
+    })] });
     case "artifact":
       return chargeWork(account, request.instance.body.length) ?? admitArtifactIdentity(request.instance.bindings, account);
     case "bindings": return admitBindingIdentity(request.bindings, account);

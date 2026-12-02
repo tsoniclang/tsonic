@@ -1,4 +1,4 @@
-import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirApplication, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart } from "../ir-tir/contract.js";
+import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirApplication, TirClassReceiver, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textSourceNodeRef } from "./text-values.js";
 import { textRefinementDecision, textEmbeddingDecision, textDeferredDecision, textOperationDecision, textMemberDecision, textApplicationDecision } from "./text-inference.js";
@@ -7,6 +7,12 @@ import { textArtifactBindings, textBodyInstance } from "./text-types.js";
 
 export function textTypedValue(value: TypedValue): TextWork {
   return deferred(value, () => record("TypedValue", typedValueFields(value)));
+}
+
+export function textClassReceiver(value: TirClassReceiver): TextWork {
+  return deferred(value, () => record("TirClassReceiver", [
+    field("declaration", textItemNodeRef(value.declaration)), field("storage", numericIdentity("t", value.storage)),
+  ]));
 }
 
 export function typedValueFields(value: TypedValue) {

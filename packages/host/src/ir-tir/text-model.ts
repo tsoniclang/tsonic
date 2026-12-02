@@ -1,6 +1,7 @@
 import type { TirLayouts, TirTypedRecordWork, TirWireNode } from "./text-layouts.js";
 import { createTirTextKernel, finishTirLayouts, lazyRecord } from "./text-layouts.js";
 import { createBodyText } from "./text-body.js";
+import { createClassConstructionText } from "./text-class-construction.js";
 import { createPhaseValuesText } from "./text-phase-values.js";
 import { createPhaseDeclarationsText } from "./text-phase-declarations.js";
 import { createTypeValuesText } from "./text-type-values.js";
@@ -17,7 +18,16 @@ import { createSyntaxDocsText } from "./text-syntax-docs.js";
 
 export const createTirLayouts = (): TirLayouts => {
   const kernel = createTirTextKernel();
+  const construction = createClassConstructionText(kernel, {
+    item: lazyRecord(() => type_values.work_ItemNodeRef),
+    instance: lazyRecord(() => type_values.work_BodyInstance),
+    endpoint: lazyRecord(() => type_values.work_HirCallableEndpoint),
+    bindings: lazyRecord(() => type_values.work_BindingVector),
+    argument: lazyRecord(() => body.work_TirArgument),
+    mapping: lazyRecord(() => rule_decisions.work_ParameterMapping),
+  });
   const body = createBodyText(kernel, {
+    classReceiver: lazyRecord(() => construction.receiver),
     work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_ApplicationDecision: lazyRecord(() => rule_decisions.work_ApplicationDecision),
     work_BodyCaptureRow: lazyRecord(() => rule_decisions.work_BodyCaptureRow),
@@ -51,6 +61,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedStaticBlock: lazyRecord(() => phase_declarations.work_TypedStaticBlock)
   });
   const phase_values = createPhaseValuesText(kernel, {
+    classConstruction: lazyRecord(() => construction.plan),
     work_UnavailableCapture: lazyRecord(() => captures.work_C_BindingVector__unavailable),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
     work_ConstructionPartDecision: lazyRecord(() => rule_decisions.work_ConstructionPartDecision),
@@ -162,6 +173,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TextRange: lazyRecord(() => type_values.work_TextRange),
     work_TypedApplication: lazyRecord(() => phase_values.work_TypedApplication),
     work_TypedCall: lazyRecord(() => phase_values.work_TypedCall),
+    classConstruction: lazyRecord(() => phase_values.classConstruction),
     work_TypedBigInt: lazyRecord(() => phase_values.work_TypedBigInt),
     work_TypedBinary: lazyRecord(() => phase_values.work_TypedBinary),
     work_TypedConditional: lazyRecord(() => phase_values.work_TypedConditional),

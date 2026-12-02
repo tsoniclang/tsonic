@@ -11,6 +11,7 @@ import type {
   TypedValue, TypedValueOccurrence, TypedVariableList, TypedOperation,
 } from "../ir-tir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
+import type { ArtifactBindings } from "../ir-types/contract.js";
 import type { InstantiationStop } from "./work.js";
 import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import type { PreparedPhase } from "./instantiate-phase.js";
@@ -21,6 +22,7 @@ import {
   borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareOutcome, prepareProtocol,
   prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
+import { prepareTypedClassConstruction } from "./instantiate-construction.js";
 
 function prepareValueOccurrence(scan: ProjectionInventory, value: TypedValueOccurrence, at: string): PreparedPhase<TypedValueOccurrence> {
   return "role" in value ? holdPhase(value) : prepareValue(scan, value, at);
@@ -601,7 +603,7 @@ function prepareExportAssignmentPhase(scan: ProjectionInventory, source: TypedEx
   return { kind: "copied", value: rewrite => ({ definition, type: rewrite.type(type) }) };
 }
 
-export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string): SyntaxPhaseCopy<TypedPhase, InstantiationStop, TypeReferenceRewrite> {
+export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string, selected: ArtifactBindings | null): SyntaxPhaseCopy<TypedPhase, InstantiationStop, TypeReferenceRewrite> {
   return {
     ArrayLiteralExpression: value => prepareConstruction(scan, value, at + ".ArrayLiteralExpression.tsonic"),
     ArrayTypeNode: value => prepareTypePhase(scan, value),
@@ -612,7 +614,9 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string): Syn
     BinaryExpression: value => prepareBinary(scan, value, at + ".BinaryExpression.tsonic"),
     BindingElement: value => prepareBindingElement(scan, value),
     BindingPattern: value => prepareOmissionPhase(scan, value),
-    CallExpression: value => "role" in value ? holdPhase(value) : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
+    CallExpression: value => "role" in value ? holdPhase(value) : "classConstruction" in value
+      ? prepareTypedClassConstruction(scan, value, at + ".CallExpression.tsonic", selected)
+      : prepareTypedApplication(scan, value, at + ".CallExpression.tsonic", scan.replay),
     CallSignatureDeclaration: value => prepareCallablePhase(scan, value),
     CaseClause: value => paidPhase(scan, 1, () => withPlan(operationOutcome(scan, value.operation, at + ".CaseClause.tsonic.operation"),
       operation => ({ kind: "copied", value: image => ({ operation: operation(image) }) }))),
@@ -683,7 +687,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string): Syn
     NamespaceExport: holdPhase,
     NamespaceExportDeclaration: holdPhase,
     NamespaceImport: holdPhase,
-    NewExpression: value => prepareTypedApplication(scan, value, at + ".NewExpression.tsonic", null),
+    NewExpression: value => prepareTypedClassConstruction(scan, value, at + ".NewExpression.tsonic", selected),
     NoSubstitutionTemplateLiteral: value => prepareString(scan, value, at + ".NoSubstitutionTemplateLiteral.tsonic"),
     NonNullExpression: value => prepareValueOccurrence(scan, value, at + ".NonNullExpression.tsonic"),
     NumericLiteral: value => prepareNumber(scan, value, at + ".NumericLiteral.tsonic"),

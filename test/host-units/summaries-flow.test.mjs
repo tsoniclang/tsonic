@@ -19,7 +19,7 @@ const root = statements => node("SourceFile", 0, { statements: { nodes: statemen
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
 const dependencyDeps = current => ({ account: current, signatureOf: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
-  initializerAt: unexpected, operationEntriesAt: unexpected, dispatchEntriesAt: unexpected });
+  initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };
 
@@ -85,7 +85,6 @@ test("constructed dependency ready readers preserve their original refusal befor
     ["initializerAt", node("VariableDeclaration", 2, { initializer: null, tsonic: { initializer: execution.instance.body } })],
     ["initializerAt", call([{ kind: "omitted", value: { kind: "initializer", instance: execution.instance } }])],
     ["operationEntriesAt", operation],
-    ["dispatchEntriesAt", node("NewExpression", 2, { tsonic: { application: selected(application([])) } })],
   ];
   for (const [reader, syntax] of cases) for (const absent of [false, true]) {
     const current = account();

@@ -21,6 +21,7 @@ import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalB
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
+import { beginConstruction, finishConstruction } from "./class-construction.js";
 
 // The lowering of one typed body into its MIR graph.
 //
@@ -56,11 +57,11 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
     return callerDefect("LowerMir requires the selected complete body instance, not its parametric template", root.origin);
   if (body.asynchronous || body.generator) return notLoweredYet("an asynchronous body or a generator", root.origin);
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
-    signatureOf: deps.signatureOf, internal, internalOf: null, body, work: [], operands: [],
+    signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
     exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
     outerLocals: new Map(), scope: null, protection: null };
   const mir = enter(lowering, root) && walk(lowering) ? finish(lowering, provided) : null;
-  return mir === null ? { kind: "refused", diagnostics: [sizeLimit(deps, body)] } : { kind: "ok", value: mir, diagnostics: [] };
+  return mir === null ? lowering.refusal ?? { kind: "refused", diagnostics: [sizeLimit(deps, body)] } : { kind: "ok", value: mir, diagnostics: [] };
 }
 
 /**
@@ -184,6 +185,7 @@ function walk(lowering: Lowering): boolean {
           : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
         : next.kind === "call" ? finishCall(lowering, next)
+        : next.kind === "construct" ? finishConstruction(lowering, next)
         : next.kind === "call-rest" ? beginCallRest(lowering, next)
         : next.kind === "call-spread" ? finishCallSpread(lowering, next)
         : next.kind === "field-read" ? fieldRead(lowering, next)
@@ -600,8 +602,16 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "PostfixUnaryExpression": return update(lowering, node, node.operand, node.tsonic, true);
     case "TypeOfExpression":
     case "VoidExpression": return unary(lowering, node, node.expression, node.tsonic);
-    case "CallExpression": case "NewExpression": {
+    case "NewExpression": {
+      value(lowering, node.tsonic, node);
+      return beginConstruction(lowering, node, node.tsonic.classConstruction);
+    }
+    case "CallExpression": {
       const selected = node.tsonic;
+      if ("classConstruction" in selected) {
+        value(lowering, selected, node);
+        return beginConstruction(lowering, node, selected.classConstruction);
+      }
       if (!("application" in selected)) return callerDefect("a nonexecuting declaration name in an executable call", node.origin);
       if ("layout" in selected) {
         const observation = layoutObservationOf(node);

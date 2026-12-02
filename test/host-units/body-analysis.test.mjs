@@ -131,7 +131,7 @@ test("the application kernel remaps a projected return onto the actual caller fi
   const producers = [...facts.arena.producers];
   const bound = [...facts.arena.boundProducers];
   const projections = [];
-  const effects = projectionEffects(deps, new Map([[0, "field"]]), null, projections, () => null, () => null, {
+  const effects = projectionEffects(deps, new Map([[0, "field"]]), null, false, projections, () => null, () => null, {
     lexical: caller.tir.lexicalBindings, scopeOf: definition => source.value.descriptions.get(definition)?.generics ?? null,
   });
   const apply = () => effects.appliedValue(call, summary, formal, formal.path, held, origins.value, bound, producers, () => null);
@@ -153,7 +153,7 @@ const analysisLimits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 
 const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "round", "storage", "source", "proof", "calls", "open-calls", "values", "value-flow", "places",
-  "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "array-results", "summary-subjects"]
+  "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects"]
   .map(name => resolve(repository, `packages/host/dist/analyses/body/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) =>
@@ -5390,7 +5390,7 @@ test("unsupported projections, parameter writes and external retention remain ex
   const entries = [{ formal: 0, actual: arena.contexts[context].arguments[0].origins }];
   const apply = value => {
     const deps = { ...current.deps, account: createAccount(limits) };
-    const fields = projectionEffects(deps, new Map(), null, [], () => assert.fail("An unsupported read must not retain a projection."), () => null,
+    const fields = projectionEffects(deps, new Map(), null, false, [], () => assert.fail("An unsupported read must not retain a projection."), () => null,
       { lexical: current.input.tir.lexicalBindings, scopeOf: () => assert.fail("An unsupported read must not reach a caller field scope.") });
     return applyScalarCall(deps, current.input, operation, point, value, arena, context, entries, [],
       (access, parameter) => fields.call(operation, access, parameter, value, arena), null);
@@ -5434,7 +5434,7 @@ test("one held field joins its independently selected arms at paid cuts without 
   for (const [first, next] of [["read", "write"], ["write", "read"]]) {
     const run = maxima => {
       const account = createAccount(maxima);
-      const fields = projectionEffects({ account }, new Map([[0, "field"], [1, "field"]]), null, [], () => null, () => null,
+      const fields = projectionEffects({ account }, new Map([[0, "field"], [1, "field"]]), null, false, [], () => null, () => null,
         { lexical: selected.tir.lexicalBindings, scopeOf: () => assert.fail("A direct field is not rebound.") });
       const observe = role => fields.observe(role, { kind: "field", member: selections[role] }, subjects[role], arena.boundProducers, arena.producers);
       assert.equal(observe(first), null);
@@ -5647,9 +5647,7 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
     dataflow: { maximumWork, maximumResultEntries },
   } });
   assert.equal(bounded(140753, 18815).kind, "ok");
-  const metadataOperandWork = 21;
-  const checkedOfferWork = 8;
-  const maximumWork = 134838 + metadataOperandWork + checkedOfferWork;
+  const maximumWork = 134843;
   const maximumRecords = 18040;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
