@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { DefId, NodeRef, Origin } from "../ids/contract.js";
-import type { AtomicContribution, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
+import type { AtomicContribution, CheckedConstruction, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 import type { HirAuthoredOffers, HirCallableFamily } from "../ir-hir/contract.js";
@@ -18,6 +18,8 @@ export type Reached =
   | { readonly kind: "call"; readonly constraint: Extract<Constraint, { readonly kind: "call" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly scope: BindingScope;
       readonly authored: { readonly offers: HirAuthoredOffers; readonly family: HirCallableFamily } | null }
+  | ({ readonly kind: "construct"; readonly constraint: Extract<Constraint, { readonly kind: "construct" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly bindings: BindingVector } & CheckedConstruction)
   | { readonly kind: "construct-literal"; readonly constraint: Extract<Constraint, { readonly kind: "construct-literal" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly bindings: BindingVector }
   | { readonly kind: "default"; readonly constraint: DefaultConstraint; readonly evidence: readonly InferenceValue[] }

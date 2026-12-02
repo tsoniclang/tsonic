@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ArrayExtentConstraint, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { AuthoredExecutableOffers, ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
@@ -40,7 +40,7 @@ type DraftLiteralPart = DraftProperty
   | (Omit<Extract<LiteralPart, { readonly kind: "element" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
 type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type"> & { readonly type: Slot };
-type DraftCall = Omit<CallConstraint, "application"> & {
+type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
   readonly application: Omit<CallConstraint["application"], "arguments"> & { readonly arguments: readonly DraftArgument[] };
 };
 type DraftConstraint =
@@ -52,7 +52,7 @@ type DraftConstraint =
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
   | Omit<LiteralConstraint, "destination"> & { readonly destination: Slot }
   | Omit<LiteralConstructionConstraint, "parts"> & { readonly parts: readonly DraftLiteralPart[] }
-  | DraftCall | DefaultConstraint;
+  | DraftApplication | DefaultConstraint;
 
 interface Draft {
   readonly body: HirBody;
@@ -202,14 +202,17 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     const lists = inspected.lists;
     eligibleCandidates.push(inspected);
     if (originalDiagnostics.size !== 0) continue;
-    for (const list of lists) for (const candidate of list.candidates) {
-      if (unavailableCandidate(candidate) !== null) continue;
-      const { advertised, api } = candidateEndpoints(deps, candidate);
-      if (candidate.bindings.kind !== "available") return callerDefect(PORT, "a candidate must retain its actual complete bindings");
-      signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, advertised,
-        { kind: "instantiated", bindings: candidate.bindings.value }) });
-      if (advertised !== api) signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, api,
-        { kind: "instantiated", bindings: candidate.bindings.value }) });
+    for (const list of lists) {
+      if (inspected.isConstruction?.(list)) continue;
+      for (const candidate of list.candidates) {
+        if (unavailableCandidate(candidate) !== null) continue;
+        const { advertised, api } = candidateEndpoints(deps, candidate);
+        if (candidate.bindings.kind !== "available") return callerDefect(PORT, "a candidate must retain its actual complete bindings");
+        signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, advertised,
+          { kind: "instantiated", bindings: candidate.bindings.value }) });
+        if (advertised !== api) signatureRequest(reference, { kind: "declaredSignatureOf", request: endpointRequest(deps, api,
+          { kind: "instantiated", bindings: candidate.bindings.value }) });
+      }
     }
   }
   if (originalDiagnostics.size !== 0) {
@@ -297,7 +300,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   for (const [position, reference] of group.bodies.entries()) {
     const body = deps.hirBody(reference);
     const discovered = present(eligibleCandidates[position], "the body's eligible candidate rows");
-    const candidates = readyCandidates(generation, discovered.lists);
+    const candidates = readyCandidates(generation, discovered);
     if (candidates.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, candidates,
       body.root.origin, { query: "constraintsOf", key: group.id }) };
     const scope = deps.bindingScopeOf(body.owner);
@@ -358,7 +361,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
-          || frame.node.kind === "CallExpression" || frame.node.kind === "ElementAccessExpression"
+          || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression" || frame.node.kind === "ElementAccessExpression"
           || frame.node.kind === "PropertyAccessExpression" && (frame.node.tsonic.role === "value" || frame.node.tsonic.role === "array-extent")) {
           const diagnostic = allocate(walk, { kind: "local", local: null, occurrence: refOf(walk, frame.node) });
           if (diagnostic !== null) return refused(diagnostic);
@@ -460,7 +463,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       : constraint.kind === "member" ? { ...constraint, receiver: typeOf(constraint.receiver), result: typeOf(constraint.result) }
       : constraint.kind === "index" ? { ...constraint, receiver: typeOf(constraint.receiver), key: typeOf(constraint.key) }
       : constraint.kind === "literal" ? { ...constraint, destination: typeOf(constraint.destination) }
-      : constraint.kind === "call" ? { ...constraint, application: { ...constraint.application,
+      : constraint.kind === "call" || constraint.kind === "construct" ? { ...constraint, application: { ...constraint.application,
         arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type) })) } }
       : constraint.kind === "construct-literal" ? { ...constraint, parts: constraint.parts.map(part => ({ ...part, type: typeOf(part.type) })) }
       : constraint),
@@ -672,12 +675,19 @@ function authoredExecutableFamily(deps: InferenceInputs, node: CallExpression<Ch
   return null;
 }
 
+function checkedConstruction(application: HirApplication): CheckedConstruction | null {
+  if (application.kind !== "construct" || application.selection === null || application.resolvedSignature.kind !== "available"
+    || application.resolvedSignature.value === null) return null;
+  return { selection: application.selection, appliedSignature: application.resolvedSignature.value };
+}
+
 function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnostics: Set<Diagnostic>,
   request: (part: InferredSignaturePart) => void): FormCutRequest | TypePublicationStop | ({ readonly kind: "complete" } & DiscoveredCandidates) {
   const pending: { readonly parent: HirNode; readonly children: Iterator<HirNode>; next: number }[] = [];
   let node: HirNode | undefined = body.root;
   let statementList = false;
   const selectedLists = new Set<HirCandidateList>();
+  let constructions: Set<HirCandidateList> | null = null;
   let authored: Map<NodeId, AuthoredExecutableOffers> | null = null;
   let cut: { readonly request: FormCutRequest; readonly depth: number } | null = null;
   while (node !== undefined || pending.length !== 0) {
@@ -702,6 +712,31 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     if (deps.cuts.syntax(current) !== null || !inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
     collectOriginalDiagnostics(deps, body, current, diagnostics);
+    if (cut === null && diagnostics.size === 0 && current.kind === "NewExpression" && current.tsonic.application.kind === "available") {
+      const admit = admitTypePublicationStep(deps.typeWork, 1, 1);
+      if (admit !== null) return admit;
+      const application = current.tsonic.application.value;
+      const checked = checkedConstruction(application);
+      if (checked !== null && application.candidates.kind === "available") {
+        const allocated = checked.selection.allocated.owner;
+        const original = checked.selection.originalOwner.owner;
+        const qualify = admitTypePublicationStep(deps.typeWork, 1 + allocated.length + original.length);
+        if (qualify !== null) return qualify;
+        const definition = deps.structuralCuts.declaration(allocated) ? allocated
+          : original !== allocated && deps.structuralCuts.declaration(original) ? original : null;
+        if (definition !== null)
+          cut = { depth: pending.length, request: { kind: "form-cut", definition, at: { body: body.body, node: current.id } } };
+        else {
+          const list = body.candidateLists[application.candidates.value];
+          if (list?.id !== application.candidates.value)
+            return callerDefect(PORT, "a checked construction must retain its actual candidate list");
+          const retain = admitTypePublicationStep(deps.typeWork, 1, constructions === null ? 4 : 2);
+          if (retain !== null) return retain;
+          selectedLists.add(list);
+          (constructions ??= new Set()).add(list);
+        }
+      }
+    }
     if (cut === null && diagnostics.size === 0 && current.kind === "CallExpression" && current.tsonic.application.kind === "available") {
       const application = current.tsonic.application.value;
       const candidates = application.candidates;
@@ -787,10 +822,12 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
   if (cut !== null && diagnostics.size === 0) return cut.request;
   const lists = [...selectedLists];
   lists.sort((left, right) => left.id - right.id);
+  const reached = constructions;
+  const isConstruction = reached === null ? null : (list: HirCandidateList) => reached.has(list);
   const inventory = authored;
-  if (inventory === null) return { kind: "complete", lists, authored: null };
+  if (inventory === null) return { kind: "complete", lists, isConstruction, authored: null };
   const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
-  return retained ?? { kind: "complete", lists, authored: node => inventory.get(node) ?? null };
+  return retained ?? { kind: "complete", lists, isConstruction, authored: node => inventory.get(node) ?? null };
 }
 
 function unaryConstraint(walk: Walk, node: HirNode, source: Expression<CheckedPhase>, operator: WrittenOperatorConstraint["operator"]): void {
@@ -1157,17 +1194,24 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     for (const [type, source] of evidence)
       walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
     walk.typeOf.set(node.id, result);
-  } else if (node.kind === "CallExpression") {
+  } else if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+    const kind = node.kind === "CallExpression" ? "call" : "construct";
+    const { deps, group } = walk.generation;
+    if (kind === "construct") {
+      const admission = admitTypePublicationStep(deps.typeWork, 4, 3);
+      if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, node.origin, { query: "constraintsOf", key: group.id });
+    }
     const captured = node.tsonic.application;
-    if (captured.kind !== "available" || captured.value.kind !== "call" || captured.value.candidates.kind !== "available")
-      return notInferredYet(PORT, "the actual captured call candidate inventory", node.origin);
+    if (captured.kind !== "available" || captured.value.kind !== kind || captured.value.candidates.kind !== "available")
+      return notInferredYet(PORT, "the actual captured application candidate inventory", node.origin);
     if (captured.value.receiver !== null)
       return notInferredYet(PORT, "the authoritative receiver contribution of a call", node.origin);
     const authoredTypes = node.typeArguments?.nodes ?? [];
+    const authoredArguments = node.arguments?.nodes ?? [];
     const typeArguments = captured.value.typeArguments;
     if (typeArguments.length !== authoredTypes.length)
       return callerDefect(PORT, "a call retains its actual authored type-argument inventory");
-    if (captured.value.arguments.length !== node.arguments.nodes.length)
+    if (captured.value.arguments.length !== authoredArguments.length)
       return callerDefect(PORT, "a call retains its actual captured source argument inventory");
     const candidates = walk.draft.candidates.get(captured.value.candidates.value);
     const candidate = candidates?.id === captured.value.candidates.value && candidates.candidates.length === 1
@@ -1177,22 +1221,34 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       && node.tsonic.core.provider.value === null && captured.value.arguments.length !== 0
       ? candidate.endpoints.value : null;
     const signature = endpoints === null ? null : readSignature(walk.generation.deps.types, endpoints.apiSignature);
+    const construction = kind === "construct" ? checkedConstruction(captured.value) : null;
+    const applied = construction === null ? signature : readSignature(deps.types, construction.appliedSignature);
+    if (kind === "construct" && (construction === null || applied?.kind !== "construct" || applied.result !== construction.selection.instance
+      || candidate?.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== construction.appliedSignature))
+      return callerDefect(PORT, "construction requires the actual selected instance and applied construct signature");
     const arguments_: DraftArgument[] = [];
-    for (const [index, argument] of captured.value.arguments.entries()) {
-      const syntax = node.arguments.nodes[index];
+    for (let index = 0; index < captured.value.arguments.length; index += 1) {
+      if (kind === "construct") {
+        const admission = admitTypePublicationStep(deps.typeWork, 2, 1);
+        if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, node.origin, { query: "constraintsOf", key: group.id });
+      }
+      const argument = present(captured.value.arguments[index], "the reached checked argument");
+      const syntax = authoredArguments[index];
       const source = syntax?.kind === "SpreadElement" ? syntax.expression : syntax;
       if (source === undefined || argument.kind !== (syntax?.kind === "SpreadElement" ? "spread" : "value") || argument.expression !== source.id)
         return callerDefect(PORT, "actual selected source transport requires the authored slot and its checked operand");
       const type = typeAt(walk, source);
       if (argument.kind === "spread") {
-        if (argument.tuple.kind !== "available" || argument.tuple.value === null && signature?.parameters.at(-1)?.kind !== "rest")
-          return notInferredYet(PORT, "the selected protocol of a nonfinite call spread", source.origin);
+        if (argument.tuple.kind !== "available" || argument.tuple.value === null && applied?.parameters.at(-1)?.kind !== "rest")
+          return notInferredYet(PORT, "the selected protocol of a nonfinite application spread", source.origin);
         arguments_.push({ occurrence: refOf(walk, source), kind: "spread", type, tuple: argument.tuple.value, closure: null });
         continue;
       }
       const quote = layoutQuotation(source);
       let contextualType = type;
       if (quote !== null) {
+        if (node.kind !== "CallExpression")
+          return callerDefect(PORT, "a layout quote needs its checked layout call");
         const { deps, group } = walk.generation;
         const read = admitTypePublicationStep(deps.typeWork, 4);
         if (read !== null) return refuseTypeConstruction(deps.typeWork, read, node.origin, { query: "constraintsOf", key: group.id });
@@ -1221,12 +1277,14 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const callee = typeAt(walk, node.expression);
     if (typeof callee !== "number") return notInferredYet(PORT, "a callee whose signature is an unresolved inferred part", node.origin);
     const occurrence = refOf(walk, node);
-    walk.generation.selectionContexts.push({ kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope,
-      authored: walk.draft.authored?.(node.id) ?? null });
-    walk.draft.constraints.push({ kind: "call", occurrence, application: {
+    walk.generation.selectionContexts.push(construction === null
+      ? { kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope, authored: walk.draft.authored?.(node.id) ?? null }
+      : { kind: "construct", occurrence, origin: node.origin, bindings: walk.draft.bindings, ...construction });
+    const application = {
       captured: node.tsonic.core, permissionScope: null, callee, receiver: null, typeArguments, arguments: arguments_,
       candidates: captured.value.candidates.value, result,
-    } });
+    } satisfies DraftApplication["application"];
+    walk.draft.constraints.push({ kind, occurrence, application });
     walk.draft.evidence.push({ type: callee, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     for (const [index, source] of authoredTypes.entries()) {
@@ -1236,7 +1294,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
     }
     for (const [index, argument] of arguments_.entries()) {
-      const syntax = node.arguments.nodes[index];
+      const syntax = authoredArguments[index];
       const source = syntax?.kind === "SpreadElement" ? syntax.expression : syntax;
       if (source === undefined) return callerDefect(PORT, "a call retains every actual argument occurrence");
       const component = { kind: "body", value: argument.occurrence } satisfies SourceNodeRef;
@@ -1268,7 +1326,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
         if (readType(deps.types, formal.type).kind === "shape") continue;
       }
-      const source = present(node.arguments.nodes[authored], "the actual argument requiring a flow");
+      const source = present(authoredArguments[authored], "the actual argument requiring a flow");
       if (layoutQuotation(source) !== null) continue;
       declaredSignature ??= readSignature(walk.generation.deps.types, endpoints.api.signature);
       const declared = declaredSignature.parameters[index];
@@ -1710,13 +1768,19 @@ function ownReadySignature(state: Generation, body: HirBody): Signature | undefi
   return request === null ? undefined : state.signatures.get(signatureRequestKey(request.request));
 }
 
-function readyCandidates(state: Generation, lists: readonly HirCandidateList[]):
+function readyCandidates(state: Generation, { lists, isConstruction }: DiscoveredCandidates):
   { readonly kind: "complete"; readonly value: readonly InferenceCandidateList[] } | TypePublicationStop {
   const { types, typeWork } = state.deps;
   const result: InferenceCandidateList[] = [];
   for (const list of lists) {
     const candidates: InferenceCandidateList["candidates"][number][] = [];
     for (const candidate of list.candidates) {
+      if (isConstruction?.(list)) {
+        const retain = admitTypePublicationStep(typeWork, 1, 2);
+        if (retain !== null) return retain;
+        candidates.push({ ...candidate, endpoints: { kind: "unavailable", reason: "not-provided", causes: [] } });
+        continue;
+      }
       const unavailable = unavailableCandidate(candidate);
       if (unavailable !== null) {
         candidates.push({ ...candidate, endpoints: unavailable });

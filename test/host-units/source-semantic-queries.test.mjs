@@ -2243,6 +2243,116 @@ test("constructor constraints request their own construct endpoint without makin
   assert.ok(constraints.constraints.some(row => row.kind === "flow" && row.role === "assignment"));
 });
 
+test("new expressions contribute the solved inputs and independent checked construction to Rules", () => {
+  const program = ready(`
+    export function make(flag:boolean): Leaf<boolean> { return new Leaf<boolean>(argument(flag)); }
+    export function peer(flag:boolean): Leaf<boolean> { return new Leaf<boolean>(flag); }
+    export function empty(): Plain { return new Plain; }
+    function argument(flag:boolean):boolean { return flag; }
+    class Base<T> { constructor(flag:T) {} }
+    class Leaf<U> extends Base<U> {}
+    class Plain {}
+  `);
+  const [make, peer, empty, argument] = program.checked.tree.statements.nodes;
+  const construction = callable => callable.body.statements.nodes[0].expression;
+  for (const callable of [make, empty]) {
+    const body = callable.tsonic.body;
+    const group = program.inputs.groups.find(row => row.bodies.includes(body));
+    const source = construction(callable);
+    const actual = source.tsonic.application.value;
+    const deps = program.inputs.inference;
+    const pending = wiring.infer.constraintsOf(deps, group);
+    assert.equal(pending.kind, "paused");
+    assert.deepEqual(pending.requests.map(row => row.request.definition), callable === make
+      ? [callable.tsonic.definition, argument.tsonic.definition] : [callable.tsonic.definition]);
+    const generated = wiring.infer.resumeConstraintsOf(deps, pending.paused, pending.requests.map(request => {
+      const required = program.database.run(program.queries.declaredSignatureOf, request.request);
+      assert.equal(required.kind, "completed");
+      return { kind: request.kind, value: required.value };
+    }));
+    assert.equal(generated.kind, "done");
+    assert.equal(generated.value.kind, "ok");
+    const ready = generated.value.value;
+    const [constraints] = ready.constraints;
+    const [candidate] = constraints.candidates.find(list => list.id === actual.candidates.value).candidates;
+    const context = ready.selectionContexts.find(row => row.kind === "construct");
+    const constraint = constraints.constraints.find(row => row.kind === "construct");
+    assert.equal(constraint.kind, "construct");
+    assert.deepEqual(constraint.occurrence, { body, node: source.id });
+    assert.equal(constraint.application.receiver, null);
+    assert.deepEqual(constraint.application.typeArguments, actual.typeArguments);
+    assert.deepEqual(constraint.application.arguments.map(row => [row.kind, row.occurrence.node]),
+      actual.arguments.map(row => [row.kind, row.expression]));
+    assert.equal(candidate.appliedSignature.value, actual.resolvedSignature.value);
+    assert.equal(candidate.endpoints.kind, "unavailable", "Checked does not grant a placed constructor endpoint");
+    assert.equal(context.kind, "construct");
+    assert.equal(context.selection === actual.selection, true);
+    assert.equal(context.appliedSignature, actual.resolvedSignature.value);
+    const type = fixture.types.readType(program.interner, constraint.application.result);
+    assert.equal(type.kind, "open");
+    assert.notEqual(constraint.application.result, actual.selection.instance);
+    const callee = constraints.evidence.findIndex(row => row.value.component.kind === "body" && row.value.component.value.node === source.expression.id);
+    assert.deepEqual(constraints.evidence.slice(callee, callee + 2).map(row => row.value.type),
+      [constraint.application.callee, constraint.application.result]);
+    const initial = deps.rules.constraints.construct;
+    const footprint = [];
+    const settledInputs = [];
+    const checkedBody = deps.hirBody(body);
+    const instrumented = { ...deps, rules: { ...deps.rules, constraints: { ...deps.rules.constraints, construct: {
+      enumerate(input) {
+        assert.equal(input.originalCandidate === checkedBody.candidateLists[actual.candidates.value].candidates[0], true);
+        const output = initial.enumerate(input);
+        footprint.push(output.value[0]);
+        return output;
+      },
+      evaluate(input) {
+        settledInputs.push(...input.reads);
+        return initial.evaluate(input);
+      },
+    } } } };
+    const unit = { query: "solutionOf", key: group.id };
+    assert.throws(() => wiring.infer.solveGroup(instrumented, group, ready, unit),
+      /selected class allocation and constructor execution plan/u);
+    assert.equal(footprint.length, 1);
+    assert.deepEqual(footprint[0].key, { node: constraint.occurrence, candidate: 0, role: { kind: "application-result" } });
+    assert.deepEqual(footprint[0].bounds, [type.variable]);
+    if (callable === make) {
+      const input = fixture.types.readType(program.interner, constraint.application.arguments[0].type);
+      assert.equal(input.kind, "open");
+      assert.deepEqual(footprint[0].reads, [input.variable]);
+      assert.deepEqual(settledInputs.map(row => row.variable), [input.variable]);
+      assert.deepEqual(fixture.types.readType(program.interner, settledInputs[0].value.type), { kind: "primitive", primitive: "bool" });
+    } else assert.deepEqual(settledInputs, []);
+    const decoded = irInfer.parseConstraints(irInfer.printConstraints(constraints));
+    assert.deepEqual(decoded, { kind: "parsed", value: constraints });
+    assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
+      solution: null, contributions: footprint, selectedNativeFacts: program.snapshot.nativeFacts,
+      placedSignatureOf: () => null, readySourceField: deps.readySourceField, readyStaticField: deps.readyStaticField,
+      authoredCallOffersOf: () => null }), []);
+    if (callable === make) {
+      const crossed = construction(peer).tsonic.application.value;
+      assert.deepEqual(crossed.selection, actual.selection);
+      assert.equal(crossed.selection === actual.selection, false);
+      assert.throws(() => wiring.infer.solveGroup(instrumented, group, { ...ready,
+        selectionContexts: ready.selectionContexts.map(row => row === context ? { ...row, selection: crossed.selection } : row) }, unit),
+      /independent checked selection/u);
+      assert.equal(footprint.length, 1);
+      for (const maximumWork of [0, 1, 2]) {
+        const work = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords: 100 });
+        let occurrences = 0;
+        const stopped = wiring.infer.solveGroup({ ...instrumented, typeWork: work, checkedNodeOf: occurrence => {
+          occurrences += 1;
+          return deps.checkedNodeOf(occurrence);
+        }, hirBody: () => assert.fail("constructor list lies beyond the reached work cut") }, group, ready, unit);
+        assert.equal(stopped.kind, "done");
+        assert.equal(stopped.value === fixture.types.typePublicationRefusalOf(work), true);
+        assert.equal(occurrences, maximumWork === 0 ? 0 : 1);
+        assert.equal(footprint.length, 1);
+      }
+    }
+  }
+});
+
 test("constraint discovery refuses with each original cause of the actual group before requesting semantic work", () => {
   const program = ready("function read(): boolean { missingLeft; function inside(): boolean { return missingInner; } return missingRight; } "
     + "function separate(): boolean { return missingElsewhere; }");

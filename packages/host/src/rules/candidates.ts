@@ -1,8 +1,8 @@
-import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstraintDecision, ContributionOutcome, InferenceCandidateList, InferenceValue,
+import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
   ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
-import type { NodeRef, Origin } from "../ids/contract.js";
+import type { NodeRef, Origin, SigId } from "../ids/contract.js";
 import type { Result } from "../diag/contract.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { CandidateEndpoint } from "../ir-infer/contract.js";
@@ -319,39 +319,59 @@ function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"]
   return { kind: "ok", diagnostics: [], value: fits };
 }
 
+function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConstraint | ConstructConstraint>,
+  ordinal: number | null, applied: SigId | null, origin: Origin | null): ReturnType<CallContributionScheme["enumerate"]> {
+  const { application, occurrence } = input.constraint;
+  if (application.receiver !== null)
+    return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
+  const reads = new Set<number>();
+  const read = (type: typeof application.result): void => {
+    const variable = variableOf(deps, type, occurrence, input.group);
+    if (variable !== null) reads.add(variable);
+  };
+  read(application.callee);
+  for (const type of application.typeArguments) read(type);
+  let rangeAllowed: boolean | null = null;
+  for (const argument of application.arguments) {
+    if (argument.kind === "value" && argument.tuple !== null || argument.closure !== null)
+      return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
+    if (argument.kind === "spread" && argument.tuple === null) {
+      rangeAllowed ??= applied !== null && readSignature(deps.types, applied).parameters.at(-1)?.kind === "rest";
+      if (!rangeAllowed) return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
+    }
+    read(argument.type);
+    if (argument.tuple !== null) for (const type of argument.tuple) read(type);
+  }
+  const result = variableOf(deps, application.result, occurrence, input.group);
+  return { kind: "ok", diagnostics: [], value: [{ key: { node: occurrence, candidate: ordinal,
+    role: { kind: ordinal === null ? "selection" : "application-result" } }, reads: [...reads].sort((left, right) => left - right),
+    bounds: result === null ? [] : [result], constraint: input.reference }] };
+}
+
+export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
+  return {
+    enumerate: input => {
+      const candidate = input.originalCandidate;
+      const applied = readSignature(deps.types, input.appliedSignature);
+      if (candidate.ordinal !== 0 || candidate.appliedSignature.kind !== "available"
+        || candidate.appliedSignature.value !== applied.id || applied.kind !== "construct" || applied.result !== input.selection.instance
+        || candidate.conditionalFailure.kind !== "available" || candidate.conditionalFailure.value !== null)
+        return callerDefect("construction requires the actual checked candidate before native endpoint selection", input.origin);
+      return applicationFootprint(deps, input, candidate.ordinal, applied.id, input.origin);
+    },
+    evaluate: input => {
+      const stop = admitTypePublicationStep(input.typeWork, 0);
+      if (stop !== null) return refuseTypeConstruction(input.typeWork, stop, input.origin, input.unit);
+      return notDecidedYet("the selected class allocation and constructor execution plan", input.origin);
+    },
+  };
+}
+
 export function callScheme(deps: RulesDeps): CallContributionScheme {
   return {
     enumerate: input => {
       const candidate = input.authored ? null : actualCandidate(input.candidates, input.constraint);
-      const application = input.constraint.application;
-      if (application.receiver !== null)
-        return notDecidedYet("the argument, receiver and generic contribution footprints", null);
-      const reads = new Set<number>();
-      const callee = variableOf(deps, application.callee, input.constraint.occurrence, input.group);
-      if (callee !== null) reads.add(callee);
-      for (const type of application.typeArguments) {
-        const variable = variableOf(deps, type, input.constraint.occurrence, input.group);
-        if (variable !== null) reads.add(variable);
-      }
-      let rangeAllowed: boolean | null = null;
-      for (const argument of application.arguments) {
-        if (argument.kind === "value" && argument.tuple !== null || argument.closure !== null)
-          return notDecidedYet("the argument, receiver and generic contribution footprints", null);
-        if (argument.kind === "spread" && argument.tuple === null) {
-          rangeAllowed ??= candidate !== null && readSignature(deps.types, candidate.apiSignature).parameters.at(-1)?.kind === "rest";
-          if (!rangeAllowed) return notDecidedYet("the argument, receiver and generic contribution footprints", null);
-        }
-        const variable = variableOf(deps, argument.type, input.constraint.occurrence, input.group);
-        if (variable !== null) reads.add(variable);
-        if (argument.tuple !== null) for (const type of argument.tuple) {
-          const slot = variableOf(deps, type, input.constraint.occurrence, input.group);
-          if (slot !== null) reads.add(slot);
-        }
-      }
-      const result = variableOf(deps, application.result, input.constraint.occurrence, input.group);
-      return { kind: "ok", diagnostics: [], value: [{ key: { node: input.constraint.occurrence, candidate: candidate?.ordinal ?? null,
-        role: { kind: candidate === null ? "selection" : "application-result" } }, reads: [...reads].sort((left, right) => left - right),
-        bounds: result === null ? [] : [result], constraint: input.reference }] };
+      return applicationFootprint(deps, input, candidate?.ordinal ?? null, candidate?.apiSignature ?? null, null);
     },
     evaluate: input => {
       const constraint = input.constraint;

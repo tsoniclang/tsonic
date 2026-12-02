@@ -10,7 +10,7 @@ import { decideIndex, flowScheme, indexScheme, memberRules, narrowOptionalRead, 
 import { localVariableRule, signatureVariableRule } from "./variables.js";
 import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./literal-default.js";
 import { decideLiteralFit, literalScheme } from "./literal-fit.js";
-import { callScheme, decideCandidate } from "./candidates.js";
+import { callScheme, constructScheme, decideCandidate } from "./candidates.js";
 import { decideCaptureModes } from "./captures.js";
 import { constructLiteral, constructionScheme } from "./construction.js";
 import { matchTypePattern as matchPattern } from "./type-pattern.js";
@@ -86,7 +86,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       member: scheme,
       index: indexScheme(deps),
       call: callScheme(deps),
-      construct: atConstraint("construct"),
+      construct: constructScheme(deps),
       constructLiteral: constructionScheme(deps),
       protocol: atConstraint("protocol"),
       refine: atConstraint("refinement"),

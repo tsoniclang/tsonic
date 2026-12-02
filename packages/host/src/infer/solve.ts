@@ -1,5 +1,6 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
 import type { TyId } from "../ids/contract.js";
+import type { HirCandidate } from "../ir-hir/contract.js";
 import type {
   AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
@@ -96,12 +97,32 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
           return refused(...diagnostics, limitDiagnostic(group, "inference dependency work", deps.graph.maximumWork));
         (defaults ??= new Map()).set(variable.id, constraint);
       }
-      const source = constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call" || constraint.kind === "construct-literal"
+      const source = constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
+        || constraint.kind === "construct" || constraint.kind === "construct-literal"
         ? generated.selectionContexts[selectionPosition++] : undefined;
       const reached = reach(constraint, set.evidence, offset, source);
+      let originalCandidate: HirCandidate | null = null;
+      if (reached.kind === "construct") {
+        const stop = admitTypePublicationStep(deps.typeWork);
+        if (stop !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stop, reached.origin, unit) };
+        const node = deps.checkedNodeOf({ kind: "body", value: reached.constraint.occurrence });
+        const captured = node?.kind === "NewExpression" ? node.tsonic.application : null;
+        const actual = captured?.kind === "available" ? captured.value : null;
+        if (actual?.kind !== "construct" || actual.selection !== reached.selection
+          || actual.resolvedSignature.kind !== "available" || actual.resolvedSignature.value !== reached.appliedSignature
+          || actual.candidates.kind !== "available" || actual.candidates.value !== reached.constraint.application.candidates)
+          return callerDefect(PORT, "construction requires its independent checked selection at the actual occurrence");
+        const candidateRead = admitTypePublicationStep(deps.typeWork, 2);
+        if (candidateRead !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, candidateRead, reached.origin, unit) };
+        const checkedBody = deps.hirBody(set.body);
+        const list = checkedBody.candidateLists[actual.candidates.value];
+        if (checkedBody.body !== set.body || list?.id !== actual.candidates.value || list.candidates.length !== 1)
+          return callerDefect(PORT, "construction requires its actual checked body and singleton candidate list");
+        originalCandidate = present(list.candidates[0], "the actual checked constructor candidate");
+      }
       hasStorageEquality ||= reached.kind === "eq";
       offset += reached.evidence.length;
-      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length);
+      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length, originalCandidate);
       if (listed.kind === "refused") return refused(...listed.diagnostics);
       diagnostics.push(...listed.diagnostics);
       for (const contribution of listed.value) {
@@ -479,17 +500,24 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
 }
 
 function reach(constraint: Constraint, evidence: readonly InferenceValue[], offset: number, source: SelectionConstraintContext | undefined): Reached {
-  if (constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call" || constraint.kind === "construct-literal") {
+  if (constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
+    || constraint.kind === "construct" || constraint.kind === "construct-literal") {
     if (source?.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node)
       return callerDefect(PORT, "a selection constraint requires its actual checked occurrence origin in constraint order");
     if (constraint.kind === "member" && source.kind === "member")
       return { kind: "member", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2) };
     if (constraint.kind === "index" && source.kind === "index")
       return { kind: "index", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 3) };
-    if (constraint.kind === "call" && source.kind === "call")
-      return { kind: "call", constraint, origin: source.origin, scope: source.scope, authored: source.authored, evidence: evidence.slice(offset,
-        offset + 2 + (constraint.application.receiver === null ? 0 : 1) + constraint.application.typeArguments.length
-        + constraint.application.arguments.reduce((length, argument) => length + 1 + (argument.tuple?.length ?? 0), 0)) };
+    if (constraint.kind === "call" || constraint.kind === "construct") {
+      const { receiver, typeArguments, arguments: args } = constraint.application;
+      const end = offset + 2 + (receiver === null ? 0 : 1) + typeArguments.length
+        + args.reduce((length, argument) => length + 1 + (argument.tuple?.length ?? 0), 0);
+      if (constraint.kind === "call" && source.kind === "call")
+        return { kind: "call", constraint, origin: source.origin, scope: source.scope, authored: source.authored, evidence: evidence.slice(offset, end) };
+      if (constraint.kind === "construct" && source.kind === "construct")
+        return { kind: "construct", constraint, origin: source.origin, selection: source.selection, appliedSignature: source.appliedSignature,
+          bindings: source.bindings, evidence: evidence.slice(offset, end) };
+    }
     if (constraint.kind === "construct-literal" && source.kind === "construction")
       return { kind: "construct-literal", constraint, origin: source.origin, bindings: source.bindings,
         evidence: evidence.slice(offset, offset + constraint.parts.length + (constraint.destination === null ? 1 : 2)) };
@@ -508,7 +536,7 @@ function absorbed(unit: UnitRequest, group: InferenceGroup["id"], variable: numb
 }
 
 function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: ConstraintSet, reached: Reached, index: number,
-  variables: readonly InferenceVariable[], remainingContributions: number): Result<readonly AtomicContribution[]> {
+  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null): Result<readonly AtomicContribution[]> {
   const common = { group: group.id, remainingContributions, reference: { body: set.body, index }, variables,
     candidates: set.candidates, evidence: reached.evidence };
   switch (reached.kind) {
@@ -524,6 +552,9 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
     case "flow": return deps.rules.constraints.flow.enumerate({ ...common, constraint: reached.constraint });
     case "literal": return deps.rules.constraints.literal.enumerate({ ...common, constraint: reached.constraint });
     case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint, authored: reached.authored !== null });
+    case "construct": return deps.rules.constraints.construct.enumerate({ ...common, constraint: reached.constraint,
+      selection: reached.selection, appliedSignature: reached.appliedSignature, origin: reached.origin,
+      originalCandidate: present(originalCandidate ?? undefined, "the qualified checked constructor candidate") });
     case "default": return deps.rules.constraints.default.enumerate({ ...common, constraint: reached.constraint });
   }
 }
@@ -690,6 +721,9 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       } });
     case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
       origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
+    case "construct": return deps.rules.constraints.construct.evaluate({ ...common, constraint: item.reached.constraint,
+      selection: item.reached.selection, appliedSignature: item.reached.appliedSignature, origin: item.reached.origin,
+      bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
     case "default": return deps.rules.constraints.default.evaluate({ ...common, constraint: item.reached.constraint });
   }
 }

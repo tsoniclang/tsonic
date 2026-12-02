@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -147,6 +147,11 @@ export interface ConstructConstraint {
   readonly kind: "construct";
   readonly occurrence: NodeRef;
   readonly application: ApplicationConstraintData;
+}
+
+export interface CheckedConstruction {
+  readonly selection: HirConstructSelection;
+  readonly appliedSignature: SigId;
 }
 
 export type LiteralPart =
@@ -878,6 +883,15 @@ export interface CallContributionScheme {
     Result<ContributionOutcome> | CallOfferPressure;
 }
 
+export interface ConstructContributionScheme {
+  readonly enumerate: (input: EnumerationInput<ConstructConstraint> & CheckedConstruction & {
+    readonly origin: Origin; readonly originalCandidate: HirCandidate;
+  }) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ConstructConstraint> & CheckedConstruction & RuleWork & {
+    readonly origin: Origin; readonly bindings: BindingVector;
+  }) => Result<ContributionOutcome>;
+}
+
 export interface ConstraintSchemes<State> {
   readonly eq: ConstraintScheme<EqualityConstraint>;
   readonly flow: FlowContributionScheme;
@@ -886,7 +900,7 @@ export interface ConstraintSchemes<State> {
   readonly member: MemberContributionScheme<State>;
   readonly index: IndexContributionScheme;
   readonly call: CallContributionScheme;
-  readonly construct: ConstraintScheme<ConstructConstraint>;
+  readonly construct: ConstructContributionScheme;
   readonly constructLiteral: ConstructionContributionScheme;
   readonly protocol: ConstraintScheme<ProtocolConstraint>;
   readonly refine: ConstraintScheme<RefinementConstraint>;
