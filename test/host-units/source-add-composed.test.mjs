@@ -105,6 +105,90 @@ test("an authored overload family survives independent Program publication witho
   assert.deepEqual(headerReads, []);
 });
 
+test("ordered native overloads reject a different string singleton before selecting the next offer", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
+  const source = `
+    function pick(value: "leafA"): boolean;
+    function pick(value: "leafB"): boolean;
+    function pick(value: string): boolean;
+    function pick(value: string): boolean { return true; }
+    export function first(): boolean { return pick("leafA"); }
+    export function second(): boolean { return pick("leafB"); }
+    export function wide(value: string): boolean { return pick(value); }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["first", "second", "wide"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const trace = [];
+  const createRules = wiring.rules.createRuleTable;
+  const typeWithTrace = (options, source) => {
+    try {
+      wiring.rules.createRuleTable = deps => {
+        const rules = createRules(deps);
+        const { call } = rules.constraints;
+        return { ...rules, constraints: { ...rules.constraints, call: { ...call, evaluate: work => {
+          const result = call.evaluate(work);
+          if (result.kind !== "call-offer-pressure" || work.origin.length !== 'pick("leafB")'.length
+            || options.snapshot.entryPoint !== work.origin.module
+            || work.origin.start !== textOfSecondCall) return result;
+          return { ...result, applicable: signature => {
+            const before = usedPublicationWork(work.typeWork);
+            const decision = result.applicable(signature);
+            trace.push({ before, after: usedPublicationWork(work.typeWork), decision });
+            return decision;
+          } };
+        } } } };
+      };
+      return typeSourceBarrier(options, source, createAccount(options.limits.dataflow));
+    } finally {
+      wiring.rules.createRuleTable = createRules;
+    }
+  };
+  const textOfSecondCall = source.indexOf('pick("leafB")');
+  const typed = typeWithTrace(input, checked.value);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
+  assert.equal(proof.module.tree.kind, "ready-root");
+  const declaration = proof.module.tree.root.statements.nodes[3];
+  assert.equal(declaration.kind, "ready-callable");
+  const member = checked.value.callableFamilyOf(declaration.node.tsonic.definition);
+  assert.equal(member.kind, "implementation");
+  const { family } = member;
+  const implementation = proof.module.bodies.find(body => body.owner === family.implementation && body.bindings.kind === "instantiated");
+  assert.ok(implementation);
+  const selected = ["first", "second", "wide"].map(name => {
+    const caller = proof.module.bodies.find(body => body.bindings.kind === "instantiated" && body.owner.endsWith(`;${name}]`));
+    const call = caller.root.statements.nodes[0].expression;
+    assert.equal(call.kind, "CallExpression");
+    assert.equal(call.tsonic.application.kind, "decided");
+    const { decision, activation } = call.tsonic.application.decision.callee;
+    assert.equal(decision.api.declaration, family.implementation);
+    assert.equal(decision.advertised.role, "advertised");
+    assert.equal(activation.body, implementation.body);
+    assert.deepEqual(verifyBody(proof, caller), []);
+    return decision.advertised.declaration;
+  });
+  assert.deepEqual(selected, family.headers);
+  assert.deepEqual(trace.map(row => row.decision.value), [false, true]);
+  const [mismatch] = trace;
+  const comparisonWork = "leafA".length + "leafB".length;
+  assert.equal(mismatch.after - mismatch.before, 3 + comparisonWork);
+  trace.length = 0;
+  const limited = { ...input, limits: { ...input.limits, instantiation: { ...input.limits.instantiation,
+    maximumWork: mismatch.after - 1 } } };
+  const captured = captureSourceBarrier(limited);
+  assert.equal(captured.kind, "ok");
+  const refused = typeWithTrace(limited, captured.value);
+  assert.equal(refused.kind, "refused");
+  assert.equal(trace.length, 1, "the later native offer must stay unopened");
+  assert.equal(trace[0].after - trace[0].before, 3, "the comparison is not performed on an undercut");
+  assert.equal(trace[0].decision === fixture.types.typePublicationRefusalOf(captured.value.typeWork), true);
+  assert.equal(refused.diagnostics[0] === trace[0].decision.diagnostics[0], true);
+});
+
 test("a selected overload keeps its own header and separate actual implementation", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -1,6 +1,6 @@
 import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
   ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
+import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
@@ -306,7 +306,7 @@ function actualCandidate(lists: readonly InferenceCandidateList[], constraint: C
 }
 
 function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"], signature: Signature, origin: Origin, work: RuleWork): Result<boolean> {
-  const take = () => admitTypePublicationStep(work.typeWork);
+  const take = (count = 1) => admitTypePublicationStep(work.typeWork, count);
   const first = take();
   if (first !== null) return refuseTypeConstruction(work.typeWork, first, origin, work.unit);
   if (signature.kind !== "call" || signature.receiver !== null || signature.typeParameters.length !== 0)
@@ -335,10 +335,18 @@ function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"]
       const sourceBoolean = source.kind === "primitive" && source.primitive === "bool"
         || source.kind === "literal" && source.value.kind === "boolean";
       const sourceString = source.kind === "string" || source.kind === "literal" && source.value.kind === "string";
-      const wantsString = target.kind === "string" || target.kind === "literal" && target.value.kind === "string";
+      const stringSingleton = target.kind === "literal" && target.value.kind === "string" ? target.value : null;
+      const wantsString = target.kind === "string" || stringSingleton !== null;
       const wantsBoolean = wantsBooleanLiteral || target.kind === "primitive" && target.primitive === "bool";
-      if (wantsBooleanLiteral && sourceBoolean || wantsBoolean && sourceString || wantsString && sourceBoolean) fits = false;
-      else return notDecidedYet("a proof of applicability or mismatch for the reached native offer", origin);
+      if (wantsBooleanLiteral && sourceBoolean || wantsBoolean && sourceString || wantsString && sourceBoolean
+        || stringSingleton !== null && source.kind === "string") fits = false;
+      else if (stringSingleton !== null && source.kind === "literal" && source.value.kind === "string") {
+        const comparison = take(source.value.value.length + stringSingleton.value.length);
+        if (comparison !== null) return refuseTypeConstruction(work.typeWork, comparison, origin, work.unit);
+        if (literalTypeValuesEqual(source.value, stringSingleton))
+          return notDecidedYet("a native fit between distinct types of the same string singleton", origin);
+        fits = false;
+      } else return notDecidedYet("a proof of applicability or mismatch for the reached native offer", origin);
     }
     if (!fits) break;
   }
