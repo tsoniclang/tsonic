@@ -461,7 +461,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
       return { kind: "construction-target-pressure", complete: target => {
         const stopped = admitTypePublicationStep(input.typeWork, 1);
         if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
-        const { selection, appliedSignature, origin } = input;
+        const { selection, appliedSignature, action, origin } = input;
         const { occurrence, application } = input.constraint;
         const original = readSignature(types, selection.originalSignature);
         const owner = target.owner;
@@ -470,10 +470,21 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
             : original.declaration !== null))
           return callerDefect("construction requires its actual lexical constructor target", origin);
         const instance = readType(types, selection.instance);
-        if (instance.kind !== "declared" || instance.facet !== "instance" || instance.definition !== selection.targetClass.owner
-          || destination === null && application.result !== selection.instance)
-          return callerDefect("construction must produce its actual allocated class instance", origin);
-        const plan = admitTypePublicationStep(input.typeWork, 1, destination === null ? 5 : 9);
+        if (instance.kind !== "declared" || instance.facet !== "instance" || instance.definition !== selection.targetClass.owner)
+          return callerDefect("construction requires its actual selected class instance", origin);
+        const allocation = action.kind === "allocation";
+        let result = selection.instance;
+        if (!allocation) {
+          const read = admitTypePublicationStep(input.typeWork);
+          if (read !== null) return refuseTypeConstruction(input.typeWork, read, origin, input.unit);
+          result = action.completion;
+          const completion = readType(types, result);
+          if (completion.kind !== "intrinsic" || completion.intrinsic !== "void")
+            return callerDefect("a base initializer completes with its actual checked void", origin);
+        }
+        if (destination === null && application.result !== result)
+          return callerDefect("construction must have the completion of its selected action", origin);
+        const plan = admitTypePublicationStep(input.typeWork, 1, (destination === null ? 5 : 9) + (allocation ? 1 : 0));
         if (plan !== null) return refuseTypeConstruction(input.typeWork, plan, origin, input.unit);
         const { bindings } = target;
         let invocation: ConstructorInvocation;
@@ -495,10 +506,10 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
         }
         return { kind: "ok", diagnostics: [], value: { selectedCandidate: null,
           bounds: destination === null ? [] : [{ contribution: input.contribution.key, variable: destination, kind: "producer",
-            value: { type: selection.instance, component: { kind: "body", value: occurrence }, category: { kind: "dynamic" },
+            value: { type: result, component: { kind: "body", value: occurrence }, category: { kind: "dynamic" },
               numeric: null, sum: null, nominal: null, pointer: null }, error: null }],
           decision: { kind: "construct", construction: { selection, appliedSignature, target: invocation,
-            allocationFailure: facts.allocationFailure === "abort" ? "abort" : "unwind",
+            execution: allocation ? { kind: "allocation", failure: facts.allocationFailure === "abort" ? "abort" : "unwind" } : action,
             derivedFieldInitialization: facts.derivedFieldInitialization } } } };
       } };
     },

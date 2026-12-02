@@ -24,7 +24,7 @@ import type { EvidenceSchemas } from "./text-evidence.js";
 import type { InvocationsSchemas } from "./text-invocations.js";
 import type { OperationsSchemas } from "./text-operations.js";
 import type { TyId } from "../ids/contract.js";
-import type { IndexDecision, InferenceCandidateList } from "./contract.js";
+import type { ConstructionExecution, IndexDecision, InferenceCandidateList } from "./contract.js";
 import type { LiteralValue, MemberKey, MemberOrigin, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { RecordSchema, Staged } from "./text-data.js";
 import type { Schema } from "./text-data.js";
@@ -392,14 +392,25 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
       ? implicitConstructorSchema.stage(value) : declaredConstructorSchema.stage(value));
   const derivedFieldOrderSchema = enumSchema<ClassConstructionDecision["derivedFieldInitialization"]>("DerivedFieldInitialization",
     ["before-base", "after-base"]);
+  const allocationSchema = recordSchema<Extract<ConstructionExecution, { kind: "allocation" }>>("ClassAllocation", "allocation", read => {
+    const failure = read("failure", () => checkFailureSchema, value => value.failure);
+    return { fields: [failure], value: () => ({ kind: "allocation", failure: failure.value() }) };
+  });
+  const baseInitializationSchema = recordSchema<Extract<ConstructionExecution, { kind: "base-initialization" }>>("BaseInitialization", "base-initialization", read => {
+    const completion = read("completion", () => tSchema, value => value.completion);
+    return { fields: [completion], value: () => ({ kind: "base-initialization", completion: completion.value() }) };
+  });
+  const executionSchema = unionSchema<ConstructionExecution>("ConstructionExecution",
+    () => [allocationSchema, baseInitializationSchema], value => value.kind === "allocation"
+      ? allocationSchema.stage(value) : baseInitializationSchema.stage(value));
   const classConstructionSchema = recordSchema<ClassConstructionDecision>("ClassConstruction", "ClassConstruction", read => {
     const selection = read("selection", () => checkedConstructSchema, value => value.selection);
     const appliedSignature = read("appliedSignature", () => sigSchema, value => value.appliedSignature);
     const target = read("target", () => constructorSchema, value => value.target);
-    const allocationFailure = read("allocationFailure", () => checkFailureSchema, value => value.allocationFailure);
+    const execution = read("execution", () => executionSchema, value => value.execution);
     const derivedFieldInitialization = read("derivedFieldInitialization", () => derivedFieldOrderSchema, value => value.derivedFieldInitialization);
-    return { fields: [selection, appliedSignature, target, allocationFailure, derivedFieldInitialization], value: () => ({
-      selection: selection.value(), appliedSignature: appliedSignature.value(), target: target.value(), allocationFailure: allocationFailure.value(),
+    return { fields: [selection, appliedSignature, target, execution, derivedFieldInitialization], value: () => ({
+      selection: selection.value(), appliedSignature: appliedSignature.value(), target: target.value(), execution: execution.value(),
       derivedFieldInitialization: derivedFieldInitialization.value(),
     }) };
   });

@@ -149,10 +149,23 @@ export interface ConstructConstraint {
   readonly application: ApplicationConstraintData;
 }
 
-export interface CheckedConstruction {
+interface ConstructionSelection {
   readonly selection: HirConstructSelection;
   readonly appliedSignature: SigId;
 }
+
+interface CheckedBaseInitialization {
+  readonly kind: "base-initialization";
+  readonly completion: TyId;
+}
+
+export interface CheckedConstruction extends ConstructionSelection {
+  readonly action: { readonly kind: "allocation" } | CheckedBaseInitialization;
+}
+
+export type ConstructionExecution =
+  | { readonly kind: "allocation"; readonly failure: CheckFailure }
+  | CheckedBaseInitialization;
 
 export interface ClassHeritageRequest {
   readonly instance: TyId;
@@ -190,9 +203,9 @@ export type ConstructorInvocation = {
       readonly ordinal: number; readonly signature: SigId; readonly parameters: readonly ParameterMapping[] }
 );
 
-export interface ClassConstructionDecision extends CheckedConstruction {
+export interface ClassConstructionDecision extends ConstructionSelection {
   readonly target: ConstructorInvocation;
-  readonly allocationFailure: CheckFailure;
+  readonly execution: ConstructionExecution;
   readonly derivedFieldInitialization: "before-base" | "after-base";
 }
 

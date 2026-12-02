@@ -2749,10 +2749,11 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
   ];
   const checkedConstructor = recordGolden("CheckedConstructor", { targetClass: staticField, instance: typeGolden,
     offer: scalarGolden(1, "sig"), originalSignature: scalarGolden(2, "sig"), originalOwner: staticField });
-  const classConstruction = (target, allocationFailure, fieldOrder) => recordGolden("construct", {
+  const classConstruction = (target, execution, fieldOrder) => recordGolden("construct", {
     construction: recordGolden("ClassConstruction", { selection: checkedConstructor, appliedSignature: scalarGolden(3, "sig"), target,
-      allocationFailure: scalarGolden(allocationFailure), derivedFieldInitialization: scalarGolden(fieldOrder) }),
+      execution, derivedFieldInitialization: scalarGolden(fieldOrder) }),
   }, "construct");
+  const allocation = failure => recordGolden("allocation", { failure: scalarGolden(failure) }, "allocation");
   const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden };
   const decisions = [recordGolden("eq", { equivalent: scalarGolden(false) }, "eq"),
     ...embeddings.flatMap(embedding => [recordGolden("flow", { embedding }, "flow"), recordGolden("literal", { embedding }, "literal")]),
@@ -2772,9 +2773,11 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
       recordGolden("call", { application: applicationGolden(mappings, scalarGolden(activation)), operation: nullGolden }, "call")),
     ...[false, true].flatMap(writesStorage => ["none", "unwind", "abort"].map(failure =>
       recordGolden("op", { operation: operationGolden(operations[0], invocationGolden(writesStorage, failure)) }, "op"))),
-    classConstruction(recordGolden("implicit", constructor, "implicit"), "abort", "after-base"),
+    classConstruction(recordGolden("implicit", constructor, "implicit"), allocation("abort"), "after-base"),
     classConstruction(recordGolden("declared", { ...constructor, endpoint: endpointGolden("api-body", bodyGolden),
-      ordinal: scalarGolden(0), signature: scalarGolden(4, "sig"), parameters: arrayGolden(mappings) }, "declared"), "unwind", "before-base"),
+      ordinal: scalarGolden(0), signature: scalarGolden(4, "sig"), parameters: arrayGolden(mappings) }, "declared"), allocation("unwind"), "before-base"),
+    classConstruction(recordGolden("implicit", constructor, "implicit"),
+      recordGolden("base-initialization", { completion: typeGolden }, "base-initialization"), "after-base"),
     ...operations.map(operation => recordGolden("op", { operation: operationGolden(operation, operation.value.kind === "pointer-write"
       ? invocationGolden(true, "none") : operation.value.kind === "library" ? invocationGolden(true, "unwind") : pureGolden) }, "op")),
     recordGolden("construct-literal", { operation: operationGolden(operations[5]) }, "construct-literal"),

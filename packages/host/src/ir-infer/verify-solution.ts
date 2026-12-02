@@ -189,18 +189,22 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
 function constructorReferences(context: SolutionContext, decision: ClassConstructionDecision, constraint: ConstructConstraint,
   site: InferSite, output: Violation<InferRule, InferSite>[]): void {
   const { input, endpoints, finalizedType } = context;
-  const { selection, target } = decision;
+  const { selection, target, execution } = decision;
   const actual = input.constructionOf(constraint.occurrence);
+  const baseCompletion = actual?.action.kind === "base-initialization" ? input.types.terms[actual.action.completion] : null;
   if (actual === null || decision.appliedSignature !== actual.appliedSignature || selection.offer !== actual.selection.offer
     || selection.instance !== actual.selection.instance || selection.originalSignature !== actual.selection.originalSignature
     || selection.targetClass.owner !== actual.selection.targetClass.owner || selection.targetClass.node !== actual.selection.targetClass.node
     || selection.originalOwner.owner !== actual.selection.originalOwner.owner || selection.originalOwner.node !== actual.selection.originalOwner.node
-    || finalizedType(constraint.application.result) !== selection.instance) {
+    || execution.kind !== actual.action.kind
+    || (actual.action.kind === "base-initialization" && (execution.kind !== "base-initialization"
+      || execution.completion !== actual.action.completion || baseCompletion?.kind !== "intrinsic" || baseCompletion.intrinsic !== "void"))
+    || finalizedType(constraint.application.result) !== (execution.kind === "allocation" ? selection.instance : execution.completion)) {
     emit(output, "endpoint-agreement", site, "construction-selection");
     return;
   }
   const facts = input.selectedNativeFacts;
-  if (facts.constructionIdentity !== "available" || decision.allocationFailure !== (facts.allocationFailure === "abort" ? "abort" : "unwind")
+  if (facts.constructionIdentity !== "available" || execution.kind === "allocation" && execution.failure !== (facts.allocationFailure === "abort" ? "abort" : "unwind")
     || decision.derivedFieldInitialization !== facts.derivedFieldInitialization) emit(output, "operation-types", site, "construction-policy");
   const expected = actual.target;
   if (target.kind !== expected.kind || target.instance !== expected.instance

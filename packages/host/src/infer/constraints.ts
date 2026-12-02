@@ -677,10 +677,16 @@ function authoredExecutableFamily(deps: InferenceInputs, node: CallExpression<Ch
   return null;
 }
 
-function checkedConstruction(application: HirApplication): CheckedConstruction | null {
-  if (application.kind !== "construct" || application.selection === null || application.resolvedSignature.kind !== "available"
+function checkedConstruction(node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, application: HirApplication): CheckedConstruction | null {
+  if ((application.kind !== "construct" && application.kind !== "base-initialization")
+    || application.selection === null || application.resolvedSignature.kind !== "available"
     || application.resolvedSignature.value === null) return null;
-  return { selection: application.selection, appliedSignature: application.resolvedSignature.value };
+  const { selection, resolvedSignature: { value: appliedSignature } } = application;
+  if (application.kind === "construct") return { selection, appliedSignature, action: { kind: "allocation" } };
+  const completion = node.tsonic.views.read;
+  if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword" || completion.kind !== "available")
+    return callerDefect(PORT, "a base initializer requires its actual checked source completion");
+  return { selection, appliedSignature, action: { kind: "base-initialization", completion: completion.value } };
 }
 
 function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnostics: Set<Diagnostic>,
@@ -714,18 +720,20 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     if (deps.cuts.syntax(current) !== null || !inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
     collectOriginalDiagnostics(deps, body, current, diagnostics);
-    if (cut === null && diagnostics.size === 0 && current.kind === "NewExpression" && current.tsonic.application.kind === "available") {
+    if (cut === null && diagnostics.size === 0 && (current.kind === "NewExpression"
+      || current.kind === "CallExpression" && current.expression.kind === "SuperKeyword") && current.tsonic.application.kind === "available") {
       const admit = admitTypePublicationStep(deps.typeWork, 1, 1);
       if (admit !== null) return admit;
       const application = current.tsonic.application.value;
-      const checked = checkedConstruction(application);
-      if (checked !== null && application.candidates.kind === "available") {
-        const allocated = checked.selection.targetClass.owner;
-        const original = checked.selection.originalOwner.owner;
-        const qualify = admitTypePublicationStep(deps.typeWork, 1 + allocated.length + original.length);
+      if ((application.kind === "construct" || application.kind === "base-initialization")
+        && application.selection !== null && application.resolvedSignature.kind === "available"
+        && application.resolvedSignature.value !== null && application.candidates.kind === "available") {
+        const selected = application.selection.targetClass.owner;
+        const original = application.selection.originalOwner.owner;
+        const qualify = admitTypePublicationStep(deps.typeWork, 1 + selected.length + original.length);
         if (qualify !== null) return qualify;
-        const definition = deps.structuralCuts.declaration(allocated) ? allocated
-          : original !== allocated && deps.structuralCuts.declaration(original) ? original : null;
+        const definition = deps.structuralCuts.declaration(selected) ? selected
+          : original !== selected && deps.structuralCuts.declaration(original) ? original : null;
         if (definition !== null)
           cut = { depth: pending.length, request: { kind: "form-cut", definition, at: { body: body.body, node: current.id } } };
         else {
@@ -1206,14 +1214,16 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.draft.evidence.push({ type, node: source, component: { kind: "body", value: refOf(walk, source) } });
     walk.typeOf.set(node.id, result);
   } else if (node.kind === "CallExpression" || node.kind === "NewExpression") {
-    const kind = node.kind === "CallExpression" ? "call" : "construct";
+    const mode = node.kind === "NewExpression" ? "construct"
+      : node.expression.kind === "SuperKeyword" ? "base-initialization" : "call";
+    const kind = mode === "call" ? "call" : "construct";
     const { deps, group } = walk.generation;
     if (kind === "construct") {
-      const admission = admitTypePublicationStep(deps.typeWork, 4, 3);
+      const admission = admitTypePublicationStep(deps.typeWork, 4, 4);
       if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, node.origin, { query: "constraintsOf", key: group.id });
     }
     const captured = node.tsonic.application;
-    if (captured.kind !== "available" || captured.value.kind !== kind || captured.value.candidates.kind !== "available")
+    if (captured.kind !== "available" || captured.value.kind !== mode || captured.value.candidates.kind !== "available")
       return notInferredYet(PORT, "the actual captured application candidate inventory", node.origin);
     if (captured.value.receiver !== null)
       return notInferredYet(PORT, "the authoritative receiver contribution of a call", node.origin);
@@ -1232,7 +1242,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       && node.tsonic.core.provider.value === null && captured.value.arguments.length !== 0
       ? candidate.endpoints.value : null;
     const signature = endpoints === null ? null : readSignature(walk.generation.deps.types, endpoints.apiSignature);
-    const construction = kind === "construct" ? checkedConstruction(captured.value) : null;
+    const construction = kind === "construct" ? checkedConstruction(node, captured.value) : null;
     const applied = construction === null ? signature : readSignature(deps.types, construction.appliedSignature);
     if (kind === "construct" && (construction === null || applied?.kind !== "construct" || applied.result !== construction.selection.instance
       || candidate?.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== construction.appliedSignature))
@@ -1285,7 +1295,11 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: null });
     }
     const result = present(walk.operators.get(node.id), "the actual application result position");
-    const callee = typeAt(walk, node.expression);
+    const keyword = node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value"
+      ? node.expression.tsonic.value.views.read : null;
+    if (mode === "base-initialization" && keyword?.kind !== "available")
+      return callerDefect(PORT, "a base initializer requires its actual checked SuperKeyword evidence");
+    const callee = keyword?.kind === "available" && mode === "base-initialization" ? keyword.value : typeAt(walk, node.expression);
     if (typeof callee !== "number") return notInferredYet(PORT, "a callee whose signature is an unresolved inferred part", node.origin);
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push(construction === null
