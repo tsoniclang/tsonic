@@ -612,6 +612,34 @@ export const verifyOccurrenceRole = (node: TirNode, original: HirNode | undefine
   }
 };
 
+export function verifyInstanceReceiver<Stop extends object>(node: TirNode, original: HirNode | undefined, types: TypeTable,
+  bindings: TirBody["bindings"] | null, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  if (node.kind !== "ThisKeyword" || original?.kind !== "ThisKeyword") return null;
+  const header = admit({ kind: "row" });
+  if (header !== null) return header;
+  const checked = original.tsonic;
+  const read = checked.role === "value" ? checked.value.views.read : null;
+  if (read?.kind !== "available") return null;
+  const self = types.terms[read.value];
+  if (self?.kind !== "self") return null;
+  let selected: TyId | null = read.value;
+  if (bindings?.kind === "instantiated") {
+    const rows = bindings.bindings.selfBindings;
+    selected = null;
+    for (let position = 0; position < rows.length; position += 1) {
+      const paid = admit({ kind: "row" });
+      if (paid !== null) return paid;
+      const row = rows[position];
+      if (row?.owner !== self.owner) continue;
+      selected = row.kind === "bound" ? row.type : read.value;
+      break;
+    }
+  }
+  if (node.tsonic.role !== "receiver" || node.tsonic.owner !== self.owner || selected === null || node.tsonic.type !== selected)
+    emit("occurrence-role", node, "a polymorphic receiver must retain its Checked instance owner and actual lexical type");
+  return null;
+}
+
 export function verifyTupleAssertionProduct<Stop extends object>(node: TirNode, original: HirNode | undefined,
   types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   if ((node.kind !== "AsExpression" && node.kind !== "TypeAssertionExpression") || original?.kind !== node.kind) return null;

@@ -39,6 +39,91 @@ test("authored class callables own their actual signatures, formals, defaults an
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
+test("authored instance receivers retain polymorphic Self through Checked and verified Typed publication", async () => {
+  const fixture = await loadFrontFixture();
+  const text = `
+    class Box<T> {
+      field:T;
+      constructor(value:T) { this.field = value; }
+      read():T { return (this).field; }
+    }
+    class Peer<T> { field:T; constructor(value:T) { this.field = value; } }
+    class Holder { flag:boolean = true; remembered:boolean = this.flag; }
+    export function keep(value: Box<boolean>):boolean { return value.field; }
+  `;
+  const { checked, interner, raw } = fixture.checkedModuleOf(text);
+  const [box, peer, holder] = checked.tree.statements.nodes;
+  const boxWrite = box.members.nodes[1].body.statements.nodes[0].expression.left;
+  const boxRead = box.members.nodes[2].body.statements.nodes[0].expression;
+  const peerWrite = peer.members.nodes[1].body.statements.nodes[0].expression.left;
+  const fieldRead = holder.members.nodes[1].initializer;
+  const own = (declaration, access) => {
+    const expression = access.expression;
+    const receiver = expression.kind === "ParenthesizedExpression" ? expression.expression : expression;
+    assert.equal(receiver.kind, "ThisKeyword");
+    const view = raw.checkerViews.find(row => row.node.node === receiver.id);
+    const use = raw.memberUses.find(row => row.occurrence.node === access.id);
+    const expected = { kind: "available", value: { kind: "self", owner: { module: checked.module, node: declaration.id } } };
+    assert.deepEqual(raw.types.types[view.read.value].form, expected);
+    assert.deepEqual(use.receiver, { module: checked.module, node: expression.id });
+    const selected = raw.types.types[use.receiverType];
+    assert.equal(selected.component, use.receiverComponent);
+    assert.deepEqual(raw.types.components[selected.component].root, use.receiver);
+    assert.equal(selected.form.kind, "available");
+    assert.equal(selected.form.value.kind, "declared");
+    assert.equal(selected.form.value.facet, "instance");
+    assert.deepEqual(selected.form.value.declaration, expected.value.owner);
+    const checkedType = receiver.tsonic.value.views.read.value;
+    assert.deepEqual(fixture.types.readType(interner, checkedType), { kind: "self", owner: declaration.tsonic.definition });
+    return checkedType;
+  };
+  const boxSelf = own(box, boxWrite);
+  assert.equal(own(box, boxRead), boxSelf);
+  const peerSelf = own(peer, peerWrite);
+  assert.notEqual(peerSelf, boxSelf);
+  own(holder, fieldRead);
+  for (const callable of [box.members.nodes[1], box.members.nodes[2], peer.members.nodes[1]]) {
+    const endpoint = callable.tsonic.signatures[0];
+    assert.equal(fixture.types.readSignature(interner, endpoint.signature).receiver, null);
+    assert.equal(checked.bodies.find(row => row.body === endpoint.body).params.some(parameter => parameter.role === "this"), false);
+  }
+  const print = fixture.hir.printHir(checked);
+  const decoded = fixture.hir.parseHir(print);
+  assert.equal(decoded.kind, "parsed");
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  const verify = source => fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, source);
+  assert.deepEqual(verify(checked), []);
+  const constructor = decoded.value.tree.statements.nodes[0].members.nodes[1];
+  const crossed = constructor.body.statements.nodes[0].expression.left.expression;
+  crossed.tsonic.value.views.read = { kind: "available", value: peerSelf };
+  for (const independent of [checked, decoded.value])
+    assert.equal(verify(independent).some(row => row.rule === "definition-reference"
+      && row.detail[0].value === "a polymorphic receiver must retain its actual enclosing instance class and checked occurrence"), true);
+
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", text, ["keep"]);
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  assert.equal(checked.module, chapter.module);
+  const templates = chapter.bodies.filter(row => row.kind === "template").map(row => row.tir);
+  const constructorBody = templates.find(typed => typed.owner === box.members.nodes[1].tsonic.definition);
+  const write = constructorBody.root.statements.nodes[0].expression.left;
+  const methodBody = templates.find(typed => typed.owner === box.members.nodes[2].tsonic.definition);
+  const read = methodBody.root.statements.nodes[0].expression;
+  for (const [access, role] of [[write, "write"], [read, "read"]]) {
+    const expression = access.expression;
+    const receiver = expression.kind === "ParenthesizedExpression" ? expression.expression : expression;
+    assert.equal(receiver.tsonic.role, "receiver");
+    assert.equal(receiver.tsonic.owner, box.tsonic.definition);
+    assert.deepEqual(program.value.index.types.terms[receiver.tsonic.type], { kind: "self", owner: box.tsonic.definition });
+    const selected = access.tsonic.selection.decision.decision;
+    assert.deepEqual(selected.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
+    assert.equal(selected.primary, box.members.nodes[0].tsonic.declaration.definition);
+    assert.equal(selected[role] !== null, true);
+  }
+});
+
 test("captured class instance and value facets verify against their actual checked class", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

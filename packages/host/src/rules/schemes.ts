@@ -303,7 +303,10 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
   if (term.kind === "open" || term.kind === "error")
     return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
   const field = storage !== null && "field" in storage ? storage.field : undefined;
-  const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration;
+  const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration
+    || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
+      && receiverEvidence.component.kind === "body" && receiverEvidence.component.value.body === field.at.body
+      && receiverEvidence.component.value.node === field.at.node;
   if (field !== undefined && (!held || field.receiver !== receiver.type || field.field !== origin.declaration
     || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
     return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);

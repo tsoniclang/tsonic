@@ -1,6 +1,6 @@
 import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { DefId, SigId, TyId } from "../ids/contract.js";
-import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction,
+import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction, rigidBindings,
   substitute, substituteSignature, typePublicationRefusalOf } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionRecipe,
   Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, Signature, TypeBinding, TypeTerm } from "../ir-types/contract.js";
@@ -8,7 +8,8 @@ import type { HirNode } from "../ir-hir/contract.js";
 import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
-type NominalType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
+type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
+type NominalType = DeclaredType | Extract<TypeTerm, { readonly kind: "self" }>;
 type BoundDescription = { readonly recipe: MemberDescriptionRecipe; readonly bindings: BindingVector };
 
 function ready<Value>(value: Value): Result<Value> { return { kind: "ok", value, diagnostics: [] }; }
@@ -18,7 +19,7 @@ function settle<Value>(result: Result<Value>): { readonly kind: "done"; readonly
     positions: [{ position: { kind: "result" }, error: null }], emissions: [] } };
 }
 
-function interfaceBindings(deps: DeclsDeps, term: NominalType, unit: UnitRequest): Result<BoundDescription> {
+function interfaceBindings(deps: DeclsDeps, term: DeclaredType, unit: UnitRequest): Result<BoundDescription> {
   const first = term.kind === "declared" ? term.definition : term.definitions[0];
   const selected = first === undefined ? null : deps.interfaceDescriptionOf(first);
   if (selected === null) throw new TypeError("decls: an interface application must retain its actual checked description");
@@ -63,11 +64,26 @@ function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (
 }
 
 function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<BoundDescription> {
-  if (term.kind !== "declared") return interfaceBindings(deps, term, unit);
-  const selected = deps.classDescriptionOf(term.definition, term.facet);
+  if (term.kind === "merged-interface") return interfaceBindings(deps, term, unit);
+  const definition = term.kind === "self" ? term.owner : term.definition;
+  const facet = term.kind === "self" ? "instance" : term.facet;
+  const selected = deps.classDescriptionOf(definition, facet);
   if (selected === null) {
-    if (term.facet !== "instance") throw new TypeError("decls: a class value requires its actual retained description");
+    if (term.kind === "self" || facet !== "instance") throw new TypeError("decls: a class receiver requires its actual retained description");
     return interfaceBindings(deps, term, unit);
+  }
+  if (term.kind === "self") {
+    const reached = admitTypePublicationStep(deps.typeWork, 1 + definition.length);
+    if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, selected.recipe.origin, unit);
+    const scope = deps.bindingScopeOf(definition);
+    const count = scope.classParameters.length + scope.capturedParameters.length + scope.selfOwners.length;
+    const retained = admitTypePublicationStep(deps.typeWork, 2 + count + scope.classParameters.length, 6 + count);
+    if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, selected.recipe.origin, unit);
+    if (selected.definition !== definition || selected.facet !== "instance" || scope.methodParameters.length !== 0
+      || scope.selfOwners.at(-1) !== definition || selected.parameters.length !== scope.classParameters.length
+      || selected.parameters.some((parameter, position) => parameter !== scope.classParameters[position]))
+      throw new TypeError("decls: a lexical receiver must retain its actual class and rigid source binding scope");
+    return ready({ recipe: selected.recipe, bindings: rigidBindings(scope) });
   }
   const reserve = admitTypePublicationStep(deps.typeWork, 1, term.facet === "instance" ? 5 : 2);
   if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, selected.recipe.origin, unit);
@@ -229,7 +245,7 @@ export const membersOf: MembersOf = (deps, receiver) => {
     inventory = open({ kind: "dynamic" });
   else if (term.kind === "source-environment") inventory = { receiver, members: term.members, indexes: [], calls: [],
     constructs: [], accessors: [], constructors: [], completeness: { kind: "complete" } };
-  else if (term.kind === "merged-interface" || term.kind === "declared")
+  else if (term.kind === "merged-interface" || term.kind === "declared" || term.kind === "self")
     return settle(nominalInventory(deps, receiver, term, unit));
   else if (term.kind === "shape" || term.kind === "callable") {
     const members = term.kind === "shape" ? term.members.map(member => ({ key: member.key, origins: member.origins,
@@ -298,7 +314,7 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
     return settle(bindMemberValues(deps, values.value, selected.value, unit));
   }
   const receiver = readType(deps.types, request.receiver);
-  if (receiver.kind === "merged-interface" || receiver.kind === "declared") {
+  if (receiver.kind === "merged-interface" || receiver.kind === "declared" || receiver.kind === "self") {
     const selected = descriptionBindings(deps, request.receiver, receiver, unit);
     if (selected.kind === "refused") return settle(selected);
     const values = selected.value.recipe.member(unit, selector, request.access);

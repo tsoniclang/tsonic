@@ -365,7 +365,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
       if (next?.id !== current || next.checkerSlot.kind !== "available" || next.checkerSlot.value !== type) return null;
       localRow = next;
     }
-    return alias === null || container === null ? null : accept({ local, declaration: alias, receiver: type }, container, presence);
+    return alias === null || container === null ? null : accept({ kind: "local", local, declaration: alias, receiver: type }, container, presence);
   };
   return advance(null);
 }
@@ -570,7 +570,10 @@ function fieldHolding(source: CheckedField, value: FieldValue, admit: CheckedSou
   const payload = source.access.tsonic;
   if (payload.role !== "value" || payload.value.views.read.kind !== "available"
     || payload.value.views.read.value !== value.type || !admit(0, 1)) return null;
-  return { local: source.proof.local, declaration: source.proof.field, receiver: value.type };
+  const { proof } = source;
+  const declaration = proof.field;
+  return proof.kind === "local" ? { kind: "local", local: proof.local, declaration, receiver: value.type }
+    : { kind: "class-receiver", at: proof.at, declaration, receiver: value.type };
 }
 
 function fieldMemberOwner(value: FieldValue, holding: SourceObjectHolding): DefId {
@@ -625,7 +628,8 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
       if (prior !== undefined) return finish(prior);
       const declaration = selectedField(current);
       if (declaration === null) return null;
-      const receiver = admittedOperand(current.expression, admit);
+      const expression = current.expression;
+      const receiver = admittedOperand(expression, admit);
       if (receiver === null) return null;
       if (receiver.kind === "PropertyAccessExpression") {
         if (!admit(1, pending === null ? 5 : 3)) return null;
@@ -633,6 +637,26 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         (pending ??= []).push({ access: current, declaration });
         current = receiver;
         continue;
+      }
+      if (receiver.kind === "ThisKeyword") {
+        if (!admit(1 + body.body.length, 1)) return null;
+        const at = { body: body.body, node: expression.id };
+        if (nodeOf({ kind: "body", value: at }) !== expression) return null;
+        if (receiver !== expression) {
+          if (!admit(1 + body.body.length, 1)
+            || nodeOf({ kind: "body", value: { body: body.body, node: receiver.id } }) !== receiver) return null;
+        }
+        if (receiver.tsonic.role !== "value") return null;
+        const selected = receiver.tsonic.value.views.read;
+        if (selected.kind !== "available" || !admit(1, 0)) return null;
+        const type = read.typeOf(selected.value);
+        if (type?.kind !== "self" || !admit(1 + type.owner.length, 0)) return null;
+        const owner = read.itemOf(type.owner);
+        if (owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== type.owner
+          || !ordinaryObjectRepresentation(owner.tsonic.core) || excludesRuntimeDeclaration(owner, read) !== false
+          || !admit(1, 2)) return null;
+        const reached = { access: current, declaration };
+        return finish(select(reached, { kind: "class-receiver", at, declaration: type.owner, receiver: selected.value }, type.owner, owner, null));
       }
       if (receiver.kind !== "Identifier" || receiver.tsonic.role !== "value" || receiver.tsonic.resolution.kind !== "local"
         || !admit(0, 1)) return null;

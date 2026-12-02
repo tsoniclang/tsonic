@@ -9362,6 +9362,12 @@ test("F4 a saved self-type conversion requires the genuine captured self owner",
   fixture.value.tsonic = { ...typedValue(selfType), role: "receiver", owner: fixture.definition,
     conversion: { kind: "deferred", deferred: fixture.deferred } };
   assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+  const receiver = fixture.value.tsonic;
+  assert.notEqual(ownerId, fixture.definition);
+  fixture.value.tsonic = { ...receiver, owner: ownerId };
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("occurrence-role", 9,
+    "a polymorphic receiver must retain its Checked instance owner and actual lexical type")]);
+  fixture.value.tsonic = receiver;
   const scopes = [...bodyScopes(fixture.input, fixture.body)];
   fixture.context.bindings = { ...fixture.body.lexicalBindings, selfBindings: [] };
   replaceScopeInventory(fixture.input, [scopes[0], { ...fixture.scope, selfOwners: [] }, scopes[2]]);

@@ -57,7 +57,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken",
   "AmpersandToken", "BarToken", "CaretToken", "LessThanLessThanToken", "GreaterThanGreaterThanToken", "GreaterThanGreaterThanGreaterThanToken",
   "AmpersandAmpersandToken", "BarBarToken", "QuestionQuestionToken", "CommaToken",
-  "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword",
+  "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
   "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
@@ -1193,7 +1193,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
   const value = valueOf(lowering, node.id);
   if (value.kind !== "complete") return value;
   switch (node.kind) {
-    case "TrueKeyword": case "FalseKeyword": case "NullKeyword":
+    case "TrueKeyword": case "FalseKeyword": case "NullKeyword": case "ThisKeyword":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind,
         tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value } } };
     case "StringLiteral": case "NoSubstitutionTemplateLiteral": {

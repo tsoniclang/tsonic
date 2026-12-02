@@ -1837,6 +1837,23 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             ...valueOf(position, construction.decision.result, node.origin) } };
         return;
       }
+      case "ThisKeyword": {
+        if (!building) return;
+        const unit = { query: "elaborateBody", key: body.body };
+        const paid = admitTypePublicationStep(deps.typeWork, 1, 2);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+        const read = node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
+        if (read?.kind !== "available") return callerDefect("a receiver occurrence requires its actual checked type", node.origin);
+        const selected = readType(deps.types, read.value);
+        if (selected.kind !== "self") return notElaboratedYet("a receiver outside a polymorphic instance scope", node.origin);
+        const owner = admitTypePublicationStep(deps.typeWork, scope.selfOwners.length);
+        if (owner !== null) return refuseTypeConstruction(deps.typeWork, owner, node.origin, unit);
+        if (!scope.selfOwners.includes(selected.owner))
+          return callerDefect("a receiver must belong to the actual lexical instance scope", node.origin);
+        expressions[position] = { ...header(node), kind: "ThisKeyword",
+          tsonic: { role: "receiver", owner: selected.owner, ...valueOf(position, read.value, node.origin) } };
+        return;
+      }
       case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
       case "NoSubstitutionTemplateLiteral": case "NullKeyword": {
         if (node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available")

@@ -585,7 +585,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
     case "Identifier": case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
-    case "NoSubstitutionTemplateLiteral": case "NullKeyword": return;
+    case "NoSubstitutionTemplateLiteral": case "NullKeyword": case "ThisKeyword": return;
     default: return notInferredYet(PORT, `a ${node.kind}`, node.origin);
   }
 }
@@ -972,6 +972,14 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const result = localType(walk, node, readWriteTarget);
     if (typeof result === "object" && "kind" in result) return result;
     walk.typeOf.set(node.id, result);
+  }
+  else if (node.kind === "ThisKeyword") {
+    const { deps, group } = walk.generation;
+    const paid = admitTypePublicationStep(deps.typeWork);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+    if (node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available")
+      return notInferredYet(PORT, "the actual checked receiver type", node.origin);
+    walk.typeOf.set(node.id, node.tsonic.value.views.read.value);
   }
   else if (node.kind === "TrueKeyword" || node.kind === "FalseKeyword" || node.kind === "NumericLiteral" || node.kind === "BigIntLiteral" || node.kind === "StringLiteral"
     || node.kind === "NoSubstitutionTemplateLiteral" || node.kind === "NullKeyword") {
@@ -1722,7 +1730,7 @@ function evidenceOf(deps: InferenceInputs, group: InferenceGroup, type: TyId, no
   const quotation = layoutQuotation(node);
   if (quotation?.views.contextual.kind === "available" && quotation.views.contextual.value === type)
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
-  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "param" || term.kind === "merged-parameter")
+  if (term.kind === "open" || term.kind === "error" || term.kind === "shape" || term.kind === "param" || term.kind === "merged-parameter" || term.kind === "self")
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error };
   if (term.kind === "declared")
     return { value: { type, component, category: { kind: "dynamic" }, numeric: null, sum: null, nominal: term.definition, pointer: null }, error };

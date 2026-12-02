@@ -373,19 +373,21 @@ export type MemberTypes =
   | { readonly access: "write"; readonly write: TyId | null }
   | { readonly access: "read-write"; readonly read: TyId | null; readonly write: TyId | null };
 
-export interface SourceObjectHolding {
-  readonly local: LocalRef;
+export type SourceObjectHolding = {
   readonly declaration: DefId;
   readonly receiver: TyId;
-}
+} & (
+  | { readonly kind: "local"; readonly local: LocalRef }
+  | { readonly kind: "class-receiver"; readonly at: NodeRef }
+);
 
-export interface SourceObjectField extends SourceObjectHolding {
+export type SourceObjectField = SourceObjectHolding & {
   readonly occurrence: NodeRef;
   readonly field: DefId;
   readonly parent: SourceObjectField | null;
   readonly requiredReference: TyId | null;
   readonly presence: SourceObjectFieldPresence | null;
-}
+};
 
 export interface SourceObjectFieldPresence {
   readonly storage: TyId;

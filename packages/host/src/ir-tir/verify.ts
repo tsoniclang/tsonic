@@ -12,7 +12,7 @@ import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimi
 import type { TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
-import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
+import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
 import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
@@ -1164,6 +1164,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     }
     const arrayAnnotation = verifyNativeArrayAnnotation(node, original, input.types, admit, emit);
     if (arrayAnnotation !== null) return { kind: "resource-stop", stop: arrayAnnotation };
+    const receiver = verifyInstanceReceiver(node, original, input.types, body.bindings, admit, emit);
+    if (receiver !== null) return { kind: "resource-stop", stop: receiver };
     verifyOccurrenceRole(node, original, emit);
     if (node.kind === "SpreadElement" && "role" in node.tsonic) {
       const paid = admit({ kind: "row" });
@@ -1799,6 +1801,8 @@ export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
     }
     const arrayAnnotation = verifyNativeArrayAnnotation(node, original, input.types, admit, emit);
     if (arrayAnnotation !== null) return { kind: "resource-stop", stop: arrayAnnotation };
+    const receiver = verifyInstanceReceiver(node, original, input.types, null, admit, emit);
+    if (receiver !== null) return { kind: "resource-stop", stop: receiver };
     verifyOccurrenceRole(node, original, emit);
   }
   verifyBodylessParameters(input, structure.nodes, sourceNodes, emit);

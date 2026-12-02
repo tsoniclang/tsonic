@@ -1687,6 +1687,26 @@ function authoredSelfOwner(scope: CaptureScope, type: Type, syntax: Node): Node 
   return symbol !== undefined && scope.checker.getTypeSymbol(type) === symbol ? owner : undefined;
 }
 
+function instanceReceiverSelf(scope: CaptureScope, type: Type, syntax: Node): Extract<RawTypeForm, { readonly kind: "self" }> | null {
+  if (!admit(scope, "edges")) return null;
+  const symbol = scope.checker.getTypeSymbol(type);
+  if (symbol === undefined || scope.checker.getSymbolAtLocation(syntax) !== symbol) return null;
+  if (!admit(scope, "edges")) return null;
+  const classOwner = scope.checker.getSymbolValueDeclaration(symbol);
+  const ast = scope.checked.ast;
+  const kind = ast.kindName(classOwner);
+  if (classOwner === undefined || kind !== "KindClassDeclaration" && kind !== "KindClassExpression") return null;
+  if (!admit(scope, "edges")) return null;
+  const apparent = scope.shape.getApparentType(type);
+  const declared = scope.checker.getDeclaredTypeOfSymbol(symbol);
+  if (apparent === undefined || declared === undefined || apparent === type || type === declared
+    || scope.shape.getTypeReferenceTarget(apparent) !== declared) return null;
+  const owner = referenceTo(scope, scope.program, classOwner);
+  if (scope.meter.refusal !== null) return null;
+  if (owner === null) return throwInvariant(invariant("A class receiver must retain its actual checked class owner."));
+  return { kind: "self", owner };
+}
+
 function projectedReceiver(scope: CaptureScope, use: ReceiverProjectionUse, type: Type): ReceiverUse | DeclaredArgumentsUse | null {
   if (use.source.kind === "tuple-array-result")
     return projectedTupleReceiver(scope, use.receiver, use.syntax, use.source.signature, use.source.element, type);
@@ -3297,6 +3317,10 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
   const shape = scope.shape;
   const syntax = originalUse === null ? undefined : admittedTypeUse(scope, originalUse);
   if (syntax !== undefined) {
+    if (scope.checked.ast.kindName(syntax) === "KindThisKeyword") {
+      const self = instanceReceiverSelf(scope, type, syntax);
+      if (self !== null || scope.meter.refusal !== null) return self;
+    }
     if (scope.checked.ast.kindName(syntax) === "KindMappedType") {
       const mapped = mappedProjection(scope, type, position, syntax, originalUse);
       if (mapped !== undefined) return mapped;
@@ -6877,7 +6901,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
         selectedPrimitive = primitiveCallResult(scope, preparedCall, answer);
         if (scope.meter.refusal !== null) break;
       }
-      const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, authoredRead,
+      const read = sharedRead ?? enqueueRawType(scope, answer, readPosition, kind === "KindThisKeyword" ? node : authoredRead,
         methodResult ?? indexedCallee ?? tupleValue ?? shapedRead ?? spreadView,
         kind === "KindNumericLiteral" || kind === "KindBigIntLiteral" ? node : null, false, selectedPrimitive);
       if (selectedPrimitive !== undefined || methodResult !== null) sharedCallResult = read;

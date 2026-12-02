@@ -685,12 +685,54 @@ function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewEx
     invalid();
 }
 
+function instanceReceiverOwner(entry: HirNodeEntry, owners: Map<HirNodeEntry, DefId | null>): DefId | null {
+  let child = entry;
+  let owner: DefId | null = null;
+  for (;;) {
+    const known = owners.get(child);
+    if (known !== undefined) { owner = known; break; }
+    const parent = child.parent;
+    if (parent === null) break;
+    const syntax = parent.node;
+    if (syntax.kind === "ClassStaticBlockDeclaration" && syntax.body === child.node) break;
+    if (syntax.kind === "FunctionDeclaration" || syntax.kind === "FunctionExpression" || syntax.kind === "Constructor"
+      || syntax.kind === "MethodDeclaration" || syntax.kind === "GetAccessor" || syntax.kind === "SetAccessor") {
+      if (syntax.body === child.node || child.node.kind === "Parameter" && child.node.parent === syntax.id) {
+        if (syntax.kind === "FunctionDeclaration" || syntax.kind === "FunctionExpression") break;
+        const container = parent.parent?.node;
+        const formal = syntax.parameters.nodes[0];
+        if ((container?.kind === "ClassDeclaration" || container?.kind === "ClassExpression")
+          && syntax.parent === container.id && syntax.tsonic.parent === container.tsonic.definition
+          && !syntax.modifiers?.nodes.some(modifier => modifier.kind === "StaticKeyword")
+          && !(formal?.name.kind === "Identifier" && formal.name.text === "this"))
+          owner = container.tsonic.definition;
+        break;
+      }
+    } else if (syntax.kind === "PropertyDeclaration" && syntax.initializer === child.node) {
+      const container = parent.parent?.node;
+      if ((container?.kind === "ClassDeclaration" || container?.kind === "ClassExpression")
+        && syntax.parent === container.id && syntax.tsonic.parent === container.tsonic.definition
+        && !syntax.modifiers?.nodes.some(modifier => modifier.kind === "StaticKeyword"))
+        owner = container.tsonic.definition;
+      break;
+    }
+    child = parent;
+  }
+  for (let reached = entry;;) {
+    owners.set(reached, owner);
+    if (reached === child || reached.parent === null) break;
+    reached = reached.parent;
+  }
+  return owner;
+}
+
 function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
   let checkedModuleIsOriginal: boolean | undefined;
   const storageCandidates: InferredStorageCandidate[] = [];
   const storageBounds: { readonly bound: InferredStorageBound; readonly site: HirSite }[] = [];
+  let receiverOwners: Map<HirNodeEntry, DefId | null> | null = null;
   for (const { body, lists } of arenas) {
     const site: HirSite = { kind: "body", body: body.body };
     for (const list of lists) for (const candidate of list.candidates) {
@@ -721,6 +763,17 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
     const metadata = node.tsonic;
     const site: HirSite = { kind: "node", node: entry.source };
     verifyNativeArrayAnnotation(node, module.module, context, site, report);
+    if (node.kind === "ThisKeyword" && node.tsonic.role === "value") {
+      const original = context.nodeOf(entry.source);
+      const originalRead = original?.kind === "ThisKeyword" && original.tsonic.role === "value" ? original.tsonic.value.views.read : null;
+      const read = node.tsonic.value.views.read;
+      const selected = read.kind === "available" ? context.types.terms[read.value] : undefined;
+      const actual = originalRead?.kind === "available" ? context.types.terms[originalRead.value] : undefined;
+      if ((selected?.kind === "self" || actual?.kind === "self")
+        && (selected?.kind !== "self" || actual?.kind !== "self" || selected.owner !== actual.owner
+          || selected.owner !== instanceReceiverOwner(entry, receiverOwners ??= new Map())))
+        report("definition-reference", site, "a polymorphic receiver must retain its actual enclosing instance class and checked occurrence");
+    }
     if (checkedLayoutConstructionOf(node) !== null && (entry.parent === null || entry.item === entry.parent.item))
       report("definition-reference", site, "each actual checked layout constructor has its own declaration item");
     if (node.kind === "Identifier" && node.tsonic.role === "enum-qualifier") {
