@@ -2503,8 +2503,11 @@ export function Checker_finalizeResolvedCallEvidence(receiver, node, sourceResul
         selection.kind === "applicable" && selection.selection.application.instantiatedSignature !== links.resolvedSignature) {
         throw new Error("Final resolved-call evidence does not match the cached call and selected signature.");
     }
-    if (selection.kind === "applicable" && selection.selection.application.instantiatedSignature.resolvedReturnType === undefined) {
-        return undefined;
+    if (selection.kind === "applicable") {
+        const initializesBase = IsCallExpression(node) && Node_Expression(node)?.Kind === KindSuperKeyword;
+        if (initializesBase ? sourceResultType !== receiver.voidType
+            : selection.selection.application.instantiatedSignature.resolvedReturnType === undefined)
+            return undefined;
     }
     const resultType = Checker_getRegularTypeOfLiteralType(receiver, sourceResultType);
     if (resultType === undefined)
