@@ -1,4 +1,4 @@
-import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
@@ -153,6 +153,32 @@ export interface CheckedConstruction {
   readonly selection: HirConstructSelection;
   readonly appliedSignature: SigId;
 }
+
+export interface ClassHeritageRequest {
+  readonly instance: TyId;
+  readonly declaration: DefId;
+  readonly bindings: BindingVector;
+}
+
+export type ClassHeritage = {
+  readonly instance: TyId;
+  readonly declaration: ItemNodeRef;
+} & (
+  | { readonly kind: "root" }
+  | { readonly kind: "base"; readonly clause: NodeId; readonly operand: NodeId; readonly base: TyId }
+  | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
+      readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
+);
+
+export type ConstructionTarget = {
+  readonly instance: TyId;
+  readonly owner: ItemNodeRef;
+  readonly bindings: BindingVector;
+} & (
+  | { readonly kind: "implicit" }
+  | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
+      readonly request: SignatureRequest; readonly signature: Signature }
+);
 
 export type LiteralPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly type: TyId }
@@ -889,7 +915,12 @@ export interface ConstructContributionScheme {
   }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ConstructConstraint> & CheckedConstruction & RuleWork & {
     readonly origin: Origin; readonly bindings: BindingVector;
-  }) => Result<ContributionOutcome>;
+  }) => Result<ContributionOutcome> | ConstructionTargetPressure;
+}
+
+export interface ConstructionTargetPressure {
+  readonly kind: "construction-target-pressure";
+  readonly complete: (target: ConstructionTarget) => Result<ContributionOutcome>;
 }
 
 export interface ConstraintSchemes<State> {

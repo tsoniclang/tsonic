@@ -3,7 +3,8 @@ import { throwInvariant } from "../diag/index.js";
 import type { CheckedPhase, ExpressionWithTypeArguments, HeritageClause } from "../ir-hir/contract.js";
 import { admitTypePublicationStep, readType, refuseTypeConstruction, substitute, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
-import type { ClassHeritage, HeritageOf } from "./contract.js";
+import type { ClassHeritage } from "../ir-infer/contract.js";
+import type { HeritageOf } from "./contract.js";
 import { finishTypeTransform } from "./signatures.js";
 
 export const heritageOf: HeritageOf = (deps, request, unit, origin) => {

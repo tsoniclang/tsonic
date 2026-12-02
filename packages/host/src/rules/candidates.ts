@@ -1,9 +1,9 @@
-import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
+import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
   ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId } from "../ids/contract.js";
-import type { Result } from "../diag/contract.js";
+import type { ErrorValue, Result } from "../diag/contract.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { CandidateEndpoint } from "../ir-infer/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
@@ -348,6 +348,63 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
     bounds: result === null ? [] : [result], constraint: input.reference }] };
 }
 
+type ApplicationEvaluation = ContributionEvaluation<CallConstraint | ConstructConstraint> & { readonly origin: Origin };
+
+function resolveApplication(deps: RulesDeps, input: ApplicationEvaluation) {
+  const { application, occurrence } = input.constraint;
+  const capturedCallee = input.evidence[0];
+  const result = input.evidence[1];
+  const argumentStart = 2 + application.typeArguments.length;
+  const evidenceCount = argumentStart + application.arguments.reduce((count, argument) => count + 1 + (argument.tuple?.length ?? 0), 0);
+  if (input.evidence.length !== evidenceCount || capturedCallee === undefined || result === undefined
+    || capturedCallee.value.type !== application.callee || result.value.type !== application.result)
+    return callerDefect("an application contribution requires its actual callee and result evidence", input.origin);
+  const finals = input.reads.length === 0 ? null : new Map(input.reads.map(value => [value.variable, value]));
+  const resolved = (evidence: InferenceValue): InferenceValue => {
+    const variable = variableOf(deps, evidence.value.type, occurrence, null);
+    if (variable === null) return evidence;
+    const final = finals?.get(variable);
+    if (final === undefined) return callerDefect("an application requires the actual final value of every declared variable read", input.origin);
+    return { value: { ...final.value, component: evidence.value.component }, error: final.error };
+  };
+  const callee = resolved(capturedCallee);
+  const typeArguments = application.typeArguments.map((type, index) => {
+    const evidence = input.evidence[index + 2];
+    if (evidence === undefined || evidence.value.type !== type)
+      return callerDefect("a type argument requires its actual checked occurrence evidence", input.origin);
+    return resolved(evidence);
+  });
+  const argumentValues: InferenceValue[] = [];
+  let evidenceIndex = argumentStart;
+  const arguments_ = application.arguments.map(argument => {
+    const evidence = input.evidence[evidenceIndex++];
+    if (evidence === undefined || evidence.value.type !== argument.type)
+      return callerDefect("an application argument requires its actual selected occurrence evidence", input.origin);
+    const value = resolved(evidence);
+    argumentValues.push(value);
+    const tuple = argument.tuple === null ? null : argument.tuple.map(type => {
+      const slot = input.evidence[evidenceIndex++];
+      const root = slot?.value.component;
+      if (slot?.value.type !== type || root?.kind !== "body" || root.value.body !== argument.occurrence.body || root.value.node !== argument.occurrence.node)
+        return callerDefect("an application spread requires its actual ordered slot evidence", input.origin);
+      const selected = resolved(slot);
+      argumentValues.push(selected);
+      return selected.value;
+    });
+    return { occurrence: argument.occurrence, kind: argument.kind, value: value.value, tuple };
+  });
+  const destination = variableOf(deps, application.result, occurrence, null);
+  return { callee, typeArguments, arguments_, destination, error: mergeErrors([callee, ...typeArguments, ...argumentValues]) };
+}
+
+function applicationError(deps: RulesDeps, input: ApplicationEvaluation, destination: number | null, error: ErrorValue): Result<ContributionOutcome> {
+  const evidence: InferenceValue = { value: { type: internType(deps.types, { kind: "error" }),
+    component: { kind: "body", value: input.constraint.occurrence }, category: { kind: "dynamic" },
+    numeric: null, sum: null, nominal: null, pointer: null }, error };
+  return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
+    variable: destination, kind: "producer", ...evidence }], decision: { kind: "error", error }, selectedCandidate: null } };
+}
+
 export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
   return {
     enumerate: input => {
@@ -362,7 +419,20 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
     evaluate: input => {
       const stop = admitTypePublicationStep(input.typeWork, 0);
       if (stop !== null) return refuseTypeConstruction(input.typeWork, stop, input.origin, input.unit);
-      return notDecidedYet("the selected class allocation and constructor execution plan", input.origin);
+      const { destination, error } = resolveApplication(deps, input);
+      if (error !== null) return applicationError(deps, input, destination, error);
+      const retained = admitTypePublicationStep(input.typeWork, 1, 2);
+      if (retained !== null) return refuseTypeConstruction(input.typeWork, retained, input.origin, input.unit);
+      return { kind: "construction-target-pressure", complete: target => {
+        const stopped = admitTypePublicationStep(input.typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
+        const original = input.selection.originalOwner;
+        if (target.owner.owner !== original.owner || target.owner.node !== original.node
+          || (target.kind === "declared" ? target.endpoint.signature !== input.selection.originalSignature
+            : readSignature(deps.types, input.selection.originalSignature).declaration !== null))
+          return callerDefect("construction requires its actual lexical constructor target", input.origin);
+        return notDecidedYet("the selected class allocation and constructor execution plan", input.origin);
+      } };
     },
   };
 }
@@ -379,56 +449,8 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         const stopped = admitTypePublicationStep(input.typeWork, 0);
         if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
       }
-      const capturedCallee = input.evidence[0];
-      const result = input.evidence[1];
-      const argumentStart = 2 + constraint.application.typeArguments.length;
-      const evidenceCount = argumentStart + constraint.application.arguments.reduce((count, argument) => count + 1 + (argument.tuple?.length ?? 0), 0);
-      if (input.evidence.length !== evidenceCount || capturedCallee === undefined || result === undefined
-        || capturedCallee.value.type !== constraint.application.callee || result.value.type !== constraint.application.result)
-        return callerDefect("a call contribution requires its actual callee and result evidence", null);
-      const finals = input.reads.length === 0 ? null : new Map(input.reads.map(value => [value.variable, value]));
-      const resolved = (evidence: InferenceValue): InferenceValue => {
-        const variable = variableOf(deps, evidence.value.type, constraint.occurrence, null);
-        if (variable === null) return evidence;
-        const final = finals?.get(variable);
-        if (final === undefined) return callerDefect("a call requires the actual final value of every declared variable read", null);
-        return { value: { ...final.value, component: evidence.value.component }, error: final.error };
-      };
-      const callee = resolved(capturedCallee);
-      const typeArguments = constraint.application.typeArguments.map((type, index) => {
-        const evidence = input.evidence[index + 2];
-        if (evidence === undefined || evidence.value.type !== type)
-          return callerDefect("a type argument requires its actual checked occurrence evidence", null);
-        return resolved(evidence);
-      });
-      const argumentValues: InferenceValue[] = [];
-      let evidenceIndex = argumentStart;
-      const arguments_ = constraint.application.arguments.map(argument => {
-        const evidence = input.evidence[evidenceIndex++];
-        if (evidence === undefined || evidence.value.type !== argument.type)
-          return callerDefect("a call argument requires its actual selected occurrence evidence", null);
-        const value = resolved(evidence);
-        argumentValues.push(value);
-        const tuple = argument.tuple === null ? null : argument.tuple.map(type => {
-          const slot = input.evidence[evidenceIndex++];
-          const root = slot?.value.component;
-          if (slot?.value.type !== type || root?.kind !== "body" || root.value.body !== argument.occurrence.body || root.value.node !== argument.occurrence.node)
-            return callerDefect("a call spread requires its actual ordered slot evidence", input.origin);
-          const selected = resolved(slot);
-          argumentValues.push(selected);
-          return selected.value;
-        });
-        return { occurrence: argument.occurrence, kind: argument.kind, value: value.value, tuple };
-      });
-      const destination = variableOf(deps, constraint.application.result, constraint.occurrence, null);
-      const error = mergeErrors([callee, ...typeArguments, ...argumentValues]);
-      if (error !== null) {
-        const evidence: InferenceValue = { value: { type: internType(deps.types, { kind: "error" }),
-          component: { kind: "body", value: constraint.occurrence }, category: { kind: "dynamic" },
-          numeric: null, sum: null, nominal: null, pointer: null }, error };
-        return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
-          variable: destination, kind: "producer", ...evidence }], decision: { kind: "error", error }, selectedCandidate: null } };
-      }
+      const { callee, typeArguments, arguments_, destination, error } = resolveApplication(deps, input);
+      if (error !== null) return applicationError(deps, input, destination, error);
       const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): Result<ContributionOutcome> => {
         const provider = constraint.application.captured.provider;
         if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", input.origin);

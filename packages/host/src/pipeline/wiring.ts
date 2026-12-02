@@ -2,9 +2,9 @@ import type { CaptureModules, CaptureProgramModules, CreateCheckerExtensions, Ex
   LowerModuleExports, OpenCheckedProgram } from "../front/contract.js";
 import { captureModules, captureProgramModules, createCheckerExtensions, extensionReferencesOf, lowerModule, lowerModuleDefinitions,
   lowerModuleExports, openCheckedProgram } from "../front/index.js";
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ProduceType,
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType,
   ResumeDeclaredSignatureOf, ResumeEnumOf, ResumeProduceType } from "../decls/contract.js";
-import { classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, membersOf, memberTypeOf, placeSignature, produceType,
+import { classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType,
   resumeDeclaredSignatureOf, resumeEnumOf, resumeProduceType } from "../decls/index.js";
 import type { CreateRuleTable, DecideCaptureModes, TypePatternMatch } from "../rules/contract.js";
 import { createRuleTable, decideCaptureModes, matchTypePattern } from "../rules/index.js";
@@ -64,6 +64,7 @@ export interface DeclsWiring {
   readonly placeSignature: PlaceSignature;
   readonly membersOf: MembersOf;
   readonly memberTypeOf: MemberTypeOf;
+  readonly heritageOf: HeritageOf;
   readonly produceType: ProduceType;
   readonly resumeProduceType: ResumeProduceType;
   readonly enumOf: EnumOf;
@@ -86,7 +87,7 @@ export const pipelineWiring: PipelineWiring = {
   front: { createCheckerExtensions, extensionReferencesOf, openCheckedProgram, captureProgramModules, captureModules, lowerModuleDefinitions,
     lowerModuleExports, lowerModule },
   decls: { classifyCycle, describeDefinitions, declaredSignatureOf, resumeDeclaredSignatureOf, errorSignature, placeSignature, membersOf, memberTypeOf,
-    produceType, resumeProduceType, enumOf, resumeEnumOf },
+    heritageOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
   rules: { createRuleTable, decideCaptureModes, matchTypePattern },
   infer: { constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, solveGroup },
   elaborate: { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion },

@@ -3,10 +3,10 @@ import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef } 
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { AtomicContribution, CaptureRow, CheckedConstruction, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { AtomicContribution, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
+  ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
 } from "./solve-pause.js";
 
 export interface InferenceLimits {
@@ -68,14 +68,18 @@ export type ConstraintsAnswer =
 export type SolveRequest =
   | PlacementRequest
   | MemberRuleNeed
-  | OfferRequest;
+  | OfferRequest
+  | ConstructionSolveRequest;
 
 type PlacementRequest = DeclaredSignatureRequest | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
 export type PlacementAnswer =
   | { readonly kind: "declaredSignatureOf"; readonly value: Signature }
   | { readonly kind: "placeSignature"; readonly value: PlacedSignature };
 
-export type SolveAnswer = PlacementAnswer | MemberRuleAnswer;
+export type ConstructionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
+  | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
+
+export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer;
 
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
@@ -112,7 +116,12 @@ export interface PlacementPaused {
 }
 
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
-  | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>;
+  | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>
+  | ConstructionSolvePause<SolveSuspension<InferDeps<State>, never, never, ConstructionSolveContinuation<State>>>;
+
+export interface ConstructionSolveContinuation<State> {
+  readonly resume: (answer: ConstructionSolveAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
 
 export interface OfferSolveContinuation<State> {
   readonly resume: (signature: Signature) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;

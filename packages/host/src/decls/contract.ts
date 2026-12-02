@@ -1,8 +1,8 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
-import type { BodyId, DefId, DefinitionPath, ItemNodeRef, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
+import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
+import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 
@@ -117,22 +117,6 @@ export type CheckedArrayMemberOf = (selection: CheckedMemberSelector,
   | { readonly kind: "complete"; readonly value: CheckedArrayMember }
   | { readonly kind: "unavailable" }
   | TypePublicationStop;
-
-export interface ClassHeritageRequest {
-  readonly instance: TyId;
-  readonly declaration: DefId;
-  readonly bindings: BindingVector;
-}
-
-export type ClassHeritage = {
-  readonly instance: TyId;
-  readonly declaration: ItemNodeRef;
-} & (
-  | { readonly kind: "root" }
-  | { readonly kind: "base"; readonly clause: NodeId; readonly operand: NodeId; readonly base: TyId }
-  | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
-      readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
-);
 
 export interface HeritageOfDeps {
   readonly types: TypeInterner;

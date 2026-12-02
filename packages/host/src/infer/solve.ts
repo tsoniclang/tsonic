@@ -3,7 +3,7 @@ import type { TyId } from "../ids/contract.js";
 import type { HirCandidate } from "../ir-hir/contract.js";
 import type {
   AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -16,8 +16,9 @@ import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
-import { issueMemberSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { issueMemberSolve, takeConstructionSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
+import { selectConstructionTarget } from "./construction-target.js";
 import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
@@ -40,6 +41,14 @@ export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
 export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   validateInferenceLimits(RESUME, deps.limits, deps.graph);
   if (paused.kind === "member") return resumeMember(deps, paused, answers);
+  if (paused.kind === "construction") {
+    const pending = takeConstructionSolve(deps, paused);
+    const answer = answers[0];
+    if (answers.length !== 1 || answer === undefined
+      || (answer.kind !== "construction-signature" && answer.kind !== "heritageOf") || answer.kind !== paused.requests[0].kind)
+      return callerDefect(RESUME, "construction must receive its actual next heritage or signature answer");
+    return pending.resume(answer);
+  }
   if (paused.kind === "offer") {
     const pending = takeOfferSolve(deps, paused);
     const answer = answers[0];
@@ -53,7 +62,8 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   const bodies: BodyTyping[] = [];
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
-    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || request.kind !== answer.kind)
+    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "heritageOf"
+      || answer.kind === "construction-signature" || request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");
@@ -365,6 +375,17 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       return final.error === null ? final : { ...final, error: absorbed(unit, group.id, variable) };
     });
     const evaluated = evaluate(frame, item, reads);
+    if (evaluated.kind === "construction-target-pressure") {
+      const reached = item.reached;
+      if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
+      const owned = item;
+      return selectConstructionTarget(frame.deps, reached.constraint.occurrence, reached.origin, unit, reached, reached.bindings,
+        () => {
+          const earned = frame.diagnostics;
+          frame.diagnostics = [];
+          return earned;
+        }, target => finishContribution(frame, task.index, owned, evaluated.complete(target), null) ?? continueSolve(frame, position + 1));
+    }
     if (evaluated.kind === "call-offer-pressure") {
       const reached = item.reached;
       if (reached.kind !== "call" || reached.authored === null)
@@ -560,7 +581,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure {
+  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure | ConstructionTargetPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const resolved = (type: TyId) => {

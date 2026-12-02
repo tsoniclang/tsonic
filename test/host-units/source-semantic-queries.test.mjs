@@ -2250,10 +2250,12 @@ test("new expressions contribute the solved inputs and independent checked const
     export function empty(): Plain { return new Plain; }
     function argument(flag:boolean):boolean { return flag; }
     class Base<T> { constructor(flag:T) {} }
-    class Leaf<U> extends Base<U> {}
-    class Plain {}
+    class Middle<V> extends Base<V> {}
+    class Leaf<U> extends Middle<U> {}
+    class PlainBase {}
+    class Plain extends PlainBase {}
   `);
-  const [make, peer, empty, argument] = program.checked.tree.statements.nodes;
+  const [make, peer, empty, argument, base, middle, leaf] = program.checked.tree.statements.nodes;
   const construction = callable => callable.body.statements.nodes[0].expression;
   for (const callable of [make, empty]) {
     const body = callable.tsonic.body;
@@ -2297,6 +2299,7 @@ test("new expressions contribute the solved inputs and independent checked const
     const initial = deps.rules.constraints.construct;
     const footprint = [];
     const settledInputs = [];
+    const targets = [];
     const checkedBody = deps.hirBody(body);
     const instrumented = { ...deps, rules: { ...deps.rules, constraints: { ...deps.rules.constraints, construct: {
       enumerate(input) {
@@ -2307,22 +2310,84 @@ test("new expressions contribute the solved inputs and independent checked const
       },
       evaluate(input) {
         settledInputs.push(...input.reads);
-        return initial.evaluate(input);
+        const result = initial.evaluate(input);
+        if (result.kind !== "construction-target-pressure") return result;
+        return { ...result, complete: target => {
+          targets.push(target);
+          return result.complete(target);
+        } };
       },
     } } } };
     const unit = { query: "solutionOf", key: group.id };
-    assert.throws(() => wiring.infer.solveGroup(instrumented, group, ready, unit),
-      /selected class allocation and constructor execution plan/u);
+    const requests = [];
+    let firstResume = null;
+    assert.throws(() => {
+      let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
+      while (step.kind === "paused") {
+        assert.equal(step.paused.kind, "construction");
+        const [pending] = step.requests;
+        requests.push(pending);
+        const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
+        const result = program.database.run(query, pending.request);
+        assert.equal(result.kind, "completed");
+        const answer = { kind: pending.kind, request: pending.request, value: result.value };
+        const state = step.paused;
+        firstResume ??= () => wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
+        step = wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
+      }
+    }, /selected class allocation and constructor execution plan/u);
     assert.equal(footprint.length, 1);
     assert.deepEqual(footprint[0].key, { node: constraint.occurrence, candidate: 0, role: { kind: "application-result" } });
     assert.deepEqual(footprint[0].bounds, [type.variable]);
     if (callable === make) {
+      assert.deepEqual(requests.map(row => [row.kind, row.request.declaration ?? row.request.definition]), [
+        ["heritageOf", leaf.tsonic.definition], ["heritageOf", middle.tsonic.definition], ["construction-signature", actual.selection.originalOwner.owner],
+      ]);
+      const [target] = targets;
+      assert.equal(target.kind, "declared");
+      assert.equal(target.endpoint === base.members.nodes[0].tsonic.signatures[0], true);
+      assert.equal(target.request === requests[2].request, true);
+      assert.equal(target.signature.result, target.instance);
+      const result = fixture.types.readType(program.interner, target.instance);
+      assert.equal(result.definition, base.tsonic.definition);
+      assert.notEqual(target.instance, actual.selection.instance);
+      assert.equal(target.signature.parameters[0].type, result.arguments[0]);
+      assert.notEqual(target.bindings.classBindings[0].parameter, requests[0].request.bindings.classBindings[0].parameter);
+      assert.throws(firstResume, /resume the active constructor selection once/u);
+      const cross = wiring.infer.solveGroup(deps, group, ready, unit);
+      assert.equal(cross.kind, "paused");
+      const [firstRequest] = cross.requests;
+      assert.equal(firstRequest.kind, "heritageOf");
+      const firstAnswer = program.database.readCompleted(program.queries.heritageOf, firstRequest.request);
+      assert.equal(firstAnswer.kind, "completed");
+      assert.throws(() => wiring.infer.resumeSolveGroup(deps, cross.paused,
+        [{ kind: "heritageOf", request: { ...firstRequest.request }, value: firstAnswer.value }]), /actual applied heritage answer/u);
+      const limitedWork = fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 10000 });
+      const limited = { ...deps, typeWork: limitedWork };
+      const waiting = wiring.infer.solveGroup(limited, group, ready, unit);
+      assert.equal(waiting.kind, "paused");
+      assert.equal(waiting.requests[0].kind, "heritageOf");
+      const failure = fixture.types.admitTypePublicationStep(limitedWork, 100001);
+      assert.equal(failure.kind, "resource-limit");
+      const stopped = wiring.infer.resumeSolveGroup(limited, waiting.paused, [{ kind: "heritageOf",
+        get request() { assert.fail("stopped constructor must not open the pending heritage request"); },
+        get value() { assert.fail("stopped constructor must not open the pending heritage answer"); },
+      }]);
+      assert.equal(stopped.kind, "done");
+      assert.equal(stopped.value === fixture.types.typePublicationRefusalOf(limitedWork), true);
       const input = fixture.types.readType(program.interner, constraint.application.arguments[0].type);
       assert.equal(input.kind, "open");
       assert.deepEqual(footprint[0].reads, [input.variable]);
       assert.deepEqual(settledInputs.map(row => row.variable), [input.variable]);
       assert.deepEqual(fixture.types.readType(program.interner, settledInputs[0].value.type), { kind: "primitive", primitive: "bool" });
-    } else assert.deepEqual(settledInputs, []);
+    } else {
+      assert.deepEqual(settledInputs, []);
+      assert.deepEqual(requests.map(row => [row.kind, row.request.declaration]), [["heritageOf", actual.selection.allocated.owner]]);
+      assert.equal(targets[0].kind, "implicit");
+      assert.notEqual(targets[0].instance, actual.selection.instance);
+      assert.deepEqual(targets[0].owner, actual.selection.originalOwner);
+      assert.equal(fixture.types.readType(program.interner, targets[0].instance).definition, actual.selection.originalOwner.owner);
+    }
     const decoded = irInfer.parseConstraints(irInfer.printConstraints(constraints));
     assert.deepEqual(decoded, { kind: "parsed", value: constraints });
     assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
@@ -2351,6 +2416,12 @@ test("new expressions contribute the solved inputs and independent checked const
       }
     }
   }
+  const group = program.inputs.groups.find(row => row.bodies.includes(make.tsonic.body));
+  assert.throws(() => program.database.run(program.queries.solutionOf, group.id), /selected class allocation and constructor execution plan/u);
+  const actualEdges = program.database.trace().filter(event => event.kind === "dependency" &&
+    event.from?.query === "solutionOf" && event.from.key === group.id && event.to.query === "heritageOf");
+  assert.deepEqual(actualEdges.map(event => [event.to.key[0], event.state]),
+    [[leaf.tsonic.definition, "warm"], [middle.tsonic.definition, "warm"]]);
 });
 
 test("constraint discovery refuses with each original cause of the actual group before requesting semantic work", () => {

@@ -9,13 +9,13 @@ import type { DefId, GroupId, Origin, SourceNodeRef, TyId } from "../ids/contrac
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
-import type { InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed,
+import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed,
   PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
 import type { BindingScope, MemberInventory, MemberTypeRequest, MemberTypes, Signature, SignatureRequest, TypeEvidence,
   TypeProductionRequest } from "../ir-types/contract.js";
-import { memberTypeRequestData, signatureRequestData, typeProductionRequestData, verifyBindings, viewTypes } from "../ir-types/index.js";
+import { bindingVectorData, memberTypeRequestData, signatureRequestData, typeProductionRequestData, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ClassifyCycle, ClosedCycle, CycleOutcome, Database, Query, QueryLimits } from "../query/contract.js";
 import { createDatabase } from "../query/index.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
@@ -66,7 +66,8 @@ type InferencePause =
   | { readonly kind: "solve"; readonly unit: UnitRequest; readonly group: InferenceGroup;
       readonly constraints: GroupConstraints; readonly state: InferPaused<MemberRuleContinuation>; readonly inference: InferDeps<MemberRuleContinuation> };
 
-type SemanticWorkWitness = { readonly target: DeclarationCycleTarget | MemberRuleNeed | TypeProductionNeed; readonly source: SourceNodeRef } & (
+type SemanticWorkWitness = { readonly target: DeclarationCycleTarget | MemberRuleNeed | TypeProductionNeed |
+  Extract<SolveRequest, { readonly kind: "heritageOf" }>; readonly source: SourceNodeRef } & (
   | { readonly kind: "declared-signature"; readonly state: DeclaredSignaturePause; readonly ready: readonly InferredPartType[] }
   | { readonly kind: "inference"; readonly state: InferencePause; readonly ready: readonly InferenceAnswer[] }
   | { readonly kind: "type-production"; readonly state: TypeProductionPause; readonly ready: readonly (MemberRuleAnswer | TypeProductionAnswer)[] }
@@ -100,6 +101,7 @@ export function completedFormCut(site: FormDiagnosticSite, cut: CheckedTypingCut
 
 export interface SourceSemanticQueries {
   readonly declaredSignatureOf: Query<SourceSemanticInputs, SignatureRequest, Signature, SourceSemanticWitness, DeclaredSignatureErrorData>;
+  readonly heritageOf: Query<SourceSemanticInputs, ClassHeritageRequest, ClassHeritage, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly membersOf: Query<SourceSemanticInputs, TyId, MemberInventory, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly memberTypeOf: Query<SourceSemanticInputs, MemberTypeRequest, MemberTypes, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly produceType: Query<SourceSemanticInputs, TypeProductionRequest, TypeEvidence, SourceSemanticWitness, DeclaredSignatureErrorData>;
@@ -157,7 +159,7 @@ function classifySourceCycle(declarations: DeclsDeps, sources: CheckedSourceView
         || previous.witness.kind === "constant-preparation" || member.witness.kind === "constant-preparation")
         return fail("A done-only Forms prerequisite or later constant demand cannot form a checked-type cycle.");
       const target = previous.witness.target;
-      if (target.kind === "membersOf" || target.kind === "memberTypeOf" || target.kind === "produceType")
+      if (target.kind === "membersOf" || target.kind === "memberTypeOf" || target.kind === "produceType" || target.kind === "heritageOf")
         return fail("The finite indexed producer and its ready declaration member dependencies cannot form a cycle.");
       const query = target.kind === "declared-signature" ? queries.declaredSignatureOf.name : queries.solutionOf.name;
       const key = target.kind === "declared-signature" ? signatureRequestData(target.request) : target.group.id;
@@ -294,7 +296,8 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     const current = paused.inference;
     if (paused.kind === "constraints") {
       const actual = answers.map(answer => !("part" in answer) &&
-        (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "forms-prerequisite")
+        (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" ||
+          answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature")
         ? fail("Constraint generation cannot consume a solving answer.") : answer);
       return finishConstraints(paused.group, paused.unit, current,
         pipelineWiring.infer.resumeConstraintsOf(current, paused.state, actual));
@@ -308,6 +311,12 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.state.kind === "offer") {
       const actual = answers.map(answer => !("part" in answer) && answer.kind === "declaredSignatureOf" ? answer
         : fail("An authored offer continuation requires its actual declared-signature answer."));
+      return finishSolve(paused.group, paused.constraints, paused.unit, current,
+        pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
+    }
+    if (paused.state.kind === "construction") {
+      const actual = answers.map(answer => !("part" in answer) && (answer.kind === "heritageOf" || answer.kind === "construction-signature")
+        ? answer : fail("Construction must consume its actual lexical producer answer."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
@@ -351,6 +360,22 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       target: { kind: "inference-solution", group: ownerOf(request) } }),
     answerPolicy: { kind: "typed-error", construct: (request, cause, data) => pipelineWiring.decls.errorSignature(inputs.declarations, request, cause, data) },
   });
+
+  const heritageOf: SourceSemanticQueries["heritageOf"] = {
+    name: "heritageOf",
+    keyData: request => [request.declaration, request.instance, bindingVectorData(request.bindings)],
+    answerPolicy: { kind: "refusal-only" },
+    compute: (context, request) => {
+      sameInputs(context.inputs);
+      const source = inputs.sources.declarationSourceOf(request.declaration);
+      const item = source === null ? null : inputs.sources.nodeOf(source);
+      if (item === null) return fail("An applied heritage query needs its actual qualified Checked class.");
+      return pipelineWiring.decls.heritageOf({
+        types: inputs.declarations.types, typeWork: inputs.declarations.typeWork, typeExpansion: inputs.declarations.typeExpansion,
+        scopeOf: inputs.bindingScopeOf, cuts: inputs.sources.cuts, itemOf: inputs.inference.itemOf,
+      }, request, { query: context.fact.query, key: context.fact.key }, item.origin).value;
+    },
+  };
 
   const membersOf: SourceSemanticQueries["membersOf"] = defineQuery<SourceSemanticInputs, TyId, MemberInventory,
     never, never, never, SourceSemanticWitness, DeclaredSignatureErrorData>({
@@ -454,10 +479,16 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
         if (site === null) return fail("A denied demand must retain its exact qualified Forms site.");
         return formCutRoute(site, { kind: "body", value: request.at });
       }
-      if (request.kind === "declaredSignatureOf") {
+      if (request.kind === "declaredSignatureOf" || request.kind === "construction-signature") {
         const site = inputs.sources.formOfDeclaration(request.request.definition);
         if (site !== null) return formDeclarationRoute(site, request.request.definition);
-        return factRoute(declaredSignatureOf, request.request, value => ({ kind: "declaredSignatureOf", value }));
+        return factRoute(declaredSignatureOf, request.request, value => request.kind === "construction-signature"
+          ? { kind: request.kind, request: request.request, value } : { kind: request.kind, value });
+      }
+      if (request.kind === "heritageOf") {
+        const site = inputs.sources.formOfDeclaration(request.request.declaration);
+        if (site !== null) return formDeclarationRoute(site, request.request.declaration);
+        return factRoute(heritageOf, request.request, value => ({ kind: "heritageOf", request: request.request, value }));
       }
       if (request.kind === "inferred-part") return partRoute(request);
       if (request.kind === "produceType") return typeRoute(request.request);
@@ -487,15 +518,15 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     witness: (request, state, ready) => {
       if (request.kind === "forms-prerequisite") return { kind: "forms-prerequisite", source: request.source, site: request.site };
       const source = inferenceSource(request, state, ready);
-      if (request.kind === "declaredSignatureOf") return { kind: "inference", state, ready, source,
+      if (request.kind === "declaredSignatureOf" || request.kind === "construction-signature") return { kind: "inference", state, ready, source,
         target: { kind: "declared-signature", request: request.request } };
       if (request.kind === "inferred-part") return { kind: "inference", state, ready, source,
         target: { kind: "inference-solution", group: ownerOf(request) } };
-      if (request.kind === "membersOf" || request.kind === "memberTypeOf" || request.kind === "produceType")
+      if (request.kind === "membersOf" || request.kind === "memberTypeOf" || request.kind === "produceType" || request.kind === "heritageOf")
         return { kind: "inference", state, ready, source, target: request };
       return fail("Only an actual unresolved registered fact demand can carry a semantic cycle witness.");
     },
     answerPolicy: { kind: "refusal-only" },
   });
-  return { queries: { declaredSignatureOf, membersOf, memberTypeOf, produceType, solutionOf }, productionRefusalOf: () => productionRefusal };
+  return { queries: { declaredSignatureOf, heritageOf, membersOf, memberTypeOf, produceType, solutionOf }, productionRefusalOf: () => productionRefusal };
 }
