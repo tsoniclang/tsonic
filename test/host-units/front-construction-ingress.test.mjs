@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
-import { captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { captureSingleModule, loadFrontFixture, lowerSingleCheckedModule } from "./fixtures/front/checked-module.mjs";
 
 test("authored class callables own their actual signatures, formals, defaults and bodies", async () => {
   const fixture = await loadFrontFixture();
@@ -130,6 +130,138 @@ test("class construction captures the actual class independently of its selected
   }
 });
 
+test("Checked construction keeps the actual callee, argument roles and instantiated class separate from the selected constructor", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base { constructor(first: boolean, second: boolean) {} }
+    class Derived extends Base {}
+    class Plain { value: boolean = true; }
+    export function direct(left: boolean, right: boolean) { return new Base(left, right); }
+    export function inherited(left: boolean, right: boolean) { return new Derived(left, right); }
+    export function implicit() { return new Plain; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const interner = captured.value.types;
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [base, derived, plain, direct, inherited, implicit] = checked.tree.statements.nodes;
+  const constructor = base.members.nodes[0];
+  for (const [callable, owner, selected] of [[direct, base, constructor], [inherited, derived, constructor], [implicit, plain, null]]) {
+    const written = callable.body.statements.nodes[0].expression;
+    assert.equal(written.kind, "NewExpression");
+    const application = written.tsonic.application;
+    assert.equal(application.kind, "available");
+    const { kind, receiver, candidates, arguments: supplied, resolvedSignature } = application.value;
+    assert.equal(kind, "construct");
+    assert.equal(receiver, null);
+    assert.equal(written.arguments === null, selected === null);
+    assert.deepEqual(supplied, written.arguments?.nodes.map(row => ({ kind: "value", expression: row.id })) ?? []);
+    const body = checked.bodies.find(row => row.body === callable.tsonic.body);
+    const [candidate] = body.candidateLists[candidates.value].candidates;
+    assert.equal(candidate.declaration, selected?.tsonic.definition ?? owner.tsonic.definition);
+    assert.equal(candidate.appliedSignature.value, resolvedSignature.value);
+    const signature = fixture.types.readSignature(interner, resolvedSignature.value);
+    assert.equal(signature.kind, "construct");
+    assert.equal(signature.declaration, selected?.tsonic.definition ?? null);
+    assert.equal(signature.result, written.tsonic.views.read.value);
+    const result = fixture.types.readType(interner, signature.result);
+    assert.equal(result.kind, "declared");
+    assert.equal(result.facet, "instance");
+    assert.equal(result.definition, owner.tsonic.definition);
+  }
+});
+
+test("Checked generic constructions retain explicit, inferred and defaulted class arguments under their own binders", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box<T=boolean> { constructor(initial?: T) {} }
+    class Base<T> { constructor(initial: T) {} }
+    class Derived<U> extends Base<U> {}
+    export function explicit(value: boolean) { return new Box<boolean>(value); }
+    export function inferred(value: boolean) { return new Box(value); }
+    export function defaulted() { return new Box(); }
+    export function inherited(value: boolean) { return new Derived<boolean>(value); }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [box, base, derived, explicit, inferred, defaulted, inherited] = checked.tree.statements.nodes;
+  for (const [callable, owner, constructor, writtenTypes] of [
+    [explicit, box, box.members.nodes[0], 1], [inferred, box, box.members.nodes[0], 0],
+    [defaulted, box, box.members.nodes[0], 0], [inherited, derived, base.members.nodes[0], 1],
+  ]) {
+    const expression = callable.body.statements.nodes[0].expression;
+    const application = expression.tsonic.application.value;
+    const body = checked.bodies.find(row => row.body === callable.tsonic.body);
+    const candidate = body.candidateLists[application.candidates.value].candidates[0];
+    assert.equal(candidate.declaration, constructor.tsonic.definition);
+    const result = fixture.types.readType(captured.value.types, expression.tsonic.views.read.value);
+    assert.equal(result.definition, owner.tsonic.definition);
+    assert.deepEqual(application.typeArguments, result.arguments.slice(0, writtenTypes));
+    if (owner === derived) {
+      assert.equal(candidate.bindings.kind, "unavailable");
+      continue;
+    }
+    const parameter = checked.items.find(row => row.node === box.typeParameters.nodes[0].id).definition;
+    assert.equal(candidate.bindings.kind, "available");
+    assert.deepEqual(candidate.bindings.value.classBindings, [{ kind: "bound", parameter, type: result.arguments[0] }]);
+    assert.deepEqual(candidate.bindings.value.selfBindings, [{ kind: "bound", owner: box.tsonic.definition, type: expression.tsonic.views.read.value }]);
+  }
+});
+
+test("Checked construction pays for each actual class binding before pulling it", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Pair<Left, Right> { constructor(left: Left, right: Right) {} }
+    export function make(left: boolean, right: boolean) { return new Pair<boolean, boolean>(left, right); }
+  `;
+  const { raw, definitions, exports: exported } = fixture.checkedModuleOf(source);
+  const [call] = raw.calls;
+  const [candidate] = raw.types.candidates[call.candidates].candidates;
+  const original = candidate.application.classArguments;
+  const run = (limits, order = original) => {
+    const reads = [];
+    const classArguments = new Proxy(order, {
+      get(target, property, receiver) {
+        if (property === "0" || property === "1") reads.push(Number(property));
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const input = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.id === call.candidates
+      ? { ...list, candidates: [{ ...candidate, application: { ...candidate.application, classArguments } }] } : list) } };
+    const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source, limits);
+    return { reads, result: lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => exported }, input) };
+  };
+  const complete = run({});
+  assert.equal(complete.result.kind, "ok");
+  assert.deepEqual(complete.reads, [0, 1]);
+  for (const dimension of ["maximumWork", "maximumCreatedRecords"]) {
+    const firstRead = position => {
+      let below = 0;
+      let reached = 100000;
+      while (below + 1 < reached) {
+        const cap = Math.floor((below + reached) / 2);
+        const { reads } = run({ [dimension]: cap });
+        if (reads.includes(position)) reached = cap;
+        else below = cap;
+      }
+      return reached;
+    };
+    const first = firstRead(0);
+    const second = firstRead(1);
+    assert.ok(first < second, dimension);
+    for (const [cap, prefix] of [[first - 1, []], [second - 1, [0]]]) {
+      const stopped = run({ [dimension]: cap });
+      assert.equal(stopped.result.kind, "refused", dimension);
+      assert.deepEqual(stopped.reads, prefix, dimension);
+      assert.equal(stopped.result.diagnostics[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+    }
+  }
+  assert.throws(() => run({}, [original[1], original[0]]), /actual original parameter/);
+});
+
 test("construction and method selections retain distinct class and signature binding vectors", async () => {
   const fixture = await loadFrontFixture();
   const source = `
@@ -197,4 +329,26 @@ test("a rejected constructor retains the actual class, binding and original diag
   assert.equal(raw.checkerDiagnostics[cause.index] === captured.diagnostics[0], true);
   assert.equal(selected.constraints.length, 1);
   assert.equal(selected.constraints[0].diagnostic === cause, true);
+});
+
+test("a refused Checked construction keeps the original diagnostic without an applicable offer", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Box<T> { constructor(value: T) {} }
+    export function bad() { return new Box<boolean>(1); }
+  `;
+  const { checked } = fixture.checkedModuleOf(source);
+  const [owner, callable] = checked.tree.statements.nodes;
+  const written = callable.body.statements.nodes[0].expression;
+  const body = checked.bodies.find(row => row.body === callable.tsonic.body);
+  const application = written.tsonic.application.value;
+  const [candidate] = body.candidateLists[application.candidates.value].candidates;
+  assert.equal(application.resolvedSignature.kind, "unavailable");
+  assert.equal(application.authoredOffers, null);
+  assert.equal(candidate.declaration, owner.members.nodes[0].tsonic.definition);
+  assert.equal(candidate.conditionalFailure.kind, "available");
+  const [cause] = application.resolvedSignature.causes;
+  assert.equal(cause.diagnostic.diagnostic.module, checked.module);
+  assert.equal(checked.checkerDiagnostics[cause.diagnostic.diagnostic.index] === candidate.conditionalFailure.value, true);
+  assert.equal(candidate.conditionalFailure.value.code.rendered, "TS2345");
 });

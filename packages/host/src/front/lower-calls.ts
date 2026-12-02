@@ -1,4 +1,5 @@
-import type { NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import type { DefId, NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import { decodeDefId, encodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
@@ -20,19 +21,23 @@ function typeOf(conversion: TypeConversion, id: RawTypeId): ConversionResult<TyI
 type RawCall = Extract<RawCallSelection, { readonly kind: "applicable" }>;
 type RejectedCall = Extract<RawCallSelection, { readonly kind: "conditional-candidates" }>;
 type Call = Hir.CallExpression<Hir.SyntaxPhase>;
+type Construction = Hir.NewExpression<Hir.SyntaxPhase>;
 
-function verifyAuthoredSlots(conversion: TypeConversion, node: Call, candidate: RawCallCandidate): ConversionResult<void> {
+function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate): ConversionResult<void> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
-  if (!sameSource(candidate.application.invocation, invocation)
+  if (candidate.application.kind !== (node.kind === "CallExpression" ? "call" : "construct")
+    || !sameSource(candidate.application.invocation, invocation)
     || !sameSource(candidate.application.callee, { module: raw.module, node: node.expression.id }))
     return fail("a call candidate must retain its actual invocation and callee");
-  if (candidate.sourceArguments.length !== node.arguments.nodes.length)
+  const authoredArguments = node.arguments?.nodes;
+  if (candidate.sourceArguments.length !== (authoredArguments?.length ?? 0))
     return fail("a call candidate must retain every actual authored argument");
-  for (let index = 0; index < node.arguments.nodes.length; index += 1) {
+  if (authoredArguments === undefined) return { kind: "complete", value: undefined };
+  for (let index = 0; index < authoredArguments.length; index += 1) {
     const stop = admitTypePublicationStep(deps.typeWork);
     if (stop !== null) return stop;
-    const syntax = node.arguments.nodes[index];
+    const syntax = authoredArguments[index];
     if (syntax === undefined) return fail("a call candidate must retain every actual authored argument");
     const authored = candidate.sourceArguments[index];
     const operand = syntax.kind === "SpreadElement" ? syntax.expression : syntax;
@@ -202,7 +207,7 @@ interface LoweredCandidate {
 }
 
 interface LoweredApplicableCall extends LoweredCandidate {
-  readonly authoredOffers: Hir.HirAuthoredOffers;
+  readonly authoredOffers: Hir.HirAuthoredOffers | null;
 }
 
 interface CallOffersSource {
@@ -244,8 +249,9 @@ function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSi
   return { kind: "complete", value: { declarations, selected } };
 }
 
-export function lowerCall(conversion: TypeConversion, node: Call, call: RawCall,
-  contextual: Hir.CapturedFact<TyId | null>, source: CallOffersSource): ConversionResult<LoweredApplicableCall> {
+export function lowerCall(conversion: TypeConversion, node: Call | Construction, call: RawCall,
+  contextual: Hir.CapturedFact<TyId | null>, source: CallOffersSource,
+  read: Hir.CapturedFact<TyId>): ConversionResult<LoweredApplicableCall> {
   const { raw, typeWork } = conversion;
   const stop = admitTypePublicationStep(typeWork, 0);
   if (stop !== null) return stop;
@@ -265,21 +271,50 @@ export function lowerCall(conversion: TypeConversion, node: Call, call: RawCall,
     return fail("an applicable candidate must retain its actual selected invocation and callee");
   if (candidate.constraints.length !== 0 || candidate.diagnostics.length !== 0 || candidate.diagnosticCoverage.length !== 0)
     return fail("an applicable candidate cannot carry conditional failure evidence");
-  const checked = lowerCandidate(conversion, node, candidate, null, contextual);
+  let selectedOriginal: RawSignatureId | null = null;
+  if (node.kind === "NewExpression") {
+    const paid = admitTypePublicationStep(typeWork, 3);
+    if (paid !== null) return paid;
+    const result = raw.types.types[call.result];
+    const component = result === undefined ? undefined : raw.types.components[result.component];
+    const signature = raw.types.signatures[candidate.application.signature];
+    const original = ordered[declarationOrdinal];
+    if (original === undefined || read.kind !== "available" || result?.id !== call.result || component?.path !== null
+      || !sameSource(component.root, invocation) || signature?.parameters !== call.parameters)
+      return fail("a construction must retain its actual checked result and selected formal order");
+    selectedOriginal = original;
+    const confirmed = typeOf(conversion, result.id);
+    if (confirmed.kind !== "complete") return confirmed;
+    if (confirmed.value !== read.value)
+      return fail("a construction result must agree with its actual checked read");
+  }
+  const checked = lowerCandidate(conversion, node, candidate, selectedOriginal, contextual, read);
   if (checked.kind !== "complete") return checked;
+  if (node.kind === "NewExpression") return { kind: "complete", value: { ...checked.value, authoredOffers: null } };
   const offers = lowerAuthoredOffers(conversion, ordered, length, declarationOrdinal, checked.value, source);
   if (offers.kind !== "complete") return offers;
   return { kind: "complete", value: { ...checked.value, authoredOffers: offers.value } };
 }
 
-function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCallCandidate, expectedOriginal: RawSignatureId | null,
-  contextual: Hir.CapturedFact<TyId | null>): ConversionResult<LoweredCandidate> {
+function directChildOf(child: DefId, owner: DefId): boolean {
+  const source = decodeDefId(child);
+  if (source.kind !== "decoded" || source.value.segments.length === 0) return false;
+  return encodeDefId({ module: source.value.module, segments: source.value.segments.slice(0, -1) }) === owner;
+}
+
+function lowerCandidate(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate, expectedOriginal: RawSignatureId | null,
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
   const slots = verifyAuthoredSlots(conversion, node, candidate);
   if (slots.kind !== "complete") return slots;
+  const constructing = node.kind === "NewExpression";
+  if (constructing) {
+    const paid = admitTypePublicationStep(deps.typeWork, 3);
+    if (paid !== null) return paid;
+  }
   const application = candidate.application;
-  if (application.classArguments.length !== 0 || application.receiver !== null)
+  if ((!constructing && application.classArguments.length !== 0) || application.receiver !== null)
     return fail("nonempty call candidate binding conversion is not implemented");
   if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
   const appliedId = application.signature;
@@ -289,49 +324,84 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
   const target = applied.target;
   const originalId = expectedOriginal ?? target ?? appliedId;
   const declared = appliedId === originalId ? applied : raw.types.signatures[originalId];
-  const original = declared?.declaration;
+  const original = declared?.declaration ?? (constructing ? declared?.owner : null);
   if (declared === undefined || (applied !== declared && declared.id !== originalId) ||
     original === null || original === undefined || declared.typeParameters.kind !== "available"
-    || (applied !== declared && !sameSource(applied.declaration, original))
+    || (applied !== declared && (declared.declaration === null ? applied.declaration !== null || !sameSource(applied.owner, original)
+      : !sameSource(applied.declaration, original)))
     || applied.typeParameters.kind !== "available" || applied.typeParameters.value.length !== 0
-    || declared.kind !== "call" || applied.kind !== "call" || application.kind !== "call"
-    || (declared.typeParameters.value.length === 0 ? appliedId !== originalId : target !== originalId))
+    || declared.kind !== application.kind || applied.kind !== application.kind
+    || (constructing ? appliedId !== originalId && target !== originalId
+      : declared.typeParameters.value.length === 0 ? appliedId !== originalId : target !== originalId))
     return fail("a selected call must retain its actual declared and applied signature association");
   const definition = deps.definitionOf(original);
+  const owner = constructing && application.classOwner !== null ? deps.definitionOf(application.classOwner) : null;
+  const paidOwner = owner === null ? null : admitTypePublicationStep(deps.typeWork, 1 + owner.length + definition.length, 5);
+  if (paidOwner !== null) return paidOwner;
+  const result = owner === null || read.kind !== "available" ? null : readType(deps.types, read.value);
+  if (constructing && (owner === null || result?.kind !== "declared" || result.facet !== "instance" || result.definition !== owner
+    || result.arguments.length !== application.classArguments.length || application.signatureArguments.length !== 0
+    || declared.declaration === null && (definition !== owner || !sameSource(applied.owner, original))))
+    return fail("a construction candidate requires its actual instantiated class and independent signature");
+  const ownConstructor = owner !== null && (declared.declaration === null || directChildOf(definition, owner));
+  const classPath = ownConstructor && owner !== null ? decodeDefId(owner) : null;
+  const completeClassBindings = classPath?.kind === "decoded" && classPath.value.segments.length === 1;
+  const supplied = constructing ? application.classArguments : application.signatureArguments;
   const authored = node.typeArguments?.nodes ?? [];
-  if (application.signatureArguments.length !== declared.typeParameters.value.length || authored.length > application.signatureArguments.length)
+  if (((!constructing || ownConstructor) && supplied.length !== declared.typeParameters.value.length) || authored.length > supplied.length)
     return fail("selected bindings must cover the actual original signature binder inventory");
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
-  const binders = application.signatureArguments.length === 0 ? null : new Map<RawNodeRef["node"], TypeBinding["parameter"]>();
-  for (let index = 0; index < application.signatureArguments.length; index += 1) {
-    const binding = application.signatureArguments[index];
-    const id = declared.typeParameters.value[index];
-    if (binding === undefined || id === undefined || binding.defaultTypeNode !== null || binding.argument.kind !== "available")
-      return fail("a selected signature binding requires its actual non-defaulted argument");
-    const binder = rawSignatureParameter(raw, id).parameter;
-    if (binder.module !== original.module || !sameSource(binding.parameter, binder) || !sameSource(binding.declaration, binder) || binding.scope !== "local"
+  const binders = supplied.length === 0 ? null : new Map<RawNodeRef["node"], TypeBinding["parameter"]>();
+  for (let index = 0; index < supplied.length; index += 1) {
+    if (constructing) {
+      const stop = admitTypePublicationStep(deps.typeWork, 4, 1);
+      if (stop !== null) return stop;
+    }
+    const binding = supplied[index];
+    const id = constructing && !ownConstructor ? undefined : declared.typeParameters.value[index];
+    if (binding === undefined || ((!constructing || ownConstructor) && id === undefined)
+      || (!constructing && binding.defaultTypeNode !== null) || binding.argument.kind !== "available")
+      return fail(constructing ? "a selected class binding requires its actual argument"
+        : "a selected signature binding requires its actual non-defaulted argument");
+    const originalBinder = id === undefined ? null : rawSignatureParameter(raw, id);
+    const binder = originalBinder?.parameter ?? binding.parameter;
+    if (binder.module !== (constructing ? application.classOwner?.module : original.module)
+      || !sameSource(binding.parameter, binder) || !sameSource(binding.declaration, binder) || binding.scope !== "local"
       || binders?.has(binder.node) === true)
       return fail("a selected signature binding must retain its actual original parameter");
     const syntax = authored[index];
     const explicit = syntax === undefined ? null : { module: raw.module, node: syntax.id };
+    const defaulted = constructing ? binding.defaultTypeNode : null;
+    if (defaulted !== null && (explicit !== null || originalBinder === null || originalBinder.default === null
+      || !sameSource(raw.types.types[originalBinder.default]?.authoredTypeNode ?? null, defaulted)))
+      return fail("a defaulted construction argument must retain its actual class parameter default");
     const row = raw.types.types[binding.argument.value];
     const component = row === undefined ? undefined : raw.types.components[row.component];
     const selector = component?.path?.step;
+    const written = explicit ?? defaulted;
     if (row?.id !== binding.argument.value || !sameSource(component?.root, invocation) || component?.path?.prefix !== null
       || selector?.kind !== "type-argument" || selector.index !== index || !sameSource(selector.declaration, binder)
-      || (explicit === null ? row.authoredTypeNode !== null || binding.explicitTypeNode !== null
-        : !sameSource(row.authoredTypeNode, explicit) || !sameSource(binding.explicitTypeNode, explicit)))
+      || (written === null ? row.authoredTypeNode !== null : !sameSource(row.authoredTypeNode, written))
+      || (explicit === null ? binding.explicitTypeNode !== null : !sameSource(binding.explicitTypeNode, explicit)))
       return fail("a selected signature binding must retain its actual type argument component and authored node");
     const selected = typeOf(conversion, row.id);
     if (selected.kind !== "complete") return selected;
     const parameter = deps.definitionOf(binder);
+    if (owner !== null) {
+      const paid = admitTypePublicationStep(deps.typeWork, parameter.length + owner.length);
+      if (paid !== null) return paid;
+      if (!directChildOf(parameter, owner) || result?.kind !== "declared" || result.arguments[index] !== selected.value)
+        return fail("a construction binding must agree with its actual class binder and checked instance argument");
+    }
     binders?.set(binder.node, parameter);
     bindings.push({ kind: "bound", parameter, type: selected.value });
     if (explicit !== null) typeArguments.push(selected.value);
   }
   const selected = signatureOf(conversion, appliedId);
   if (selected.kind !== "complete") return selected;
+  if (constructing && (read.kind !== "available" || readSignature(deps.types, selected.value)?.result !== read.value))
+    return fail("the selected construct signature must retain its actual checked instance result");
   const contributions: Hir.HirInferenceContribution[] = [];
   if (candidate.inferenceContributions.value.length !== 0) {
     const declaredSignature = signatureOf(conversion, originalId);
@@ -411,7 +481,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
       let declaredFormal: RawTypeId | undefined;
       if (origin.kind === "argument") {
         const argument = parameters[origin.effectiveArgumentIndex];
-        const syntax = argument === undefined ? undefined : node.arguments.nodes[argument.sourceArgumentIndex];
+        const syntax = argument === undefined ? undefined : node.arguments?.nodes[argument.sourceArgumentIndex];
         if (argument?.parameterIndex !== origin.parameterIndex || !sameSource(argument.sourceArgument, origin.subject)
           || syntax === undefined || !sameSource(origin.subject, { module: raw.module, node: syntax.id })
           || rawSelector?.kind !== "parameter" || rawSelector.signature !== originalId || rawSelector.index !== origin.parameterIndex)
@@ -449,12 +519,16 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
   return { kind: "complete", value: { declared, declaredId: originalId, declaration: original, typeArguments,
     candidate: { ordinal: candidate.ordinal, declaration: definition,
     appliedSignature: { kind: "available", value: selected.value },
-    bindings: { kind: "available", value: { classBindings: [], methodBindings: bindings, capturedBindings: [], selfBindings: [] } },
+    bindings: constructing ? completeClassBindings && owner !== null && read.kind === "available"
+      ? { kind: "available", value: { classBindings: bindings, methodBindings: [], capturedBindings: [],
+        selfBindings: [{ kind: "bound", owner, type: read.value }] } }
+      : { kind: "unavailable", reason: "missing-original-component", causes: [] }
+      : { kind: "available", value: { classBindings: [], methodBindings: bindings, capturedBindings: [], selfBindings: [] } },
     conditionalFailure: { kind: "available", value: null }, contributions } } };
 }
 
-export function lowerRejectedCall(conversion: TypeConversion, node: Call, call: RejectedCall,
-  contextual: Hir.CapturedFact<TyId | null>): ConversionResult<{
+export function lowerRejectedCall(conversion: TypeConversion, node: Call | Construction, call: RejectedCall,
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): ConversionResult<{
     readonly candidates: readonly Hir.HirCandidate[];
     readonly failure: Extract<Hir.CapturedFact<never>, { readonly kind: "unavailable" }>;
   }> {
@@ -508,7 +582,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call, call: 
     }
     const evidence = verifyRejectedEvidence(conversion, candidate, invocation, candidateRoots);
     if (evidence.kind !== "complete") return evidence;
-    const selected = lowerCandidate(conversion, node, candidate, original, contextual);
+    const selected = lowerCandidate(conversion, node, candidate, original, contextual, read);
     if (selected.kind !== "complete") return selected;
     const diagnostic = candidate.diagnostics[0];
     const originalDiagnostic = diagnostic === undefined ? undefined : raw.checkerDiagnostics[diagnostic.index];

@@ -51,7 +51,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
   "EmptyStatement", "DebuggerStatement", "LabeledStatement",
   "BinaryExpression", "ConditionalExpression", "ColonToken", "PrefixUnaryExpression", "PostfixUnaryExpression", "PlusToken", "EqualsToken",
-  "CallExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "VoidExpression",
+  "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "VoidExpression",
   "AsExpression", "TypeAssertionExpression", "SatisfiesExpression", "NonNullExpression",
   "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "EqualsEqualsToken", "EqualsEqualsEqualsToken", "ExclamationEqualsToken", "ExclamationEqualsEqualsToken",
   "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken",
@@ -1295,7 +1295,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         operatorToken: token(node.operatorToken), right: expression(lowering, node.right),
         tsonic: { core: coreOf(lowering, node.id), role: sequence ? "sequence" : logical !== null ? "short-circuit" : arithmetic ? "arithmetic" : "comparison", value: value.value } } };
     }
-    case "CallExpression": {
+    case "CallExpression": case "NewExpression": {
       let application: Hir.HirApplication | null = null;
       let selectedDeclaration: RawNodeRef | null = null;
       const read = value.value.views.read;
@@ -1303,7 +1303,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         && read.causes.length !== 0 && !lowering.calls.has(node.id) ? read : null;
       if (context === "execution") {
         if (failure === null) {
-          const selected = applicationOf(lowering, node, value.value.views.contextual);
+          const selected = applicationOf(lowering, node, value.value.views.contextual, read);
           if (selected.kind !== "complete") return selected;
           application = selected.value;
           selectedDeclaration = selected.declaration;
@@ -1322,11 +1322,17 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           return throwInvariant(invariant("A checked call must agree with its actual authored argument types."));
         typeArguments.push(checked.value);
       }
-      return { kind: "complete", value: { ...headerOf(node), kind: "CallExpression", expression: expression(lowering, node.expression), questionDotToken: null,
-        typeArguments: node.typeArguments === null ? null : { loc: node.typeArguments.loc, nodes: typeArguments },
-        arguments: { loc: node.arguments.loc, nodes: node.arguments.nodes.map(argument => expression(lowering, argument)) },
-        tsonic: { core: coreOf(lowering, node.id, selectedDeclaration), ...value.value, application: application === null
-          ? failure ?? { kind: "unavailable", reason: "not-provided", causes: [] } : { kind: "available", value: application } } } };
+      const metadata: Hir.CheckedApplication = { core: coreOf(lowering, node.id, selectedDeclaration), ...value.value,
+        application: application === null ? failure ?? { kind: "unavailable", reason: "not-provided", causes: [] }
+          : { kind: "available", value: application } };
+      const header = headerOf(node);
+      const callee = expression(lowering, node.expression);
+      const types = node.typeArguments === null ? null : { loc: node.typeArguments.loc, nodes: typeArguments };
+      return { kind: "complete", value: node.kind === "CallExpression"
+        ? { ...header, kind: node.kind, expression: callee, questionDotToken: null, typeArguments: types,
+          arguments: invocationOperands(lowering, node.arguments), tsonic: metadata }
+        : { ...header, kind: node.kind, expression: callee, typeArguments: types,
+          arguments: node.arguments === null ? null : invocationOperands(lowering, node.arguments), tsonic: metadata } };
     }
     case "ObjectLiteralExpression": case "ArrayLiteralExpression": {
       const own = value.value.views.read;
@@ -1406,8 +1412,12 @@ function completeExpression(lowering: Lowering, node: Hir.Expression<Syntax>, ow
 type CallApplicationResult = Exclude<ConversionResult<Hir.HirApplication>, { readonly kind: "complete" }> |
   { readonly kind: "complete"; readonly value: Hir.HirApplication; readonly declaration: RawNodeRef | null };
 
-function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
-  contextual: Hir.CapturedFact<TyId | null>): CallApplicationResult {
+function invocationOperands(lowering: Lowering, source: Hir.NodeList<Hir.Expression<Syntax>>): Hir.NodeList<Hir.Expression<Checked>> {
+  return { loc: source.loc, nodes: source.nodes.map(argument => expression(lowering, argument)) };
+}
+
+function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hir.NewExpression<Syntax>,
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): CallApplicationResult {
   const call = lowering.calls.get(node.id);
   if (call === undefined || call.kind === "untyped") return throwInvariant(invariant("A lowered call needs its actual captured selection."));
   const body = lowering.bodyOf.get(node.id);
@@ -1420,7 +1430,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
   let authoredOffers: Hir.HirAuthoredOffers | null;
   let declaration: RawNodeRef | null;
   if (call.kind === "applicable") {
-    const selected = lowerCall(lowering, node, call, contextual, lowering);
+    const selected = lowerCall(lowering, node, call, contextual, lowering, read);
     if (selected.kind !== "complete") return selected;
     const candidate = selected.value.candidate;
     candidates = [candidate];
@@ -1429,7 +1439,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
     authoredOffers = selected.value.authoredOffers;
     declaration = selected.value.declaration;
   } else {
-    const rejected = lowerRejectedCall(lowering, node, call, contextual);
+    const rejected = lowerRejectedCall(lowering, node, call, contextual, read);
     if (rejected.kind !== "complete") return rejected;
     candidates = rejected.value.candidates;
     typeArguments = [];
@@ -1439,7 +1449,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
   }
   const arguments_: Hir.HirArgument[] = [];
   let hasSpread = false;
-  for (const argument of node.arguments.nodes) {
+  for (const argument of node.arguments?.nodes ?? []) {
     if (argument.kind !== "SpreadElement") {
       arguments_.push({ kind: "value", expression: argument.id });
       continue;
@@ -1471,7 +1481,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
   }
   lists.push({ id, candidates });
   lowering.candidateLists.set(body, lists);
-  return { kind: "complete", declaration, value: { kind: "call", receiver: null, arguments: arguments_,
+  return { kind: "complete", declaration, value: { kind: node.kind === "CallExpression" ? "call" : "construct", receiver: null, arguments: arguments_,
     typeArguments, candidates: { kind: "available", value: id }, resolvedSignature, authoredOffers } };
 }
 
