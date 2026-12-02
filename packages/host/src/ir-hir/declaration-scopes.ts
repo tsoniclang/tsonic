@@ -93,6 +93,7 @@ function environments(nodes: readonly HirNode[]): readonly BindingScope[] {
   return scopes;
 }
 
+const CLASS_FACETS: NominalDefinition = { kind: "declared", facets: ["instance", "value"] };
 const INTERFACE_INSTANCE: NominalDefinition = { kind: "declared", facets: ["instance"] };
 const ENUM_INSTANCE: NominalDefinition = { kind: "enum", facets: ["instance"] };
 
@@ -111,6 +112,8 @@ export const deriveDeclarationScopes: DeriveDeclarationScopes = (module, nodes) 
     nominalOf: definition => {
       const node = declarations.get(definition);
       const selected = node === undefined ? undefined : nodes[node];
+      if (selected?.kind === "ClassDeclaration" || selected?.kind === "ClassExpression")
+        return selected.tsonic.definition === definition ? CLASS_FACETS : null;
       return selected?.kind === "InterfaceDeclaration" ? INTERFACE_INSTANCE : selected?.kind === "EnumDeclaration" ? ENUM_INSTANCE
         : selected?.kind === "TypeAliasDeclaration" ? { kind: "alias", parameterCount: selected.typeParameters?.nodes.length ?? 0 } : null;
     },

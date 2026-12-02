@@ -39,6 +39,33 @@ test("authored class callables own their actual signatures, formals, defaults an
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
+test("captured class instance and value facets verify against their actual checked class", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    interface Wrong { read(): boolean; }
+    class Box { constructor(value: boolean) {} }
+    export function make(value: boolean) { return new Box(value); }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const source = captured.value;
+  const { module } = source.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [wrong, box] = module.tree.statements.nodes;
+  const table = fixture.types.viewTypes(source.types);
+  const facets = table.terms.filter(row => row.kind === "declared" && row.definition === box.tsonic.definition)
+    .map(row => row.facet).sort();
+  assert.deepEqual([...new Set(facets)], ["instance", "value"]);
+  const verify = nominalOf => fixture.types.verifyTypes({ table, nominalOf, bindings: [], evidence: [],
+    nodeExists: reference => source.checked.nodeOf(reference) !== null, localExists: source.checked.localExists });
+  assert.deepEqual(verify(source.nominalOf), []);
+  const foreign = verify(definition => source.nominalOf(definition === box.tsonic.definition ? wrong.tsonic.definition : definition));
+  const invalid = [...table.terms.entries()].filter(([, row]) => row.kind === "declared"
+    && row.definition === box.tsonic.definition && row.facet === "value").map(([type]) => type);
+  assert.deepEqual(foreign.map(row => [row.rule, row.site.kind, row.site.type]),
+    invalid.map(type => ["nominal-definition", "type", type]));
+});
+
 test("Decls places the exact authored constructor endpoint from the real checked class body", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

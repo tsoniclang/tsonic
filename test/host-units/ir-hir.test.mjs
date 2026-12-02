@@ -1816,6 +1816,8 @@ test("checked declaration scopes retain lexical, static, explicit receiver and n
   const absent = identity("absent");
   const missingNode = identity("missingNode");
   root.items.push({ definition: missingNode, node: nodes.length });
+  const crossedClass = identity("crossedClass");
+  root.items.push({ definition: crossedClass, node: rootClass.id });
   const scopes = product.deriveDeclarationScopes(root, nodes);
   const scope = entry => scopes.bindingScopeOf(entry.tsonic.definition);
   assert.equal(scopes.module === root, true);
@@ -1830,7 +1832,9 @@ test("checked declaration scopes retain lexical, static, explicit receiver and n
   assert.deepEqual(scope(namedFunction), emptyScope());
   assert.deepEqual(scope(functionValue), emptyScope());
   assert.deepEqual(scopes.nominalOf(interfaceOwner), { kind: "declared", facets: ["instance"] });
-  for (const definition of [classOwner, absent, missingNode]) assert.equal(scopes.nominalOf(definition), null);
+  for (const definition of [classOwner, inner])
+    assert.deepEqual(scopes.nominalOf(definition), { kind: "declared", facets: ["instance", "value"] });
+  for (const definition of [crossedClass, absent, missingNode]) assert.equal(scopes.nominalOf(definition), null);
   for (const definition of [absent, missingNode]) assert.equal(scopes.bindingScopeOf(definition), null);
   assert.throws(() => product.deriveDeclarationScopes(root, nodes.slice(1)), /not the module's own/u);
 });
