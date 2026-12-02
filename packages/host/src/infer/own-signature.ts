@@ -29,11 +29,21 @@ export function bindingDefaultOf(body: HirBody, owner: HirNode): CheckedBinding 
     && identity.value.ordinal === 0 ? owner.tsonic : null;
 }
 
+export function isClassStaticInitializer(body: HirBody, owner: HirNode, port: string): boolean {
+  if (owner.kind !== "ClassStaticBlockDeclaration") return false;
+  const identity = decodeBodyId(body.body);
+  if (owner.tsonic.definition !== body.owner || owner.tsonic.body !== body.body || owner.body !== body.root
+    || identity.kind !== "decoded" || identity.value.owner !== body.owner || identity.value.role !== "class-static-initializer"
+    || identity.value.ordinal !== 0 || body.params.length !== 0)
+    return callerDefect(port, "a class static initializer must retain its actual checked block and owner");
+  return true;
+}
+
 export function ownSignatureRequest(deps: GroupDeps, body: HirBody, port: string,
   ownDefinitions: ReadonlySet<DefId>): DeclaredSignatureRequest | null {
   if (isLayoutOperand(body)) return null;
   const owner = deps.itemOf(body.owner);
-  if (owner.kind === "SourceFile") return null;
+  if (owner.kind === "SourceFile" || isClassStaticInitializer(body, owner, port)) return null;
   if (bindingDefaultOf(body, owner) !== null) return null;
   if ((owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember")
     && "initializer" in owner.tsonic && owner.tsonic.initializer === body.body) return null;

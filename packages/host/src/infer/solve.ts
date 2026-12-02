@@ -13,7 +13,7 @@ import { checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
-import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
+import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
 import { issueMemberSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
@@ -418,8 +418,9 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     if (body.asynchronous || body.generator) return notInferredYet(PORT, "the solved execution channels of an async or generator body", body.root.origin);
     const instance: BodyInstance = { body: reference, bindings: { kind: "parametric" } };
     const layout = isLayoutOperand(body);
-    if (owner.kind === "SourceFile" && !layout) return { kind: "placeSignature", placement: { kind: "execution-body", instance,
-      completion: internType(deps.types, { kind: "intrinsic", intrinsic: "void" }), error: null } };
+    if ((owner.kind === "SourceFile" && !layout) || isClassStaticInitializer(body, owner, PORT))
+      return { kind: "placeSignature", placement: { kind: "execution-body", instance,
+        completion: internType(deps.types, { kind: "intrinsic", intrinsic: "void" }), error: null } };
     const initializer = (owner.kind === "Parameter" || owner.kind === "VariableDeclaration" ||
       owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember") && "initializer" in owner.tsonic ? owner.tsonic : null;
     const binding = bindingDefaultOf(body, owner);

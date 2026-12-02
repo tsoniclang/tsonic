@@ -2037,6 +2037,35 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("a static block has its own execution-only placement and cannot borrow a peer's block", () => {
+  const actual = ready(`
+    function control(value: boolean): boolean { return value; }
+    class First { static { let flag: boolean = true; flag = false; } }
+    class Second { static { let flag: boolean = true; flag = false; } }
+  `);
+  const [, first, second] = actual.checked.tree.statements.nodes.map(declaration => declaration.members?.nodes[0]);
+  const body = actual.domain.bodyOf.get(first.tsonic.body);
+  const group = actual.inputs.groups.find(row => row.bodies.includes(body.body));
+  assert.ok(group);
+  const deps = actual.inputs.inference;
+  assert.throws(() => wiring.infer.constraintsOf({ ...deps, itemOf: definition => definition === body.owner ? second : deps.itemOf(definition) }, group),
+    /a class static initializer must retain its actual checked block and owner/u);
+  const completed = actual.database.run(actual.queries.solutionOf, group.id);
+  assert.equal(completed.kind, "completed");
+  const { constraints, solution, placed } = completed.value;
+  const placement = placed.get(body.body);
+  assert.equal(placement.request, null);
+  assert.equal(placement.signature.declaration, null);
+  assert.deepEqual(placement.signature.owner, { kind: "body", value: { body: body.body, node: first.body.id } });
+  assert.deepEqual(placement.signature.parameters, []);
+  const typing = solution.bodies.find(row => row.body === body.body);
+  assert.equal(typing.signature, placement.signature.id);
+  assert.deepEqual(fixture.types.readType(actual.interner, typing.completion), { kind: "intrinsic", intrinsic: "void" });
+  const flows = constraints.constraints.find(row => row.body === body.body).constraints.filter(row => row.kind === "flow");
+  assert.deepEqual(flows.map(row => [row.role, row.occurrence]),
+    [["assignment", { body: body.body, node: first.body.statements.nodes[1].expression.right.id }]]);
+});
+
 test("rejected construction reports independent original checker evidence before generating constraints", () => {
   const actual = ready(`
     export function rejected(): boolean {
