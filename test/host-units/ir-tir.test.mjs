@@ -23,7 +23,7 @@ import {
 } from "./fixtures/tir-member-scenario.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
-import { parseSources, readImportGraph } from "../architecture/host/import-graph.mjs";
+import { parseSources } from "../architecture/host/import-graph.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
@@ -9194,14 +9194,15 @@ test("fresh strict whole-owner isolation includes every current executable TIR m
     }
   }
   const files = new Map(candidates.map(path => [path, readFileSync(resolve(repository, path), "utf8")]));
-  const graph = readImportGraph(parseSources(files), files);
+  const deps = isolationDeps(tooling, roots);
+  const graph = await deps.graph(files);
   const interfaceSources = [...new Set(graph.filter(edge => sourceFiles.includes(edge.source) && edge.target !== null &&
     !sourceFiles.includes(edge.target)).map(edge => edge.target))];
   const closure = new Set(interfaceSources);
   for (const path of closure) for (const edge of graph) {
     if (edge.source === path && edge.target !== null) closure.add(edge.target);
   }
-  const report = await compileIsolated(isolationDeps(tooling, roots), module, { root: repository, sourceFiles,
+  const report = await compileIsolated(deps, module, { root: repository, sourceFiles,
     interfaceSources, declarationSources: [...closure].sort(), outputDirectory: ".temp/ir-tir-isolation" });
   writeFileSync(resolve(repository, ".temp/ir-tir-isolation-report.json"), `${JSON.stringify(report, null, 2)}\n`);
   assert.equal(report.status, "passed", JSON.stringify(report.findings).slice(0, 5000));
