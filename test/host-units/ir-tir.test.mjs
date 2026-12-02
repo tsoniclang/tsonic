@@ -220,6 +220,166 @@ test("TIR rejects the actual structural context as the product of an inferred tu
     && row.detail[0].value === "a fixed tuple literal requires its actual authored inventory and selected inline product"), true);
 });
 
+test("TIR field bindings read the independently checked destination and default at their paid occurrences", async () => {
+  const fixture = await loadFrontFixture();
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyPatternBinding } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function fallback(): boolean { return false; }
+    export function read(box: { first?: boolean; second?: boolean; present: boolean }): boolean {
+      const { first = fallback(), second = fallback(), present } = box;
+      return first && second && present;
+    }
+  `);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+  const declaration = reader.source.tree.statements.nodes[1];
+  const body = reader.bodyOf({ body: declaration.tsonic.body, bindings: { kind: "parametric" } });
+  const [statement, returned] = body.root.statements.nodes;
+  const candidate = statement.declarationList.declarations.nodes[0];
+  const original = reader.nodeOf({ kind: "body", value: { body: body.body, node: candidate.id } });
+  assert.equal(original === checked.value.checked.nodeOf({ kind: "body", value: { body: body.body, node: candidate.id } }), true);
+  const [first, second, present] = candidate.name.elements.nodes;
+  const [firstSource, secondSource] = original.name.elements.nodes;
+  assert.equal(first.tsonic.role, "field-binding");
+  assert.equal(second.tsonic.role, "field-binding");
+  assert.equal(present.tsonic.role, "field-binding");
+  assert.equal(first.tsonic.storage, second.tsonic.storage);
+  assert.equal(first.tsonic.present, first.tsonic.storage);
+  assert.equal(second.tsonic.present, second.tsonic.storage);
+  assert.equal(present.tsonic.present, null);
+  assert.deepEqual(present.initializer, { kind: "none" });
+  assert.notEqual(first.tsonic.initializer, second.tsonic.initializer);
+  assert.notEqual(firstSource.initializer.id, secondSource.initializer.id);
+  assert.equal(checked.value.checked.bodies.get(first.tsonic.initializer).root === firstSource.initializer, true);
+  assert.equal(checked.value.checked.bodies.get(second.tsonic.initializer).root === secondSource.initializer, true);
+  const requests = [];
+  const verifyBody = verifyTir({ ...reader, memberTableOf(instance, occurrence) {
+    const table = reader.memberTableOf(instance, occurrence);
+    requests.push([instance.body, instance.bindings.kind, occurrence.kind, occurrence.node, occurrence.ordinal, table?.receiver]);
+    return table;
+  } }, tirReadyReadAdmission(createAccount(input.limits.dataflow)));
+  assert.deepEqual(verifyBody(body), { kind: "complete", violations: [] });
+  assert.deepEqual(requests, [first, second, present].map(element =>
+    [body.body, "parametric", "selection", element.id, 0, candidate.name.tsonic.storage]));
+
+  const withElements = (variable, nodes) => ({ ...variable,
+    name: { ...variable.name, elements: { ...variable.name.elements, nodes } },
+  });
+  const verify = (offered, authored, types, account) => {
+    const violations = [];
+    const stop = verifyPatternBinding(offered, authored, types, tirReadyReadAdmission(account),
+      (rule, site, detail) => violations.push([rule, site.id, detail]));
+    return { stop, violations };
+  };
+  const qualified = (element, detail) => ["binding-storage", element.id, detail];
+  for (const [crossed, detail] of [
+    [{ ...first, tsonic: { ...first.tsonic, declaration: second.tsonic.declaration } },
+      "a data-field binding retains its independently checked destination"],
+    [{ ...first, initializer: second.initializer },
+      "an authored default retains its actual independently placed expression"],
+    [{ ...first, tsonic: { ...first.tsonic, present: null } },
+      "the field read and selected native present value must fit the actual binding storage"],
+  ]) {
+    const offered = withElements(candidate, [crossed, second, present]);
+    assert.deepEqual(verify(offered, original, reader.types, createAccount(input.limits.dataflow)),
+      { stop: null, violations: [qualified(first, detail)] });
+  }
+  const list = statement.declarationList;
+  const wrongDefault = withElements(candidate, [{ ...first, initializer: second.initializer }, second, present]);
+  const badBody = { ...body, root: { ...body.root, statements: { ...body.root.statements, nodes: [
+    { ...statement, declarationList: { ...list, declarations: { ...list.declarations, nodes: [wrongDefault] } } }, returned,
+  ] } } };
+  const rejected = verifyBody(badBody);
+  assert.equal(rejected.kind, "complete");
+  assert.equal(rejected.violations.some(row => row.rule === "binding-storage" && row.site.node === first.id
+    && row.detail[0].value === "an authored default retains its actual independently placed expression"), true);
+
+  const optional = first.tsonic.field.decision.read;
+  assert.equal(optional, second.tsonic.field.decision.read);
+  assert.equal(reader.types.terms[optional].kind, "optional");
+  const booleanPair = reader.types.terms[optional].value;
+  const pair = reader.types.terms[booleanPair];
+  assert.equal(pair.kind, "union");
+  assert.deepEqual(pair.members.map(type => reader.types.terms[type].value.value).sort(), [false, true]);
+  for (const type of pair.members) assert.equal(reader.types.terms[type].base, first.tsonic.present);
+  assert.equal(present.tsonic.field.decision.read, first.tsonic.present);
+  const typeReads = [
+    [optional, "optional-type"], [booleanPair, "boolean-pair"],
+    [pair.members[0], "first-literal"], [pair.members[1], "second-literal"], [first.tsonic.present, "present-type"],
+  ];
+  const optionalPayloadReads = typeReads.slice(1).map(([, role]) => [role]);
+  const admittedPair = index => ["typed-slot", "checked-slot", "typed-role", "destination", "storage", "checked-role", "default-kind"]
+    .map(role => `${index}:${role}`);
+  const traceAt = [
+    [], admittedPair(0),
+    ["0:field", "0:read", "optional-type"], ...optionalPayloadReads,
+    admittedPair(1),
+    ["1:field", "1:read", "optional-type"], ...optionalPayloadReads,
+    admittedPair(2),
+    ["2:field", "2:read", "present-type"],
+  ];
+  for (let maximumWork = 0; maximumWork <= traceAt.length; maximumWork += 1) {
+    const reads = [];
+    const observe = (vector, index, kind) => {
+      const element = vector[index];
+      const role = element.tsonic;
+      const member = kind === "typed" ? role.field : null;
+      const payload = member === null ? role : {
+        ...role,
+        get declaration() { reads.push(`${index}:destination`); return role.declaration; },
+        get storage() { reads.push(`${index}:storage`); return role.storage; },
+        get field() {
+          reads.push(`${index}:field`);
+          return { ...member, decision: { ...member.decision, get read() {
+            reads.push(`${index}:read`);
+            return member.decision.read;
+          } } };
+        },
+      };
+      const initializer = kind === "checked" ? element.initializer : { ...element.initializer,
+        get kind() { reads.push(`${index}:default-kind`); return element.initializer.kind; },
+      };
+      return { ...element, initializer, get tsonic() { reads.push(`${index}:${kind}-role`); return payload; } };
+    };
+    const slots = (nodes, kind) => {
+      const observed = nodes.map((_, index) => observe(nodes, index, kind));
+      const reached = observed.slice();
+      for (const [index, element] of observed.entries())
+        Object.defineProperty(reached, index, { get() { reads.push(`${index}:${kind}-slot`); return element; } });
+      return reached;
+    };
+    const offered = withElements(candidate, slots(candidate.name.elements.nodes, "typed"));
+    const authored = withElements(original, slots(original.name.elements.nodes, "checked"));
+    const terms = reader.types.terms.slice();
+    for (const [type, role] of typeReads)
+      Object.defineProperty(terms, type, { get() { reads.push(role); return reader.types.terms[type]; } });
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const types = { ...reader.types, terms };
+    const result = verify(offered, authored, types, account);
+    const expected = traceAt.slice(0, maximumWork).flat();
+    assert.deepEqual(reads, expected, `read prefix at work cap ${maximumWork}`);
+    assert.deepEqual(result.violations, []);
+    assert.equal(InvocationAccount.stateOf(account).work, maximumWork);
+    assert.equal(InvocationAccount.stateOf(account).entries, 0);
+    if (maximumWork === traceAt.length) assert.equal(result.stop, null);
+    else {
+      assert.deepEqual(result.stop, { kind: "resource-limit", dimension: "work", maximum: maximumWork });
+      assert.equal(result.stop === accountFailure(account), true);
+      assert.equal(verify(offered, authored, types, account).stop === result.stop, true);
+      assert.deepEqual(reads, expected, `retained refusal at work cap ${maximumWork}`);
+    }
+  }
+});
+
 test("TIR verifies interface header type bindings independently of the candidate's valid type table", async () => {
   const fixture = await loadFrontFixture();
   const { createAccount, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");

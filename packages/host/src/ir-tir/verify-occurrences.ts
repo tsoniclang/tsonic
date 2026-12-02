@@ -395,42 +395,51 @@ const assignmentTokens: readonly string[] = (["EqualsToken", "PlusEqualsToken", 
 
 function verifyFieldBindings<Stop extends object>(typed: BindingPattern<TypedPhase>, checked: BindingPattern<CheckedPhase>,
   types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
-  if (typed.elements.nodes.length !== checked.elements.nodes.length || types.terms[typed.tsonic.storage]?.kind !== "shape") {
+  const slots = typed.elements.nodes;
+  const authoredSlots = checked.elements.nodes;
+  if (slots.length !== authoredSlots.length || types.terms[typed.tsonic.storage]?.kind !== "shape") {
     emit("binding-storage", typed, "an object binding retains its actual closed receiver and authored field count");
     return null;
   }
-  for (let position = 0; position < typed.elements.nodes.length; position += 1) {
+  const malformed = "an object binding retains its actual ordered field and named destination";
+  for (let position = 0; position < slots.length; position += 1) {
     const paid = admit({ kind: "row" });
     if (paid !== null) return paid;
-    const element = typed.elements.nodes[position];
-    const authored = checked.elements.nodes[position];
+    const element = slots[position];
+    const authored = authoredSlots[position];
     if (element === undefined || authored?.id !== element.id || element.name?.kind !== "Identifier"
-      || element.dotDotDotToken !== null || element.tsonic.role !== "field-binding") {
-      emit("binding-storage", element ?? typed, "an object binding retains its actual ordered field and named destination");
+      || element.dotDotDotToken !== null) {
+      emit("binding-storage", element ?? typed, malformed);
       continue;
     }
     const binding = element.tsonic;
-    const target = authored.tsonic.declaration;
-    if (target === null || (target.kind === "local" ? binding.declaration.kind !== "local" || !sameLocalReference(binding.declaration.local, target.local)
-      : binding.declaration.kind !== "definition" || binding.declaration.definition !== target.definition)
-      || authored.tsonic.declaredType.kind !== "available" || authored.tsonic.declaredType.value !== binding.storage)
+    if (binding.role !== "field-binding") {
+      emit("binding-storage", element, malformed);
+      continue;
+    }
+    const { declaration: destination, storage } = binding;
+    const { declaration: target, declaredType } = authored.tsonic;
+    if (target === null || (target.kind === "local" ? destination.kind !== "local" || !sameLocalReference(destination.local, target.local)
+      : destination.kind !== "definition" || destination.definition !== target.definition)
+      || declaredType.kind !== "available" || declaredType.value !== storage)
       emit("binding-storage", element, "a data-field binding retains its independently checked destination");
     const initializer = element.initializer;
-    if ((initializer.kind === "none" ? undefined : initializer.root.id) !== authored.initializer?.id
-      || (initializer.kind === "none") !== (binding.initializer === null))
+    const defaulted = initializer.kind !== "none";
+    if ((defaulted ? initializer.root.id : undefined) !== authored.initializer?.id
+      || defaulted !== (binding.initializer !== null))
       emit("binding-storage", element, "an authored default retains its actual independently placed expression");
-    const read = binding.field.decision.read;
     const beforeRead = admit({ kind: "row" });
     if (beforeRead !== null) return beforeRead;
+    const read = binding.field.decision.read;
     const term = read === null ? undefined : types.terms[read];
     let stopped: Stop | null = null;
-    const domain = term?.kind === "optional" && initializer.kind !== "none" ? optionalValueDomainOf(term, type => {
+    const domain = term?.kind === "optional" && defaulted ? optionalValueDomainOf(term, type => {
       stopped ??= admit({ kind: "row" });
       return stopped === null ? types.terms[type] ?? null : null;
     }) : null;
     if (stopped !== null) return stopped;
-    if (term === undefined || (domain === null ? binding.present !== null || read !== binding.storage
-      : domain.kind !== "optional-value" || binding.present !== domain.present || binding.storage !== domain.present))
+    if (term === undefined || (domain === null ? binding.present !== null || read !== storage
+      : domain.kind !== "optional-value" || binding.present !== domain.present || storage !== domain.present))
       emit("binding-storage", element, "the field read and selected native present value must fit the actual binding storage");
   }
   return null;
