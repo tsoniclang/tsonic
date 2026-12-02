@@ -933,8 +933,9 @@ test("a static access through a derived value does not activate the inherited co
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
-    class Base { constructor(value: boolean) {} static flag:boolean=false; }
-    class Derived extends Base {}
+    class Base<T> { constructor(value:T) {} static flag:boolean=false; }
+    class Intermediate<U> extends Base<U> {}
+    class Derived extends Intermediate<boolean> {}
     export function run():boolean { return Derived.flag; }
   `, ["run"]);
   const answer = analyzeHostProgram(input);

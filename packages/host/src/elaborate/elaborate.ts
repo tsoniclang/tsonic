@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedClassMemberTemplateOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -567,7 +567,32 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   }
 
   const signature = deps.signatureOf(typing.signature);
-  if (signature.typeParameters.length !== 0 && (instance.bindings.kind !== "parametric"
+  if (signature.kind === "construct") {
+    const unit = { query: "elaborateBody", key: body.body };
+    const paid = admitTypePublicationStep(deps.typeWork, 1 + body.owner.length);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, rootOrigin, unit);
+    const checked = deps.itemOf(body.owner);
+    if (checked.kind !== "Constructor" || typeof checkedCallableBodyOf(checked, body) === "string"
+      || signature.declaration !== body.owner || signature.owner?.kind !== "item"
+      || signature.owner.value.owner !== body.owner || signature.owner.value.node !== checked.id
+      || checked.tsonic.parent === null || scope.methodParameters.length !== 0)
+      return callerDefect("a constructor signature must belong to its actual checked constructor endpoint", rootOrigin);
+    const classRead = admitTypePublicationStep(deps.typeWork, 1 + checked.tsonic.parent.length);
+    if (classRead !== null) return refuseTypeConstruction(deps.typeWork, classRead, rootOrigin, unit);
+    const owner = deps.itemOf(checked.tsonic.parent);
+    if (owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression" || checked.parent !== owner.id
+      || owner.tsonic.definition !== checked.tsonic.parent
+      || owner.tsonic.parameters.length !== scope.classParameters.length || signature.typeParameters.length !== scope.classParameters.length)
+      return callerDefect("a constructor signature must retain its actual class binders", rootOrigin);
+    for (let position = 0; position < scope.classParameters.length; position += 1) {
+      const row = admitTypePublicationStep(deps.typeWork);
+      if (row !== null) return refuseTypeConstruction(deps.typeWork, row, rootOrigin, unit);
+      const binder = scope.classParameters[position];
+      if (binder === undefined || owner.tsonic.parameters[position]?.declaration !== binder
+        || signature.typeParameters[position]?.declaration !== binder)
+        return callerDefect("a constructor signature must retain its actual ordered class binders", rootOrigin);
+    }
+  } else if (signature.typeParameters.length !== 0 && (instance.bindings.kind !== "parametric"
     || signature.typeParameters.length !== scope.methodParameters.length
     || signature.typeParameters.some((parameter, ordinal) => parameter.declaration !== scope.methodParameters[ordinal])))
     callerDefect("the signature must retain the actual ordered callable binders", rootOrigin);

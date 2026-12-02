@@ -95,6 +95,20 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
     };
     if (ready?.body !== body || ready.bindings.kind !== "parametric" || ready.owner !== owner || ready.root !== root) return reject();
     if (result.kind === "initializer") return ready.params.length === 0 && ready.completion === result.type ? null : reject();
+    if (member.kind === "Constructor") {
+      const signatureRead = admit({ kind: "row" });
+      if (signatureRead !== null) return signatureRead;
+      const signature = input.types.signatures[ready.signature];
+      if (signature?.kind !== "construct" || signature.declaration !== owner || signature.owner?.kind !== "item"
+        || signature.owner.value.owner !== owner || signature.owner.value.node !== member.id
+        || signature.typeParameters.length !== original.tsonic.parameters.length) return reject();
+      for (let position = 0; position < original.tsonic.parameters.length; position += 1) {
+        const read = admit({ kind: "row" });
+        if (read !== null) return read;
+        const authored = original.tsonic.parameters[position];
+        if (authored === undefined || signature.typeParameters[position]?.declaration !== authored.declaration) return reject();
+      }
+    }
     if (ready.params.length !== result.formals.length) return reject();
     for (let position = 0; position < result.formals.length; position += 1) {
       const row = admit({ kind: "row" });

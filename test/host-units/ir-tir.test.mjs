@@ -444,7 +444,7 @@ test("TIR checks class actions against the original member order and independent
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const input = analysisInput(fixture, "sdk-minimal",
-    "class Base {} class Counter extends Base { static flag:boolean=false; static {Counter.flag=true;} " +
+    "class Base<T> { constructor(value:T) {} } class Counter extends Base<boolean> { static flag:boolean=false; static {Counter.flag=true;} " +
     "ordinary:boolean=true; method(value:boolean):boolean{return value;} } export function run():boolean{return Counter.flag;}", ["run"]);
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
@@ -452,17 +452,24 @@ test("TIR checks class actions against the original member order and independent
   assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
   const module = input.snapshot.entryPoint;
   const reader = typed.value.verifierOf(module);
-  const original = reader.source.tree.statements.nodes[1];
-  const node = readyModuleStatements(readyModuleRoot(typed.value.modules.get(module).tree))[1];
+  const [baseSource, original] = reader.source.tree.statements.nodes;
+  const [base, node] = readyModuleStatements(readyModuleRoot(typed.value.modules.get(module).tree));
   const bindings = { kind: "parametric" };
-  const verify = (candidate, context = reader) => {
+  const verify = (candidate, context = reader, checkedClass = original) => {
     const violations = [];
-    const stop = verifyClassDeclaration(context, candidate, original, bindings,
+    const stop = verifyClassDeclaration(context, candidate, checkedClass, bindings,
       tirReadyReadAdmission(createAccount(input.limits.dataflow)), (rule, at) => violations.push([rule, at.id]));
     assert.equal(stop, null);
     return violations;
   };
   assert.deepEqual(verify(node), []);
+  assert.deepEqual(verify(base, reader, baseSource), []);
+  const constructor = base.members.nodes[0];
+  const owned = reader.bodyOf({ body: constructor.tsonic.template.body, bindings });
+  const signature = reader.types.signatures[owned.signature];
+  assert.equal(signature.typeParameters[0].declaration, baseSource.tsonic.parameters[0].declaration);
+  assert.deepEqual(verify(base, { ...reader, types: { ...reader.types, signatures: reader.types.signatures.map(row =>
+    row === signature ? { ...row, typeParameters: [] } : row) } }, baseSource), [["nested-template-identity", constructor.id]]);
   const [field, block, instance, method] = node.members.nodes;
   assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [block, field, instance, method] } }),
     [["authored-node-ids-preserved", node.id], ["authored-node-ids-preserved", node.id]]);
