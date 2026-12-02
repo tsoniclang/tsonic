@@ -486,12 +486,12 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           return callerDefect("construction must have the completion of its selected action", origin);
         const plan = admitTypePublicationStep(input.typeWork, 1, (destination === null ? 5 : 9) + (allocation ? 1 : 0));
         if (plan !== null) return refuseTypeConstruction(input.typeWork, plan, origin, input.unit);
-        const { bindings } = target;
+        const { bindings, inherited } = target;
         let invocation: ConstructorInvocation;
         if (target.kind === "implicit") {
           if (arguments_.length !== 0 || original.parameters.length !== 0)
             return callerDefect("an implicit constructor target has no authored formal transport", origin);
-          invocation = { kind: "implicit", instance: target.instance, owner, bindings };
+          invocation = { kind: "implicit", instance: target.instance, owner, bindings, inherited };
         } else {
           if (target.signature.kind !== "construct" || target.signature.declaration !== owner.owner
             || target.signature.result !== target.instance || target.signature.typeParameters.length !== 0)
@@ -501,7 +501,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           const parameters = mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
             occurrence, origin, application.arguments, input.referenceArgument, input, "constructor");
           if (parameters.kind === "refused") return parameters;
-          invocation = { kind: "declared", instance: target.instance, owner, bindings,
+          invocation = { kind: "declared", instance: target.instance, owner, bindings, inherited,
             endpoint: target.endpoint, signature: target.signature.id, ordinal: target.request.ordinal, parameters: parameters.value };
         }
         return { kind: "ok", diagnostics: [], value: { selectedCandidate: null,

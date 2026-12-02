@@ -2754,7 +2754,10 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
       execution, derivedFieldInitialization: scalarGolden(fieldOrder) }),
   }, "construct");
   const allocation = failure => recordGolden("allocation", { failure: scalarGolden(failure) }, "allocation");
-  const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden };
+  const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden, inherited: arrayGolden([]) };
+  const inherited = recordGolden("InheritedConstructorStep", { heritage: recordGolden("base", {
+    instance: typeGolden, declaration: staticField, clause: scalarGolden(3, "n"), operand: scalarGolden(4, "n"), base: scalarGolden(1, "t"),
+  }, "base"), bindings: bindingGolden });
   const decisions = [recordGolden("eq", { equivalent: scalarGolden(false) }, "eq"),
     ...embeddings.flatMap(embedding => [recordGolden("flow", { embedding }, "flow"), recordGolden("literal", { embedding }, "literal")]),
     recordGolden("member", { member, refinement: nullGolden }, "member"),
@@ -2774,7 +2777,7 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ...[false, true].flatMap(writesStorage => ["none", "unwind", "abort"].map(failure =>
       recordGolden("op", { operation: operationGolden(operations[0], invocationGolden(writesStorage, failure)) }, "op"))),
     classConstruction(recordGolden("implicit", constructor, "implicit"), allocation("abort"), "after-base"),
-    classConstruction(recordGolden("declared", { ...constructor, endpoint: endpointGolden("api-body", bodyGolden),
+    classConstruction(recordGolden("declared", { ...constructor, inherited: arrayGolden([inherited]), endpoint: endpointGolden("api-body", bodyGolden),
       ordinal: scalarGolden(0), signature: scalarGolden(4, "sig"), parameters: arrayGolden(mappings) }, "declared"), allocation("unwind"), "before-base"),
     classConstruction(recordGolden("implicit", constructor, "implicit"),
       recordGolden("base-initialization", { completion: typeGolden }, "base-initialization"), "after-base"),

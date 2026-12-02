@@ -2243,14 +2243,15 @@ test("constructor constraints request their own construct endpoint without makin
   assert.ok(constraints.constraints.some(row => row.kind === "flow" && row.role === "assignment"));
 });
 
-test("new expressions contribute the solved inputs and independent checked construction to Rules", () => {
+test("new expressions contribute the solved inputs and independent checked construction to Rules", async () => {
+  const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
   const program = ready(`
     export function make(flag:boolean): Leaf<boolean> { return new Leaf<boolean>(argument(flag)); }
     export function peer(flag:boolean): Leaf<boolean> { return new Leaf<boolean>(flag); }
     export function empty(): Plain { return new Plain; }
     function argument(flag:boolean):boolean { return flag; }
     class Base<T> { constructor(flag:T) {} }
-    class Middle<V> extends Base<V> {}
+    class Middle<V> extends Base<V> { retained: boolean = true; }
     class Leaf<U> extends Middle<U> {}
     class PlainBase {}
     class Plain extends PlainBase {}
@@ -2322,6 +2323,7 @@ test("new expressions contribute the solved inputs and independent checked const
     } } } };
     const unit = { query: "solutionOf", key: group.id };
     const requests = [];
+    const bases = [];
     let firstResume = null;
     let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
     while (step.kind === "paused" && step.paused.kind === "construction") {
@@ -2330,6 +2332,7 @@ test("new expressions contribute the solved inputs and independent checked const
       const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
       const result = program.database.run(query, pending.request);
       assert.equal(result.kind, "completed");
+      if (pending.kind === "heritageOf") bases.push(result.value);
       const answer = { kind: pending.kind, request: pending.request, value: result.value };
       const state = step.paused;
       firstResume ??= () => wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
@@ -2350,6 +2353,13 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.equal(target.endpoint === base.members.nodes[0].tsonic.signatures[0], true);
       assert.equal(target.request === requests[2].request, true);
       assert.equal(target.signature.result, target.instance);
+      assert.deepEqual(target.inherited.map(row => row.heritage.declaration.owner), [leaf.tsonic.definition, middle.tsonic.definition]);
+      for (const [position, step] of target.inherited.entries()) {
+        assert.equal(step.heritage === bases[position], true);
+        assert.equal(step.bindings === requests[position].request.bindings, true);
+        assert.equal(step.heritage.base, target.inherited[position + 1]?.heritage.instance ?? target.instance);
+      }
+      assert.equal(target.inherited[0].heritage.instance, actual.selection.instance);
       const result = fixture.types.readType(program.interner, target.instance);
       assert.equal(result.definition, base.tsonic.definition);
       assert.notEqual(target.instance, actual.selection.instance);
@@ -2364,6 +2374,22 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.equal(firstAnswer.kind, "completed");
       assert.throws(() => wiring.infer.resumeSolveGroup(deps, cross.paused,
         [{ kind: "heritageOf", request: { ...firstRequest.request }, value: firstAnswer.value }]), /actual applied heritage answer/u);
+      const prefixWork = fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 10000 });
+      const prefix = wiring.infer.solveGroup({ ...deps, typeWork: prefixWork }, group, ready, unit);
+      assert.equal(prefix.requests[0].kind, "heritageOf");
+      for (const limits of [{ maximumWork: usedPublicationWork(prefixWork) + 1, maximumCreatedRecords: 10000 },
+        { maximumWork: 100000, maximumCreatedRecords: usedPublicationRecords(prefixWork) + 1 }]) {
+        const typeWork = fixture.types.createTypePublicationWork(limits);
+        const cutDeps = { ...deps, typeWork };
+        const pending = wiring.infer.solveGroup(cutDeps, group, ready, unit);
+        const [issued] = pending.requests;
+        assert.equal(issued.kind, "heritageOf");
+        const unpaid = wiring.infer.resumeSolveGroup(cutDeps, pending.paused, [{ kind: "heritageOf", request: issued.request,
+          value: { ...firstAnswer.value, get base() { assert.fail("an unpaid direct-base edge must not open the next type"); } } }]);
+        assert.equal(unpaid.kind, "done");
+        assert.equal(unpaid.value.kind, "refused");
+        assert.equal(unpaid.value === fixture.types.typePublicationRefusalOf(typeWork), true);
+      }
       const limitedWork = fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 10000 });
       const limited = { ...deps, typeWork: limitedWork };
       const waiting = wiring.infer.solveGroup(limited, group, ready, unit);
@@ -2489,6 +2515,12 @@ test("new expressions contribute the solved inputs and independent checked const
     assert.equal(irInfer.verifyInference(replace({ ...plan, execution: { kind: "allocation", failure: plan.execution.failure === "abort" ? "unwind" : "abort" } }))
       .some(row => row.rule === "operation-types" && row.detail[0].value === "construction-policy"), true);
     if (plan.target.kind === "declared") {
+      const [first, second] = plan.target.inherited;
+      for (const inherited of [[], [second, first], [{ ...first, bindings: second.bindings }, second],
+        [{ ...first, heritage: { ...first.heritage, operand: first.heritage.clause } }, second]]) {
+        assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, inherited } }))
+          .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "constructor-heritage"), true);
+      }
       assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, ordinal: plan.target.ordinal + 1 } }))
         .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "constructor-endpoint"), true);
       assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, parameters: [] } }))
@@ -2543,11 +2575,14 @@ test("authored super uses the selected base constructor and completes with check
       assert.deepEqual(fixture.types.readType(program.interner, completion), { kind: "intrinsic", intrinsic: "void" });
       const evidence = publication.constructionOf(occurrence);
       assert.equal(evidence.action === plan.execution, true);
+      assert.equal(plan.target.inherited === evidence.target.inherited, true);
       if (derived === child) {
         const endpoint = target.members.nodes[0].tsonic.signatures[0];
         assert.equal(plan.target.kind, "declared");
         assert.equal(plan.target.endpoint === endpoint, true);
         assert.notEqual(plan.target.instance, plan.selection.instance);
+        assert.deepEqual(plan.target.inherited.map(row => [row.heritage.declaration.owner, row.heritage.instance, row.heritage.base]),
+          [[base.tsonic.definition, plan.selection.instance, plan.target.instance]]);
         const formal = fixture.types.readSignature(program.interner, plan.target.signature).parameters[0];
         const argument = source.arguments.nodes[0];
         const offered = argument.tsonic.value.views.read;
@@ -2557,6 +2592,7 @@ test("authored super uses the selected base constructor and completes with check
       } else {
         assert.equal(plan.target.kind, "implicit");
         assert.equal(plan.target.owner.owner, target.tsonic.definition);
+        assert.deepEqual(plan.target.inherited, []);
         const set = publication.constraints.constraints.find(row => row.body === body);
         const constraint = set.constraints[selected.constraint.index];
         const contribution = publication.contributions.find(row => row.constraint.body === body

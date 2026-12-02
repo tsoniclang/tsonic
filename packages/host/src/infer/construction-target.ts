@@ -1,7 +1,7 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { BindingVector, SelfBinding, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
-import type { CheckedConstruction, ConstructionTarget } from "../ir-infer/contract.js";
+import type { CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { ConstructionSolveContinuation, GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest } from "./contract.js";
 import type { ConstructionSolveRequest } from "./solve-pause.js";
@@ -10,6 +10,7 @@ import { collectOriginalFact } from "./constraints.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 
 const PORT = "ConstructionTarget";
+const noInheritedConstructors: readonly InheritedConstructorStep[] = [];
 type Refusal = Extract<Result<never>, { readonly kind: "refused" }>;
 type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 
@@ -54,6 +55,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
   const visited = new Set<DefId>();
   let captured: Map<DefId, TypeBinding> | null = null;
   let enclosingSelf: Map<DefId, SelfBinding> | null = null;
+  let inherited: InheritedConstructorStep[] | null = null;
 
   const bindingsOf = (instance: TyId, definition: DefId, arguments_: readonly TyId[]): BindingVector | TypePublicationStop => {
     const setup = admit(1, 6);
@@ -161,7 +163,12 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
           || answer.value.declaration.owner !== definition || answer.value.declaration.node !== item.id)
           return callerDefect(PORT, "construction requires its actual applied heritage answer");
         const heritage = answer.value;
-        if (heritage.kind === "base") return advance(heritage.base, false);
+        if (heritage.kind === "base") {
+          const retained = admit(1, inherited === null ? 2 : 1);
+          if (retained !== null) return stopped(retained);
+          (inherited ??= []).push({ heritage, bindings });
+          return advance(heritage.base, false);
+        }
         if (heritage.kind === "unavailable") {
           const diagnostics = new Set<Diagnostic>();
           collectOriginalFact(deps, heritage.fact, diagnostics);
@@ -174,7 +181,8 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
     }
     if (written === null) {
       const retained = admit(1, 1);
-      return retained === null ? complete({ kind: "implicit", instance, owner: original, bindings }) : stopped(retained);
+      return retained === null ? complete({ kind: "implicit", instance, owner: original, bindings,
+        inherited: inherited ?? noInheritedConstructors }) : stopped(retained);
     }
     const counters = { advertised: 0, "api-signature": 0, "api-body": 0 };
     for (let position = 0; position < written.tsonic.signatures.length; position += 1) {
@@ -199,8 +207,8 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
           || readSignature(deps.types, answer.value.id) !== answer.value)
           return callerDefect(PORT, "the original constructor requires its actual completed lexical signature");
         const retained = admit(1, 1);
-        return retained === null ? complete({ kind: "declared", instance, owner: original, bindings, endpoint, request,
-          signature: answer.value }) : stopped(retained);
+        return retained === null ? complete({ kind: "declared", instance, owner: original, bindings, inherited: inherited ?? noInheritedConstructors,
+          endpoint, request, signature: answer.value }) : stopped(retained);
       });
     }
     return callerDefect(PORT, "the original constructor signature has no actual checked endpoint");

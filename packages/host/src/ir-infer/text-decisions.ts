@@ -24,7 +24,7 @@ import type { EvidenceSchemas } from "./text-evidence.js";
 import type { InvocationsSchemas } from "./text-invocations.js";
 import type { OperationsSchemas } from "./text-operations.js";
 import type { TyId } from "../ids/contract.js";
-import type { ConstructionExecution, IndexDecision, InferenceCandidateList } from "./contract.js";
+import type { AppliedClassBase, ConstructionExecution, IndexDecision, InferenceCandidateList, InheritedConstructorStep } from "./contract.js";
 import type { LiteralValue, MemberKey, MemberOrigin, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { RecordSchema, Staged } from "./text-data.js";
 import type { Schema } from "./text-data.js";
@@ -189,7 +189,7 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
   const { hirCallableEndpointSchema, hirCandidateListSchema } = captureValues;
   const { constraintSchema, constraintSetSchema, inferenceGroupSchema, inferenceVariableSchema } = constraints;
   const { atomicContributionSchema, constraintRefSchema, contributionKeySchema } = contributions;
-  const { bindingVectorSchema, bodySchema, booleanSchema, groupSchema, itemNodeRefSchema, literalValueSchema, memberKeySchema, memberOriginSchema, numberSchema, sigSchema, tSchema } = data;
+  const { bindingVectorSchema, bodySchema, booleanSchema, groupSchema, itemNodeRefSchema, literalValueSchema, memberKeySchema, memberOriginSchema, nSchema, numberSchema, sigSchema, tSchema } = data;
   const { applicationDecisionSchema, checkFailureSchema, dischargeProofSchema, embeddingDecisionSchema, memberDecisionSchema, parameterMappingSchema, refinementDecisionSchema } = decisionValues;
   const { typeComponentSchema, typeEvidenceSchema } = evidence;
   const { deferredDecisionSchema } = invocations;
@@ -365,24 +365,42 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     }) };
   });
 
+  const appliedClassBaseSchema = recordSchema<AppliedClassBase>("AppliedClassBase", "base", read => {
+    const instance = read("instance", () => tSchema, value => value.instance);
+    const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
+    const clause = read("clause", () => nSchema, value => value.clause);
+    const operand = read("operand", () => nSchema, value => value.operand);
+    const base = read("base", () => tSchema, value => value.base);
+    return { fields: [instance, declaration, clause, operand, base], value: () => ({ kind: "base",
+      instance: instance.value(), declaration: declaration.value(), clause: clause.value(), operand: operand.value(), base: base.value(),
+    }) };
+  });
+  const inheritedStepSchema = recordSchema<InheritedConstructorStep>("InheritedConstructorStep", "InheritedConstructorStep", read => {
+    const heritage = read("heritage", () => appliedClassBaseSchema, value => value.heritage);
+    const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    return { fields: [heritage, bindings], value: () => ({ heritage: heritage.value(), bindings: bindings.value() }) };
+  });
+  const inheritedSchema = arraySchema(inheritedStepSchema);
   const implicitConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "implicit" }>>("ImplicitConstructor", "implicit", read => {
     const instance = read("instance", () => tSchema, value => value.instance);
     const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
-    return { fields: [instance, owner, bindings],
-      value: () => ({ kind: "implicit", instance: instance.value(), owner: owner.value(), bindings: bindings.value() }) };
+    const inherited = read("inherited", () => inheritedSchema, value => value.inherited);
+    return { fields: [instance, owner, bindings, inherited], value: () => ({ kind: "implicit", instance: instance.value(),
+      owner: owner.value(), bindings: bindings.value(), inherited: inherited.value() }) };
   });
 
   const declaredConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "declared" }>>("DeclaredConstructor", "declared", read => {
     const instance = read("instance", () => tSchema, value => value.instance);
     const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    const inherited = read("inherited", () => inheritedSchema, value => value.inherited);
     const endpoint = read("endpoint", () => hirCallableEndpointSchema, value => value.endpoint);
     const ordinal = read("ordinal", () => numberSchema, value => value.ordinal);
     const signature = read("signature", () => sigSchema, value => value.signature);
     const parameters = read("parameters", () => arraySchema(parameterMappingSchema), value => value.parameters);
-    return { fields: [instance, owner, bindings, endpoint, ordinal, signature, parameters], value: () => ({
-      kind: "declared", instance: instance.value(), owner: owner.value(), bindings: bindings.value(), endpoint: endpoint.value(),
+    return { fields: [instance, owner, bindings, inherited, endpoint, ordinal, signature, parameters], value: () => ({
+      kind: "declared", instance: instance.value(), owner: owner.value(), bindings: bindings.value(), inherited: inherited.value(), endpoint: endpoint.value(),
       ordinal: ordinal.value(), signature: signature.value(), parameters: parameters.value(),
     }) };
   });

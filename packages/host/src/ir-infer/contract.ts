@@ -173,31 +173,43 @@ export interface ClassHeritageRequest {
   readonly bindings: BindingVector;
 }
 
-export type ClassHeritage = {
+interface ClassHeritageOwner {
   readonly instance: TyId;
   readonly declaration: ItemNodeRef;
-} & (
+}
+
+export interface AppliedClassBase extends ClassHeritageOwner {
+  readonly kind: "base";
+  readonly clause: NodeId;
+  readonly operand: NodeId;
+  readonly base: TyId;
+}
+
+export type ClassHeritage = AppliedClassBase | (ClassHeritageOwner & (
   | { readonly kind: "root" }
-  | { readonly kind: "base"; readonly clause: NodeId; readonly operand: NodeId; readonly base: TyId }
   | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
       readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
-);
+));
 
-export type ConstructionTarget = {
+export interface InheritedConstructorStep {
+  readonly heritage: AppliedClassBase;
+  readonly bindings: BindingVector;
+}
+
+interface ConstructionLexicalTarget {
   readonly instance: TyId;
   readonly owner: ItemNodeRef;
   readonly bindings: BindingVector;
-} & (
+  readonly inherited: readonly InheritedConstructorStep[];
+}
+
+export type ConstructionTarget = ConstructionLexicalTarget & (
   | { readonly kind: "implicit" }
   | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
       readonly request: SignatureRequest; readonly signature: Signature }
 );
 
-export type ConstructorInvocation = {
-  readonly instance: TyId;
-  readonly owner: ItemNodeRef;
-  readonly bindings: BindingVector;
-} & (
+export type ConstructorInvocation = ConstructionLexicalTarget & (
   | { readonly kind: "implicit" }
   | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
       readonly ordinal: number; readonly signature: SigId; readonly parameters: readonly ParameterMapping[] }

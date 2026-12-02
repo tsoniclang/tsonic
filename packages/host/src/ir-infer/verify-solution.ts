@@ -213,6 +213,25 @@ function constructorReferences(context: SolutionContext, decision: ClassConstruc
     emit(output, "endpoint-agreement", site, "constructor-target");
     return;
   }
+  const steps = target.inherited;
+  const actualSteps = expected.inherited;
+  if (steps.length !== actualSteps.length) {
+    emit(output, "endpoint-agreement", site, "constructor-heritage");
+    return;
+  }
+  for (let position = 0; position < actualSteps.length; position += 1) {
+    const step = steps[position];
+    const actualStep = actualSteps[position];
+    if (step === undefined || actualStep === undefined || step.heritage.kind !== "base"
+      || step.heritage.instance !== actualStep.heritage.instance || step.heritage.base !== actualStep.heritage.base
+      || step.heritage.declaration.owner !== actualStep.heritage.declaration.owner
+      || step.heritage.declaration.node !== actualStep.heritage.declaration.node
+      || step.heritage.clause !== actualStep.heritage.clause || step.heritage.operand !== actualStep.heritage.operand
+      || step.bindings !== actualStep.bindings && bindingVectorKey(step.bindings) !== bindingVectorKey(actualStep.bindings)) {
+      emit(output, "endpoint-agreement", site, "constructor-heritage");
+      return;
+    }
+  }
   const arguments_ = constraint.application.arguments;
   if (target.kind === "implicit") {
     if (arguments_.length !== 0) emit(output, "parameter-mapping-total", site, "implicit-constructor");
