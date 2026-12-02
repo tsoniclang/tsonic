@@ -346,6 +346,45 @@ test("a checked no-value result has one default decision and no invented produce
   assert.equal(verifyRecord(program, crossed).some(violation => violation.rule === "decision-kind"), true);
 });
 
+test("class methods and accessors solve and place their own authored endpoint", () => {
+  const program = ready(`
+    export class Sample {
+      method(flag: boolean): boolean { return flag; }
+      peer(flag: boolean): boolean { return !flag; }
+      get selected(): boolean { return true; }
+      set selected(flag: boolean) {}
+    }
+  `);
+  const [owner] = program.checked.tree.statements.nodes;
+  const [method, peer, getter, setter] = owner.members.nodes;
+  const byBody = new Map(owner.members.nodes.map(member => [member.tsonic.body, member]));
+  const groups = program.groups.filter(group => group.bodies.every(body => byBody.has(body)));
+  const solved = [...drive({ ...program, groups }).values()];
+  assert.equal(solved.length, byBody.size);
+  for (const record of solved) {
+    const [body] = record.group.bodies;
+    const member = byBody.get(body);
+    const [request] = record.handoff.requests;
+    const [answer] = record.handoff.answers;
+    assert.equal(request.placement.kind, "callable-body");
+    assert.equal(request.placement.instance.body, body);
+    assert.deepEqual(answer.value.request, { definition: member.tsonic.definition, endpoint: "api-body", ordinal: 0,
+      bindings: request.placement.instance.bindings });
+    assert.equal(answer.value.signature.id, member.tsonic.signatures[0].signature);
+  }
+  assert.notEqual(getter.tsonic.definition, setter.tsonic.definition);
+  const methodGroup = groups.find(group => group.bodies.includes(method.tsonic.body));
+  const methodBody = program.domain.bodyOf.get(method.tsonic.body);
+  const peerBody = program.domain.bodyOf.get(peer.tsonic.body);
+  assert.notEqual(methodBody.root, peerBody.root);
+  assert.throws(() => wiring.infer.constraintsOf({ ...program.deps,
+    hirBody: identity => identity === methodBody.body ? { ...methodBody, root: peerBody.root } : program.deps.hirBody(identity),
+  }, methodGroup), /actual authored callable body and owner/u);
+  assert.throws(() => wiring.infer.constraintsOf({ ...program.deps,
+    itemOf: definition => definition === methodBody.owner ? peer : program.deps.itemOf(definition),
+  }, methodGroup), /actual authored callable body and owner/u);
+});
+
 test("verified group placement retains the actual endpoint and rejects a same-table foreign answer", async () => {
   const { completeInference } = await import("../../packages/host/dist/pipeline/inference-step.js");
   const program = ready("export function left(flag: boolean): boolean { return flag; } "
@@ -999,23 +1038,27 @@ test("actual fixed call arguments retain their checked source and reject malform
   assert.throws(() => evaluate(evidence, [{ ...candidates[0], candidates: [{ ...candidate,
     endpoints: { kind: "unavailable", reason: "incomplete-association", causes: [] } }] }]), /original candidate bindings/u);
   const body = program.domain.bodyOf.get(system.body);
+  const call = fixture.hir.indexSyntaxTree(body.root).find(node => node.id === constraint.occurrence.node);
+  assert.equal(call.kind, "CallExpression");
+  const application = call.tsonic.application.value;
+  const original = application.arguments;
   for (const argument of [null, { kind: "value", expression: constraint.occurrence.node }]) {
-    const changed = structuredClone(body);
-    const call = fixture.hir.indexSyntaxTree(changed.root).find(node => node.id === constraint.occurrence.node);
-    assert.equal(call.kind, "CallExpression");
-    call.tsonic.application.value.arguments = argument === null ? [] : [argument];
-    const deps = { ...program.deps, hirBody: identity => identity === changed.body ? changed : program.deps.hirBody(identity) };
-    const paused = wiring.infer.constraintsOf(deps, record.group);
-    assert.equal(paused.kind, "paused");
-    const answers = paused.requests.map(request => {
-      assert.equal(request.kind, "declaredSignatureOf");
-      const answer = wiring.decls.declaredSignatureOf(program.inputs, request.request, program.domain.sources.cuts);
-      assert.equal(answer.kind, "done");
-      assert.equal(answer.value.kind, "ok");
-      return { kind: request.kind, value: answer.value.value };
-    });
-    assert.throws(() => wiring.infer.resumeConstraintsOf(deps, paused.paused, answers),
-      argument === null ? /actual captured source argument inventory/u : /actual selected source transport/u);
+    try {
+      application.arguments = argument === null ? [] : [argument];
+      const paused = wiring.infer.constraintsOf(program.deps, record.group);
+      assert.equal(paused.kind, "paused");
+      const answers = paused.requests.map(request => {
+        assert.equal(request.kind, "declaredSignatureOf");
+        const answer = wiring.decls.declaredSignatureOf(program.inputs, request.request, program.domain.sources.cuts);
+        assert.equal(answer.kind, "done");
+        assert.equal(answer.value.kind, "ok");
+        return { kind: request.kind, value: answer.value.value };
+      });
+      assert.throws(() => wiring.infer.resumeConstraintsOf(program.deps, paused.paused, answers),
+        argument === null ? /actual captured source argument inventory/u : /actual selected source transport/u);
+    } finally {
+      application.arguments = original;
+    }
   }
 });
 

@@ -2128,7 +2128,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedBindingKeyOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
@@ -5870,6 +5870,18 @@ test("HIR default write-fit uses the callable's checked header and the separate 
   ]) assert.equal(front.verifyChecked(candidate, interner).some(row => row.rule === "cross-owner-qualified"), true);
 
   const execution = checked.bodies.find(body => body.root === callable.body);
+  const owned = product.checkedCallableBodyOf(callable, execution);
+  assert.equal(owned === callable.tsonic, true);
+  assert.equal(product.checkedCallableBodyOf(checked.tree, execution), "not-callable");
+  assert.equal(product.checkedCallableBodyOf(callable, { ...execution, root: { ...execution.root } }), "wrong-body");
+  const [endpoint] = owned.signatures;
+  const preceding = { ...endpoint, role: "advertised", body: null };
+  const ordinalOf = signatures => product.checkedApiBodyOrdinalOf({ ...owned, signatures }, execution.body);
+  assert.equal(ordinalOf([preceding, endpoint]), 0);
+  assert.equal(ordinalOf([preceding]), "missing-endpoint");
+  assert.equal(ordinalOf([endpoint, endpoint]), "duplicate-endpoint");
+  assert.equal(ordinalOf([{ ...preceding, body: execution.body }]), "wrong-endpoint");
+  assert.equal(ordinalOf([{ ...endpoint, declaration: checked.tree.tsonic.definition }]), "wrong-endpoint");
   const issued = new Map(checked.items.map(item => [item.node, item.definition]));
   const read = (node, body = execution) => product.checkedParameterHeadersOf(node, body, id => issued.get(id));
   assert.equal(read(callable) === callable.parameters.nodes, true);

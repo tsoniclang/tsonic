@@ -1,5 +1,5 @@
-import { encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, SelectedEndpointRoleFaults } from "./contract.js";
+import { decodeBodyId, encodeKey } from "../ids/index.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
@@ -9,6 +9,34 @@ export const hasOverloadEndpoints: HasOverloadEndpoints = endpoints => {
     if (endpoints[position]?.role === "advertised") return true;
   }
   return false;
+};
+
+export const checkedCallableBodyOf: CheckedCallableBodyOf = (owner, body) => {
+  switch (owner.kind) {
+    case "FunctionDeclaration": case "Constructor": case "MethodDeclaration": case "GetAccessor": case "SetAccessor":
+      break;
+    default: return "not-callable";
+  }
+  const identity = decodeBodyId(body.body);
+  const callable = owner.tsonic;
+  if (callable.definition !== body.owner || callable.body !== body.body || owner.body !== body.root
+    || identity.kind !== "decoded" || identity.value.owner !== body.owner || identity.value.role !== "function"
+    || identity.value.ordinal !== 0) return "wrong-body";
+  return "signatures" in callable ? callable : "not-callable";
+};
+
+export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = (owner, body) => {
+  let ordinal = 0;
+  let selected: number | null = null;
+  for (const endpoint of owner.signatures) {
+    if (endpoint.body === body) {
+      if (selected !== null) return "duplicate-endpoint";
+      if (endpoint.role !== "api-body" || endpoint.declaration !== owner.definition) return "wrong-endpoint";
+      selected = ordinal;
+    }
+    if (endpoint.role === "api-body") ordinal += 1;
+  }
+  return selected ?? "missing-endpoint";
 };
 
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = (callable, body, definitionAt) => {

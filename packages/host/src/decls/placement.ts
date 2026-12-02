@@ -3,6 +3,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { DefId, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, HirBody, HirNode, ParameterDeclaration } from "../ir-hir/contract.js";
+import { checkedApiBodyOrdinalOf, checkedCallableBodyOf } from "../ir-hir/index.js";
 import type { PlacedSignature } from "../ir-infer/contract.js";
 import type { InferredPartType } from "../ir-infer/contract.js";
 import type { Signature, SignatureParameter, SignatureRequest } from "../ir-types/contract.js";
@@ -104,19 +105,15 @@ export const placeSignature: PlaceSignature = (inputs, placement, unit, cuts) =>
   if (body === undefined || body.owner !== path.value.owner) return fail(unit, "The placement body is not an actual body of its owner.");
   if (placement.kind === "callable-body") {
     if (path.value.role !== "function") return fail(unit, "A callable placement must name a function body.");
-    const node = nodeOf(checked, body.owner, unit);
-    if (node.tsonic === null || !("signatures" in node.tsonic)) return fail(unit, "The callable body owner has no endpoint inventory.");
-    let selected: SignatureRequest | undefined;
-    const ordinals = new Map<SignatureRequest["endpoint"], number>();
-    for (const endpoint of node.tsonic.signatures) {
-      const ordinal = ordinals.get(endpoint.role) ?? 0;
-      ordinals.set(endpoint.role, ordinal + 1);
-      if (endpoint.body !== body.body) continue;
-      if (selected !== undefined) return fail(unit, "A callable execution body belongs to more than one endpoint.");
-      selected = { definition: body.owner, endpoint: endpoint.role, ordinal, bindings: placement.instance.bindings };
-    }
-    if (selected === undefined) return fail(unit, "The callable body is not carried by any actual endpoint.");
-    return endpointPlacement(inputs, selected, placement.parts, unit);
+    const callable = checkedCallableBodyOf(nodeOf(checked, body.owner, unit), body);
+    if (callable === "not-callable") return fail(unit, "The callable body owner has no endpoint inventory.");
+    if (callable === "wrong-body") return fail(unit, "The callable placement requires its actual authored callable body and owner.");
+    const ordinal = checkedApiBodyOrdinalOf(callable, body.body);
+    if (ordinal === "missing-endpoint") return fail(unit, "The callable body is not carried by any actual endpoint.");
+    if (ordinal === "duplicate-endpoint") return fail(unit, "A callable execution body belongs to more than one endpoint.");
+    if (ordinal === "wrong-endpoint") return fail(unit, "A callable execution requires its own actual executing endpoint.");
+    return endpointPlacement(inputs, { definition: callable.definition, endpoint: "api-body", ordinal, bindings: placement.instance.bindings },
+      placement.parts, unit);
   }
   if (path.value.role === "function") return fail(unit, "An execution-only placement cannot replace a callable endpoint.");
   const completion = readType(inputs.types, placement.completion);

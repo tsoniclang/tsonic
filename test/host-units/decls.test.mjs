@@ -233,7 +233,14 @@ test("SP1 placement is one Decls constructor for actual endpoints and execution 
   assert.throws(() => place(callable), /any actual endpoint/u);
   program.nodes.fn.tsonic.signatures = [endpoints[0], endpoints[0]];
   assert.throws(() => place(callable), /more than one endpoint/u);
+  program.nodes.fn.tsonic.signatures = [{ ...endpoints[0], role: "api-signature" }];
+  assert.throws(() => place(callable), /own actual executing endpoint/u);
   program.nodes.fn.tsonic.signatures = endpoints;
+  const actualBody = program.module.bodies.find(body => body.body === program.addBody);
+  const authoredRoot = actualBody.root;
+  actualBody.root = { ...authoredRoot };
+  assert.throws(() => place(callable), /actual authored callable body and owner/u);
+  actualBody.root = authoredRoot;
   const bound = { kind: "instantiated", bindings: EMPTY_VECTOR };
   const boundPlacement = place({ ...callable, instance: { ...instance, bindings: bound } }).value.value;
   assert.equal(boundPlacement.request.bindings === bound && boundPlacement.signature === declared, true);

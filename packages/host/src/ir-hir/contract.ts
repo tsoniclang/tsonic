@@ -4899,6 +4899,10 @@ export interface HirBody {
   readonly nestedBodies: readonly BodyId[];
 }
 
+export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
+export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
+  number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";
+
 export interface HirDeclarationEntry {
   readonly definition: DefId;
   readonly node: NodeId;
