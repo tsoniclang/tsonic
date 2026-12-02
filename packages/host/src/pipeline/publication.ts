@@ -183,6 +183,19 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     tirInputs.set(module, { ...originalTir, source: checkedImage.module, module: { module, tree, bodies }, types,
       declarationOf, nodeOf: scopedNode, bodyOf, requiredEntriesOf: instance => requiredEntries.get(instanceKey(instance)) ?? null,
       layoutOperandOf: instance => layoutOperands?.get(instanceKey(instance)) ?? null,
+      immutableInitializerOf: (item, take) => {
+        const original = originalTir.immutableInitializerOf?.(item, take);
+        if (original?.kind === "resource-stop") return original;
+        if (original?.value == null) return { kind: "complete", value: null };
+        const room = take(2, 1);
+        if (room !== null) return { kind: "resource-stop", stop: room };
+        const { module, declaration, node, root, body } = original.value;
+        const source = checked.get(module);
+        const placed = source?.syntax.nodeOf(declaration);
+        const expression = source?.syntax.nodeOf(root);
+        return { kind: "complete", value: placed?.kind !== "VariableDeclaration" || expression == null
+          ? null : { module, declaration: placed, node, root: expression, body } };
+      },
       bindingScopesOf: target => ({ kind: "complete", scopes: target.kind === "module"
         ? moduleScopes.get(target.module) ?? null : scopes.get(instanceKey(target.instance)) ?? null }),
       staticStorageOf: declaration => storage.get(storageKey(declaration)) ?? null,

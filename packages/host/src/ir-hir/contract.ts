@@ -10,6 +10,10 @@ export type { CapturedFact } from "./capture-data.js";
 export type IsModuleBindingKind = (kind: string, hasName: boolean) => boolean;
 export type IsTypeOnlyExportStar = (node: HirNode | null | undefined) => boolean;
 export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef) => HirBindingResolution;
+export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "complete"; readonly value: HirBindingResolution }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type CreateModuleBindingViews = (tables: readonly (readonly HirModuleBinding[])[]) => HirBindingViews;
 export type ResolveModuleExport = (views: HirBindingViews, entry: HirModuleExport) => HirBindingResolution;
 
@@ -4235,6 +4239,23 @@ export interface CheckedLayoutAlias {
 
 export type ResolveCheckedLayoutAlias = <Stop extends object>(deps: CheckedLayoutSourceDeps<Stop>, body: HirBody) =>
   | { readonly kind: "complete"; readonly value: CheckedLayoutAlias | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface CheckedImmutableInitializerDeps<Stop extends object> {
+  readonly admit: (work: number, records: number) => Stop | null;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly parentOf: (node: HirNode) => HirNode | null;
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+}
+
+export interface CheckedImmutableInitializer {
+  readonly declaration: VariableDeclaration<CheckedPhase>;
+  readonly body: HirBody;
+}
+
+export type CheckedImmutableInitializerOf = <Stop extends object>(
+  deps: CheckedImmutableInitializerDeps<Stop>, item: ItemNodeRef,
+) => { readonly kind: "complete"; readonly value: CheckedImmutableInitializer | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export type HirUnaryOperator = "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete";

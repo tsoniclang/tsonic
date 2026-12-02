@@ -6,8 +6,9 @@ import { accountFailure, createAccount } from "../../packages/host/dist/dataflow
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex, tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
-import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
+import { parseTir, printTir, verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
@@ -203,6 +204,119 @@ test("the selected layout constructor consumes the checked typeof extent and ind
     [["metadata", "An array must contain its actual element layout in the same selected platform descriptor."]]);
 });
 
+test("a selected named extent evaluates the actual immutable initializer through its private Query dependency", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const inputOf = (binding, operand, observed = true, alignment = "4") => create(`${binding}
+    const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+    ${observed ? "export const measured = measure(" : "const dormant = "}makeArray<boolean, typeof SIZE>({
+      datalayout: Abi, elementlayout: word, length: ${operand}, bytesize: 16, bytealignment: ${alignment}, stride: 16
+    })${observed ? ");" : "; export const control = true;"}`);
+  const evaluate = pipelineWiring.evaluate.evaluate;
+  const resume = pipelineWiring.evaluate.resumeEvaluate;
+  const elaborate = pipelineWiring.elaborate.elaborate;
+  const lower = pipelineWiring.lowerMir.lowerToMir;
+  const dependenciesOf = pipelineWiring.summaries.dependenciesOf;
+  const entered = [];
+  const resumed = [];
+  const prepared = [];
+  const runtimeBodies = [];
+  const lowered = [];
+  try {
+    pipelineWiring.elaborate.elaborate = (deps, input) => {
+      const result = elaborate(deps, input);
+      if (input.constantExecution?.kind === "initializer") prepared.push({ input, result });
+      return result;
+    };
+    pipelineWiring.evaluate.evaluate = (...args) => {
+      const step = evaluate(...args);
+      const [, instance, body, , context, unit] = args;
+      entered.push({ instance, body, context, unit, step });
+      return step;
+    };
+    pipelineWiring.evaluate.resumeEvaluate = (...args) => {
+      resumed.push(args.slice(1));
+      return resume(...args);
+    };
+    pipelineWiring.lowerMir.lowerToMir = (...args) => {
+      const result = lower(...args);
+      if (result.kind === "ok") lowered.push({ typed: args[1], mir: result.value });
+      return result;
+    };
+    pipelineWiring.summaries.dependenciesOf = (...args) => {
+      runtimeBodies.push(args[1].tir);
+      return dependenciesOf(...args);
+    };
+    const input = inputOf("const SIZE = 4; export const runtime = SIZE;", "SIZE");
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const extent = entered.find(row => row.context === "fixed-array-extent");
+    assert.equal(extent.step.kind, "paused");
+    const [request] = extent.step.requests;
+    assert.equal(request.kind, "const-value");
+    assert.ok(extent.step.paused.witness.request === request);
+    assert.equal(request.reference.context, "compile-time");
+    const target = entered.find(row => row.instance.body === request.reference.initializer.body);
+    assert.equal(decodeBodyId(target.instance.body).value.role, "initializer");
+    assert.equal(target.context, request.reference.context);
+    assert.equal(instanceKey(target.instance), instanceKey(request.reference.initializer));
+    assert.equal(prepared.length, 1);
+    assert.equal(prepared[0].result.kind, "ok");
+    assert.ok(prepared[0].input.instance === request.reference.initializer);
+    assert.equal(prepared[0].input.body.root.kind, "NumericLiteral");
+    assert.deepEqual(prepared[0].input.typing.template, null);
+    const continuation = resumed.find(([paused]) => paused === extent.step.paused);
+    assert.deepEqual(continuation[1].map(answer => answer.unit.request), [target.unit]);
+    assert.ok(extent.body.constants.some(row => row.value.kind === "constant" && row.value.reference === request.reference));
+    const array = result.value.index.metadata.find(record => record.kind === "memory-layout" && record.layouts[record.root].kind === "array");
+    assert.ok(array);
+    assert.deepEqual(result.value.index.types.terms[array.layouts[array.root].source].extent,
+      { length: 4n, runtimeBase: "number" });
+    assert.equal(result.value.index.constants.filter(row => row.reference.context === "fixed-array-extent").length, 1);
+    assert.equal(result.value.index.constants.some(row => row.reference.context === "compile-time" &&
+      row.reference.initializer.body === target.instance.body), false);
+    assert.ok(lowered.some(row => row.typed === prepared[0].result.value && row.mir === target.body));
+    assert.equal(runtimeBodies.includes(prepared[0].result.value), false);
+    const runtimeRead = runtimeBodies.find(row => row.root.kind === "Identifier" && row.root.text === "SIZE");
+    assert.equal(runtimeRead.root.tsonic.resolution.kind, "static");
+    const extentBody = lowered.find(row => row.mir === extent.body).typed;
+    const text = printTir(extentBody);
+    const decoded = parseTir(text);
+    assert.equal(decoded.kind, "parsed", JSON.stringify(decoded.diagnostics));
+    assert.equal(printTir(decoded.value), text);
+    roundTrip(result.value, input.snapshot.entryPoint);
+
+    entered.length = 0;
+    prepared.length = 0;
+    const chained = analyzeHostProgram(inputOf("const BASE = 4; const SIZE = BASE;", "SIZE", true, "SIZE"));
+    assert.equal(chained.kind, "ok", JSON.stringify(chained.diagnostics));
+    assert.deepEqual(prepared.map(row => row.input.body.root.kind), ["Identifier", "NumericLiteral"]);
+    const chainedTargets = entered.filter(row => decodeBodyId(row.instance.body).value.role === "initializer");
+    assert.equal(chainedTargets.length, 2, "the same named value is evaluated once across alignment and extent demands");
+    assert.ok(chainedTargets.every(target => target.context === "compile-time"));
+    assert.equal(chained.value.index.constants.filter(row => row.reference.context === "fixed-array-extent").length, 1);
+
+    entered.length = 0;
+    prepared.length = 0;
+    const mutable = analyzeHostProgram(inputOf("let SIZE: 4 = 4;", "SIZE"));
+    assert.equal(mutable.kind, "refused");
+    assert.deepEqual(mutable.diagnostics.map(row => row.code.rendered), ["TSONIC_CONSTANT_EVALUATION_FAILED"]);
+    assert.equal(prepared.length, 0);
+    assert.ok(entered.every(row => row.step.kind !== "paused" || row.step.requests.every(request => request.kind !== "const-value")));
+
+    entered.length = 0;
+    const unopened = analyzeHostProgram(inputOf("const SIZE = 4;", "SIZE", false));
+    assert.equal(unopened.kind, "ok", JSON.stringify(unopened.diagnostics));
+    assert.equal(prepared.length, 0);
+    assert.equal(entered.length, 0);
+  } finally {
+    pipelineWiring.evaluate.evaluate = evaluate;
+    pipelineWiring.evaluate.resumeEvaluate = resume;
+    pipelineWiring.elaborate.elaborate = elaborate;
+    pipelineWiring.lowerMir.lowerToMir = lower;
+    pipelineWiring.summaries.dependenciesOf = dependenciesOf;
+  }
+});
+
 test("private Typed geometry verifies the actual named extent before chapter assembly", async () => {
   const { create } = layoutInput(await loadFrontFixture());
   const inputs = create(`const SIZE = 4;
@@ -230,7 +344,7 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   const reads = [];
   const privateInput = {
     ...semantic, execution: { body, instance, checked, placed },
-    selection: { call: descriptor.tsonic.call, property: property.id, descriptor: descriptor.id },
+    selection: { kind: "geometry", call: descriptor.tsonic.call, property: property.id, descriptor: descriptor.id },
     source: {
       module: source.module,
       nodeAt: node => { reads.push("module node"); return original.nodes[node]; },
@@ -238,7 +352,12 @@ test("private Typed geometry verifies the actual named extent before chapter ass
     },
     bodyOf: instance => { reads.push("ready body"); return semantic.bodyOf(instance); },
     nodeOf: reference => { reads.push("qualified node"); return semantic.nodeOf(reference); },
-    staticStorageOf: reference => { reads.push("static storage"); return semantic.staticStorageOf(reference); },
+    immutableInitializerOf: (declaration, admit) => semantic.immutableInitializerOf(declaration, (work, records) => {
+      const stopped = admit(work, records);
+      if (stopped === null) reads.push("initializer admission");
+      return stopped;
+    }),
+    staticStorageOf: reference => { reads.push("completed declaration type"); return semantic.staticStorageOf(reference); },
     bindingScopesOf: (target, subject, visit) => {
       reads.push("owned binding scopes");
       return bindingScopesOf({ kind: "body", instance: target }, subject, visit);
@@ -259,7 +378,8 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   };
   const complete = verify(inputs.limits.dataflow);
   assert.deepEqual(complete.value, { kind: "complete", violations: [] });
-  assert.ok(complete.prefix.includes("static storage"));
+  assert.ok(complete.prefix.includes("initializer admission"));
+  assert.ok(complete.prefix.indexOf("initializer admission") < complete.prefix.indexOf("completed declaration type"));
   const maxima = { maximumWork: complete.spending.work, maximumResultEntries: complete.spending.entries };
   assert.deepEqual(verify(maxima).value, complete.value);
   for (const dimension of ["maximumWork", "maximumResultEntries"]) {
@@ -283,6 +403,22 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   assert.equal(verify(maxima, { ...privateInput, selection: { ...privateInput.selection,
     property: captured.value.checked.parentOf(captured.value.checked.bodies.get(sibling.body).root).id } })
     .value.violations[0].rule, "body-owner");
+  const independent = captureSourceBarrier(inputs);
+  assert.equal(independent.kind, "ok");
+  const crossedInitializer = verify(maxima, { ...privateInput, immutableInitializerOf: (item, admit) => {
+    const qualified = privateInput.immutableInitializerOf(item, admit);
+    if (qualified.kind === "resource-stop" || qualified.value === null) return qualified;
+    const crossedRoot = independent.value.checked.bodies.get(qualified.value.body).root;
+    assert.equal(crossedRoot.id, qualified.value.root.id);
+    assert.ok(crossedRoot !== qualified.value.root);
+    return { kind: "complete", value: { ...qualified.value, root: crossedRoot } };
+  } });
+  assert.equal(crossedInitializer.value.violations[0].rule, "initializer-reference-exact");
+  const noAuthority = verify(maxima, { ...privateInput,
+    immutableInitializerOf: () => ({ kind: "complete", value: null }),
+    staticStorageOf: () => assert.fail("the declaration type cannot authorize a missing initializer"),
+  });
+  assert.equal(noAuthority.value.violations[0].rule, "initializer-reference-exact");
 
   const elaborate = pipelineWiring.elaborate.elaborate;
   let corrupted = 0;
@@ -305,6 +441,59 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   }
 });
 
+test("the original shared work stop at a named constant request leaves its initializer and later geometry unopened", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const inputs = create(`const SIZE = 4;
+    const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+    export const measured = measure(makeArray<boolean, typeof SIZE>({ datalayout: Abi,
+      elementlayout: word, length: SIZE, bytesize: 16, bytealignment: 4, stride: 16 }));`);
+  const elaborate = pipelineWiring.elaborate.elaborate;
+  const prepared = [];
+  const analyze = maximumWork => {
+    const captured = captureSourceBarrier(inputs);
+    assert.equal(captured.kind, "ok");
+    const account = createAccount({ ...inputs.limits.dataflow, maximumWork });
+    const typed = typeSourceBarrier(inputs, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const requests = [];
+    const result = analyzeTypedSource(inputs, { ...typed.value, namedInitializerOf: instance => {
+      const before = InvocationAccount.stateOf(account).work;
+      const read = typed.value.namedInitializerOf(instance);
+      requests.push({ instance, before, read, stop: accountFailure(account) });
+      return read;
+    } }, account);
+    return { result, account, requests };
+  };
+  try {
+    pipelineWiring.elaborate.elaborate = (deps, input) => {
+      if (input.constantExecution?.kind === "initializer") prepared.push(input.instance);
+      return elaborate(deps, input);
+    };
+    const complete = analyze(inputs.limits.dataflow.maximumWork);
+    assert.equal(complete.result.kind, "ok");
+    assert.equal(complete.requests.length, 1);
+    assert.equal(prepared.length, 1);
+    assert.ok(prepared[0] === complete.requests[0].instance);
+
+    prepared.length = 0;
+    const cut = analyze(complete.requests[0].before);
+    assert.equal(cut.result.kind, "refused");
+    assert.equal("value" in cut.result, false);
+    assert.equal(cut.requests.length, 1);
+    assert.equal(prepared.length, 0);
+    const first = cut.requests[0];
+    assert.equal(first.read.kind, "refused");
+    assert.equal(instanceKey(first.instance), instanceKey(complete.requests[0].instance));
+    assert.ok(first.stop !== null && accountFailure(cut.account) === first.stop);
+    assert.deepEqual(cut.result.diagnostics.map(row => row.arguments), [[
+      { kind: "text", value: "work" }, { kind: "number", value: first.before },
+    ]]);
+    assert.ok(cut.result.diagnostics[0] === first.read.diagnostics[0]);
+  } finally {
+    pipelineWiring.elaborate.elaborate = elaborate;
+  }
+});
+
 test("a real enum/layout cycle returns the first owner's refusal before convergence", async () => {
   const { create } = layoutInput(await loadFrontFixture());
   const classify = pipelineWiring.decls.classifyCycle;
@@ -312,7 +501,11 @@ test("a real enum/layout cycle returns the first owner's refusal before converge
   const enumeration = "export enum Width { Measured = measure(deck) }";
   const layout = `const deck: boolean = make<boolean>({ datalayout: Abi,
     bytesize: Width.Measured, bytealignment: 8, stride: 8, fields: [] });`;
-  for (const declarations of [[enumeration, layout], [layout, enumeration]]) {
+  const named = "const width: number = Width.Measured;";
+  const namedLayout = `const deck: boolean = make<boolean>({ datalayout: Abi,
+    bytesize: width, bytealignment: 8, stride: 8, fields: [] });`;
+  for (const declarations of [[enumeration, layout], [layout, enumeration],
+    [enumeration, named, namedLayout], [namedLayout, named, enumeration]]) {
     let diagnostic;
     pipelineWiring.decls.classifyCycle = (...args) => {
       const outcomes = classify(...args);

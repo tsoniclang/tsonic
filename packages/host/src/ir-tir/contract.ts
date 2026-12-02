@@ -4,7 +4,7 @@ import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, Exact
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { InferenceNativeFacts, NativeArrayConstructionPart } from "../ir-infer/contract.js";
-import type { ArrowFunction, CheckedLayoutAlias, LayoutCallRole, ObjectLiteralExpression, TextRange } from "../ir-hir/contract.js";
+import type { ArrowFunction, CheckedLayoutAlias, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
@@ -30,12 +30,20 @@ export interface TirLayoutReference {
   readonly descriptor: SourceNodeRef;
 }
 
+export interface TirInitializerResolution {
+  readonly kind: "initializer-constant";
+  readonly declaration: ItemNodeRef;
+  readonly aliases: readonly SourceNodeRef[];
+  readonly initializer: BodyInstance;
+}
+
 export type TirResolution =
   | { readonly kind: "local"; readonly local: LocalRef }
   | IntrinsicValueResolution
   | { readonly kind: "definition"; readonly definition: DefId; readonly aliases: readonly SourceNodeRef[] }
   | { readonly kind: "static"; readonly declaration: ItemNodeRef; readonly aliases: readonly SourceNodeRef[] }
   | TirEnumResolution
+  | TirInitializerResolution
   | TirLayoutReference
   | { readonly kind: "module"; readonly target: ImportTarget }
   | { readonly kind: "error"; readonly diagnostic: number };
@@ -813,12 +821,25 @@ export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly bodyOf: (instance: BodyInstance) => TirBody | null;
   readonly layoutOperandOf: (instance: BodyInstance) => Expression<TypedPhase> | null;
   readonly layoutAliasOf: ((body: BodyId) => CheckedLayoutAlias | null) | null;
+  readonly immutableInitializerOf?: TirInitializerSourceOf;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly nodeOf: (node: SourceNodeRef) => HirNode | null;
   readonly staticStorageOf: StaticStorageOf;
   readonly localExists: (local: LocalRef) => boolean;
   readonly diagnostics: readonly Diagnostic[];
 }
+
+export interface TirInitializerSource {
+  readonly module: ModuleId;
+  readonly declaration: VariableDeclaration<CheckedPhase>;
+  readonly node: NodeId;
+  readonly body: BodyId;
+  readonly root: HirNode;
+}
+
+export type TirInitializerSourceOf = <Stop extends object>(
+  item: ItemNodeRef, admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: TirInitializerSource | null } | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export interface TirVerifierInput extends TirSemanticVerifierInput {
   readonly source: HirModule;
@@ -836,7 +857,7 @@ export interface TirPrivateExecution {
 export interface TirPrivateVerifierInput extends TirSemanticVerifierInput {
   readonly source: TirPrivateCheckedSource;
   readonly execution: TirPrivateExecution;
-  readonly selection: TirPrivateGeometrySelection;
+  readonly selection: TirPrivateGeometrySelection | TirPrivateInitializerSelection;
   readonly bindingScopesOf: <Stop extends object>(
     instance: BodyInstance, subject: TirBody, visitOwners: TirBindingOwnerVisit<Stop>,
   ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
@@ -850,15 +871,21 @@ export interface TirPrivateCheckedSource {
 }
 
 export interface TirPrivateGeometrySelection {
+  readonly kind: "geometry";
   readonly call: NodeRef;
   readonly property: NodeId;
   readonly descriptor: NodeId;
 }
 
+export interface TirPrivateInitializerSelection {
+  readonly kind: "initializer";
+  readonly declaration: ItemNodeRef;
+}
+
 export type TirRule = "binding-element-role-exact" | "binding-capture-owner" | "body-owner" | "module-node-identity" | "node-reference" | "kind-children-shape" | "origin-range"
   | "parent-reference" | "local-dense" | "local-storage" | "binding-storage" | "type-closed"
   | "capture-qualified" | "capture-rows-agree" | "cross-owner-qualified" | "parameter-order" | "interface-instance-exact"
-  | "occurrence-role" | "binary-role-operator" | "name-role-position" | "typed-value-occurrence" | "intrinsic-value-use" | "static-reference-exact" | "enum-reference-exact"
+  | "occurrence-role" | "binary-role-operator" | "name-role-position" | "typed-value-occurrence" | "intrinsic-value-use" | "static-reference-exact" | "enum-reference-exact" | "initializer-reference-exact"
   | "argument-total" | "argument-parameter-order" | "argument-passing" | "omission-valid"
   | "authored-order-preserved" | "empty-spread-preserved" | "call-endpoints" | "completion-endpoint"
   | "binding-vector-complete" | "member-origin" | "accessor-activation" | "access-location" | "closure-capture-total" | "closure-capture-binding" | "operation-type" | "layout-call-exact"

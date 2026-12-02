@@ -2,6 +2,7 @@ import type { NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { CallExpression, CheckedLayoutConstructionOf, CheckedLayoutGeometryOperands, CheckedLayoutRoleOf, CheckedLayoutSource, CheckedLayoutSourceDeps, CheckedPhase, Expression, HirModuleBinding, HirNode,
   LayoutDescriptorKind, LayoutDescriptorOperand, LayoutDescriptorSyntaxFault, Phase, ReadLayoutDescriptor, ReadLayoutSelector, ResolveCheckedLayout,
   ResolveCheckedLayoutAlias } from "./contract.js";
+import { immutableDeclarationListOf, isQualifiedInitializerRoot } from "./storage.js";
 
 const geometryNames: readonly LayoutDescriptorOperand[] = ["datalayout", "bytesize", "bytealignment", "stride"];
 function* descriptorNames(kind: LayoutDescriptorKind): Generator<LayoutDescriptorOperand> {
@@ -204,10 +205,9 @@ export const resolveCheckedLayoutAlias: ResolveCheckedLayoutAlias = (deps, body)
   if (qualify !== null) return { kind: "resource-stop", stop: qualify };
   const declaration = deps.parentOf(root);
   if (declaration?.kind !== "VariableDeclaration" || !("initializer" in declaration.tsonic) || declaration.tsonic.initializer !== body.body ||
-    declaration.initializer !== root || deps.nodeOf({ kind: "body", value: { body: body.body, node: root.id } }) !== root)
+    !isQualifiedInitializerRoot(declaration, body.body, root, deps.nodeOf))
     return absent();
-  const list = deps.parentOf(declaration);
-  if (list?.kind !== "VariableDeclarationList" || !list.flags.includes("Const")) return absent();
+  if (immutableDeclarationListOf(declaration, deps.parentOf) === null) return absent();
   let read = root;
   while (read.kind === "ParenthesizedExpression") {
     const stop = deps.admit(1, 0);
@@ -255,8 +255,7 @@ function resolveLayout<Stop extends object>(deps: CheckedLayoutSourceDeps<Stop>,
       if (!("declaration" in node.tsonic)) return absent();
       const read = deps.admit(2, 0);
       if (read !== null) return { kind: "resource-stop", stop: read };
-      const parent = deps.parentOf(node);
-      if (parent?.kind !== "VariableDeclarationList" || !parent.flags.includes("Const")) return absent();
+      if (immutableDeclarationListOf(node, deps.parentOf) === null) return absent();
       node = node.initializer;
       continue;
     }

@@ -82,6 +82,9 @@ export function textTirResolution(value: TirResolution): TextWork {
       case "enum-member":
         return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)),
           field("bindings", textArtifactBindings(value.bindings)), field("aliases", sequence(value.aliases, textSourceNodeRef))]);
+      case "initializer-constant":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)),
+          field("aliases", sequence(value.aliases, textSourceNodeRef)), field("initializer", textBodyInstance(value.initializer))]);
       case "layout-descriptor":
         return record(value.kind, [field("descriptor", textSourceNodeRef(value.descriptor))]);
       case "module":

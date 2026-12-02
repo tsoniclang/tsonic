@@ -14,7 +14,7 @@ export interface Producer<Inputs, Key, Value, Request, Answer, State> {
 export interface Application<Inputs, Value, Request, Inner, State, Answer, Witness, ErrorData> {
   readonly start: (inputs: Inputs) => Pause<Value, Request, State>;
   readonly resume: (state: State, answers: readonly Inner[]) => Pause<Value, Request, State>;
-  readonly route: (request: Request) => Route<Inputs, Inner, Witness, ErrorData>;
+  readonly route: (request: Request, state: State) => Route<Inputs, Inner, Witness, ErrorData>;
   readonly witness: (request: Request, state: State, readyAnswers: readonly Inner[]) => Witness;
   readonly answer: (value: Value) => Answer;
 }
@@ -44,7 +44,7 @@ export interface Row<Inputs, Key, Value, Request, Answer, State, Witness, ErrorD
   readonly name: string;
   readonly keyData: (key: Key) => KeyData;
   readonly producer: Producer<Inputs, Key, Value, Request, Answer, State>;
-  readonly route: (request: Request) => Route<Inputs, Answer, Witness, ErrorData>;
+  readonly route: (request: Request, state: State) => Route<Inputs, Answer, Witness, ErrorData>;
   readonly witness: (request: Request, state: State, readyAnswers: readonly Answer[]) => Witness;
   readonly answerPolicy: CycleAnswerPolicy<Key, Value, ErrorData>;
 }
@@ -89,7 +89,7 @@ type Progress<Inputs, Now, Value, Witness, ErrorData> =
 
 interface Operations<Inputs, Request, Answer, State, Produced, Witness, ErrorData> {
   readonly resume: (state: State, answers: readonly Answer[]) => Pause<Produced, Request, State>;
-  readonly route: (request: Request) => Route<Inputs, Answer, Witness, ErrorData>;
+  readonly route: (request: Request, state: State) => Route<Inputs, Answer, Witness, ErrorData>;
   readonly witness: (request: Request, state: State, readyAnswers: readonly Answer[]) => Witness;
 }
 
@@ -157,7 +157,7 @@ export function defineQuery<Inputs, Key, Value, Request, Answer, State, Witness,
       const proceed = (): Computation => settle(answerFrom(requests, state, operations, answers, then), then);
       for (let next = requests.next(); next.done !== true; next = requests.next()) {
         const request = next.value;
-        const selected = operations.route(request);
+        const selected = operations.route(request, state);
         if (selected.way === "abandon") return { kind: "later", computation: refused(selected.diagnostics) };
         if (selected.way === "report") return { kind: "later", computation: selected.read((query, key, witness, report) =>
           context.get(query, key, { witness, earned: hand() }, value => ({ kind: "abandoned-at-report",

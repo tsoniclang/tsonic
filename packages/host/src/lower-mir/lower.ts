@@ -7,7 +7,7 @@ import type { MirBody, MirLocalRole, MirOperand, MirUnwind } from "../ir-mir/con
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
-import type { LiteralValue } from "../ir-types/contract.js";
+import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
 import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
@@ -341,10 +341,14 @@ function value(lowering: Lowering, payload: TypedValue, node: NodeHeader): void 
 }
 
 function enumOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, resolution: TirEnumResolution): boolean {
+  return namedConstantOperand(lowering, node, payload, { context: "enum-member",
+    member: resolution.declaration.owner, bindings: resolution.bindings });
+}
+
+function namedConstantOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, reference: ConstantReference): boolean {
   value(lowering, payload, node);
   const storage = rawType(payload);
-  const operand = constantOperand(lowering.state, storage, { kind: "constant", reference: { context: "enum-member",
-    member: resolution.declaration.owner, bindings: resolution.bindings } });
+  const operand = constantOperand(lowering.state, storage, { kind: "constant", reference });
   if (operand === null) return false;
   pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site: siteOf(lowering.body, node) });
   return true;
@@ -468,6 +472,8 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         return literal(lowering, node, payload, { kind: "absence" });
       }
       if (resolution.kind === "enum-member") return enumOperand(lowering, node, payload, resolution);
+      if (resolution.kind === "initializer-constant")
+        return namedConstantOperand(lowering, node, payload, { context: "compile-time", initializer: resolution.initializer });
       value(lowering, payload, node);
       if (resolution.kind === "static") {
         const site = siteOf(body, node);

@@ -1,6 +1,6 @@
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
-import type { CreateModuleBindingViews, HirModuleBinding, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
+import type { CreateModuleBindingViews, HirModuleBinding, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import type { HirBindingResolution, HirBindingViews } from "./binding-data.js";
 
 export const isModuleBindingKind: IsModuleBindingKind = (kind, hasName) => {
@@ -100,6 +100,15 @@ export function resolveModuleBindingOn<Stop extends object>(views: HirBindingVie
 
 const resolvedView = (): null => null;
 export const resolveModuleBinding: ResolveModuleBinding = (views, occurrence) => resolveModuleBindingOn<never>(views, occurrence, resolvedView);
+export const resolveAdmittedModuleBinding: ResolveAdmittedModuleBinding = (views, occurrence, admit) => {
+  const result = resolveModuleBindingOn(views, occurrence, (work, records) => {
+    const stop = admit(work, records);
+    if (stop === null) return null;
+    const refusal: { readonly kind: "resource-stop"; readonly stop: typeof stop } = { kind: "resource-stop", stop };
+    return refusal;
+  });
+  return "kind" in result ? result : { kind: "complete", value: result };
+};
 
 export const resolveModuleExport: ResolveModuleExport = (views, entry) => {
   if (entry.target.kind === "declarations") return { target: { kind: "available", value: entry.target }, aliases: [], cycle: null };

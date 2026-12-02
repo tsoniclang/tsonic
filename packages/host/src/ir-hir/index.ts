@@ -23,10 +23,12 @@ import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedParameterHeadersOf as parameterHeaders, hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
 import type { IsCallableFamilyPair } from "./contract.js";
 import { isCallableFamilyPair as familyPair } from "./endpoints.js";
-import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
-import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
-import type { CheckedBindingKeyOf, CheckedMemberStorageOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
-import { checkedBindingKeyOf as bindingKey, checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
+import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
+import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
+  resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
+import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
+import { checkedBindingKeyOf as bindingKey, checkedImmutableInitializerOf as immutableInitializer,
+  checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedSourceResultHoldingOf as resultHolding, readWriteRootStorageOf as readWriteStorage, writableRootStorageOf as writableStorage } from "./storage.js";
 import { checkedGroupingFrontierOf as groupingFrontier } from "./grouping-frontier.js";
 import type { CollectInferredStorageSources } from "./contract.js";
@@ -46,6 +48,7 @@ export const resolveCheckedLayout: ResolveCheckedLayout = layoutSource;
 export const resolveCheckedLayoutAlias: ResolveCheckedLayoutAlias = layoutAlias;
 
 export const resolveModuleBinding: ResolveModuleBinding = resolveBinding;
+export const resolveAdmittedModuleBinding: ResolveAdmittedModuleBinding = resolveAdmittedBinding;
 export const isModuleBindingKind: IsModuleBindingKind = bindingKind;
 export const isTypeOnlyExportStar: IsTypeOnlyExportStar = typeOnlyExportStar;
 export const createModuleBindingViews: CreateModuleBindingViews = bindingViews;
@@ -53,6 +56,7 @@ export const resolveModuleExport: ResolveModuleExport = resolveExport;
 export const writableRootStorageOf: WritableRootStorageOf = writableStorage;
 export const readWriteRootStorageOf: ReadWriteRootStorageOf = readWriteStorage;
 export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage;
+export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = immutableInitializer;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;

@@ -1,5 +1,5 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ConstraintSet, FlowRole, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
@@ -46,6 +46,11 @@ export interface ElaborateInput {
   readonly scope: BindingScope;
   readonly body: HirBody;
   readonly layoutAlias: CheckedLayoutAlias | null;
+  readonly constantExecution?: {
+    readonly kind: "geometry" | "initializer";
+    readonly admit: (work: number, records: number) => Extract<Result<never>, { readonly kind: "refused" }> | null;
+    readonly initializerOf: (declaration: ItemNodeRef) => Result<BodyInstance | null>;
+  };
   readonly typing: {
     readonly kind: "ready";
     readonly constraints: ConstraintSet;

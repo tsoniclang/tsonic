@@ -1,7 +1,9 @@
-import type { CheckedBindingKeyOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
-  HirBody, HirCoreCapture, HirLocal, HirNode, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode, WritableRootStorageOf } from "./contract.js";
-import type { DefId, LocalId, LocalRef, NodeId, TyId } from "../ids/contract.js";
+  HirBody, HirCoreCapture, HirLocal, HirNode, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
+  VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
@@ -949,6 +951,65 @@ export const checkedVariableStorageOf: CheckedVariableStorageOf = declaration =>
   if (declaredType.value !== null) return declaredType.value;
   return inferredTypeBound?.kind === "available"
     ? typeof inferredTypeBound.value === "number" ? inferredTypeBound.value : inferredTypeBound.value.type : null;
+};
+
+export function immutableDeclarationListOf(declaration: VariableDeclaration<CheckedPhase>,
+  parentOf: (node: HirNode) => HirNode | null): VariableDeclarationList<CheckedPhase> | null {
+  const parent = parentOf(declaration);
+  return parent?.kind === "VariableDeclarationList" && parent.flags.includes("Const") ? parent : null;
+}
+
+export function isQualifiedInitializerRoot(declaration: VariableDeclaration<CheckedPhase>, body: BodyId, root: BodyRoot<CheckedPhase>,
+  nodeOf: (reference: SourceNodeRef) => HirNode | null): boolean {
+  return declaration.initializer === root && nodeOf({ kind: "body", value: { body, node: root.id } }) === root;
+}
+
+export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = (deps, item) => {
+  const absent: { readonly kind: "complete"; readonly value: null } = { kind: "complete", value: null };
+  let stop = deps.admit(1, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const owner = item.owner;
+  stop = deps.admit(1 + owner.length, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const declaration = deps.nodeOf({ kind: "item", value: item });
+  if (declaration?.kind !== "VariableDeclaration" || declaration.id !== item.node) return absent;
+  const facts = declaration.tsonic;
+  if (!("declaration" in facts)) return absent;
+  const target = facts.declaration;
+  if (target.kind !== "definition" || target.definition !== owner) return absent;
+  stop = deps.admit(2, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const list = immutableDeclarationListOf(declaration, deps.parentOf);
+  if (list === null) return absent;
+  stop = deps.admit(1, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const statement = deps.parentOf(list);
+  if (statement?.kind !== "VariableStatement") return absent;
+  stop = deps.admit(1, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const module = deps.parentOf(statement);
+  if (module?.kind !== "SourceFile" || module.tsonic.definition !== facts.parent) return absent;
+  const namespace = module.origin.module;
+  if (namespace !== declaration.origin.module) return absent;
+  stop = deps.admit(1, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const initializer = facts.initializer;
+  if (initializer === null) return absent;
+  stop = deps.admit(1 + owner.length + initializer.length, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  if (initializer !== encodeBodyId({ owner, role: "initializer", ordinal: 0 })) return absent;
+  stop = deps.admit(1 + initializer.length, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const body = deps.bodyOf(initializer);
+  if (body?.body !== initializer || body.owner !== owner) return absent;
+  stop = deps.admit(2 + initializer.length, 0);
+  if (stop !== null) return { kind: "resource-stop", stop };
+  const root = body.root;
+  if (root.parent !== declaration.id || root.origin.module !== namespace
+    || !isQualifiedInitializerRoot(declaration, initializer, root, deps.nodeOf)) return absent;
+  stop = deps.admit(0, 1);
+  return stop === null ? { kind: "complete", value: { declaration, body } }
+    : { kind: "resource-stop", stop };
 };
 
 export const writableRootStorageOf: WritableRootStorageOf = (place, resolution) => {

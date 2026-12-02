@@ -4,7 +4,7 @@ import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, 
 import type { Diagnostic, Violation } from "../diag/contract.js";
 import { checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
   checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
-  readWriteRootStorageOf, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
+  readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
@@ -971,16 +971,16 @@ function checkPrivateExecution<Stop extends object>(input: TirPrivateVerifierInp
   if (readChecked !== null) return { kind: "resource-stop", stop: readChecked };
   const checked = execution.checked;
   if (instance.bindings.kind !== "instantiated" || subject.bindings !== instance.bindings || subject.body !== instance.body ||
-    !isLayoutOperandBody(instance.body) || checked.body !== instance.body ||
+    checked.body !== instance.body ||
     checked.owner !== subject.owner || input.source.bodyOf(instance.body) !== checked)
-    return reject("body-owner", "a private geometry execution must retain its actual instantiated Checked body and environment");
+    return reject("body-owner", "a private execution must retain its actual instantiated Checked body and environment");
   const readRoot = admit({ kind: "row" });
   if (readRoot !== null) return { kind: "resource-stop", stop: readRoot };
   const root = checked.root;
   const rootId = root.id;
   if (root.origin.module !== input.source.module || input.source.nodeAt(rootId) !== root ||
     input.nodeOf({ kind: "body", value: { body: instance.body, node: rootId } }) !== root)
-    return reject("body-owner", "a private geometry execution must retain its qualified authored root");
+    return reject("body-owner", "a private execution must retain its qualified authored root");
   const readPlacement = admit({ kind: "row" });
   if (readPlacement !== null) return { kind: "resource-stop", stop: readPlacement };
   const { request, signature } = execution.placed;
@@ -994,6 +994,15 @@ function checkPrivateExecution<Stop extends object>(input: TirPrivateVerifierInp
   const readSelection = admit({ kind: "row" });
   if (readSelection !== null) return { kind: "resource-stop", stop: readSelection };
   const selection = input.selection;
+  if (selection.kind === "initializer") {
+    const proof = input.immutableInitializerOf?.(selection.declaration, (work, records) =>
+      admit({ kind: "source-field-proof", work, records }));
+    if (proof?.kind === "resource-stop") return proof;
+    return proof?.value?.body === checked.body && proof.value.root === root ? null
+      : reject("body-owner", "a private initializer execution must retain its actual immutable declaration and checked body");
+  }
+  if (!isLayoutOperandBody(instance.body))
+    return reject("body-owner", "a private geometry execution must have its actual layout operand role");
   const invalidSelection = () => reject("body-owner", "a private geometry execution must be selected by the actual checked layout call");
   const propertyRead = admit({ kind: "row" });
   if (propertyRead !== null) return { kind: "resource-stop", stop: propertyRead };
@@ -1271,6 +1280,82 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           return actual === undefined || !sameSourceReference(alias, actual);
         }))
         emit("static-reference-exact", node, "a static access must retain its actual checked declaration, binding hops and storage type");
+    }
+    const initializer = phase !== null && "resolution" in phase && phase.resolution.kind === "initializer-constant" ? phase.resolution : null;
+    if (initializer !== null) {
+      const reject = () => emit("initializer-reference-exact", node,
+        "a constant read must retain its actual checked immutable initializer and resolution");
+      if (owner.kind !== "private" && !isLayoutOperandBody(body.body) || node.kind !== "Identifier" ||
+        node.tsonic.role !== "value" || original?.kind !== "Identifier" || original.tsonic.role !== "value") {
+        reject();
+      } else {
+        const originalResolution = original.tsonic.resolution;
+        const readBinding = originalResolution.kind === "binding" ? resolveAdmittedModuleBinding(input, originalResolution.occurrence,
+          (work, records) => admit({ kind: "source-field-proof", work, records })) : null;
+        if (readBinding?.kind === "resource-stop") return readBinding;
+        const binding = readBinding?.value ?? null;
+        const target = binding === null ? originalResolution : binding.target.kind === "available" ? binding.target.value : null;
+        const aliases = binding?.aliases ?? [];
+        const definition = target?.kind === "declarations" && target.definitions.length === 1 ? target.definitions[0] : undefined;
+        const identity = definition === undefined ? null : admit({ kind: "source-declaration", definition });
+        if (identity !== null) return { kind: "resource-stop", stop: identity };
+        const item = definition === undefined ? null : input.declarationSourceOf(definition);
+        if (item?.kind !== "item" || item.value.owner !== initializer.declaration.owner ||
+          item.value.node !== initializer.declaration.node || initializer.aliases.length !== aliases.length) {
+          reject();
+        } else {
+          let sameAliases = true;
+          for (let position = 0; position < aliases.length; position += 1) {
+            const cut = admit({ kind: "row" });
+            if (cut !== null) return { kind: "resource-stop", stop: cut };
+            const authored = aliases[position];
+            const retained = initializer.aliases[position];
+            if (authored === undefined || retained === undefined || !sameSourceReference(authored, retained)) {
+              sameAliases = false;
+              break;
+            }
+          }
+          if (!sameAliases) reject();
+          else {
+            const proof = input.immutableInitializerOf?.(item.value, (work, records) =>
+              admit({ kind: "source-field-proof", work, records }));
+            if (proof?.kind === "resource-stop") return proof;
+            if (proof?.value == null) reject();
+            else {
+              const row = admit({ kind: "row" });
+              if (row !== null) return { kind: "resource-stop", stop: row };
+              const offered = initializer.initializer;
+              const paid = admit({ kind: "artifact", instance: offered });
+              if (paid !== null) return { kind: "resource-stop", stop: paid };
+              const declarationRead = admit({ kind: "source-declaration", definition: item.value.owner });
+              if (declarationRead !== null) return { kind: "resource-stop", stop: declarationRead };
+              const scope = input.declarationOf(item.value.owner)?.scope;
+              if (proof.value.body !== offered.body || offered.bindings.kind !== "instantiated" ||
+                scope === undefined || scope.classParameters.length !== 0 || scope.methodParameters.length !== 0 ||
+                scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0 ||
+                offered.bindings.bindings.classBindings.length !== 0 || offered.bindings.bindings.methodBindings.length !== 0 ||
+                offered.bindings.bindings.capturedBindings.length !== 0 || offered.bindings.bindings.selfBindings.length !== 0)
+                reject();
+              else {
+                const sourceRead = admit({ kind: "static-item", declaration: item.value });
+                if (sourceRead !== null) return { kind: "resource-stop", stop: sourceRead };
+                if (input.nodeOf(item) !== proof.value.declaration) reject();
+                else {
+                  const rootRead = admit({ kind: "source-field-proof", work: 1 + offered.body.length, records: 0 });
+                  if (rootRead !== null) return { kind: "resource-stop", stop: rootRead };
+                  if (input.nodeOf({ kind: "body", value: { body: offered.body, node: proof.value.root.id } }) !== proof.value.root)
+                    reject();
+                  else {
+                    const typeRead = admit({ kind: "static-item", declaration: item.value });
+                    if (typeRead !== null) return { kind: "resource-stop", stop: typeRead };
+                    if (input.staticStorageOf(item.value) !== node.tsonic.type) reject();
+                  }
+                }
+              }
+            }
+            }
+        }
+      }
     }
     const enumReference = phase !== null && "resolution" in phase && phase.resolution.kind === "enum-member" ? phase.resolution : null;
     const checkedRead = original?.kind === "Identifier" && original.tsonic.role === "value" ? original.tsonic.value.views.read : null;

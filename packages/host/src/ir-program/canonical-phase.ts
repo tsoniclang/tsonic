@@ -15,7 +15,7 @@ import type { InstantiationStop } from "./work.js";
 import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import type { PreparedPhase } from "./instantiate-phase.js";
 import {
-  inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareParameterProjection, prepareProjectionRows,
+  inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
 } from "./program-values.js";
 import {
   borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareOutcome, prepareProtocol,
@@ -41,7 +41,13 @@ function prepareAccess(scan: ProjectionInventory, value: TargetAccess, at: strin
 }
 
 function prepareNameResolution(scan: ProjectionInventory, resolution: TirResolution): PreparedPhase<TirResolution> {
-  return resolution.kind === "enum-member" ? prepareEnumResolution(scan, resolution) : holdPhase(resolution);
+  if (resolution.kind === "enum-member") return prepareEnumResolution(scan, resolution);
+  if (resolution.kind !== "initializer-constant") return holdPhase(resolution);
+  return paidPhase(scan, 4, () => withPlan(prepareInstance(scan, resolution.initializer, null), initializer => {
+    const declaration = resolution.declaration;
+    const aliases = prepareProjectionRows(scan, resolution.aliases, read => paidPhase(scan, 2, () => holdPhase(read())));
+    return { kind: "copied", value: image => ({ kind: "initializer-constant", declaration, aliases: aliases(image), initializer: initializer(image) }) };
+  }));
 }
 
 function prepareEnumResolution(scan: ProjectionInventory, resolution: TirEnumResolution): PreparedPhase<TirEnumResolution> {

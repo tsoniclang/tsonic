@@ -73,7 +73,8 @@ type SemanticWorkWitness = { readonly target: DeclarationCycleTarget | MemberRul
 );
 export type SourceSemanticWitness = SemanticWorkWitness | { readonly kind: "forms-prerequisite";
   readonly source: SourceNodeRef; readonly site: FormDiagnosticSite }
-  | { readonly kind: "constant-demand"; readonly origin: Origin };
+  | { readonly kind: "constant-demand"; readonly origin: Origin }
+  | { readonly kind: "constant-preparation"; readonly origin: Origin; readonly group: GroupId };
 
 type FormDiagnosticQuery = Query<SourceSemanticInputs, FormDiagnosticSite, CheckedTypingCut, SourceSemanticWitness, DeclaredSignatureErrorData>;
 
@@ -135,6 +136,8 @@ export function createSourceSemanticDatabase(inputs: SourceSemanticInputs, limit
 function classifySourceCycle(declarations: DeclsDeps, sources: CheckedSourceViews, queries: SourceSemanticQueries,
   cycle: ClosedCycle<SourceSemanticWitness>): readonly CycleOutcome<DeclaredSignatureErrorData>[] {
     const first = cycle.members[0];
+    if (cycle.members.some(member => member.witness.kind === "constant-preparation"))
+      return fail("A checked inference dependency cannot re-enter the later value producer.");
     if (first.witness.kind === "constant-demand") {
       const constant = (member: typeof first): ConstantCycleMember => {
         if (member.witness.kind !== "constant-demand" || member.answerPolicy !== "refusal-only"
@@ -150,7 +153,8 @@ function classifySourceCycle(declarations: DeclsDeps, sources: CheckedSourceView
       const previous = cycle.members[(index + cycle.members.length - 1) % cycle.members.length];
       if (previous === undefined) return fail("A closed cycle retains its actual incoming typed demand.");
       if (previous.witness.kind === "forms-prerequisite" || member.witness.kind === "forms-prerequisite"
-        || previous.witness.kind === "constant-demand" || member.witness.kind === "constant-demand")
+        || previous.witness.kind === "constant-demand" || member.witness.kind === "constant-demand"
+        || previous.witness.kind === "constant-preparation" || member.witness.kind === "constant-preparation")
         return fail("A done-only Forms prerequisite or later constant demand cannot form a checked-type cycle.");
       const target = previous.witness.target;
       if (target.kind === "membersOf" || target.kind === "memberTypeOf" || target.kind === "produceType")

@@ -230,6 +230,13 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
       .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
       .field("aliases", "[SourceNodeRef]", value => sequenceWork("[SourceNodeRef]", value.aliases, actual => read.work_SourceNodeRef.write(actual)), sequenceReader("[SourceNodeRef]", lazyReader(() => read.work_SourceNodeRef.reader)))
       .finish((declaration, aliases) => ({ kind: "static", declaration, aliases })));
+  const initializerResolution = defineRecord<Extract<TirResolution, { readonly kind: "initializer-constant" }>>(
+    "TirResolution#initializer-constant", "TirResolution", { field: "kind", value: "initializer-constant" }, "initializer-constant", null, null, fields => fields
+      .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
+      .field("aliases", "[SourceNodeRef]", value => sequenceWork("[SourceNodeRef]", value.aliases, actual => read.work_SourceNodeRef.write(actual)), sequenceReader("[SourceNodeRef]", lazyReader(() => read.work_SourceNodeRef.reader)))
+      .field("initializer", "BodyInstance", value => withBindingOwner(read.work_BodyInstance.write(value.initializer), value.declaration.owner),
+        lazyReader(() => read.work_BodyInstance.reader))
+      .finish((declaration, aliases, initializer) => ({ kind: "initializer-constant", declaration, aliases, initializer })));
   const enumResolution = defineRecord<TirEnumResolution>("TirResolution#enum-member", "TirResolution",
     { field: "kind", value: "enum-member" }, "enum-member", null, null, fields => fields
       .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
@@ -552,12 +559,13 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
       case "definition": return work_TirResolution_definition.write(value);
       case "static": return staticResolution.write(value);
       case "enum-member": return enumResolution.write(value);
+      case "initializer-constant": return initializerResolution.write(value);
       case "layout-descriptor": return layoutReference.write(value);
       case "module": return work_TirResolution_module.write(value);
       case "error": return work_TirResolution_error.write(value);
     }
   }, () => [work_TirResolution_local.reader, work_TirResolution_definition.reader, staticResolution.reader, enumResolution.reader,
-    work_TirResolution_module.reader, work_TirResolution_error.reader, intrinsicValue.reader, layoutReference.reader]);
+    work_TirResolution_module.reader, work_TirResolution_error.reader, intrinsicValue.reader, layoutReference.reader, initializerResolution.reader]);
   const work_TirArgument: TirRecordCodec<TirArgument> = unionRecord<TirArgument>("TirArgument", (value: TirArgument): TirTypedRecordWork => {
     switch (value.kind) {
       case "provided": return work_TirArgument_provided.write(value);

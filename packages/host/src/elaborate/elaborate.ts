@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -217,11 +217,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     || scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0;
   if (instance.bindings.kind === "instantiated") {
     if (scopeUsesBindings) notElaboratedYet("substitution and decision replay over a nonempty qualified binding scope", rootOrigin);
-    if (template === null) return callerDefect("a bound instance without its template", rootOrigin);
+    if (template === null && input.constantExecution?.kind !== "initializer")
+      return callerDefect("a bound instance without its template", rootOrigin);
     const bindings = instance.bindings.bindings;
     if (bindings.classBindings.length !== 0 || bindings.methodBindings.length !== 0 || bindings.capturedBindings.length !== 0 || bindings.selfBindings.length !== 0)
       callerDefect("the selected bindings are not the complete vector of the actual empty scope", rootOrigin);
-    if (template.body !== body.body || template.owner !== body.owner || template.bindings.kind !== "parametric")
+    if (template !== null && (template.body !== body.body || template.owner !== body.owner || template.bindings.kind !== "parametric"))
       callerDefect("the selected instance does not retain its actual parametric body template", rootOrigin);
   }
   if (instance.bindings.kind === "parametric" && template !== null) callerDefect("a template instance given a template", rootOrigin);
@@ -730,6 +731,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
 
   const admitName = (node: Identifier<CheckedPhase>, position: number, calleeOf: NodeId | null):
     void | Extract<Result<never>, { readonly kind: "refused" }> => {
+    const execution = input.constantExecution;
+    const prior = execution?.admit(1, 0) ?? null;
+    if (prior !== null) return prior;
     const checked = node.tsonic;
     if (checked.role !== "value" && checked.role !== "assignment-target") return notElaboratedYet(`a name of role ${checked.role}`, node.origin);
     const alias = input.layoutAlias;
@@ -740,8 +744,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         storage: checked.value.views.read.value, role: "value" };
       return;
     }
-    const binding = checked.resolution.kind === "binding" ? resolveModuleBinding(deps, checked.resolution.occurrence) : null;
-    const resolution = binding === null ? checked.resolution : binding.target.kind === "available" ? binding.target.value
+    const original = checked.resolution;
+    const borrowed = original.kind === "binding" && execution !== undefined
+      ? resolveAdmittedModuleBinding(deps, original.occurrence, execution.admit) : null;
+    if (borrowed?.kind === "resource-stop") return borrowed.stop;
+    const binding = original.kind !== "binding" ? null : borrowed === null
+      ? resolveModuleBinding(deps, original.occurrence) : borrowed.value;
+    const resolution = binding === null ? original : binding.target.kind === "available" ? binding.target.value
       : notElaboratedYet("a binding whose actual nearest target is unavailable (" + binding.target.reason + ")", node.origin);
     if (resolution.kind === "intrinsic-value") {
       if (checked.role !== "value" || checked.value.views.read.kind !== "available")
@@ -784,6 +793,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       }
       if (definition === undefined) return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
+      const sourceRead = execution?.admit(1 + definition.length, 0) ?? null;
+      if (sourceRead !== null) return sourceRead;
       const item = deps.itemOf(definition);
       if (item.kind === "EnumMember" && checked.role === "value") {
         names[position] = { ...enumConstant(node, { owner: definition, node: item.id }, aliases), role: checked.role };
@@ -793,6 +804,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         || item.tsonic.declaration.definition !== definition)
         return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
       const declaration = { owner: definition, node: item.id };
+      if (checked.role === "value" && execution !== undefined) {
+        const selected = execution.initializerOf(declaration);
+        if (selected.kind === "refused") return selected;
+        if (selected.value !== null) {
+          const retained = execution.admit(2 + declaration.owner.length, 2);
+          if (retained !== null) return retained;
+          const storage = deps.staticStorageOf(declaration);
+          if (storage === null) return callerDefect("an immutable initializer read needs the actual completed declaration type", node.origin);
+          names[position] = { resolution: { kind: "initializer-constant", declaration, aliases, initializer: selected.value }, storage, role: "value" };
+          return;
+        }
+      }
       const storage = deps.staticStorageOf(declaration);
       if (storage === null) return notElaboratedYet("the actual completed static declaration storage type", node.origin);
       if (checked.role === "assignment-target") {

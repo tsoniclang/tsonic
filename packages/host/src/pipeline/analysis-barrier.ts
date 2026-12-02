@@ -186,7 +186,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     if (body.params.length !== 0 || body.captures.length !== 0 || signature.parameters.length !== 0)
       return fail("A Layout operand requires the actual argumentless capture-free prepared execution.");
     return lower(body, identity, [0]);
-  }, observationDemands, account, unit);
+  }, (body, identity) => lower(body, identity, [0]), observationDemands, account, unit);
   if (staticValues.kind === "refused") return staticValues;
   let observationProofs: Map<string, { readonly values: Map<NodeId, ObservationSourceEvidence>; readonly scopes: BindingScope[] }> | null = null;
   for (const row of staticValues.value.rows) {

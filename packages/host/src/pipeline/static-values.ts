@@ -16,11 +16,12 @@ import { constantReferenceKey, instanceKey, internType, readSignature, readType,
 import type { Query } from "../query/contract.js";
 import type { ReadyLayout } from "../metadata/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
-import type { SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
-import type { Route } from "./driver.js";
+import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
+import type { Pause, Route } from "./driver.js";
 import { defineQuery, factRoute } from "./driver.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { TypedSourceBarrier } from "./typed-barrier.js";
+import type { NamedInitializerDemand, TypedSourceBarrier } from "./typed-barrier.js";
+import type { TirBody } from "../ir-tir/contract.js";
 import { pipelineWiring } from "./wiring.js";
 import { createLayoutQueries } from "./layout-queries.js";
 import type { ObservationDemand } from "./layout-queries.js";
@@ -37,6 +38,11 @@ interface EvaluationKey {
   readonly instanceKey: string;
   readonly context: ConstantContext;
 }
+type ConstantPreparation = { readonly kind: "prepare-named"; readonly key: EvaluationKey; readonly demand: NamedInitializerDemand };
+type ConstantPause = ConstantPreparation | EvaluationPaused;
+type ConstantRequest = EvaluateRequest | ConstantPreparation;
+type ConstantAnswer = EvaluateAnswer | { readonly kind: "prepare-named"; readonly publication: ScopedInferencePublication };
+type ConstantStep = Pause<EvaluationResult, ConstantRequest, ConstantPause>;
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
@@ -73,7 +79,8 @@ const noEnumValue: ReadyEnumValueOf = account => accountFailure(account) ?? { ki
 
 export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, table: TypeTable,
   mir: ReadonlyMap<string, MirBody>, constantMir: ReadonlyMap<string, MirBody> | null,
-  layoutMir: (instance: BodyInstance, identity: string) => Result<MirBody>, demands: readonly ObservationDemand[] | null,
+  layoutMir: (instance: BodyInstance, identity: string) => Result<MirBody>,
+  lowerNamed: (body: TirBody, identity: string) => Result<MirBody>, demands: readonly ObservationDemand[] | null,
   account: DataflowAccount, unit: UnitRequest): Result<StaticValues> {
   const { source, database } = typed;
   if (source.enums.length === 0 && demands === null)
@@ -144,24 +151,55 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSour
     },
   };
 
+  const evaluateBody = (key: EvaluationKey, body: MirBody): ConstantStep => {
+    const instance = { body: body.body, bindings: body.bindings };
+    return pipelineWiring.evaluate.evaluate(evaluateDeps, instance, body, [], key.context, evaluationUnit(key).request);
+  };
   const evaluate: ConstantQuery<EvaluationKey, EvaluationResult> = defineQuery<
-    SourceSemanticInputs, EvaluationKey, EvaluationResult, EvaluateRequest, EvaluateAnswer, EvaluationPaused, SourceSemanticWitness, DeclaredSignatureErrorData
+    SourceSemanticInputs, EvaluationKey, EvaluationResult, ConstantRequest, ConstantAnswer, ConstantPause, SourceSemanticWitness, DeclaredSignatureErrorData
   >({
     name: "evaluateConstant", keyData: key => evaluationUnit(key).request.key, answerPolicy: { kind: "refusal-only" },
     producer: {
       start: (base, key) => {
         if (base !== database.inputs) return fail("Constant evaluation requires the actual prepared source database.");
         const privateLayout = source.layoutOperands?.has(key.instance.body) === true ? layoutMir(key.instance, key.instanceKey) : null;
-        if (privateLayout?.kind === "refused") return { kind: "done", value: privateLayout };
-        const body = privateLayout !== null ? privateLayout.value
-          : key.context === "enum-member" ? constantMir?.get(key.instanceKey) : mir.get(key.instanceKey);
-        if (body === undefined) return fail("Constant evaluation requires its already verified initializer MIR.");
-        const instance = { body: body.body, bindings: body.bindings };
-        return pipelineWiring.evaluate.evaluate(evaluateDeps, instance, body, [], key.context, evaluationUnit(key).request);
+        if (privateLayout !== null)
+          return privateLayout.kind === "refused" ? { kind: "done", value: privateLayout } : evaluateBody(key, privateLayout.value);
+        if (key.context === "enum-member") {
+          const body = constantMir?.get(key.instanceKey);
+          return body === undefined ? fail("Enum evaluation requires its verified initializer MIR.") : evaluateBody(key, body);
+        }
+        if (key.context !== "compile-time") return fail("A fixed extent needs its actual selected layout operand.");
+        const demand = typed.namedInitializerOf(key.instance);
+        if (demand.kind === "refused") return { kind: "done", value: demand };
+        const stop = admit(1, 3);
+        if (stop !== null) return { kind: "done", value: stop };
+        const pending: ConstantPreparation = { kind: "prepare-named", key, demand: demand.value };
+        return { kind: "paused", requests: [pending], paused: pending, earned: [] };
       },
-      resume: (paused, answers) => pipelineWiring.evaluate.resumeEvaluate(evaluateDeps, paused, answers),
+      resume: (paused, answers) => {
+        const answer = answers[0];
+        if (answers.length !== 1 || answer === undefined) return fail("A constant computation resumes its one actual pending dependency.");
+        if ("kind" in paused) {
+          if (answer.kind !== "prepare-named") return fail("A named initializer needs its actual completed inference publication.");
+          const body = paused.demand.prepare(answer.publication);
+          if (body.kind === "refused") return { kind: "done", value: body };
+          const lowered = lowerNamed(body.value, paused.key.instanceKey);
+          return lowered.kind === "refused" ? { kind: "done", value: lowered } : evaluateBody(paused.key, lowered.value);
+        }
+        if (answer.kind === "prepare-named") return fail("A pending Evaluate request cannot resume with an inference publication.");
+        return pipelineWiring.evaluate.resumeEvaluate(evaluateDeps, paused, [answer]);
+      },
     },
-    route: (request): ConstantRoute<EvaluateAnswer> => {
+    route: (request, paused): ConstantRoute<ConstantAnswer> => {
+      if (request.kind === "prepare-named") {
+        if (paused !== request) return fail("An initializer solution dependency requires its actual paused constant preparation.");
+        const stop = admit(1 + request.demand.group.length, 0);
+        if (stop !== null) return { way: "abandon", diagnostics: stop.diagnostics };
+        return factRoute(request.demand.solution, request.demand.group, publication => ({ kind: "prepare-named", publication }));
+      }
+      if ("kind" in paused || paused.witness.request !== request)
+        return fail("A constant dependency must retain the request of its actual suspended Evaluate producer.");
       switch (request.kind) {
         case "mir-body": {
           const key = evaluationKey(request.instance, "compile-time");
@@ -194,7 +232,9 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSour
         }
       }
     },
-    witness: (_request, paused) => ({ kind: "constant-demand", origin: paused.witness.site.origin }),
+    witness: (_request, paused) => "witness" in paused
+      ? { kind: "constant-demand", origin: paused.witness.site.origin }
+      : { kind: "constant-preparation", origin: paused.demand.root.origin, group: paused.demand.group },
   });
 
   let geometryDemands: Map<string, { readonly reference: ConstantReference; readonly key: EvaluationKey }> | null = null;
