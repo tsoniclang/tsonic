@@ -17,9 +17,224 @@ import { compileIsolated, isolationDeps } from "../architecture/host/isolation.m
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
-import { checkNativeArrayVerification } from "./fixtures/native-array-initialization.mjs";
+import { checkNativeArrayVerification, nativeArrayInitialization } from "./fixtures/native-array-initialization.mjs";
+import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 
 test("staged native array verification rejects an incomplete or crossed backing", checkNativeArrayVerification);
+
+test("MIR stages a native array through its actual extent, allocation and completion boundaries", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture, `
+    export function caught(values: Native[], tail: Native): Native {
+      try { return [0, ...values, tail].length; }
+      catch (error) { return tail; }
+    }
+    export function carried(values: Native[], tail: Native): Native {
+      try { return [0, ...values, tail].length; }
+      finally { tail = tail; }
+    }
+    export function empty(): Native[] { return []; }
+  `, true, ["caught", "carried", "empty"]);
+  const prefixes = [];
+  for (const extentFailure of ["abort", "unwind"]) {
+    const original = input.snapshot.nativeFacts;
+    const selectedNativeFacts = { ...original,
+      arrayConstruction: { kind: "exact-length", extentFailure, rangeCopy: "contiguous" },
+      arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+    const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts: selectedNativeFacts } };
+    const checked = captureSourceBarrier(selected);
+    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+    const typed = typeSourceBarrier(selected, checked.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    let staged;
+    let types;
+    if (extentFailure === "abort") {
+      const publication = analyzeHostProgram(selected);
+      assert.equal(publication.kind, "ok", JSON.stringify(publication.diagnostics));
+      types = publication.value.index.types;
+      const chapter = publication.value.modules.find(row => row.module === input.snapshot.entryPoint);
+      staged = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+    } else {
+      const interner = checked.value.types;
+      const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
+        exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+      types = viewTypes(interner);
+      staged = [];
+      for (const [key, provided] of typed.value.required.provided) {
+        const tir = typed.value.bodies.get(key);
+        assert.equal(tir !== undefined, true, key);
+        const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+        const lowered = lowerToMir(lowerMirDeps({ defs, interner, lowering: input.limits.lowering }, unit), tir, [], provided);
+        assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+        if (lowered.value.blocks.some(block => block.terminator.kind === "array-start"))
+          staged.push({ instance: { body: tir.body, bindings: tir.bindings }, tir, mir: lowered.value });
+      }
+    }
+    assert.equal(staged.length, 3);
+    for (const { instance, tir, mir } of staged) {
+      const [bodyStart] = mir.blocks.filter(block => block.terminator.kind === "array-start");
+      const start = bodyStart.terminator;
+      const context = { selectedNativeFacts, source: tir, types, limits: input.limits.mirVerification,
+        requiredEntries: mir.entries.map(row => row.provided), declarationOf: typed.value.declarationOf,
+        bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner, bodyOf: selected => typed.value.bodies.get(instanceKey(selected)) ?? null };
+      const verifies = body => product.verifyMir(body, context);
+      assert.deepEqual(verifies(mir), { kind: "complete", violations: [] });
+      if (tir.root.kind !== "Block" || tir.root.statements.nodes[0]?.kind !== "TryStatement") {
+        assert.equal(start.range, null);
+        assert.equal(start.allocationFailure.kind, "escape");
+        assert.deepEqual(mir.blocks[start.next].statements.filter(row => "start" in row).map(row => row.kind), ["array-finish"]);
+        prefixes.push({ tir, mir, bodyStart, types, parts: 0, prefix: 0, successors: [] });
+        continue;
+      }
+      const [statement] = tir.root.statements.nodes;
+      const source = statement.tryBlock.statements.nodes[0].expression.expression;
+      const [first, spread, last] = source.elements.nodes;
+      assert.equal(spread.kind, "SpreadElement");
+      assert.deepEqual(start.tir, { body: instance.body, node: source.id });
+      assert.equal(start.range.kind, "place");
+      const backing = mir.places[start.place];
+      assert.equal(backing.base.kind, "local");
+      const local = mir.locals[backing.base.local];
+      assert.deepEqual([local.role.kind, local.mode, local.source], ["temporary", "local", null]);
+      assert.deepEqual(mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "storage-live"
+        && row.local === local.id), []);
+      const normal = mir.blocks[start.next];
+      const steps = normal.statements.filter(row => "start" in row);
+      assert.deepEqual(steps.map(row => [row.kind, row.part ?? null, row.tir.node, row.start]), [
+        ["array-element", 0, first.id, bodyStart.id], ["array-range", 1, spread.expression.id, bodyStart.id],
+        ["array-element", 2, last.id, bodyStart.id], ["array-finish", null, source.id, bodyStart.id],
+      ]);
+      assert.equal(start.allocationFailure.kind, statement.catchClause === null ? "carry" : "handler");
+      assert.ok(start.allocationFailure.target !== start.next);
+      assert.deepEqual(start.extentFailure, extentFailure === "abort" ? { kind: "abort" } : start.allocationFailure);
+      assert.equal(mir.blocks[start.allocationFailure.target].statements.some(row => row.kind === "array-finish"), false);
+      prefixes.push({ tir, mir, bodyStart, types, parts: 3, prefix: 2,
+        successors: extentFailure === "abort" ? [start.allocationFailure] : [start.extentFailure, start.allocationFailure] });
+      const stepAt = row => normal.statements.indexOf(row);
+      const [prefix, , final, finish] = steps;
+      const replace = (from, to) => ({ ...mir, blocks: mir.blocks.map(block => block !== normal ? block : { ...block,
+        statements: block.statements.map(row => row === from ? to : row) }) });
+      const expects = (body, block, statement, rule, detail) => {
+        const result = verifies(body);
+        assert.equal(result.kind, "complete");
+        assert.equal(result.violations.some(found => found.rule === rule && found.site.kind === "instruction"
+          && found.site.body === instance.body && found.site.block === block && found.site.statement === statement
+          && found.detail[0]?.value === detail), true, JSON.stringify(result.violations));
+      };
+      expects(replace(final, { ...final, tir: prefix.tir }), normal.id, stepAt(final), "array-initialization-exact", "part");
+      expects(replace(prefix, { ...prefix, operand: { kind: "place", place: start.place } }),
+        normal.id, stepAt(prefix), "storage-live-before-use", local.id);
+      const missingFinal = { ...mir, blocks: mir.blocks.map(block => block !== normal ? block : { ...block,
+        statements: block.statements.filter(row => row !== final) }) };
+      expects(missingFinal, normal.id, stepAt(finish) - 1, "array-initialization-exact", "incomplete");
+      const extent = extentFailure === "abort" ? start.allocationFailure : { kind: "escape" };
+      if (statement.catchClause !== null)
+        expects({ ...mir, blocks: mir.blocks.map(block => block !== bodyStart ? block : { ...block,
+          terminator: { ...start, extentFailure: extent } }) }, bodyStart.id, null, "array-initialization-exact", "failure");
+    }
+  }
+  assert.equal(prefixes.length, 6);
+  for (const { tir, mir, bodyStart, types, parts, prefix, successors } of prefixes)
+    await checkArrayPrefixAdmission(tir, mir, bodyStart, types, parts, prefix, successors);
+});
+
+async function checkArrayPrefixAdmission(tir, body, start, types, partCount, prefix, successors) {
+  const { verifyArrayInitialization } = await import("../../packages/host/dist/ir-mir/verify-array-initialization.js");
+  const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
+  const { sourceNodes, createWireTexts, verifyEdges, verifyCompletionControl } =
+    await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
+  const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
+  const texts = createWireTexts(createDecisionWires(createScalarWires()));
+  const { nodes, cleanup } = sourceNodes(tir, texts, preparationMeter());
+  const places = placeLocations(body, preparationMeter());
+  const target = body.blocks[start.terminator.next];
+  assert.ok(target.id > start.id);
+  const reads = [];
+  const terminator = { ...start.terminator, get next() { reads.push("raw-next"); return target.id; } };
+  const rows = [...body.blocks];
+  rows[start.id] = { ...start, terminator };
+  const candidate = { ...body, blocks: rows };
+  const edges = verifyEdges(candidate, preparationMeter());
+  assert.deepEqual(edges.violations, []);
+  assert.deepEqual(reads, ["raw-next"], "edge admission reads the raw successor once");
+  assert.deepEqual(edges.control[start.id], [{ kind: "normal", target: target.id, destination: null },
+    ...successors.map(edge => ({ kind: edge.kind === "handler" ? "unwind" : "carry", target: edge.target,
+      destination: edge.kind === "handler" ? edge.exception : null }))]);
+  const control = cleanup || edges.completion ? verifyCompletionControl(candidate, edges.control, nodes, preparationMeter()).control : edges.ordinary;
+  assert.equal(control !== undefined, true);
+  assert.deepEqual(reads, ["raw-next"], "execution-point preparation borrows retained edges");
+  const run = (input, owned, meter) => verifyArrayInitialization(input, nodes, types, places, owned, texts, meter);
+  const measured = preparationMeter();
+  assert.deepEqual(run(body, control, measured), []);
+  const statements = [...target.statements];
+  for (let position = 0; position < statements.length; position += 1)
+    Object.defineProperty(statements, position, { get() { reads.push(position); return target.statements[position]; } });
+  const observedTarget = { ...target, get statements() { reads.push("statements"); return statements; } };
+  Object.defineProperty(rows, target.id, { get() { reads.push("block"); return observedTarget; } });
+  const fixed = [...control.fixed];
+  const originalSuccessors = fixed[start.id];
+  const admittedSuccessors = [...originalSuccessors];
+  const originalSuccessor = originalSuccessors[0];
+  const observedSuccessor = { ...originalSuccessor, get target() { reads.push("edge-target"); return originalSuccessor.target; } };
+  Object.defineProperty(admittedSuccessors, 0, { get() { reads.push("successor"); return observedSuccessor; } });
+  fixed[start.id] = admittedSuccessors;
+  const observed = { ...control, fixed };
+  const firstPrefix = 3 + start.id + 1 + 1 + partCount;
+  const boundaries = [0, ...Array.from({ length: prefix + 1 }, (_, admitted) => firstPrefix + admitted)];
+  for (const maximum of boundaries) {
+    reads.length = 0;
+    const meter = { maximum, spent: 0, exhausted: false };
+    assert.deepEqual(run(candidate, observed, meter), []);
+    assert.equal(meter.exhausted, true);
+    const admitted = Math.max(0, maximum - firstPrefix);
+    const expected = admitted === 0 ? [] : ["successor", "edge-target", "block", "statements",
+      ...Array.from({ length: admitted }, (_, ordinal) => ordinal)];
+    assert.deepEqual(reads, expected, `prefix cap ${maximum}`);
+    assert.deepEqual(run(candidate, observed, meter), []);
+    assert.deepEqual(reads, expected, "sticky exhaustion is unread");
+  }
+  for (let maximum = 0; maximum < measured.spent; maximum += 1) {
+    const meter = { maximum, spent: 0, exhausted: false };
+    assert.deepEqual(run(body, control, meter), []);
+    assert.equal(meter.exhausted, true, `verification work ${maximum}/${measured.spent}`);
+  }
+  const exact = { maximum: measured.spent, spent: 0, exhausted: false };
+  reads.length = 0;
+  assert.deepEqual(run(candidate, observed, exact), []);
+  assert.deepEqual([exact.spent, exact.exhausted], [exact.maximum, false]);
+  assert.equal(reads.includes("raw-next"), false, "the retained input is the only successor authority");
+  assert.equal(reads.filter(read => read === "successor").length, prefix === 0 ? 0 : 1);
+}
+
+test("MIR native array lowering reserves complete records before independent verification", async () => {
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
+  const { ranged, empty, lower, verify } = await nativeArrayInitialization();
+  for (const tir of [ranged, empty]) {
+    const lowered = lower(tir);
+    assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+    const body = lowered.value;
+    assert.deepEqual(verify(tir, body), { kind: "complete", violations: [] });
+    const records = body.locals.length + body.constants.length + body.places.length
+      + body.blocks.reduce((sum, block) => sum + 1 + block.statements.length, 0);
+    const key = instanceKey({ body: tir.body, bindings: tir.bindings });
+    const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+    for (let maximum = 0; maximum < records; maximum += 1) {
+      const diagnostic = resourceLimitDiagnostic({ owner: "lower-mir", limit: "lower-mir.maximumRecords", maximum,
+        site: { kind: "source", origin: tir.root.origin }, unit });
+      assert.deepEqual(lower(tir, maximum), { kind: "refused", diagnostics: [diagnostic] }, `lowering records ${maximum}/${records}`);
+    }
+    assert.equal(product.printMir(lower(tir, records).value), product.printMir(body));
+  }
+});
 
 const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, exhausted: false });
 const repository = fileURLToPath(new URL("../../", import.meta.url));

@@ -105,13 +105,20 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       continue;
     }
     const prefix = rangeIndex < 0 ? 0 : rangeIndex + 1;
-    const successor = densePosition(start.next, body.blocks.length) ? body.blocks[start.next] : undefined;
-    for (let part = 0; part < prefix; part += 1) {
+    if (prefix !== 0) {
       if (!admitWork(meter, 1)) return [];
-      const row = successor?.statements[part];
-      if (row?.kind !== (part === rangeIndex ? "array-range" : "array-element") || row.start !== block.id || row.part !== part) {
-        reject(block.id, null, "range-prefix");
-        break;
+      const successor = control.fixed[index]?.[0];
+      const next = successor?.kind === "normal" ? successor.target : undefined;
+      const statements = next !== undefined && densePosition(next, body.blocks.length) ? body.blocks[next]?.statements : undefined;
+      for (let part = 0;;) {
+        const row = statements?.[part];
+        if (row?.kind !== (part === rangeIndex ? "array-range" : "array-element") || row.start !== block.id || row.part !== part) {
+          reject(block.id, null, "range-prefix");
+          break;
+        }
+        part += 1;
+        if (part === prefix) break;
+        if (!admitWork(meter, 1)) return [];
       }
     }
     if (!admitWork(meter, 4)) return [];
