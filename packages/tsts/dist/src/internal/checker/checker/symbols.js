@@ -12639,15 +12639,40 @@ export function Checker_getPropertyOfType(receiver, t, name) {
 export function Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers) {
     return getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers);
 }
-function resolvedMethodApplication(receiver, resolved, name, member) {
+function interfaceMethodTarget(application) {
+    if ((application.flags & TypeFlagsObject) === 0)
+        return undefined;
+    const target = (application.objectFlags & ObjectFlagsReference) !== 0
+        ? Type_Target(application)
+        : (application.objectFlags & ObjectFlagsClassOrInterface) !== 0 ? application : undefined;
+    return target?.symbol !== undefined && (target.symbol.Flags & SymbolFlagsInterface) !== 0 ? target : undefined;
+}
+function resolvedMethodApplication(receiver, application, resolved, name, member) {
     const inherited = resolved.inheritedMethodApplications?.get(name);
     if (inherited !== undefined)
         return inherited ?? undefined;
-    const declared = resolved.declaredMethodApplication;
-    if (declared === undefined)
-        return undefined;
     admitNativeChecker(receiver, "work");
-    return declared.owner.declaredMembers?.get(name) === Checker_getTargetSymbol(receiver, member) ? declared : undefined;
+    const target = interfaceMethodTarget(application);
+    return target !== undefined && Type_AsInterfaceType(target)?.declaredMembers?.get(name) === Checker_getTargetSymbol(receiver, member)
+        ? application : undefined;
+}
+function selectedMethodApplication(receiver, application) {
+    admitNativeChecker(receiver, "work");
+    const target = interfaceMethodTarget(application);
+    const owner = target === undefined ? undefined : Type_AsInterfaceType(target);
+    if (target === undefined || owner === undefined)
+        return undefined;
+    if ((application.objectFlags & ObjectFlagsReference) === 0) {
+        admitNativeChecker(receiver, "retained", 3);
+        return { application, target, owner, parameters: [], arguments: [] };
+    }
+    const parameters = owner.allTypeParameters;
+    const arguments_ = Type_AsTypeReference(application)?.resolvedTypeArguments;
+    if (arguments_ === undefined)
+        return undefined;
+    const needsSelf = arguments_.length === parameters.length - 1;
+    admitNativeChecker(receiver, "retained", needsSelf ? 2 + parameters.length : 1);
+    return { application, target, owner, parameters, arguments: needsSelf ? [...arguments_, application] : arguments_ };
 }
 function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers, selected) {
     admitNativeChecker(receiver, "work");
@@ -12665,9 +12690,9 @@ function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunct
             if (Checker_symbolIsValueEx(receiver, symbol_, includeTypeOnlyMembers)) {
                 if (selected !== undefined && (symbol_.Flags & SymbolFlagsMethod) !== 0) {
                     admitNativeChecker(receiver, "work");
-                    const application = resolvedMethodApplication(receiver, resolved, name, symbol_);
+                    const application = resolvedMethodApplication(receiver, t, resolved, name, symbol_);
                     if (application !== undefined)
-                        selected.methodApplication = application;
+                        selected.methodApplication = selectedMethodApplication(receiver, application);
                 }
                 return symbol_;
             }
@@ -13075,11 +13100,10 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
     const structured = Type_AsStructuredType(t);
     const declaresInterface = source?.symbol !== undefined && (source.symbol.Flags & SymbolFlagsInterface) !== 0;
     let callInterfaceApplications;
-    if (declaresInterface && (members?.size || callSignatures.length)) {
+    if (declaresInterface && callSignatures.length !== 0) {
         admitNativeChecker(receiver, "retained");
         const application = { application: t, target: source, owner: resolved,
             parameters: typeParameters, arguments: typeArguments };
-        structured.declaredMethodApplication = application;
         callInterfaceApplications = declaredInterfaceCallApplications(receiver, application, originalCalls, callSignatures);
     }
     const baseTypes = Checker_getBaseTypes(receiver, source);
@@ -13099,7 +13123,7 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
             const instantiatedBaseType = instantiateObjectBaseType(receiver, baseType, mapper, typeArguments);
             const baseProperties = Checker_getPropertiesOfType(receiver, instantiatedBaseType);
             const baseCallOwner = Checker_getReducedApparentType(receiver, instantiatedBaseType);
-            members = addInheritedMembers(receiver, members, baseProperties, structured, Type_AsStructuredType(baseCallOwner));
+            members = addInheritedMembers(receiver, members, baseProperties, structured, baseCallOwner, declaresInterface);
             const baseCalls = Checker_getSignaturesOfStructuredType(receiver, baseCallOwner, SignatureKindCall);
             callInterfaceApplications = appendCallInterfaceApplications(receiver, callInterfaceApplications, callSignatures.length, readCallInterfaceApplications(receiver, baseCallOwner));
             const baseConstructs = Checker_getSignaturesOfType(receiver, instantiatedBaseType, SignatureKindConstruct);
@@ -13150,9 +13174,10 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
 export function Checker_addInheritedMembers(receiver, symbols, baseSymbols) {
     return addInheritedMembers(receiver, symbols, baseSymbols);
 }
-function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwner) {
+function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwner, declaresInterface = false) {
     let result = symbols;
     let applications = structured?.inheritedMethodApplications;
+    const baseMembers = baseOwner === undefined ? undefined : Type_AsStructuredType(baseOwner);
     for (let index = 0; index < (baseSymbols?.length ?? 0); index += 1) {
         admitNativeChecker(receiver, "work");
         const base = baseSymbols[index];
@@ -13169,10 +13194,10 @@ function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwn
                 if (structured !== undefined && (base.Flags & SymbolFlagsMethod) !== 0) {
                     admitNativeChecker(receiver, "work");
                     const name = base.Name;
-                    const application = baseOwner !== undefined && base !== undefined && baseOwner.members?.get(name) === base
-                        ? resolvedMethodApplication(receiver, baseOwner, name, base)
+                    const application = baseOwner !== undefined && baseMembers !== undefined && base !== undefined && baseMembers.members?.get(name) === base
+                        ? resolvedMethodApplication(receiver, baseOwner, baseMembers, name, base)
                         : undefined;
-                    if (application !== undefined || structured.declaredMethodApplication !== undefined) {
+                    if (application !== undefined || declaresInterface) {
                         if (applications === undefined) {
                             admitNativeChecker(receiver, "retained");
                             applications = new globalThis.Map();
