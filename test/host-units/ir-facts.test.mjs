@@ -1298,6 +1298,63 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const placeMessage = "A place reference resolves in this exact MIR body.";
   const segmentMessage = "A live interval contains ordered actual statement or terminator positions in its own block.";
   const storeEdgeMessage = "A store edge names a role of the terminator at its point: continue, resume, return or a handler unwind.";
+  await suite.test("a staged array records the actual observed handler store on its unwind edge", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const input = await nativeInt32Input(await loadFrontFixture(), `
+      export function read(values: Native[], value: Native): Native {
+        try { return [...values, value].length; }
+        catch (error) { throw error; }
+      }
+    `, true, ["read"]);
+    const original = input.snapshot.nativeFacts;
+    const nativeFacts = { ...original, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+      arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+    const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+    assert.ok(selected);
+    const start = selected.mir.blocks.find(block => block.terminator.kind === "array-start");
+    const { terminator } = start;
+    const [attempt] = selected.tir.root.statements.nodes;
+    assert.equal(attempt.kind, "TryStatement");
+    const array = attempt.tryBlock.statements.nodes[0].expression.expression;
+    assert.equal(array.kind, "ArrayLiteralExpression");
+    assert.deepEqual(terminator.tir, { body: selected.instance.body, node: array.id });
+    assert.equal(terminator.extentFailure.kind, "abort");
+    assert.equal(terminator.allocationFailure.kind, "handler");
+    const { exception, target } = terminator.allocationFailure;
+    assert.notEqual(exception, null);
+    assert.notEqual(target, terminator.next);
+    assert.ok(selected.mir.blocks[target]);
+    const caught = selected.mir.places[exception];
+    assert.equal(caught.base.kind, "local");
+    const local = selected.mir.locals[caught.base.local];
+    const declaration = attempt.catchClause.variableDeclaration.tsonic.declaration;
+    assert.equal(declaration.kind, "local");
+    assert.equal(local.role.kind, "exception");
+    assert.deepEqual(local.source, declaration.local);
+
+    assert.equal(selected.facts.length, 1);
+    const [facts] = selected.facts;
+    const point = { block: start.id, statement: null };
+    const stores = facts.liveness.stores.filter(row => row.point.block === start.id && row.point.statement === null);
+    assert.deepEqual(stores, [{ node: array.id, point, edge: "unwind", observed: true }]);
+    const [store] = stores;
+    const context = {
+      tirBody: instance => {
+        assert.equal(instance === facts.execution.instance, true);
+        return selected.tir;
+      },
+      nodeExists: source => source.kind === "body" && source.value.body === selected.tir.body && source.value.node === array.id,
+    };
+    const verifies = edge => completeVerification(product.verifyLiveness({ stores: [{ ...store, edge }], locals: [], bindings: [], captures: [] },
+      facts.execution.instance, selected.mir, context, verificationAccount()));
+    assert.deepEqual(verifies("unwind"), []);
+    assert.deepEqual(verifies("resume"), [violation("mir-point-resolves", { kind: "node", at: { kind: "body", value: terminator.tir } }, storeEdgeMessage)]);
+  });
   const edgeOperand = { kind: "copy", place: 0 };
   const edgeEndpoint = role => ({ declaration: definitions.f, role, signature: 0, body: null });
   const edgeResolution = { decision: { candidate: 0, advertised: edgeEndpoint("advertised"), api: edgeEndpoint("api-signature"),

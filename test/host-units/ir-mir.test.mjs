@@ -4338,7 +4338,7 @@ export const body: MirBody = { body: identity, bindings: { kind: "parametric" },
 declare const selectedNativeFacts: MirVerificationContext["selectedNativeFacts"];
 export const context: MirVerificationContext = { selectedNativeFacts, limits: { maximumWork: 0 }, requiredEntries: [0], source, bodyOf: () => null, types, bodyOwner: selected => selected === identity ? definition : null,
   declarationOf: selected => selected === definition ? {
-  scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [] } : null };
+  scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [], family: null } : null };
 const visit: import("./ir-mir/contract.js").VisitMirControlEdges = Mir.visitMirControlEdges;
 const ports: readonly [PrintMir, ParseMir, VerifyMir] = [Mir.printMir, Mir.parseMir, Mir.verifyMir];
 void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; } });

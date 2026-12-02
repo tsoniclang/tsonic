@@ -5418,19 +5418,6 @@ test("a family without an advertised row selects one endpoint as both the advert
   fixture.decision.advertised = { ...fixture.decision.api, signature: 1 };
   assertCompleteValue(verifyBody(fixture.input, fixture.body), callEndpoints());
 });
-// A bodiless API signature declared by another definition, as in the inference case of a native binding: the callee is
-// not activated, so no body's completion is involved and only endpoint membership is under test.
-const foreignApi = fixture => {
-  const other = "D[M[P[p];m];native]";
-  const foreign = { declaration: other, role: "api-signature", signature: 4, body: null };
-  fixture.types.signatures.push({ ...fixture.types.signatures[2], id: 4, declaration: other });
-  fixture.declarations.set(other, { scope: fixture.scope, parameterCount: 1, endpoints: [foreign] });
-  fixture.decision.api = foreign;
-  fixture.decision.completion = { ...fixture.decision.completion, signature: 4 };
-  fixture.callee.activation = null;
-  bodyScopes(fixture.input, fixture.body).splice(3, 1);
-  return foreign;
-};
 test("an advertised row is a family member by its signature as well as its owner, role and body", () => {
   const fixture = callScenario();
   const family = fixture.declarations.get(fixture.definition).endpoints;
@@ -5440,20 +5427,88 @@ test("an advertised row is a family member by its signature as well as its owner
   fixture.decision.advertised = { ...fixture.decision.advertised, signature: 3 };
   assertCompleteValue(verifyBody(fixture.input, fixture.body), callEndpoints());
 });
-test("an API endpoint declared by another definition is selected only through the selected declaration's family", () => {
-  const unrelated = callScenario();
-  foreignApi(unrelated);
-  assertCompleteValue(verifyBody(unrelated.input, unrelated.body), callEndpoints());
-  const associated = callScenario();
-  associated.declarations.get(associated.definition).endpoints.push(foreignApi(associated));
-  assertCompleteValue(verifyBody(associated.input, associated.body), []);
-  const completion = associated.decision.completion;
-  associated.decision.completion = { ...completion, signature: associated.decision.advertised.signature };
-  assertCompleteValue(verifyBody(associated.input, associated.body), [
-    nodeViolation("completion-endpoint", 2, "selected completion does not retain its actual API signature"),
-  ]);
-  associated.decision.completion = completion;
-  assertCompleteValue(verifyBody(associated.input, associated.body), []);
+test("an API endpoint declared by another definition is selected only through the selected declaration's family", async () => {
+  const fixture = await loadFrontFixture();
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function pick(value: true): boolean;
+    function pick(value: boolean): boolean;
+    function pick(value: boolean): boolean { return value; }
+    function other(value: true): boolean;
+    function other(value: boolean): boolean;
+    function other(value: boolean): boolean { return !value; }
+    export function run(flag: boolean): boolean { return pick(flag); }
+    export function runOther(flag: boolean): boolean { return other(flag); }
+  `, ["run", "runOther"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const proof = typed.value.verifierOf(input.snapshot.entryPoint);
+  const [, authoredHeader, authoredImplementation, , foreignHeader, foreignImplementation, run, runOther] =
+    proof.source.tree.statements.nodes;
+  const selectedBody = node => proof.module.bodies.find(row => row.body === node.tsonic.body && row.bindings.kind === "instantiated");
+  const body = selectedBody(run);
+  const foreignBody = selectedBody(runOther);
+  assert.ok(body !== undefined && foreignBody !== undefined);
+  const call = body.root.statements.nodes[0].expression;
+  const application = call.tsonic.application.decision;
+  const { callee } = application;
+  const { advertised, api, completion } = callee.decision;
+  const header = checked.value.callableFamilyOf(authoredHeader.tsonic.definition);
+  const implementation = checked.value.callableFamilyOf(authoredImplementation.tsonic.definition);
+  assert.equal(header?.kind, "header");
+  assert.equal(header.ordinal, 1);
+  assert.equal(implementation?.kind, "implementation");
+  assert.equal(header.family === implementation.family && proof.source.callableFamilies.includes(header.family), true);
+  assert.equal(proof.declarationOf(advertised.declaration).family === header, true);
+  assert.equal(proof.declarationOf(api.declaration).family === implementation, true);
+  assertCompleteValue(advertised, authoredHeader.tsonic.signatures[0]);
+  assertCompleteValue(api, authoredImplementation.tsonic.signatures[0]);
+  const target = proof.bodyOf(callee.activation);
+  assert.equal(target === selectedBody(authoredImplementation) && target !== null, true);
+  assert.equal(target.owner, api.declaration);
+  assert.notEqual(advertised.signature, target.signature);
+  assert.equal(proof.types.signatures[target.signature].declaration, api.declaration);
+  assertCompleteValue(completion, { signature: target.signature, completion: target.completion, yielded: target.yielded, sent: target.sent });
+  assertCompleteValue(verifyBody(proof, body), []);
+  assertCompleteValue(verifyBody(proof, foreignBody), []);
+
+  const site = { kind: "node", module: input.snapshot.entryPoint, node: call.id };
+  const finding = (rule, value) => ({ rule, site, detail: [{ kind: "text", value }] });
+  const endpoints = [finding("call-endpoints", "selected callable endpoints do not belong to their actual declarations and candidate")];
+  const withFamily = (definition, family) => ({ ...proof, declarationOf: owner => {
+    const actual = proof.declarationOf(owner);
+    return owner === definition ? { ...actual, family } : actual;
+  } });
+  for (const family of [checked.value.callableFamilyOf(foreignImplementation.tsonic.definition),
+    { ...implementation, family: { ...implementation.family } }]) {
+    assertCompleteValue(verifyBody(withFamily(api.declaration, family), body), endpoints);
+  }
+  assertCompleteValue(verifyBody(withFamily(advertised.declaration, { ...header, ordinal: 0 }), body), endpoints);
+
+  const foreign = foreignBody.root.statements.nodes[0].expression.tsonic.application.decision.callee;
+  assert.equal(foreign.decision.advertised.declaration, foreignHeader.tsonic.definition);
+  assert.equal(proof.bodyOf(foreign.activation) === selectedBody(foreignImplementation), true);
+  try {
+    application.callee = { activation: foreign.activation, decision: { ...callee.decision, api: foreign.decision.api,
+      implementationBindings: foreign.decision.implementationBindings, completion: foreign.decision.completion } };
+    assertCompleteValue(verifyBody(proof, body), endpoints);
+    const wrongCompletion = [finding("completion-endpoint", "selected completion does not retain the actual activated body's signature and channels")];
+    for (const mismatch of [{ signature: advertised.signature }, { sent: target.completion }]) {
+      application.callee = { ...callee, decision: { ...callee.decision, completion: { ...completion, ...mismatch } } };
+      assertCompleteValue(verifyBody(proof, body), wrongCompletion);
+    }
+  } finally {
+    application.callee = callee;
+  }
+  assertCompleteValue(verifyBody({ ...proof, bodyOf: instance => {
+    const actual = proof.bodyOf(instance);
+    return actual === target ? null : actual;
+  } }, body), [finding("nested-instance-key", "instance does not select a real canonical body with the complete artifact environment")]);
+  assertCompleteValue(verifyBody(proof, body), []);
 });
 test("an enclosing capture's logical capture is read from the creating body's own typed row", () => {
   // function outer() { v is outer's capture of a local of f; return () => v; }: the closure (verified here, the root of its
