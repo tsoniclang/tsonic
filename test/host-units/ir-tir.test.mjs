@@ -6899,6 +6899,19 @@ test("wrong-family wins an actual same-token child-cycle tie", () => {
   const offset = text.indexOf("endOfFileToken=") + "endOfFileToken=".length;
   assertCompleteValue(product.parseTir(text), invalidTextAt(text, offset, ["EndOfFile"], "n:0"));
 });
+test("role-only TIR wire slots reject a defined ordinary syntax node at its reference", () => {
+  const valid = product.parseTir(completeEmptyWire);
+  assert.equal(valid.kind, "parsed");
+  assert.equal(valid.value.root.endOfFileToken.kind, "EndOfFile");
+  for (const [field, replacement, role] of [
+    ["params=[]", "params=[n:1]", "TirFormal"],
+    ["nodes=[]", "nodes=[ready-callable(node=n:1)]", "TirReadyCallable"],
+  ]) {
+    const text = completeEmptyWire.replace(field, replacement);
+    const offset = text.indexOf(replacement) + replacement.indexOf("n:1");
+    assertCompleteValue(product.parseTir(text), invalidTextAt(text, offset, [role], "n:1"));
+  }
+});
 test("clean EOF reports the first text-prefix cycle closure, not the first DFS backedge", () => {
   const text = openTypedWire(completeEmptyWire.split("\n")[0]) + blockDeclarationWire(0, [1]) +
     blockDeclarationWire(1, [2, 0]) + blockDeclarationWire(2, [0]) + ")\n";
