@@ -8,7 +8,7 @@ import type { CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } f
 import { childrenOfSyntax, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
-import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
+import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSemanticVerifierInput, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TirSemanticInventory, TirStructure } from "./verify-occurrences.js";
 import { sameLocalReference, sameSourceReference, typedValueOf } from "./verify-occurrences.js";
@@ -49,7 +49,7 @@ const causeIdentity = (cause: Cause): string => cause.kind === "diagnostic"
   : encodeKey([cause.unit.request.query, cause.unit.request.key, unitPositionData(cause.unit.position)]);
 
 export const verifyDeclarationNames = (
-  nodes: readonly TirNode[], originals: ReadonlyMap<NodeId, HirNode>, emit: TirOccurrenceEmit,
+  nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, emit: TirOccurrenceEmit,
 ): void => {
   const parents = new Map<NodeId, Extract<TirNode, { readonly kind: "PropertySignature" | "MethodSignature" }>>();
   const eligible = new Set<NodeId>();
@@ -100,7 +100,7 @@ export const verifyDeclarationNames = (
 };
 
 export const verifyBodylessParameters = (
-  input: TirVerifierInput, nodes: readonly TirNode[], originals: ReadonlyMap<NodeId, HirNode>, emit: TirOccurrenceEmit,
+  input: TirSemanticVerifierInput, nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, emit: TirOccurrenceEmit,
 ): void => {
   for (const node of nodes) {
     if (node.kind !== "FunctionDeclaration" && node.kind !== "MethodDeclaration" && node.kind !== "MethodSignature"
@@ -147,7 +147,7 @@ export const sameParameterSelection = (selected: TypedParameter, checked: HirPar
   && selected.passing === checked.passing && selected.initializer === checked.initializer;
 
 export const verifyQualifiedReferences = (
-  input: TirVerifierInput, body: TirBody | null, structure: TirStructure, emit: TirOccurrenceEmit,
+  input: TirSemanticVerifierInput, body: TirBody | null, structure: TirStructure, emit: TirOccurrenceEmit,
 ): void => {
   for (const record of structure.records) {
     const association = record.association;
@@ -212,40 +212,50 @@ export const verifyCanonicalTemplates = (
 export const verifyNestedPublication = (
   input: TirVerifierInput, body: TirBody, semantics: TirSemanticInventory, original: HirBody | undefined,
   moduleNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>, actualNodes: readonly TirSyntaxOccurrence[],
-  headers: readonly (ParameterDeclaration<CheckedPhase> | null)[], emit: TirOccurrenceEmit,
-): ReadonlySet<NodeId> => {
+  emit: TirOccurrenceEmit,
+): void => {
   const { originals, templates } = verifyCanonicalTemplates(input, input.module, moduleNodes, emit);
   if (original !== undefined && body.bindings.kind === "instantiated" && !templates.has(body.body))
     emit("template-shared-once", null, "actual source body has no canonical parametric template in the publication");
   const ownNodes = new Map<NodeId, TirSyntaxOccurrence>();
   for (const node of actualNodes) ownNodes.set(node.id, node);
+  verifyNestedTemplates<never>(input, body, semantics, originals, template => ({ kind: "complete", value: templates.get(template) }),
+    ownNodes, emit);
+};
+
+export const verifyNestedTemplates = <Stop extends object>(
+  input: TirSemanticVerifierInput, body: TirBody, semantics: TirSemanticInventory,
+  originals: Pick<ReadonlyMap<BodyId, HirBody>, "get">, templateOf: (body: BodyId) => BindingRead<TirBody | undefined, Stop>,
+  ownNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence> | null, emit: TirOccurrenceEmit,
+): Stop | null => {
   for (const template of semantics.templates) {
     const source = originals.get(template.value.body);
-    const published = templates.get(template.value.body);
+    const read = templateOf(template.value.body);
+    if (read.kind === "resource-stop") return read.stop;
+    const published = read.value;
     const originalPhase = input.nodeOf({ kind: "body", value: { body: body.body, node: template.node.id } })?.tsonic;
     const sourceOwns = source !== undefined && originalPhase !== undefined && originalPhase !== null &&
       ("body" in originalPhase ? originalPhase.body === template.value.body
         : "definition" in originalPhase && originalPhase.definition === source.owner);
     if (source === undefined || published === undefined || !sourceOwns ||
-      body.bindings.kind === "parametric" && ownNodes.get(source.root.id) !== published.root) {
+      body.bindings.kind === "parametric" && ownNodes?.get(source.root.id) !== published.root) {
       emit("nested-template-identity", template.node, "typed template does not retain its real authored body and shared syntax identity");
     }
   }
-  const stops = new Set<NodeId>();
-  if (original !== undefined) for (const nested of original.nestedBodies) {
-    const source = originals.get(nested);
-    if (source !== undefined) stops.add(source.root.id);
-  }
+  return null;
+};
+
+export const verifyOwnBodyEvidence = (
+  body: TirBody, original: HirBody | undefined, nestedRoots: ReadonlySet<NodeId>,
+  headers: readonly (ParameterDeclaration<CheckedPhase> | null)[], emit: TirOccurrenceEmit,
+): ReadonlySet<NodeId> => {
   const owned = new Set<NodeId>();
   if (original !== undefined) {
     const pending: HirNode[] = [original.root];
-    for (const header of headers) if (header !== null) {
-      pending.push(header);
-      if (header.initializer !== null) stops.add(header.initializer.id);
-    }
+    for (const header of headers) if (header !== null) pending.push(header);
     const visited = new Set<object>();
     for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-      if (visited.has(node) || node !== original.root && stops.has(node.id)) continue;
+      if (visited.has(node) || node !== original.root && nestedRoots.has(node.id)) continue;
       visited.add(node);
       owned.add(node.id);
       const children = childrenOfSyntax<CheckedPhase>(node);
@@ -390,8 +400,8 @@ type BindingRead<Value, Stop extends object> =
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
 export const verifyBindingSlots = <Stop extends object>(
-  body: TirBody, structure: TirStructure, originals: ReadonlyMap<NodeId, HirNode>, sources: ReadonlyMap<BodyId, HirBody>,
-  published: readonly (TirBody | undefined)[], bodyOf: TirVerifierInput["bodyOf"], nodeOf: TirVerifierInput["nodeOf"], emit: TirOccurrenceEmit,
+  body: TirBody, structure: TirStructure, originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, sources: Pick<ReadonlyMap<BodyId, HirBody>, "get">,
+  published: readonly (TirBody | undefined)[] | null, bodyOf: TirSemanticVerifierInput["bodyOf"], nodeOf: TirSemanticVerifierInput["nodeOf"], emit: TirOccurrenceEmit,
   admit: TirReadyReadAdmission<Stop>,
 ): Stop | null => {
   const checkedParameters = new Map<BodyId, { readonly declarations: ReadonlyMap<DefId, HirParam>;
@@ -432,6 +442,10 @@ export const verifyBindingSlots = <Stop extends object>(
   };
   let environment: string | null = null;
   const creatorOf = (creating: BodyId): BindingRead<TirBody | null, Stop> => {
+    if (published === null) {
+      emit("capture-qualified", body.root, "a private execution requires its independently prepared capture creator");
+      return { kind: "complete", value: null };
+    }
     const known = creators.get(creating);
     if (known !== undefined) return { kind: "complete", value: known };
     let selected: TirBody | null = null;

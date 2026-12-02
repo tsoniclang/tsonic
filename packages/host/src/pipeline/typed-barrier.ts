@@ -11,7 +11,7 @@ import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "..
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
-import type { StaticStorageOf, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirModule, TirVerifierInput } from "../ir-tir/contract.js";
+import type { StaticStorageOf, TirBindingOwnerVisit, TirBody, TirModule, TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
 import { layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
@@ -239,7 +239,24 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const stop = solve(body.body);
     if (stop !== null) return stop;
   }
-  const bodies = new Map<string, { readonly body: TirBody; readonly placed: PlacedSignature; scopes: readonly BindingScope[] | null }>();
+  type CompletedBody = { readonly body: TirBody; readonly placed: PlacedSignature; scopes: readonly BindingScope[] | null };
+  const bodies = new Map<string, CompletedBody>();
+  let privateGeometry: Map<TirBody, CompletedBody & TirPrivateExecution> | null = null;
+  const preparedGeometry = (): ReadonlyMap<TirBody, CompletedBody & TirPrivateExecution> | null => privateGeometry;
+  const retainSelected = (key: string, instance: BodyInstance, checked: HirBody, body: TirBody,
+    placed: PlacedSignature): QueryRefusal | null => {
+    if (source.layoutOperands?.has(checked.body) !== true) {
+      bodies.set(key, { body, placed, scopes: null });
+      return null;
+    }
+    if (placed.request !== null) return fail("A geometry operand needs its actual execution-only placement.");
+    const room = chargeWork(account, 1) ?? chargeResultEntries(account, privateGeometry === null ? 2 : 1);
+    if (room !== null) return analysisStop(room, unit);
+    const execution = { body, instance, checked, placed, scopes: null };
+    (privateGeometry ??= new Map()).set(body, execution);
+    bodies.set(key, execution);
+    return null;
+  };
   const memberInventoriesOf = (body: BodyId) => {
     const publication = groupOf.get(body)?.result;
     return publication === undefined || "kind" in publication ? undefined : publication.memberInventories.get(body);
@@ -429,9 +446,10 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               || scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0)
               return fail("A selected placement must use its verified template and actual complete empty scope.");
             const request = placed.request;
-            bodies.set(key, { body, scopes: null, placed: request === null ? placed : {
+            const stopped = retainSelected(key, instance, checked, body, request === null ? placed : {
               request: { ...request, bindings: body.bindings }, signature: placed.signature,
-            } });
+            });
+            if (stopped !== null) return stopped;
           }
         }
       }
@@ -601,7 +619,8 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           const key = instanceKey(requested);
           attachments.push({ key, complete: ready => pipelineWiring.elaborate.attachDefault(elaboration, owner, unopened, ready) });
         }
-        bodies.set(key, { placed, body: specialized.value, scopes: null });
+        const stopped = retainSelected(key, instance, checked, specialized.value, placed);
+        if (stopped !== null) return stopped;
         return { kind: "ok", diagnostics: [], value: specialized.value };
       }
     }
@@ -664,6 +683,85 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const attached = slot.complete(ready.body);
     if (attached.kind === "refused") return refusal(attached);
   }
+  const scopesFrom = <Stop extends object>(fallbackOwner: () => DefId, visit: TirBindingOwnerVisit<Stop>): {
+    readonly kind: "complete"; readonly scopes: readonly BindingScope[];
+  } | { readonly kind: "resource-stop"; readonly stop: Stop } => {
+    const scopes: BindingScope[] = [];
+    const stop = visit(owner => {
+      const actual = owner ?? fallbackOwner();
+      scopes.push(scopeOf(actual));
+      return null;
+    });
+    return stop === null ? { kind: "complete", scopes } : { kind: "resource-stop", stop };
+  };
+  const semantic = (original: SourceModule["module"]): TirSemanticVerifierInput => ({
+    types: viewTypes(source.types), selectedNativeFacts: inputs.snapshot.nativeFacts,
+    declarationOf, declarationSourceOf: sources.declarationSourceOf, nominalOf: source.nominalOf,
+    nodeOf: sources.nodeOf, bindingOf: source.bindingOf, localExists: sources.localExists, staticStorageOf,
+    diagnostics: original.checkerDiagnostics, bodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
+    layoutAliasOf: layoutAliases === null ? null : aliasOf,
+    layoutOperandOf: instance => {
+      if (source.layoutOperands?.has(instance.body) !== true) return null;
+      const root = bodies.get(instanceKey(instance))?.body.root;
+      return root === undefined || root.kind === "Block" || root.kind === "SourceFile" ? null : root;
+    },
+    requiredEntriesOf: instance => {
+      const key = instanceKey(instance);
+      const runtime = required.value.provided.get(key);
+      if (runtime !== undefined || constantEntries === null) return runtime ?? null;
+      const body = bodies.get(key)?.body;
+      return body === undefined ? null : constantEntriesOf(body);
+    },
+    memberTableOf: (instance, occurrence) => occurrence.kind === "selection" && occurrence.ordinal === 0
+      ? memberInventoriesOf(instance.body)?.get(occurrence.node)
+        ?? fail("A selected member needs its actual ready canonical member inventory.")
+      : fail("A constructed member needs its actual ready canonical inventory."),
+  });
+  const geometry = preparedGeometry();
+  if (geometry !== null) {
+    const executions = geometry.values();
+    for (let position = 0; position < geometry.size; position += 1) {
+      const stopped = chargeWork(account, 1);
+      if (stopped !== null) return analysisStop(stopped, unit);
+      const row = executions.next();
+      if (row.done) return fail("Private geometry retains each actual Typed producer row.");
+      const execution = row.value;
+      const root = execution.checked.root;
+      const original = checkedModules.get(root.origin.module);
+      if (original === undefined) return fail("A private Typed execution needs its original qualified Checked source.");
+      const propertyRead = chargeWork(account, 1);
+      if (propertyRead !== null) return analysisStop(propertyRead, unit);
+      const property = sources.parentOf(root);
+      if (property === null || property.kind !== "PropertyAssignment" && property.kind !== "ShorthandPropertyAssignment")
+        return fail("A private geometry operand needs its actual checked property.");
+      const descriptorRead = chargeWork(account, 1);
+      if (descriptorRead !== null) return analysisStop(descriptorRead, unit);
+      const descriptor = sources.parentOf(property);
+      const quote = descriptor?.kind === "ObjectLiteralExpression" ? descriptor.tsonic : null;
+      if (descriptor === null || quote?.role !== "layout-quote")
+        return fail("A private geometry operand needs its actual checked layout quotation.");
+      const module = original.module.module;
+      let scopes: readonly BindingScope[] | null = null;
+      const input: TirPrivateVerifierInput = {
+        ...semantic(original.module), execution, selection: { call: quote.call, property: property.id, descriptor: descriptor.id },
+        source: { module, nodeAt: node => original.nodes[node], bodyOf: body => {
+          const candidate = sources.bodies.get(body);
+          return candidate?.root.origin.module === module ? candidate : undefined;
+        } },
+        bindingScopesOf: (instance, subject, visit) => {
+          if (instance.body !== execution.instance.body || instance.bindings !== execution.instance.bindings || subject !== execution.body)
+            return { kind: "complete", scopes: null };
+          const result = scopesFrom(() => execution.checked.owner, visit);
+          if (result.kind === "complete") scopes = result.scopes;
+          return result;
+        },
+      };
+      const verified = verifyTir(input, admit)(execution.body);
+      if (verified.kind === "resource-stop") return analysisStop(verified.stop, unit);
+      if (verified.violations.length !== 0) return fail(`The actual private geometry body violates ${verified.violations[0]?.rule}.`);
+      execution.scopes = scopes ?? fail("A verified private Typed body retains its actual binding scopes.");
+    }
+  }
   const modules = new Map<ModuleId, TirModule & { readonly bodies: TirBody[] }>();
   for (const module of roots) {
     const own: TirBody[] = [];
@@ -677,7 +775,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       ? { kind: "checked-root", root: module.module.tree } : { kind: "ready-root", root }, bodies: own });
   }
   for (const { body } of bodies.values()) {
-    if (body.bindings.kind !== "instantiated") continue;
+    if (body.bindings.kind !== "instantiated" || geometry?.has(body) === true) continue;
     const module = modules.get(body.root.origin.module);
     if (module === undefined) return fail("A selected typed body requires its actual checked module.");
     module.bodies.push(body);
@@ -688,18 +786,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const typed = modules.get(module);
     if (original === undefined || typed === undefined) return null;
     let moduleScopes: readonly BindingScope[] | null = null;
-    const scopesFrom = <Stop extends object>(target: TirBindingTarget, visit: TirBindingOwnerVisit<Stop>): {
-      readonly kind: "complete"; readonly scopes: readonly BindingScope[];
-    } | { readonly kind: "resource-stop"; readonly stop: Stop } => {
-      const scopes: BindingScope[] = [];
-      const stop = visit(owner => {
-        const actual = owner ?? (target.kind === "body" ? bodyOf(target.instance.body).owner
-          : fail("An unowned module binding needs its actual checked lexical owner."));
-        scopes.push(scopeOf(actual));
-        return null;
-      });
-      return stop === null ? { kind: "complete", scopes } : { kind: "resource-stop", stop };
-    };
     const scopeRow = (instance: BodyInstance) => {
       const row = bodies.get(instanceKey(instance));
       return row?.body.root.origin.module === module ? row : null;
@@ -709,7 +795,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         if (target.module !== module || subject !== typed) return { kind: "complete", scopes: null };
         if (moduleScopes !== null) return { kind: "complete", scopes: moduleScopes };
         if (visit === null) return fail("An initial typed module scope requires its owned binding roles.");
-        const result = scopesFrom(target, visit);
+        const result = scopesFrom(() => fail("An unowned module binding needs its actual checked lexical owner."), visit);
         if (result.kind === "complete") moduleScopes = result.scopes;
         return result;
       }
@@ -717,32 +803,11 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       if (row === null || row.body !== subject) return { kind: "complete", scopes: null };
       if (row.scopes !== null) return { kind: "complete", scopes: row.scopes };
       if (visit === null) return fail("An initial typed body scope requires its owned binding roles.");
-      const result = scopesFrom(target, visit);
+      const result = scopesFrom(() => bodyOf(target.instance.body).owner, visit);
       if (result.kind === "complete") row.scopes = result.scopes;
       return result;
     };
-    const input: TirVerifierInput = { source: original, module: typed, types: viewTypes(source.types),
-      selectedNativeFacts: inputs.snapshot.nativeFacts,
-      declarationOf, declarationSourceOf: sources.declarationSourceOf, nominalOf: source.nominalOf,
-      nodeOf: sources.nodeOf, bindingOf: source.bindingOf, localExists: sources.localExists, staticStorageOf,
-      diagnostics: original.checkerDiagnostics, bodyOf: instance => bodies.get(instanceKey(instance))?.body ?? null,
-      layoutAliasOf: layoutAliases === null ? null : aliasOf,
-      layoutOperandOf: instance => {
-        if (source.layoutOperands?.has(instance.body) !== true) return null;
-        const root = bodies.get(instanceKey(instance))?.body.root;
-        return root === undefined || root.kind === "Block" || root.kind === "SourceFile" ? null : root;
-      },
-      requiredEntriesOf: instance => {
-        const key = instanceKey(instance);
-        const runtime = required.value.provided.get(key);
-        if (runtime !== undefined || constantEntries === null) return runtime ?? null;
-        const body = bodies.get(key)?.body;
-        return body === undefined ? null : constantEntriesOf(body);
-      },
-      memberTableOf: (instance, occurrence) => occurrence.kind === "selection" && occurrence.ordinal === 0
-        ? memberInventoriesOf(instance.body)?.get(occurrence.node)
-          ?? fail("A selected member needs its actual ready canonical member inventory.")
-        : fail("A constructed member needs its actual ready canonical inventory."),
+    const input: TirVerifierInput = { ...semantic(original), source: original, module: typed,
       bindingScopesOf: (target, subject, visit) => scopeReader(target, subject, visit) };
     return { input, finish: () => {
       scopeReader = target => ({ kind: "complete", scopes: target.kind === "module" ? target.module === module ? moduleScopes : null

@@ -6,16 +6,16 @@ import { checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayo
   checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
-import type { BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
+import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
-import type { TirBindingTarget, TirBody, TirChapterSyntax, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirReadyReadAdmission, TirRule, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
+import type { TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
 import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord } from "./verify-applications.js";
-import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
+import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
 import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
@@ -25,14 +25,14 @@ import { verifyInterfaceInstance } from "./verify-interface.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
-  readonly sourceNodes: ReadonlyMap<NodeId, HirNode>;
-  readonly typedNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>;
+  readonly sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get" | "has">;
+  readonly typedNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence> | null;
   readonly typedOfSource: ReadonlyMap<HirNode, TirSyntaxOccurrence>;
   readonly ownNodes: readonly TirSyntaxOccurrence[];
   readonly nestedRoots: ReadonlySet<NodeId>;
 }
 
-function sourceFieldsOf<Stop extends object>(input: TirVerifierInput, boundary: TirSourceBoundary, admit: TirReadyReadAdmission<Stop>) {
+function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, boundary: TirSourceBoundary, admit: TirReadyReadAdmission<Stop>) {
   const body = boundary.original;
   const bodyOf = (id: BodyId) => boundary.bodies.get(id) ?? null;
   let stopped: Stop | null = null;
@@ -92,7 +92,7 @@ function sameReferenceView<Stop extends object>(actual: ReferenceArgumentView, s
   return true;
 }
 
-function verifyOptionalReferenceWrite<Stop extends object>(input: TirVerifierInput, inventory: TirSourceInventory,
+function verifyOptionalReferenceWrite<Stop extends object>(input: TirSemanticVerifierInput, inventory: TirSourceInventory,
   node: TirNode, original: HirNode | undefined, fields: ReturnType<typeof sourceFieldsOf<Stop>>,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const right = typedValueOf(node);
@@ -126,7 +126,7 @@ function verifyOptionalReferenceWrite<Stop extends object>(input: TirVerifierInp
   return null;
 }
 
-function checkedComparisonPayload<Stop extends object>(input: TirVerifierInput, node: TirNode, original: HirNode | undefined,
+function checkedComparisonPayload<Stop extends object>(input: TirSemanticVerifierInput, node: TirNode, original: HirNode | undefined,
   fields: ReturnType<typeof sourceFieldsOf<Stop>>): TyId | null {
   if (node.kind !== "BinaryExpression" || node.tsonic.role !== "comparison" || node.tsonic.operation.kind !== "decided"
     || original?.kind !== "BinaryExpression" || original.tsonic.role !== "comparison") return null;
@@ -152,7 +152,7 @@ function checkedComparisonPayload<Stop extends object>(input: TirVerifierInput, 
   return proof != null && proof.storage === operands[selected] && proof.present === term.value ? proof.present : null;
 }
 
-function verifyIndex(input: TirVerifierInput, node: ElementAccessExpression<TypedPhase>, original: HirNode | undefined,
+function verifyIndex(input: TirSemanticVerifierInput, node: ElementAccessExpression<TypedPhase>, original: HirNode | undefined,
   emit: TirOccurrenceEmit): void {
   const value = node.tsonic;
   if (!("index" in value)) return;
@@ -188,7 +188,7 @@ function verifyIndex(input: TirVerifierInput, node: ElementAccessExpression<Type
   }
 }
 
-function verifyArrayExtent(input: TirVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
+function verifyArrayExtent(input: TirSemanticVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
   original: HirNode | undefined, emit: TirOccurrenceEmit): void {
   const value = node.tsonic;
   const checked = original?.kind === "PropertyAccessExpression" && original.tsonic.role === "array-extent" ? original.tsonic : null;
@@ -214,7 +214,7 @@ const validRange = (start: number, length: number): boolean =>
 
 interface TirSourceBoundary {
   readonly original: HirBody | undefined;
-  readonly bodies: ReadonlyMap<BodyId, HirBody>;
+  readonly bodies: Pick<ReadonlyMap<BodyId, HirBody>, "get">;
   readonly nestedRoots: ReadonlySet<NodeId>;
   readonly headers: readonly (ParameterDeclaration<CheckedPhase> | null)[];
 }
@@ -240,10 +240,14 @@ const indexTypeViolation = (
 const readSourceBoundary = (body: BodyId, source: HirModule, nodeOf: TirVerifierInput["nodeOf"]): TirSourceBoundary => {
   const sourceBodies = new Map<BodyId, HirBody>();
   for (const candidate of source.bodies) if (candidate !== undefined) sourceBodies.set(candidate.body, candidate);
-  const original = sourceBodies.get(body);
+  return sourceBoundary(sourceBodies.get(body), sourceBodies, nodeOf);
+};
+
+function sourceBoundary(original: HirBody | undefined, bodies: TirSourceBoundary["bodies"],
+  nodeOf: TirSemanticVerifierInput["nodeOf"]): TirSourceBoundary {
   const nestedRoots = new Set<NodeId>();
   if (original !== undefined) for (const nested of original.nestedBodies) {
-    const candidate = sourceBodies.get(nested);
+    const candidate = bodies.get(nested);
     if (candidate !== undefined) nestedRoots.add(candidate.root.id);
   }
   const headers: (ParameterDeclaration<CheckedPhase> | null)[] = [];
@@ -259,8 +263,8 @@ const readSourceBoundary = (body: BodyId, source: HirModule, nodeOf: TirVerifier
     headers.push(header);
     if (header.initializer !== null) nestedRoots.add(header.initializer.id);
   }
-  return { original, bodies: sourceBodies, nestedRoots, headers };
-};
+  return { original, bodies, nestedRoots, headers };
+}
 
 function* chapterRoots(module: TirModule): Generator<TirChapterSyntax> {
   const tree = module.tree;
@@ -381,12 +385,22 @@ function verifyChapterRoles<Stop extends object>(
 export const verifySourcePreservation = (
   body: TirBody, source: HirModule, module: TirModule, boundary: TirSourceBoundary, emit: TirOccurrenceEmit,
 ): TirSourceInventory => {
-  const { original, nestedRoots, headers } = boundary;
   const sourceNodes = new Map<NodeId, HirNode>();
   const typedNodes = chapterNodes(module, emit);
   for (const node of indexSyntaxTree<CheckedPhase>(source.tree)) {
     sourceNodes.set(node.id, node);
   }
+  return verifySourcePairing(body, source.module, sourceNodes, boundary, { module, typedNodes }, emit);
+};
+
+function verifySourcePairing(
+  body: TirBody, module: HirModule["module"], sourceNodes: TirSourceInventory["sourceNodes"], boundary: TirSourceBoundary,
+  chapter: { readonly module: TirModule; readonly typedNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence> } | null,
+  emit: TirOccurrenceEmit,
+): TirSourceInventory {
+  const { original, nestedRoots, headers } = boundary;
+  const typedNodes = chapter?.typedNodes ?? null;
+  const canonical = body.bindings.kind === "parametric" && chapter?.module.tree.kind === "ready-root" ? typedNodes : null;
   const ownNodes: TirSyntaxOccurrence[] = [];
   function* selectedRoots(): Generator<TirChapterSyntax> {
     yield tirBodySyntaxOf(body.root);
@@ -401,9 +415,8 @@ export const verifySourcePreservation = (
   if (original === undefined || original.owner !== body.owner) {
     emit("body-owner", null, "body identity and owner do not retain the actual original body");
   }
-  if (module.module !== source.module || body.root.origin.module !== source.module ||
-    body.bindings.kind === "parametric" && module.tree.kind === "ready-root" && !isLayoutOperandBody(body.body) &&
-    typedNodes.get(body.root.id) !== body.root) {
+  if (chapter !== null && chapter.module.module !== module || body.root.origin.module !== module ||
+    canonical !== null && !isLayoutOperandBody(body.body) && canonical.get(body.root.id) !== body.root) {
     emit("module-node-identity", body.root, "body does not retain its module identity and canonical parametric subtree");
   }
   interface TransferScope { readonly breakTo: NodeId | null; readonly continueTo: NodeId | null }
@@ -414,7 +427,7 @@ export const verifySourcePreservation = (
     if (checked === undefined || checked === null)
       emit("parameter-order", parameter, "selected header has no actual checked parameter item and owning callable association");
     else paired.push({ subject: { kind: "formal", node: parameter }, original: checked, transfers: undefined });
-    if (body.bindings.kind === "parametric" && module.tree.kind === "ready-root" && typedNodes.get(parameter.id) !== parameter)
+    if (canonical !== null && canonical.get(parameter.id) !== parameter)
       emit("module-node-identity", parameter, "selected parameter is not the canonical header occurrence of its callable");
   }
   const sourceOfTyped = new Map<TirSyntaxOccurrence, HirNode>();
@@ -502,7 +515,7 @@ export const verifySourcePreservation = (
     emit("node-in-body-range", node, "typed syntax contains a real or invented node outside its actual original body subtree");
   }
   return { original, sourceNodes, typedNodes, typedOfSource, ownNodes, nestedRoots };
-};
+}
 
 export const verifyBodyRecords = (body: TirBody, original: HirBody | undefined, emit: TirOccurrenceEmit): void => {
   for (const [position, local] of body.locals.entries()) {
@@ -666,7 +679,7 @@ const originalApplication = (node: HirNode | undefined): HirApplication | null =
     ? phase.application.value : null;
 };
 
-const declarationInventory = (input: TirVerifierInput): ((definition: DefId) => TirDeclarationInventory | null) => {
+const declarationInventory = (input: TirSemanticVerifierInput): ((definition: DefId) => TirDeclarationInventory | null) => {
   const declarations = new Map<DefId, TirDeclarationInventory | null>();
   return definition => {
     const existing = declarations.get(definition);
@@ -680,7 +693,7 @@ const declarationInventory = (input: TirVerifierInput): ((definition: DefId) => 
 };
 
 const verifyScalarReferences = (
-  structure: TirStructure, sourceNodes: ReadonlyMap<NodeId, HirNode>,
+  structure: TirStructure, sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "has">,
   declarationOf: (definition: DefId) => TirDeclarationInventory | null, emit: TirOccurrenceEmit,
 ): void => {
   for (const reference of structure.scalars) {
@@ -695,14 +708,16 @@ const verifyScalarReferences = (
 };
 
 const verifyTypePayload = <Stop extends object>(
-  input: TirVerifierInput, target: TirBindingTarget, subject: TirBody | TirModule, structure: TirStructure,
+  input: TirSemanticVerifierInput, target: TirBindingTarget, structure: TirStructure,
+  scopesOf: (visit: TirBindingOwnerVisit<Stop>) =>
+    { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null } | { readonly kind: "resource-stop"; readonly stop: Stop },
   declarationOf: (definition: DefId) => TirDeclarationInventory | null,
   emit: TirOccurrenceEmit, appendViolation: TirOccurrenceEmit, admit: TirReadyReadAdmission<Stop>,
 ): Stop | null => {
   const stop = target.kind === "body" ? admit({ kind: "artifact", instance: target.instance })
     : admit({ kind: "module-scope", module: target.module });
   if (stop !== null) return stop;
-  const supplied = input.bindingScopesOf<Stop>(target, subject, consume => {
+  const visit: TirBindingOwnerVisit<Stop> = consume => {
     for (let position = 0; position < structure.records.length; position += 1) {
       const stop = admit({ kind: "row" });
       if (stop !== null) return stop;
@@ -712,7 +727,8 @@ const verifyTypePayload = <Stop extends object>(
       if (consumed !== null) return consumed;
     }
     return null;
-  });
+  };
+  const supplied = scopesOf(visit);
   if (supplied.kind === "resource-stop") return supplied.stop;
   const scopes = supplied.scopes;
   if (scopes === null) emit("binding-vector-complete", null, "binding target has no actual supplied scope inventory");
@@ -785,7 +801,7 @@ export const tirOperationsOf: TirOperationsOf = (input, instance) => {
     ({ operation: value, node: { body: body.body, node: node.id }, origin: node.origin }));
 };
 
-function verifyDefaultRoot<Stop extends object>(input: TirVerifierInput, subject: DefaultInitializerOwner<TypedPhase>,
+function verifyDefaultRoot<Stop extends object>(input: TirSemanticVerifierInput, subject: DefaultInitializerOwner<TypedPhase>,
   authored: Expression<CheckedPhase>, instance: BodyInstance, owner: DefId, storage: TyId,
   demand: "unopened" | "template" | "required", admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const slot = subject.initializer;
@@ -816,7 +832,7 @@ function verifyDefaultRoot<Stop extends object>(input: TirVerifierInput, subject
   return null;
 }
 
-function verifyPlacedDefaults<Stop extends object>(input: TirVerifierInput, body: TirBody, boundary: TirSourceBoundary,
+function verifyPlacedDefaults<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody, boundary: TirSourceBoundary,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   let minimum: number | undefined;
   let ordinal = 0;
@@ -863,7 +879,7 @@ function verifyPlacedDefaults<Stop extends object>(input: TirVerifierInput, body
 }
 
 function verifyLayoutArguments<Stop extends object>(node: CallExpression<TypedPhase>, original: HirNode | undefined, body: TirBody,
-  input: TirVerifierInput, sourceBodies: TirSourceBoundary["bodies"], admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
+  input: TirSemanticVerifierInput, sourceBodies: TirSourceBoundary["bodies"], admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null {
   const capture = original?.kind === "CallExpression" ? checkedLayoutConstructionOf(original) : null;
   const args = node.arguments;
@@ -918,7 +934,7 @@ function verifyLayoutArguments<Stop extends object>(node: CallExpression<TypedPh
   return null;
 }
 
-function verifyLayoutBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
+function verifyLayoutBody<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   if (!isLayoutOperandBody(body.body)) return null;
   const instance: BodyInstance = { body: body.body, bindings: body.bindings };
@@ -929,11 +945,95 @@ function verifyLayoutBody<Stop extends object>(input: TirVerifierInput, body: Ti
   return null;
 }
 
-function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody, admit: TirReadyReadAdmission<Stop>,
-  membership: (selected: TirBody, emit: TirOccurrenceEmit) => Stop | null,
+type BodyVerificationOwner<Stop extends object> =
+  | { readonly kind: "chapter"; readonly input: TirVerifierInput;
+    readonly membership: (selected: TirBody, emit: TirOccurrenceEmit) => Stop | null }
+  | { readonly kind: "private"; readonly input: TirPrivateVerifierInput };
+
+function checkPrivateExecution<Stop extends object>(input: TirPrivateVerifierInput, subject: TirBody,
+  admit: TirReadyReadAdmission<Stop>): TirVerificationResult<TirSite, Stop> | null {
+  const entry = admit({ kind: "row" });
+  if (entry !== null) return { kind: "resource-stop", stop: entry };
+  const execution = input.execution;
+  const row = admit({ kind: "row" });
+  if (row !== null) return { kind: "resource-stop", stop: row };
+  const instance = execution.instance;
+  const reject = (rule: TirRule, message: string): TirVerificationResult<TirSite, Stop> =>
+    ({ kind: "complete", violations: [{ rule, site: { kind: "body", body: instance.body },
+      detail: [{ kind: "text", value: message }] }] });
+  if (execution.body !== subject)
+    return reject("body-owner", "a private subject must be the exact completed Typed producer body");
+  const identity = admit({ kind: "artifact", instance });
+  if (identity !== null) return { kind: "resource-stop", stop: identity };
+  if (input.bodyOf(instance) !== subject)
+    return reject("body-owner", "a private subject must be the exact independently prepared body for its instance");
+  const readChecked = admit({ kind: "row" });
+  if (readChecked !== null) return { kind: "resource-stop", stop: readChecked };
+  const checked = execution.checked;
+  if (instance.bindings.kind !== "instantiated" || subject.bindings !== instance.bindings || subject.body !== instance.body ||
+    !isLayoutOperandBody(instance.body) || checked.body !== instance.body ||
+    checked.owner !== subject.owner || input.source.bodyOf(instance.body) !== checked)
+    return reject("body-owner", "a private geometry execution must retain its actual instantiated Checked body and environment");
+  const readRoot = admit({ kind: "row" });
+  if (readRoot !== null) return { kind: "resource-stop", stop: readRoot };
+  const root = checked.root;
+  const rootId = root.id;
+  if (root.origin.module !== input.source.module || input.source.nodeAt(rootId) !== root ||
+    input.nodeOf({ kind: "body", value: { body: instance.body, node: rootId } }) !== root)
+    return reject("body-owner", "a private geometry execution must retain its qualified authored root");
+  const readPlacement = admit({ kind: "row" });
+  if (readPlacement !== null) return { kind: "resource-stop", stop: readPlacement };
+  const { request, signature } = execution.placed;
+  const signatureOwner = signature.owner;
+  const signatureId = signature.id;
+  if (request !== null || signature.declaration !== null || signatureOwner?.kind !== "body" || signatureOwner.value.body !== instance.body ||
+    signatureOwner.value.node !== rootId || input.types.signatures[signatureId] !== signature ||
+    signatureId !== subject.signature || signature.result !== subject.completion || signature.receiver !== null ||
+    signature.parameters.length !== 0)
+    return reject("completion-endpoint", "a private execution must retain the actual completed execution-only placement");
+  const readSelection = admit({ kind: "row" });
+  if (readSelection !== null) return { kind: "resource-stop", stop: readSelection };
+  const selection = input.selection;
+  const invalidSelection = () => reject("body-owner", "a private geometry execution must be selected by the actual checked layout call");
+  const propertyRead = admit({ kind: "row" });
+  if (propertyRead !== null) return { kind: "resource-stop", stop: propertyRead };
+  const property = input.source.nodeAt(selection.property);
+  if (property === undefined || property.id !== root.parent ||
+    !(property.kind === "PropertyAssignment" && property.initializer === root ||
+      property.kind === "ShorthandPropertyAssignment" && property.name === root))
+    return invalidSelection();
+  const descriptorRead = admit({ kind: "row" });
+  if (descriptorRead !== null) return { kind: "resource-stop", stop: descriptorRead };
+  const descriptor = input.source.nodeAt(selection.descriptor);
+  if (descriptor?.kind !== "ObjectLiteralExpression" || descriptor.id !== property.parent)
+    return invalidSelection();
+  const callRead = admit({ kind: "row" });
+  if (callRead !== null) return { kind: "resource-stop", stop: callRead };
+  const call = selection.call;
+  const phase = descriptor.tsonic;
+  if (phase.role !== "layout-quote") return invalidSelection();
+  const authored = phase.call;
+  if (authored.node !== call.node || descriptor.parent !== call.node) return invalidSelection();
+  const callIdentity = admit({ kind: "source-field-proof", work: 1 + call.body.length, records: 0 });
+  if (callIdentity !== null) return { kind: "resource-stop", stop: callIdentity };
+  if (authored.body !== call.body) return invalidSelection();
+  const node = input.nodeOf({ kind: "body", value: call });
+  if (node?.kind !== "CallExpression" || node.origin.module !== input.source.module || checkedLayoutConstructionOf(node) === null)
+    return invalidSelection();
+  const descriptorSlot = admit({ kind: "row" });
+  if (descriptorSlot !== null) return { kind: "resource-stop", stop: descriptorSlot };
+  return node.arguments.nodes[0] === descriptor ? null : invalidSelection();
+}
+
+function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, body: TirBody, admit: TirReadyReadAdmission<Stop>,
 ): TirVerificationResult<TirSite, Stop> {
   const previous = admit({ kind: "prior" });
   if (previous !== null) return { kind: "resource-stop", stop: previous };
+  if (owner.kind === "private") {
+    const denied = checkPrivateExecution(owner.input, body, admit);
+    if (denied !== null) return denied;
+  }
+  const input = owner.input;
   const violations: Violation<TirRule, TirSite>[] = [];
   const emitted = new Set<string>();
   const appendViolation: TirOccurrenceEmit = (rule, node, message) => {
@@ -948,9 +1048,12 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
       appendViolation(rule, node, message);
     }
   };
-  const boundary = readSourceBoundary(body.body, input.source, input.nodeOf);
+  const boundary = owner.kind === "chapter" ? readSourceBoundary(body.body, owner.input.source, input.nodeOf)
+    : sourceBoundary(owner.input.execution.checked, { get: owner.input.source.bodyOf }, input.nodeOf);
   const structure = inspectTirStructure(body, createTirLayouts(), boundary.nestedRoots);
-  const inventory = verifySourcePreservation(body, input.source, input.module, boundary, emit);
+  const inventory = owner.kind === "chapter" ? verifySourcePreservation(body, owner.input.source, owner.input.module, boundary, emit)
+    : verifySourcePairing(body, owner.input.source.module, { get: owner.input.source.nodeAt,
+      has: node => owner.input.source.nodeAt(node) !== undefined }, boundary, null, emit);
   const fields = sourceFieldsOf(input, boundary, admit);
   for (const node of structure.excluded)
     emit("kind-children-shape", node, "An excluded source expression cannot occupy a Typed syntax slot.");
@@ -960,22 +1063,40 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
   verifyBodyRecords(body, inventory.original, emit);
   verifyClosedReferences(body.root, structure, input.types, input.diagnostics, emit);
   verifyQualifiedReferences(input, body, structure, emit);
-  const publication = membership(body, emit);
+  const publication = owner.kind === "chapter" ? owner.membership(body, emit) : null;
   if (publication !== null) return { kind: "resource-stop", stop: publication };
   const geometry = verifyLayoutBody(input, body, admit, emit);
   if (geometry !== null) return { kind: "resource-stop", stop: geometry };
   const defaults = verifyPlacedDefaults(input, body, boundary, admit, emit);
   if (defaults !== null) return { kind: "resource-stop", stop: defaults };
-  const ownNodeIds = verifyNestedPublication(input, body, semantics, inventory.original, inventory.typedNodes, inventory.ownNodes, boundary.headers, emit);
+  if (owner.kind === "chapter" && inventory.typedNodes !== null)
+    verifyNestedPublication(owner.input, body, semantics, inventory.original, inventory.typedNodes, inventory.ownNodes, emit);
+  else {
+    const nested = verifyNestedTemplates<Stop>(input, body, semantics, boundary.bodies, checked => {
+      const instance: BodyInstance = { body: checked, bindings: { kind: "parametric" } };
+      const selected = admit({ kind: "artifact", instance });
+      if (selected !== null) return { kind: "resource-stop", stop: selected };
+      const ready = input.bodyOf(instance);
+      const authored = boundary.bodies.get(checked);
+      return { kind: "complete", value: ready?.body === checked && ready.bindings.kind === "parametric" && authored !== undefined &&
+        ready.owner === authored.owner && ready.root.id === authored.root.id ? ready : undefined };
+    }, null, emit);
+    if (nested !== null) return { kind: "resource-stop", stop: nested };
+  }
+  const ownNodeIds = verifyOwnBodyEvidence(body, inventory.original, boundary.nestedRoots, boundary.headers, emit);
   verifyControlledContexts(body, inventory.original, structure, semantics, emit);
-  const bindingSlots = verifyBindingSlots(body, structure, inventory.sourceNodes, boundary.bodies, input.module.bodies, input.bodyOf, input.nodeOf, emit, admit);
+  const bindingSlots = verifyBindingSlots(body, structure, inventory.sourceNodes, boundary.bodies,
+    owner.kind === "chapter" ? owner.input.module.bodies : null, input.bodyOf, input.nodeOf, emit, admit);
   if (bindingSlots !== null) return { kind: "resource-stop", stop: bindingSlots };
   const declarationOf = declarationInventory(input);
   verifyScalarReferences(structure, inventory.sourceNodes, declarationOf, emit);
   const instanceRead = admit({ kind: "row" });
   if (instanceRead !== null) return { kind: "resource-stop", stop: instanceRead };
   const instance: BodyInstance = { body: body.body, bindings: body.bindings };
-  const types = verifyTypePayload(input, { kind: "body", instance }, body, structure, declarationOf, emit, appendViolation, admit);
+  const target: TirBindingTarget = { kind: "body", instance };
+  const types = verifyTypePayload(input, target, structure, visit => owner.kind === "chapter"
+    ? owner.input.bindingScopesOf<Stop>(target, body, visit)
+    : owner.input.bindingScopesOf<Stop>(instance, body, visit), declarationOf, emit, appendViolation, admit);
   if (types !== null) return { kind: "resource-stop", stop: types };
   const aliasOf = input.layoutAliasOf;
   if (aliasOf) {
@@ -1497,8 +1618,13 @@ function verifyBody<Stop extends object>(input: TirVerifierInput, body: TirBody,
 }
 
 export const verifyTypedBody: VerifyTir = (input, admit) => {
-  const membership = publicationMembership(input, admit);
-  return body => verifyBody(input, body, admit, membership);
+  if ("module" in input) {
+    const membership = publicationMembership(input, admit);
+    const owner = { kind: "chapter", input, membership } satisfies BodyVerificationOwner<object>;
+    return body => verifyBody(owner, body, admit);
+  }
+  const owner = { kind: "private", input } satisfies BodyVerificationOwner<object>;
+  return body => verifyBody(owner, body, admit);
 };
 
 export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
@@ -1568,6 +1694,8 @@ export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
   }
   verifyBodylessParameters(input, structure.nodes, sourceNodes, emit);
   verifyDeclarationNames(structure.nodes, sourceNodes, emit);
-  const types = verifyTypePayload(input, { kind: "module", module: module.module }, module, structure, declarationOf, emit, appendViolation, admit);
+  const target: TirBindingTarget = { kind: "module", module: module.module };
+  const types = verifyTypePayload(input, target, structure, visit => input.bindingScopesOf(target, module, visit),
+    declarationOf, emit, appendViolation, admit);
   return types === null ? { kind: "complete", violations } : { kind: "resource-stop", stop: types };
 };

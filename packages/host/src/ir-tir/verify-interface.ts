@@ -1,9 +1,9 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { HirNode, InterfaceDeclaration } from "../ir-hir/contract.js";
-import type { TirReadyReadAdmission, TirVerifierInput, TypedPhase } from "./contract.js";
+import type { TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 
-export function verifyInterfaceInstance<Stop extends object>(input: TirVerifierInput, node: InterfaceDeclaration<TypedPhase>,
+export function verifyInterfaceInstance<Stop extends object>(input: TirSemanticVerifierInput, node: InterfaceDeclaration<TypedPhase>,
   original: HirNode | undefined, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const invalid = () => {
     emit("interface-instance-exact", node, "interface header must retain its actual checked nominal instance and rigid arguments");

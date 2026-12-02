@@ -169,7 +169,7 @@ const omissionMatches = (argument: TirArgument, formal: SignatureParameter): boo
 
 export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
-  sourceNodes: ReadonlyMap<NodeId, HirNode>, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null => {
   const decision = application.callee.decision;

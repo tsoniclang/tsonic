@@ -2,9 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeBodyId, decodeDefId, encodeKey } from "../../packages/host/dist/ids/index.js";
 import { evaluate, resumeEvaluate } from "../../packages/host/dist/evaluate/index.js";
+import { accountFailure, createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { instanceKey } from "../../packages/host/dist/ir-types/index.js";
-import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
+import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex, tirReadyReadAdmission } from "../../packages/host/dist/ir-program/index.js";
+import { verifyTir } from "../../packages/host/dist/ir-tir/index.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { layoutInput } from "./fixtures/front/layout-input.mjs";
@@ -196,6 +201,108 @@ test("the selected layout constructor consumes the checked typeof extent and ind
   assert.equal("value" in crossed, false);
   assert.deepEqual(crossed.diagnostics.map(row => [row.source, row.message]),
     [["metadata", "An array must contain its actual element layout in the same selected platform descriptor."]]);
+});
+
+test("private Typed geometry verifies the actual named extent before chapter assembly", async () => {
+  const { create } = layoutInput(await loadFrontFixture());
+  const inputs = create(`const SIZE = 4;
+    const word = make<boolean>({ datalayout: Abi, bytesize: 4, bytealignment: 4, stride: 4, fields: [] });
+    export const measured = measure(makeArray<boolean, typeof SIZE>({ datalayout: Abi,
+      elementlayout: word, length: SIZE, bytesize: 16, bytealignment: 4, stride: 16 }));`);
+  const captured = captureSourceBarrier(inputs);
+  assert.equal(captured.kind, "ok");
+  const account = createAccount(inputs.limits.dataflow);
+  const typed = typeSourceBarrier(inputs, captured.value, account);
+  assert.equal(typed.kind, "ok");
+  const original = captured.value.modules.find(row => row.module.module === inputs.snapshot.entryPoint);
+  const checked = original.module.bodies.find(body => captured.value.layoutOperands.has(body.body) && body.root.kind === "Identifier");
+  assert.equal(checked.root.text, "SIZE");
+  const property = captured.value.checked.parentOf(checked.root);
+  const descriptor = captured.value.checked.parentOf(property);
+  const ready = typed.value.verifierOf(original.module.module);
+  const body = [...typed.value.bodies.values()].find(body => body.body === checked.body && body.bindings.kind === "instantiated");
+  const instance = { body: checked.body, bindings: body.bindings };
+  const placed = typed.value.placedSignatureOf(instance);
+  assert.equal(placed.request, null);
+  assert.equal(ready.module.bodies.includes(body), false);
+  assert.equal(typed.value.required.provided.has(instanceKey(instance)), false);
+  const { module, source, bindingScopesOf, ...semantic } = ready;
+  const reads = [];
+  const privateInput = {
+    ...semantic, execution: { body, instance, checked, placed },
+    selection: { call: descriptor.tsonic.call, property: property.id, descriptor: descriptor.id },
+    source: {
+      module: source.module,
+      nodeAt: node => { reads.push("module node"); return original.nodes[node]; },
+      bodyOf: body => { reads.push("checked body"); return captured.value.checked.bodies.get(body); },
+    },
+    bodyOf: instance => { reads.push("ready body"); return semantic.bodyOf(instance); },
+    nodeOf: reference => { reads.push("qualified node"); return semantic.nodeOf(reference); },
+    staticStorageOf: reference => { reads.push("static storage"); return semantic.staticStorageOf(reference); },
+    bindingScopesOf: (target, subject, visit) => {
+      reads.push("owned binding scopes");
+      return bindingScopesOf({ kind: "body", instance: target }, subject, visit);
+    },
+  };
+  const verify = (limits, input = privateInput, subject = body) => {
+    const meter = createAccount(limits);
+    reads.length = 0;
+    const check = verifyTir(input, tirReadyReadAdmission(meter));
+    const value = check(subject);
+    const prefix = [...reads];
+    if (value.kind === "resource-stop") {
+      assert.ok(value.stop === accountFailure(meter));
+      assert.ok(check(subject).stop === value.stop);
+      assert.deepEqual(reads, prefix);
+    }
+    return { value, prefix, spending: InvocationAccount.stateOf(meter) };
+  };
+  const complete = verify(inputs.limits.dataflow);
+  assert.deepEqual(complete.value, { kind: "complete", violations: [] });
+  assert.ok(complete.prefix.includes("static storage"));
+  const maxima = { maximumWork: complete.spending.work, maximumResultEntries: complete.spending.entries };
+  assert.deepEqual(verify(maxima).value, complete.value);
+  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+    for (let maximum = 0; maximum < maxima[dimension]; maximum += 1) {
+      const stopped = verify({ ...maxima, [dimension]: maximum });
+      assert.equal(stopped.value.kind, "resource-stop");
+      assert.deepEqual(stopped.prefix, complete.prefix.slice(0, stopped.prefix.length));
+    }
+  }
+  assert.equal(verify(maxima, privateInput, { ...body, get root() { assert.fail("crossed subject root was read"); } })
+    .value.violations[0].rule, "body-owner");
+  const copied = { ...body, get root() { assert.fail("a replacement producer opened its root"); } };
+  const replacement = verify(maxima, { ...privateInput, execution: { ...privateInput.execution, body: copied } }, copied);
+  assert.equal(replacement.value.violations[0].rule, "body-owner");
+  assert.deepEqual(replacement.prefix, ["ready body"]);
+  const sibling = [...typed.value.bodies.values()].find(row => row.body !== body.body && row.bindings.kind === "instantiated"
+    && captured.value.layoutOperands.has(row.body));
+  const otherPlacement = typed.value.placedSignatureOf({ body: sibling.body, bindings: sibling.bindings });
+  assert.equal(verify(maxima, { ...privateInput, execution: { ...privateInput.execution, placed: otherPlacement } })
+    .value.violations[0].rule, "completion-endpoint");
+  assert.equal(verify(maxima, { ...privateInput, selection: { ...privateInput.selection,
+    property: captured.value.checked.parentOf(captured.value.checked.bodies.get(sibling.body).root).id } })
+    .value.violations[0].rule, "body-owner");
+
+  const elaborate = pipelineWiring.elaborate.elaborate;
+  let corrupted = 0;
+  try {
+    pipelineWiring.elaborate.elaborate = (...args) => {
+      const result = elaborate(...args);
+      if (result.kind === "no-result" || args[1].instance.bindings.kind !== "instantiated"
+        || args[1].body.body !== checked.body) return result;
+      const root = result.value.root;
+      corrupted += 1;
+      return { ...result, value: { ...result.value, root: { ...root, origin: { ...root.origin, length: root.origin.length + 1 } } } };
+    };
+    const fresh = captureSourceBarrier(inputs);
+    assert.equal(fresh.kind, "ok");
+    assert.throws(() => typeSourceBarrier(inputs, fresh.value, createAccount(inputs.limits.dataflow)),
+      { message: "The actual private geometry body violates origin-range." });
+    assert.equal(corrupted, 1);
+  } finally {
+    pipelineWiring.elaborate.elaborate = elaborate;
+  }
 });
 
 test("a real enum/layout cycle returns the first owner's refusal before convergence", async () => {

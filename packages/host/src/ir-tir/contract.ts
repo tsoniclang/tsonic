@@ -1,8 +1,8 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
-import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
+import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { InferenceNativeFacts, NativeArrayConstructionPart } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedLayoutAlias, LayoutCallRole, ObjectLiteralExpression, TextRange } from "../ir-hir/contract.js";
 
@@ -803,12 +803,9 @@ export type TirBindingScopesOf = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export interface TirVerifierInput extends HirBindingViews {
-  readonly source: HirModule;
-  readonly module: TirModule;
+export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly types: TypeTable;
   readonly selectedNativeFacts: InferenceNativeFacts;
-  readonly bindingScopesOf: TirBindingScopesOf;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
   readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => MemberInventory | null;
@@ -821,6 +818,41 @@ export interface TirVerifierInput extends HirBindingViews {
   readonly staticStorageOf: StaticStorageOf;
   readonly localExists: (local: LocalRef) => boolean;
   readonly diagnostics: readonly Diagnostic[];
+}
+
+export interface TirVerifierInput extends TirSemanticVerifierInput {
+  readonly source: HirModule;
+  readonly module: TirModule;
+  readonly bindingScopesOf: TirBindingScopesOf;
+}
+
+export interface TirPrivateExecution {
+  readonly instance: BodyInstance;
+  readonly checked: HirBody;
+  readonly placed: PlacedSignature;
+  readonly body: TirBody;
+}
+
+export interface TirPrivateVerifierInput extends TirSemanticVerifierInput {
+  readonly source: TirPrivateCheckedSource;
+  readonly execution: TirPrivateExecution;
+  readonly selection: TirPrivateGeometrySelection;
+  readonly bindingScopesOf: <Stop extends object>(
+    instance: BodyInstance, subject: TirBody, visitOwners: TirBindingOwnerVisit<Stop>,
+  ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
+    | { readonly kind: "resource-stop"; readonly stop: Stop };
+}
+
+export interface TirPrivateCheckedSource {
+  readonly module: ModuleId;
+  readonly nodeAt: (node: NodeId) => HirNode | undefined;
+  readonly bodyOf: (body: BodyId) => HirBody | undefined;
+}
+
+export interface TirPrivateGeometrySelection {
+  readonly call: NodeRef;
+  readonly property: NodeId;
+  readonly descriptor: NodeId;
 }
 
 export type TirRule = "binding-element-role-exact" | "binding-capture-owner" | "body-owner" | "module-node-identity" | "node-reference" | "kind-children-shape" | "origin-range"
@@ -869,7 +901,7 @@ export type TirVerificationResult<Site, Stop extends object> =
   | { readonly kind: "complete"; readonly violations: readonly Violation<TirRule, Site>[] }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type VerifyTirBody<Stop extends object> = (body: TirBody) => TirVerificationResult<TirSite, Stop>;
-export type VerifyTir = <Stop extends object>(input: TirVerifierInput, admit: TirReadyReadAdmission<Stop>) =>
+export type VerifyTir = <Stop extends object>(input: TirVerifierInput | TirPrivateVerifierInput, admit: TirReadyReadAdmission<Stop>) =>
   VerifyTirBody<Stop>;
 export type TirOperationsOf = (input: TirVerifierInput, instance: BodyInstance) =>
   readonly { readonly operation: TypedOperation; readonly node: NodeRef; readonly origin: Origin }[];
