@@ -1344,7 +1344,7 @@ const violation = (rule, site, value) => ({ rule, site, detail: [{ kind: "text",
 function constructorMetadata(node) {
   const declaration = () => ({ ...declarationFacts(), definition: definitionIdentity });
   const variable = () => ({ ...declarationFacts(), declaration: { kind: "definition", definition: definitionIdentity }, declaredType: available(null), inferredTypeBound: null, initializer: null });
-  const checkedClass = () => ({ ...declaration(), parameters: [], heritage: [], members: [] });
+  const checkedClass = () => ({ ...declaration(), parameters: [], members: [] });
   switch (node.kind) {
     case "Identifier": case "PrivateIdentifier": case "QualifiedName": return nameMetadata();
     case "ComputedPropertyName": case "ImportAttribute": case "PropertyAssignment": case "ShorthandPropertyAssignment":
@@ -3433,7 +3433,7 @@ function genericCandidateFixture(parameterCount, declarationCount = 1) {
       declaration: { kind: "definition", definition } } });
     const node = syntax("ClassDeclaration", 0, { modifiers: null, name, typeParameters: nodeList(parameters), heritageClauses: null,
       members: nodeList([]), tsonic: { ...declarationFacts(foreign.tree.tsonic.definition), definition,
-        parameters: parameters.map(parameter => parameter.tsonic.parameter), heritage: [], members: [] } });
+        parameters: parameters.map(parameter => parameter.tsonic.parameter), members: [] } });
     for (const source of [node, name, ...parameters.flatMap(parameter => [parameter, parameter.name])]) source.origin.module = foreign.module;
     foreign.tree.statements.nodes.push(node);
     declared.push({ definition, node }, ...parameters.map(parameter => ({ definition: parameter.tsonic.definition, node: parameter })));
@@ -6129,7 +6129,7 @@ function declarationModule(kind) {
   switch (kind) {
     case "ClassDeclaration": case "ClassExpression": case "InterfaceDeclaration":
       node = syntax(kind, 0, { modifiers: null, name, typeParameters: null, heritageClauses: null, members: nodeList([]),
-        tsonic: { ...(kind === "ClassExpression" ? expressionMetadata() : {}), ...metadata, parameters: [], heritage: [], members: [] } });
+        tsonic: { ...(kind === "ClassExpression" ? expressionMetadata() : {}), ...metadata, parameters: [], members: [] } });
       break;
     case "TypeAliasDeclaration": case "JSTypeAliasDeclaration":
       node = syntax(kind, 0, { modifiers: null, name, typeParameters: null, type: syntax("AnyKeyword", 0, { tsonic: typeMetadata() }),
@@ -6201,7 +6201,7 @@ test("HIR declared type parameters and class heritage retain complete ordered re
       if (kind !== "TypeAliasDeclaration") {
         const clauses = Array.from({ length: count }, (_, ordinal) => {
           const expression = nameExpression(`Base${ordinal}`);
-          expression.tsonic.resolution = { kind: "declarations", definitions: [definitionIdentity] };
+          expression.tsonic = { core: absentCore(), role: "type-name", resolution: { kind: "declarations", definitions: [definitionIdentity] } };
           return syntax("HeritageClause", 0, { token: ordinal % 2 === 0 ? "ExtendsKeyword" : "ImplementsKeyword", types: nodeList([
             syntax("ExpressionWithTypeArguments", 0, { expression, typeArguments: null, tsonic: { core: absentCore(), role: "heritage",
               type: available(0), declarations: available([definitionIdentity]) } }),
@@ -6209,13 +6209,17 @@ test("HIR declared type parameters and class heritage retain complete ordered re
         });
         if (reversed) clauses.reverse();
         node.heritageClauses = nodeList(clauses);
-        node.tsonic.heritage = clauses.map(clause => ({ role: clause.token === "ExtendsKeyword" ? "extends" : "implements", type: 0 }));
       }
       numberSyntaxFixture(value.tree);
       value.items = [{ definition, node: node.id }, ...parameters.map(parameter => ({ definition: parameter.tsonic.definition, node: parameter.id }))]
         .sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
       const decoded = roundtrip((value), `declared parameters/${kind}/${count}/${reversed}`);
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), []);
+      if (kind !== "TypeAliasDeclaration") {
+        const old = decoded.text.replace(/(tsonic=(?:CheckedClass|CheckedClassExpression)\([^\n]*?)(, members=)/u, "$1, heritage=[]$2");
+        assert.notEqual(old, decoded.text);
+        assert.equal(product.parseHir(old).kind, "invalid-text");
+      }
     }
 });
 

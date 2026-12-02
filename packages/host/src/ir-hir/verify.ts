@@ -145,7 +145,7 @@ function validRange(start: number, end: number): boolean {
     !Object.is(start, -0) && !Object.is(end, -0) && end >= start;
 }
 
-function syntaxViolations(module: HirModule, inventory: HirInventory, report: HirReport): void {
+function syntaxViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, report: HirReport): void {
   inventory.entries.forEach(entry => {
     const { node, ordinal, parent, body } = entry;
     const site: HirSite = { kind: "node", node: entry.source };
@@ -161,6 +161,38 @@ function syntaxViolations(module: HirModule, inventory: HirInventory, report: Hi
       ((node.literal.operator !== "PlusToken" && node.literal.operator !== "MinusToken") ||
         (node.literal.operand.kind !== "NumericLiteral" && node.literal.operand.kind !== "BigIntLiteral")))
       report("literal-type-child", site, "literal unary child requires a numeric literal and unary plus or minus");
+    if (node.kind === "ExpressionWithTypeArguments" && parent?.node.kind === "HeritageClause") {
+      const owner = parent.parent?.node;
+      if ((owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
+        || node.tsonic.role !== "heritage") {
+        report("definition-reference", site, "a heritage occurrence must belong to its actual checked declaration and clause");
+        return;
+      }
+      const { type, declarations } = node.tsonic;
+      if (type.kind !== declarations.kind) {
+        report("definition-reference", site, "a heritage occurrence must retain both actual checked facts");
+        return;
+      }
+      if (type.kind === "available" && declarations.kind === "available") {
+        const name = node.expression;
+        const resolution = name.kind === "Identifier" && name.tsonic.role === "type-name" ? name.tsonic.resolution : null;
+        const actual = context.types.terms[type.value];
+        const targets = declarations.value;
+        if (targets.length === 0 || resolution?.kind !== "declarations" || targets.some(target => !resolution.definitions.includes(target))
+          || actual?.kind === "declared" && (actual.facet !== "instance" || targets.length !== 1 || targets[0] !== actual.definition)
+          || actual?.kind === "alias-application" && (targets.length !== 1 || targets[0] !== actual.declaration)
+          || actual?.kind === "merged-interface" && (targets.length !== actual.definitions.length
+            || targets.some((target, position) => target !== actual.definitions[position])))
+          report("definition-reference", site, "a heritage occurrence must retain its actual checked type and declaration group");
+        else if (actual?.kind === "declared" || actual?.kind === "alias-application") {
+          const written = node.typeArguments?.nodes ?? [];
+          if (written.length > actual.arguments.length || written.some((argument, position) => {
+            const selected = argument.tsonic.type;
+            return selected.kind === "available" && selected.value !== actual.arguments[position];
+          })) report("type-reference", site, "a heritage occurrence must retain its actual authored type arguments");
+        }
+      }
+    }
   });
   for (const entry of inventory.repeated)
     report("node-dense-preorder", { kind: "node", node: entry.source }, "syntax node occurs more than once");
@@ -1219,7 +1251,7 @@ export const verifyHir: VerifyHir = (module, context) => {
   const report: HirReport = (rule, site, reason) => { violations.push({ rule, site, detail: [{ kind: "text", value: reason }] }); };
   const paths = createHirIdentityPaths(context);
   const inventory = createHirInventory(module);
-  syntaxViolations(module, inventory, report);
+  syntaxViolations(module, inventory, context, report);
   declarationViolations(module, inventory, paths, report);
   callableFamilyViolations(module, inventory, report);
   const arenas = bodyViolations(module, inventory, paths, report);

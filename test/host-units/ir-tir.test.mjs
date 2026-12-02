@@ -8848,7 +8848,7 @@ function foreignMemberScenario(kind) {
     role: "declaration-name", declaration: { kind: "definition", definition: classDefinition } } };
   const declaration = { ...header(0), origin: classOrigin, kind: "ClassDeclaration", modifiers: null, name: className,
     typeParameters: null, heritageClauses: null, members: nodeList([field]), tsonic: { core: emptyCore(), parent: null,
-      attributes: [], memory: available(null), definition: classDefinition, parameters: [], heritage: [], members: [fieldDefinition] } };
+      attributes: [], memory: available(null), definition: classDefinition, parameters: [], members: [fieldDefinition] } };
   const parameterName = { ...header(3, 2), origin: mappedOrigin, kind: "Identifier", text: "K", tsonic: { core: emptyCore(),
     role: "type-name", resolution: { kind: "definition", definition: parameterDefinition, aliases: [] } } };
   const constraint = { ...header(4, 2), origin: mappedOrigin, kind: "StringKeyword", tsonic: { core: emptyCore(), type: available(0), referencedDefinitions: [] } };

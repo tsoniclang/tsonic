@@ -38,7 +38,7 @@ export function createHirSchema(): HirSchema {
   const variableFields: readonly HirField[] = [...declarationFacts, ["declaration", "DeclarationTarget"], ["declaredType", captured(hirNullable("TyId"))],
     ["inferredTypeBound", hirNullable(captured(hirChoice("TyId", "InferredStorageBound")))], ["initializer", hirNullable("BodyId")]];
   const classMetadata: readonly HirField[] = ([
-    ...declaration, ["parameters", hirArray("TypeParameterData")], ["heritage", hirArray("HirHeritage")], ["members", hirArray("DefId")],
+    ...declaration, ["parameters", hirArray("TypeParameterData")], ["members", hirArray("DefId")],
   ]);
   const pointerArguments: readonly HirField[] = ([
     ["exportName", "string"], ["arguments", hirArray(sourceReference)], ["typeArguments", hirArray(sourceReference)],
@@ -316,8 +316,7 @@ export function createHirSchema(): HirSchema {
     CheckedCallable: hirRecord("CheckedCallable", [...declaration, ["parameters", hirArray("TypeParameterData")], ["signatures", hirArray("HirCallableEndpoint")], ["body", hirNullable("BodyId")]]),
     CheckedClass: hirRecord("CheckedClass", classMetadata),
     CheckedClassExpression: hirRecord("CheckedClassExpression", [...checkedValue, ...core, ...declarationFacts.filter(([field]) => field !== "core" && field !== "memory"),
-      ["definition", "DefId"], ["parameters", hirArray("TypeParameterData")], ["heritage", hirArray("HirHeritage")], ["members", hirArray("DefId")]]),
-    HirHeritage: hirRecord("HirHeritage", [["role", hirLiteral("extends", "implements")], ["type", "TyId"]]),
+      ["definition", "DefId"], ["parameters", hirArray("TypeParameterData")], ["members", hirArray("DefId")]]),
     CheckedTypeAlias: hirRecord("CheckedTypeAlias", [...declaration, ["parameters", hirArray("TypeParameterData")], ["type", captured("TyId")]]),
     CheckedVariable: hirRecord("CheckedVariable", variableFields),
     CheckedPatternVariable: hirRecord("CheckedPatternVariable", [...core, ["parent", "DefId"], ["declaredType", captured(hirNullable("TyId"))]]),

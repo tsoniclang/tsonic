@@ -134,7 +134,6 @@ export interface HirScalarReaders {
   readonly literal_110: HirReader<"arithmetic" | "comparison" | "sequence" | "short-circuit">;
   readonly literal_111: HirReader<"assignment">;
   readonly literal_112: HirReader<"advertised" | "api-body" | "api-signature">;
-  readonly literal_113: HirReader<"extends" | "implements">;
   readonly literal_114: HirReader<"assignment-target">;
   readonly literal_115: HirReader<"read-write" | "write">;
   readonly literal_116: HirReader<"heritage">;
@@ -285,7 +284,6 @@ export function createHirScalarReaders(): HirScalarReaders {
     literal_110: literalReader<"arithmetic" | "comparison" | "sequence" | "short-circuit">(["sequence"]),
     literal_111: literalReader<"assignment">(["assignment"]),
     literal_112: literalReader<"advertised" | "api-body" | "api-signature">(["advertised","api-signature","api-body"]),
-    literal_113: literalReader<"extends" | "implements">(["extends","implements"]),
     literal_114: literalReader<"assignment-target">(["assignment-target"]),
     literal_115: literalReader<"read-write" | "write">(["write","read-write"]),
     literal_116: literalReader<"heritage">(["heritage"]),

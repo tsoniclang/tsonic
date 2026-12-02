@@ -653,12 +653,8 @@ function callableData(value: Hir.CheckedCallable): HirDataWork {
     fieldData("signatures", arrayData(value.signatures, endpointData)), fieldData("body", nullableData(value.body, bodyData))]);
 }
 
-function heritageData(value: Hir.HirHeritage): HirDataWork {
-  return recordData("HirHeritage", value, () => [fieldData("role", scalarData(value.role)), fieldData("type", typeData(value.type))]);
-}
-
 function classFields(value: Hir.CheckedClass): readonly HirDataField[] {
-  return [fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("heritage", arrayData(value.heritage, heritageData)), fieldData("members", arrayData(value.members, definitionData))];
+  return [fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("members", arrayData(value.members, definitionData))];
 }
 
 function classData(value: Hir.CheckedClass): HirDataWork { return recordData("CheckedClass", value, () => [...declarationFields(value), ...classFields(value)]); }

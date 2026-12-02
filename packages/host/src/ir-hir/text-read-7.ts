@@ -151,14 +151,8 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       const field_memory = read("memory", unionReader<Hir.CapturedFact<Hir.HirMemoryFieldCapture | Hir.HirMemoryLayoutCapture | null>>(() => [readers().record_157, readers().record_10]));
       const field_definition = read("definition", readers().identity_def);
       const field_parameters = read("parameters", sequenceReader(readers().record_230));
-      const field_heritage = read("heritage", sequenceReader(readers().record_236));
       const field_members = read("members", sequenceReader(readers().identity_def));
-      return { fields: [field_core, field_parent, field_attributes, field_memory, field_definition, field_parameters, field_heritage, field_members], value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), memory: field_memory.value(), definition: field_definition.value(), parameters: field_parameters.value(), heritage: field_heritage.value(), members: field_members.value() }) };
-    });
-  const record_236 = recordReader<Hir.HirHeritage>("HirHeritage", read => {
-      const field_role = read("role", readers().literal_113);
-      const field_type = read("type", readers().identity_t);
-      return { fields: [field_role, field_type], value: () => ({ role: field_role.value(), type: field_type.value() }) };
+      return { fields: [field_core, field_parent, field_attributes, field_memory, field_definition, field_parameters, field_members], value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), memory: field_memory.value(), definition: field_definition.value(), parameters: field_parameters.value(), members: field_members.value() }) };
     });
   const record_237 = recordReader<Hir.CheckedClassExpression>("CheckedClassExpression", read => {
       const field_views = read("views", readers().record_141);
@@ -170,9 +164,8 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       const field_attributes = read("attributes", sequenceReader(readers().record_13));
       const field_definition = read("definition", readers().identity_def);
       const field_parameters = read("parameters", sequenceReader(readers().record_230));
-      const field_heritage = read("heritage", sequenceReader(readers().record_236));
       const field_members = read("members", sequenceReader(readers().identity_def));
-      return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_parent, field_attributes, field_definition, field_parameters, field_heritage, field_members], value: () => ({ views: field_views.value(), place: field_place.value(), memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), definition: field_definition.value(), parameters: field_parameters.value(), heritage: field_heritage.value(), members: field_members.value() }) };
+      return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_parent, field_attributes, field_definition, field_parameters, field_members], value: () => ({ views: field_views.value(), place: field_place.value(), memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), definition: field_definition.value(), parameters: field_parameters.value(), members: field_members.value() }) };
     });
   const record_238 = recordReader<Hir.CheckedStaticBlock>("CheckedStaticBlock", read => {
       const field_core = read("core", readers().record_84);
@@ -189,5 +182,5 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       const field_origins = read("origins", unionReader<Hir.CapturedFact<readonly Types.MemberOrigin[]>>(() => [readers().record_161, readers().record_10]));
       return { fields: [field_core, field_key, field_origins], value: () => ({ core: field_core.value(), key: field_key.value(), origins: field_origins.value() }) };
     });
-  return { record_210, record_211, record_212, record_213, record_214, record_215, record_216, record_217, record_218, record_219, record_220, record_221, record_222, record_223, record_224, record_225, record_226, record_227, record_228, record_229, record_230, record_231, record_232, record_233, record_234, record_235, record_236, record_237, record_238, record_239 };
+  return { record_210, record_211, record_212, record_213, record_214, record_215, record_216, record_217, record_218, record_219, record_220, record_221, record_222, record_223, record_224, record_225, record_226, record_227, record_228, record_229, record_230, record_231, record_232, record_233, record_234, record_235, record_237, record_238, record_239 };
 }

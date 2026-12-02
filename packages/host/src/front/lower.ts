@@ -1823,9 +1823,9 @@ function classDeclaration(lowering: Lowering, node: Hir.ClassDeclaration<Syntax>
   }
   return { kind: "complete", value: { ...headerOf(node), kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers),
     name: node.name === null ? null : declarationName(context, node.name, definition),
-    typeParameters: parameters.value, heritageClauses: bases.value.clauses, members: { loc: node.members.loc, nodes: members },
+    typeParameters: parameters.value, heritageClauses: bases.value, members: { loc: node.members.loc, nodes: members },
     tsonic: { core: coreOf(lowering, node.id), parent: owner, attributes: [], memory: memoryOf(lowering, node.id),
-      definition, parameters: parameters.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [], heritage: bases.value.heritage,
+      definition, parameters: parameters.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
       members: identities } } };
 }
 

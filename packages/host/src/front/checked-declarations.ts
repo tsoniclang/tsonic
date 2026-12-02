@@ -476,17 +476,15 @@ export function lowerCheckedInterface(context: DeclarationLowering, source: Hir.
   if (bases.kind !== "complete") return bases;
   return { kind: "complete", value: { ...header(source), kind: "InterfaceDeclaration", name: declarationName(context, source.name, definition),
     modifiers: lowerCheckedModifiers(source.modifiers), typeParameters: formals.value,
-    heritageClauses: bases.value.clauses,
+    heritageClauses: bases.value,
     members: { loc: source.members.loc, nodes: members.value },
     tsonic: { ...facts(context, source, owner), definition, parameters: formals.value?.nodes.map(parameter => parameter.tsonic.parameter) ?? [],
-      heritage: bases.value.heritage, members: source.members.nodes.map(node => definitionOf(context, node.id)) } } };
+      members: source.members.nodes.map(node => definitionOf(context, node.id)) } } };
 }
 
 export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.InterfaceDeclaration<Syntax> | Hir.ClassDeclaration<Syntax>,
-  definition: DefId, typeOf: TypeReader): ConversionResult<{ readonly clauses: Hir.NodeList<Hir.HeritageClause<Checked>> | null;
-    readonly heritage: readonly Hir.HirHeritage[] }> {
+  definition: DefId, typeOf: TypeReader): ConversionResult<Hir.NodeList<Hir.HeritageClause<Checked>> | null> {
   const clauses: Hir.HeritageClause<Checked>[] = [];
-  const heritage: Hir.HirHeritage[] = [];
   for (const clause of source.heritageClauses?.nodes ?? []) {
     if (source.kind === "InterfaceDeclaration" && clause.token !== "ExtendsKeyword") return fail("an interface base must be an extends clause");
     const bases: Hir.ExpressionWithTypeArguments<Checked>[] = [];
@@ -510,12 +508,11 @@ export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.I
       bases.push({ ...header(base), kind: base.kind, expression: name.value,
         typeArguments: base.typeArguments === null ? null : { loc: base.typeArguments.loc, nodes: arguments_ },
         tsonic: { core: context.core(base.id), role: "heritage", type, declarations } });
-      if (type.kind === "available") heritage.push({ role: clause.token === "ExtendsKeyword" ? "extends" : "implements", type: type.value });
     }
     clauses.push({ ...header(clause), kind: clause.kind, token: clause.token,
       types: { loc: clause.types.loc, nodes: bases }, tsonic: null });
   }
-  return { kind: "complete", value: { clauses: source.heritageClauses === null ? null : { loc: source.heritageClauses.loc, nodes: clauses }, heritage } };
+  return { kind: "complete", value: source.heritageClauses === null ? null : { loc: source.heritageClauses.loc, nodes: clauses } };
 }
 
 export function lowerCheckedAlias(context: DeclarationLowering, source: Hir.TypeAliasDeclaration<Syntax>,

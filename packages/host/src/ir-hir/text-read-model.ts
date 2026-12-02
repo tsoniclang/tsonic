@@ -266,7 +266,6 @@ export interface HirReadGroup7 {
   readonly record_233: HirReader<Hir.NodeList<Hir.HeritageClause<Hir.CheckedPhase>>>;
   readonly record_234: HirReader<Hir.NodeList<Hir.ClassElement<Hir.CheckedPhase>>>;
   readonly record_235: HirReader<Hir.CheckedClass>;
-  readonly record_236: HirReader<Hir.HirHeritage>;
   readonly record_237: HirReader<Hir.CheckedClassExpression>;
   readonly record_238: HirReader<Hir.CheckedStaticBlock>;
   readonly record_239: HirReader<Hir.CheckedProperty>;

@@ -4553,13 +4553,7 @@ export interface CheckedCallable extends CheckedDeclaration {
 
 export interface CheckedClass extends CheckedDeclaration {
   readonly parameters: readonly TypeParameter[];
-  readonly heritage: readonly HirHeritage[];
   readonly members: readonly DefId[];
-}
-
-export interface HirHeritage {
-  readonly role: "extends" | "implements";
-  readonly type: TyId;
 }
 
 export interface CheckedClassExpression extends CheckedExpression, CheckedClass {}

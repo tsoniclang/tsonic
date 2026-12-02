@@ -62,9 +62,15 @@ test("written class fields and static blocks retain their own checked roots and 
   assert.ok(box && neighbor && parent);
   assert.deepEqual(verifyChecked(checked, interner), []);
   assert.deepEqual(box.heritageClauses.nodes.map(clause => clause.token), ["ExtendsKeyword", "ImplementsKeyword"]);
-  assert.deepEqual(box.tsonic.heritage.map(row => row.role), ["extends", "implements"]);
+  const [extendsClause, implementsClause] = box.heritageClauses.nodes;
+  const [extendsBase] = extendsClause.types.nodes;
+  const [implemented] = implementsClause.types.nodes;
+  assert.equal(extendsBase.tsonic.role, "heritage");
+  assert.equal(extendsBase.tsonic.type.kind, "available");
+  assert.equal(implemented.tsonic.role, "heritage");
+  assert.equal(implemented.tsonic.type.kind, "available");
   const types = await import("../../packages/host/dist/ir-types/index.js");
-  const base = types.readType(interner, box.tsonic.heritage[0].type);
+  const base = types.readType(interner, extendsBase.tsonic.type.value);
   assert.equal(base.kind, "declared");
   assert.equal(base.facet, "instance");
   assert.equal(base.definition, parent.tsonic.definition);

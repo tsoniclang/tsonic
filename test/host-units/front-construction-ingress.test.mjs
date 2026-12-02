@@ -66,6 +66,37 @@ test("captured class instance and value facets verify against their actual check
     invalid.map(type => ["nominal-definition", "type", type]));
 });
 
+test("Checked heritage rejects another same-shaped class and a crossed availability after decoding", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf(`
+    class Base<T> { value?: T; }
+    class Other<T> { value?: T; }
+    class Actual extends Base<boolean> {}
+    class Peer extends Other<boolean> {}
+    class OtherApplication extends Base<string> {}
+  `);
+  const text = fixture.hir.printHir(checked);
+  const verify = (replace) => {
+    const decoded = fixture.hir.parseHir(text);
+    assert.equal(decoded.kind, "parsed");
+    const [, , owner, peer, otherApplication] = decoded.value.tree.statements.nodes;
+    const selected = owner.heritageClauses.nodes[0].types.nodes[0];
+    const crossed = peer.heritageClauses.nodes[0].types.nodes[0];
+    replace(selected, crossed, otherApplication.heritageClauses.nodes[0].types.nodes[0]);
+    return fixture.verifyChecked(decoded.value, interner, [], undefined, checked).map(row => row.detail[0].value);
+  };
+  assert.deepEqual(verify(() => {}), []);
+  assert.deepEqual(verify((selected, crossed) => { selected.tsonic.type = crossed.tsonic.type; }),
+    ["a heritage occurrence must retain its actual checked type and declaration group"]);
+  assert.deepEqual(verify((selected, crossed) => { selected.tsonic.declarations = crossed.tsonic.declarations; }),
+    ["a heritage occurrence must retain its actual checked type and declaration group"]);
+  assert.deepEqual(verify((selected, _crossed, otherApplication) => { selected.tsonic.type = otherApplication.tsonic.type; }),
+    ["a heritage occurrence must retain its actual authored type arguments"]);
+  assert.deepEqual(verify(selected => {
+    selected.tsonic.declarations = { kind: "unavailable", reason: "not-provided", causes: [] };
+  }), ["a heritage occurrence must retain both actual checked facts"]);
+});
+
 test("Decls places the exact authored constructor endpoint from the real checked class body", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

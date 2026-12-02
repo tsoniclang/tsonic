@@ -427,13 +427,13 @@ test("describeDefinitions: visibility is the authored accessibility of an actual
   const ctor = { kind: "Constructor", modifiers: null, typeParameters: null, parameters: list([p, q, r, s, o, d]), type: null, fullSignature: null, asteriskToken: null, body: null,
     tsonic: { ...declaration(C), definition: member(segment("", 0)), parameters: [], signatures: [], body: null } };
   const cls = { kind: "ClassDeclaration", modifiers: null, name: name("C", C), typeParameters: null, heritageClauses: null, members: list([x, m, ctor]),
-    tsonic: { ...declaration(moduleDefinition), definition: C, parameters: [], heritage: [] } };
+    tsonic: { ...declaration(moduleDefinition), definition: C, parameters: [] } };
   // interface I { [k: string]: number }: an index signature that is no class member.
   const I = definitionOf(segment("I"));
   const index = { kind: "IndexSignature", modifiers: modifiers("PrivateKeyword"), typeParameters: null, parameters: list([]), type: null, fullSignature: null,
     tsonic: { ...declaration(I), definition: definitionOf(segment("I"), segment("", 0)), parameters: [], signatures: [], body: null } };
   const iface = { kind: "InterfaceDeclaration", modifiers: null, name: name("I", I), typeParameters: null, heritageClauses: null, members: list([index]),
-    tsonic: { ...declaration(moduleDefinition), definition: I, parameters: [], heritage: [] } };
+    tsonic: { ...declaration(moduleDefinition), definition: I, parameters: [] } };
   const root = { kind: "SourceFile", statements: list([cls, iface]), endOfFileToken: token("EndOfFile"), languageVariant: "Standard", scriptKind: "TS",
     commentDirectives: [], pragmas: [], checkJsDirective: null, tsonic: { ...facts(null), definition: moduleDefinition, body: bodyOf(moduleDefinition, "module") } };
   const order = [[root, null], [cls, root], [cls.name, cls], [x, cls], [x.modifiers.nodes[0], x], [x.name, x], [m, cls], [m.name, m], [ctor, cls]];
@@ -471,7 +471,7 @@ test("describeDefinitions: a member with a private name is private; keywords dec
   const accessor = (kind, cls, nameNode, definition) => ({ kind, modifiers: null, name: nameNode, postfixToken: null, typeParameters: null, parameters: list([]), type: null,
     fullSignature: null, asteriskToken: null, body: null, tsonic: callable(owner(cls), definition) });
   const declared = (cls, members) => ({ kind: "ClassDeclaration", modifiers: null, name: name(cls, owner(cls)), typeParameters: null, heritageClauses: null, members: list(members),
-    tsonic: { ...facts(moduleDefinition), definition: owner(cls), parameters: [], heritage: [] } });
+    tsonic: { ...facts(moduleDefinition), definition: owner(cls), parameters: [] } });
   const aMembers = [
     property("A", privateName("#f", memberOf("A", "#f")), memberOf("A", "#f")),
     accessor("MethodDeclaration", "A", privateName("#m", memberOf("A", "#m")), memberOf("A", "#m")),
@@ -714,7 +714,7 @@ const method = (kind, definition, parent, texts, { modifiers = null, parameters 
   name: name(ids.decodeDefId(definition).value.segments.at(-1).name, definition), postfixToken: null, typeParameters: typeParameters(definition, ...texts),
   parameters: list(parameters), type: null, fullSignature: null, body: block(...statements), tsonic: { ...facts(parent), definition, parameters: [], signatures: [], body: null } });
 const classOf = (definition, parent, texts, members) => ({ kind: "ClassDeclaration", modifiers: null, name: name(ids.decodeDefId(definition).value.segments.at(-1).name, definition),
-  typeParameters: typeParameters(definition, ...texts), heritageClauses: null, members: list(members), tsonic: { ...facts(parent), definition, parameters: [], heritage: [] } });
+  typeParameters: typeParameters(definition, ...texts), heritageClauses: null, members: list(members), tsonic: { ...facts(parent), definition, parameters: [] } });
 
 /**
  * class C<T> {

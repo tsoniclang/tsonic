@@ -5,7 +5,7 @@ import type {
   CheckedCallableType, CheckedClass, CheckedClassExpression, CheckedDeclarationFacts, CheckedExpression, CheckedFieldSelector, CheckedInstantiation, CheckedIteration,
   CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
-  HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot, HirHeritage,
+  HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
   HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
@@ -324,15 +324,10 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
           })))), signatures => copied({ ...ready, definition: row.definition, body: row.body, parameters, signatures })))));
   }
 
-  function heritage(entry: HirHeritage): SyntaxCopyResult<HirHeritage, Stop> {
-    return admit(2, 1, () => following(project.type(entry.type), type => copied({ role: entry.role, type })));
-  }
-
   function classFields(row: CheckedClass) {
-    return admit(4, 1, () => following(vector(row.parameters, project.parameter), parameters =>
-      following(vector(row.heritage, heritage), heritage => copied({
-        definition: row.definition, members: row.members, parameters, heritage,
-      }))));
+    return admit(3, 1, () => following(vector(row.parameters, project.parameter), parameters => copied({
+      definition: row.definition, members: row.members, parameters,
+    })));
   }
 
   function classDeclaration(row: CheckedClass): SyntaxCopyResult<CheckedClass, Stop> {
