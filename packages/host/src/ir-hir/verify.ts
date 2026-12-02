@@ -2,7 +2,7 @@ import type { Violation } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
 import { encodeDefId, encodeKey } from "../ids/index.js";
-import { memberStorageData } from "../ir-types/index.js";
+import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
 import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirApplication, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
@@ -14,7 +14,7 @@ import type { HirCaptureReaders } from "./verify-captures.js";
 import { syntaxChildEdges } from "./children.js";
 import { checkedParameterHeadersOf, hasOverloadEndpoints, selectedEndpointRoleFaults } from "./endpoints.js";
 import { verifyExportBindings } from "./verify-export-bindings.js";
-import { hirChildPath, hirDataPathText } from "./walk.js";
+import { hirChildPath, hirDataPathText, unparenthesizedExpression } from "./walk.js";
 import type { HirDataPath } from "./walk.js";
 import type { InferredStorageBound, InferredStorageCandidate } from "./contract.js";
 import { collectInferredStorageSources } from "./storage-inputs.js";
@@ -761,7 +761,8 @@ function instanceReceiverOwner(entry: HirNodeEntry, owners: Map<HirNodeEntry, De
 function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
-  let checkedModuleIsOriginal: boolean | undefined;
+  let originalModule: HirModule | null | undefined;
+  let originalReceiverBodies: Map<BodyId, HirBody> | null = null;
   const storageCandidates: InferredStorageCandidate[] = [];
   const storageBounds: { readonly bound: InferredStorageBound; readonly site: HirSite }[] = [];
   let receiverOwners: Map<HirNodeEntry, DefId | null> | null = null;
@@ -849,13 +850,35 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       const local = localSourceNode(entry.source, module, inventory, paths);
       let original: HirNode | null = null;
       if (local === node) {
-        checkedModuleIsOriginal ??= context.moduleOf(module.module) === module;
-        original = checkedModuleIsOriginal ? local : context.nodeOf(entry.source);
+        if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+        original = originalModule === module ? local : context.nodeOf(entry.source);
       }
       const captured = node.tsonic.application;
-      if (node.kind === "CallExpression" && node.expression.kind !== "SuperKeyword")
+      if (node.kind === "CallExpression" && node.expression.kind !== "SuperKeyword") {
         verifyAuthoredOffers(captured, original, entry, context, site, report);
-      else verifyConstructSelection(node, original, entry, inventory, context, site, report);
+        const source = original?.kind === "CallExpression" ? original.tsonic.application : null;
+        const actual = captured.kind === "available" ? captured.value.receiver : null;
+        const expected = source?.kind === "available" ? source.value.receiver : null;
+        if (actual !== expected) report("node-reference", site, "a call must retain its actual checked receiver occurrence");
+        else if (actual !== null) {
+          const callee = unparenthesizedExpression<CheckedPhase>(node.expression);
+          const receiver = inventory.entriesById.get(actual);
+          if ((callee.kind !== "PropertyAccessExpression" && callee.kind !== "ElementAccessExpression")
+            || callee.expression !== receiver?.node || entry.sourceBody === null || receiver.sourceBody !== entry.sourceBody)
+            report("node-reference", site, "a call must retain its actual checked receiver occurrence");
+          else if (originalModule !== module && captured.kind === "available" && source?.kind === "available"
+            && captured.value.resolvedSignature.kind === "available" && captured.value.resolvedSignature.value !== null
+            && captured.value.candidates.kind === "available" && source.value.candidates.kind === "available") {
+            originalReceiverBodies ??= new Map(originalModule?.bodies.map(body => [body.body, body]));
+            const originalBody = originalReceiverBodies.get(entry.sourceBody.body);
+            const bound = entry.sourceBody.candidateLists[captured.value.candidates.value]?.candidates[0]?.bindings;
+            const recorded = originalBody?.candidateLists[source.value.candidates.value]?.candidates[0]?.bindings;
+            if (recorded === undefined || bound?.kind !== recorded.kind || bound.kind === "available"
+              && recorded.kind === "available" && bound.value !== recorded.value && bindingVectorKey(bound.value) !== bindingVectorKey(recorded.value))
+              report("candidate-endpoints", site, "a receiver call must retain the bindings of its actual checked selection");
+          }
+        }
+      } else verifyConstructSelection(node, original, entry, inventory, context, site, report);
     }
     if ((node.kind === "CallExpression" || node.kind === "NewExpression") && capturedApplication?.kind === "available") {
       const application = capturedApplication.value;

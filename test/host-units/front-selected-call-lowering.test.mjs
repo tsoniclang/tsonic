@@ -111,6 +111,8 @@ test("Checked calls retain the actual authored offer order separately from the c
   const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
   const syntax = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === selected.invocation.node);
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
+  const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(node => node.id === syntax.id);
+  const sourceView = { callee: checkedCall.expression, readReceiver: () => assert.fail("an ordinary call has no receiver read") };
   for (const signature of [earlier, later]) assert.equal(signatureOf(ready, signature).kind, "complete");
   const offers = { advertised: new Map([[second.id, checked.callableFamilies[0]]]),
     associations: new Map(raw.callableAssociations.map(row => [row.declaration.node, row])) };
@@ -129,7 +131,8 @@ test("Checked calls retain the actual authored offer order separately from the c
     } });
     const occurrence = { ...raw, types: { ...raw.types, signatures } };
     const lower = () => lowerCall({ ...ready, raw: occurrence, typeWork, deps: { ...ready.deps, typeWork } }, syntax,
-      { ...selected, declarationOrder: { kind: "available", value: order } }, { kind: "available", value: null }, offers);
+      { ...selected, declarationOrder: { kind: "available", value: order } }, { kind: "available", value: null }, offers,
+      checkedCall.tsonic.views.read, sourceView);
     return { lower, typeWork, reads, result: lower() };
   };
   const complete = attempt(1000, 1000);
@@ -248,6 +251,8 @@ test("a supplied optional argument preserves its actual original omission arm in
   const { createTypeConversion, convertRawType, signatureOf } = await import("../../packages/host/dist/front/type-conversion.js");
   const { lowerCall } = await import("../../packages/host/dist/front/lower-calls.js");
   const node = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === call.invocation.node);
+  const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(candidate => candidate.id === node.id);
+  const sourceView = { callee: checkedCall.expression, readReceiver: () => assert.fail("an ordinary call has no receiver read") };
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
   for (const id of [signature.id, candidate.application.signature]) assert.equal(signatureOf(ready, id).kind, "complete");
   for (const id of [candidate.application.signatureArguments[0].argument.value, first.source, second.source])
@@ -270,7 +275,8 @@ test("a supplied optional argument preserves its actual original omission arm in
     } });
     const typeWork = fixture.types.createTypePublicationWork({ maximumWork: node.arguments.nodes.length + extraWork, maximumCreatedRecords });
     const conversion = { ...ready, typeWork, deps: { ...ready.deps, typeWork }, raw: { ...raw, types: { ...raw.types, components } } };
-    const lower = () => lowerCall(conversion, node, call, { kind: "available", value: null }, offers);
+    const lower = () => lowerCall(conversion, node, call, { kind: "available", value: null }, offers,
+      checkedCall.tsonic.views.read, sourceView);
     const result = lower();
     if (dimension === null) {
       assert.equal(result.kind, "complete");
@@ -282,6 +288,80 @@ test("a supplied optional argument preserves its actual original omission arm in
     }
     assert.deepEqual(observed, expected, `work+${extraWork}; records ${maximumCreatedRecords}`);
   }
+});
+
+test("a checked method application retains its own receiver, original offer, and class and method bindings", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Cell<Value, Other> {
+      read<Result>(value: Result): Result { return value; }
+    }
+    export function run(first:Cell<string, boolean>, second:Cell<string, boolean>, value:boolean):boolean {
+      first.read<boolean>(value);
+      return second.read<boolean>(value);
+    }
+  `;
+  const { raw, checked, definitions, interner, exports } = fixture.checkedModuleOf(source);
+  const [owner, caller] = checked.tree.statements.nodes;
+  const [method] = owner.members.nodes;
+  const classParameters = owner.typeParameters.nodes.map(node => node.tsonic.parameter.declaration);
+  const [methodParameter] = method.typeParameters.nodes.map(node => node.tsonic.parameter.declaration);
+  const checkedBody = checked.bodies.find(row => row.body === caller.tsonic.body);
+  const calls = caller.body.statements.nodes.map(statement => statement.expression);
+  for (const call of calls) {
+    const { application } = call.tsonic;
+    const actual = application.value;
+    const receiver = call.expression.expression;
+    assert.equal(actual.receiver, receiver.id);
+    const [offer] = actual.authoredOffers.declarations;
+    assert.deepEqual(offer, { declaration: method.tsonic.definition, signature: method.tsonic.signatures[0].signature });
+    const [selected] = checkedBody.candidateLists[actual.candidates.value].candidates;
+    assert.notEqual(selected.appliedSignature.value, offer.signature);
+    assert.deepEqual(selected.appliedSignature, actual.resolvedSignature);
+    const type = receiver.tsonic.value.views.read.value;
+    const receiverType = fixture.types.readType(interner, type);
+    assert.deepEqual(selected.bindings, { kind: "available", value: {
+      classBindings: classParameters.map((parameter, index) => ({ kind: "bound", parameter, type: receiverType.arguments[index] })),
+      methodBindings: [{ kind: "bound", parameter: methodParameter, type: actual.typeArguments[0] }],
+      capturedBindings: [], selfBindings: [{ kind: "bound", owner: owner.tsonic.definition, type }],
+    } });
+  }
+  const printed = fixture.hir.printHir(checked);
+  const reread = fixture.hir.parseHir(printed);
+  assert.equal(reread.kind, "parsed");
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  const verify = () => fixture.verifyChecked(reread.value, interner, [], scopes.bindingScopeOf, checked);
+  assert.deepEqual(verify(), []);
+  const alternate = reread.value.tree.statements.nodes[1].body.statements.nodes[0].expression;
+  const sourceReceiver = alternate.tsonic.application.value.receiver;
+  alternate.tsonic.application.value.receiver = calls[1].tsonic.application.value.receiver;
+  assert.deepEqual(verify().map(row => [row.rule, row.detail[0].value]),
+    [["node-reference", "a call must retain its actual checked receiver occurrence"]]);
+  alternate.tsonic.application.value.receiver = null;
+  assert.deepEqual(verify().map(row => [row.rule, row.detail[0].value]),
+    [["node-reference", "a call must retain its actual checked receiver occurrence"]]);
+  alternate.tsonic.application.value.receiver = sourceReceiver;
+  const rereadBody = reread.value.bodies.find(row => row.body === checkedBody.body);
+  const rereadCandidate = rereadBody.candidateLists[alternate.tsonic.application.value.candidates.value].candidates[0];
+  const firstClassArgument = rereadCandidate.bindings.value.classBindings[0];
+  firstClassArgument.type = rereadCandidate.bindings.value.classBindings[1].type;
+  assert.deepEqual(verify().map(row => [row.rule, row.detail[0].value]),
+    [["candidate-endpoints", "a receiver call must retain the bindings of its actual checked selection"]]);
+
+  const [first, second] = raw.calls.map(call => raw.types.candidates[call.candidates].candidates[0]);
+  const unreadBindings = new Proxy(first.application.classArguments, {
+    get(target, key, receiver) {
+      assert.notEqual(key, "0", "a crossed receiver cannot open binding rows");
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const changed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list =>
+    list.candidates[0] !== first ? list : { ...list, candidates: [{ ...first,
+      application: { ...first.application, receiver: second.application.receiver, classArguments: unreadBindings },
+    }] }) } };
+  const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source);
+  assert.throws(() => lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => exports }, changed),
+    /actual authored callee operand/u);
 });
 
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {

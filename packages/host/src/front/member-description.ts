@@ -5,7 +5,7 @@ import { admitTypePublicationStep, compareIndexSignatures, compareMemberKeys, re
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import type { RawFact, RawMember, RawMemberTable, RawNodeRef } from "./contract.js";
 import { lowerMemberHeader } from "./lower-members.js";
-import { convertRawType, originalConstructSignature, signatureOf } from "./type-conversion.js";
+import { convertRawType, originalCallableSignature, signatureOf } from "./type-conversion.js";
 import type { ConversionStop, TypeConversion } from "./type-conversion.js";
 
 interface SelectedMember {
@@ -101,7 +101,7 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
       let authored: SigId | null = null;
       const declaration = offered.declaration;
       if (declaration !== null) {
-        const source = originalConstructSignature(conversion, offered, declaration);
+        const source = originalCallableSignature(conversion, offered, declaration);
         if (source.kind !== "complete") return refusal(unit, source);
         const originalSignature = signatureOf(conversion, source.value.id);
         if (originalSignature.kind !== "complete") return refusal(unit, originalSignature);

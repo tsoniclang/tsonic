@@ -1,7 +1,7 @@
 import { throwInvariant } from "../diag/index.js";
 import type { CheckerDiagnosticRef } from "../diag/contract.js";
 import type { DefId, RawComponentId, SourceNodeRef } from "../ids/contract.js";
-import { decodeBodyId, decodeDefId } from "../ids/index.js";
+import { decodeBodyId, decodeDefId, encodeDefId } from "../ids/index.js";
 import type { HirBindingTarget, HirExportTarget, HirModuleBinding, HirModuleExport, CapturedFact } from "../ir-hir/contract.js";
 import type { MemberKey, MemberOrigin } from "../ir-types/contract.js";
 import type { LowerDeps, ModuleExports, ModuleSourceOccurrence, RawBindingTarget, RawFact, RawMemberKey, RawMemberOrigin, RawModule, RawNodeRef } from "./contract.js";
@@ -22,6 +22,12 @@ function fail(message: string): never {
 
 export function sameSource(actual: RawNodeRef | null | undefined, expected: RawNodeRef): boolean {
   return actual?.module === expected.module && actual.node === expected.node;
+}
+
+export function directChildOf(child: DefId, owner: DefId): boolean {
+  const source = decodeDefId(child);
+  if (source.kind !== "decoded" || source.value.segments.length === 0) return false;
+  return encodeDefId({ module: source.value.module, segments: source.value.segments.slice(0, -1) }) === owner;
 }
 
 export function sourceOccurrence(deps: LowerDeps, reference: RawNodeRef): ModuleSourceOccurrence | null {

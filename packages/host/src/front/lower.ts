@@ -1300,12 +1300,13 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     case "CallExpression": case "NewExpression": {
       let application: Hir.HirApplication | null = null;
       let selectedDeclaration: RawNodeRef | null = null;
+      const callee = expression(lowering, node.expression);
       const read = value.value.views.read;
       const failure = context === "execution" && read.kind === "unavailable" && read.reason === "checker-error"
         && read.causes.length !== 0 && !lowering.calls.has(node.id) ? read : null;
       if (context === "execution") {
         if (failure === null) {
-          const selected = applicationOf(lowering, node, value.value.views.contextual, read);
+          const selected = applicationOf(lowering, node, callee, value.value.views.contextual, read);
           if (selected.kind !== "complete") return selected;
           application = selected.value;
           selectedDeclaration = selected.declaration;
@@ -1328,7 +1329,6 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         application: application === null ? failure ?? { kind: "unavailable", reason: "not-provided", causes: [] }
           : { kind: "available", value: application } };
       const header = headerOf(node);
-      const callee = expression(lowering, node.expression);
       const types = node.typeArguments === null ? null : { loc: node.typeArguments.loc, nodes: typeArguments };
       return { kind: "complete", value: node.kind === "CallExpression"
         ? { ...header, kind: node.kind, expression: callee, questionDotToken: null, typeArguments: types,
@@ -1419,7 +1419,7 @@ function invocationOperands(lowering: Lowering, source: Hir.NodeList<Hir.Express
 }
 
 function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hir.NewExpression<Syntax>,
-  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): CallApplicationResult {
+  callee: Hir.Expression<Checked>, contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): CallApplicationResult {
   const call = lowering.calls.get(node.id);
   if (call === undefined || call.kind === "untyped") return throwInvariant(invariant("A lowered call needs its actual captured selection."));
   const body = lowering.bodyOf.get(node.id);
@@ -1432,22 +1432,29 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null }
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
+  let receiver: NodeId | null;
+  const checkedSource = { callee, readReceiver: (receiver: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
+    const views = checkerViewsOf(lowering, receiver);
+    return views.kind === "complete" ? { kind: "complete", value: views.value.read } : views;
+  } };
   if (call.kind === "applicable") {
-    const selected = lowerCall(lowering, node, call, contextual, lowering, read);
+    const selected = lowerCall(lowering, node, call, contextual, lowering, read, checkedSource);
     if (selected.kind !== "complete") return selected;
     const candidate = selected.value.candidate;
     candidates = [candidate];
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
+    receiver = selected.value.receiver;
     application = selected.value.kind === "call" ? { kind: "call", authoredOffers: selected.value.authoredOffers }
       : { kind: selected.value.kind, selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
-    const rejected = lowerRejectedCall(lowering, node, call, contextual, read);
+    const rejected = lowerRejectedCall(lowering, node, call, contextual, read, checkedSource);
     if (rejected.kind !== "complete") return rejected;
     candidates = rejected.value.candidates;
     typeArguments = [];
     resolvedSignature = rejected.value.failure;
+    receiver = rejected.value.receiver;
     const mode = constructionMode(node);
     application = mode === "call" ? { kind: mode, authoredOffers: null } : { kind: mode, selection: null };
     declaration = null;
@@ -1486,7 +1493,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   }
   lists.push({ id, candidates });
   lowering.candidateLists.set(body, lists);
-  return { kind: "complete", declaration, value: { ...application, receiver: null, arguments: arguments_,
+  return { kind: "complete", declaration, value: { ...application, receiver, arguments: arguments_,
     typeArguments, candidates: { kind: "available", value: id }, resolvedSignature } };
 }
 

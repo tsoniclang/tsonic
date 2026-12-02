@@ -1,11 +1,13 @@
-import type { DefId, NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
-import { decodeDefId, encodeDefId } from "../ids/index.js";
+import type { NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
-import { sameSource, sourceOccurrence } from "./bindings.js";
-import { convertRawType, originalConstructSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
+import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
+import { projectReceiverBindings } from "./lower-call-receiver.js";
+import type { CheckedCallSource } from "./lower-call-receiver.js";
+import { convertRawType, originalCallableSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
 
 function fail(message: string): never {
@@ -209,6 +211,7 @@ interface LoweredCandidate {
   readonly declaredId: RawSignatureId;
   readonly declaration: RawNodeRef;
   readonly instance: TyId | null;
+  readonly receiver: NodeId | null;
 }
 
 type LoweredApplicableCall = LoweredCandidate & (
@@ -222,7 +225,7 @@ function lowerConstructSelection(conversion: TypeConversion, candidate: RawCallC
   const classOwner = candidate.application.classOwner;
   if (classOwner === null || instance === null)
     return fail("an applicable construction requires its actual target class and instance");
-  const original = originalConstructSignature(conversion, offered, offered.declaration);
+  const original = originalCallableSignature(conversion, offered, offered.declaration);
   if (original.kind !== "complete") return original;
   const offer = signatureOf(conversion, offered.id);
   if (offer.kind !== "complete") return offer;
@@ -260,14 +263,17 @@ function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSi
     if (fields !== null) return fields;
     const rawSignature = checkerWinner ? declared : raw.types.signatures[id];
     const header = checkerWinner ? occurrence : rawSignature?.declaration;
-    if (rawSignature === undefined || !checkerWinner && (rawSignature.id !== id || rawSignature.kind !== "call") ||
-      header === null || header === undefined ||
-      rawSignature.target !== null || rawSignature.composition !== null)
+    if (rawSignature === undefined || rawSignature.id !== id || rawSignature.kind !== "call" ||
+      header === null || header === undefined || rawSignature.composition !== null)
       return invalid();
+    const terminal: ConversionResult<RawSignature> = original.receiver === null ? { kind: "complete", value: rawSignature }
+      : originalCallableSignature(conversion, rawSignature, header);
+    if (terminal.kind !== "complete") return terminal;
+    if (terminal.value.target !== null || terminal.value.composition !== null) return invalid();
     const declaration = deps.definitionOf(header);
     if (headers !== undefined && (header.module !== raw.module || headers[position] !== declaration ||
-      source.associations.get(header.node)?.advertised[0] !== id)) return invalid();
-    const signature = signatureOf(conversion, id);
+      source.associations.get(header.node)?.advertised[0] !== terminal.value.id)) return invalid();
+    const signature = signatureOf(conversion, terminal.value.id);
     if (signature.kind !== "complete") return signature;
     declarations.push({ declaration, signature: signature.value });
   }
@@ -276,7 +282,7 @@ function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSi
 
 export function lowerCall(conversion: TypeConversion, node: Call | Construction, call: RawCall,
   contextual: Hir.CapturedFact<TyId | null>, source: CallOffersSource,
-  read: Hir.CapturedFact<TyId>): ConversionResult<LoweredApplicableCall> {
+  read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource): ConversionResult<LoweredApplicableCall> {
   const { raw, typeWork } = conversion;
   const stop = admitTypePublicationStep(typeWork, 0);
   if (stop !== null) return stop;
@@ -318,7 +324,7 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
         return fail("a base initializer must retain its own checked void result");
     }
   }
-  const checked = lowerCandidate(conversion, node, candidate, contextual, read);
+  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
   if (checked.kind !== "complete") return checked;
   if (mode !== "call") {
     const selection = lowerConstructSelection(conversion, candidate, checked.value.declared, checked.value.instance);
@@ -330,14 +336,8 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
   return { kind: "complete", value: { ...checked.value, kind: "call", authoredOffers: offers.value } };
 }
 
-function directChildOf(child: DefId, owner: DefId): boolean {
-  const source = decodeDefId(child);
-  if (source.kind !== "decoded" || source.value.segments.length === 0) return false;
-  return encodeDefId({ module: source.value.module, segments: source.value.segments.slice(0, -1) }) === owner;
-}
-
 function lowerCandidate(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate,
-  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): ConversionResult<LoweredCandidate> {
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
   const slots = verifyAuthoredSlots(conversion, node, candidate);
@@ -349,8 +349,10 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     if (paid !== null) return paid;
   }
   const application = candidate.application;
-  if ((application.kind === "call" && application.classArguments.length !== 0) || application.receiver !== null)
-    return fail("nonempty call candidate binding conversion is not implemented");
+  const receiver = application.receiver;
+  if (receiver !== null && application.kind !== "call"
+    || receiver === null && application.kind === "call" && application.classArguments.length !== 0)
+    return fail("a call candidate must retain its actual class receiver");
   if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
   const appliedId = application.signature;
   const applied = raw.types.signatures[appliedId];
@@ -405,6 +407,9 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     return fail("selected bindings must cover the actual original signature binder inventory");
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
+  const receiverBindings = application.kind === "call" && receiver !== null
+    ? projectReceiverBindings(conversion, application, receiver, original, bindings, checkedSource) : null;
+  if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {
       const row = admitTypePublicationStep(deps.typeWork, 2, 1);
@@ -585,19 +590,21 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     }
   }
   return { kind: "complete", value: { declared, declaredId: originalId, declaration: original, typeArguments, instance,
+    receiver: receiver?.node ?? null,
     candidate: { ordinal: candidate.ordinal, declaration: definition,
     appliedSignature: { kind: "available", value: selected.value },
     bindings: constructing ? completeClassBindings && owner !== null && instance !== null
       ? { kind: "available", value: { classBindings: bindings, methodBindings: [], capturedBindings: [],
         selfBindings: [{ kind: "bound", owner, type: instance }] } }
       : { kind: "unavailable", reason: "missing-original-component", causes: [] }
-      : { kind: "available", value: { classBindings: [], methodBindings: bindings, capturedBindings: [], selfBindings: [] } },
+      : receiverBindings?.value ?? { kind: "available", value: { classBindings: [], methodBindings: bindings, capturedBindings: [], selfBindings: [] } },
     conditionalFailure: { kind: "available", value: null }, contributions } } };
 }
 
 export function lowerRejectedCall(conversion: TypeConversion, node: Call | Construction, call: RejectedCall,
-  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>): ConversionResult<{
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource): ConversionResult<{
     readonly candidates: readonly Hir.HirCandidate[];
+    readonly receiver: NodeId | null;
     readonly failure: Extract<Hir.CapturedFact<never>, { readonly kind: "unavailable" }>;
   }> {
   const { raw, typeWork } = conversion;
@@ -628,6 +635,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
     originals.add(signature);
   }
   const candidates: Hir.HirCandidate[] = [];
+  let receiver: NodeId | null = null;
   for (let ordinal = 0; ordinal < list.candidates.length; ordinal += 1) {
     const stop = admitTypePublicationStep(typeWork);
     if (stop !== null) return stop;
@@ -648,8 +656,10 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
     }
     const evidence = verifyRejectedEvidence(conversion, candidate, invocation, candidateRoots);
     if (evidence.kind !== "complete") return evidence;
-    const selected = lowerCandidate(conversion, node, candidate, contextual, read);
+    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
     if (selected.kind !== "complete") return selected;
+    if (ordinal === 0) receiver = selected.value.receiver;
+    else if (receiver !== selected.value.receiver) return fail("a rejected call must retain one actual receiver occurrence");
     const diagnostic = candidate.diagnostics[0];
     const originalDiagnostic = diagnostic === undefined ? undefined : raw.checkerDiagnostics[diagnostic.index];
     const conditionalFailure: Hir.HirCandidate["conditionalFailure"] = candidateCauses.length === 0
@@ -658,7 +668,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
       : { kind: "unavailable", reason: "checker-error", causes: candidateCauses };
     candidates.push({ ...selected.value.candidate, conditionalFailure });
   }
-  return { kind: "complete", value: { candidates, failure: { kind: "unavailable", reason: "checker-error", causes } } };
+  return { kind: "complete", value: { candidates, receiver, failure: { kind: "unavailable", reason: "checker-error", causes } } };
 }
 
 function verifyRejectedEvidence(conversion: TypeConversion, candidate: RawCallCandidate, invocation: RawNodeRef,
