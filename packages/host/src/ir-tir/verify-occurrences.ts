@@ -1,5 +1,5 @@
 import type { BodyId, DefId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { ArrayLiteralExpression, BindingPattern, CheckedPhase, HirNode, SwitchStatement, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ArrayLiteralExpression, BindingPattern, CheckedPhase, HirNode, ParenthesizedExpression, SwitchStatement, VariableDeclaration } from "../ir-hir/contract.js";
 import { checkedContextualTupleAssertionOf, checkedLayoutRoleOf, compoundAssignmentOperatorOf, prefixOperatorOf, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { Origin } from "../ids/contract.js";
 import type { ApplicationDecision, DeferredDecision, InferenceNativeFacts, MemberDecision, NativeArrayConstructionOperation, OperationDecision, RuleOutcome } from "../ir-infer/contract.js";
@@ -627,18 +627,17 @@ export function verifyTupleAssertionProduct<Stop extends object>(node: TirNode, 
     return null;
   };
   if (node.type.id !== original.type.id) return reject();
-  let parent = node.id;
-  let operand = node.expression;
+  let owner: typeof node | ParenthesizedExpression<TypedPhase> = node;
   for (;;) {
     const step = admit({ kind: "row" });
     if (step !== null) return step;
-    const value = typedValueOf(operand);
-    if (operand.parent !== parent || value === null || value.type !== product || value.convertedType !== product
+    const operand: typeof node.expression = owner.expression;
+    const value = operand.tsonic;
+    if (operand.parent !== owner.id || value === null || !("convertedType" in value) || value.type !== product || value.convertedType !== product
       || value.conversion.kind !== "identity") return reject();
     if (operand.kind !== "ParenthesizedExpression")
       return operand.kind === "ArrayLiteralExpression" && operand.id === literal ? null : reject();
-    parent = operand.id;
-    operand = operand.expression;
+    owner = operand;
   }
 }
 

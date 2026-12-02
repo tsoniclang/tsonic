@@ -58,7 +58,8 @@ const readyChapter = root => ({ kind: "ready-root", root });
 
 test("an identity assertion carries the actual contextual tuple product without a second conversion", async () => {
   const fixture = await loadFrontFixture();
-  const { createAccount, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifyTupleAssertionProduct } = await import("../../packages/host/dist/ir-tir/verify-occurrences.js");
   const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
@@ -66,7 +67,10 @@ test("an identity assertion carries the actual contextual tuple product without 
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     function flip(flag: boolean): boolean { return !flag; }
-    export function start(flag: boolean): readonly [boolean, true] { return <const>(([flip(flag), true])); }
+    export function start(flag: boolean): readonly [boolean, true] {
+      if (flag) { return <const>(([flip(flag), true])); }
+      return <const>(([flip(flag), true]));
+    }
   `);
   const native = input.snapshot.nativeFacts;
   const configured = { ...input, snapshot: { ...input.snapshot, nativeFacts: {
@@ -80,40 +84,92 @@ test("an identity assertion carries the actual contextual tuple product without 
   const start = reader.source.tree.statements.nodes[1];
   const body = reader.bodyOf({ body: start.tsonic.body, bindings: { kind: "parametric" } });
   assert.deepEqual(verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body), { kind: "complete", violations: [] });
-  const node = body.root.statements.nodes[0].expression;
+  const [branch, returned] = body.root.statements.nodes;
+  const node = returned.expression;
+  const peer = branch.thenStatement.statements.nodes[0].expression;
   const original = reader.nodeOf({ kind: "body", value: { body: body.body, node: node.id } });
+  assert.equal(original === checked.value.checked.nodeOf({ kind: "body", value: { body: body.body, node: node.id } }), true);
+  const outer = node.expression;
+  const inner = outer.expression;
+  const literal = inner.expression;
+  assert.deepEqual([node.kind, outer.kind, inner.kind, literal.kind],
+    ["TypeAssertionExpression", "ParenthesizedExpression", "ParenthesizedExpression", "ArrayLiteralExpression"]);
   const source = original.type.tsonic.type.value;
   const product = original.tsonic.views.contextual.value;
   assert.notEqual(source, product);
   assert.equal(node.type.tsonic.type, source);
-  for (const value of [node, node.expression, node.expression.expression, node.expression.expression.expression]) {
+  for (const value of [node, outer, inner, literal]) {
     assert.equal(value.tsonic.type, product);
     assert.deepEqual(value.tsonic.conversion, { kind: "identity" });
   }
-  const wrongValue = { ...node, expression: { ...node.expression, expression: {
-    ...node.expression.expression, tsonic: { ...node.expression.expression.tsonic, type: source, convertedType: source },
+  const wrongValue = { ...node, expression: { ...outer, expression: {
+    ...inner, tsonic: { ...inner.tsonic, type: source, convertedType: source },
   } } };
-  const wrongEndpoint = { ...node, tsonic: { ...node.tsonic, type: source, convertedType: source } };
-  const wrongAnnotation = { ...node, type: { ...node.type, id: start.type.id } };
-  const verify = (candidate, admission, authored = original) => {
+  const wrongEndpoint = { ...node, tsonic: { ...node.tsonic, type: source } };
+  const wrongAnnotation = { ...node, type: peer.type };
+  const peerLiteral = peer.expression.expression.expression;
+  assert.notEqual(peerLiteral.id, literal.id);
+  assert.equal(peerLiteral.tsonic.type, product);
+  assert.equal(peerLiteral.tsonic.convertedType, product);
+  assert.deepEqual(peerLiteral.tsonic.conversion, { kind: "identity" });
+  const crossedLiteral = { ...node, expression: { ...outer, expression: {
+    ...inner, expression: { ...peerLiteral, parent: inner.id },
+  } } };
+  const verify = (candidate, account, types = reader.types, authored = original) => {
     const violations = [];
-    const stop = verifyTupleAssertionProduct(candidate, authored, reader.types, admission, (rule, at) => violations.push([rule, at.id]));
+    const stop = verifyTupleAssertionProduct(candidate, authored, types, tirReadyReadAdmission(account),
+      (rule, at) => violations.push([rule, at.id]));
     return { stop, violations };
   };
-  let reads = 0;
-  assert.deepEqual(verify(node, () => { reads += 1; return null; }), { stop: null, violations: [] });
-  for (const candidate of [wrongValue, wrongEndpoint, wrongAnnotation])
-    assert.deepEqual(verify(candidate, tirReadyReadAdmission(createAccount(input.limits.dataflow))), {
+  const exact = createAccount({ maximumWork: 10, maximumResultEntries: 0 });
+  assert.deepEqual(verify(node, exact), { stop: null, violations: [] });
+  assert.deepEqual([InvocationAccount.stateOf(exact).work, InvocationAccount.stateOf(exact).entries], [10, 0]);
+  for (const candidate of [wrongValue, wrongEndpoint, wrongAnnotation, crossedLiteral])
+    assert.deepEqual(verify(candidate, createAccount(input.limits.dataflow)), {
       stop: null, violations: [["operation-type", node.id]],
     });
-  for (let maximumWork = 0; maximumWork < reads; maximumWork += 1) {
+
+  const atWork = [[], [], [], [], [], ["source term"], ["contextual term"], ["assertion payload"],
+    ["assertion operand", "outer payload"], ["outer operand", "inner payload"], ["inner operand", "literal payload"]];
+  const actualTraces = [];
+  for (let maximumWork = 0; maximumWork < atWork.length; maximumWork += 1) {
+    const reads = [];
+    const terms = reader.types.terms.slice();
+    for (const [id, label] of [[source, "source term"], [product, "contextual term"]]) {
+      const term = terms[id];
+      Object.defineProperty(terms, id, { get() { reads.push(label); return term; } });
+    }
+    const observed = (row, child, label) => {
+      const { tsonic } = row;
+      return { ...row, get tsonic() { reads.push(label + " payload"); return tsonic; },
+        get expression() { reads.push(label + " operand"); return child; } };
+    };
+    const terminalPayload = literal.tsonic;
+    const terminal = { ...literal, get tsonic() { reads.push("literal payload"); return terminalPayload; } };
+    const offered = observed(node, observed(outer, observed(inner, terminal, "inner"), "outer"), "assertion");
+    const types = { ...reader.types, terms };
     const account = createAccount({ maximumWork, maximumResultEntries: 0 });
-    const actual = verify(node, tirReadyReadAdmission(account), maximumWork === 0
+    const actual = verify(offered, account, types, maximumWork === 0
       ? { ...original, get tsonic() { assert.fail("checked assertion read before admission"); } } : original);
-    assert.notEqual(actual.stop, null);
-    assert.equal(actual.stop === chargeWork(account, 1), true);
     assert.deepEqual(actual.violations, []);
+    if (maximumWork === 10) assert.equal(actual.stop, null);
+    else {
+      assert.deepEqual(actual.stop, { kind: "resource-limit", dimension: "work", maximum: maximumWork });
+      assert.equal(actual.stop === accountFailure(account), true);
+      const readCount = reads.length;
+      const retry = verify(offered, account, types);
+      assert.equal(retry.stop === actual.stop, true);
+      assert.deepEqual(retry.violations, []);
+      assert.equal(reads.length, readCount);
+    }
+    assert.deepEqual([InvocationAccount.stateOf(account).work, InvocationAccount.stateOf(account).entries], [maximumWork, 0]);
+    actualTraces.push({ maximumWork, reads });
   }
+  const expectedTrace = [];
+  assert.deepEqual(actualTraces, atWork.map((step, maximumWork) => {
+    expectedTrace.push(...step);
+    return { maximumWork, reads: expectedTrace.slice() };
+  }));
 });
 
 test("an uncontextualized tuple spread literal verifies its actual checked product, not a same-width alternative", async () => {
