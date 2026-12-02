@@ -132,6 +132,66 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       }
     }
   });
+  await suite.test("logical cells reject copied captures and absent declared capture slots", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+    const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+    const input = analysisInput(await loadFrontFixture(), "es5", `
+      export function run(left: boolean): boolean {
+        let current: boolean = left;
+        const saved = left;
+        const output = saved === current;
+        return output && isNaN(0);
+      }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const { facts, verification } = analyzed.value;
+    const nested = [...facts.values()].find(row => verification.tirBody(row.execution.instance).root.kind === "BinaryExpression");
+    assert.ok(nested);
+    const { execution } = nested;
+    const tir = verification.tirBody(execution.instance);
+    const mir = verification.mirBody(execution.instance);
+    assert.deepEqual(tir.captures.map(row => row.capture), ["captured-value", "captured-location"]);
+    assert.equal(nested.arena.cells.length, 1);
+    const [cell] = nested.arena.cells;
+    assert.deepEqual(cell.role, { kind: "capture", index: 1 });
+    assert.equal(cell.occurrence.kind, "entry");
+    assert.equal(mir.locals[cell.occurrence.local].mode, "captured-location");
+    const verifyFacts = value => completeVerification(product.verifyFacts(value, mir, verification, verificationAccount()));
+    assert.deepEqual(verifyFacts(nested), []);
+    const copied = { ...nested, arena: { ...nested.arena, cells: [{ ...cell, role: { kind: "capture", index: 0 } }] } };
+    assert.deepEqual(verifyFacts(copied), [violation("cell-role-resolves",
+      { kind: "cell", owner: { kind: "body", execution }, cell: cell.id }, "A copied capture has no incoming caller cell.")]);
+
+    assert.equal(typed.value.required.declared.size, 1);
+    const [ready] = typed.value.required.declared.values();
+    const summary = verification.summaryOf({ kind: "declared", execution: ready.execution });
+    assert.ok(summary);
+    assert.equal(summary.key.kind === "declared" && summary.key.execution === ready.execution, true);
+    const source = verification.declarationSourceOf(ready.execution.request.definition);
+    assert.equal(source?.kind, "item");
+    assert.equal(captured.value.checked.nodeOf(source)?.name.text, "isNaN");
+    assert.equal(verification.captureCount(summary.key), 0);
+    assert.deepEqual(summary.arena.cells, []);
+    const verifySummary = value => completeVerification(product.verifySummary(value, verification,
+      { account: verificationAccount(), conditionRefusal }));
+    assert.deepEqual(verifySummary(summary), []);
+    const absent = { ...summary, arena: { ...summary.arena, cells: [
+      { id: 0, role: { kind: "capture", index: 0 }, occurrence: { kind: "declared", at: { kind: "node", node: source } }, lifetimes: [] },
+    ] } };
+    assert.deepEqual(verifySummary(absent), [violation("summary-finite",
+      { kind: "cell", owner: { kind: "summary", key: summary.key }, cell: 0 },
+      "A formal cell retains the actual receiver, parameter or capture inventory.")]);
+  });
   await suite.test("multiple native refinement proofs keep each loop, reaching guard and invalidation in canonical order", checkOrderedRefinementProofs);
   await suite.test("disjunctive native field proof retains each actual guard and the reached invalidation", checkDisjunctiveFieldProofs);
   await suite.test("parenthesized counted operands preserve the actual range and require the same array extent", checkParenthesizedCountedProofs);
