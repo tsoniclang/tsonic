@@ -107,6 +107,174 @@ test("native signature proof admits each direct nominal argument and rejects cro
   assert.deepEqual(calls, [], "an invalid early slot does not open a later argument");
 });
 
+test("native signature proof preserves the checked Boolean pair and the independently placed optional binder", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const fixture = await loadFrontFixture();
+  const makeInput = (arguments_, template) => analysisInput(fixture, "sdk-minimal", `
+    function witness<T>(value?: T): boolean { return true; }
+    export function run${template ? "<Unused>" : ""}(flag: boolean): boolean { return witness${arguments_}(flag); }
+  `, template ? [] : ["run"]);
+  for (const arguments_ of ["", "<boolean>"]) {
+    const input = makeInput(arguments_, false);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+    const bodies = [...ready.value.bodies.values()];
+    const caller = bodies.find(body => body.body.includes(";run];") && body.bindings.kind === "instantiated");
+    const callee = bodies.find(body => body.body.includes(";witness];") && body.bindings.kind === "instantiated");
+    const template = bodies.find(body => body.body === callee.body && body.bindings.kind === "parametric");
+    const source = captured.value.modules.flatMap(row => row.module.bodies).find(body => body.body === caller.body);
+    const [inventory] = source.candidateLists;
+    const [candidate] = inventory.candidates;
+    const table = viewTypes(captured.value.types);
+    const original = table.signatures[template.signature];
+    const checked = table.signatures[candidate.appliedSignature.value];
+    const selected = table.signatures[callee.signature];
+    const bindings = candidate.bindings.value;
+    const sourceFormal = original.parameters[0];
+    const checkedFormal = checked.parameters[0];
+    const nativeFormal = selected.parameters[0];
+    const sourceWrapper = table.terms[sourceFormal.type];
+    const checkedWrapper = table.terms[checkedFormal.type];
+    const nativeWrapper = table.terms[nativeFormal.type];
+    assert.deepEqual([sourceWrapper.kind, checkedWrapper.kind, nativeWrapper.kind], ["optional", "optional", "optional"]);
+    const present = nativeWrapper.value;
+    const binder = original.typeParameters[0].declaration;
+    assert.deepEqual(table.terms[sourceWrapper.value], { kind: "param", parameter: binder });
+    assert.deepEqual(bindings.methodBindings, [{ kind: "bound", parameter: binder, type: present }]);
+    assert.deepEqual(table.terms[present], { kind: "primitive", primitive: "bool" });
+    const pair = table.terms[checkedWrapper.value];
+    assert.equal(pair.kind, "union");
+    assert.deepEqual(pair.members.map(type => table.terms[type].value.value).sort(), [false, true]);
+    assert.deepEqual(pair.members.map(type => table.terms[type].base), [present, present]);
+    assert.notEqual(checked.id, selected.id);
+    assert.equal(analyzeHostProgram(input).kind, "ok", arguments_ || "inferred");
+
+    const unactivatedInput = makeInput(arguments_, true);
+    const unactivated = captureSourceBarrier(unactivatedInput);
+    assert.equal(unactivated.kind, "ok", JSON.stringify(unactivated.diagnostics));
+    const typed = typeSourceBarrier(unactivatedInput, unactivated.value, createAccount(unactivatedInput.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const independent = typed.value.verifierOf(unactivatedInput.snapshot.entryPoint);
+    const templateCaller = independent.module.bodies.find(body => body.body.includes(";run];") && body.bindings.kind === "parametric");
+    assert.equal(independent.module.bodies.some(body => body.body.includes(";witness];") && body.bindings.kind === "instantiated"), false);
+    const pay = tirReadyReadAdmission(createAccount(unactivatedInput.limits.dataflow));
+    const proofs = [];
+    const verified = verifyTir(independent, request => {
+      if (request.kind === "native-signature-proof") proofs.push(request);
+      return pay(request);
+    })(templateCaller);
+    assert.deepEqual(verified, { kind: "complete", violations: [] });
+    assert.ok(proofs.length > 0, "the independently verified template consumes the shared signature proof");
+    assert.equal(analyzeHostProgram(unactivatedInput).kind, "ok", arguments_ || "inferred template");
+    if (arguments_ !== "") continue;
+
+    const verify = product.verifyDirectNativeSignature;
+    const run = (maximumWork, maximumCreatedRecords) => {
+      const payer = product.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+      let work = 0;
+      let records = 0;
+      let steps = 0;
+      const reads = [];
+      const note = label => reads.push([steps, label]);
+      const terms = [...table.terms];
+      for (const [name, type] of [["source", sourceFormal.type], ["checked", checkedFormal.type], ["selected", nativeFormal.type]]) {
+        const row = terms[type];
+        terms[type] = { kind: row.kind, get value() { note(name); return row.value; } };
+      }
+      terms[checkedWrapper.value] = { ...pair, members: new Proxy(pair.members, {
+        get(target, field) {
+          if (field === "0" || field === "1") note(`member:${field}`);
+          return Reflect.get(target, field);
+        },
+      }) };
+      const inspected = { ...table, terms: new Proxy(terms, {
+        get(target, field) {
+          note(`type:${field}`);
+          return Reflect.get(target, field);
+        },
+      }) };
+      const admit = (asked, retained) => {
+        const stop = product.admitTypePublicationStep(payer, asked, retained);
+        if (stop === null) { work += asked; records += retained; steps += 1; }
+        return stop;
+      };
+      const result = verify(inspected, original, checked, selected, bindings, admit);
+      const stop = product.typePublicationRefusalOf(payer);
+      if (stop !== null) {
+        assert.equal(result === stop, true);
+        const unread = { get declaration() { assert.fail("a stopped proof must not reopen its source"); } };
+        assert.equal(verify(inspected, unread, checked, selected, bindings, admit) === stop, true);
+      }
+      return { result, work, records, steps, reads };
+    };
+    const full = run(1000, 100);
+    assert.equal(full.result, true);
+    assert.equal(full.work, 24 + 2 * binder.length);
+    assert.equal(full.records, 2);
+    const [left, right] = pair.members;
+    assert.deepEqual(full.reads, [
+      [6, `type:${sourceFormal.type}`], [7, `type:${checkedFormal.type}`], [8, `type:${nativeFormal.type}`],
+      [9, "source"], [9, "checked"], [9, "selected"],
+      [10, `type:${sourceWrapper.value}`], [12, `type:${checkedWrapper.value}`],
+      [13, "member:0"], [14, `type:${left}`], [15, "member:1"], [16, `type:${right}`],
+      [17, `type:${present}`], [19, `type:${original.result}`],
+    ]);
+    assert.deepEqual(run(full.work, full.records), full);
+    for (const [dimension, total] of [["work", full.work], ["created-records", full.records]]) {
+      for (let maximum = 0; maximum < total; maximum += 1) {
+        const cut = dimension === "work" ? run(maximum, full.records) : run(full.work, maximum);
+        assert.deepEqual(cut.result, { kind: "resource-limit", dimension, maximum });
+        assert.deepEqual(cut.reads, full.reads.filter(([step]) => step <= cut.steps));
+      }
+    }
+
+    const sameFormal = (signature, parameter) => ({ ...signature, parameters: [parameter] });
+    const proof = (terms = table, source = original, erased = checked, native = selected, scope = bindings) =>
+      verify(terms, source, erased, native, scope, () => null);
+    const replace = (type, row) => {
+      const terms = [...table.terms];
+      terms[type] = row;
+      return { ...table, terms };
+    };
+    assert.equal(proof(table, original, selected), true, "an exact checked Boolean operand already agrees");
+    const identitySteps = [];
+    assert.equal(verify(table, selected, selected, selected, { ...bindings, methodBindings: [] }, (work, records) => {
+      identitySteps.push([work, records]);
+      return null;
+    }), true, "the actual placed concrete optional retains identity");
+    assert.deepEqual(identitySteps, [[1, 0], [1, 1], [3, 0], [1, 0], [3, 0], [1, 0]]);
+    assert.equal(proof(table, sameFormal(original, nativeFormal), checked, selected), false, "no erasure proof without the original binder");
+    assert.equal(proof(replace(checkedWrapper.value, { ...pair, members: [right, left] })), true);
+    assert.equal(proof(table, original, checked, checked), false, "checker evidence is not the independently placed signature");
+    assert.equal(proof(table, original, { ...checked, owner: { kind: "item", value: { owner: other, node: original.owner.value.node } } }), false);
+    assert.equal(proof(table, original, sameFormal(checked, { ...checkedFormal, declaration: other })), false);
+    assert.equal(proof(table, original, { ...checked, parameters: [] }), false);
+    assert.equal(proof(table, original, checked, selected, {
+      ...bindings, methodBindings: [{ kind: "bound", parameter: other, type: present }],
+    }), false);
+    assert.equal(proof(replace(sourceWrapper.value, { kind: "param", parameter: other })), false);
+    assert.equal(proof(replace(checkedFormal.type, { ...checkedWrapper, value: left })), false, "a single literal is not the Boolean domain");
+    assert.equal(proof(replace(checkedWrapper.value, { ...pair, members: [left, left] })), false);
+    assert.equal(proof(replace(right, { ...table.terms[right], base: sourceWrapper.value })), false);
+    const laterUnread = [present, right];
+    Object.defineProperty(laterUnread, 1, { get() { assert.fail("an invalid first singleton cannot open the next member"); } });
+    assert.equal(proof(replace(checkedWrapper.value, { ...pair, members: laterUnread })), false);
+    assert.equal(proof(replace(present, { kind: "primitive", primitive: "int32" })), false);
+    assert.equal(proof(replace(checkedFormal.type, table.terms[present])), false, "no unchecked wrapper widening");
+    assert.equal(proof(replace(nativeFormal.type, table.terms[present])), false, "no selected wrapper widening");
+    const noOmission = (signature, parameter) => sameFormal(signature, { ...parameter, acceptsOmission: false });
+    assert.equal(proof(table, noOmission(original, sourceFormal), noOmission(checked, checkedFormal), noOmission(selected, nativeFormal)), false);
+  }
+});
+
 test("field scopes borrow the selected binding rows in their own families at exact cuts", () => {
   const own = parameterDeclaration(owner, 0);
   const outer = parameterDeclaration(other, 0);

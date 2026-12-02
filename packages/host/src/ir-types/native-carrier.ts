@@ -15,6 +15,18 @@ function sameFormal(left: SignatureParameter, right: SignatureParameter): boolea
     && left.acceptsOmission === right.acceptsOmission && left.initializer === right.initializer;
 }
 
+function booleanPairBase(payload: TypeTerm | undefined, expected: TyId | null,
+  memberOf: (members: readonly TyId[], position: number) => TypeTerm | null | undefined): TyId | null | undefined {
+  if (payload?.kind !== "union" || payload.members.length !== 2) return undefined;
+  const left = memberOf(payload.members, 0);
+  if (left === null) return null;
+  if (left?.kind !== "literal" || left.value.kind !== "boolean" || expected !== null && left.base !== expected) return undefined;
+  const right = memberOf(payload.members, 1);
+  if (right === null) return null;
+  return right?.kind === "literal" && right.value.kind === "boolean" && right.base === left.base
+    && right.value.value !== left.value.value ? left.base : undefined;
+}
+
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, original, checked, selected, bindings, admit) => {
   const setup = admit(1, 0);
   if (setup !== null) return setup;
@@ -40,11 +52,24 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     if (actual.has(binding.parameter)) return false;
     actual.set(binding.parameter, binding.type);
   }
-  const slot = (authored: TyId, erased: TyId, native: TyId, role: "formal" | "rest" | "operand"): boolean | NonNullable<ReturnType<typeof admit>> => {
+  const slot = (authored: TyId, erased: TyId, native: TyId,
+    role: "formal" | "optional" | "rest" | "operand" | "optional-operand"): boolean | NonNullable<ReturnType<typeof admit>> => {
     const read = admit(1, 0);
     if (read !== null) return read;
     const term = table.terms[authored];
     if (term === undefined) return false;
+    if (role === "optional" && term.kind === "optional" && (authored !== native || erased !== native)) {
+      const checker = admit(1, 0);
+      if (checker !== null) return checker;
+      const checkedOptional = table.terms[erased];
+      if (checkedOptional?.kind !== "optional") return false;
+      const selection = admit(1, 0);
+      if (selection !== null) return selection;
+      const nativeOptional = table.terms[native];
+      if (nativeOptional?.kind !== "optional") return false;
+      const operands = admit(3, 0);
+      return operands ?? slot(term.value, checkedOptional.value, nativeOptional.value, "optional-operand");
+    }
     if (role === "rest" && term.kind === "array" && (authored !== native || erased !== native)) {
       const pair = admit(2, 0);
       if (pair !== null) return pair;
@@ -55,7 +80,7 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
       const elements = admit(3, 0);
       return elements ?? slot(term.element, checkedArray.element, nativeArray.element, "operand");
     }
-    if (role !== "operand" && term.kind === "declared" && (authored !== native || erased !== native)) {
+    if (role !== "operand" && role !== "optional-operand" && term.kind === "declared" && (authored !== native || erased !== native)) {
       const pair = admit(2, 0);
       if (pair !== null) return pair;
       const checkedApplication = table.terms[erased];
@@ -81,11 +106,31 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
       }
       return true;
     }
+    if (role === "optional-operand" && term.kind !== "param") return false;
     const key = term.kind === "param" ? admit(term.parameter.length, 0) : null;
     if (key !== null) return key;
     const expected = term.kind === "param" ? actual.get(term.parameter) : authored;
     if (expected !== native) return false;
     if (erased === native) return true;
+    if (role === "optional-operand") {
+      const checker = admit(1, 0);
+      if (checker !== null) return checker;
+      let stop: ReturnType<typeof admit> = null;
+      const base = booleanPairBase(table.terms[erased], native, (members, position) => {
+        stop = admit(1, 0);
+        if (stop !== null) return null;
+        const member = members[position];
+        if (member === undefined) return undefined;
+        stop = admit(1, 0);
+        return stop === null ? table.terms[member] : null;
+      });
+      if (stop !== null) return stop;
+      if (base == null) return false;
+      const selection = admit(1, 0);
+      if (selection !== null) return selection;
+      const selectedType = table.terms[base];
+      return selectedType?.kind === "primitive" && selectedType.primitive === "bool";
+    }
     const carriers = admit(2, 0);
     if (carriers !== null) return carriers;
     const checkedType = table.terms[erased];
@@ -101,8 +146,9 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     const native = selected.parameters[position];
     if (source === undefined || erased === undefined || native === undefined || !sameFormal(source, erased) || !sameFormal(source, native))
       return false;
-    const agreement = slot(source.type, erased.type, native.type, source.kind === "rest" && source.passing === "by-value"
-      && position === original.parameters.length - 1 ? "rest" : "formal");
+    const role = source.kind === "optional" && source.acceptsOmission && source.initializer === null ? "optional"
+      : source.kind === "rest" && source.passing === "by-value" && position === original.parameters.length - 1 ? "rest" : "formal";
+    const agreement = slot(source.type, erased.type, native.type, role);
     if (agreement !== true) return agreement;
   }
   const result = admit(3, 0);
@@ -183,20 +229,16 @@ export const optionalValueDomainOf: OptionalValueDomainOf = (term, typeOf) => {
     return { kind: "optional-value", payload: "boolean", present: term.value, category: booleanOrAbsence };
   if (payload.kind === "primitive" && (payload.primitive === "float64" || isNativeIntegerPrimitive(payload.primitive)))
     return { kind: "optional-value", payload: payload.primitive, present: term.value, category: numberOrAbsence };
-  if (payload.kind !== "union" || payload.members.length !== 2) return { kind: "not-optional-value" };
-  const [first, second] = payload.members;
-  if (first === undefined || second === undefined) return { kind: "not-optional-value" };
-  const left = typeOf(first);
-  if (left === null) return { kind: "resource-stop" };
-  if (left.kind !== "literal" || left.value.kind !== "boolean") return { kind: "not-optional-value" };
-  const right = typeOf(second);
-  if (right === null) return { kind: "resource-stop" };
-  if (right.kind !== "literal" || right.value.kind !== "boolean" || right.base !== left.base
-    || right.value.value === left.value.value) return { kind: "not-optional-value" };
-  const base = typeOf(left.base);
+  const present = booleanPairBase(payload, null, (members, position) => {
+    const member = members[position];
+    return member === undefined ? undefined : typeOf(member);
+  });
+  if (present === null) return { kind: "resource-stop" };
+  if (present === undefined) return { kind: "not-optional-value" };
+  const base = typeOf(present);
   if (base === null) return { kind: "resource-stop" };
   return base.kind === "primitive" && base.primitive === "bool"
-    ? { kind: "optional-value", payload: "boolean", present: left.base, category: booleanOrAbsence }
+    ? { kind: "optional-value", payload: "boolean", present, category: booleanOrAbsence }
     : { kind: "not-optional-value" };
 };
 
