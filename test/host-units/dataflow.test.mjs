@@ -327,6 +327,44 @@ test("every graph work/result-entry limit admits its hand-derived boundary and r
   }
 });
 
+test("pure graph construction pays for each indexed successor row before reading it", () => {
+  const expectedReads = [[1, "row:0"], [2, "row:1"], [3, "row:2"], [5, "edge:0:0"], [6, "edge:0:1"],
+    [7, "edge:0:2"], [9, "edge:1:0"]];
+  const exact = { maximumWork: 16, maximumResultEntries: 6 };
+  for (const [field, dimension] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
+    for (let maximum = 0; maximum <= exact[field]; maximum += 1) {
+      const rows = [[2, 1, 2], [2], []];
+      const reads = [];
+      const successors = new Proxy(rows.map((row, index) => new Proxy(row, {
+        get(target, property) {
+          if (typeof property === "string" && /^[0-9]+$/.test(property)) reads.push(`edge:${index}:${property}`);
+          return Reflect.get(target, property);
+        },
+      })), {
+        get(target, property) {
+          if (typeof property === "string" && /^[0-9]+$/.test(property)) reads.push(`row:${property}`);
+          return Reflect.get(target, property);
+        },
+      });
+      const account = product.createAccount({ ...exact, [field]: maximum });
+      const result = product.predecessors({ successors }, account);
+      const admitted = field === "maximumWork" ? maximum : maximum < rows.length ? 0 : exact.maximumWork;
+      assert.deepEqual(reads, expectedReads.filter(([work]) => work <= admitted).map(([, read]) => read),
+        `pure graph ${dimension} ${maximum}`);
+      if (maximum === exact[field]) {
+        complete(result, { kind: "complete", value: [[], [0], [0, 1]] }, "exact graph costs and predecessor order");
+        assert.equal(product.remainingWork(account), 0);
+      } else {
+        complete(result, { kind: "resource-limit", dimension, maximum }, "pure graph refuses without a partial result");
+        assert.equal(result === product.accountFailure(account), true);
+        assert.equal(product.predecessors({
+          get successors() { assert.fail("A stopped graph does not read another successor vector."); },
+        }, account) === result, true);
+      }
+    }
+  }
+});
+
 test("zero-work isolated and repeated-edge families obey the same literal accounting", () => {
   const isolated = { successors: [[]] };
   complete(product.predecessors(isolated, product.createAccount({ maximumWork: 3, maximumResultEntries: 1 })),
@@ -655,6 +693,82 @@ function checkQualifiedLimits(body, run, label, expected, work, entries) {
 function checkQualifiedSolveLimits(body, problem, expected, work, entries) {
   checkQualifiedLimits(body, (actual, account) => product.solve(actual, 2, problem, account), problem.direction, expected, work, entries);
 }
+
+test("MIR graph construction pays for each indexed authored block before reading it", async () => {
+  const original = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  const physical = [0, 1, 2, 3];
+  assert.equal(original.blocks.length, physical.length);
+  const exact = { maximumWork: 152, maximumResultEntries: 47 };
+  const firstQualified = original.blocks.findIndex(block => mir.isMirCompletionControl(block.terminator));
+  assert.ok(firstQualified >= 0);
+  const physicalTerminators = physical.slice(0, firstQualified + 1).map(block => [block + 1, block]);
+  const input = (account, reads, terminators, maximumWork) => ({
+    ...original,
+    blocks: new Proxy(original.blocks.map((block, index) => new Proxy(block, {
+      get(target, property) {
+        if (property === "terminator") terminators.push([maximumWork - product.remainingWork(account), index]);
+        return Reflect.get(target, property);
+      },
+    })), {
+      get(target, property) {
+        if (typeof property === "string" && /^[0-9]+$/.test(property)) {
+          reads.push([maximumWork - product.remainingWork(account), Number(property)]);
+        }
+        return Reflect.get(target, property);
+      },
+    }),
+  });
+  function stopped(result, account, dimension, maximum) {
+    complete(result, { kind: "resource-limit", dimension, maximum }, "MIR graph refuses without a partial result");
+    assert.equal(result === product.accountFailure(account), true);
+    assert.equal(product.solve({
+      get blocks() { assert.fail("A stopped solve does not read another block vector."); },
+    }, 2, qualifiedProblem("forward"), account) === result, true);
+  }
+  for (let maximumWork = 0; maximumWork < physical.length; maximumWork += 1) {
+    const account = product.createAccount({ ...exact, maximumWork });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, physical.slice(0, maximumWork).map(block => [block + 1, block]), `MIR work ${maximumWork}`);
+    assert.deepEqual(terminators, physicalTerminators.filter(([work]) => work <= maximumWork), `MIR terminator work ${maximumWork}`);
+    stopped(result, account, "work", maximumWork);
+  }
+  const account = product.createAccount(exact);
+  const admitted = [];
+  const admittedTerminators = [];
+  complete(product.solve(input(account, admitted, admittedTerminators, exact.maximumWork), 2, qualifiedProblem("forward"), account),
+    { kind: "complete", value: { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1], reachable: [true, true, false, true] } },
+    "the same qualified endless cleanup at its original exact costs");
+  assert.equal(product.remainingWork(account), 0);
+  assert.deepEqual(admitted.slice(0, physical.length), physical.map(block => [block + 1, block]));
+  assert.deepEqual(admittedTerminators.filter(([work]) => work <= physical.length), physicalTerminators);
+  assert.deepEqual(admitted.slice(physical.length).map(([, block]) => block), [0, 1, 3, 3],
+    "qualified traversal reopens physical targets only for their actual occurrences");
+  for (let maximumWork = physical.length; maximumWork < exact.maximumWork; maximumWork += 1) {
+    const account = product.createAccount({ ...exact, maximumWork });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, admitted.filter(([work]) => work <= maximumWork), `qualified MIR work ${maximumWork}`);
+    assert.deepEqual(terminators, admittedTerminators.filter(([work]) => work <= maximumWork), `qualified MIR terminator work ${maximumWork}`);
+    stopped(result, account, "work", maximumWork);
+  }
+  for (let maximumResultEntries = 0; maximumResultEntries < exact.maximumResultEntries; maximumResultEntries += 1) {
+    const account = product.createAccount({ ...exact, maximumResultEntries });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, exact.maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, admitted.slice(0, reads.length), `qualified MIR entries ${maximumResultEntries}`);
+    assert.deepEqual(terminators, admittedTerminators.slice(0, terminators.length), `qualified MIR terminator entries ${maximumResultEntries}`);
+    const setup = physical.length * 3;
+    if (maximumResultEntries < setup + 2) {
+      assert.equal(reads.length, maximumResultEntries < setup ? 0 : physical.length, "solve and control setup use their original entry admissions");
+      assert.deepEqual(terminators, maximumResultEntries < setup ? [] : physicalTerminators);
+    } else assert.ok(reads.length >= physical.length, "funded physical rows are all read before the qualified records");
+    stopped(result, account, "result-entries", maximumResultEntries);
+  }
+});
 
 test("the qualified graph retains actual successive unwind carriers and an endless cleanup at exact limits", async () => {
   const finite = await authoredCleanupBody(

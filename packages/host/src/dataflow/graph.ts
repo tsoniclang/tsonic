@@ -69,21 +69,21 @@ export const orderRows: OrderRows = (values, compare, account) => {
   return room ?? sortRecords(values, compare, account);
 };
 
-function createGraphRows<Value extends {}>(
-  rows: Iterable<readonly [number, Value]>,
-  inspect: (value: Value) => void,
+function createGraphRows<Row extends {}, Value>(
+  rows: readonly Row[],
+  valueOf: (row: Row) => Value,
   meter: DataflowAccount,
 ): DataflowResult<GraphView<Value>> {
   const nodes: GraphNode<Value>[] = [];
   const byIndex = new Map<number, GraphNode<Value>>();
-  for (const [index, value] of rows) {
+  for (let index = 0; index < rows.length; index += 1) {
     const rowStop = takeWork(meter);
     if (rowStop !== null) return rowStop;
-    if (value === undefined || value === null) throw new TypeError(`vertex ${index} is missing`);
-    const node: GraphNode<Value> = { index, value, successors: [], predecessors: new Map<number, GraphNode<Value>>() };
+    const row = rows[index];
+    if (row === undefined || row === null) throw new TypeError(`vertex ${index} is missing`);
+    const node: GraphNode<Value> = { index, value: valueOf(row), successors: [], predecessors: new Map<number, GraphNode<Value>>() };
     nodes.push(node);
     byIndex.set(index, node);
-    inspect(value);
   }
   return { kind: "complete", value: { nodes, byIndex } };
 }
@@ -104,7 +104,7 @@ function wireGraph<Value>(graph: GraphView<Value>, successors: (node: GraphNode<
 }
 
 export function buildGraph(input: DirectedGraph, meter: DataflowAccount): DataflowResult<GraphView<readonly number[]>> {
-  const graph = createGraphRows(input.successors.entries(), () => {}, meter);
+  const graph = createGraphRows(input.successors, row => row, meter);
   if (graph.kind !== "complete") return graph;
   const failure = wireGraph(graph.value, ({ value: row }, visit) => {
     for (let index = 0; index < row.length; index += 1) {
@@ -149,10 +149,7 @@ function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: Da
     (work, records) => takeWork(meter, work) ?? takeEntries(meter, records));
   if (prepared.kind === "resource-stop") return prepared.stop;
   if (prepared.kind === "invalid") throw new TypeError(`Invalid cleanup graph at block ${prepared.block}: ${prepared.reason}`);
-  const rows = function* (): IterableIterator<readonly [number, MirBlock]> {
-    for (const point of prepared.points) yield [point.id, point.block];
-  };
-  const graph = createGraphRows(rows(), () => {}, meter);
+  const graph = createGraphRows(prepared.points, point => point.block, meter);
   if (graph.kind !== "complete") return graph;
   const wired = wireGraph(graph.value, (node, visit) => {
     const point = requireCallerValue(prepared.points[node.index], "qualified MIR point");
@@ -176,7 +173,10 @@ function completionGraph(body: MirBody, physical: GraphView<MirBlock>, meter: Da
 
 export function buildMirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<MirGraphView> {
   let qualified = false;
-  const graph = createGraphRows(body.blocks.entries(), block => { qualified ||= isMirCompletionControl(block.terminator); }, meter);
+  const graph = createGraphRows(body.blocks, block => {
+    qualified ||= isMirCompletionControl(block.terminator);
+    return block;
+  }, meter);
   if (graph.kind !== "complete") return graph;
   if (qualified) return completionGraph(body, graph.value, meter);
   const wired = wireGraph(graph.value, ({ value: block }, visit) =>
