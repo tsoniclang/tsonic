@@ -1,14 +1,15 @@
 import type { Violation } from "../diag/contract.js";
 import type { BodyId, DefId, NodeRef, SigId, TyId } from "../ids/contract.js";
-import type { BindingVector, TypeEvidence } from "../ir-types/contract.js";
+import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type {
-  ApplicationArgument, ApplicationDecision, BodyTyping, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
+  ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
+  ConstructConstraint, ParameterMapping,
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import { isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf } from "../ir-types/index.js";
+import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
@@ -82,7 +83,7 @@ function memberReferences(input: InferVerificationInput, member: MemberDecision,
 function mappingReferences(context: SolutionContext, decision: ApplicationDecision, site: InferSite,
   arguments_: readonly ApplicationArgument[] | null, operandCount: number | null,
   output: Violation<InferRule, InferSite>[], applied: SigId): void {
-  const { input, endpoints, overloads, bodies, finalizedType } = context;
+  const { input, endpoints, overloads, bodies } = context;
   const signature = ordinal(applied) ? input.types.signatures[applied] : undefined;
   const split = decision.advertised.declaration !== decision.api.declaration;
   if (!actualEndpoint(input, decision.advertised, endpoints) ||
@@ -94,10 +95,43 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
       || promised.result !== decision.result || signature.result !== decision.completion.completion)
       emit(output, "endpoint-agreement", site, "overload-result");
   }
-  if (signature === undefined || decision.parameters.length !== signature.parameters.length)
+  parameterReferences(context, decision.parameters, decision.api, signature, site, arguments_, operandCount, output);
+  if (arguments_ !== null && signature !== undefined && arguments_.some(argument => argument.kind === "spread")
+    && arguments_.every(argument => argument.kind === "value" || argument.tuple !== null)
+    && signature.parameters.every(parameter => parameter.kind !== "rest")
+    && !fixedSpreadMappings(input, arguments_, decision.parameters))
+    emit(output, "parameter-mapping-total", site, "authored-spread-slots");
+  const roles = selectedEndpointRoleFaults(overloadedDeclaration(input, decision.advertised.declaration, overloads),
+    decision.advertised, decision.api);
+  if ((roles & 1) !== 0) emit(output, "api-endpoint-role", site, "advertised");
+  if ((roles & 2) !== 0) emit(output, "api-endpoint-role", site, "api");
+  if (decision.completion.signature !== applied) emit(output, "endpoint-agreement", site, "completion");
+  if (decision.api.body !== null) {
+    const body = bodies.get(decision.api.body);
+    if (body !== undefined) {
+      const completion = decision.completion;
+      let exact = body.signature === applied && applied === completion.signature && body.completion === completion.completion
+        && body.yielded === completion.yielded && body.sent === completion.sent;
+      if (body.signature !== applied && body.signature === decision.api.signature && ordinal(body.signature)
+        && signature?.declaration === decision.api.declaration && completion.signature === applied) {
+        const original = input.types.signatures[body.signature];
+        exact = original?.declaration === decision.api.declaration
+          && body.completion === original.result && completion.completion === signature.result
+          && body.yielded === null && completion.yielded === null && body.sent === null && completion.sent === null;
+      }
+      if (!exact) emit(output, "body-completion-endpoints", site, "completion");
+    }
+  }
+}
+
+function parameterReferences(context: SolutionContext, parameters: readonly ParameterMapping[], endpoint: HirCallableEndpoint,
+  signature: Signature | undefined, site: InferSite, arguments_: readonly ApplicationArgument[] | null, operandCount: number | null,
+  output: Violation<InferRule, InferSite>[]): void {
+  const { input, finalizedType } = context;
+  if (signature === undefined || parameters.length !== signature.parameters.length)
     emit(output, "parameter-mapping-total", site, "parameters");
   let previous: number | null = null;
-  for (const [index, parameter] of decision.parameters.entries()) {
+  for (const [index, parameter] of parameters.entries()) {
     const formal = signature?.parameters[index];
     if (!ordinal(parameter.parameter) || previous !== null && compareNumber(parameter.parameter, previous) <= 0)
       emit(output, "parameter-mapping-total", site, "parameters");
@@ -110,7 +144,7 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
         || parameter.plan.operands.length !== parameter.plan.operation.parts.length) ||
       (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument")
         && (formal.kind === "rest" || formal.passing !== parameter.passing) ||
-      parameter.kind === "reference-argument" && (decision.api.body === null || formal.type !== parameter.view.formal))
+      parameter.kind === "reference-argument" && (endpoint.body === null || formal.type !== parameter.view.formal))
       emit(output, "parameter-mapping-total", site, "formal");
     previous = parameter.parameter;
     if ((parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument") && (!ordinal(parameter.argument) ||
@@ -150,30 +184,50 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
       }
     }
   }
-  if (arguments_ !== null && signature !== undefined && arguments_.some(argument => argument.kind === "spread")
-    && arguments_.every(argument => argument.kind === "value" || argument.tuple !== null)
-    && signature.parameters.every(parameter => parameter.kind !== "rest")
-    && !fixedSpreadMappings(input, arguments_, decision.parameters))
-    emit(output, "parameter-mapping-total", site, "authored-spread-slots");
-  const roles = selectedEndpointRoleFaults(overloadedDeclaration(input, decision.advertised.declaration, overloads),
-    decision.advertised, decision.api);
-  if ((roles & 1) !== 0) emit(output, "api-endpoint-role", site, "advertised");
-  if ((roles & 2) !== 0) emit(output, "api-endpoint-role", site, "api");
-  if (decision.completion.signature !== applied) emit(output, "endpoint-agreement", site, "completion");
-  if (decision.api.body !== null) {
-    const body = bodies.get(decision.api.body);
-    if (body !== undefined) {
-      const completion = decision.completion;
-      let exact = body.signature === applied && applied === completion.signature && body.completion === completion.completion
-        && body.yielded === completion.yielded && body.sent === completion.sent;
-      if (body.signature !== applied && body.signature === decision.api.signature && ordinal(body.signature)
-        && signature?.declaration === decision.api.declaration && completion.signature === applied) {
-        const original = input.types.signatures[body.signature];
-        exact = original?.declaration === decision.api.declaration
-          && body.completion === original.result && completion.completion === signature.result
-          && body.yielded === null && completion.yielded === null && body.sent === null && completion.sent === null;
-      }
-      if (!exact) emit(output, "body-completion-endpoints", site, "completion");
+}
+
+function constructorReferences(context: SolutionContext, decision: ClassConstructionDecision, constraint: ConstructConstraint,
+  site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const { input, endpoints, finalizedType } = context;
+  const { selection, target } = decision;
+  const actual = input.constructionOf(constraint.occurrence);
+  if (actual === null || decision.appliedSignature !== actual.appliedSignature || selection.offer !== actual.selection.offer
+    || selection.instance !== actual.selection.instance || selection.originalSignature !== actual.selection.originalSignature
+    || selection.allocated.owner !== actual.selection.allocated.owner || selection.allocated.node !== actual.selection.allocated.node
+    || selection.originalOwner.owner !== actual.selection.originalOwner.owner || selection.originalOwner.node !== actual.selection.originalOwner.node
+    || finalizedType(constraint.application.result) !== selection.instance) {
+    emit(output, "endpoint-agreement", site, "construction-selection");
+    return;
+  }
+  const facts = input.selectedNativeFacts;
+  if (facts.constructionIdentity !== "available" || decision.allocationFailure !== (facts.allocationFailure === "abort" ? "abort" : "unwind")
+    || decision.derivedFieldInitialization !== facts.derivedFieldInitialization) emit(output, "operation-types", site, "construction-policy");
+  const expected = actual.target;
+  if (target.kind !== expected.kind || target.instance !== expected.instance
+    || target.owner.owner !== expected.owner.owner || target.owner.node !== expected.owner.node
+    || target.bindings !== expected.bindings && bindingVectorKey(target.bindings) !== bindingVectorKey(expected.bindings)) {
+    emit(output, "endpoint-agreement", site, "constructor-target");
+    return;
+  }
+  const arguments_ = constraint.application.arguments;
+  if (target.kind === "implicit") {
+    if (arguments_.length !== 0) emit(output, "parameter-mapping-total", site, "implicit-constructor");
+    return;
+  }
+  if (expected.kind !== "declared" || target.ordinal !== expected.request.ordinal || target.signature !== expected.signature.id
+    || callableEndpointKey(target.endpoint) !== callableEndpointKey(expected.endpoint) || !actualEndpoint(input, target.endpoint, endpoints)) {
+    emit(output, "endpoint-agreement", site, "constructor-endpoint");
+    return;
+  }
+  const signature = expected.signature;
+  parameterReferences(context, target.parameters, target.endpoint, signature, site, arguments_, arguments_.length, output);
+  if (signature.parameters.every(parameter => parameter.kind !== "rest") && !fixedSpreadMappings(input, arguments_, target.parameters))
+    emit(output, "parameter-mapping-total", site, "constructor-arguments");
+  for (const mapping of target.parameters) {
+    if (mapping.kind === "argument" && mapping.component === null) {
+      const argument = arguments_[mapping.argument];
+      if (argument?.kind !== "value" || finalizedType(argument.type) !== signature.parameters[mapping.parameter]?.type)
+        emit(output, "parameter-mapping-total", site, "constructor-value");
     }
   }
 }
@@ -322,13 +376,13 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
   const pending: DecisionWork[] = [];
   switch (decision.kind) {
     case "flow": case "literal": pending.push({ kind: "embedding", value: decision.embedding }); break;
-    case "call": case "construct":
+    case "call":
       {
-        const arguments_ = constraint?.value.kind === "call" || constraint?.value.kind === "construct"
+        const arguments_ = constraint?.value.kind === "call"
           ? constraint.value.application.arguments : null;
         let applied = decision.application.api.signature;
-        if (constraint?.value.kind === "call" || constraint?.value.kind === "construct") {
-          const authored = constraint.value.kind === "call" && decision.application.advertised.role === "advertised"
+        if (constraint?.value.kind === "call") {
+          const authored = decision.application.advertised.role === "advertised"
             ? input.authoredCallOffersOf(constraint.value.occurrence, constraint.value.application.candidates) : null;
           if (authored !== null && authored.declarations.length > 1 && ordinal(decision.application.candidate)) {
             const offer = authored.declarations[decision.application.candidate];
@@ -353,6 +407,9 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       }
       if (decision.operation?.kind === "decided") pending.push({ kind: "operation", value: decision.operation.decision });
       else if (decision.operation?.kind === "deferred") deferredReferences(context, decision.operation.deferred, constraint, site, output);
+      break;
+    case "construct":
+      if (constraint?.value.kind === "construct") constructorReferences(context, decision.construction, constraint.value, site, output);
       break;
     case "op": case "construct-literal": case "protocol": pending.push({ kind: "operation", value: decision.operation }); break;
     case "member": {
@@ -800,7 +857,8 @@ export function visitBindings(input: InferenceBindingInput,
     } else if (task.kind === "decision") {
       const value = task.value;
       if (value.kind === "member") children.push({ kind: "member", value: value.member, site: task.site });
-      else if (value.kind === "call" || value.kind === "construct") {
+      else if (value.kind === "construct") vector(value.construction.target.bindings, value.construction.target.owner.owner);
+      else if (value.kind === "call") {
         children.push({ kind: "application", value: value.application, site: task.site });
         if (value.operation?.kind === "decided") children.push({ kind: "operation", value: value.operation.decision, site: task.site });
         else if (value.operation?.kind === "deferred") children.push({ kind: "deferred", value: value.operation.deferred, site: task.site });

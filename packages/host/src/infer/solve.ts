@@ -3,7 +3,7 @@ import type { TyId } from "../ids/contract.js";
 import type { HirCandidate } from "../ir-hir/contract.js";
 import type {
   AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -24,6 +24,7 @@ import { planStorageDependencies, retireStorageVertex, updateStorageWait } from 
 
 const PORT = "SolveGroup";
 const RESUME = "ResumeSolveGroup";
+const noConstruction: ConstructionOf = () => null;
 
 export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
   validateInferenceLimits(PORT, deps.limits, deps.graph);
@@ -73,7 +74,8 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   }
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
-    positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories }, diagnostics: [] } };
+    positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories,
+    constructionOf: paused.constructionOf }, diagnostics: [] } };
 };
 
 type Frame<State> = SolveFrame<InferDeps<State>, GroupConstraints>;
@@ -160,7 +162,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
   const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
-    variables: owned.map(() => undefined), checks: [], memberInventories: [] };
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null };
   const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
@@ -215,7 +217,7 @@ function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, d
 }
 
 function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
-  inventory: MemberInventory | null): Step<State> | null {
+  inventory: MemberInventory | null, target: ConstructionTarget | null = null): Step<State> | null {
   const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
   if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
   diagnostics.push(...evaluated.diagnostics);
@@ -240,6 +242,33 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
         return ruleDefect("a selected member must retain its completed receiver inventory");
       if (!take(frame, 1)) return exhausted(frame);
       memberInventories.push({ occurrence: item.reached.constraint.occurrence, inventory });
+    }
+    if (outcome.decision.kind === "construct") {
+      if (target === null || item.reached.kind !== "construct")
+        return ruleDefect("a construction plan must retain its independently completed target");
+      const { selection, appliedSignature, origin, constraint: { occurrence } } = item.reached;
+      const { typeWork } = frame.deps;
+      const stopped = (stop: NonNullable<ReturnType<typeof admitTypePublicationStep>>): Step<State> => {
+        const failure = refuseTypeConstruction(typeWork, stop, origin, frame.unit);
+        return diagnostics.length === 0 ? { kind: "done", value: failure } : refused(...diagnostics, ...failure.diagnostics);
+      };
+      const record = admitTypePublicationStep(typeWork);
+      if (record !== null) return stopped(record);
+      const { body: identity, node } = occurrence;
+      let existing;
+      if (frame.constructionEvidence !== null) {
+        const lookup = admitTypePublicationStep(typeWork, identity.length);
+        if (lookup !== null) return stopped(lookup);
+        existing = frame.constructionEvidence.get(identity);
+      }
+      const retained = admitTypePublicationStep(typeWork, 1 + (existing === undefined ? identity.length : 0),
+        2 + (existing === undefined ? 2 : 0) + (frame.constructionEvidence === null ? 2 : 0));
+      if (retained !== null) return stopped(retained);
+      if (frame.constructionEvidence === null) frame.constructionEvidence = new Map();
+      const body = existing ?? new Map();
+      if (existing === undefined) frame.constructionEvidence.set(identity, body);
+      if (body.has(node)) return ruleDefect("a construction occurrence has one actual completed target");
+      body.set(node, { selection, appliedSignature, target });
     }
     if (!decide(frame, item.set, item.index, outcome.decision)) return exhausted(frame);
   }
@@ -384,7 +413,7 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
           const earned = frame.diagnostics;
           frame.diagnostics = [];
           return earned;
-        }, target => finishContribution(frame, task.index, owned, evaluated.complete(target), null) ?? continueSolve(frame, position + 1));
+        }, target => finishContribution(frame, task.index, owned, evaluated.complete(target), null, target) ?? continueSolve(frame, position + 1));
     }
     if (evaluated.kind === "call-offer-pressure") {
       const reached = item.reached;
@@ -515,8 +544,12 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     .map(position => ({ kind: "unit", unit: { request: unit, position: position.position } }));
   const [firstCause, ...restCauses] = causes;
   positions.push({ position: { kind: "result" }, error: firstCause === undefined ? null : { kind: "error", causes: [firstCause, ...restCauses] } });
+  const evidence = frame.constructionEvidence;
+  const constructionOf: ConstructionOf = evidence === null ? noConstruction
+    : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
   const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
-    contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, requests: pending, memberInventories };
+    contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, requests: pending,
+    memberInventories, constructionOf };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }
 
@@ -732,19 +765,23 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       return deps.rules.constraints.flow.evaluate({ ...input, constraint, optionalTarget,
         scopeOf: () => deps.bindingScopeOf(deps.hirBody(item.set.body).owner) }, work);
     }
-    case "call": return deps.rules.constraints.call.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin,
-      authored: item.reached.authored !== null, scope: item.reached.scope, typeWork: deps.typeWork, unit, referenceArgument: request => {
+    case "call": case "construct": {
+      const reached = item.reached;
+      const referenceArgument: ReadReferenceArgument = request => {
         if (admitTypePublicationStep(deps.typeWork) !== null) return null;
         return checkedReferenceArgumentViewOf({ ...request, body: deps.hirBody(item.set.body) }, {
           bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: type => readType(deps.types, type),
           admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
         });
-      } });
+      };
+      const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument };
+      return reached.kind === "call"
+        ? deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored !== null, scope: reached.scope })
+        : deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
+          appliedSignature: reached.appliedSignature, bindings: reached.bindings });
+    }
     case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
       origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
-    case "construct": return deps.rules.constraints.construct.evaluate({ ...common, constraint: item.reached.constraint,
-      selection: item.reached.selection, appliedSignature: item.reached.appliedSignature, origin: item.reached.origin,
-      bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
     case "default": return deps.rules.constraints.default.evaluate({ ...common, constraint: item.reached.constraint });
   }
 }

@@ -180,6 +180,28 @@ export type ConstructionTarget = {
       readonly request: SignatureRequest; readonly signature: Signature }
 );
 
+export type ConstructorInvocation = {
+  readonly instance: TyId;
+  readonly owner: ItemNodeRef;
+  readonly bindings: BindingVector;
+} & (
+  | { readonly kind: "implicit" }
+  | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
+      readonly ordinal: number; readonly signature: SigId; readonly parameters: readonly ParameterMapping[] }
+);
+
+export interface ClassConstructionDecision extends CheckedConstruction {
+  readonly target: ConstructorInvocation;
+  readonly allocationFailure: CheckFailure;
+  readonly derivedFieldInitialization: "before-base" | "after-base";
+}
+
+export interface ConstructionEvidence extends CheckedConstruction {
+  readonly target: ConstructionTarget;
+}
+
+export type ConstructionOf = (occurrence: NodeRef) => ConstructionEvidence | null;
+
 export type LiteralPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly type: TyId }
   | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly type: TyId }
@@ -770,8 +792,9 @@ export type ConstraintDecision =
   | { readonly kind: "flow" | "literal"; readonly embedding: EmbeddingDecision }
   | { readonly kind: "member"; readonly member: MemberDecision; readonly refinement: NarrowedRefinement | null }
   | { readonly kind: "index"; readonly index: IndexDecision }
-  | { readonly kind: "call" | "construct"; readonly application: ApplicationDecision;
+  | { readonly kind: "call"; readonly application: ApplicationDecision;
       readonly operation: RuleOutcome<OperationDecision> | null }
+  | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "discharge"; readonly proof: DischargeProof }
@@ -914,7 +937,7 @@ export interface ConstructContributionScheme {
     readonly origin: Origin; readonly originalCandidate: HirCandidate;
   }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ConstructConstraint> & CheckedConstruction & RuleWork & {
-    readonly origin: Origin; readonly bindings: BindingVector;
+    readonly origin: Origin; readonly bindings: BindingVector; readonly referenceArgument: ReadReferenceArgument;
   }) => Result<ContributionOutcome> | ConstructionTargetPressure;
 }
 
@@ -1035,6 +1058,8 @@ export interface InferenceNativeFacts {
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly allocationFailure: "observable" | "abort";
+  readonly constructionIdentity: "available" | "unavailable";
+  readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;
   readonly absentAccessFailure: CheckFailure;
@@ -1054,6 +1079,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
+  readonly constructionOf: ConstructionOf;
 }
 
 export type PrintConstraints = (constraints: ConstraintSet) => string;

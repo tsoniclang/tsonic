@@ -1859,7 +1859,7 @@ function ready(source, scope = "post-forms owner") {
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };
   const verification = (group, constraints, result) => ({
-    types, declarationOf, nominalOf: scopes.nominalOf, nodeExists: reference => domain.nodeOf(reference) !== null,
+    types, declarationOf, selectedNativeFacts: snapshot.nativeFacts, nominalOf: scopes.nominalOf, nodeExists: reference => domain.nodeOf(reference) !== null,
     localExists: domain.localExists,
     bindingScopes: irInfer.inferenceBindingSites({ group, constraints: constraints.constraints, solution: result === null ? null : result.solution }).map(binding => {
       const site = binding.site;
@@ -2300,6 +2300,7 @@ test("new expressions contribute the solved inputs and independent checked const
     const footprint = [];
     const settledInputs = [];
     const targets = [];
+    let actualInvocation;
     const checkedBody = deps.hirBody(body);
     const instrumented = { ...deps, rules: { ...deps.rules, constraints: { ...deps.rules.constraints, construct: {
       enumerate(input) {
@@ -2309,6 +2310,7 @@ test("new expressions contribute the solved inputs and independent checked const
         return output;
       },
       evaluate(input) {
+        actualInvocation = input;
         settledInputs.push(...input.reads);
         const result = initial.evaluate(input);
         if (result.kind !== "construction-target-pressure") return result;
@@ -2321,21 +2323,21 @@ test("new expressions contribute the solved inputs and independent checked const
     const unit = { query: "solutionOf", key: group.id };
     const requests = [];
     let firstResume = null;
-    assert.throws(() => {
-      let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
-      while (step.kind === "paused") {
-        assert.equal(step.paused.kind, "construction");
-        const [pending] = step.requests;
-        requests.push(pending);
-        const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
-        const result = program.database.run(query, pending.request);
-        assert.equal(result.kind, "completed");
-        const answer = { kind: pending.kind, request: pending.request, value: result.value };
-        const state = step.paused;
-        firstResume ??= () => wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
-        step = wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
-      }
-    }, /selected class allocation and constructor execution plan/u);
+    let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
+    while (step.kind === "paused" && step.paused.kind === "construction") {
+      const [pending] = step.requests;
+      requests.push(pending);
+      const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
+      const result = program.database.run(query, pending.request);
+      assert.equal(result.kind, "completed");
+      const answer = { kind: pending.kind, request: pending.request, value: result.value };
+      const state = step.paused;
+      firstResume ??= () => wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
+      step = wiring.infer.resumeSolveGroup(instrumented, state, [answer]);
+    }
+    assert.equal(step.kind, "paused");
+    assert.equal(step.paused.kind, "placement");
+    assert.equal(step.paused.constructionOf({ body, node: source.id }).target === targets[0], true);
     assert.equal(footprint.length, 1);
     assert.deepEqual(footprint[0].key, { node: constraint.occurrence, candidate: 0, role: { kind: "application-result" } });
     assert.deepEqual(footprint[0].bounds, [type.variable]);
@@ -2387,13 +2389,41 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.notEqual(targets[0].instance, actual.selection.instance);
       assert.deepEqual(targets[0].owner, actual.selection.originalOwner);
       assert.equal(fixture.types.readType(program.interner, targets[0].instance).definition, actual.selection.originalOwner.owner);
+      const target = targets[0];
+      const poisoned = { ...target, get instance() { assert.fail("allocation result placement must be admitted before opening the target instance"); } };
+      for (const caps of [{ maximumWork: 2, maximumCreatedRecords: 11 }, { maximumWork: 3, maximumCreatedRecords: 10 }]) {
+        const typeWork = fixture.types.createTypePublicationWork(caps);
+        const pressure = initial.evaluate({ ...actualInvocation, typeWork });
+        assert.equal(pressure.kind, "construction-target-pressure");
+        const refusal = pressure.complete(poisoned);
+        assert.equal(refusal.kind, "refused");
+        assert.equal(refusal === fixture.types.typePublicationRefusalOf(typeWork), true);
+        const retry = pressure.complete({ get owner() { assert.fail("an original stop must precede any target read"); } });
+        assert.equal(retry === refusal, true);
+      }
+      const beforeBase = wiring.rules.createRuleTable({ ...program.rulesDeps, selectedNativeFacts: {
+        ...program.snapshot.nativeFacts, derivedFieldInitialization: "before-base", allocationFailure: "abort",
+      } }).constraints.construct;
+      const exact = beforeBase.evaluate({ ...actualInvocation,
+        typeWork: fixture.types.createTypePublicationWork({ maximumWork: 3, maximumCreatedRecords: 11 }) }).complete(target);
+      assert.equal(exact.kind, "ok");
+      assert.equal(exact.value.decision.construction.derivedFieldInitialization, "before-base");
+      assert.equal(exact.value.decision.construction.allocationFailure, "abort");
+      const unavailable = wiring.rules.createRuleTable({ ...program.rulesDeps, selectedNativeFacts: {
+        ...program.snapshot.nativeFacts, constructionIdentity: "unavailable",
+      } }).constraints.construct;
+      const refusal = unavailable.evaluate({ ...actualInvocation,
+        typeWork: fixture.types.createTypePublicationWork({ maximumWork: 3, maximumCreatedRecords: 11 }) });
+      assert.equal(refusal.kind, "refused");
+      assert.deepEqual(refusal.diagnostics.map(row => [row.code.name, row.site.origin.start]),
+        [["TSONIC_CONSTRUCTION_IDENTITY", source.origin.start]]);
     }
     const decoded = irInfer.parseConstraints(irInfer.printConstraints(constraints));
     assert.deepEqual(decoded, { kind: "parsed", value: constraints });
     assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
       solution: null, contributions: footprint, selectedNativeFacts: program.snapshot.nativeFacts,
       placedSignatureOf: () => null, readySourceField: deps.readySourceField, readyStaticField: deps.readyStaticField,
-      authoredCallOffersOf: () => null }), []);
+      authoredCallOffersOf: () => null, constructionOf: () => null }), []);
     if (callable === make) {
       const crossed = construction(peer).tsonic.application.value;
       assert.deepEqual(crossed.selection, actual.selection);
@@ -2417,11 +2447,82 @@ test("new expressions contribute the solved inputs and independent checked const
     }
   }
   const group = program.inputs.groups.find(row => row.bodies.includes(make.tsonic.body));
-  assert.throws(() => program.database.run(program.queries.solutionOf, group.id), /selected class allocation and constructor execution plan/u);
+  for (const callable of [make, empty]) {
+    const body = callable.tsonic.body;
+    const occurrence = construction(callable);
+    const actual = occurrence.tsonic.application.value;
+    const owner = program.inputs.groups.find(row => row.bodies.includes(body));
+    const completed = program.database.run(program.queries.solutionOf, owner.id);
+    assert.equal(completed.kind, "completed");
+    assert.deepEqual(completed.diagnostics, []);
+    const publication = completed.value;
+    const { solution } = publication;
+    const selected = solution.constraints.find(row => row.decision.kind === "construct");
+    const { construction: plan } = selected.decision;
+    assert.equal(plan.selection === actual.selection, true);
+    assert.equal(plan.appliedSignature, actual.resolvedSignature.value);
+    assert.equal(solution.bodies[0].completion, plan.selection.instance);
+    if (callable === make) {
+      assert.equal(plan.target.kind, "declared");
+      assert.notEqual(plan.target.instance, plan.selection.instance);
+      assert.equal(fixture.types.readSignature(program.interner, plan.target.signature).result, plan.target.instance);
+      assert.deepEqual(plan.target.parameters, [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
+    } else {
+      assert.equal(plan.target.kind, "implicit");
+      assert.equal("endpoint" in plan.target || "signature" in plan.target, false);
+    }
+    const decoded = irInfer.parseSolution(irInfer.printSolution(solution));
+    assert.deepEqual(decoded, { kind: "parsed", value: solution });
+    const scopes = program.verification(owner, publication.constraints, publication);
+    const input = { ...scopes, group: owner, constraints: publication.constraints.constraints, contributions: publication.contributions,
+      solution: decoded.value, selectedNativeFacts: program.snapshot.nativeFacts,
+      placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
+      readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
+      authoredCallOffersOf: () => null,
+      constructionOf: publication.constructionOf };
+    assert.deepEqual(irInfer.verifyInference(input), []);
+    const replace = construction => ({ ...input, solution: { ...decoded.value, constraints: decoded.value.constraints.map(row =>
+      row.decision.kind === "construct" ? { ...row, decision: { kind: "construct", construction } } : row) } });
+    assert.equal(irInfer.verifyInference(replace({ ...plan, selection: { ...plan.selection, instance: plan.target.instance } }))
+      .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "construction-selection"), true);
+    assert.equal(irInfer.verifyInference(replace({ ...plan, allocationFailure: plan.allocationFailure === "abort" ? "unwind" : "abort" }))
+      .some(row => row.rule === "operation-types" && row.detail[0].value === "construction-policy"), true);
+    if (plan.target.kind === "declared") {
+      assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, ordinal: plan.target.ordinal + 1 } }))
+        .some(row => row.rule === "endpoint-agreement" && row.detail[0].value === "constructor-endpoint"), true);
+      assert.equal(irInfer.verifyInference(replace({ ...plan, target: { ...plan.target, parameters: [] } }))
+        .some(row => row.rule === "parameter-mapping-total" && row.detail[0].value === "parameters"), true);
+    }
+  }
   const actualEdges = program.database.trace().filter(event => event.kind === "dependency" &&
     event.from?.query === "solutionOf" && event.from.key === group.id && event.to.query === "heritageOf");
   assert.deepEqual(actualEdges.map(event => [event.to.key[0], event.state]),
     [[leaf.tsonic.definition, "warm"], [middle.tsonic.definition, "warm"]]);
+});
+
+test("a constructor retains only the actual authored default for the omitted formal", () => {
+  const program = ready(`
+    export function omitted(): Box { return new Box(); }
+    export function supplied(flag:boolean): Box { return new Box(flag); }
+    class Box { constructor(flag:boolean = true) {} }
+  `);
+  const [omitted, supplied, box] = program.checked.tree.statements.nodes;
+  const [constructor] = box.members.nodes;
+  for (const callable of [omitted, supplied]) {
+    const body = callable.tsonic.body;
+    const group = program.inputs.groups.find(row => row.bodies.includes(body));
+    const completed = program.database.run(program.queries.solutionOf, group.id);
+    assert.equal(completed.kind, "completed");
+    assert.deepEqual(completed.diagnostics, []);
+    const decision = completed.value.solution.constraints.find(row => row.decision.kind === "construct").decision;
+    const target = decision.construction.target;
+    assert.equal(target.endpoint === constructor.tsonic.signatures[0], true);
+    const [formal] = fixture.types.readSignature(program.interner, target.signature).parameters;
+    assert.equal(formal.kind, "default");
+    assert.notEqual(formal.initializer, null);
+    assert.deepEqual(target.parameters, callable === omitted ? [{ kind: "default", parameter: 0, initializer: formal.initializer }]
+      : [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
+  }
 });
 
 test("constraint discovery refuses with each original cause of the actual group before requesting semantic work", () => {

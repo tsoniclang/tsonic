@@ -1,8 +1,8 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { DefId, NodeRef, Origin } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
-  InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
+  ConstructionEvidence, InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 import type { HirAuthoredOffers, HirCallableFamily } from "../ir-hir/contract.js";
 
@@ -77,6 +77,7 @@ export interface SolveFrame<Deps, Generated> {
   readonly variables: (FinalVariable | undefined)[];
   readonly checks: RecordedCheck[];
   readonly memberInventories: ReadyMemberInventory[];
+  constructionEvidence: Map<BodyId, Map<NodeId, ConstructionEvidence>> | null;
   diagnostics: Diagnostic[];
   work: number;
   completed: number;

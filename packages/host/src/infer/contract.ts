@@ -3,7 +3,7 @@ import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef } 
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { AtomicContribution, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { AtomicContribution, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
@@ -113,6 +113,7 @@ export interface PlacementPaused {
   readonly captures: readonly (readonly CaptureRow[])[];
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
   readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly constructionOf: ConstructionOf;
 }
 
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
@@ -148,6 +149,7 @@ export interface GroupSolution {
   readonly solution: Solution;
   readonly contributions: readonly AtomicContribution[];
   readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly constructionOf: ConstructionOf;
 }
 
 export type InferStep<Value, Request, Paused> = Step<Result<Value>, Request, Paused, Diagnostic>;

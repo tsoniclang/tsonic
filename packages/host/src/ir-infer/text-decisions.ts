@@ -13,7 +13,7 @@ import { createDecisionValuesSchemas } from "./text-decision-values.js";
 import { createRuleInputsSchemas } from "./text-rule-inputs.js";
 import { createInvocationsSchemas } from "./text-invocations.js";
 import { createOperationsSchemas } from "./text-operations.js";
-import type { ApplicationDecision, AtomicContribution, BodyTyping, BoundCheckOutcome, ClosureDecision, Constraint, ConstraintDecision, ConstraintSet, ContributionKey, DeferredDecision, DischargeProof, EmbeddingDecision, FinalVariable, InferenceGroup, InferenceVariable, MemberDecision, OperationDecision, RecordedCheck, RefinementDecision, RuleOutcome, Solution, SolvedConstraint, VariableBound } from "./contract.js";
+import type { ApplicationDecision, AtomicContribution, BodyTyping, BoundCheckOutcome, ClassConstructionDecision, ClosureDecision, Constraint, ConstraintDecision, ConstraintSet, ConstructorInvocation, ContributionKey, DeferredDecision, DischargeProof, EmbeddingDecision, FinalVariable, InferenceGroup, InferenceVariable, MemberDecision, OperationDecision, RecordedCheck, RefinementDecision, RuleOutcome, Solution, SolvedConstraint, VariableBound } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -82,15 +82,14 @@ export interface IndexConstraintDecisionRecord {
 }
 
 export interface CallDecisionRecord {
-  readonly kind: "call" | "construct";
+  readonly kind: "call";
   readonly application: ApplicationDecision;
   readonly operation: RuleOutcome<OperationDecision> | null;
 }
 
 export interface ConstructDecisionRecord {
-  readonly kind: "call" | "construct";
-  readonly application: ApplicationDecision;
-  readonly operation: RuleOutcome<OperationDecision> | null;
+  readonly kind: "construct";
+  readonly construction: ClassConstructionDecision;
 }
 
 export interface OperatorConstraintDecisionRecord {
@@ -187,11 +186,11 @@ export interface DecisionsSchemas {
 }
 
 export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, constraints: ConstraintsSchemas, contributions: ContributionsSchemas, data: DataSchemas, decisionValues: DecisionValuesSchemas, evidence: EvidenceSchemas, invocations: InvocationsSchemas, operations: OperationsSchemas, errors: ErrorSchemas): DecisionsSchemas {
-  const { hirCandidateListSchema } = captureValues;
+  const { hirCallableEndpointSchema, hirCandidateListSchema } = captureValues;
   const { constraintSchema, constraintSetSchema, inferenceGroupSchema, inferenceVariableSchema } = constraints;
   const { atomicContributionSchema, constraintRefSchema, contributionKeySchema } = contributions;
-  const { bodySchema, booleanSchema, groupSchema, literalValueSchema, memberKeySchema, memberOriginSchema, numberSchema, sigSchema, tSchema } = data;
-  const { applicationDecisionSchema, dischargeProofSchema, embeddingDecisionSchema, memberDecisionSchema, refinementDecisionSchema } = decisionValues;
+  const { bindingVectorSchema, bodySchema, booleanSchema, groupSchema, itemNodeRefSchema, literalValueSchema, memberKeySchema, memberOriginSchema, numberSchema, sigSchema, tSchema } = data;
+  const { applicationDecisionSchema, checkFailureSchema, dischargeProofSchema, embeddingDecisionSchema, memberDecisionSchema, parameterMappingSchema, refinementDecisionSchema } = decisionValues;
   const { typeComponentSchema, typeEvidenceSchema } = evidence;
   const { deferredDecisionSchema } = invocations;
   const { captureRowSchema, closureDecisionSchema, operationDecisionSchema, operationOutcomeSchema } = operations;
@@ -354,10 +353,60 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     return { fields: [application, operation], value: () => ({ kind: "call", application: application.value(), operation: operation.value() }) };
   });
 
+  const checkedConstructSchema = recordSchema<ClassConstructionDecision["selection"]>("CheckedConstructor", "CheckedConstructor", read => {
+    const allocated = read("allocated", () => itemNodeRefSchema, value => value.allocated);
+    const instance = read("instance", () => tSchema, value => value.instance);
+    const offer = read("offer", () => sigSchema, value => value.offer);
+    const originalSignature = read("originalSignature", () => sigSchema, value => value.originalSignature);
+    const originalOwner = read("originalOwner", () => itemNodeRefSchema, value => value.originalOwner);
+    return { fields: [allocated, instance, offer, originalSignature, originalOwner], value: () => ({
+      allocated: allocated.value(), instance: instance.value(), offer: offer.value(),
+      originalSignature: originalSignature.value(), originalOwner: originalOwner.value(),
+    }) };
+  });
+
+  const implicitConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "implicit" }>>("ImplicitConstructor", "implicit", read => {
+    const instance = read("instance", () => tSchema, value => value.instance);
+    const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
+    const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    return { fields: [instance, owner, bindings],
+      value: () => ({ kind: "implicit", instance: instance.value(), owner: owner.value(), bindings: bindings.value() }) };
+  });
+
+  const declaredConstructorSchema = recordSchema<Extract<ConstructorInvocation, { kind: "declared" }>>("DeclaredConstructor", "declared", read => {
+    const instance = read("instance", () => tSchema, value => value.instance);
+    const owner = read("owner", () => itemNodeRefSchema, value => value.owner);
+    const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    const endpoint = read("endpoint", () => hirCallableEndpointSchema, value => value.endpoint);
+    const ordinal = read("ordinal", () => numberSchema, value => value.ordinal);
+    const signature = read("signature", () => sigSchema, value => value.signature);
+    const parameters = read("parameters", () => arraySchema(parameterMappingSchema), value => value.parameters);
+    return { fields: [instance, owner, bindings, endpoint, ordinal, signature, parameters], value: () => ({
+      kind: "declared", instance: instance.value(), owner: owner.value(), bindings: bindings.value(), endpoint: endpoint.value(),
+      ordinal: ordinal.value(), signature: signature.value(), parameters: parameters.value(),
+    }) };
+  });
+
+  const constructorSchema = unionSchema<ConstructorInvocation>("ConstructorInvocation",
+    () => [implicitConstructorSchema, declaredConstructorSchema], value => value.kind === "implicit"
+      ? implicitConstructorSchema.stage(value) : declaredConstructorSchema.stage(value));
+  const derivedFieldOrderSchema = enumSchema<ClassConstructionDecision["derivedFieldInitialization"]>("DerivedFieldInitialization",
+    ["before-base", "after-base"]);
+  const classConstructionSchema = recordSchema<ClassConstructionDecision>("ClassConstruction", "ClassConstruction", read => {
+    const selection = read("selection", () => checkedConstructSchema, value => value.selection);
+    const appliedSignature = read("appliedSignature", () => sigSchema, value => value.appliedSignature);
+    const target = read("target", () => constructorSchema, value => value.target);
+    const allocationFailure = read("allocationFailure", () => checkFailureSchema, value => value.allocationFailure);
+    const derivedFieldInitialization = read("derivedFieldInitialization", () => derivedFieldOrderSchema, value => value.derivedFieldInitialization);
+    return { fields: [selection, appliedSignature, target, allocationFailure, derivedFieldInitialization], value: () => ({
+      selection: selection.value(), appliedSignature: appliedSignature.value(), target: target.value(), allocationFailure: allocationFailure.value(),
+      derivedFieldInitialization: derivedFieldInitialization.value(),
+    }) };
+  });
+
   const constructDecisionSchema = recordSchema<ConstructDecisionRecord>("ConstructDecision", "construct", read => {
-    const application = read("application", () => applicationDecisionSchema, value => value.application);
-    const operation = read("operation", () => nullableSchema(operationOutcomeSchema), value => value.operation);
-    return { fields: [application, operation], value: () => ({ kind: "construct", application: application.value(), operation: operation.value() }) };
+    const construction = read("construction", () => classConstructionSchema, value => value.construction);
+    return { fields: [construction], value: () => ({ kind: "construct", construction: construction.value() }) };
   });
 
   const operatorConstraintDecisionSchema = recordSchema<OperatorConstraintDecisionRecord>("OperatorConstraintDecision", "op", read => {

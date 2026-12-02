@@ -123,9 +123,11 @@ function verificationInput(records = {}) {
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
     readySourceField: () => null, readyStaticField: () => null,
     authoredCallOffersOf: () => null,
+    constructionOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
       arrayExtents: [], arrayConstruction: null, allocationFailure: "observable",
+      constructionIdentity: "available", derivedFieldInitialization: "after-base",
       arrayIndexFailure: "unwind", fixedArrayIndexFailure: "abort", absentAccessFailure: "abort", destinationCheck: "before-value",
     },
     ...input,
@@ -1427,29 +1429,26 @@ test("actual formal tables and canonical endpoint associations are independent o
   ruleCase("body-completion-endpoints", withExtraSignature, { ...withExtraSignature,
     solution: solved({ ...selected, completion: { ...selected.completion, completion: 1 } }) },
   [violation("body-completion-endpoints", constraintSite(0), "completion")], "the actual activated body owns its completion channels");
-  for (const kind of ["call", "construct"]) {
-    const selectedOperation = { kind: "decided", decision: { kind: "selected", operation: { kind: "discard" }, operands: [], result: 0, execution: { kind: "pure" } } };
-    const deferredOperation = { kind: "deferred", deferred: { invocation: { rule: "core", input: {
-      context: contextGolden.value, captured: captureGolden.value, declaration: definition, operands: [],
-      result: evidence(), permissionScope: null,
-    } }, result: 0 } };
-    for (const operation of [selectedOperation, deferredOperation]) {
-      const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
-        decision: { kind, application: selected, operation } }] };
-      fullEqual(product.verifyInference(verificationInput({ ...input,
-        constraints: [{ ...set, constraints: [{ kind, occurrence, application }] }], solution,
-        bindingScopes: operation.kind === "deferred" ? [emptyScope, emptyScope, emptyScope] : input.bindingScopes })), [],
-      `${kind} retains its genuine selected or saved deferred operation as well as its application`);
-    }
+  const selectedOperation = { kind: "decided", decision: { kind: "selected", operation: { kind: "discard" }, operands: [], result: 0, execution: { kind: "pure" } } };
+  const deferredOperation = { kind: "deferred", deferred: { invocation: { rule: "core", input: {
+    context: contextGolden.value, captured: captureGolden.value, declaration: definition, operands: [],
+    result: evidence(), permissionScope: null,
+  } }, result: 0 } };
+  for (const operation of [selectedOperation, deferredOperation]) {
+    const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
+      decision: { kind: "call", application: selected, operation } }] };
+    fullEqual(product.verifyInference(verificationInput({ ...input, solution,
+      bindingScopes: operation.kind === "deferred" ? [emptyScope, emptyScope, emptyScope] : input.bindingScopes })), [],
+    "a call retains its genuine selected or saved deferred operation as well as its application");
   }
-  for (const original of [2, 4]) for (const kind of ["call", "construct"]) {
+  for (const original of [2, 4]) {
     const originalSet = { ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }],
-      constraints: [{ kind, occurrence, application }] };
+      constraints: [{ kind: "call", occurrence, application }] };
     const originalSolution = candidateOrdinal => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
-      decision: { kind, application: { ...selected, candidate: candidateOrdinal }, operation: null } }] });
+      decision: { kind: "call", application: { ...selected, candidate: candidateOrdinal }, operation: null } }] });
     const originalInput = { ...input, constraints: [originalSet], solution: originalSolution(original) };
     ruleCase("candidate-reference", originalInput, { ...originalInput, solution: originalSolution(0) },
-      [violation("candidate-reference", constraintSite(0), "candidate")], `${kind} selects original ordinal ${original}, not dense position zero`);
+      [violation("candidate-reference", constraintSite(0), "candidate")], `a call selects original ordinal ${original}, not dense position zero`);
     ruleCase("candidate-reference", originalInput, { ...originalInput, solution: originalSolution(-0) },
       [violation("candidate-reference", constraintSite(0), "candidate")], "negative zero cannot alias original candidate zero");
   }
@@ -2748,6 +2747,13 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ...["library", "core"].map(kind => recordGolden(kind, { declaration: definitionGolden, bindings: bindingGolden }, kind)),
     ...["pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].map(kind => recordGolden(kind, {}, kind)),
   ];
+  const checkedConstructor = recordGolden("CheckedConstructor", { allocated: staticField, instance: typeGolden,
+    offer: scalarGolden(1, "sig"), originalSignature: scalarGolden(2, "sig"), originalOwner: staticField });
+  const classConstruction = (target, allocationFailure, fieldOrder) => recordGolden("construct", {
+    construction: recordGolden("ClassConstruction", { selection: checkedConstructor, appliedSignature: scalarGolden(3, "sig"), target,
+      allocationFailure: scalarGolden(allocationFailure), derivedFieldInitialization: scalarGolden(fieldOrder) }),
+  }, "construct");
+  const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden };
   const decisions = [recordGolden("eq", { equivalent: scalarGolden(false) }, "eq"),
     ...embeddings.flatMap(embedding => [recordGolden("flow", { embedding }, "flow"), recordGolden("literal", { embedding }, "literal")]),
     recordGolden("member", { member, refinement: nullGolden }, "member"),
@@ -2766,7 +2772,9 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
       recordGolden("call", { application: applicationGolden(mappings, scalarGolden(activation)), operation: nullGolden }, "call")),
     ...[false, true].flatMap(writesStorage => ["none", "unwind", "abort"].map(failure =>
       recordGolden("op", { operation: operationGolden(operations[0], invocationGolden(writesStorage, failure)) }, "op"))),
-    recordGolden("construct", { application, operation: recordGolden("decided", { decision: operationGolden(operations[0]) }, "decided") }, "construct"),
+    classConstruction(recordGolden("implicit", constructor, "implicit"), "abort", "after-base"),
+    classConstruction(recordGolden("declared", { ...constructor, endpoint: endpointGolden("api-body", bodyGolden),
+      ordinal: scalarGolden(0), signature: scalarGolden(4, "sig"), parameters: arrayGolden(mappings) }, "declared"), "unwind", "before-base"),
     ...operations.map(operation => recordGolden("op", { operation: operationGolden(operation, operation.value.kind === "pointer-write"
       ? invocationGolden(true, "none") : operation.value.kind === "library" ? invocationGolden(true, "unwind") : pureGolden) }, "op")),
     recordGolden("construct-literal", { operation: operationGolden(operations[5]) }, "construct-literal"),
@@ -2788,6 +2796,8 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ]) }) }, "discharge"), recordGolden("default", { type: typeGolden }, "default")];
   const golden = solutionGolden(decisions);
   assertRoundTrip("Solution", golden.value, golden.text, "all decision outputs, exact default/rest/receiver completion channels");
+  const retired = solutionGolden([recordGolden("construct", { application, operation: nullGolden }, "construct")]);
+  assert.equal(product.parseSolution(retired.text).kind, "invalid-text");
 });
 
 test("every saved rule invocation retains its actual closed input rather than only its rule name", () => {
