@@ -1163,7 +1163,7 @@ test("exact account-owned public inventory and complete nine-source owner compil
       if (path.endsWith(".ts")) inputs.set(relative(repository, path), readFileSync(path, "utf8"));
     }
   }
-  const graph = deps.graph(inputs);
+  const graph = await deps.graph(inputs);
   const required = new Set([...sourceFiles, ...interfaceSources]);
   for (const path of required) for (const edge of graph) if (edge.source === path && edge.target !== null) required.add(edge.target);
   const declarationSources = [...required].filter(path => !sourceFiles.includes(path));

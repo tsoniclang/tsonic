@@ -3664,7 +3664,7 @@ test("HIR complete source ownership compiles in fresh strict whole-module isolat
     "packages/host/src/diag/index.ts", "packages/host/src/ir-types/contract.ts", "packages/host/src/ir-types/index.ts"];
   const candidates = ["ids", "diag", "ir-types"].flatMap(owner => readdirSync(resolve(repository, `packages/host/src/${owner}`))
     .filter(name => name.endsWith(".ts")).map(name => `packages/host/src/${owner}/${name}`));
-  const graph = deps.graph(new Map(candidates.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
+  const graph = await deps.graph(new Map(candidates.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
   const closure = new Set(interfaceSources);
   for (const path of closure) for (const edge of graph) if (edge.source === path && edge.target !== null) {
     assert.equal(candidates.includes(edge.target), true, "declaration production cannot discover an unadmitted owner");

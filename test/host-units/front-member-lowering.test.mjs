@@ -141,11 +141,14 @@ test("actual declared accessors retain separate checked endpoints, read/write ty
   assert.equal(isDeepStrictEqual(parsed.value, checked), true, "actual getter/setter syntax and endpoint records survive the HIR codec");
   const aliasSyntax = raw.tree.statements.nodes[0];
   const unread = new Proxy({}, { get() { assert.fail("an executing accessor payload is never read as a bodyless declaration"); } });
-  for (const changed of [{ body: unread }, { asteriskToken: unread }]) {
+  for (const [changed, message] of [
+    [{ body: unread }, "front: checked annotation not implemented: GetAccessor"],
+    [{ asteriskToken: unread }, "front: checked annotation not implemented: GetAccessor with a generator marker"],
+  ]) {
     const altered = { ...raw, tree: { ...raw.tree, statements: { ...raw.tree.statements, nodes: [
       { ...aliasSyntax, type: { ...aliasSyntax.type, members: { ...aliasSyntax.type.members,
         nodes: [{ ...aliasSyntax.type.members.nodes[0], ...changed }, ...aliasSyntax.type.members.nodes.slice(1)] } } },
     ] } } };
-    assert.throws(() => lower(altered), /GetAccessor with an execution body or generator marker/u);
+    assert.throws(() => lower(altered), { name: "TypeError", message });
   }
 });

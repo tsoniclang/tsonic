@@ -3709,7 +3709,7 @@ test("the complete actual producer is strict-isolated against genuine allowed pu
       "packages/host/src/ir-hir/index.ts"]);
   const inventory = dependencies.flatMap(name => deps.enumerate(resolve(repository, `packages/host/src/${name}`)))
     .filter(path => path.endsWith(".ts")).map(path => relative(repository, path).split(sep).join("/"));
-  const graph = deps.graph(new Map(inventory.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
+  const graph = await deps.graph(new Map(inventory.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
   const edges = new Map();
   for (const edge of graph) if (edge.target !== null) {
     const targets = edges.get(edge.source) ?? [];
