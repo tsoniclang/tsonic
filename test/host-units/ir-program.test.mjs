@@ -5076,6 +5076,88 @@ test("Instantiate consumes the actual TIR root and formal slots exactly once aft
   assert.deepEqual(syntaxReads, ["modifiers", "dotDotDotToken", "name", "questionToken", "type", "initializer"]);
 });
 
+test("Program metadata pays before pulling a required native array operand and reads range presence once", async suite => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { verifyMetadataOperands } = await import("../../packages/host/dist/ir-program/verify-metadata-operands.js");
+  const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { verificationTypes } = await import("../../packages/host/dist/ir-program/verification-work.js");
+  const front = await loadFrontFixture();
+  const input = await nativeInt32Input(front, `
+    export function ranged(values: Native[]): Native[] { return [...values, 3]; }
+    export function plain(): Native[] { return [4]; }
+  `, true, ["ranged", "plain"]);
+  const original = input.snapshot.nativeFacts;
+  const nativeFacts = { ...original, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+  const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const selected = modules.find(row => row.module === input.snapshot.entryPoint).bodies
+    .filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+  assert.equal(selected.length, 2);
+  const lookup = programLookup(index);
+  const limits = input.limits.instantiation;
+  const seed = paidSeedOf(index.types, limits);
+  const unexpectedWitness = () => assert.fail("these native arrays have no metadata requests");
+  for (const body of selected) {
+    const start = body.mir.blocks.find(block => block.terminator.kind === "array-start").terminator;
+    const range = start.range;
+    await suite.test(range === null ? "absent range" : "present range", () => {
+      const element = body.mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "array-element"
+        && statement.operand.kind === "constant");
+      assert.ok(element);
+      assert.equal(range === null || range.kind === "place", true);
+      const operand = element.operand;
+      const constant = operand.constant;
+      const returned = body.mir.blocks.find(block => block.terminator.kind === "return" && block.terminator.value !== null).terminator;
+      const returnedValue = returned.value;
+      assert.equal(returnedValue.kind, "place");
+      assert.equal(returnedValue !== range, true, "range and return have independent actual operands");
+      const reads = [];
+      Object.defineProperty(start, "range", { get() {
+        reads.push("range presence");
+        return range;
+      } });
+      if (range !== null) Object.defineProperty(range, "kind", { get() { reads.push("range tag"); return "place"; } });
+      Object.defineProperty(element, "operand", { get() {
+        reads.push("element operand");
+        return operand;
+      } });
+      Object.defineProperty(operand, "kind", { get() { reads.push("element tag"); return "constant"; } });
+      Object.defineProperty(operand, "constant", { get() { reads.push("element constant"); return constant; } });
+      Object.defineProperty(returned, "value", { get() { reads.push("return presence"); return returnedValue; } });
+      Object.defineProperty(returnedValue, "kind", { get() { reads.push("return tag"); return "place"; } });
+      const elementWork = range === null ? 1 : 2;
+      const exactWork = elementWork + 1;
+      for (let allowance = 0; allowance <= exactWork; allowance += 1) {
+        reads.length = 0;
+        const maximumWork = seed.maximumWork + allowance;
+        const account = createAccount({ maximumWork, maximumResultEntries: 1000000 });
+        const context = { resources: product.createProgramVerificationWork(limits, account), facts: { bindingScopeOf: unexpectedWitness } };
+        const ready = verificationTypes(index, context.resources);
+        assert.equal(ready.kind, "complete");
+        const checked = verifyMetadataOperands(body, { nodeOf: unexpectedWitness }, lookup, context, ready.types);
+        if (allowance < exactWork) {
+          assert.equal(checked === accountFailure(account), true);
+          assert.deepEqual(checked, { kind: "resource-limit", dimension: "work", maximum: maximumWork });
+          const readCount = reads.length;
+          const repeated = verifyMetadataOperands(body, { nodeOf: unexpectedWitness }, lookup, context, ready.types);
+          assert.equal(repeated === checked, true, "refusal is sticky and unwrapped");
+          assert.equal(reads.length, readCount, "retry does not reopen any operand or nullable header");
+        } else {
+          assert.deepEqual(checked, { kind: "complete", violations: [] });
+          assert.equal(remainingWork(account), 0);
+        }
+        assert.deepEqual(reads, ["range presence",
+          ...(range !== null && allowance >= 1 ? ["range tag"] : []),
+          ...(allowance >= elementWork ? ["element operand", "element tag", "element constant", "return presence"] : []),
+          ...(allowance === exactWork ? ["return tag"] : [])], `allowance ${allowance}`);
+      }
+    });
+  }
+});
+
 test("Program metadata switch pays before reading the actual case constant", async () => {
   const { verifyMetadataOperands } = await import("../../packages/host/dist/ir-program/verify-metadata-operands.js");
   const { programLookup } = await import("../../packages/host/dist/ir-program/program-values.js");

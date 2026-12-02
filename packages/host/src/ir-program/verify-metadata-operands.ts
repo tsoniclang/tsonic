@@ -29,6 +29,8 @@ const rootOccurrence = (metadata: MetadataRecord): SourceNodeRef | null => metad
 
 const missingSwitchCase: InvariantFailure = { owner: "ir-program", query: null, origin: null,
   message: "A MIR switch must retain its actual dense case inventory." };
+const missingOperandRow: InvariantFailure = { owner: "ir-program", query: null, origin: null,
+  message: "A MIR operand vector must retain its actual dense row inventory." };
 
 function authorize(published: Extract<PublishedBody, { readonly kind: "selected" }>, input: TirVerifierInput, lookup: ProgramLookup,
   context: ProgramVerificationContext, types: TypeInterner,
@@ -167,6 +169,9 @@ function authorize(published: Extract<PublishedBody, { readonly kind: "selected"
 
 export function verifyMetadataOperands(published: Extract<PublishedBody, { readonly kind: "selected" }>, input: TirVerifierInput, lookup: ProgramLookup,
   context: ProgramVerificationContext, types: TypeInterner): ProgramVerificationResult {
+  const meter = ProgramWork.state(context.resources);
+  const prior = meter.failure ?? accountFailure(meter.account);
+  if (prior !== null) return stopped(prior);
   const allowed = new Map<NodeId, Set<string>>();
   const requested = new Map<string, { readonly node: NodeId; readonly key: MetadataKey;
     readonly uses: { readonly constant: number; readonly path: string }[] }>();
@@ -174,11 +179,17 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
   const constants = uniqueRows(published.mir.constants, constant => encodeKey([constant.id]));
   const constantKeys = new Map<string, string>();
   const violations: ProgramViolation[] = [];
-  function operand(value: MirOperand, site: MirSite, path: string): void {
-    if (refusal !== null || value.kind !== "constant") return;
-    refusal = chargeInstantiationWork(ProgramWork.state(context.resources));
+  function operand(read: () => MirOperand | null, site: MirSite, path: string): void {
+    refusal = chargeInstantiationWork(meter);
     if (refusal !== null) return;
-    useConstant(value.constant, site, path);
+    const value = read();
+    if (value !== null && value.kind === "constant") useConstant(value.constant, site, path);
+  }
+  function operandRows<Row>(rows: readonly Row[], read: (row: Row) => MirOperand | null, site: MirSite, path: string, suffix: string): void {
+    for (let position = 0; position < rows.length; position += 1) {
+      operand(() => read(requirePresent(rows[position], missingOperandRow)), site, path + "[" + position + "]" + suffix);
+      if (refusal !== null) return;
+    }
   }
   function useConstant(id: ConstId, site: MirSite, path: string): void {
     const identity = encodeKey([id]);
@@ -197,12 +208,12 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
     const position = encodeKey([site.tir.node, key]);
     let request = requested.get(position);
     if (request === undefined) {
-      refusal = emitInstantiationRecord(ProgramWork.state(context.resources));
+      refusal = emitInstantiationRecord(meter);
       if (refusal !== null) return;
       request = { node: site.tir.node, key: constant.value, uses: [] };
       requested.set(position, request);
     }
-    refusal = emitInstantiationRecord(ProgramWork.state(context.resources));
+    refusal = emitInstantiationRecord(meter);
     if (refusal !== null) return;
     request.uses.push({ constant: id, path });
   }
@@ -210,31 +221,27 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
     switch (value.kind) {
       case "use":
       case "unary":
-      case "convert": operand(value.operand, site, path + ".operand"); break;
+      case "convert": operand(() => value.operand, site, path + ".operand"); break;
       case "binary":
-        operand(value.left, site, path + ".left");
+        operand(() => value.left, site, path + ".left");
         if (refusal !== null) return;
-        operand(value.right, site, path + ".right");
+        operand(() => value.right, site, path + ".right");
         break;
-      case "aggregate":
-        switch (value.aggregate.kind) {
+      case "aggregate": {
+        const aggregate = value.aggregate;
+        switch (aggregate.kind) {
           case "array":
           case "tuple":
           case "fixed-array":
-            for (const [position, entry] of value.aggregate.elements.entries()) {
-              operand(entry, site, path + ".aggregate.elements[" + position + "]");
-              if (refusal !== null) return;
-            }
+            operandRows(aggregate.elements, entry => entry, site, path + ".aggregate.elements", "");
             break;
           case "object":
           case "record":
-            for (const [position, field] of value.aggregate.fields.entries()) {
-              operand(field.value, site, path + ".aggregate.fields[" + position + "].value");
-              if (refusal !== null) return;
-            }
+            operandRows(aggregate.fields, field => field.value, site, path + ".aggregate.fields", ".value");
             break;
         }
         break;
+      }
       case "address-of":
       case "closure": break;
     }
@@ -244,38 +251,48 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
       case "goto":
       case "unreachable": break;
       case "switch":
-        operand(value.operand, value, path + ".operand");
+        operand(() => value.operand, value, path + ".operand");
         if (refusal !== null) return;
-        for (let position = 0; position < value.targets.length; position += 1) {
-          refusal = chargeInstantiationWork(ProgramWork.state(context.resources));
+        const targets = value.targets;
+        for (let position = 0; position < targets.length; position += 1) {
+          refusal = chargeInstantiationWork(meter);
           if (refusal !== null) return;
-          const target = requirePresent(value.targets[position], missingSwitchCase);
+          const target = requirePresent(targets[position], missingSwitchCase);
           useConstant(target.constant, value, path + ".targets[" + position + "].constant");
           if (refusal !== null) return;
         }
         break;
-      case "call":
-        if (value.callee.kind === "indirect") operand(value.callee.operand, value, path + ".callee.operand");
+      case "call": {
+        const callee = value.callee;
+        if (callee.kind === "indirect") operand(() => callee.operand, value, path + ".callee.operand");
         if (refusal !== null) return;
-        if (value.receiver !== null) operand(value.receiver, value, path + ".receiver");
+        const receiver = value.receiver;
+        if (receiver !== null) operand(() => receiver, value, path + ".receiver");
         if (refusal !== null) return;
-        for (const [position, argument] of value.arguments.entries()) {
-          if (argument.kind === "value") operand(argument.operand, value, path + ".arguments[" + position + "].operand");
-          if (refusal !== null) return;
-        }
+        operandRows(value.arguments, argument => argument.kind === "value" ? argument.operand : null, value, path + ".arguments", ".operand");
         break;
+      }
       case "invoke":
-        for (const [position, entry] of value.operands.entries()) {
-          operand(entry, value, path + ".operands[" + position + "]");
-          if (refusal !== null) return;
-        }
+        operandRows(value.operands, entry => entry, value, path + ".operands", "");
         break;
       case "await":
-      case "throw": operand(value.operand, value, path + ".operand"); break;
-      case "array-start": if (value.range !== null) operand(value.range, value, path + ".range"); break;
-      case "yield": if (value.operand !== null) operand(value.operand, value, path + ".operand"); break;
-      case "delegate": operand(value.iterator, value, path + ".iterator"); break;
-      case "return": if (value.value !== null) operand(value.value, value, path + ".value"); break;
+      case "throw": operand(() => value.operand, value, path + ".operand"); break;
+      case "array-start": {
+        const range = value.range;
+        if (range !== null) operand(() => range, value, path + ".range");
+        break;
+      }
+      case "yield": {
+        const yielded = value.operand;
+        if (yielded !== null) operand(() => yielded, value, path + ".operand");
+        break;
+      }
+      case "delegate": operand(() => value.iterator, value, path + ".iterator"); break;
+      case "return": {
+        const returned = value.value;
+        if (returned !== null) operand(() => returned, value, path + ".value");
+        break;
+      }
     }
   }
   for (const [blockIndex, block] of published.mir.blocks.entries()) {
@@ -286,7 +303,7 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
         case "storage-dead":
         case "array-range":
         case "array-finish": break;
-        case "array-element": operand(statement.operand, statement, path + ".statements[" + position + "].operand"); break;
+        case "array-element": operand(() => statement.operand, statement, path + ".statements[" + position + "].operand"); break;
         case "assign": rvalue(statement.value, statement, path + ".statements[" + position + "].value"); break;
       }
       if (refusal !== null) return stopped(refusal);
@@ -299,7 +316,7 @@ export function verifyMetadataOperands(published: Extract<PublishedBody, { reado
   for (const request of requested.values()) {
     const key = artifactEnvironmentKey(request.key.definition, request.key.bindings);
     if (!allowed.get(request.node)?.has(key)) for (const use of request.uses) {
-      const stop = chargeInstantiationWork(ProgramWork.state(context.resources)) ?? emitInstantiationRecord(ProgramWork.state(context.resources));
+      const stop = chargeInstantiationWork(meter) ?? emitInstantiationRecord(meter);
       if (stop !== null) return stopped(stop);
       violations.push({ rule: "metadata-constant-not-materialised", site: { kind: "body", instance: published.instance },
         detail: [textDetail(use.path), numberDetail(use.constant), textDetail(key)] });

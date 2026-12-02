@@ -312,7 +312,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   }
   assert.deepEqual(result.value.modules.map(row => row.callableFamilies.length), [0, 0]);
   const familyInventoryWork = 3 * result.value.modules.length;
-  const exactWork = 122730 + familyInventoryWork + result.value.index.initialization.external.reduce((work, entry) =>
+  const metadataOperandWork = 29;
+  const exactWork = 122730 + familyInventoryWork + metadataOperandWork + result.value.index.initialization.external.reduce((work, entry) =>
     work + 1 + entry.definitions[0].length, 0);
   const exactRecords = 16567;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
