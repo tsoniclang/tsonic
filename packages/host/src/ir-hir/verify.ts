@@ -659,12 +659,14 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       }
       verifyAuthoredOffers(capturedCall, original, entry, context, site, report);
     }
-    if (node.kind === "CallExpression" && capturedCall?.kind === "available") {
-      const application = capturedCall.value;
-      const authored = node.arguments.nodes;
-      if (application.kind !== "call" || authored.length !== application.arguments.length)
+    const capturedApplication = node.kind === "NewExpression" ? node.tsonic.application : capturedCall;
+    if ((node.kind === "CallExpression" || node.kind === "NewExpression") && capturedApplication?.kind === "available") {
+      const application = capturedApplication.value;
+      const authored = node.arguments?.nodes;
+      if (application.kind !== (node.kind === "CallExpression" ? "call" : "construct")
+        || (authored?.length ?? 0) !== application.arguments.length)
         report("node-reference", site, "application arguments must retain their exact authored roles in this execution");
-      else for (let index = 0; index < authored.length; index += 1) {
+      else if (authored !== undefined) for (let index = 0; index < authored.length; index += 1) {
         const argument = authored[index];
         const captured = application.arguments[index];
         const expected = argument?.kind === "SpreadElement" ? argument.expression : argument;

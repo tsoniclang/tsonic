@@ -3586,23 +3586,46 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
     }
   });
 
-test("HIR admits only the actual checked call argument slots, roles and order for checker evidence", () => {
-  for (const change of ["none", "missing", "crossed", "reordered", "wrong-role"]) {
-    const call = callExpression();
-    call.arguments = nodeList([nameExpression("first"), nameExpression("second")]);
-    const value = expressionModule(call);
-    const [first, second] = call.arguments.nodes;
-    const left = { kind: "value", expression: first.id };
-    const right = { kind: "value", expression: second.id };
-    const supplied = change === "missing" ? [left] : change === "crossed" ? [left, { ...right, expression: call.expression.id }]
-      : change === "reordered" ? [right, left] : change === "wrong-role" ? [{ ...left, kind: "spread", tuple: unavailable() }, right]
-        : [left, right];
-    call.tsonic.application = available({ kind: "call", receiver: null, arguments: supplied, typeArguments: [],
-      candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null });
-    assert.deepEqual(product.verifyHir(value, contextFor(value)), change === "none" ? [] : [
-      violation("node-reference", nodeSite(call.id), "application arguments must retain their exact authored roles in this execution"),
-    ], change);
-  }
+for (const kind of ["call", "construct"])
+  test(`HIR admits only the actual checked ${kind} argument slots, roles and order for checker evidence`, () => {
+    for (const change of ["none", "missing", "crossed", "reordered", "wrong-role", "wrong-kind"]) {
+      const invocation = kind === "call" ? callExpression()
+        : syntax("NewExpression", 0, { expression: nameExpression("Factory"), typeArguments: null,
+          arguments: null, tsonic: { ...expressionMetadata(), application: unavailable() } });
+      invocation.arguments = nodeList([nameExpression("first"), nameExpression("second")]);
+      const value = expressionModule(invocation);
+      const [first, second] = invocation.arguments.nodes;
+      const left = { kind: "value", expression: first.id };
+      const right = { kind: "value", expression: second.id };
+      invocation.tsonic.application = available({ kind, receiver: null, arguments: [left, right], typeArguments: [],
+        candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null });
+      const decoded = roundtrip(value, `${kind}/${change}`).value;
+      const decodedInvocation = decoded.tree.statements.nodes[0].expression;
+      const application = decodedInvocation.tsonic.application.value;
+      if (change === "missing") application.arguments.pop();
+      if (change === "crossed") application.arguments[1].expression = decodedInvocation.expression.id;
+      if (change === "reordered") application.arguments.reverse();
+      if (change === "wrong-role") application.arguments[0] = { ...left, kind: "spread", tuple: unavailable() };
+      if (change === "wrong-kind") application.kind = kind === "call" ? "construct" : "call";
+      assert.deepEqual(product.verifyHir(decoded, contextFor(value)), change === "none" ? [] : [
+        violation("node-reference", nodeSite(invocation.id), "application arguments must retain their exact authored roles in this execution"),
+      ], change);
+    }
+  });
+
+test("HIR an authored construction without parentheses retains zero argument roles", () => {
+  const construction = syntax("NewExpression", 0, { expression: nameExpression("Factory"), typeArguments: null,
+    arguments: null, tsonic: { ...expressionMetadata(), application: available({ kind: "construct", receiver: null,
+      arguments: [], typeArguments: [], candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null }) } });
+  const original = expressionModule(construction);
+  const decoded = roundtrip(original, "construction without parentheses").value;
+  const invocation = decoded.tree.statements.nodes[0].expression;
+  assert.equal(invocation.arguments, null);
+  assert.deepEqual(product.verifyHir(decoded, contextFor(original)), []);
+  invocation.tsonic.application.value.arguments.push({ kind: "value", expression: invocation.expression.id });
+  assert.deepEqual(product.verifyHir(decoded, contextFor(original)), [
+    violation("node-reference", nodeSite(construction.id), "application arguments must retain their exact authored roles in this execution"),
+  ]);
 });
 
 test("HIR candidate-list reference uses the containing body arena, not another scope or a bare global index", () => {
