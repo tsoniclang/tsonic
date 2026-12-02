@@ -585,6 +585,175 @@ test("backward preserves original duplicate successor slots and seeds each reach
   } }, "both reachable exits receive the boundary; source block does not receive a fabricated seed");
 });
 
+const finiteCleanup = "try { if (flag) return flag; throw flag; } finally { if (flag) flag = !flag; }";
+const nonfiniteCleanup = "try { return flag; } finally { for (;;) { flag = !flag; } }";
+
+async function authoredCleanupBody(statements, returns, unwinds) {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `export function run(flag: boolean, other: boolean): boolean { ${statements} }`;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", source);
+  const selected = published.value.modules.find(chapter => chapter.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+  assert.ok(selected !== undefined, source);
+  const summary = published.value.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === selected.tir.body && row.key.execution.provided === 2);
+  assert.deepEqual([summary?.returns, summary?.unwinds], [returns, unwinds], source);
+  return selected.mir;
+}
+
+const sumPaths = (state, row) => state | row.state;
+const qualifiedLattice = { bottom: 0, overflow: -1, stateBound: 32, join: (left, right) => left | right,
+  equals: Object.is, isOverflow: state => state === -1 };
+const successorRows = (...pairs) => pairs.map(([target, state]) => ({ target, state }));
+
+function qualifiedProblem(direction, onResume = () => {}) {
+  return { direction, lattice: qualifiedLattice, boundary: 1, statement: (statement, state) => state,
+    terminator: direction === "forward" ? (term, state, account, block, resumed) => {
+      if (resumed !== null) {
+        onResume(resumed, state);
+        return successorRows([resumed, state]);
+      }
+      switch (term.kind) {
+        case "switch": return [...term.targets.map(row => row.target), term.otherwise]
+          .map((target, index) => ({ target, state: (1 << (index + 1)) | state }));
+        case "goto": return successorRows([term.target, state]);
+        case "cleanup-enter": return successorRows([term.entry, state]);
+        case "throw": assert.equal(term.unwind.kind, "carry"); return successorRows([term.unwind.target, state]);
+        case "return": case "unwind-propagate": return [];
+        default: assert.fail(`unexpected authored terminator ${term.kind}`);
+      }
+    } : (term, successors, boundary) => {
+      if (term.kind === "cleanup-resume") {
+        assert.equal(successors.length, 1);
+        onResume(successors[0].target, successors[0].state);
+      }
+      const end = term.kind === "return" ? 2 : term.kind === "unwind-propagate" ? 4 : 0;
+      return successors.reduce(sumPaths, (boundary ?? 0) | end);
+    } };
+}
+
+function checkQualifiedLimits(body, run, label, expected, work, entries) {
+  const admitted = { maximumWork: work, maximumResultEntries: entries };
+  complete(run(body, product.createAccount(admitted)), { kind: "complete", value: expected },
+    `${label} exact qualified work and result entries`);
+  for (const [field, dimension] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
+    for (let maximum = 0; maximum < admitted[field]; maximum += 1) {
+      const account = product.createAccount({ ...admitted, [field]: maximum });
+      const stop = run(body, account);
+      complete(stop, { kind: "resource-limit", dimension, maximum }, `${label} qualified ${dimension} ${maximum}`);
+      assert.equal(stop === product.accountFailure(account), true);
+      assert.equal(run({ get blocks() { assert.fail("A stopped operation read a MIR body."); } }, account) === stop, true);
+    }
+  }
+}
+
+function checkQualifiedSolveLimits(body, problem, expected, work, entries) {
+  checkQualifiedLimits(body, (actual, account) => product.solve(actual, 2, problem, account), problem.direction, expected, work, entries);
+}
+
+test("the qualified graph retains actual successive unwind carriers and an endless cleanup at exact limits", async () => {
+  const finite = await authoredCleanupBody(
+    "try { if (flag) throw flag; if (other) throw other; return flag; } finally { if (flag) flag = !flag; }", true, true);
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  checkQualifiedLimits(finite, product.graphOfMir, "finite graph", {
+    successors: [[1, 2], [3], [4, 5], [6], [7], [8], [9, 10], [11], [12, 13], [10], [14], [15, 16], [13], [17], [], [16], [18], [], []],
+    qualification: { blocks: [0, 1, 2, 3, 6, 7, 4, 8, 4, 11, 12, 4, 11, 12, 5, 11, 12, 10, 9], entries: [0] },
+  }, 272, 246);
+  checkQualifiedLimits(nonfinite, product.graphOfMir, "endless graph",
+    { successors: [[1], [2], [2]], qualification: { blocks: [0, 1, 3], entries: [0] } }, 55, 55);
+});
+
+test("authored cleanup preserves qualified successor order and distinct return and unwind states at exact limits", async () => {
+  const finite = await authoredCleanupBody(finiteCleanup, true, true);
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  const forward = [1, 3, 5, 7, 7, 5, 7, 7, 7];
+  const reachable = Array(9).fill(true);
+  const expectedBackward = { entry: [7, 3, 5, 7, 3, 5, 5, 7, 7], exit: [7, 3, 5, 7, 1, 5, 1, 7, 7], reachable,
+    qualifiedSuccessors: [successorRows([1, 3], [2, 5]), successorRows([3, 3]), successorRows([5, 5]),
+      successorRows([7, 3], [8, 3], [7, 5], [8, 5]), , successorRows([3, 5]), ,
+      successorRows([8, 3], [8, 5]), successorRows([4, 3], [6, 5])] };
+  for (const [direction, expected, work, entries, expectedResumes] of [
+    ["forward", { entry: forward, exit: forward, reachable }, 567, 120, [[6, 7], [4, 7]]],
+    ["backward", expectedBackward, 542, 161, [[4, 3], [6, 5]]],
+  ]) {
+    const resumes = [];
+    product.solve(finite, 2, qualifiedProblem(direction, (target, state) => resumes.push([target, state])), product.createAccount(limits));
+    assert.deepEqual(resumes, expectedResumes);
+    checkQualifiedSolveLimits(finite, qualifiedProblem(direction), expected, work, entries);
+  }
+  const nonfiniteReachable = [true, true, false, true];
+  checkQualifiedSolveLimits(nonfinite, qualifiedProblem("forward"), { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1],
+    reachable: nonfiniteReachable }, 152, 47);
+  checkQualifiedSolveLimits(nonfinite, qualifiedProblem("backward"), { entry: [0, 0, 0, 0], exit: [0, 0, 0, 0],
+    reachable: nonfiniteReachable, qualifiedSuccessors: [successorRows([1, 0]), successorRows([3, 0]), , successorRows([3, 0])] },
+  118, 60);
+});
+
+test("authored qualified projection joins written undefined entry and exit independently", async () => {
+  const body = await authoredCleanupBody("try { if (flag) return flag; } finally { flag = !flag; } return flag;", true, false);
+  const lattice = { ...qualifiedLattice, join: (left, right) => {
+    if (left === qualifiedLattice.overflow || right === qualifiedLattice.overflow) return qualifiedLattice.overflow;
+    return left === undefined || right === undefined ? undefined : left | right;
+  } };
+  for (const field of ["entry", "exit"]) {
+    const problem = { direction: "backward", lattice, boundary: 1, statement: (statement, state) => state,
+      terminator: (term, successors, boundary) => {
+        if (term.kind === "cleanup-resume") return field === "entry" ? undefined : 2;
+        if (term.kind === "return" && field === "exit") return undefined;
+        return successors.reduce((state, row) => lattice.join(state, row.state), boundary === null ? 0 : boundary);
+      } };
+    const before = field === "entry" ? undefined : 2;
+    const after = field === "entry" ? 1 : undefined;
+    checkQualifiedSolveLimits(body, problem, {
+      entry: [before, before, before, before, after, after], exit: [before, before, before, after, 1, 1], reachable: Array(6).fill(true),
+      qualifiedSuccessors: [successorRows([1, before], [2, before]), successorRows([3, before]), successorRows([3, before]),
+        successorRows([4, after], [5, after])],
+    }, 282, 98);
+  }
+});
+
+test("qualified transfer charges before reading each real statement slot in either direction", async () => {
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  for (const [direction, tape, work, entries] of [
+    ["forward", [[0, 0, 89], [0, 1, 91], [3, 0, 119], [3, 1, 121], [3, 2, 123], [3, 0, 138], [3, 1, 140], [3, 2, 142]], 152, 47],
+    ["backward", [[3, 2, 85], [3, 1, 87], [3, 0, 89], [0, 1, 107], [0, 0, 109]], 118, 60],
+  ]) for (const maximumWork of new Set([work, ...tape.flatMap(([, , reached]) => [reached - 1, reached])])) {
+    const expected = tape.filter(([, , reached]) => reached <= maximumWork);
+    const account = product.createAccount({ maximumWork, maximumResultEntries: entries });
+    const observed = [];
+    const transferred = [];
+    const blocks = nonfinite.blocks.map(block => ({ ...block, statements: block.statements.map(statement => statement) }));
+    for (const block of blocks) block.statements.forEach((statement, index) => {
+      Object.defineProperty(block.statements, index, { get() {
+        const next = expected[observed.length];
+        assert.deepEqual([block.id, index, maximumWork - product.remainingWork(account)], next,
+          `${direction} at ${maximumWork}: the next unread sibling must stay unread`);
+        observed.push(next);
+        return statement;
+      } });
+    });
+    const problem = { ...qualifiedProblem(direction), statement: (statement, state, actual, block, position) => {
+      assert.equal(actual === account, true);
+      assert.equal(statement === nonfinite.blocks[block].statements[position], true);
+      transferred.push([block, position, maximumWork - product.remainingWork(account)]);
+      return state;
+    } };
+    const result = product.solve({ ...nonfinite, blocks }, 2, problem, account);
+    assert.deepEqual(observed, expected);
+    assert.deepEqual(transferred, expected);
+    if (maximumWork === work) assert.equal(result.kind, "complete");
+    else {
+      complete(result, { kind: "resource-limit", dimension: "work", maximum: maximumWork }, direction);
+      assert.equal(result === product.accountFailure(account), true);
+    }
+  }
+});
+
 test("solve retains actual block and statement positions when the same native object occurs more than once", () => {
   const marker = { kind: "storage-live", local: identities.localId(0) };
   const body = parsedBody([{ kind: "goto", target: identities.blockId(1) },
