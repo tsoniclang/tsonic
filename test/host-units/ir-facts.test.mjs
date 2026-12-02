@@ -5524,7 +5524,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const tooling = process.env.TSONIC_TOOLING_ROOT === undefined ? repository : realpathSync(process.env.TSONIC_TOOLING_ROOT);
     const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
     const deps = isolationDeps(tooling, areas.areas.map(area => area.directory));
-    const interfaces = ["ids/contract", "ids/index", "diag/contract", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index",
+    const interfaces = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index",
       "ir-infer/contract", "ir-tir/contract", "ir-tir/index", "ir-mir/contract", "ir-mir/index", "snapshot/contract", "dataflow/contract", "dataflow/index"].map(name => `packages/host/src/${name}.ts`);
     const files = new Map();
     const visit = directory => {
