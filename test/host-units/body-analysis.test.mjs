@@ -4976,6 +4976,124 @@ test("an acyclic caller borrows the actual completed error before publishing its
   }
 });
 
+test("placed initializers establish only the common qualified write on the actual exit", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const front = await loadFrontFixture();
+  const branch = other => `
+    export function run(flag: boolean): boolean {
+      let cell: boolean;
+      ${other === "cell" ? "" : "let other: boolean;"}
+      if (flag) { for (let left: boolean = (cell = true);;) { break; } }
+      else { for (let right: boolean = (${other} = false);;) { break; } }
+      return cell;
+    }
+  `;
+  const unwind = expression => `
+    function stop(): boolean { throw true; }
+    export function run(): boolean {
+      let cell: boolean;
+      try { for (let ignored: boolean = (${expression});;) { break; } }
+      catch { return cell; }
+      return cell;
+    }
+  `;
+  for (const [completion, source, occurrences] of [
+    ["return", branch("cell"), 2],
+    ["unwind", unwind("(cell = true), stop()"), 1],
+  ]) {
+    const input = analysisInput(front, "sdk-minimal", source, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const owner = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block"
+      && row.mir.blocks.some(block => block.terminator.kind === "call" && block.terminator.callee.kind === "body"));
+    assert.ok(owner);
+    const [facts] = owner.facts;
+    const activations = facts.origins.activations;
+    assert.equal(activations.length, occurrences);
+    assert.equal(new Set(activations.map(row => row.point.block)).size, occurrences);
+    assert.equal(new Set(activations.map(row => row.activation.body)).size, occurrences);
+    const callerCells = new Set();
+    for (const activation of activations) {
+      const call = owner.mir.blocks[activation.point.block].terminator;
+      assert.equal(call.kind, "call");
+      assert.equal(call.callee.kind, "body");
+      assert.equal(sameInstance(call.callee.instance, activation.activation), true);
+      const [capture] = call.callee.captures;
+      const [bound] = facts.arena.contexts[activation.context].captures;
+      assert.equal(capture.capture, "captured-location");
+      const cell = facts.arena.cells[bound.cell];
+      const local = owner.mir.places[capture.place].base;
+      assert.deepEqual(cell.role, local);
+      assert.deepEqual(owner.mir.locals[local.local].source, capture.local);
+      assert.equal(facts.arena.producers[facts.arena.boundProducers[bound.location].producer].kind, "local");
+      callerCells.add(bound.cell);
+      const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+        && sameInstance(row.key.execution.instance, activation.activation));
+      assert.ok(summary);
+      assert.equal(summary.returns, completion === "return");
+      assert.equal(summary.unwinds, completion === "unwind");
+      const point = summary.initialization.points.findIndex(row => row.kind === completion);
+      assert.ok(point >= 0);
+      assert.equal(summary.initialization.rows.some(row => row.point === point && row.cell === 0 && row.condition === 1), true);
+    }
+    assert.equal(callerCells.size, 1);
+    const [cell] = callerCells;
+    const [read] = facts.initialization.reads.filter(row => owner.mir.places[row.place].base.local === facts.arena.cells[cell].role.local);
+    assert.equal(read.assigned, true);
+  }
+  for (const [source, readStart] of [
+    [branch("other"), source => source.lastIndexOf("cell")],
+    [unwind("stop(), (cell = true)"), source => source.indexOf("return cell") + "return ".length],
+  ]) {
+    const input = analysisInput(front, "sdk-minimal", source, ["run"]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, checked.value, account);
+    assert.equal(typed.kind, "ok");
+    const round = pipelineWiring.bodyAnalysis.analyzeBodyRound;
+    const errors = [];
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, input) => {
+      const output = round(deps, input);
+      if (output.kind === "complete" && output.value.kind === "ok" && output.value.emissions.length !== 0)
+        errors.push({ execution: input.execution, report: output.value });
+      return output;
+    };
+    try {
+      const result = analyzeTypedSource(input, typed.value, account);
+      assert.equal(result.kind, "refused");
+      assert.equal(Object.hasOwn(result, "value"), false);
+      assert.equal(errors.length, 1);
+      const [{ execution, report }] = errors;
+      assert.equal(report.emissions.length, 1);
+      assert.equal(result.diagnostics.length, 1);
+      const [emission] = report.emissions;
+      assert.strictEqual(result.diagnostics[0], emission.diagnostic);
+      assert.equal(emission.diagnostic.code.rendered, "TSONIC_READ_BEFORE_INITIALIZATION");
+      assert.equal(emission.diagnostic.site.origin.start, readStart(source));
+      assert.equal(emission.diagnostic.site.origin.length, "cell".length);
+      const unit = emission.identity.unit;
+      const key = executionKey(execution);
+      assert.equal(unit.position.kind, "execution-source-node");
+      assert.equal(unit.position.execution, key);
+      assert.equal(unit.position.node.body, execution.instance.body);
+      assert.deepEqual(typed.value.database.errorOf(unit), { kind: "completed",
+        error: { kind: "error", causes: [{ kind: "diagnostic", diagnostic: emission.identity }] } });
+      assert.deepEqual(typed.value.database.errorOf({ request: unit.request, position: { kind: "execution-result", execution: key } }),
+        { kind: "completed", error: { kind: "error", causes: [{ kind: "unit", unit }] } });
+    } finally {
+      pipelineWiring.bodyAnalysis.analyzeBodyRound = round;
+    }
+  }
+});
+
 test("one execution grounds its result in the distinct direct read and placed detector", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
