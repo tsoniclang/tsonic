@@ -26,6 +26,26 @@ export interface ResolvedOriginalSignatureEvidence {
         readonly declaration: Node | undefined;
     } | undefined;
 }
+export interface ResolvedInterfaceCallOccurrence {
+    readonly kind: "selected-interface";
+    readonly declarationSignature: Signature;
+    readonly memberSignature: Signature;
+    readonly fragment: Node;
+    readonly target: Type;
+    readonly application: Type;
+    readonly typeArguments: readonly {
+        readonly scope: "outer" | "local";
+        readonly declaration: Node;
+        readonly typeParameter: Type;
+        readonly argument: Type;
+    }[];
+    readonly self: Type | undefined;
+}
+export type ResolvedCallInterfaceApplication = ResolvedInterfaceCallOccurrence | {
+    readonly kind: "not-interface";
+} | {
+    readonly kind: "unavailable";
+};
 export interface ResolvedCallApplicationEvidence {
     readonly invocation: Node;
     readonly kind: "call" | "construct";
@@ -156,6 +176,7 @@ export type ResolvedCallSelectionEvidence = {
 } & ({
     readonly kind: "applicable";
     readonly selection: ResolvedCheckedCallCandidateEvidence & {
+        readonly interfaceApplication: ResolvedCallInterfaceApplication;
         readonly application: ResolvedCallApplicationEvidence & {
             readonly instantiatedSignature: Signature;
         };

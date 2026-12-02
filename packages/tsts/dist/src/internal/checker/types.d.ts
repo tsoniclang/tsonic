@@ -871,8 +871,8 @@ export type ResolvedCallCalleeAccessEvidence = {
     readonly selectedSymbol?: Symbol_62f2f8bf;
     readonly selectedDeclaration?: Node;
 };
-import type { EffectiveCallArgumentOrigin, ResolvedCallEvidence, ResolvedCallSelectionEvidence } from "./selected-call-contracts.js";
-export type { EffectiveCallArgumentOrigin, ResolvedCallApplicationEvidence, ResolvedCallArgumentEvidence, ResolvedCallArgumentMap, ResolvedCallEvidence, ResolvedCallSelectionEvidence, ResolvedCallTypeArgumentEvidence, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedCheckerDiagnosticOwnership, ResolvedCheckerDiagnosticCoverage, ResolvedOriginalSignatureEvidence, } from "./selected-call-contracts.js";
+import type { EffectiveCallArgumentOrigin, ResolvedCallEvidence, ResolvedCallSelectionEvidence, ResolvedInterfaceCallOccurrence } from "./selected-call-contracts.js";
+export type { EffectiveCallArgumentOrigin, ResolvedCallApplicationEvidence, ResolvedCallArgumentEvidence, ResolvedCallArgumentMap, ResolvedCallEvidence, ResolvedCallInterfaceApplication, ResolvedCallSelectionEvidence, ResolvedCallTypeArgumentEvidence, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedCheckerDiagnosticOwnership, ResolvedCheckerDiagnosticCoverage, ResolvedInterfaceCallOccurrence, ResolvedOriginalSignatureEvidence, } from "./selected-call-contracts.js";
 export interface ResolvedCallSelectedSignatureParameterEvidence {
     readonly parameterIndex: number;
     readonly parameterName: string;
@@ -2107,6 +2107,7 @@ export interface ConstrainedType {
 export declare function ConstrainedType_AsConstrainedType(receiver: GoPtr<ConstrainedType>): GoPtr<ConstrainedType>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/types.go::type::StructuredType","kind":"type","status":"implemented","sigHash":"41db2d621cac9009453b89086219ba06dc816be099afff985eb148fe23e70a7c","bodyHash":"291dea22693e23a0dc4319edb02d8ffb9856fd084b9029dbd97c8d64d4dd2ff3"}
+ * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"Retain the owning native call ordinal's lexical declaration application without mutating shared signatures or changing their resolution.","goSignature":"interface{AsConstrainedType?:()=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::ConstrainedType>;AsStructuredType?:()=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::StructuredType>;CallSignatures?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>;ConstructSignatures?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>;Properties?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;__tsgoEmbedded0?:packages/tsts/src/internal/checker/types.ts::ConstrainedType;callSignatureCount:packages/tsts/src/go/scalars.ts::int;indexInfos:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>>;members:packages/tsts/src/internal/ast/symbol.ts::SymbolTable;objectTypeWithoutAbstractConstructSignatures:packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>;properties:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;signatures:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>}","tsSignature":"interface{__tsgoEmbedded0?:packages/tsts/src/internal/checker/types.ts::ConstrainedType;callInterfaceApplications?:raw(readonly (ResolvedInterfaceCallOccurrence | undefined)[])|undefined;callSignatureCount:packages/tsts/src/go/scalars.ts::int;indexInfos:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>>;members:packages/tsts/src/internal/ast/symbol.ts::SymbolTable;objectTypeWithoutAbstractConstructSignatures:packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>;properties:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;signatures:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>}"}
  *
  * Go source:
  * StructuredType struct {
@@ -2126,6 +2127,7 @@ export interface StructuredType {
     properties: GoSlice<GoPtr<Symbol_62f2f8bf>>;
     signatures: GoSlice<GoPtr<Signature>>;
     callSignatureCount: int;
+    callInterfaceApplications?: readonly (ResolvedInterfaceCallOccurrence | undefined)[] | undefined;
     indexInfos: GoSlice<GoPtr<IndexInfo>>;
     objectTypeWithoutAbstractConstructSignatures: GoPtr<Type>;
 }

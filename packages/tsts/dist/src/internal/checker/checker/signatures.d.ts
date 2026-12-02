@@ -1,4 +1,5 @@
 import type { LiteralConstructionOwner } from "./literal-creation.js";
+import type { ResolvedInterfaceCallOccurrence } from "../selected-call-contracts.js";
 import type { bool, int } from "../../../go/scalars.js";
 import type { GoMap, GoPtr, GoSlice } from "../../../go/compat.js";
 import type { Node } from "../../ast/ast.js";
@@ -1660,7 +1661,7 @@ export interface ResolvedCallWithEvidenceResult {
     readonly signature: GoPtr<Signature>;
     readonly evidence?: ResolvedCallSelectionEvidence;
 }
-export declare function Checker_resolveCallWithEvidence(receiver: GoPtr<Checker>, node: GoPtr<Node>, signatures: GoSlice<GoPtr<Signature>>, candidatesOutArray: GoPtr<GoSlice<GoPtr<Signature>>>, checkMode: CheckMode, callChainFlags: SignatureFlags, headMessage: GoPtr<Message>, sourceCalleeType: GoPtr<Type>, constructionOwner?: LiteralConstructionOwner): ResolvedCallWithEvidenceResult;
+export declare function Checker_resolveCallWithEvidence(receiver: GoPtr<Checker>, node: GoPtr<Node>, signatures: GoSlice<GoPtr<Signature>>, candidatesOutArray: GoPtr<GoSlice<GoPtr<Signature>>>, checkMode: CheckMode, callChainFlags: SignatureFlags, headMessage: GoPtr<Message>, sourceCalleeType: GoPtr<Type>, constructionOwner?: LiteralConstructionOwner, interfaceApplications?: readonly (ResolvedInterfaceCallOccurrence | undefined)[]): ResolvedCallWithEvidenceResult;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.reorderCandidates","kind":"method","status":"implemented","sigHash":"35ebf926781ad9829f89337e383e4c3e53de8d5dfae3d53aa2ac291bcd5998f8","bodyHash":"bd76d93811b5b9de65e879ef734438a56c7660697e4024d8f7df96386f86afb4"}
  * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"Retains an observational exact original-to-optional-wrapper Signature identity map without changing native overload order or selection.","goSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>,packages/tsts/src/internal/checker/types.ts::SignatureFlags)=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>,packages/tsts/src/internal/checker/types.ts::SignatureFlags,packages/tsts/src/go/compat.ts::GoMap<packages/tsts/src/internal/checker/types.ts::Signature,packages/tsts/src/internal/checker/types.ts::Signature>|undefined)=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>"}
@@ -4763,6 +4764,7 @@ export declare function Checker_combineUnionOrIntersectionMemberSignatures(recei
 export declare function Checker_combineUnionOrIntersectionParameters(receiver: GoPtr<Checker>, left: GoPtr<Signature>, right: GoPtr<Signature>, mapper: GoPtr<TypeMapper>, isUnion: bool): GoSlice<GoPtr<Symbol>>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.appendSignatures","kind":"method","status":"implemented","sigHash":"5c3fa0c2ecdf16edcebf284c72274319cdda4a79a191179ae327b923d4a4b8ed","bodyHash":"96792b8ff2bfc0529611434531cbc32a79e38f9f8376c2972e6636091a2bdaa8"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"The actual append may carry its winning native call occurrence at the same ordinal without changing signature comparison or order."}
  *
  * Go source:
  * func (c *Checker) appendSignatures(signatures []*Signature, newSignatures []*Signature) []*Signature {
@@ -4777,6 +4779,7 @@ export declare function Checker_combineUnionOrIntersectionParameters(receiver: G
  * }
  */
 export declare function Checker_appendSignatures(receiver: GoPtr<Checker>, signatures: GoSlice<GoPtr<Signature>>, newSignatures: GoSlice<GoPtr<Signature>>): GoSlice<GoPtr<Signature>>;
+export declare function appendSignaturesWithOccurrences(receiver: GoPtr<Checker>, signatures: GoSlice<GoPtr<Signature>>, newSignatures: GoSlice<GoPtr<Signature>>, appendOccurrence?: (original: number, position: number) => void): GoSlice<GoPtr<Signature>>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getTypeArguments","kind":"method","status":"implemented","sigHash":"3c7691036560484008d07192ef2d8716f3171561be9cfbe8b8c5854121ba87f8","bodyHash":"53f78fa2fb565050154647e8519a80b508e09774a1eed0409ed075f006b4bbb4"}
  *

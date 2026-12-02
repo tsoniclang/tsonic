@@ -1,4 +1,5 @@
 import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-admission.js";
+import { readCallInterfaceApplications } from "./symbols.js";
 import { hasExactProviderConstructorDeclarations } from "../../../extensions/provider-materialization-integration.js";
 import { beginSelectedCallEvidenceFrame, bindSelectedCallDefaultOwner, bindSelectedCallDefaultContext, bindSelectedCallInferenceContext, commitSelectedCallEvidenceFrame, journalSelectedCallEvidence, rollbackSelectedCallEvidenceFrame, retainSelectedCallDefault, selectedCallDefaultNode, selectedCallInferenceJournal, selectedCallFrameInferenceJournal, } from "./selected-call-evidence-transaction.js";
 import { retainContextualArgumentOwners, selectedCallInferenceEvidence, withSelectedCallInferenceOrigin, withSelectedCallInferenceProjection } from "./selected-call-inference-evidence.js";
@@ -2846,7 +2847,8 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
         }
         return recovery;
     }
-    const callSignatures = Checker_getSignaturesOfType(receiver, apparentType, SignatureKindCall);
+    const callOwner = Checker_getReducedApparentType(receiver, apparentType);
+    const callSignatures = Checker_getSignaturesOfStructuredType(receiver, callOwner, SignatureKindCall);
     const numConstructSignatures = Checker_getSignaturesOfType(receiver, apparentType, SignatureKindConstruct).length;
     if (Checker_isUntypedFunctionCall(receiver, funcType, apparentType, callSignatures.length, numConstructSignatures)) {
         if (!Checker_isErrorType(receiver, funcType) && Node_TypeArguments(node) !== undefined) {
@@ -2886,7 +2888,7 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
     if (selectedOutput === undefined) {
         return Checker_resolveCall(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, constructionOwner);
     }
-    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner);
+    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner, readCallInterfaceApplications(receiver, callOwner));
     if (resolved.evidence !== undefined) {
         selectedOutput.evidence = resolved.evidence;
     }
@@ -3079,8 +3081,8 @@ export function Checker_isConstructorAccessible(receiver, node, signature) {
 export function Checker_resolveCall(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, constructionOwner) {
     return Checker_resolveCallWithSelectedArguments(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, undefined, constructionOwner);
 }
-export function Checker_resolveCallWithEvidence(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, sourceCalleeType, constructionOwner) {
-    const selectionOutput = { sourceCalleeType };
+export function Checker_resolveCallWithEvidence(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, sourceCalleeType, constructionOwner, interfaceApplications) {
+    const selectionOutput = { sourceCalleeType, interfaceApplications };
     const signature = Checker_resolveCallWithSelectedArguments(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, selectionOutput, constructionOwner);
     const evidence = selectionOutput.selection !== undefined
         ? buildApplicableResolvedCallEvidence(receiver, node, sourceCalleeType, selectionOutput.selection, selectionOutput.declarationOrder)
@@ -3170,6 +3172,7 @@ function buildApplicableResolvedCallEvidence(receiver, node, sourceCalleeType, s
         optionalChain: IsOptionalChain(node),
         selection: Object.freeze({
             application,
+            interfaceApplication: selection.applicability.interfaceApplication,
             parameters,
             inferenceContributions: selection.applicability.inferenceContributions,
             constraints: checkerBackingConstraints(receiver, application),
@@ -3310,7 +3313,23 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
         Checker_checkSourceElements(receiver, typeArguments);
     }
     const originalCandidates = output === undefined ? undefined : new Map();
-    const candidates = Checker_reorderCandidates(receiver, signatures, callChainFlags, originalCandidates);
+    const interfaceApplications = output?.interfaceApplications;
+    if (interfaceApplications !== undefined)
+        admitNativeChecker(receiver, "retained");
+    const positions = interfaceApplications === undefined ? undefined : [];
+    const candidates = positions === undefined
+        ? Checker_reorderCandidates(receiver, signatures, callChainFlags, originalCandidates)
+        : reorderCallCandidates(receiver, signatures, callChainFlags, originalCandidates, (original, position) => {
+            admitNativeChecker(receiver, "work", 1 + positions.length - position);
+            admitNativeChecker(receiver, "retained");
+            for (let index = positions.length; index > position; index--)
+                positions[index] = positions[index - 1];
+            positions[position] = original;
+        });
+    const occurrenceAt = positions === undefined || interfaceApplications === undefined ? undefined : (index) => {
+        const original = positions[index];
+        return original === undefined ? undefined : interfaceApplications[original];
+    };
     if (output !== undefined)
         output.declarationOrder = callDeclarationOrder(signatures, originalCandidates, declaration => Checker_getSymbolOfDeclaration(receiver, declaration));
     if (candidatesOutArray !== undefined) {
@@ -3342,14 +3361,14 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
     if (candidates.length > 1) {
         const subtypeSelection = output === undefined ? undefined
             : { sourceCalleeType: output.sourceCalleeType, origins: originOutput?.origins,
-                emptySpreadArguments: originOutput?.emptySpreadArguments, rejected: [] };
+                emptySpreadArguments: originOutput?.emptySpreadArguments, occurrenceAt, rejected: [] };
         result = Checker_chooseOverloadWithSelectedArguments(receiver, callState, receiver.subtypeRelation, subtypeSelection, constructionOwner);
         applicableSelection = subtypeSelection?.selection;
     }
     if (result === undefined) {
         const assignableSelection = output === undefined ? undefined
             : { sourceCalleeType: output.sourceCalleeType, origins: originOutput?.origins,
-                emptySpreadArguments: originOutput?.emptySpreadArguments, rejected: [] };
+                emptySpreadArguments: originOutput?.emptySpreadArguments, occurrenceAt, rejected: [] };
         result = Checker_chooseOverloadWithSelectedArguments(receiver, callState, receiver.assignableRelation, assignableSelection, constructionOwner);
         applicableSelection = assignableSelection?.selection;
         if (output !== undefined)
@@ -3446,6 +3465,9 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
  * }
  */
 export function Checker_reorderCandidates(receiver, signatures, callChainFlags, originals) {
+    return reorderCallCandidates(receiver, signatures, callChainFlags, originals);
+}
+function reorderCallCandidates(receiver, signatures, callChainFlags, originals, moveOccurrence) {
     let lastParent;
     let lastSymbol;
     let index = 0;
@@ -3453,7 +3475,8 @@ export function Checker_reorderCandidates(receiver, signatures, callChainFlags, 
     let spliceIndex = 0;
     let specializedIndex = -1;
     let result = [];
-    for (let signature of signatures) {
+    for (let originalIndex = 0; originalIndex < signatures.length; originalIndex++) {
+        let signature = signatures[originalIndex];
         const original = signature;
         let symbol;
         let parent;
@@ -3489,6 +3512,7 @@ export function Checker_reorderCandidates(receiver, signatures, callChainFlags, 
         }
         if (original !== undefined && signature !== undefined)
             originals?.set(original, signature);
+        moveOccurrence?.(originalIndex, spliceIndex);
         result = slices.Insert(result, spliceIndex, signature);
     }
     return result;
@@ -3690,7 +3714,7 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
                 retainRejectedCallSelection(receiver, evidenceDecision, output, application, selectedArguments, undefined);
                 return undefined;
             }
-            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, candidate, selectedArguments, application);
+            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, candidate, selectedArguments, application, 0);
             evidenceAccepted = true;
             return candidate;
         }
@@ -3791,7 +3815,7 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
                 }
             }
             s.candidates[candidateIndex] = checkCandidate;
-            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, checkCandidate, selectedArguments, application, inferenceContext);
+            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, checkCandidate, selectedArguments, application, candidateIndex, inferenceContext);
             evidenceAccepted = true;
             return checkCandidate;
         }
@@ -3806,7 +3830,9 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
     }
     return undefined;
 }
-function retainApplicableCallSelection(receiver, frame, node, output, signature, selectedArguments, application, inferenceContext) {
+const notInterfaceCall = { kind: "not-interface" };
+const unavailableInterfaceCall = { kind: "unavailable" };
+function retainApplicableCallSelection(receiver, frame, node, output, signature, selectedArguments, application, candidateIndex, inferenceContext) {
     if (output === undefined) {
         return;
     }
@@ -3816,9 +3842,15 @@ function retainApplicableCallSelection(receiver, frame, node, output, signature,
     if (application === undefined || !hasInstantiatedCallApplication(application, signature)) {
         throw new Error("Selected call facts lost their actual instantiated original application.");
     }
+    admitNativeChecker(receiver, "work");
+    const occurrence = output.occurrenceAt?.(candidateIndex);
+    const declaration = occurrence === undefined ? application.signatureShape.declaration : undefined;
+    const interfaceApplication = occurrence ?? (declaration?.Kind === KindCallSignature &&
+        declaration.Parent?.Kind === KindInterfaceDeclaration ? unavailableInterfaceCall : notInterfaceCall);
     output.selection = Object.freeze({
         signature,
         application,
+        interfaceApplication,
         selectedArguments: Object.freeze(selectedArguments.slice()),
         inferenceContributions: selectedCallInferenceEvidence(selectedCallFrameInferenceJournal(receiver, frame), inferenceContext),
         parameters: buildResolvedCallSelectedSignatureParameters(receiver, signature),
@@ -9071,6 +9103,7 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.appendSignatures","kind":"method","status":"implemented","sigHash":"5c3fa0c2ecdf16edcebf284c72274319cdda4a79a191179ae327b923d4a4b8ed","bodyHash":"96792b8ff2bfc0529611434531cbc32a79e38f9f8376c2972e6636091a2bdaa8"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"The actual append may carry its winning native call occurrence at the same ordinal without changing signature comparison or order."}
  *
  * Go source:
  * func (c *Checker) appendSignatures(signatures []*Signature, newSignatures []*Signature) []*Signature {
@@ -9085,9 +9118,15 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
  * }
  */
 export function Checker_appendSignatures(receiver, signatures, newSignatures) {
+    return appendSignaturesWithOccurrences(receiver, signatures, newSignatures);
+}
+export function appendSignaturesWithOccurrences(receiver, signatures, newSignatures, appendOccurrence) {
     let result = signatures ?? [];
-    for (const sig of (newSignatures ?? [])) {
+    const offered = newSignatures ?? [];
+    for (let original = 0; original < offered.length; original++) {
+        const sig = offered[original];
         if (result.length === 0 || core.Every(result, (s) => Checker_compareSignaturesIdentical(receiver, s, sig, false, false, false, (source, target) => Checker_compareTypesIdentical(receiver, source, target)) === TernaryFalse)) {
+            appendOccurrence?.(original, result.length);
             result = [...result, sig];
         }
     }

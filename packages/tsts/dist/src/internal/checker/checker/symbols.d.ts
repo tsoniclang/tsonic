@@ -1,4 +1,5 @@
 import type { bool, int } from "../../../go/scalars.js";
+import type { ResolvedInterfaceCallOccurrence } from "../selected-call-contracts.js";
 import type { LiteralConstructionOwner } from "./literal-creation.js";
 import type { ExtensionConditionalCapture } from "../../../extensions/conditional-type-evidence.js";
 import type { GoMap, GoPtr, GoSeq, GoSlice } from "../../../go/compat.js";
@@ -7078,10 +7079,11 @@ export declare function Checker_resolveClassOrInterfaceMembers(receiver: GoPtr<C
  * }
  */
 export declare function Checker_resolveTypeReferenceMembers(receiver: GoPtr<Checker>, t: GoPtr<Type>): void;
+export declare function readCallInterfaceApplications(receiver: GoPtr<Checker>, type: GoPtr<Type>): readonly (ResolvedInterfaceCallOccurrence | undefined)[] | undefined;
 export declare function Checker_getInstantiatedBaseTypes(receiver: GoPtr<Checker>, type: GoPtr<Type>): GoSlice<GoPtr<Type>> | undefined;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveObjectTypeMembers","kind":"method","status":"implemented","sigHash":"e295384186d7b85ac1b326e2459c86f58c814740c1039d61d603883cce5f62aa","bodyHash":"39e69dc06f5f662afc7b58d6bef95adc28144304768dd09944dba3ce3b201cc1"}
- * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"R5-15–18 retain the actual instantiated member signature owner and declared position before native member cache publication; inherited shared signatures retain their original owner."}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain instantiated member provenance and the selected lexical application at the actual call ordinal; inherit the association alongside the existing native call inventory."}
  *
  * Go source:
  * func (c *Checker) resolveObjectTypeMembers(t *Type, source *Type, typeParameters []*Type, typeArguments []*Type) {
@@ -7792,7 +7794,7 @@ export declare function Checker_isArrayOrTupleSymbol(receiver: GoPtr<Checker>, s
 export declare function Checker_isReadonlyArraySymbol(receiver: GoPtr<Checker>, symbol_: GoPtr<Symbol>): bool;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveIntersectionTypeMembers","kind":"method","status":"implemented","sigHash":"b426068ee0c989e59c0e455483e8357a76080a456d6bcef221cb4170028c0b2b","bodyHash":"b8526ef58824f570a1399081cda9a22800d02bf6a54ab5be5ca10c3c37cb73f3"}
- * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"R5-16 N2 retains only a genuinely fresh intersection mixin clone's actual owner and source Signature before native cache publication."}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"Retain a fresh intersection mixin clone's actual owner and source signature, and keep each retained native call's lexical application through the same signature append."}
  *
  * Go source:
  * func (c *Checker) resolveIntersectionTypeMembers(t *Type) {
