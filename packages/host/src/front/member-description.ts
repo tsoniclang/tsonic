@@ -1,9 +1,9 @@
 import type { Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, Origin, RawTypeId, SigId, TyId } from "../ids/contract.js";
-import type { IndexInventoryEntry, InterfaceDescriptionInventory, InterfaceDescriptionRecipe, MemberInventoryEntry, MemberOrigin } from "../ir-types/contract.js";
+import type { IndexInventoryEntry, MemberDescriptionInventory, MemberDescriptionRecipe, MemberInventoryEntry, MemberOrigin } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareIndexSignatures, compareMemberKeys, refuseTypeConstruction } from "../ir-types/index.js";
-import { sourceOccurrence } from "./bindings.js";
-import type { RawFact, RawMember, RawMemberTable } from "./contract.js";
+import { sameSource, sourceOccurrence } from "./bindings.js";
+import type { RawFact, RawMember, RawMemberTable, RawNodeRef } from "./contract.js";
 import { lowerMemberHeader } from "./lower-members.js";
 import { convertRawType, signatureOf } from "./type-conversion.js";
 import type { ConversionStop, TypeConversion } from "./type-conversion.js";
@@ -17,13 +17,14 @@ function done<Value>(value: Value): Result<Value> {
   return { kind: "ok", value, diagnostics: [] };
 }
 
-export function interfaceDescriptionRecipe(conversion: TypeConversion, original: RawMemberTable, origin: Origin): InterfaceDescriptionRecipe {
+export function memberDescriptionRecipe(conversion: TypeConversion, original: RawMemberTable, origin: Origin,
+  classValue: RawNodeRef | null): MemberDescriptionRecipe {
   const { deps, typeWork } = conversion;
   const refusal = (unit: UnitRequest, stop: ConversionStop): Result<never> =>
     stop.kind === "literal-limit" ? { kind: "refused", diagnostics: [stop.diagnostic] }
       : refuseTypeConstruction(typeWork, stop, origin, unit);
   let members: readonly SelectedMember[] | undefined;
-  let inventory: InterfaceDescriptionInventory | undefined;
+  let inventory: MemberDescriptionInventory | undefined;
   const admit = (unit: UnitRequest, count = 1): Result<never> | null => {
     const stop = admitTypePublicationStep(typeWork, count);
     return stop === null ? null : refusal(unit, stop);
@@ -39,7 +40,14 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       const stop = admit(unit);
       if (stop !== null) return stop;
       const source = original.members[position];
-      if (source === undefined) throw new TypeError("front: an interface description must retain each actual member");
+      if (source === undefined) throw new TypeError("front: a member description must retain each actual member");
+      if (source.readKind === "class-prototype") {
+        const prototype = source.origins[0];
+        if (classValue === null || source.origins.length !== 1 || prototype?.kind !== "class-prototype"
+          || prototype.facet !== "value" || !sameSource(prototype.declaration, classValue))
+          throw new TypeError("front: a synthetic prototype must retain its actual native class value owner");
+        continue;
+      }
       const header = lowerMemberHeader(conversion, source, original.component, typeWork);
       if (!("key" in header)) return refusal(unit, header);
       selected.push({ source, header });
@@ -50,10 +58,10 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
   };
   const typeOf = (unit: UnitRequest, identity: RawTypeId): Result<TyId> => {
     const value = convertRawType(conversion, identity);
-    if (value.kind === "unavailable") throw new TypeError("front: an opened interface operand must retain its checked type");
+    if (value.kind === "unavailable") throw new TypeError("front: an opened member operand must retain its checked type");
     return value.kind === "complete" ? done(value.value.type) : refusal(unit, value);
   };
-  const inventoryOf = (unit: UnitRequest): Result<InterfaceDescriptionInventory> => {
+  const inventoryOf = (unit: UnitRequest): Result<MemberDescriptionInventory> => {
     const rows = headerRows(unit);
     if (rows.kind !== "ok") return rows;
     if (inventory !== undefined) return done(inventory);
@@ -64,9 +72,9 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       const stop = admit(unit);
       if (stop !== null) return stop;
       const index = original.indexes[position];
-      if (index === undefined) throw new TypeError("front: an interface description must retain each index");
+      if (index === undefined) throw new TypeError("front: a member description must retain each index");
       const origin = sourceOccurrence(deps, index.origin);
-      if (origin?.kind !== "IndexSignature") throw new TypeError("front: an interface index must retain its own declaration");
+      if (origin?.kind !== "IndexSignature") throw new TypeError("front: an index must retain its own declaration");
       const key = typeOf(unit, index.key);
       if (key.kind !== "ok") return key;
       indexes.push({ origin: origin.occurrence, key: key.value, readonly: index.readonly });
@@ -77,7 +85,7 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
         const stop = admit(unit);
         if (stop !== null) return stop;
         const identity = original[family][position];
-        if (identity === undefined) throw new TypeError("front: an interface description must retain each endpoint");
+        if (identity === undefined) throw new TypeError("front: a member description must retain each endpoint");
         const signature = signatureOf(conversion, identity);
         if (signature.kind !== "complete") return refusal(unit, signature);
         selected.push(signature.value);
@@ -92,9 +100,9 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       calls: calls.value, constructs: constructs.value };
     return done(inventory);
   };
-  const member: InterfaceDescriptionRecipe["member"] = (unit, selector, access) => {
+  const member: MemberDescriptionRecipe["member"] = (unit, selector, access) => {
     if (access !== "read" && access !== "write" && access !== "read-write")
-      throw new TypeError("front: a selected interface member requires its exact requested access");
+      throw new TypeError("front: a selected member requires its exact requested access");
     const rows = headerRows(unit);
     if (rows.kind !== "ok") return rows;
     let row: SelectedMember | undefined;
@@ -103,7 +111,7 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       if (stop !== null) return stop;
       row = rows.value[selector];
       if (!Number.isSafeInteger(selector) || Object.is(selector, -0) || row === undefined)
-        throw new TypeError("front: a selected interface member must name an actual inventory position");
+        throw new TypeError("front: a selected member must name an actual inventory position");
     } else {
       if (selector.access !== access)
         throw new TypeError("front: a declared member selector requires its exact requested access arms");

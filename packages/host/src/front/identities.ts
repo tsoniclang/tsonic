@@ -235,10 +235,20 @@ function completeModule(plan: IdentityModule): ModuleDefinitions {
 
 export function programIdentities(deps: LowerModuleDefinitionsDeps, inputs: readonly RawModule[]): readonly ModuleDefinitions[] {
   const modules = new Map<ModuleId, IdentityModule>();
+  let classRoots: Map<ModuleId, RawNodeRef[]> | null = null;
+  for (const raw of inputs) for (const description of raw.types.classDescriptions) {
+    const roots = classRoots ??= new Map();
+    const { owner } = description;
+    const existing = roots.get(owner.module);
+    if (existing === undefined) roots.set(owner.module, [owner]);
+    else existing.push(owner);
+  }
   for (const raw of inputs) {
     const module = raw.module;
     if (modules.has(module)) throw new TypeError("front: an identity inventory cannot repeat a module");
-    modules.set(module, planModule({ module: raw, componentRoots: deps.componentRootsOf(module) }));
+    const supplied = deps.componentRootsOf(module);
+    const classes = classRoots?.get(module);
+    modules.set(module, planModule({ module: raw, componentRoots: classes === undefined ? supplied : [...supplied, ...classes] }));
   }
   for (const plan of modules.values())
     for (const identity of plan.plans.values()) settleIdentity(identity, modules);

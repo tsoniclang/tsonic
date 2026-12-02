@@ -20,7 +20,7 @@ import { lowerLayoutApplication } from "./lower-layout.js";
 import { lowerObjectProperties } from "./lower-members.js";
 import { convertRawType, createTypeConversion, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, ConversionStop, TypeConversion } from "./type-conversion.js";
-import { interfaceDescriptionRecipe } from "./interface-description.js";
+import { memberDescriptionRecipe } from "./member-description.js";
 import { captureBigintLiteral, captureNumericLiteral } from "./literals.js";
 import type { LiteralResult } from "./literals.js";
 import { expressionKinds, typeNodeKinds } from "./syntax-capture.js";
@@ -2321,11 +2321,44 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     const root = raw.types.components[shape.component]?.root;
     const origin = root === undefined ? null : sourceOccurrence(deps, root)?.origin;
     if (origin == null) return throwInvariant(invariant("A neutral description must retain its actual source origin."));
-    interfaceDescriptions.push({ ordinal: row.group.ordinal, recipe: interfaceDescriptionRecipe(conversion, inventory, origin) });
+    interfaceDescriptions.push({ ordinal: row.group.ordinal, recipe: memberDescriptionRecipe(conversion, inventory, origin, null) });
+  }
+  const classDescriptions: LoweredModule["classDescriptions"][number][] = [];
+  for (let index = 0; index < raw.types.classDescriptions.length; ++index) {
+    const stop = admitTypePublicationStep(deps.typeWork, 3, classDescriptions.length === 0 ? 4 : 3);
+    if (stop !== null) return publicationRefusal(raw, stop);
+    const row = raw.types.classDescriptions[index];
+    if (row === undefined) return throwInvariant(invariant("A checked class description requires its actual capture row."));
+    const owner = sourceOccurrence(deps, row.owner);
+    const template = raw.types.types[row.template];
+    if (owner === null || owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression"
+      || template?.id !== row.template || template.form.kind !== "available" || template.form.value.kind !== "declared")
+      return throwInvariant(invariant("A class description must retain its actual checked nominal target."));
+    const form = template.form.value;
+    if (form.facet !== row.facet || !sameSource(form.declaration, row.owner) || form.inventory === null
+      || form.parameters.length !== form.arguments.length || row.facet === "value" && form.parameters.length !== 0)
+      return throwInvariant(invariant("A class description must retain its own facet and neutral type arguments."));
+    const inventory = raw.types.members[form.inventory];
+    if (inventory?.id !== form.inventory || inventory.component !== template.component)
+      return throwInvariant(invariant("A class description must retain its actual native member inventory."));
+    const parameters: DefId[] = [];
+    for (let position = 0; position < form.parameters.length; ++position) {
+      const read = admitTypePublicationStep(deps.typeWork, 2, 1);
+      if (read !== null) return publicationRefusal(raw, read);
+      const parameter = form.parameters[position];
+      const supplied = form.arguments[position];
+      const type = supplied?.argument.kind === "available" ? raw.types.types[supplied.argument.value]?.form : undefined;
+      if (parameter === undefined || !sameSource(supplied?.parameter, parameter) || type?.kind !== "available"
+        || type.value.kind !== "parameter" || !sameSource(type.value.parameter, parameter))
+        return throwInvariant(invariant("A neutral class description must use its original ordered type parameters."));
+      parameters.push(deps.definitionOf(parameter));
+    }
+    classDescriptions.push({ definition: deps.definitionOf(row.owner), facet: row.facet, parameters,
+      recipe: memberDescriptionRecipe(conversion, inventory, owner.origin, row.facet === "value" ? row.owner : null) });
   }
   const nativeArrayAnnotations = lowering.nativeArrayAnnotations;
   const nativeArrayMembers = lowering.nativeArrayMembers;
-  return { kind: "ok", diagnostics: [], value: { interfaceDescriptions,
+  return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
     nativeArrayAnnotationOf: node => nativeArrayAnnotations?.get(node) ?? null,
     nativeArrayMemberOf: node => nativeArrayMembers?.get(node) ?? null, module: {
     module: raw.module, tree, items, bodies, exports: exported.entries,

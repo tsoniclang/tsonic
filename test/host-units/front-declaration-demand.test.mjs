@@ -130,6 +130,7 @@ test("one checked interface recipe supplies two distinct selected values without
   assert.equal(owners, 1);
   assert.strictEqual(source.interfaceDescriptionOf(first.tsonic.definition), source.interfaceDescriptionOf(second.tsonic.definition));
   const deps = { modules: source.modules, types: source.types, typeWork: source.typeWork, interfaceDescriptionOf: source.interfaceDescriptionOf,
+    classDescriptionOf: source.classDescriptionOf,
     typeExpansion: input.limits.instantiation.typeExpansion };
   const { database, bind } = createSourceSemanticDatabase({ declarations: deps, instantiation: input.limits.instantiation }, input.limits.query);
   const { queries } = bind({ groups: [], sources: checkedSourceViews(source.modules),

@@ -111,7 +111,8 @@ test("Decls places the exact authored constructor endpoint from the real checked
   const { module } = source.modules.find(row => row.module.module === input.snapshot.entryPoint);
   const [first, second] = module.tree.statements.nodes;
   const deps = { types: source.types, typeWork: source.typeWork, modules: source.modules,
-    interfaceDescriptionOf: source.interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+    interfaceDescriptionOf: source.interfaceDescriptionOf, classDescriptionOf: source.classDescriptionOf,
+    typeExpansion: input.limits.instantiation.typeExpansion };
   const bindings = { kind: "parametric" };
   const offered = [];
   for (const owner of [first, second]) {

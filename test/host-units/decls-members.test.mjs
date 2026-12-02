@@ -71,6 +71,137 @@ function answer(deps, receiver) {
   return result.value.value;
 }
 
+test("native class facet inventories bind their own instance arguments and leave other member values unopened", async tester => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export class Box<T> { static chosen: boolean = true; static later: boolean = false; constructor(public value: T, public unused: T) {} }
+    export class Peer { static chosen: boolean = true; }
+    export type Value = typeof Box;
+    export type BooleanBox = Box<boolean>;
+    export type TextBox = Box<string>;
+    export type PeerValue = typeof Peer;
+  `);
+  const capture = pipelineWiring.front.captureModules;
+  let phase;
+  tester.mock.method(pipelineWiring.front, "captureModules", (...args) => {
+    const result = capture(...args);
+    if (result.kind !== "ok") return result;
+    const raw = result.value.find(row => row.module === input.snapshot.entryPoint);
+    const [box] = raw.tree.statements.nodes;
+    const descriptions = raw.types.classDescriptions.filter(row => row.owner.node === box.id && row.owner.module === raw.module);
+    assert.deepEqual(descriptions.map(row => row.facet).sort(), ["instance", "value"]);
+    for (const description of descriptions) {
+      const form = raw.types.types[description.template].form.value;
+      const inventory = raw.types.members[form.inventory];
+      const selected = inventory.members.find(member => member.name === (form.facet === "value" ? "chosen" : "value"));
+      assert.ok(selected);
+      if (form.facet === "value") assert.equal(inventory.members.some(member => member.readKind === "class-prototype"), true);
+      else {
+        const [parameter] = form.arguments;
+        const argument = raw.types.types[parameter.argument.value].form.value;
+        assert.equal(argument.kind, "parameter");
+        assert.deepEqual(argument.parameter, parameter.parameter);
+      }
+      for (const member of inventory.members) for (const access of ["read", "write"]) {
+        const value = member[access];
+        Object.defineProperty(member, access, { get() {
+          assert.equal(member === selected, true, "an unrelated value, including the synthetic prototype, must stay unopened");
+          assert.ok(phase.work, "the source barrier does not open member values");
+          phase.observed.push([form.facet, access, usedPublicationWork(phase.work), usedPublicationRecords(phase.work)]);
+          return value;
+        } });
+      }
+    }
+    return result;
+  });
+  const prepare = (limits = input.limits.instantiation) => {
+    phase = { work: null, observed: [] };
+    const source = captureSourceBarrier({ ...input, limits: { ...input.limits, instantiation: limits } });
+    assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+    const deps = { ...source.value, typeExpansion: limits.typeExpansion };
+    phase.work = deps.typeWork;
+    const { module } = deps.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [box, peer, value, booleanBox, textBox] = module.tree.statements.nodes;
+    return { box, peer, deps, value: value.type.tsonic.type.value, booleanBox: booleanBox.type.tsonic.type.value,
+      textBox: textBox.type.tsonic.type.value };
+  };
+  const first = prepare();
+  const { box, peer, deps } = first;
+  const valueInventory = answer(deps, first.value);
+  assert.deepEqual(valueInventory.members.map(row => row.key.value), ["chosen", "later"]);
+  assert.deepEqual(valueInventory.members[0].origins, [{ kind: "declared", declaration: box.members.nodes[0].tsonic.declaration.definition }]);
+  assert.equal(valueInventory.constructs.length, 1);
+  const instanceInventory = answer(deps, first.booleanBox);
+  assert.deepEqual(instanceInventory.members.map(row => row.key.value), ["unused", "value"]);
+  assert.deepEqual(phase.observed, []);
+  const instanceMember = instanceInventory.members.findIndex(row => row.key.value === "value");
+  const bool = { kind: "primitive", primitive: "bool" };
+  for (const [receiver, member, expected] of [[first.value, 0, bool], [first.booleanBox, instanceMember, bool], [first.textBox, instanceMember, { kind: "string" }]]) {
+    const chosen = declarations.memberTypeOf(deps, { receiver, member, access: "read" }).value;
+    assert.equal(chosen.kind, "ok");
+    assert.deepEqual(types.readType(deps.types, chosen.value.read), expected);
+  }
+  assert.deepEqual(phase.observed.map(row => row.slice(0, 2)), [["value", "read"], ["instance", "read"], ["instance", "read"]]);
+  const cross = classDescriptionOf => declarations.membersOf({ ...deps, classDescriptionOf }, first.value);
+  assert.throws(() => cross(() => deps.classDescriptionOf(peer.tsonic.definition, "value")), /actual receiver and facet/u);
+  assert.throws(() => cross(() => deps.classDescriptionOf(box.tsonic.definition, "instance")), /actual receiver and facet/u);
+  const exact = prepare();
+  const exactInventory = answer(exact.deps, exact.booleanBox);
+  const request = { receiver: exact.booleanBox, member: exactInventory.members.findIndex(row => row.key.value === "value"), access: "read-write" };
+  assert.equal(declarations.memberTypeOf(exact.deps, request).value.kind, "ok");
+  const [[, , beforeRead, readRecords], [, , beforeWrite]] = phase.observed;
+  for (const [limit, prefix] of [[{ maximumWork: beforeRead - 1 }, []], [{ maximumWork: beforeWrite - 1 }, [["instance", "read"]]],
+    [{ maximumCreatedRecords: readRecords - 1 }, []]]) {
+    const cut = prepare({ ...input.limits.instantiation, ...limit });
+    answer(cut.deps, cut.booleanBox);
+    const stopped = declarations.memberTypeOf(cut.deps, { ...request, receiver: cut.booleanBox }).value;
+    assert.equal(stopped.kind, "refused");
+    assert.strictEqual(declarations.membersOf(cut.deps, cut.booleanBox).value, stopped);
+    assert.deepEqual(phase.observed.map(row => row.slice(0, 2)), prefix);
+  }
+});
+
+test("a neutral class slot binds a merged member without taking ownership of the interface annotation", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    interface Joined<T> { choice?: T; }
+    class Joined<T> { marker: boolean = true; }
+    export type BooleanChoice = Joined<boolean>;
+    export type TextChoice = Joined<string>;
+  `);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const deps = { ...source.value, typeExpansion: input.limits.instantiation.typeExpansion };
+  const { module } = deps.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [fragment, owner, booleanChoice, textChoice] = module.tree.statements.nodes;
+  const [field] = fragment.members.nodes;
+  const declared = types.readType(deps.types, field.type.tsonic.type.value);
+  assert.equal(declared.kind, "param");
+  assert.equal(declared.parameter, fragment.tsonic.parameters[0].declaration);
+  assert.notEqual(declared.parameter, owner.tsonic.parameters[0].declaration);
+  for (const [alias, present] of [[booleanChoice, { kind: "primitive", primitive: "bool" }], [textChoice, { kind: "string" }]]) {
+    const receiver = alias.type.tsonic.type.value;
+    const { members } = answer(deps, receiver);
+    const selection = members.findIndex(row => row.key.value === "choice");
+    assert.notEqual(selection, -1);
+    const selected = members[selection];
+    assert.deepEqual(selected.readOrigins, [{ kind: "declared", declaration: field.tsonic.declaration.definition }]);
+    const result = declarations.memberTypeOf(deps, { receiver, member: selection, access: "read-write" }).value;
+    assert.equal(result.kind, "ok");
+    for (const role of ["read", "write"]) {
+      const type = types.readType(deps.types, result.value[role]);
+      assert.equal(type.kind, "optional");
+      assert.deepEqual(types.readType(deps.types, type.value), present);
+    }
+  }
+});
+
 test("membersOf returns only inventory metadata without reading member types, checked modules or call signature answers", () => {
   const interner = types.createTypeInterner();
   const boolean = insertFixtureType(types, interner, { kind: "primitive", primitive: "bool" });
@@ -102,7 +233,7 @@ test("membersOf returns only inventory metadata without reading member types, ch
 test("membersOf preserves callable identity and reports only genuine open parameter or dynamic reasons", () => {
   const interner = types.createTypeInterner();
   const deps = { types: interner, typeWork: fixtureTypeWork(types), modules: [], typeExpansion: expansion,
-    interfaceDescriptionOf: () => null };
+    interfaceDescriptionOf: () => null, classDescriptionOf: () => null };
   const callable = insertFixtureType(types, interner, { kind: "callable", calls: [], constructs: [] });
   const inventory = answer(deps, callable);
   assert.deepEqual(inventory.members, []);
@@ -163,7 +294,7 @@ test("memberTypeOf does not guess an inference result, unretained association, o
   const shape = types.readType(actual.interner, receiver);
   const nodes = fixture.hir.indexSyntaxTree(actual.checked.tree);
   const deps = { modules: [{ module: actual.checked, nodes }], types: actual.interner, typeWork: fixtureTypeWork(types),
-    typeExpansion: expansion, interfaceDescriptionOf: () => null };
+    typeExpansion: expansion, interfaceDescriptionOf: () => null, classDescriptionOf: () => null };
   const flag = shape.members.findIndex(member => member.key.value === "flag");
   const declaration = nodes.find(node => node.kind === "PropertySignature");
   assert.equal(flag >= 0 && declaration !== undefined, true);
@@ -224,10 +355,10 @@ test("source environment accesses open only their qualified intrinsic or declare
   const input = analysisInput(fixture, "sdk-minimal", "export type Environment = typeof globalThis;");
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { modules, types: interner, typeWork, interfaceDescriptionOf } = captured.value;
+  const { modules, types: interner, typeWork, interfaceDescriptionOf, classDescriptionOf } = captured.value;
   const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
   const receiver = module.tree.statements.nodes[0].type.tsonic.type.value;
-  const deps = { modules, types: interner, typeWork, interfaceDescriptionOf, typeExpansion: expansion };
+  const deps = { modules, types: interner, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: expansion };
   const term = types.readType(interner, receiver);
   assert.equal(term.kind, "source-environment");
   const select = (name, access, opposite) => {
@@ -303,11 +434,11 @@ for (const merged of [false, true]) test(`a ${merged ? "merged" : "named"} inter
     const instantiation = { ...input.limits.instantiation, maximumWork };
     const captured = captureSourceBarrier({ ...input, limits: { ...input.limits, instantiation } });
     assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-    const { modules, types: interner, typeWork, interfaceDescriptionOf } = captured.value;
+    const { modules, types: interner, typeWork, interfaceDescriptionOf, classDescriptionOf } = captured.value;
     current.work = typeWork;
     const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
     const receiver = module.tree.statements.nodes.at(-1).type.tsonic.type.value;
-    const deps = { modules, types: interner, typeWork, interfaceDescriptionOf, typeExpansion: instantiation.typeExpansion };
+    const deps = { modules, types: interner, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: instantiation.typeExpansion };
     const member = answer(deps, receiver).members.findIndex(row => row.key.kind === "text" && row.key.value === "value");
     assert.ok(member >= 0);
     assert.deepEqual(current.observed, []);

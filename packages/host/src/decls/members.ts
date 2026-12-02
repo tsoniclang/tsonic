@@ -2,13 +2,14 @@ import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { DefId, SigId, TyId } from "../ids/contract.js";
 import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction,
   substitute, substituteSignature, typePublicationRefusalOf } from "../ir-types/index.js";
-import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, InterfaceDescriptionInventory, InterfaceDescriptionRecipe,
+import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionInventory, MemberDescriptionRecipe,
   Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
-type InterfaceType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
+type NominalType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
+type BoundDescription = { readonly recipe: MemberDescriptionRecipe; readonly bindings: BindingVector };
 
 function ready<Value>(value: Value): Result<Value> { return { kind: "ok", value, diagnostics: [] }; }
 
@@ -17,9 +18,7 @@ function settle<Value>(result: Result<Value>): { readonly kind: "done"; readonly
     positions: [{ position: { kind: "result" }, error: null }], emissions: [] } };
 }
 
-function interfaceBindings(deps: DeclsDeps, term: InterfaceType, unit: UnitRequest): Result<{
-  readonly recipe: InterfaceDescriptionRecipe; readonly bindings: BindingVector;
-}> {
+function interfaceBindings(deps: DeclsDeps, term: NominalType, unit: UnitRequest): Result<BoundDescription> {
   const first = term.kind === "declared" ? term.definition : term.definitions[0];
   const selected = first === undefined ? null : deps.interfaceDescriptionOf(first);
   if (selected === null) throw new TypeError("decls: an interface application must retain its actual checked description");
@@ -41,7 +40,7 @@ function interfaceBindings(deps: DeclsDeps, term: InterfaceType, unit: UnitReque
 }
 
 function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (position: number) => TyId | undefined,
-  admit: () => Result<never> | null): Result<{ readonly recipe: InterfaceDescriptionRecipe; readonly bindings: BindingVector }> {
+  admit: () => Result<never> | null): Result<BoundDescription> {
   const { group, recipe } = selected;
   const classBindings: TypeBinding[] = [];
   const capturedBindings: TypeBinding[] = [];
@@ -63,13 +62,38 @@ function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (
   return ready({ recipe, bindings: { classBindings, capturedBindings, methodBindings: [], selfBindings: [] } });
 }
 
+function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<BoundDescription> {
+  if (term.kind !== "declared") return interfaceBindings(deps, term, unit);
+  const selected = deps.classDescriptionOf(term.definition, term.facet);
+  if (selected === null) {
+    if (term.facet !== "instance") throw new TypeError("decls: a class value requires its actual retained description");
+    return interfaceBindings(deps, term, unit);
+  }
+  const reserve = admitTypePublicationStep(deps.typeWork, 1, term.facet === "instance" ? 5 : 2);
+  if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, selected.recipe.origin, unit);
+  if (selected.definition !== term.definition || selected.facet !== term.facet || selected.parameters.length !== term.arguments.length
+    || term.facet === "value" && selected.parameters.length !== 0)
+    throw new TypeError("decls: a class description must match its actual receiver and facet");
+  const classBindings: TypeBinding[] = [];
+  for (let position = 0; position < term.arguments.length; ++position) {
+    const next = admitTypePublicationStep(deps.typeWork, 2, 1);
+    if (next !== null) return refuseTypeConstruction(deps.typeWork, next, selected.recipe.origin, unit);
+    const parameter = selected.parameters[position];
+    const type = term.arguments[position];
+    if (parameter === undefined || type === undefined) throw new TypeError("decls: a class description must retain every actual argument");
+    classBindings.push({ kind: "bound", parameter, type });
+  }
+  return ready({ recipe: selected.recipe, bindings: { classBindings, capturedBindings: [], methodBindings: [],
+    selfBindings: term.facet === "instance" ? [{ kind: "bound", owner: term.definition, type: receiver }] : [] } });
+}
+
 function selectMemberTypes(access: MemberTypeAccess, type: (role: "read" | "write") => TyId | null): MemberTypes {
   if (access === "read") return { access, read: type("read") };
   if (access === "write") return { access, write: type("write") };
   return { access, read: type("read"), write: type("write") };
 }
 
-function bindMemberValues(deps: DeclsDeps, values: MemberTypes, selected: { readonly recipe: InterfaceDescriptionRecipe; readonly bindings: BindingVector },
+function bindMemberValues(deps: DeclsDeps, values: MemberTypes, selected: BoundDescription,
   unit: UnitRequest): Result<MemberTypes> {
   const read = values.access === "write" ? null : values.read;
   const write = values.access === "read" ? null : values.write;
@@ -138,7 +162,7 @@ function constructorOf(deps: DeclsDeps, identity: SigId, unit: UnitRequest): Con
   return { signature: identity, declaration: signature.declaration, body: first.body };
 }
 
-function describeInventory(deps: DeclsDeps, receiver: TyId, term: InterfaceDescriptionInventory,
+function describeInventory(deps: DeclsDeps, receiver: TyId, term: MemberDescriptionInventory,
   unit: UnitRequest, constructors: readonly ConstructorCorrespondence[]): MemberInventory {
   const accessors: AccessorCorrespondence[] = [];
   for (const member of term.members) {
@@ -156,8 +180,8 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: InterfaceDescr
   return { ...term, receiver, accessors, constructors, completeness: { kind: "complete" } };
 }
 
-function interfaceInventory(deps: DeclsDeps, receiver: TyId, term: InterfaceType, unit: UnitRequest): Result<MemberInventory> {
-  const selected = interfaceBindings(deps, term, unit);
+function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<MemberInventory> {
+  const selected = descriptionBindings(deps, receiver, term, unit);
   if (selected.kind === "refused") return selected;
   const { recipe, bindings } = selected.value;
   const rows = recipe.inventory(unit);
@@ -199,8 +223,8 @@ export const membersOf: MembersOf = (deps, receiver) => {
     inventory = open({ kind: "dynamic" });
   else if (term.kind === "source-environment") inventory = { receiver, members: term.members, indexes: [], calls: [],
     constructs: [], accessors: [], constructors: [], completeness: { kind: "complete" } };
-  else if (term.kind === "merged-interface" || term.kind === "declared" && term.facet === "instance")
-    return settle(interfaceInventory(deps, receiver, term, unit));
+  else if (term.kind === "merged-interface" || term.kind === "declared")
+    return settle(nominalInventory(deps, receiver, term, unit));
   else if (term.kind === "shape" || term.kind === "callable") {
     const members = term.kind === "shape" ? term.members.map(member => ({ key: member.key, origins: member.origins,
       readOrigins: member.readOrigins, writeOrigins: member.writeOrigins, kind: member.kind,
@@ -265,12 +289,12 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
     return settle(bindMemberValues(deps, values.value, selected.value, unit));
   }
   const receiver = readType(deps.types, request.receiver);
-  if (receiver.kind === "merged-interface" || receiver.kind === "declared" && receiver.facet === "instance") {
-    const selected = interfaceBindings(deps, receiver, unit);
+  if (receiver.kind === "merged-interface" || receiver.kind === "declared") {
+    const selected = descriptionBindings(deps, request.receiver, receiver, unit);
     if (selected.kind === "refused") return settle(selected);
     const values = selected.value.recipe.member(unit, selector, request.access);
     if (values.kind === "refused") return settle(values);
-    if (values.value.access !== request.access) throw new TypeError("decls: a selected interface member must retain its exact requested access");
+    if (values.value.access !== request.access) throw new TypeError("decls: a selected nominal member must retain its exact requested access");
     return settle(bindMemberValues(deps, values.value, selected.value, unit));
   }
   if (receiver.kind !== "shape" && receiver.kind !== "source-environment")

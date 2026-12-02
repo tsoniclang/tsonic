@@ -139,8 +139,8 @@ test("the checked source barrier preserves a recursive merged application", asyn
   assert.deepEqual(group.definitions, definitions);
   assert.deepEqual(group.slots.map(slot => slot.parameters),
     [[first.typeParameters.nodes[0].tsonic.definition, second.typeParameters.nodes[0].tsonic.definition]]);
-  const { modules, types, typeWork, interfaceDescriptionOf } = checked.value;
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = checked.value;
+  const deps = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const receiver = ready.type.tsonic.type.value;
   const answer = membersOf(deps, receiver).value;
   assert.equal(answer.kind, "ok");
@@ -167,7 +167,7 @@ test("the checked source barrier preserves a recursive merged application", asyn
   const crossedSource = crossed.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
   const crossedReceiver = crossedSource.module.tree.statements.nodes[2].type.tsonic.type.value;
   assert.throws(() => memberTypeOf({ ...deps, modules: crossed.value.modules, types: crossed.value.types, typeWork: crossed.value.typeWork,
-    interfaceDescriptionOf: crossed.value.interfaceDescriptionOf }, { receiver: crossedReceiver, member, access: "read" }),
+    interfaceDescriptionOf: crossed.value.interfaceDescriptionOf, classDescriptionOf: crossed.value.classDescriptionOf }, { receiver: crossedReceiver, member, access: "read" }),
   /a merged interface backedge must name its actual earlier application/u);
 });
 
@@ -337,8 +337,8 @@ test("unchanged selected signature arguments retain their actual foreign lexical
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok");
-  const { types, typeWork, interfaceDescriptionOf, modules } = checked.value;
-  const deps = { types, typeWork, interfaceDescriptionOf, modules, typeExpansion: input.limits.instantiation.typeExpansion };
+  const { types, typeWork, interfaceDescriptionOf, classDescriptionOf, modules } = checked.value;
+  const deps = { types, typeWork, interfaceDescriptionOf, classDescriptionOf, modules, typeExpansion: input.limits.instantiation.typeExpansion };
   const nodeIn = (module, node) => modules.find(entry => entry.module.module === module).nodes[node];
   const original = modules.find(entry => entry.module.module === collection).module.tree.statements.nodes.find(node => node.name?.text === "Batch");
   const lexical = original.members.nodes[0].parameters.nodes[0].type.parameters.nodes[0].type;
@@ -652,9 +652,9 @@ test("applied method formals follow the authored receiver argument even when nat
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const result = captureSourceBarrier(input);
   assert.equal(result.kind, "ok");
-  const { modules, types, typeWork, interfaceDescriptionOf } = result.value;
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = result.value;
   const nodes = modules.find(entry => entry.module.module === module).nodes;
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const deps = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const typeOf = type => fixture.types.readType(types, type);
   const signatureOf = signature => fixture.types.readSignature(types, signature);
   const readMember = (receiver, name) => {
@@ -911,9 +911,9 @@ test("a direct optional callback keeps the selected receiver binder in each qual
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const capturedSource = captureSourceBarrier(input);
   assert.equal(capturedSource.kind, "ok", JSON.stringify(capturedSource.diagnostics));
-  const { modules, types, typeWork, interfaceDescriptionOf } = capturedSource.value;
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = capturedSource.value;
   const { nodes } = modules.find(row => row.module.module === module);
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const deps = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const typeOf = type => fixture.types.readType(types, type);
   const signatureOf = signature => fixture.types.readSignature(types, signature);
   const callbackOf = selected => {
@@ -1038,9 +1038,9 @@ async function checkedSelectedMethods(fixture, snapshot, module = snapshot.entry
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { modules, types, typeWork, interfaceDescriptionOf } = captured.value;
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = captured.value;
   const { module: source } = modules.find(row => row.module.module === module);
-  const checked = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const checked = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const typeOf = type => fixture.types.readType(types, type);
   const signatureOf = signature => fixture.types.readSignature(types, signature);
   const methodOf = (receiver, name) => {
@@ -1516,10 +1516,10 @@ for (const wrapped of [false, true]) test(wrapped ? "an alias-wrapped self resul
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { modules, types, typeWork, interfaceDescriptionOf } = captured.value;
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = captured.value;
   const { nodes } = modules.find(row => row.module.module === module);
   const numbered = OpenedProgram.syntax(opened.program).get("/project/src/main.ts").outcome.numbering;
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const deps = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const typeOf = type => fixture.types.readType(types, type);
   const signatureOf = signature => fixture.types.readSignature(types, signature);
   const originalNode = nodes[numbered.ids.get(method)];

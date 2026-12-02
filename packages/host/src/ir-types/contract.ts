@@ -263,23 +263,32 @@ export type NominalDefinition =
   | { readonly kind: "alias"; readonly parameterCount: number }
   | ({ readonly kind: "merged-interface" } & InterfaceDeclarationSlots);
 
-export interface InterfaceDescriptionInventory {
+export interface MemberDescriptionInventory {
   readonly members: readonly MemberInventoryEntry[];
   readonly indexes: readonly IndexInventoryEntry[];
   readonly calls: readonly SigId[];
   readonly constructs: readonly SigId[];
 }
 
-export interface InterfaceDescriptionRecipe {
+export interface MemberDescriptionRecipe {
   readonly origin: Origin;
-  readonly inventory: (unit: UnitRequest) => Result<InterfaceDescriptionInventory>;
+  readonly inventory: (unit: UnitRequest) => Result<MemberDescriptionInventory>;
   readonly member: (unit: UnitRequest, selector: number | DeclaredMemberArms, access: MemberTypeAccess) => Result<MemberTypes>;
 }
 
 export interface CheckedInterfaceDescription {
   readonly group: InterfaceDeclarationSlots;
-  readonly recipe: InterfaceDescriptionRecipe;
+  readonly recipe: MemberDescriptionRecipe;
 }
+
+export interface CheckedClassDescription {
+  readonly definition: DefId;
+  readonly facet: "instance" | "value";
+  readonly parameters: readonly DefId[];
+  readonly recipe: MemberDescriptionRecipe;
+}
+
+export type ClassDescriptionOf = (definition: DefId, facet: CheckedClassDescription["facet"]) => CheckedClassDescription | null;
 
 export interface TypeVerificationInput {
   readonly table: TypeTable;

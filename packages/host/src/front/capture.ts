@@ -12,7 +12,7 @@ import type {
   CaptureDeps, CheckedProgram, RawArgumentBinding, RawAuthoredArgument, RawBinding, RawBindingTarget, RawCallSelection, RawCallableAssociation, RawCandidateList, RawCoreCapture, RawCheckedType, RawCheckerViews, RawComponent, RawComponentStep, RawDiagnosticCoverage, RawFact, RawIndexSignature, RawInferenceContribution, RawLiteral, RawMember, RawMemberOrigin, RawMemberKey, RawMemberTable, RawMemberUse, RawModule, RawModuleExport, RawModuleLink, RawNodeRef, RawParameter, RawPropertyName, RawProviderDeclaration, RawReference, RawSignature, RawStorageCapture, RawSymbol, RawTypeArgument, RawTypeForm,
 } from "./contract.js";
 import type { RawApplication, RawCallCandidate, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember,
-  RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
+  RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawMarkers, RawMemberHeader, RawNumericLiteral } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
@@ -82,6 +82,7 @@ interface CaptureTables {
   readonly interfaceGroups: { readonly byTarget: Map<Type, RawInterfaceGroup>; readonly rows: RawInterfaceGroup[] };
   readonly interfaceCapture: InterfaceCaptureSession;
   readonly interfaceDescriptions: Map<Type, RawInterfaceDescription>;
+  classDescriptions: Map<Type, RawClassDescription> | null;
   readonly symbolIds: Map<CheckerSymbol, RawSymbolId>;
   readonly signatureIds: Map<Signature, RawSignatureId>;
   readonly qualifiedSignatures: Map<Signature, Map<Node, Map<Type, Map<Node, Map<string, RawSignatureId>>>>>;
@@ -159,7 +160,7 @@ interface InterfaceDescriptionUse {
   readonly target: Type;
 }
 type BindingUse = ReceiverUse | CallableUse | MethodCalleeUse | SelectedMethodResult | UnionArmUse | AuthoredFormalArms | DeclaredArgumentsUse | TupleProjectionUse
-  | ContextualTupleUse | BindingPatternTuple | LiteralTupleUse | DirectResultUse | ComposedUnionUse | DeclaredRestUse | InterfaceDescriptionUse;
+  | ContextualTupleUse | BindingPatternTuple | LiteralTupleUse | DirectResultUse | ComposedUnionUse | DeclaredRestUse | InterfaceDescriptionUse | ClassSlotUse;
 type FormalUse = Node | CallbackInputUse | ReceiverProjectionUse | RestInput | ComposedUnionUse | SelectedMethodTuple;
 
 interface ReceiverProjectionUse {
@@ -347,6 +348,12 @@ interface MergedSlotUse {
   readonly kind: "merged-slot";
   readonly type: Type;
   readonly declarations: readonly [RawNodeRef, ...RawNodeRef[]];
+}
+
+interface ClassSlotUse {
+  readonly kind: "class-slot";
+  readonly type: Type;
+  readonly parameter: Node;
 }
 
 type TypeBindingUse = BindingUse | ResultBindingUse | CallbackInputUse | RestInput | ProjectedOperandUse | MergedSlotUse;
@@ -1048,7 +1055,7 @@ function primitiveBindingSource(scope: CaptureScope, element: Node, pattern: Nod
 }
 
 function capturedMembers(scope: CaptureScope, type: Type, properties: TypePropertyInventory<Diagnostic>,
-  task: TypeCapture, receiver: ReceiverUse | null): readonly RawMember[] | null {
+  task: TypeCapture, receiver: ReceiverUse | null, classSlots: ReadonlyMap<Type, ClassSlotUse> | null): readonly RawMember[] | null {
   const { position } = task;
   const parent = scope.tables.components[position];
   if (parent === undefined) return throwInvariant(invariant("A member inventory requires its actual captured source component."));
@@ -1192,7 +1199,10 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
         if (annotation?.type === property.type && annotation.causes.length === 0) authored = syntax;
       }
     }
-    const read = readType(property.type, step(origin, "read"), use ?? field?.arm ?? null, field?.annotation ?? syntax, authored);
+    const readUse = use ?? field?.arm ?? (classSlots === null || header.readKind !== "property" ? null
+      : selectedClassSlot(scope, classSlots, property.type, header.optional));
+    if (scope.meter.refusal !== null) return null;
+    const read = readType(property.type, step(origin, "read"), readUse, field?.annotation ?? syntax, authored);
     if (read === null) return null;
     let write: RawTypeId | null = null;
     if (!property.readonly) {
@@ -1208,13 +1218,21 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
         declaration = header.setters[0] ?? throwInvariant(invariant("A selected setter retains its actual captured source declaration."));
       } else if (header.getters.length !== 0) throw new TypeError("front: a writable accessor requires its actual setter association");
       const sameType = setter === undefined && type === property.type;
-      write = readType(type, step(declaration, "write"), sameType ? use ?? field?.arm ?? null : null,
+      write = readType(type, step(declaration, "write"), sameType ? readUse : null,
         sameType ? field?.annotation ?? syntax : undefined, sameType ? authored : null);
       if (write === null) return null;
     }
     members.push({ ...header, read: available(read), write: available(write) });
   }
   return members;
+}
+
+function selectedClassSlot(scope: CaptureScope, slots: ReadonlyMap<Type, ClassSlotUse>, selected: Type, optional: boolean): ClassSlotUse | null {
+  if (!admit(scope, "edges")) return null;
+  const direct = slots.get(selected);
+  if (direct !== undefined) return direct;
+  const present = optional ? undefinedUnionArms(scope, selected)?.value : undefined;
+  return present === undefined ? null : slots.get(present) ?? null;
 }
 
 function admittedTypeUse(scope: CaptureScope, use: OriginalTypeUse): Node | undefined {
@@ -2953,6 +2971,18 @@ function retainInterfaceDescription(scope: CaptureScope, application: TypeInterf
   return group;
 }
 
+function retainClassDescription(scope: CaptureScope, target: Type, type: Type, current: RawTypeId,
+  owner: RawNodeRef, facet: RawClassDescription["facet"]): boolean {
+  if (!admit(scope, "edges")) return false;
+  const { tables } = scope;
+  if (tables.interfaceCapture.descriptions?.has(target) === true || tables.classDescriptions?.has(target) === true) return true;
+  if (!admit(scope, "facts", tables.classDescriptions === null ? 3 : 2)) return false;
+  const template = target === type ? current : rawType(scope, () => withoutTypeCause(target), component(scope, owner, null), null);
+  if (template === null) return false;
+  (tables.classDescriptions ??= new Map()).set(target, { owner, facet, template });
+  return true;
+}
+
 function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
   rest: ReceiverUse | DeclaredRestUse | null, source: OriginalTypeUse | null, selectedType: Type,
   method: SelectedMethodResult | null): RawTypeForm | null {
@@ -3243,6 +3273,24 @@ function sourceEnvironment(scope: CaptureScope, type: Type): RawTypeForm | null 
   return result;
 }
 
+function captureParameter(scope: CaptureScope, declaration: Node): RawTypeForm | null {
+  const parameter = referenceTo(scope, scope.program, declaration);
+  if (scope.meter.refusal !== null) return null;
+  if (parameter === null) return throwInvariant(invariant("A checked type parameter declaration must belong to the actual captured source domain."));
+  const selected = scope.checked.ast.as.AsTypeParameterDeclaration(declaration);
+  if (selected === undefined) return throwInvariant(invariant("A checked type parameter must retain its actual syntax payload."));
+  const read = (node: Node | undefined): RawTypeId | null => {
+    if (node === undefined) return null;
+    const source = referenceTo(scope, scope.program, node);
+    return source === null ? null : rawType(scope, () => sourceType(scope, { kind: "annotation", node }), component(scope, source, null), source);
+  };
+  const constraint = read(selected.Constraint);
+  if (scope.meter.refusal !== null) return null;
+  const defaultType = read(selected.DefaultType);
+  if (scope.meter.refusal !== null) return null;
+  return { kind: "parameter", parameter, constraint, default: defaultType };
+}
+
 function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUse: OriginalTypeUse | null,
   bindingUse: BindingUse | null, projection: ProjectedOperandUse | null): RawTypeForm | null {
   const { position } = task;
@@ -3369,22 +3417,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       }
       throw new TypeError("front: a merged type parameter requires its actual selected declaration association");
     }
-    const ast = scope.checked.ast;
-    const parameter = referenceTo(scope, scope.program, declaration);
-    if (scope.meter.refusal !== null) return null;
-    if (parameter === null) return throwInvariant(invariant("A checked type parameter declaration must belong to the actual captured source domain."));
-    const selected = ast.as.AsTypeParameterDeclaration(declaration);
-    if (selected === undefined) return throwInvariant(invariant("A checked type parameter must retain its actual syntax payload."));
-    const read = (node: Node | undefined): RawTypeId | null => {
-      if (node === undefined) return null;
-      const source = referenceTo(scope, scope.program, node);
-      return source === null ? null : rawType(scope, () => sourceType(scope, { kind: "annotation", node }), component(scope, source, null), source);
-    };
-    const constraint = read(selected.Constraint);
-    if (scope.meter.refusal !== null) return null;
-    const defaultType = read(selected.DefaultType);
-    if (scope.meter.refusal !== null) return null;
-    return { kind: "parameter", parameter, constraint, default: defaultType };
+    return captureParameter(scope, declaration);
   }
   const literal = shape.getNumericLiteralTypeValue(type) !== undefined || shape.getStringLiteralTypeValue(type) !== undefined ||
     shape.getBooleanLiteralTypeValue(type) !== undefined;
@@ -3433,7 +3466,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (position === null) return null;
       const composed = bindingUse?.kind === "composed-union" ? bindingUse : null;
       const association = bindingUse?.kind === "callback" && bindingUse.type === member ? bindingUse
-        : composed?.reference === member ? composed.argument : null;
+        : composed?.reference === member ? composed.argument
+          : bindingUse?.kind === "class-slot" && bindingUse.type === member ? bindingUse : null;
       const source = bindingUse?.kind === "union-arm" && bindingUse.type === member ? bindingUse.source
         : written?.sources.get(member) ?? (composed?.bare === member ? composed.source : null);
       const operator = source === null || source === undefined ? null : signatureAnnotationOperator(scope, source, source);
@@ -3460,12 +3494,19 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     return throwInvariant(invariant("A projected method result needs its prepared native array and no authored use at the projected position."));
   type DeclaredType = Extract<RawTypeForm, { readonly kind: "declared" }>;
   let classFacet: DeclaredType["facet"] | null = null;
+  let classTarget: Type | null = null;
+  let classSlots: Map<Type, ClassSlotUse> | null = null;
   let nominalClass: DeclaredType | null = null;
   if (!preparing && symbol !== undefined && classCount === 1 && classDeclaration !== undefined) {
     if (!admit(scope, "edges")) return null;
-    if (shape.isTypeReference(type) && shape.getTypeReferenceTarget(type) === scope.checker.getDeclaredTypeOfSymbol(symbol))
+    const target = shape.isTypeReference(type) ? shape.getTypeReferenceTarget(type) : undefined;
+    if (target !== undefined && target === scope.checker.getDeclaredTypeOfSymbol(symbol)) {
       classFacet = "instance";
-    else if (scope.checker.getTypeOfSymbol(symbol) === type) classFacet = "value";
+      classTarget = target;
+    } else if (scope.checker.getTypeOfSymbol(symbol) === type) {
+      classFacet = "value";
+      classTarget = type;
+    }
   }
   const declaration = classFacet !== null ? classDeclaration : classCount === 0 && interfaceFragments === 1 ? interfaceFragment : undefined;
   if (!preparing && symbol !== undefined && declaration !== undefined) {
@@ -3479,7 +3520,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (scope.meter.refusal !== null) return null;
       if (source === null) return throwInvariant(invariant("A declared type requires its actual admitted declaration."));
       const parameters: RawNodeRef[] = [];
-      for (const parameter of classFacet === "value" ? [] : scope.checked.ast.typeParameters(declaration)) {
+      const formalNodes = classFacet === "value" ? [] : scope.checked.ast.typeParameters(declaration);
+      for (const parameter of formalNodes) {
         if (!admit(scope, "edges")) return null;
         if (parameter === undefined) return throwInvariant(invariant("A declared type's actual parameter inventory must be dense."));
         const reference = referenceTo(scope, scope.program, parameter);
@@ -3550,9 +3592,23 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         const tupleArgument: ProjectedOperandUse | null = selected === undefined && originalUse === null && task.bindingUse === null
           && parent.path?.step.kind === "result" && shape.isTuple(info.argument)
           ? { kind: "projected-operand", type: info.argument, role: "declared-tuple-argument" } : null;
+        let classSlot: ClassSlotUse | null = null;
+        if (classFacet === "instance" && classTarget === type && info.scope === "local" && info.parameter === info.argument && selected === undefined) {
+          if (!admit(scope, "edges")) return null;
+          const binder = scope.checker.getTypeSymbol(info.parameter);
+          if (binder !== undefined && scope.checker.getSymbolDeclarations(binder).length > 1) {
+            const formal = admittedTypeUse(scope, parameter);
+            if (formal === undefined || scope.checked.ast.parent(formal) !== declaration
+              || scope.checker.getSymbolAtLocation(scope.checked.ast.name(formal)) !== binder || classSlots?.has(info.parameter) === true)
+              return throwInvariant(invariant("A neutral class slot requires its own declared parameter and actual native binder."));
+            if (!admit(scope, "facts", classSlots === null ? 3 : 2)) return null;
+            classSlot = { kind: "class-slot", type: info.parameter, parameter: formal };
+            (classSlots ??= new Map()).set(info.parameter, classSlot);
+          }
+        }
         const argument = rawType(scope, () => withoutTypeCause(info.argument), position,
           operand ?? (selected != null && "Kind" in selected ? selected : null),
-          selected != null && !("Kind" in selected) ? selected : method?.tuple ?? restArgument ?? tupleArgument);
+          selected != null && !("Kind" in selected) ? selected : method?.tuple ?? restArgument ?? tupleArgument ?? classSlot);
         if (argument === null) return null;
         arguments_.push({ parameter, declaration: null, argument: available(argument), explicitTypeNode, defaultTypeNode: null, scope: info.scope });
       }
@@ -3572,6 +3628,8 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       const selectedForm: DeclaredType = { kind: "declared", declaration: source, facet: classFacet ?? "instance",
         parameters, arguments: arguments_, inventory: null, extent, nativeArrayReadonly: readonly };
       if (classFacet === null) return selectedForm;
+      if (classTarget === null) return throwInvariant(invariant("A class facet must retain its actual native description target."));
+      if (!retainClassDescription(scope, classTarget, type, task.id, source, classFacet)) return null;
       nominalClass = selectedForm;
     }
   }
@@ -3682,7 +3740,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       if (value === null) return null;
       indexes.push({ origin, key, value, readonly: selected.readonly });
     }
-    const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null);
+    const members = capturedMembers(scope, type, properties, task, bindingUse?.kind === "receiver" ? bindingUse : null, classSlots);
     if (members === null) return null;
     if (!hasInventory && !authoredObject && members.length === 0 && !preparing && nominalClass === null)
       throw new TypeError(`front: the captured form of the checker type ${scope.checker.typeToString(type)} is not implemented`);
@@ -4948,6 +5006,8 @@ function captureFacts(scope: CaptureScope): void {
           else if (next.bindingUse?.kind === "merged-slot") {
             if (next.bindingUse.type !== base) return throwInvariant(invariant("A merged slot argument must retain its actual native parameter."));
             captured = captureMergedParameter(scope, next.bindingUse.declarations);
+          } else if (use?.kind === "class-slot" && use.type === base) {
+            captured = captureParameter(scope, use.parameter);
           } else if (indexed && writtenKind !== "KindIndexedAccessType") {
             const position = scope.tables.components[next.position];
             if (position === undefined) return throwInvariant(invariant("An indexed answer must retain its actual component."));
@@ -6537,6 +6597,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       authoredSourceTypes: null, callReads: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
       interfaceGroups: { byTarget: new Map(), rows: [] }, interfaceCapture,
       interfaceDescriptions: new Map(),
+      classDescriptions: null,
       symbolIds: new Map(), signatureIds: new Map(),
       qualifiedSignatures: new Map(), activeTypes: new Map(), activeQualifiedTypes: new Map(),
       activeIndexedAliases: new Set(),
@@ -7020,18 +7081,21 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       ?? throwInvariant(invariant("Provider model projection must retain its first resource refusal.")), checkerDiagnostics) };
     publicLibraryModule = projected.module;
   }
-  if (scope.tables.interfaceDescriptions.size !== 0) {
-    const retained = scope.tables.interfaceDescriptions.size + (interfaceCapture.descriptions === null ? 1 : 0);
+  if (scope.tables.interfaceDescriptions.size !== 0 || scope.tables.classDescriptions !== null) {
+    const retained = scope.tables.interfaceDescriptions.size + (scope.tables.classDescriptions?.size ?? 0)
+      + (interfaceCapture.descriptions === null ? 1 : 0);
     if (!admit(scope, "facts", retained)) return { kind: "refused", diagnostics: captureRefusal(scope.meter.refusal
-      ?? throwInvariant(invariant("Retaining complete interface descriptions must preserve its actual first refusal.")), checkerDiagnostics) };
+      ?? throwInvariant(invariant("Retaining complete member descriptions must preserve its actual first refusal.")), checkerDiagnostics) };
     const descriptions = interfaceCapture.descriptions ??= new Set();
     for (const target of scope.tables.interfaceDescriptions.keys()) descriptions.add(target);
+    for (const target of scope.tables.classDescriptions?.keys() ?? []) descriptions.add(target);
   }
   const raw: RawModule = {
     module, tree,
     types: { types: scope.tables.types, components: scope.tables.components, signatures: scope.tables.signatures, members: scope.tables.members,
       symbols: scope.tables.symbols, candidates: scope.tables.candidates, dataLayouts, memoryDescriptors: scope.tables.memoryDescriptors,
-      interfaceGroups: scope.tables.interfaceGroups.rows, interfaceDescriptions: [...scope.tables.interfaceDescriptions.values()] },
+      interfaceGroups: scope.tables.interfaceGroups.rows, interfaceDescriptions: [...scope.tables.interfaceDescriptions.values()],
+      classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
     providerDeclarations, publicLibraryModule, references, links, exports, bindings,
     implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: [], storage, core,

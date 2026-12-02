@@ -8,7 +8,7 @@ import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyM
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedInterfaceDescription, InterfaceDeclarationSlots, InterfaceDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -42,6 +42,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
+  readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly libraries: Libraries;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
@@ -178,7 +179,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   const groups = new Map<DefId, InterfaceGroup>();
   const interfaceDescriptions = new Map<InterfaceGroup, CheckedInterfaceDescription>();
   const exactGroups = new Map<RawInterfaceGroupEvidence, InterfaceGroup>();
-  const retainDescription = (group: InterfaceGroup, recipe: InterfaceDescriptionRecipe | undefined): void => {
+  const retainDescription = (group: InterfaceGroup, recipe: MemberDescriptionRecipe | undefined): void => {
     if (recipe === undefined) return;
     const previous = interfaceDescriptions.get(group);
     if (previous !== undefined && previous.recipe !== recipe)
@@ -188,7 +189,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   for (const captured of raw.values()) {
     const groupRows = captured.types.interfaceGroups;
     const completed = checked.get(captured.module)?.interfaceDescriptions ?? fail("A captured module must have its actual lowered descriptions.");
-    const localDescriptions = new Map<number, InterfaceDescriptionRecipe>();
+    const localDescriptions = new Map<number, MemberDescriptionRecipe>();
     for (const row of completed) {
       const stop = admitTypePublicationStep(typeWork);
       if (stop !== null) return refuseTypeConstruction(typeWork, stop, captured.tree.origin,
@@ -299,6 +300,38 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     const group = groups.get(definition);
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
   };
+  let classDescriptions: Map<DefId, Map<CheckedClassDescription["facet"], CheckedClassDescription>> | null = null;
+  for (const lowered of checked.values()) for (let index = 0; index < lowered.classDescriptions.length; ++index) {
+    const unit = { query: "checkedClassDescriptions", key: [lowered.module.module, index] };
+    const stop = admitTypePublicationStep(typeWork);
+    if (stop !== null) return refuseTypeConstruction(typeWork, stop, lowered.module.tree.origin, unit);
+    const row = lowered.classDescriptions[index];
+    if (row === undefined) return fail("A checked class description inventory is dense.");
+    const read = admitTypePublicationStep(typeWork, 1 + row.definition.length);
+    if (read !== null) return refuseTypeConstruction(typeWork, read, lowered.module.tree.origin, unit);
+    const reference = sources.declarationSourceOf(row.definition);
+    const owner = reference === null ? null : sources.nodeOf(reference);
+    if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== row.definition)
+      return fail("A checked class description must name its actual class definition.");
+    const parameters = owner.tsonic.parameters;
+    if (row.parameters.length !== (row.facet === "instance" ? parameters.length : 0))
+      return fail("A class facet must retain its exact checked parameter inventory.");
+    for (let position = 0; position < row.parameters.length; ++position) {
+      const next = admitTypePublicationStep(typeWork);
+      if (next !== null) return refuseTypeConstruction(typeWork, next, owner.origin, unit);
+      if (row.parameters[position] !== parameters[position]?.declaration)
+        return fail("A class description must retain its own ordered checked binders.");
+    }
+    const previous = classDescriptions?.get(row.definition);
+    if (previous?.has(row.facet) === true) return fail("One checked class facet has one native description.");
+    const keep = admitTypePublicationStep(typeWork, 1, classDescriptions === null ? 4 : previous === undefined ? 3 : 1);
+    if (keep !== null) return refuseTypeConstruction(typeWork, keep, owner.origin, unit);
+    const catalogue = classDescriptions ??= new Map();
+    const facets = previous ?? new Map<CheckedClassDescription["facet"], CheckedClassDescription>();
+    if (previous === undefined) catalogue.set(row.definition, facets);
+    facets.set(row.facet, row);
+  }
+  const classDescriptionOf: ClassDescriptionOf = (definition, facet) => classDescriptions?.get(definition)?.get(facet) ?? null;
   const table = viewTypes(types);
   const checkedArrayMemberOf: CheckedArrayMemberOf = (selection, admit) => {
     const accessRead = admit(1, 0);
@@ -493,7 +526,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     nativeGuarantees.set(guarantee.declaration, guarantee);
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
-    value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, libraries: admitted.value,
+    value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf, libraries: admitted.value,
       nativeArrayAnnotationOf, checkedArrayMemberOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

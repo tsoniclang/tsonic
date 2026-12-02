@@ -1808,8 +1808,8 @@ test("equal native multi-slot receivers in different merged owners retain both a
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
-  const { modules, types, typeWork, interfaceDescriptionOf } = captured.value;
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf } = captured.value;
+  const deps = { modules, types, typeWork, interfaceDescriptionOf, classDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
   const owners = modules.find(row => row.module.module === module).module.tree.statements.nodes;
   const declaration = owners[0].members.nodes[1];
   const signatures = owners.map(owner => {

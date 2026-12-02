@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
-import type { DeclaredMemberArms, InterfaceDescriptionRecipe, IntrinsicMemberOrigin, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedPhase, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel, WellKnownSymbol } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
@@ -299,11 +299,18 @@ export interface RawTypeTable {
   readonly memoryDescriptors: readonly RawLayoutConstruction[];
   readonly interfaceGroups: readonly RawInterfaceGroup[];
   readonly interfaceDescriptions: readonly RawInterfaceDescription[];
+  readonly classDescriptions: readonly RawClassDescription[];
 }
 
 export interface RawInterfaceDescription {
   readonly group: RawInterfaceGroup;
   readonly shape: RawTypeId;
+}
+
+export interface RawClassDescription {
+  readonly owner: RawNodeRef;
+  readonly facet: "instance" | "value";
+  readonly template: RawTypeId;
 }
 
 export interface RawInterfaceGroup {
@@ -907,7 +914,8 @@ export interface LoweredModule {
   readonly module: HirModule;
   readonly nativeArrayAnnotationOf: (node: NodeId) => NativeArrayAnnotation | null;
   readonly nativeArrayMemberOf: (node: NodeId) => NativeArrayMemberSource | null;
-  readonly interfaceDescriptions: readonly { readonly ordinal: number; readonly recipe: InterfaceDescriptionRecipe }[];
+  readonly interfaceDescriptions: readonly { readonly ordinal: number; readonly recipe: MemberDescriptionRecipe }[];
+  readonly classDescriptions: readonly CheckedClassDescription[];
 }
 
 export type LowerModule = (
