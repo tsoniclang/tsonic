@@ -1,7 +1,7 @@
 import type { BodyId, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
 import type { Result, TextParseResult, UnitRequest, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeEvidence, TypeProductionRequest } from "./data.js";
-import type { DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
+import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
 export type { TypePublicationLimits, TypePublicationStop } from "./work.js";
@@ -283,12 +283,12 @@ export interface CheckedInterfaceDescription {
 
 export interface CheckedClassDescription {
   readonly definition: DefId;
-  readonly facet: "instance" | "value";
+  readonly facet: DeclaredFacet;
   readonly parameters: readonly DefId[];
   readonly recipe: MemberDescriptionRecipe;
 }
 
-export type ClassDescriptionOf = (definition: DefId, facet: CheckedClassDescription["facet"]) => CheckedClassDescription | null;
+export type ClassDescriptionOf = (definition: DefId, facet: DeclaredFacet) => CheckedClassDescription | null;
 
 export interface TypeVerificationInput {
   readonly table: TypeTable;

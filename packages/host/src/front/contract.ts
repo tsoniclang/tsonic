@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
-import type { CheckedClassDescription, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedPhase, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel, WellKnownSymbol } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
@@ -244,7 +244,7 @@ export type RawTypeForm =
       readonly spans: readonly { readonly type: RawTypeId; readonly tail: string }[] }
   | { readonly kind: "self"; readonly owner: RawNodeRef }
   | { readonly kind: "enum"; readonly declaration: RawNodeRef }
-  | { readonly kind: "declared"; readonly declaration: RawNodeRef; readonly facet: "instance" | "value";
+  | { readonly kind: "declared"; readonly declaration: RawNodeRef; readonly facet: DeclaredFacet;
       readonly parameters: readonly RawNodeRef[]; readonly arguments: readonly RawTypeArgument[];
       readonly inventory: RawMemberTableId | null; readonly nativeArrayReadonly: boolean | null;
       readonly extent: RawFact<{ readonly length: bigint; readonly runtimeBase: "number" | "bigint" } | null> }
@@ -309,7 +309,7 @@ export interface RawInterfaceDescription {
 
 export interface RawClassDescription {
   readonly owner: RawNodeRef;
-  readonly facet: "instance" | "value";
+  readonly facet: DeclaredFacet;
   readonly template: RawTypeId;
 }
 

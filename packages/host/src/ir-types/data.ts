@@ -239,6 +239,8 @@ export interface FixedExtent {
   readonly runtimeBase: "number" | "bigint";
 }
 
+export type DeclaredFacet = "instance" | "value";
+
 export type TypeTerm =
   | { readonly kind: "primitive"; readonly primitive: NativePrimitive }
   | { readonly kind: "template-literal"; readonly head: string;
@@ -257,7 +259,7 @@ export type TypeTerm =
   | { readonly kind: "callable"; readonly calls: readonly SigId[]; readonly constructs: readonly SigId[] }
   | { readonly kind: "source-environment"; readonly members: readonly MemberInventoryEntry[] }
   | { readonly kind: "declared"; readonly definition: DefId; readonly arguments: readonly TyId[];
-      readonly facet: "instance" | "value"; readonly extent: FixedExtent | null }
+      readonly facet: DeclaredFacet; readonly extent: FixedExtent | null }
   | { readonly kind: "merged-interface"; readonly definitions: readonly DefId[]; readonly arguments: readonly TyId[] }
   | { readonly kind: "alias-application"; readonly declaration: DefId; readonly arguments: readonly TyId[] }
   | { readonly kind: "construction-reference"; readonly definition: ConstructionDefinition; readonly arguments: readonly TyId[] }
