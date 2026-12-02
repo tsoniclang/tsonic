@@ -2037,6 +2037,46 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("constructor constraints request their own construct endpoint without making the instance result a body operand", () => {
+  const program = ready(`
+    function control(): boolean { return true; }
+    class First { constructor(flag: boolean) { let copied: boolean = flag; copied = false; } }
+    class Second { constructor(flag: boolean) {} }
+  `);
+  const [first, second] = program.checked.tree.statements.nodes.slice(1).map(owner => owner.members.nodes[0]);
+  const reference = first.tsonic.body;
+  const group = program.inputs.groups.find(row => row.bodies.includes(reference));
+  const pending = wiring.infer.constraintsOf(program.inputs.inference, group);
+  assert.equal(pending.kind, "paused");
+  const position = pending.requests.findIndex(row => row.request?.definition === first.tsonic.definition);
+  assert.ok(position >= 0);
+  assert.deepEqual(pending.requests[position], { kind: "declaredSignatureOf", request: {
+    definition: first.tsonic.definition, endpoint: "api-body", ordinal: 0, bindings: { kind: "parametric" },
+  } });
+  const answers = pending.requests.map(row => {
+    assert.equal(row.kind, "declaredSignatureOf");
+    const result = program.database.run(program.queries.declaredSignatureOf, row.request);
+    assert.equal(result.kind, "completed");
+    return { kind: "declaredSignatureOf", value: result.value };
+  });
+  const construct = answers[position].value;
+  assert.equal(construct.kind, "construct");
+  assert.equal(construct.declaration, first.tsonic.definition);
+  assert.equal(fixture.types.readType(program.interner, construct.result).kind, "declared");
+  const wrong = program.database.run(program.queries.declaredSignatureOf,
+    { ...pending.requests[position].request, definition: second.tsonic.definition });
+  assert.equal(wrong.kind, "completed");
+  assert.throws(() => wiring.infer.resumeConstraintsOf(program.inputs.inference, pending.paused,
+    answers.map((row, index) => index === position ? { ...row, value: wrong.value } : row)), /actual requested declaration/);
+  const done = wiring.infer.resumeConstraintsOf(program.inputs.inference, pending.paused, answers);
+  assert.equal(done.kind, "done");
+  assert.equal(done.value.kind, "ok");
+  const constraints = done.value.value.constraints.find(row => row.body === reference);
+  assert.ok(constraints);
+  assert.equal(constraints.constraints.some(row => row.kind === "flow" && row.role === "return"), false);
+  assert.ok(constraints.constraints.some(row => row.kind === "flow" && row.role === "assignment"));
+});
+
 test("constraint discovery refuses with each original cause of the actual group before requesting semantic work", () => {
   const program = ready("function read(): boolean { missingLeft; function inside(): boolean { return missingInner; } return missingRight; } "
     + "function separate(): boolean { return missingElsewhere; }");
