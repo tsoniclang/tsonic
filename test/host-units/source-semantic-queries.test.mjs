@@ -2037,6 +2037,40 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("a static member receiver uses the actual class value facet, not a callable endpoint", () => {
+  const actual = ready(`
+    export function read(): boolean { return First.flag; }
+    export function other(): boolean { return Second.flag; }
+    interface First { marker?: boolean; }
+    class First { static flag: boolean = true; }
+    class Second { static flag: boolean = true; }
+  `);
+  const [read, other, fragment, first] = actual.checked.tree.statements.nodes;
+  const group = actual.inputs.groups.find(row => row.bodies.includes(read.tsonic.body));
+  const receiver = read.body.statements.nodes[0].expression.expression;
+  const crossed = other.body.statements.nodes[0].expression.expression;
+  assert.deepEqual(receiver.tsonic.resolution.definitions, [fragment.tsonic.definition, first.tsonic.definition]);
+  const deps = actual.inputs.inference;
+  const advanced = wiring.infer.constraintsOf(deps, group);
+  assert.equal(advanced.kind, "paused");
+  const answers = advanced.requests.map(row => {
+    assert.equal(row.kind, "declaredSignatureOf");
+    assert.equal(row.request.definition, read.tsonic.definition);
+    const answer = actual.database.run(actual.queries.declaredSignatureOf, row.request);
+    assert.equal(answer.kind, "completed");
+    return { kind: "declaredSignatureOf", value: answer.value };
+  });
+  const completed = wiring.infer.resumeConstraintsOf(deps, advanced.paused, answers);
+  assert.equal(completed.kind, "done");
+  assert.equal(completed.value.kind, "ok");
+  const [member] = completed.value.value.constraints[0].constraints.filter(row => row.kind === "member");
+  assert.equal(member.receiver, receiver.tsonic.value.views.read.value);
+  const type = fixture.types.readType(actual.interner, member.receiver);
+  assert.deepEqual([type.kind, type.facet, type.definition, type.arguments], ["declared", "value", first.tsonic.definition, []]);
+  receiver.tsonic.value.views.read = crossed.tsonic.value.views.read;
+  assert.throws(() => wiring.infer.resumeConstraintsOf(deps, advanced.paused, answers), /a class value must retain its actual checked declaration and value facet/u);
+});
+
 test("a static block has its own execution-only placement and cannot borrow a peer's block", () => {
   const actual = ready(`
     function control(value: boolean): boolean { return value; }

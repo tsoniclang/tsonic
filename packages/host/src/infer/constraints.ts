@@ -1450,6 +1450,8 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
     const declarationWork = admitTypePublicationStep(deps.typeWork, resolution.definitions.length);
     if (declarationWork !== null) return refuseTypeConstruction(deps.typeWork, declarationWork, node.origin, unit);
     const signatures: Signature["id"][] = [];
+    let classValue: TyId | null = null;
+    let typeOnly = false;
     for (const definition of resolution.definitions) {
       const item = walk.generation.deps.itemOf(definition);
       if (resolution.definitions.length === 1 && item.kind === "VariableDeclaration") {
@@ -1474,6 +1476,23 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
         return enumValueType(walk, item, definition);
       }
       if (name.role === "assignment-target") return callerDefect(PORT, "a static assignment targets an actual variable declaration");
+      if (item.kind === "InterfaceDeclaration") {
+        typeOnly = true;
+        continue;
+      }
+      if (item.kind === "ClassDeclaration" || item.kind === "ClassExpression") {
+        const paid = admitTypePublicationStep(deps.typeWork, 2);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+        const read = name.value.views.read;
+        if (read.kind !== "available") return notInferredYet(PORT, "a class reference's actual checked value facet", node.origin);
+        const term = readType(deps.types, read.value);
+        if (classValue !== null || signatures.length !== 0 || item.tsonic.definition !== definition || term.kind !== "declared" || term.definition !== definition
+          || term.facet !== "value" || term.arguments.length !== 0)
+          return callerDefect(PORT, "a class value must retain its actual checked declaration and value facet");
+        classValue = read.value;
+        continue;
+      }
+      if (classValue !== null) return callerDefect(PORT, "a class value must retain its one actual value declaration");
       const endpoints = endpointsOf(item, definition);
       const endpointStop = admitTypePublicationStep(deps.typeWork, endpoints.length);
       if (endpointStop !== null) return refuseTypeConstruction(deps.typeWork, endpointStop, node.origin, unit);
@@ -1486,6 +1505,8 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
         signatures.push(present(walk.generation.signatures.get(signatureRequestKey(request)), "the actual declared callee signature").id);
       }
     }
+    if (classValue !== null) return classValue;
+    if (typeOnly && signatures.length === 0) return notInferredYet(PORT, "a type-only declaration without an actual value", node.origin);
     const table = viewTypes(deps.types);
     const result = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
       typeBase: table.terms.length, signatureBase: table.signatures.length,
