@@ -5,7 +5,7 @@ import type {
   CheckedCallableType, CheckedClass, CheckedClassExpression, CheckedDeclarationFacts, CheckedExpression, CheckedFieldSelector, CheckedInstantiation, CheckedIteration,
   CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
-  HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
+  HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirConstructSelection, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
   HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
@@ -219,10 +219,19 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
       return admit(2, 1, () => following(captured(argument.tuple, optional(tuple => vector(tuple, project.type))),
         tuple => copied({ kind: "spread", expression: argument.expression, tuple })));
     })), args => following(vector(row.typeArguments, project.type), typeArguments =>
-      following(captured(row.resolvedSignature, optionalSignature), resolvedSignature =>
-        following(optional(authoredOffers)(row.authoredOffers), offers => copied({
-          kind: row.kind, receiver: row.receiver, arguments: args, typeArguments, candidates: row.candidates, resolvedSignature, authoredOffers: offers,
-        }))))));
+      following(captured(row.resolvedSignature, optionalSignature), (resolvedSignature): SyntaxCopyResult<HirApplication, Stop> => {
+        const { kind } = row;
+        const common = () => ({ receiver: row.receiver, arguments: args, typeArguments, candidates: row.candidates, resolvedSignature });
+        return kind === "construct"
+          ? following(optional(constructSelection)(row.selection), selection => copied({ ...common(), kind, selection }))
+          : following(optional(authoredOffers)(row.authoredOffers), offers => copied({ ...common(), kind, authoredOffers: offers }));
+      }))));
+  }
+
+  function constructSelection(row: HirConstructSelection): SyntaxCopyResult<HirConstructSelection, Stop> {
+    return admit(5, 1, () => following(project.type(row.instance), instance =>
+      following(project.signature(row.offer), offer => following(project.signature(row.originalSignature), originalSignature =>
+        copied({ allocated: row.allocated, instance, offer, originalSignature, originalOwner: row.originalOwner })))));
   }
 
   function authoredOffers(row: HirAuthoredOffers): SyntaxCopyResult<HirAuthoredOffers, Stop> {

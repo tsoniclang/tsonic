@@ -1231,6 +1231,9 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
     function pair<T>(value: T): [T, boolean] { return [value, true]; }
     export function numeric(value: number): [number, boolean] { return pair(value); }
     export function flag(value: boolean): [boolean, boolean] { return pair(value); }
+    class Original<T> { constructor(value: T) {} }
+    class Allocated<U> extends Original<U> {}
+    export function construct(value: boolean) { return new Allocated<boolean>(value); }
   `);
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
@@ -1332,6 +1335,19 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
   assert.equal(movedContribution, true, "actual generic evidence crosses a nonidentity type or signature mapping");
   assert.deepEqual(syntax.nodeOf(callable).tsonic.signatures.map(row => row.signature),
     callable.tsonic.signatures.map(row => rewrite.signature(row.signature)));
+  const construction = nodes.find(node => node.kind === "NewExpression");
+  const application = construction.tsonic.application.value;
+  const mapped = syntax.nodeOf(construction).tsonic.application.value;
+  const { selection } = application;
+  assert.notEqual(selection.offer, selection.originalSignature);
+  assert.equal(mapped.resolvedSignature.value, rewrite.signature(application.resolvedSignature.value));
+  assert.deepEqual(mapped.selection, {
+    allocated: selection.allocated, instance: rewrite.type(selection.instance),
+    offer: rewrite.signature(selection.offer), originalSignature: rewrite.signature(selection.originalSignature),
+    originalOwner: selection.originalOwner,
+  });
+  assert.equal(mapped.selection.instance !== selection.instance || mapped.selection.offer !== selection.offer
+    || mapped.selection.originalSignature !== selection.originalSignature, true);
   const view = checkedSourceViews([{ module: checked, nodes }]);
   const qualified = { kind: "body", value: { body: run.body, node: run.root.id } };
   const crossed = { kind: "body", value: { body: checked.bodies.find(body => body !== run).body, node: run.root.id } };
@@ -3645,7 +3661,8 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
         { kind: "spread", expression: holder.arguments.nodes[1].expression.id, tuple },
       ] : kind === "accessor-get" ? [] : [{ kind: "value", expression: expression.right.id }];
       const application = { kind, receiver: kind === "call" || kind === "construct" ? null : holder.expression.id,
-        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved, authoredOffers: null };
+        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved,
+        ...(kind === "construct" ? { selection: null } : { authoredOffers: null }) };
       if (kind === "call" || kind === "construct") holder.tsonic.application = available(application);
       else holder.tsonic.accessor = available(application);
       value.bodies[0].candidateLists = [{ id: 0, candidates: [] }];
@@ -3675,7 +3692,8 @@ for (const kind of ["call", "construct"])
       const left = { kind: "value", expression: first.id };
       const right = { kind: "value", expression: second.id };
       invocation.tsonic.application = available({ kind, receiver: null, arguments: [left, right], typeArguments: [],
-        candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null });
+        candidates: unavailable(), resolvedSignature: available(null),
+        ...(kind === "construct" ? { selection: null } : { authoredOffers: null }) });
       const decoded = roundtrip(value, `${kind}/${change}`).value;
       const decodedInvocation = decoded.tree.statements.nodes[0].expression;
       const application = decodedInvocation.tsonic.application.value;
@@ -3683,7 +3701,17 @@ for (const kind of ["call", "construct"])
       if (change === "crossed") application.arguments[1].expression = decodedInvocation.expression.id;
       if (change === "reordered") application.arguments.reverse();
       if (change === "wrong-role") application.arguments[0] = { ...left, kind: "spread", tuple: unavailable() };
-      if (change === "wrong-kind") application.kind = kind === "call" ? "construct" : "call";
+      if (change === "wrong-kind") {
+        if (kind === "call") {
+          delete application.authoredOffers;
+          application.kind = "construct";
+          application.selection = null;
+        } else {
+          delete application.selection;
+          application.kind = "call";
+          application.authoredOffers = null;
+        }
+      }
       assert.deepEqual(product.verifyHir(decoded, contextFor(value)), change === "none" ? [] : [
         violation("node-reference", nodeSite(invocation.id), "application arguments must retain their exact authored roles in this execution"),
       ], change);
@@ -3693,7 +3721,7 @@ for (const kind of ["call", "construct"])
 test("HIR an authored construction without parentheses retains zero argument roles", () => {
   const construction = syntax("NewExpression", 0, { expression: nameExpression("Factory"), typeArguments: null,
     arguments: null, tsonic: { ...expressionMetadata(), application: available({ kind: "construct", receiver: null,
-      arguments: [], typeArguments: [], candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null }) } });
+      arguments: [], typeArguments: [], candidates: unavailable(), resolvedSignature: available(null), selection: null }) } });
   const original = expressionModule(construction);
   const decoded = roundtrip(original, "construction without parentheses").value;
   const invocation = decoded.tree.statements.nodes[0].expression;

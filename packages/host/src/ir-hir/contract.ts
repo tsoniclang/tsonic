@@ -4029,15 +4029,25 @@ export interface HirAuthoredOffers {
   readonly selected: number;
 }
 
-export interface HirApplication {
-  readonly kind: "call" | "construct" | "accessor-get" | "accessor-set";
+export interface HirConstructSelection {
+  readonly allocated: ItemNodeRef;
+  readonly instance: TyId;
+  readonly offer: SigId;
+  readonly originalSignature: SigId;
+  readonly originalOwner: ItemNodeRef;
+}
+
+interface HirApplicationFields {
   readonly receiver: NodeId | null;
   readonly arguments: readonly HirArgument[];
   readonly typeArguments: readonly TyId[];
   readonly candidates: CapturedFact<CandidateListId>;
   readonly resolvedSignature: CapturedFact<SigId | null>;
-  readonly authoredOffers: HirAuthoredOffers | null;
 }
+
+export type HirApplication = HirApplicationFields &
+  ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
+    | { readonly kind: "call" | "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {
   readonly id: CandidateListId;

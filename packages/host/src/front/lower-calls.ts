@@ -5,7 +5,7 @@ import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/cont
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
-import { convertRawType, rawSignatureParameter, signatureOf } from "./type-conversion.js";
+import { convertRawType, originalConstructSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
 
 function fail(message: string): never {
@@ -206,8 +206,28 @@ interface LoweredCandidate {
   readonly declaration: RawNodeRef;
 }
 
-interface LoweredApplicableCall extends LoweredCandidate {
-  readonly authoredOffers: Hir.HirAuthoredOffers | null;
+type LoweredApplicableCall = LoweredCandidate & (
+  { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers }
+  | { readonly kind: "construct"; readonly selection: Hir.HirConstructSelection });
+
+function lowerConstructSelection(conversion: TypeConversion, candidate: RawCallCandidate, offered: RawSignature,
+  read: Hir.CapturedFact<TyId>): ConversionResult<Hir.HirConstructSelection> {
+  const paid = admitTypePublicationStep(conversion.typeWork, 6, 2);
+  if (paid !== null) return paid;
+  const classOwner = candidate.application.classOwner;
+  if (classOwner === null || read.kind !== "available")
+    return fail("an applicable construction requires its actual allocated class and instance");
+  const original = originalConstructSignature(conversion, offered, offered.declaration);
+  if (original.kind !== "complete") return original;
+  const offer = signatureOf(conversion, offered.id);
+  if (offer.kind !== "complete") return offer;
+  const originalSignature = signatureOf(conversion, original.value.id);
+  if (originalSignature.kind !== "complete") return originalSignature;
+  const originalOwner = readSignature(conversion.deps.types, originalSignature.value)?.owner;
+  if (originalOwner?.kind !== "item")
+    return fail("an applicable construction requires its actual original constructor owner");
+  return { kind: "complete", value: { allocated: { owner: conversion.deps.definitionOf(classOwner), node: classOwner.node },
+    instance: read.value, offer: offer.value, originalSignature: originalSignature.value, originalOwner: originalOwner.value } };
 }
 
 interface CallOffersSource {
@@ -290,10 +310,14 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
   }
   const checked = lowerCandidate(conversion, node, candidate, selectedOriginal, contextual, read);
   if (checked.kind !== "complete") return checked;
-  if (node.kind === "NewExpression") return { kind: "complete", value: { ...checked.value, authoredOffers: null } };
+  if (node.kind === "NewExpression") {
+    const selection = lowerConstructSelection(conversion, candidate, checked.value.declared, read);
+    if (selection.kind !== "complete") return selection;
+    return { kind: "complete", value: { ...checked.value, kind: "construct", selection: selection.value } };
+  }
   const offers = lowerAuthoredOffers(conversion, ordered, length, declarationOrdinal, checked.value, source);
   if (offers.kind !== "complete") return offers;
-  return { kind: "complete", value: { ...checked.value, authoredOffers: offers.value } };
+  return { kind: "complete", value: { ...checked.value, kind: "call", authoredOffers: offers.value } };
 }
 
 function directChildOf(child: DefId, owner: DefId): boolean {

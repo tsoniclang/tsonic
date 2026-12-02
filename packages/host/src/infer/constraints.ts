@@ -646,8 +646,9 @@ function* checkerApplicationChildren(deps: InferenceInputs, body: BodyId,
 }
 
 function authoredExecutableFamily(deps: InferenceInputs, node: CallExpression<CheckedPhase>, application: HirApplication) {
+  if (application.kind !== "call") return null;
   const offers = application.authoredOffers;
-  if (application.kind !== "call" || application.receiver !== null || offers === null || offers.declarations.length < 2) return null;
+  if (application.receiver !== null || offers === null || offers.declarations.length < 2) return null;
   const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
   const start = admit();
   if (start !== null) return start;
@@ -707,7 +708,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
       const family = authoredExecutableFamily(deps, current, application);
       if (family !== null && "kind" in family) return family;
       if (family !== null) {
-        if (candidates.kind !== "available")
+        if (application.kind !== "call" || candidates.kind !== "available")
           return callerDefect(PORT, "an authored offer traversal must retain its separate checked application evidence");
         const saved = admitTypePublicationStep(deps.typeWork, 1, authored === null ? 2 : 1);
         if (saved !== null) return saved;

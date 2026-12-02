@@ -101,6 +101,21 @@ export function signatureOf(conversion: TypeConversion, id: RawSignatureId): Con
   return { kind: "complete", value: converted };
 }
 
+export function originalConstructSignature(conversion: TypeConversion, offered: RawSignature,
+  declaration: RawNodeRef | null): ConversionResult<RawSignature> {
+  let source = offered;
+  for (let target = source.target; target !== null; target = source.target) {
+    const stop = admitTypePublicationStep(conversion.typeWork);
+    if (stop !== null) return stop;
+    const next = conversion.raw.types.signatures[target];
+    if (next?.kind !== "construct" || next.id !== target
+      || (declaration === null ? next.declaration !== null : !sameSource(next.declaration, declaration)))
+      throw new TypeError("front: a construct offer must retain its actual original signature");
+    source = next;
+  }
+  return { kind: "complete", value: source };
+}
+
 function createGraph(conversion: TypeConversion): TypeGraph {
   const snapshot = viewTypes(conversion.deps.types);
   return { conversion, typeBase: snapshot.terms.length, signatureBase: snapshot.signatures.length,

@@ -226,11 +226,21 @@ function candidateData(value: Hir.HirCandidate): HirDataWork {
 }
 
 function applicationData(value: Hir.HirApplication): HirDataWork {
-  return recordData(value.kind, value, () => [fieldData("receiver", nullableData(value.receiver, nodeIdData)),
+  const { kind } = value;
+  return recordData(kind, value, () => [fieldData("receiver", nullableData(value.receiver, nodeIdData)),
     fieldData("arguments", arrayData(value.arguments, argumentData)), fieldData("typeArguments", arrayData(value.typeArguments, typeData)),
     fieldData("candidates", capturedData(value.candidates, candidateIdData)),
     fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData))),
-    fieldData("authoredOffers", nullableData(value.authoredOffers, authoredOffersData))]);
+    kind === "construct" ? fieldData("selection", nullableData(value.selection, constructSelectionData))
+      : fieldData("authoredOffers", nullableData(value.authoredOffers, authoredOffersData))]);
+}
+
+function constructSelectionData(value: Hir.HirConstructSelection): HirDataWork {
+  return recordData("HirConstructSelection", value, () => [
+    fieldData("allocated", itemRefData(value.allocated)), fieldData("instance", typeData(value.instance)),
+    fieldData("offer", signatureData(value.offer)), fieldData("originalSignature", signatureData(value.originalSignature)),
+    fieldData("originalOwner", itemRefData(value.originalOwner)),
+  ]);
 }
 
 function authoredOffersData(value: Hir.HirAuthoredOffers): HirDataWork {

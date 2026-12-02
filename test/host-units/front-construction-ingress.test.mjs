@@ -296,6 +296,12 @@ test("Checked construction keeps the actual callee, argument roles and instantia
     assert.equal(result.kind, "declared");
     assert.equal(result.facet, "instance");
     assert.equal(result.definition, owner.tsonic.definition);
+    const selection = application.value.selection;
+    assert.deepEqual(selection.allocated, { owner: owner.tsonic.definition, node: owner.id });
+    assert.equal(selection.instance, signature.result);
+    const terminal = selected ?? owner;
+    assert.deepEqual(selection.originalOwner, { owner: terminal.tsonic.definition, node: terminal.id });
+    if (selected !== null) assert.equal(selection.originalSignature, selected.tsonic.signatures[0].signature);
   }
 });
 
@@ -336,6 +342,55 @@ test("Checked generic constructions retain explicit, inferred and defaulted clas
     assert.deepEqual(candidate.bindings.value.classBindings, [{ kind: "bound", parameter, type: result.arguments[0] }]);
     assert.deepEqual(candidate.bindings.value.selfBindings, [{ kind: "bound", owner: box.tsonic.definition, type: expression.tsonic.views.read.value }]);
   }
+});
+
+test("inherited Checked construction preserves the original constructor independently of its offer", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf(`
+    class Base<T> { constructor(value: T) {} }
+    class Middle<U> extends Base<U> {}
+    class Derived<V> extends Middle<V> {}
+    class Implicit {}
+    class Leaf extends Implicit {}
+    export function explicit(value: boolean) { return new Derived<boolean>(value); }
+    export function implicit() { return new Leaf(); }
+  `);
+  const [base, , derived, implicit, leaf, explicit, createLeaf] = checked.tree.statements.nodes;
+  const selectionOf = callable => callable.body.statements.nodes[0].expression.tsonic.application.value.selection;
+  const explicitSelection = selectionOf(explicit);
+  const implicitSelection = selectionOf(createLeaf);
+  const constructor = base.members.nodes[0];
+  assert.deepEqual(explicitSelection.allocated, { owner: derived.tsonic.definition, node: derived.id });
+  assert.deepEqual(explicitSelection.originalOwner, { owner: constructor.tsonic.definition, node: constructor.id });
+  assert.equal(explicitSelection.originalSignature, constructor.tsonic.signatures[0].signature);
+  assert.notEqual(explicitSelection.offer, explicitSelection.originalSignature);
+  const parameters = signature => fixture.types.readSignature(interner, signature).typeParameters.map(row => row.declaration);
+  const classParameter = owner => checked.items.find(row => row.node === owner.typeParameters.nodes[0].id).definition;
+  assert.deepEqual(parameters(explicitSelection.offer), [classParameter(derived)]);
+  assert.deepEqual(parameters(explicitSelection.originalSignature), [classParameter(base)]);
+  assert.deepEqual(implicitSelection.allocated, { owner: leaf.tsonic.definition, node: leaf.id });
+  assert.deepEqual(implicitSelection.originalOwner, { owner: implicit.tsonic.definition, node: implicit.id });
+  assert.notEqual(implicitSelection.offer, implicitSelection.originalSignature);
+  const implicitTerminal = fixture.types.readSignature(interner, implicitSelection.originalSignature);
+  assert.equal(implicitTerminal.declaration, null);
+  assert.deepEqual(implicitTerminal.owner, { kind: "item", value: implicitSelection.originalOwner });
+
+  const text = fixture.hir.printHir(checked);
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  const verify = change => {
+    const decoded = fixture.hir.parseHir(text);
+    assert.equal(decoded.kind, "parsed");
+    const application = decoded.value.tree.statements.nodes[5].body.statements.nodes[0].expression.tsonic.application.value;
+    assert.deepEqual(application.selection, explicitSelection);
+    change(application);
+    return fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).map(row => row.rule);
+  };
+  assert.deepEqual(verify(() => {}), []);
+  assert.deepEqual(verify(application => { application.selection = null; }), ["candidate-endpoints"]);
+  assert.deepEqual(verify(({ selection }) => { selection.originalSignature = selection.offer; }), ["candidate-endpoints"]);
+  assert.deepEqual(verify(({ selection }) => { selection.offer = selection.originalSignature; }), ["candidate-endpoints"]);
+  assert.deepEqual(verify(({ selection }) => { selection.originalOwner = implicitSelection.originalOwner; }), ["candidate-endpoints"]);
+  assert.equal(fixture.hir.parseHir(text.replace("selection=HirConstructSelection", "authoredOffers=HirConstructSelection")).kind !== "parsed", true);
 });
 
 test("a decoded construction cannot borrow a resolved constructor and class from another invocation", async () => {
@@ -504,7 +559,8 @@ test("a refused Checked construction keeps the original diagnostic without an ap
   const application = written.tsonic.application.value;
   const [candidate] = body.candidateLists[application.candidates.value].candidates;
   assert.equal(application.resolvedSignature.kind, "unavailable");
-  assert.equal(application.authoredOffers, null);
+  assert.equal(application.selection, null);
+  assert.equal(Object.hasOwn(application, "authoredOffers"), false);
   assert.equal(candidate.declaration, owner.members.nodes[0].tsonic.definition);
   assert.equal(candidate.conditionalFailure.kind, "available");
   const [cause] = application.resolvedSignature.causes;

@@ -5,7 +5,7 @@ import { admitTypePublicationStep, compareIndexSignatures, compareMemberKeys, re
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import type { RawFact, RawMember, RawMemberTable, RawNodeRef } from "./contract.js";
 import { lowerMemberHeader } from "./lower-members.js";
-import { convertRawType, signatureOf } from "./type-conversion.js";
+import { convertRawType, originalConstructSignature, signatureOf } from "./type-conversion.js";
 import type { ConversionStop, TypeConversion } from "./type-conversion.js";
 
 interface SelectedMember {
@@ -101,16 +101,9 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
       let authored: SigId | null = null;
       const declaration = offered.declaration;
       if (declaration !== null) {
-        let source = offered;
-        for (let target = source.target; target !== null; target = source.target) {
-          const targetRead = admit(unit);
-          if (targetRead !== null) return targetRead;
-          const next = conversion.raw.types.signatures[target];
-          if (next?.kind !== "construct" || next.id !== target || !sameSource(next.declaration, declaration))
-            throw new TypeError("front: a declared construct offer must retain the original signature of the same declaration");
-          source = next;
-        }
-        const originalSignature = signatureOf(conversion, source.id);
+        const source = originalConstructSignature(conversion, offered, declaration);
+        if (source.kind !== "complete") return refusal(unit, source);
+        const originalSignature = signatureOf(conversion, source.value.id);
         if (originalSignature.kind !== "complete") return refusal(unit, originalSignature);
         authored = originalSignature.value;
       }

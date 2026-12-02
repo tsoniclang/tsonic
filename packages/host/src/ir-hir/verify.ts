@@ -586,12 +586,13 @@ function verifyAuthoredOffers(captured: CapturedFact<HirApplication>, original: 
   const invalid = () => report("candidate-original-order", site, "an applicable call must retain its actual declaration offers and checker selection");
   const originalCapture = original?.kind === "CallExpression" ? original.tsonic.application : null;
   const actual = originalCapture?.kind === "available" ? originalCapture.value : null;
-  const expected = actual?.authoredOffers ?? null;
+  const expected = actual?.kind === "call" ? actual.authoredOffers : null;
   if (captured.kind === "unavailable") {
     if (expected !== null) invalid();
     return;
   }
   const application = captured.value;
+  if (application.kind !== "call") return;
   const { authoredOffers: offered, candidates, resolvedSignature } = application;
   const list = candidates.kind === "available" && validHirIndex(candidates.value) ? entry.body?.candidateLists[candidates.value] : undefined;
   const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
@@ -638,9 +639,16 @@ function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewEx
   const originalSignature = expected?.resolvedSignature;
   const resolved = selected?.kind === "available" ? selected.value : null;
   const authored = originalSignature?.kind === "available" ? originalSignature.value : null;
-  if (resolved === null && authored === null) return;
+  const selection = application?.kind === "construct" ? application.selection : null;
+  const originalSelection = expected?.kind === "construct" ? expected.selection : null;
+  if (resolved === null && authored === null && selection === null && originalSelection === null) return;
   if (resolved === null || !validHirIndex(resolved) || resolved !== authored || application?.kind !== "construct"
-    || expected?.kind !== "construct" || application.receiver !== null || application.authoredOffers !== null
+    || expected?.kind !== "construct" || application.receiver !== null || selection === null || originalSelection === null
+    || selection.allocated.owner !== originalSelection.allocated.owner || selection.allocated.node !== originalSelection.allocated.node
+    || selection.instance !== originalSelection.instance || selection.offer !== originalSelection.offer
+    || selection.originalSignature !== originalSelection.originalSignature
+    || selection.originalOwner.owner !== originalSelection.originalOwner.owner
+    || selection.originalOwner.node !== originalSelection.originalOwner.node
     || application.candidates.kind !== "available" || expected.candidates.kind !== "available"
     || application.candidates.value !== expected.candidates.value
     || application.typeArguments.length !== expected.typeArguments.length
@@ -650,13 +658,28 @@ function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewEx
   const signature = context.types.signatures[resolved];
   const candidates = entry.body?.candidateLists[application.candidates.value];
   const candidate = candidates?.candidates[0];
-  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value
+  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value || result.value !== selection.instance
     || signature?.kind !== "construct" || signature.result !== result.value || candidates?.id !== application.candidates.value
     || candidates.candidates.length !== 1 || candidate?.ordinal !== 0 || candidate.appliedSignature.kind !== "available"
     || candidate.appliedSignature.value !== resolved || candidate.conditionalFailure.kind !== "available"
     || candidate.conditionalFailure.value !== null) return invalid();
   const instance = context.types.terms[result.value];
+  const allocated = context.nodeOf({ kind: "item", value: selection.allocated });
+  const offer = context.types.signatures[selection.offer];
+  const terminal = context.types.signatures[selection.originalSignature];
+  const owner = context.nodeOf({ kind: "item", value: selection.originalOwner });
   if (instance?.kind !== "declared" || instance.facet !== "instance" || instance.extent !== null
+    || instance.definition !== selection.allocated.owner
+    || (allocated?.kind !== "ClassDeclaration" && allocated?.kind !== "ClassExpression")
+    || allocated.id !== selection.allocated.node || allocated.tsonic.definition !== selection.allocated.owner
+    || offer?.kind !== "construct" || offer.declaration !== signature.declaration
+    || terminal?.kind !== "construct" || terminal.declaration !== signature.declaration || terminal.owner?.kind !== "item"
+    || terminal.owner.value.owner !== selection.originalOwner.owner || terminal.owner.value.node !== selection.originalOwner.node
+    || owner?.id !== selection.originalOwner.node
+    || (terminal.declaration === null
+      ? (owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression") || owner.tsonic.definition !== selection.originalOwner.owner
+      : owner.kind !== "Constructor" || owner.tsonic.definition !== terminal.declaration
+        || !owner.tsonic.signatures.some(endpoint => endpoint.signature === selection.originalSignature))
     || candidate.declaration !== (signature.declaration ?? instance.definition)
     || signature.declaration === null && (signature.owner?.kind !== "item" || signature.owner.value.owner !== instance.definition))
     invalid();

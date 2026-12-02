@@ -1429,7 +1429,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let candidates: readonly Hir.HirCandidate[];
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
-  let authoredOffers: Hir.HirAuthoredOffers | null;
+  let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null }
+    | { readonly kind: "construct"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   if (call.kind === "applicable") {
     const selected = lowerCall(lowering, node, call, contextual, lowering, read);
@@ -1438,7 +1439,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     candidates = [candidate];
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
-    authoredOffers = selected.value.authoredOffers;
+    application = selected.value.kind === "call" ? { kind: "call", authoredOffers: selected.value.authoredOffers }
+      : { kind: "construct", selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
     const rejected = lowerRejectedCall(lowering, node, call, contextual, read);
@@ -1446,7 +1448,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     candidates = rejected.value.candidates;
     typeArguments = [];
     resolvedSignature = rejected.value.failure;
-    authoredOffers = null;
+    application = node.kind === "CallExpression" ? { kind: "call", authoredOffers: null }
+      : { kind: "construct", selection: null };
     declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];
@@ -1483,8 +1486,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   }
   lists.push({ id, candidates });
   lowering.candidateLists.set(body, lists);
-  return { kind: "complete", declaration, value: { kind: node.kind === "CallExpression" ? "call" : "construct", receiver: null, arguments: arguments_,
-    typeArguments, candidates: { kind: "available", value: id }, resolvedSignature, authoredOffers } };
+  return { kind: "complete", declaration, value: { ...application, receiver: null, arguments: arguments_,
+    typeArguments, candidates: { kind: "available", value: id }, resolvedSignature } };
 }
 
 function statement(lowering: Lowering, node: Hir.Statement<Syntax>): Hir.Statement<Checked> {

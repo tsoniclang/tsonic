@@ -1548,7 +1548,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     }
     const endpointStop = verifyCallEndpoints(decision, application.node, input.types,
       { advertised: declarationOf(decision.advertised.declaration), api: declarationOf(decision.api.declaration),
-        candidates: actualCandidates, authoredOffers: original?.authoredOffers ?? null, activated }, admit, emit);
+        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated }, admit, emit);
     if (endpointStop !== null) return { kind: "resource-stop", stop: endpointStop };
   }
   for (const instance of semantics.initializers) {

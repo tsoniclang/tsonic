@@ -71,14 +71,31 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
     const selected = read("selected", readers().scalar_number);
     return { fields: [declarations, selected], value: () => ({ declarations: declarations.value(), selected: selected.value() }) };
   });
+  const constructSelection = recordReader<Hir.HirConstructSelection>("HirConstructSelection", read => {
+    const allocated = read("allocated", readers().record_8);
+    const instance = read("instance", readers().identity_t);
+    const offer = read("offer", readers().identity_sig);
+    const originalSignature = read("originalSignature", readers().identity_sig);
+    const originalOwner = read("originalOwner", readers().record_8);
+    return { fields: [allocated, instance, offer, originalSignature, originalOwner],
+      value: () => ({ allocated: allocated.value(), instance: instance.value(), offer: offer.value(),
+        originalSignature: originalSignature.value(), originalOwner: originalOwner.value() }) };
+  });
   const application = (kind: Hir.HirApplication["kind"]) => recordReader<Hir.HirApplication>(kind, read => {
       const field_receiver = read("receiver", unionReader<Ids.NodeId | null>(() => [readers().scalar_null, readers().identity_n]));
       const field_arguments = read("arguments", sequenceReader(unionReader<Hir.HirArgument>(() => [readers().record_221, readers().record_222])));
       const field_typeArguments = read("typeArguments", sequenceReader(readers().identity_t));
       const field_candidates = read("candidates", unionReader<Hir.CapturedFact<Ids.CandidateListId>>(() => [readers().record_224, readers().record_10]));
       const field_resolvedSignature = read("resolvedSignature", unionReader<Hir.CapturedFact<Ids.SigId | null>>(() => [readers().record_225, readers().record_10]));
-      const field_authoredOffers = read("authoredOffers", unionReader<Hir.HirAuthoredOffers | null>(() => [readers().scalar_null, authoredOffers]));
-      return { fields: [field_receiver, field_arguments, field_typeArguments, field_candidates, field_resolvedSignature, field_authoredOffers], value: () => ({ kind, receiver: field_receiver.value(), arguments: field_arguments.value(), typeArguments: field_typeArguments.value(), candidates: field_candidates.value(), resolvedSignature: field_resolvedSignature.value(), authoredOffers: field_authoredOffers.value() }) };
+      const fields = [field_receiver, field_arguments, field_typeArguments, field_candidates, field_resolvedSignature];
+      const common = () => ({ receiver: field_receiver.value(), arguments: field_arguments.value(), typeArguments: field_typeArguments.value(),
+        candidates: field_candidates.value(), resolvedSignature: field_resolvedSignature.value() });
+      if (kind === "construct") {
+        const selection = read("selection", unionReader<Hir.HirConstructSelection | null>(() => [readers().scalar_null, constructSelection]));
+        return { fields: [...fields, selection], value: () => ({ ...common(), kind, selection: selection.value() }) };
+      }
+      const offers = read("authoredOffers", unionReader<Hir.HirAuthoredOffers | null>(() => [readers().scalar_null, authoredOffers]));
+      return { fields: [...fields, offers], value: () => ({ ...common(), kind, authoredOffers: offers.value() }) };
     });
   const record_220 = application("call");
   const record_221 = recordReader<{ readonly kind: "value"; readonly expression: Ids.NodeId; }>("value", read => {
