@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import { before, test } from "node:test";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { checkedDomain } from "./fixtures/front/checked-domain.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 
 let fixture;
 let wiring;
@@ -90,8 +91,97 @@ test("candidate requests borrow the checked bodyless endpoint and reject a cross
 
 function verifyRecord(program, record) {
   return irInfer.verifyInference({ ...record, ...verificationViews(program, record),
-    placedSignatureOf: body => record.placements.get(body) ?? null, readySourceField: program.deps.readySourceField });
+    placedSignatureOf: body => record.placements.get(body) ?? null, readySourceField: program.deps.readySourceField,
+    authoredCallOffersOf: () => null });
 }
+
+test("ordered native offer continuations stop before reading a later Checked row", async () => {
+  const { usedPublicationWork, usedPublicationRecords, publicationRefusalOf } = await import("../../packages/host/dist/ir-types/work.js");
+  const source = "function choose(flag: boolean): boolean; function choose(flag: boolean): boolean;"
+    + " function choose(flag: boolean): boolean { return flag; }"
+    + " export function use(flag: boolean): boolean { return choose(flag); }";
+  const state = ready(source);
+  const [first, second, implementation, use] = state.checked.tree.statements.nodes;
+  const group = state.groups.find(row => row.bodies.includes(use.tsonic.body));
+  const body = state.domain.bodyOf.get(use.tsonic.body);
+  const application = body.root.statements.nodes[0].expression.tsonic.application.value;
+  const { declarations } = application.authoredOffers;
+  const originals = declarations.slice();
+  const checkedList = body.candidateLists[application.candidates.value];
+  const checkedCandidate = checkedList.candidates[0];
+  let checkerReads = 0;
+  Object.defineProperty(checkedList.candidates, 0, { configurable: true, get() {
+    checkerReads += 1;
+    return checkedCandidate;
+  } });
+  const unit = { query: "solutionOf", key: group.id };
+  let reads = [];
+  let typeWork;
+  for (const [position, offer] of originals.entries()) Object.defineProperty(declarations, position, { configurable: true, get() {
+    reads.push({ position, work: usedPublicationWork(typeWork), records: usedPublicationRecords(typeWork) });
+    return offer;
+  } });
+  const signature = (request, inputs) => {
+    const step = wiring.decls.declaredSignatureOf(inputs, request.request, state.domain.sources.cuts);
+    assert.deepEqual([step.kind, step.value.kind], ["done", "ok"]);
+    return { kind: "declaredSignatureOf", value: step.value.value };
+  };
+  const prepare = (maximumWork, maximumCreatedRecords = 100000) => {
+    reads = [];
+    typeWork = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const deps = { ...state.deps, typeWork };
+    const inputs = { ...state.inputs, typeWork };
+    let generated = wiring.infer.constraintsOf(deps, group);
+    if (generated.kind === "paused") generated = wiring.infer.resumeConstraintsOf(deps, generated.paused,
+      generated.requests.map(request => signature(request, inputs)));
+    assert.deepEqual([generated.kind, generated.value.kind], ["done", "ok"]);
+    assert.deepEqual(reads, []);
+    return { deps, inputs, generated: generated.value.value,
+      solving: wiring.infer.solveGroup(deps, group, generated.value.value, unit) };
+  };
+  const accepted = prepare(100000);
+  assert.equal(accepted.solving.kind, "paused");
+  assert.deepEqual(reads.map(row => row.position), [0]);
+  assert.equal(accepted.solving.requests[0].request.definition, first.tsonic.definition);
+  const firstAdmission = reads[0];
+  const advertised = signature(accepted.solving.requests[0], accepted.inputs);
+  const selected = wiring.infer.resumeSolveGroup(accepted.deps, accepted.solving.paused, [advertised]);
+  assert.equal(selected.kind, "paused");
+  assert.equal(selected.requests[0].request.definition, implementation.tsonic.definition);
+  assert.equal(selected.requests[0].request.endpoint, "api-body");
+  assert.deepEqual(reads.map(row => row.position), [0]);
+  assert.throws(() => wiring.infer.resumeSolveGroup(accepted.deps, accepted.solving.paused, [advertised]),
+    /resume the active authored offer once/u);
+  const physical = signature(selected.requests[0], accepted.inputs);
+  const implementationPlaced = wiring.infer.resumeSolveGroup(accepted.deps, selected.paused, [physical]);
+  assert.equal(implementationPlaced.kind, "paused");
+  assert.equal(implementationPlaced.paused.kind, "placement");
+  assert.deepEqual(reads.map(row => row.position), [0]);
+  assert.equal(checkerReads, 0);
+
+  const crossed = prepare(100000);
+  const peer = signature({ request: { ...crossed.solving.requests[0].request, definition: second.tsonic.definition } }, crossed.inputs);
+  assert.throws(() => wiring.infer.resumeSolveGroup(crossed.deps, crossed.solving.paused, [peer]), /actual completed Decls answer/u);
+  assert.deepEqual(reads.map(row => row.position), [0]);
+  const wrongRole = prepare(100000);
+  const offered = signature(wrongRole.solving.requests[0], wrongRole.inputs);
+  const bodyRequest = wiring.infer.resumeSolveGroup(wrongRole.deps, wrongRole.solving.paused, [offered]);
+  assert.equal(bodyRequest.requests[0].request.endpoint, "api-body");
+  assert.throws(() => wiring.infer.resumeSolveGroup(wrongRole.deps, bodyRequest.paused, [offered]), /actual completed Decls answer/u);
+  assert.equal(checkerReads, 0);
+
+  for (const [work, records] of [[firstAdmission.work - 1, 100000], [100000, firstAdmission.records - 1]]) {
+    const refused = prepare(work, records);
+    assert.deepEqual([refused.solving.kind, refused.solving.value.kind], ["done", "refused"]);
+    assert.deepEqual(reads, []);
+    const original = publicationRefusalOf(typeWork);
+    const retry = wiring.infer.solveGroup(refused.deps, group, refused.generated, unit);
+    assert.deepEqual([retry.kind, retry.value.kind], ["done", "refused"]);
+    assert.equal(retry.value.diagnostics[0] === original.diagnostics[0], true);
+    assert.equal(refused.solving.value.diagnostics[0] === original.diagnostics[0], true);
+    assert.deepEqual(reads, []);
+  }
+});
 
 function drive(program) {
   const completed = new Map();
@@ -268,7 +358,7 @@ test("verified group placement retains the actual endpoint and rejects a same-ta
   const answer = first.handoff.answers[0];
   const foreign = second.handoff.answers[0];
   const views = verificationViews(program, first);
-  const complete = handoff => completeInference(first.group, first.generated, first, views, handoff, program.deps.hirBody, program.deps.readySourceField);
+  const complete = handoff => completeInference(first.group, first.generated, first, views, handoff, program.deps.hirBody, program.deps.readySourceField, () => null);
   assert.equal(complete(first.handoff).placed.get(body) === answer.value, true);
   assert.equal(views.types.signatures[foreign.value.signature.id] === foreign.value.signature, true);
   assert.throws(() => complete({ ...first.handoff, answers: [foreign] }), /actual complete bindings/u);
@@ -285,7 +375,7 @@ test("verified group placement retains the actual endpoint and rejects a same-ta
   const crossedResult = { ...first, solution: { ...first.solution, bodies: [{ ...first.solution.bodies[0], signature: crossedId }] } };
   const crossedHandoff = { ...first.handoff, answers: [{ ...answer, value: { ...answer.value, signature: crossed } }] };
   assert.throws(() => completeInference(first.group, first.generated, crossedResult, verificationViews(program, crossedResult),
-    crossedHandoff, program.deps.hirBody, program.deps.readySourceField), /actual checked signature owner occurrence/u);
+    crossedHandoff, program.deps.hirBody, program.deps.readySourceField, () => null), /actual checked signature owner occurrence/u);
   for (const request of [
     { ...answer.value.request, endpoint: "api-signature" },
     { ...answer.value.request, ordinal: 1 },
@@ -804,7 +894,7 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
     record.contributions.reduce((count, contribution) => count + contribution.reads.length, 0),
     record.contributions.reduce((count, contribution) => count + contribution.bounds.length, 0),
     record.solution.constraints.length], [2, 3, 2, 2, 3]);
-  const observed = { kind: "call", occurrence: actual.constraint.occurrence, origin: actual.origin, scope: actual.scope };
+  const observed = { kind: "call", occurrence: actual.constraint.occurrence, origin: actual.origin, scope: actual.scope, authored: null };
   const generated = { constraints: record.constraints, outsideParts: [], selectionContexts: [observed] };
   const unit = { query: "solutionOf", key: record.group.id };
   const crossed = { ...generated, selectionContexts: [{ ...observed, occurrence: actual.constraint.application.arguments[0].occurrence }] };
@@ -828,7 +918,7 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
 function callContext(program, group, constraint) {
   const body = program.domain.bodyOf.get(constraint.occurrence.body);
   const node = program.domain.nodeOf({ kind: "body", value: constraint.occurrence });
-  return { origin: node.origin, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
+  return { origin: node.origin, authored: false, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
     unit: { query: "solutionOf", key: group.id } };
 }
 
@@ -866,7 +956,7 @@ test("constructed call result categories retain the selected native carrier with
     const evidence = [value(calleeType), value(constraint.application.result)];
     const scheme = program.deps.rules.constraints.call;
     const enumeration = scheme.enumerate({ group: record.group.id, reference: { body: system.body, index: 0 },
-      constraint, variables: system.variables, candidates, evidence, remainingContributions: 1 });
+      constraint, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false });
     assert.equal(enumeration.kind, "ok");
     const result = scheme.evaluate({ ...callContext(program, record.group, original),
       constraint, contribution: enumeration.value[0], evidence, candidates, reads: [] });
@@ -893,7 +983,7 @@ test("actual fixed call arguments retain their checked source and reject malform
     constraint.application.callee, constraint.application.result, constraint.application.arguments[0].type,
   ]);
   const enumerate = selected => scheme.enumerate({ group: record.group.id, reference: { body: system.body, index: 0 },
-    constraint: selected, variables: system.variables, candidates, evidence, remainingContributions: 1 });
+    constraint: selected, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false });
   const enumeration = enumerate(constraint);
   assert.equal(enumeration.kind, "ok");
   const evaluate = (rows, selected = candidates) => scheme.evaluate({ ...callContext(program, record.group, constraint), constraint, contribution: enumeration.value[0],

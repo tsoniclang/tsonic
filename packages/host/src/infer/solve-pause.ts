@@ -1,9 +1,10 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { NodeRef, Origin } from "../ids/contract.js";
+import type { DefId, NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
-import type { BindingScope, BindingVector, MemberInventory } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
+import type { HirAuthoredOffers, HirCallableFamily } from "../ir-hir/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
 
@@ -15,7 +16,8 @@ export type Reached =
   | { readonly kind: "op"; readonly constraint: Extract<Constraint, { readonly kind: "op" }>; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "eq"; readonly constraint: Extract<Constraint, { readonly kind: "eq" }>; readonly evidence: readonly InferenceValue[] }
   | { readonly kind: "call"; readonly constraint: Extract<Constraint, { readonly kind: "call" }>;
-      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly scope: BindingScope }
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly scope: BindingScope;
+      readonly authored: { readonly offers: HirAuthoredOffers; readonly family: HirCallableFamily } | null }
   | { readonly kind: "construct-literal"; readonly constraint: Extract<Constraint, { readonly kind: "construct-literal" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly bindings: BindingVector }
   | { readonly kind: "default"; readonly constraint: DefaultConstraint; readonly evidence: readonly InferenceValue[] }
@@ -95,54 +97,79 @@ export interface MemberSolvePause<Suspension> {
   readonly suspension: Suspension;
 }
 
-interface PendingMemberSolve<Deps, Generated, State> {
-  readonly frame: SolveFrame<Deps, Generated>;
-  readonly pending: PendingMember<State>;
-  issued: MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>> | null;
-  consumed: boolean;
+export type OfferRequest = { readonly kind: "declaredSignatureOf"; readonly request: SignatureRequest }
+  | { readonly kind: "form-cut"; readonly definition: DefId; readonly at: NodeRef };
+
+export interface OfferSolvePause<Suspension> {
+  readonly kind: "offer";
+  readonly occurrence: NodeRef;
+  readonly requests: readonly [OfferRequest];
+  readonly suspension: Suspension;
 }
 
-export class MemberSolveSuspension<Deps, Generated, State> {
-  readonly #state: PendingMemberSolve<Deps, Generated, State>;
+type PendingSolve<Deps, Generated, State, Offer> = { issued: object | null } & (
+  { readonly kind: "member"; readonly frame: SolveFrame<Deps, Generated>; readonly pending: PendingMember<State> }
+  | { readonly kind: "offer"; readonly deps: Deps; readonly continuation: Offer });
 
-  private constructor(key: typeof authority, state: PendingMemberSolve<Deps, Generated, State>) {
+export class SolveSuspension<Deps, Generated, State, Offer = never> {
+  readonly #state: PendingSolve<Deps, Generated, State, Offer>;
+
+  private constructor(key: typeof authority, state: PendingSolve<Deps, Generated, State, Offer>) {
     if (key !== authority) badPause();
     this.#state = state;
   }
 
-  static issue<Deps, Generated, State>(key: typeof authority, frame: SolveFrame<Deps, Generated>, pending: PendingMember<State>,
-    occurrence: NodeRef): MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>> {
+  static issue<Deps, Generated, State, Offer, Pause extends object>(key: typeof authority,
+    state: PendingSolve<Deps, Generated, State, Offer>, wrap: (suspension: SolveSuspension<Deps, Generated, State, Offer>) => Pause): Pause {
     if (key !== authority) return badPause();
-    const state: PendingMemberSolve<Deps, Generated, State> = { frame, pending, issued: null, consumed: false };
-    const pause: MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>> = {
-      kind: "member", occurrence, requests: pending.requests, suspension: new MemberSolveSuspension(authority, state),
-    };
+    const pause = wrap(new SolveSuspension(authority, state));
     state.issued = pause;
     return pause;
   }
 
-  static take<Deps, Generated, State>(key: typeof authority, suspension: MemberSolveSuspension<Deps, Generated, State>, deps: Deps,
-    pause: MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>>): PendingMemberSolve<Deps, Generated, State> {
-    if (key !== authority || typeof suspension !== "object" || suspension === null || !(#state in suspension))
-      return badPause();
+  static take<Deps, Generated, State, Offer>(key: typeof authority, kind: "member" | "offer",
+    suspension: SolveSuspension<Deps, Generated, State, Offer>, pause: object, deps: Deps): PendingSolve<Deps, Generated, State, Offer> {
+    if (key !== authority) return badPause();
+    if (typeof suspension !== "object" || suspension === null || !(#state in suspension))
+      return badPause(kind);
     const state = suspension.#state;
-    if (state.issued !== pause || state.frame.deps !== deps || state.consumed) return badPause();
-    state.consumed = true;
+    if (state.issued !== pause || state.kind !== kind || (state.kind === "member" ? state.frame.deps : state.deps) !== deps)
+      return badPause(kind);
+    state.issued = null;
     return state;
   }
 }
 
 export function issueMemberSolve<Deps, Generated, State>(frame: SolveFrame<Deps, Generated>, pending: PendingMember<State>,
-  occurrence: NodeRef): MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>> {
-  return MemberSolveSuspension.issue(authority, frame, pending, occurrence);
+  occurrence: NodeRef): MemberSolvePause<SolveSuspension<Deps, Generated, State>> {
+  const state: PendingSolve<Deps, Generated, State, never> = { kind: "member", frame, pending, issued: null };
+  return SolveSuspension.issue(authority, state,
+    (suspension: SolveSuspension<Deps, Generated, State>) => ({ kind: "member", occurrence, requests: pending.requests, suspension }));
 }
 
 export function takeMemberSolve<Deps, Generated, State>(deps: Deps,
-  pause: MemberSolvePause<MemberSolveSuspension<Deps, Generated, State>>): PendingMemberSolve<Deps, Generated, State> {
-  return MemberSolveSuspension.take(authority, pause.suspension, deps, pause);
+  pause: MemberSolvePause<SolveSuspension<Deps, Generated, State>>) {
+  const state = SolveSuspension.take(authority, "member", pause.suspension, pause, deps);
+  if (state.kind !== "member") return badPause("member");
+  return state;
 }
 
-function badPause(): never {
+export function issueOfferSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: OfferRequest,
+  continuation: Continuation): OfferSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
+  const state: PendingSolve<Deps, never, never, Continuation> = { kind: "offer", deps, continuation, issued: null };
+  return SolveSuspension.issue(authority, state,
+    (suspension: SolveSuspension<Deps, never, never, Continuation>) => ({ kind: "offer", occurrence, requests: [request], suspension }));
+}
+
+export function takeOfferSolve<Deps, Continuation>(deps: Deps,
+  pause: OfferSolvePause<SolveSuspension<Deps, never, never, Continuation>>): Continuation {
+  const state = SolveSuspension.take(authority, "offer", pause.suspension, pause, deps);
+  return state.kind === "offer" ? state.continuation : badPause("offer");
+}
+
+function badPause(kind?: "member" | "offer"): never {
   return throwInvariant({ owner: "infer", query: null, origin: null,
-    message: "ResumeSolveGroup: resume the active member contribution once in its actual solve." });
+    message: kind === undefined ? "ResumeSolveGroup: only the actual solve can issue a suspension."
+      : kind === "member" ? "ResumeSolveGroup: resume the active member contribution once in its actual solve."
+      : "ResumeSolveGroup: resume the active authored offer once in its own solve." });
 }

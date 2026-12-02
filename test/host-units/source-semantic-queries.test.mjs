@@ -2153,6 +2153,7 @@ test("recursive generic inference defers the candidate with its distinct placed 
       }) },
     placedSignatureOf: identity => identity === original.body ? original.signature : null,
     readySourceField: program.inputs.inference.readySourceField,
+    authoredCallOffersOf: () => null,
     ...program.verification(group, publication.constraints, publication) }).map(row => row.rule);
   assert.deepEqual(verify({ ...deferred, invocation: { ...deferred.invocation, input: { ...deferred.invocation.input,
     candidates: [{ ...application, apiSignature: original.signature }],
@@ -2258,6 +2259,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const placed = new Map(publication.solution.bodies.map(body => [body.body, body.signature]));
   const invalid = irInfer.verifyInference({ group, constraints: publication.constraints.constraints, contributions: publication.contributions,
     solution: crossed, placedSignatureOf: body => placed.get(body) ?? null, readySourceField: program.inputs.inference.readySourceField,
+    authoredCallOffersOf: () => null,
     ...program.verification(group, publication.constraints, publication) });
   assert.deepEqual(invalid.map(({ rule, detail }) => [rule, detail.map(part => part.value)]), [["endpoint-agreement", ["completion"]]]);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
@@ -3771,7 +3773,7 @@ test("reference argument mapping verifies the actual finalized source slot, not 
     ...program.verification(group, publication.constraints, publication), types: fixture.types.viewTypes(program.interner),
     group, constraints: publication.constraints.constraints, contributions: publication.contributions, solution,
     placedSignatureOf: body => publication.placed.get(body)?.signature.id ?? null,
-    readySourceField: program.inputs.inference.readySourceField, selectedNativeFacts: program.snapshot.nativeFacts,
+    readySourceField: program.inputs.inference.readySourceField, selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null,
   });
   assert.deepEqual(verify(publication.solution), []);
   const crossed = { ...mapping, view: { ...mapping.view, caller: mapping.view.formal } };
@@ -3822,7 +3824,7 @@ test("actual selected member constraints retain their checked origins and distin
   assert.deepEqual(inferIr.parseConstraints(inferIr.printConstraints(set)), { kind: "parsed", value: set });
   const verification = program.verification(group, generated.value.value, null);
   assert.deepEqual(inferIr.verifyInference({ ...verification, group, constraints: generated.value.value.constraints, placedSignatureOf: () => null,
-    readySourceField: program.inputs.inference.readySourceField, contributions: [], solution: null,
+    readySourceField: program.inputs.inference.readySourceField, authoredCallOffersOf: () => null, contributions: [], solution: null,
     bindingScopes: set.constraints.filter(constraint => constraint.kind === "flow" || constraint.kind === "member")
       .map(() => program.descriptions.get(source.owner).generics) }), []);
   const scheme = program.inputs.inference.rules.constraints.member;

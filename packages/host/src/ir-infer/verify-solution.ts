@@ -115,7 +115,7 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
     previous = parameter.parameter;
     if ((parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument") && (!ordinal(parameter.argument) ||
       operandCount !== null && parameter.argument >= operandCount ||
-      parameter.kind === "converted-argument" && (!ordinal(parameter.component) || parameter.passing !== "by-value") ||
+      parameter.kind === "converted-argument" && parameter.passing !== "by-value" ||
       parameter.component !== null && (!ordinal(parameter.component) || arguments_ !== null &&
         arguments_[parameter.argument]?.tuple?.[parameter.component] === undefined)))
       emit(output, "parameter-mapping-total", site, "arguments");
@@ -126,6 +126,14 @@ function mappingReferences(context: SolutionContext, decision: ApplicationDecisi
         : formal?.type !== conversion.to || source !== undefined && finalizedType(source) !== conversion.from
           || conversion.from === conversion.to)
         emit(output, "parameter-mapping-total", site, "component");
+    }
+    if (parameter.kind === "converted-argument" && parameter.component === null) {
+      const source = arguments_?.[parameter.argument];
+      const conversion = parameter.conversion;
+      if (conversion.kind !== "literal-fit" || input.types.terms[conversion.from]?.kind !== "literal"
+        || conversion.from === conversion.to || formal?.type !== conversion.to
+        || source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== conversion.from))
+        emit(output, "parameter-mapping-total", site, "scalar-conversion");
     }
     if (parameter.kind === "reference-argument") {
       const source = arguments_?.[parameter.argument];
@@ -320,17 +328,26 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
           ? constraint.value.application.arguments : null;
         let applied = decision.application.api.signature;
         if (constraint?.value.kind === "call" || constraint?.value.kind === "construct") {
-          const list = inventory.candidates.get(candidateKey(constraint.set.body, constraint.value.application.candidates));
-          const candidate = ordinal(decision.application.candidate) && list !== undefined
-            ? inventory.originalCandidates.get(list)?.get(decision.application.candidate) : undefined;
-          if (candidate === undefined || candidate === null) emit(output, "candidate-reference", site, "candidate");
-          else if (candidate.declaration !== decision.application.advertised.declaration)
-            emit(output, "endpoint-agreement", site, "candidate");
-          else if (candidate.endpoints.kind !== "available"
-            || callableEndpointKey(candidate.endpoints.value.advertised) !== callableEndpointKey(decision.application.advertised)
-            || callableEndpointKey(candidate.endpoints.value.api) !== callableEndpointKey(decision.application.api))
-            emit(output, "endpoint-agreement", site, "candidate");
-          else applied = candidate.endpoints.value.apiSignature;
+          const authored = constraint.value.kind === "call" && decision.application.advertised.role === "advertised"
+            ? input.authoredCallOffersOf(constraint.value.occurrence, constraint.value.application.candidates) : null;
+          if (authored !== null && authored.declarations.length > 1 && ordinal(decision.application.candidate)) {
+            const offer = authored.declarations[decision.application.candidate];
+            if (offer === undefined || offer.declaration !== decision.application.advertised.declaration ||
+              offer.signature !== decision.application.advertised.signature)
+              emit(output, "endpoint-agreement", site, "authored-offer");
+          } else {
+            const list = inventory.candidates.get(candidateKey(constraint.set.body, constraint.value.application.candidates));
+            const candidate = ordinal(decision.application.candidate) && list !== undefined
+              ? inventory.originalCandidates.get(list)?.get(decision.application.candidate) : undefined;
+            if (candidate === undefined || candidate === null) emit(output, "candidate-reference", site, "candidate");
+            else if (candidate.declaration !== decision.application.advertised.declaration)
+              emit(output, "endpoint-agreement", site, "candidate");
+            else if (candidate.endpoints.kind !== "available"
+              || callableEndpointKey(candidate.endpoints.value.advertised) !== callableEndpointKey(decision.application.advertised)
+              || callableEndpointKey(candidate.endpoints.value.api) !== callableEndpointKey(decision.application.api))
+              emit(output, "endpoint-agreement", site, "candidate");
+            else applied = candidate.endpoints.value.apiSignature;
+          }
         }
         pending.push({ kind: "application", value: decision.application, arguments: arguments_, operandCount: arguments_?.length ?? null, applied });
       }

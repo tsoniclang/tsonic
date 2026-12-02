@@ -559,7 +559,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
     ...["definitions.ts", "index.ts", "placement.ts", "signatures.ts", "cycles.ts", "enums.ts", "members.ts", "type-production.ts"].map(name => `${host}/decls/${name}`),
     ...["embed.ts", "errors.ts", "frontier.ts", "index.ts", "literal-default.ts", "literal-fit.ts", "member-pause.ts", "operators.ts", "schemes.ts", "variables.ts",
       "candidates.ts", "captures.ts", "construction.ts", "type-pattern.ts"].map(name => `${host}/rules/${name}`),
-    ...["constraints.ts", "frontier.ts", "groups.ts", "index.ts", "member-pause.ts", "own-signature.ts", "solve.ts",
+    ...["authored-call.ts", "constraints.ts", "frontier.ts", "groups.ts", "index.ts", "own-signature.ts", "solve-pause.ts", "solve.ts",
       "candidates.ts", "captures.ts", "storage-carrier.ts", "storage-dependencies.ts"].map(name => `${host}/infer/${name}`),
     ...["elaborate.ts", "index.ts", "module.ts", "declarations.ts", "imports.ts"].map(name => `${host}/elaborate/${name}`),
     ...["checked-inputs.ts", "driver.ts", "external-entries.ts", "infer-deps-step.ts", "inference-step.ts", "lower-mir-step.ts", "module-initialization.ts", "semantic-queries.ts", "wiring.ts",

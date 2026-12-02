@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -353,10 +353,13 @@ export interface CandidateArgument {
   readonly tuple: readonly TypeEvidence[] | null;
 }
 
-export interface CandidateEndpoint extends CandidateEndpoints {
+export interface CallOfferSelection extends CandidateEndpoints {
   readonly ordinal: number;
   readonly declaration: DefId;
   readonly bindings: BindingVector;
+}
+
+export interface CandidateEndpoint extends CallOfferSelection {
   readonly conditionalFailure: Diagnostic | null;
 }
 
@@ -517,7 +520,7 @@ export interface IndexDecision {
   readonly writeCheck: "before-value" | "after-value" | null;
 }
 
-export interface TupleArgumentConversion {
+export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
   readonly kind: "literal-fit" | "absence" | "union-injection";
@@ -525,8 +528,8 @@ export interface TupleArgumentConversion {
 
 export type ParameterMapping =
   | { readonly kind: "argument"; readonly parameter: number; readonly argument: number; readonly component: number | null; readonly passing: PassingMode }
-  | { readonly kind: "converted-argument"; readonly parameter: number; readonly argument: number; readonly component: number;
-      readonly passing: "by-value"; readonly conversion: TupleArgumentConversion }
+  | { readonly kind: "converted-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
+      readonly passing: "by-value"; readonly conversion: ArgumentConversion }
   | { readonly kind: "reference-argument"; readonly parameter: number; readonly argument: number; readonly component: null;
       readonly passing: "by-value"; readonly view: ReferenceArgumentView }
   | { readonly kind: "default"; readonly parameter: number; readonly initializer: BodyId }
@@ -857,10 +860,18 @@ export interface ConstructionContributionScheme {
   }) => Result<ContributionOutcome>;
 }
 
+export interface CallOfferPressure {
+  readonly kind: "call-offer-pressure";
+  readonly applicable: (signature: Signature) => Result<boolean>;
+  readonly select: (candidate: CallOfferSelection) => Result<ContributionOutcome>;
+  readonly exhausted: () => Result<never>;
+}
+
 export interface CallContributionScheme {
-  readonly enumerate: (input: EnumerationInput<CallConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
-    readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) => Result<ContributionOutcome>;
+    readonly authored: boolean; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
+    Result<ContributionOutcome> | CallOfferPressure;
 }
 
 export interface ConstraintSchemes<State> {
@@ -992,6 +1003,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly nodeExists: (node: SourceNodeRef) => boolean;
   readonly localExists: (local: LocalRef) => boolean;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
+  readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
 }
 
 export type PrintConstraints = (constraints: ConstraintSet) => string;

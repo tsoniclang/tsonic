@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowLimits, DataflowResult, GraphComponents } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, createAccount, remainingWork, stronglyConnectedComponents } from "../dataflow/index.js";
 import { requirePresent } from "../diag/index.js";
-import type { Enumerated, StorageDependencies } from "./member-pause.js";
+import type { Enumerated, StorageDependencies } from "./solve-pause.js";
 
 export function planStorageDependencies(items: readonly Enumerated[], variables: number, work: number,
   limits: DataflowLimits): DataflowResult<{ readonly work: number; readonly storage: StorageDependencies | null }> {

@@ -17,7 +17,7 @@ import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from ".
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
-import type { TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { ArgumentConversion } from "../ir-infer/contract.js";
 import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
 import type { ScalarWires } from "./text.js";
 import type { Wire } from "./text.js";
@@ -486,10 +486,10 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const convertedArgument = record<Extract<ParameterMapping, { readonly kind: "converted-argument" }>>("converted-argument", () =>
     field("parameter", () => numberWire, value => value.parameter, parameter =>
       field("argument", () => numberWire, value => value.argument, argument =>
-        field("component", () => numberWire, value => value.component, component =>
+        field("component", () => nullable(() => numberWire), value => value.component, component =>
           field("from", () => typeWire, value => value.conversion.from, from =>
             field("to", () => typeWire, value => value.conversion.to, to =>
-              field("fit", () => literals<TupleArgumentConversion["kind"]>(["literal-fit","absence","union-injection"]),
+              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection"]),
                 value => value.conversion.kind, kind => finish(() => ({
                   kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                 })))))))));

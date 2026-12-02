@@ -234,9 +234,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (signatureRead !== null) return null;
       const checked = sources.bodies.get(body.body);
       const list = captured.candidates.kind === "available" ? checked?.candidateLists[captured.candidates.value] : undefined;
-      const candidate = list?.candidates[decision.candidate];
+      const offers = decision.advertised.declaration !== decision.api.declaration && (captured.authoredOffers?.declarations.length ?? 0) > 1
+        ? captured.authoredOffers : null;
+      if (offers !== null && (!Number.isSafeInteger(decision.candidate) || decision.candidate < 0 || Object.is(decision.candidate, -0))) return null;
+      if (offers !== null && chargeWork(account, 1) !== null) return null;
+      const matched = offers === null ? list?.candidates[decision.candidate] : offers.declarations[decision.candidate];
       if (captured.candidates.kind !== "available" || list?.id !== captured.candidates.value
-        || candidate?.ordinal !== decision.candidate || candidate.declaration !== decision.advertised.declaration
+        || matched === undefined || matched.declaration !== decision.advertised.declaration
+        || ("ordinal" in matched ? matched.ordinal !== decision.candidate : matched.signature !== decision.advertised.signature)
         || activation !== null && (activation.bindings.kind !== "instantiated" || activation.bindings.bindings !== decision.implementationBindings)) return null;
       const signature = readSignature(source.types, decision.completion.signature);
       if (activation !== null && sources.bodies.get(activation.body)?.owner !== decision.api.declaration || signature.declaration !== decision.api.declaration
@@ -302,7 +307,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (trailing?.kind !== "spread" || trailing.tuple.kind !== "available" || trailing.tuple.value?.length !== 0) return null;
       }
       if (activation === null) {
-        if (decision.api.role !== "api-signature" || candidate.declaration !== decision.api.declaration) return null;
+        if (decision.api.role !== "api-signature" || matched.declaration !== decision.api.declaration) return null;
         const witnessRead = chargeWork(account, 1);
         if (witnessRead !== null) return null;
         const site = sources.declarationSourceOf(decision.api.declaration);

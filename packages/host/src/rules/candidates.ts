@@ -1,4 +1,4 @@
-import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, ConstraintDecision, InferenceCandidateList, InferenceValue,
+import type { ApplicationDecision, CandidateInput, CallConstraint, CallContributionScheme, CallOfferSelection, ConstraintDecision, ContributionOutcome, InferenceCandidateList, InferenceValue,
   ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
@@ -19,24 +19,25 @@ export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenc
   const { occurrence, origin } = input.context;
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
-  return completeCandidate(deps, input, originalCandidate(deps, input, origin), occurrence, origin, null, referenceArgument, work);
+  const candidate = input.candidates[0];
+  if (candidate === undefined || input.candidates.length !== 1)
+    return notDecidedYet("native ordered applicability over multiple or missing candidates", origin);
+  if (candidate.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", origin);
+  return completeCandidate(deps, input, originalCandidate(deps, input, candidate, origin), occurrence, origin, null, referenceArgument, work, false);
 }
 
 interface PreparedCandidate {
-  readonly candidate: CandidateEndpoint;
+  readonly candidate: CallOfferSelection;
   readonly signature: Signature;
   readonly original: Signature;
   readonly advertised: Signature;
 }
 
-function originalCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, origin: Origin): PreparedCandidate {
-  const candidate = input.candidates[0];
-  if (candidate === undefined || input.candidates.length !== 1)
-    return notDecidedYet("native ordered applicability over multiple or missing candidates", origin);
+type CallOperands = Omit<CandidateInput, "context" | "candidates">;
+
+function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, origin: Origin): PreparedCandidate {
   if (input.kind !== "call" || input.receiver !== null)
     return notDecidedYet("the selected argument and receiver application contributions", origin);
-  if (candidate.conditionalFailure !== null)
-    return notDecidedYet("the original conditional candidate failure", origin);
   const signature = readSignature(deps.types, candidate.apiSignature);
   const original = candidate.api.signature === signature.id ? signature : readSignature(deps.types, candidate.api.signature);
   const split = candidate.advertised.declaration !== candidate.api.declaration;
@@ -60,7 +61,7 @@ function originalCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
   return { candidate, signature, original, advertised };
 }
 
-function* fixedOperands(deps: RulesDeps, input: Omit<CandidateInput, "context">, origin: Origin) {
+function* fixedOperands(deps: RulesDeps, input: CallOperands, origin: Origin) {
   for (const [index, argument] of input.arguments.entries()) {
     if (argument.kind === "value") {
       if (argument.tuple !== null) return callerDefect("a value argument cannot supply a spread slot vector", origin);
@@ -79,8 +80,9 @@ function* fixedOperands(deps: RulesDeps, input: Omit<CandidateInput, "context">,
   }
 }
 
-function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context">, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
-  checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
+function completeCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
+  checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
+  authored: boolean): Result<ApplicationDecision> {
   const { candidate, signature, original, advertised } = ready;
   const split = advertised !== signature;
   if (split) {
@@ -180,10 +182,12 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
       const promise = advertised.parameters[index];
       if (promise?.kind !== "required" || parameter.kind !== "required" || promise.passing !== parameter.passing)
         return notDecidedYet("the precise selected formals of an executable overload", origin);
-      const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
-      if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
-      if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
-        return notDecidedYet("the native applicability of the selected overload header", origin);
+      if (!authored) {
+        const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
+        if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
+        if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
+          return notDecidedYet("the native applicability of the selected overload header", origin);
+      }
     }
     const referenceShape = argument.component === null && candidate.api.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
@@ -234,7 +238,9 @@ function completeCandidate(deps: RulesDeps, input: Omit<CandidateInput, "context
     }
     if (form === null)
       return notDecidedYet("the actual selected argument embedding contribution", origin);
-    if (argument.component !== null && form !== "identity") {
+    if (authored && form !== "identity" && form !== "literal-fit")
+      return notDecidedYet("the selected scalar transport to the executable overload's physical formal", origin);
+    if (form !== "identity" && (argument.component !== null || authored)) {
       const retained = admitTypePublicationStep(work.typeWork, 1, 1);
       if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
       parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index,
@@ -273,10 +279,50 @@ function actualCandidate(lists: readonly InferenceCandidateList[], constraint: C
     bindings: candidate.bindings.value, conditionalFailure: candidate.conditionalFailure.value };
 }
 
+function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"], signature: Signature, origin: Origin, work: RuleWork): Result<boolean> {
+  const take = () => admitTypePublicationStep(work.typeWork);
+  const first = take();
+  if (first !== null) return refuseTypeConstruction(work.typeWork, first, origin, work.unit);
+  if (signature.kind !== "call" || signature.receiver !== null || signature.typeParameters.length !== 0)
+    return notDecidedYet("the native applicability of an authored receiver or generic offer", origin);
+  const formals = signature.parameters;
+  let fits = formals.length === arguments_.length;
+  for (let position = 0; position < formals.length; position += 1) {
+    const row = take();
+    if (row !== null) return refuseTypeConstruction(work.typeWork, row, origin, work.unit);
+    const formal = formals[position];
+    if (formal?.kind !== "required" || formal.passing !== "by-value" || formal.acceptsOmission)
+      return notDecidedYet("native ordered applicability of a non-fixed authored formal", origin);
+    if (!fits) continue;
+    const actual = arguments_[position];
+    if (actual === undefined || actual.kind !== "value")
+      return callerDefect("an authored native offer requires its classified fixed operand", origin);
+    const form = embeddingForm(deps, actual.value.type, formal.type, work, null);
+    if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
+    if (form === "lossy-numeric" || form === "incompatible-domain") fits = false;
+    else if (form === null) {
+      const domains = take();
+      if (domains !== null) return refuseTypeConstruction(work.typeWork, domains, origin, work.unit);
+      const source = readType(deps.types, actual.value.type);
+      const target = readType(deps.types, formal.type);
+      const wantsBooleanLiteral = target.kind === "literal" && target.value.kind === "boolean";
+      const sourceBoolean = source.kind === "primitive" && source.primitive === "bool"
+        || source.kind === "literal" && source.value.kind === "boolean";
+      const sourceString = source.kind === "string" || source.kind === "literal" && source.value.kind === "string";
+      const wantsString = target.kind === "string" || target.kind === "literal" && target.value.kind === "string";
+      const wantsBoolean = wantsBooleanLiteral || target.kind === "primitive" && target.primitive === "bool";
+      if (wantsBooleanLiteral && sourceBoolean || wantsBoolean && sourceString || wantsString && sourceBoolean) fits = false;
+      else return notDecidedYet("a proof of applicability or mismatch for the reached native offer", origin);
+    }
+    if (!fits) break;
+  }
+  return { kind: "ok", diagnostics: [], value: fits };
+}
+
 export function callScheme(deps: RulesDeps): CallContributionScheme {
   return {
     enumerate: input => {
-      const candidate = actualCandidate(input.candidates, input.constraint);
+      const candidate = input.authored ? null : actualCandidate(input.candidates, input.constraint);
       const application = input.constraint.application;
       if (application.receiver !== null)
         return notDecidedYet("the argument, receiver and generic contribution footprints", null);
@@ -292,7 +338,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         if (argument.kind === "value" && argument.tuple !== null || argument.closure !== null)
           return notDecidedYet("the argument, receiver and generic contribution footprints", null);
         if (argument.kind === "spread" && argument.tuple === null) {
-          rangeAllowed ??= readSignature(deps.types, candidate.apiSignature).parameters.at(-1)?.kind === "rest";
+          rangeAllowed ??= candidate !== null && readSignature(deps.types, candidate.apiSignature).parameters.at(-1)?.kind === "rest";
           if (!rangeAllowed) return notDecidedYet("the argument, receiver and generic contribution footprints", null);
         }
         const variable = variableOf(deps, argument.type, input.constraint.occurrence, input.group);
@@ -303,12 +349,16 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         }
       }
       const result = variableOf(deps, application.result, input.constraint.occurrence, input.group);
-      return { kind: "ok", diagnostics: [], value: [{ key: { node: input.constraint.occurrence, candidate: candidate.ordinal,
-        role: { kind: "application-result" } }, reads: [...reads].sort((left, right) => left - right),
+      return { kind: "ok", diagnostics: [], value: [{ key: { node: input.constraint.occurrence, candidate: candidate?.ordinal ?? null,
+        role: { kind: candidate === null ? "selection" : "application-result" } }, reads: [...reads].sort((left, right) => left - right),
         bounds: result === null ? [] : [result], constraint: input.reference }] };
     },
     evaluate: input => {
       const constraint = input.constraint;
+      if (input.authored) {
+        const stopped = admitTypePublicationStep(input.typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
+      }
       const capturedCallee = input.evidence[0];
       const result = input.evidence[1];
       const argumentStart = 2 + constraint.application.typeArguments.length;
@@ -325,7 +375,6 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         return { value: { ...final.value, component: evidence.value.component }, error: final.error };
       };
       const callee = resolved(capturedCallee);
-      const candidate = actualCandidate(input.candidates, constraint);
       const typeArguments = constraint.application.typeArguments.map((type, index) => {
         const evidence = input.evidence[index + 2];
         if (evidence === undefined || evidence.value.type !== type)
@@ -360,57 +409,84 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
           variable: destination, kind: "producer", ...evidence }], decision: { kind: "error", error }, selectedCandidate: null } };
       }
-      const provider = constraint.application.captured.provider;
-      if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", input.origin);
-      if (provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
-        return callerDefect("a native application must retain its actual selected bodyless provider endpoint", input.origin);
-      const operands = { kind: "call", callee: callee.value, receiver: null,
-        typeArguments: typeArguments.map(argument => argument.value), arguments: arguments_, candidates: [candidate] } satisfies Omit<CandidateInput, "context">;
-      const prepared = originalCandidate(deps, operands, input.origin);
-      const type = prepared.advertised.result;
-      if (destination === null && constraint.application.result !== type)
-        return callerDefect("a closed application result must agree with the authoritative completion", null);
-      const term = readType(deps.types, type);
-      const optional = term.kind === "optional" ? optionalValueDomainOf(term, value => readType(deps.types, value)) : null;
-      const evidence: InferenceValue = { value: { type, component: { kind: "body", value: constraint.occurrence },
-        category: optional?.kind === "optional-value" ? optional.category
-          : term.kind === "primitive" && term.primitive === "bool" ? { kind: "known", category: "boolean" }
-          : term.kind === "primitive" && (isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive))
-            ? { kind: "known", category: "number" }
-          : term.kind === "string" ? { kind: "known", category: "string" }
-          : term.kind === "intrinsic" && term.intrinsic === "absence" ? { kind: "known", category: "absence" }
-          : { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error: null };
-      const { scope, typeWork } = input;
-      let dependent = false;
-      if (scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0) {
-        const roots = [type, operands.callee.type, ...operands.typeArguments.map(value => value.type),
-          ...operands.arguments.map(argument => argument.value.type)];
-        const vector = candidate.bindings;
-        for (const family of [vector.classBindings, vector.methodBindings, vector.capturedBindings, vector.selfBindings]) {
-          for (let position = 0; position < family.length; position += 1) {
-            const stop = admitTypePublicationStep(typeWork);
-            if (stop !== null) return refuseTypeConstruction(typeWork, stop, input.origin, input.unit);
-            const binding = family[position];
-            if (binding === undefined) return callerDefect("a selected candidate requires complete binding rows", input.origin);
-            if (binding.kind === "bound") roots.push(binding.type);
+      const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): Result<ContributionOutcome> => {
+        const provider = constraint.application.captured.provider;
+        if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", input.origin);
+        if (provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
+          return callerDefect("a native application must retain its actual selected bodyless provider endpoint", input.origin);
+        const operands = { kind: "call", callee: callee.value, receiver: null,
+          typeArguments: typeArguments.map(argument => argument.value), arguments: arguments_ } satisfies CallOperands;
+        const prepared = originalCandidate(deps, operands, candidate, input.origin);
+        const type = prepared.advertised.result;
+        if (destination === null && constraint.application.result !== type)
+          return callerDefect("a closed application result must agree with the authoritative completion", null);
+        const term = readType(deps.types, type);
+        const optional = term.kind === "optional" ? optionalValueDomainOf(term, value => readType(deps.types, value)) : null;
+        const evidence: InferenceValue = { value: { type, component: { kind: "body", value: constraint.occurrence },
+          category: optional?.kind === "optional-value" ? optional.category
+            : term.kind === "primitive" && term.primitive === "bool" ? { kind: "known", category: "boolean" }
+            : term.kind === "primitive" && (isNativeIntegerPrimitive(term.primitive) || isNativeBinaryFloatPrimitive(term.primitive))
+              ? { kind: "known", category: "number" }
+            : term.kind === "string" ? { kind: "known", category: "string" }
+            : term.kind === "intrinsic" && term.intrinsic === "absence" ? { kind: "known", category: "absence" }
+            : { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error: null };
+        const { scope, typeWork } = input;
+        let dependent = false;
+        if (scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0) {
+          const roots = [type, operands.callee.type, ...operands.typeArguments.map(value => value.type),
+            ...operands.arguments.map(argument => argument.value.type)];
+          const vector = candidate.bindings;
+          for (const family of [vector.classBindings, vector.methodBindings, vector.capturedBindings, vector.selfBindings]) {
+            for (let position = 0; position < family.length; position += 1) {
+              const stop = admitTypePublicationStep(typeWork);
+              if (stop !== null) return refuseTypeConstruction(typeWork, stop, input.origin, input.unit);
+              const binding = family[position];
+              if (binding === undefined) return callerDefect("a selected candidate requires complete binding rows", input.origin);
+              if (binding.kind === "bound") roots.push(binding.type);
+            }
           }
+          const dependency = hasLexicalTypeDependency(deps.types, roots, scope, typeWork);
+          if (dependency.kind !== "complete") return refuseTypeConstruction(typeWork, dependency, input.origin, input.unit);
+          dependent = dependency.value;
         }
-        const dependency = hasLexicalTypeDependency(deps.types, roots, scope, typeWork);
-        if (dependency.kind !== "complete") return refuseTypeConstruction(typeWork, dependency, input.origin, input.unit);
-        dependent = dependency.value;
+        let outcome: ConstraintDecision;
+        if (dependent) {
+          if (checked === null) return notDecidedYet("a binding-dependent ordered authored overload", input.origin);
+          outcome = { kind: "deferred", deferred: { result: type, invocation: { rule: "candidate",
+            input: { ...operands, candidates: [checked],
+              context: { occurrence: constraint.occurrence, origin: input.origin, bindings: rigidBindings(scope) } },
+          } } };
+        } else {
+          const selected = completeCandidate(deps, operands, prepared, constraint.occurrence, input.origin, constraint.application.arguments, input.referenceArgument, input, input.authored);
+          if (selected.kind === "refused") return selected;
+          outcome = { kind: "call", application: selected.value, operation: null };
+        }
+        return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
+          variable: destination, kind: "producer", ...evidence }],
+          decision: outcome, selectedCandidate: outcome.kind === "call" ? outcome.application.candidate : null } };
+      };
+      if (!input.authored) {
+        const checked = actualCandidate(input.candidates, constraint);
+        if (checked.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", input.origin);
+        return complete(checked, checked);
       }
-      let outcome: ConstraintDecision;
-      if (dependent) outcome = { kind: "deferred", deferred: { result: type, invocation: { rule: "candidate",
-        input: { ...operands, context: { occurrence: constraint.occurrence, origin: input.origin, bindings: rigidBindings(scope) } },
-      } } };
-      else {
-        const selected = completeCandidate(deps, operands, prepared, constraint.occurrence, input.origin, constraint.application.arguments, input.referenceArgument, input);
-        if (selected.kind === "refused") return selected;
-        outcome = { kind: "call", application: selected.value, operation: null };
-      }
-      return { kind: "ok", diagnostics: [], value: { bounds: destination === null ? [] : [{ contribution: input.contribution.key,
-        variable: destination, kind: "producer", ...evidence }],
-        decision: outcome, selectedCandidate: outcome.kind === "call" ? outcome.application.candidate : null } };
+      if (constraint.application.receiver !== null || typeArguments.length !== 0
+        || arguments_.some(argument => argument.kind !== "value"))
+        return notDecidedYet("native ordered pressure without a receiver, spread or authored type arguments", input.origin);
+      const provider = constraint.application.captured.provider;
+      if (provider.kind !== "available" || provider.value !== null)
+        return notDecidedYet("ordered authored pressure with an unresolved or provider-owned callee", input.origin);
+      const retained = admitTypePublicationStep(input.typeWork, 1, 1);
+      if (retained !== null) return refuseTypeConstruction(input.typeWork, retained, input.origin, input.unit);
+      return { kind: "call-offer-pressure",
+        applicable: signature => nativeOfferFit(deps, arguments_, signature, input.origin, input),
+        select: candidate => complete(candidate, null),
+        exhausted: () => {
+          const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+          return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+            site: { kind: "source", origin: input.origin }, source: "rules", evidence: [],
+            message: "No authored overload accepts the selected native arguments.", arguments: [], related: [], fix: null }] };
+        } };
     },
   };
 }

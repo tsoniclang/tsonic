@@ -3,12 +3,12 @@ import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
-import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
+import type { AuthoredExecutableOffers, ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
@@ -59,6 +59,7 @@ interface Draft {
   readonly scope: BindingScope;
   readonly bindings: BindingVector;
   readonly candidates: ReadonlyMap<CandidateListId, InferenceCandidateList>;
+  readonly authored: DiscoveredCandidates["authored"];
   readonly variables: InferenceVariable[];
   readonly constraints: DraftConstraint[];
   readonly evidence: { readonly type: Slot; readonly node: Expression<CheckedPhase> | HirNode; readonly component: SourceNodeRef }[];
@@ -100,7 +101,8 @@ interface Walk {
   bareReturn: Origin | null;
 }
 
-type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase> } &
+type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
+  readonly authoredCallee?: true } &
   ({ readonly kind: "enter"; readonly statementList: boolean; readonly nativeDefault: "none" | "owned" | "operand" }
     | { readonly kind: "leave" }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
@@ -125,7 +127,7 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
   const ownParts = new Set(group.signatures.map(inferredPartKey));
   const requestedParts = new Set<string>();
   const requestedSignatures = new Set<string>();
-  const eligibleCandidates: (readonly HirCandidateList[])[] = [];
+  const eligibleCandidates: DiscoveredCandidates[] = [];
   const parameters: ParameterIndex = new Map();
   const originalDiagnostics = new Set<Diagnostic>();
   const pauseForCut = (cut: FormCutRequest): Output => {
@@ -195,8 +197,10 @@ export const constraintsOf: ConstraintsOf = (deps, group) => {
     }
     const inspected = inspectCheckedExecution(deps, body, originalDiagnostics, part => requestPart(reference, part));
     if (inspected.kind === "form-cut") return pauseForCut(inspected);
+    if (inspected.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, inspected,
+      body.root.origin, { query: "constraintsOf", key: group.id }) };
     const lists = inspected.lists;
-    eligibleCandidates.push(lists);
+    eligibleCandidates.push(inspected);
     if (originalDiagnostics.size !== 0) continue;
     for (const list of lists) for (const candidate of list.candidates) {
       if (unavailableCandidate(candidate) !== null) continue;
@@ -285,18 +289,20 @@ function ownedParts(deps: InferenceInputs, group: InferenceGroup): ReadonlyMap<B
 }
 
 function generate(deps: InferenceInputs, group: InferenceGroup, signatures: ReadonlyMap<string, Signature>, outsideParts: readonly InferredPartType[],
-  eligibleCandidates: readonly (readonly HirCandidateList[])[]): Output {
+  eligibleCandidates: readonly DiscoveredCandidates[]): Output {
   const generation: Generation = { deps, group, parts: ownedParts(deps, group), partTypes: new Map(), nextVariable: 0, selectionContexts: [],
     ownParts: new Set(group.signatures.map(inferredPartKey)), ownDefinitions: new Set(group.signatures.map(part => part.definition)), signatures, parameters: new Map(),
     outsideParts: new Map(outsideParts.map(part => [inferredPartKey(part.part), part])), directLiterals: new Map(), carrierDemands: [] };
   const drafts: Draft[] = [];
   for (const [position, reference] of group.bodies.entries()) {
     const body = deps.hirBody(reference);
-    const candidates = readyCandidates(generation, present(eligibleCandidates[position], "the body's eligible candidate rows"));
+    const discovered = present(eligibleCandidates[position], "the body's eligible candidate rows");
+    const candidates = readyCandidates(generation, discovered.lists);
     if (candidates.kind === "resource-limit") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, candidates,
       body.root.origin, { query: "constraintsOf", key: group.id }) };
     const scope = deps.bindingScopeOf(body.owner);
     drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
+      authored: discovered.authored,
       variables: [], constraints: [], evidence: [] });
   }
   for (const draft of drafts) {
@@ -376,15 +382,18 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
           const child = present(children[index], "a checked syntax child");
           const caseSubject = node.kind === "SwitchStatement" && child === node.caseBlock ? node.expression
             : node.kind === "CaseBlock" && child.kind === "CaseClause" ? frame.caseSubject : undefined;
+          const authoredCallee = index === 0 && (node.kind === "CallExpression" && draft.authored?.(node.id) != null
+            || node.kind === "ParenthesizedExpression" && frame.authoredCallee === true);
           pending.push({ kind: "enter", node: child, nativeDefault: node.kind === "ElementAccessExpression" && index === 1 ? "owned"
             : sequence && index === 1 ? frame.nativeDefault : nativeDefault,
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
+            ...(authoredCallee ? { authoredCallee: true } : {}),
             ...(caseSubject === undefined ? {} : { caseSubject }) });
         }
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
-          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject);
+          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true);
         if (result !== undefined) return { kind: "done", value: result };
       }
     }
@@ -634,13 +643,39 @@ function* checkerCallChildren(deps: InferenceInputs, body: BodyId, call: CallExp
   }
 }
 
+function authoredExecutableFamily(deps: InferenceInputs, node: CallExpression<CheckedPhase>, application: HirApplication) {
+  const offers = application.authoredOffers;
+  if (application.kind !== "call" || application.receiver !== null || offers === null || offers.declarations.length < 2) return null;
+  const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
+  const start = admit();
+  if (start !== null) return start;
+  const callee = unparenthesizedExpression<CheckedPhase>(node.expression);
+  if (callee.kind !== "Identifier" || callee.tsonic.role !== "value") return null;
+  const checked = callee.tsonic.resolution;
+  const resolved = checked.kind === "binding" ? resolveAdmittedModuleBinding(deps, checked.occurrence, admit) : null;
+  if (resolved?.kind === "resource-stop") return resolved.stop;
+  const target = resolved === null ? checked : resolved.value.target.kind === "available" ? resolved.value.target.value : null;
+  if (target?.kind !== "declarations") return null;
+  for (let position = 0; position < target.definitions.length; position += 1) {
+    const row = admit();
+    if (row !== null) return row;
+    const definition = present(target.definitions[position], "the actual callee declaration occurrence");
+    const member = deps.callableFamilyOf(definition);
+    if (member?.kind !== "implementation") continue;
+    if (member.family.implementation !== definition || member.family.headers.length !== offers.declarations.length)
+      return callerDefect(PORT, "a native offer family must belong to the actual checked callee");
+    return member.family;
+  }
+  return null;
+}
+
 function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnostics: Set<Diagnostic>,
-  request: (part: InferredSignaturePart) => void): FormCutRequest | { readonly kind: "complete";
-    readonly lists: readonly HirCandidateList[] } {
+  request: (part: InferredSignaturePart) => void): FormCutRequest | TypePublicationStop | ({ readonly kind: "complete" } & DiscoveredCandidates) {
   const pending: { readonly parent: HirNode; readonly children: Iterator<HirNode>; next: number }[] = [];
   let node: HirNode | undefined = body.root;
   let statementList = false;
   const selectedLists = new Set<HirCandidateList>();
+  let authored: Map<NodeId, AuthoredExecutableOffers> | null = null;
   let cut: { readonly request: FormCutRequest; readonly depth: number } | null = null;
   while (node !== undefined || pending.length !== 0) {
     if (node === undefined) {
@@ -665,8 +700,18 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
     collectOriginalDiagnostics(deps, body, current, diagnostics);
     if (cut === null && diagnostics.size === 0 && current.kind === "CallExpression" && current.tsonic.application.kind === "available") {
-      const candidates = current.tsonic.application.value.candidates;
-      if (candidates.kind === "available") {
+      const application = current.tsonic.application.value;
+      const candidates = application.candidates;
+      const family = authoredExecutableFamily(deps, current, application);
+      if (family !== null && "kind" in family) return family;
+      if (family !== null) {
+        if (candidates.kind !== "available")
+          return callerDefect(PORT, "an authored offer traversal must retain its separate checked application evidence");
+        const saved = admitTypePublicationStep(deps.typeWork, 1, authored === null ? 2 : 1);
+        if (saved !== null) return saved;
+        (authored ??= new Map()).set(current.id, { family,
+          offers: present(application.authoredOffers ?? undefined, "the independent checked offers of the actual callable") });
+      } else if (candidates.kind === "available") {
         const list = body.candidateLists[candidates.value];
         if (list === undefined || list.id !== candidates.value)
           return callerDefect(PORT, "a checked call must retain its actual candidate list");
@@ -738,7 +783,10 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
   if (cut !== null && diagnostics.size === 0) return cut.request;
   const lists = [...selectedLists];
   lists.sort((left, right) => left.id - right.id);
-  return { kind: "complete", lists };
+  const inventory = authored;
+  if (inventory === null) return { kind: "complete", lists, authored: null };
+  const retained = admitTypePublicationStep(deps.typeWork, 1, 1);
+  return retained ?? { kind: "complete", lists, authored: node => inventory.get(node) ?? null };
 }
 
 function unaryConstraint(walk: Walk, node: HirNode, source: Expression<CheckedPhase>, operator: WrittenOperatorConstraint["operator"]): void {
@@ -866,9 +914,20 @@ function bindingFits(walk: Walk, node: VariableDeclaration<CheckedPhase>): Refus
   return undefined;
 }
 
-function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?: Expression<CheckedPhase>): Refusal | undefined {
+function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
+  authoredCallee: boolean): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "Identifier") {
+    if (authoredCallee) {
+      const { deps, group } = walk.generation;
+      const stop = admitTypePublicationStep(deps.typeWork, 2);
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "constraintsOf", key: group.id });
+      const read = node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
+      if (read?.kind !== "available" || readType(deps.types, read.value).kind !== "callable")
+        return notInferredYet(PORT, "the actual checked type of an authored direct callee", node.origin);
+      walk.typeOf.set(node.id, read.value);
+      return;
+    }
     const result = localType(walk, node, readWriteTarget);
     if (typeof result === "object" && "kind" in result) return result;
     walk.typeOf.set(node.id, result);
@@ -1158,7 +1217,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject?
     const callee = typeAt(walk, node.expression);
     if (typeof callee !== "number") return notInferredYet(PORT, "a callee whose signature is an unresolved inferred part", node.origin);
     const occurrence = refOf(walk, node);
-    walk.generation.selectionContexts.push({ kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope });
+    walk.generation.selectionContexts.push({ kind: "call", occurrence, origin: node.origin, scope: walk.draft.scope,
+      authored: walk.draft.authored?.(node.id) ?? null });
     walk.draft.constraints.push({ kind: "call", occurrence, application: {
       captured: node.tsonic.core, permissionScope: null, callee, receiver: null, typeArguments, arguments: arguments_,
       candidates: captured.value.candidates.value, result,

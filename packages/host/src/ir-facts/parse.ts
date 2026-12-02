@@ -1,5 +1,5 @@
 import type { TextParseResult } from "../diag/contract.js";
-import type { NativeArrayPlan, TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { ArgumentConversion, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
 import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
@@ -1508,10 +1508,10 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
     case "converted-argument": return then(fields(state, input, kind), values =>
       then(readField(state, values, "parameter", scalarNumber), parameter =>
         then(readField(state, values, "argument", scalarNumber), argument =>
-          then(readField(state, values, "component", scalarNumber), component =>
+          then(readField(state, values, "component", (state, input) => nullable(state, input, scalarNumber)), component =>
             then(readField(state, values, "from", typeIdentity), from =>
               then(readField(state, values, "to", typeIdentity), to =>
-                then(readField<TupleArgumentConversion["kind"]>(state, values, "fit",
+                then(readField<ArgumentConversion["kind"]>(state, values, "fit",
                   (state, input) => literal(state, input, ["literal-fit","absence","union-injection"])), fit =>
                     finishRecord<ParameterMapping>(state, values, {
                       kind, parameter, argument, component, passing: "by-value", conversion: { from, to, kind: fit },

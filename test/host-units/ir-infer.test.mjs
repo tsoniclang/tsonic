@@ -121,6 +121,7 @@ function verificationInput(records = {}) {
   const localMap = new Map(locals.map(row => [row.body, new Set(row.ids)]));
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [], readySourceField: () => null,
+    authoredCallOffersOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
       arrayExtents: [], arrayConstruction: null, allocationFailure: "observable",
@@ -386,6 +387,116 @@ test("constraint, candidate and contribution references are qualified complete r
     [violation("candidate-reference", constraintSite(0), "candidates")]);
   ruleCase("candidate-order", { constraints: [set] }, { constraints: [{ ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: -1 }] }] }] },
     [violation("candidate-order", bodySite, "ordinal")]);
+});
+
+test("authored native callable offers use the first fit and retain the physical implementation", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  for (const [types, expected, argument] of [
+    [["boolean", "true", "boolean"], 0, "flag"], [["true", "boolean", "boolean"], 1, "flag"],
+    [["boolean", "true", "boolean"], 0, "true"], [["number", "1", "number"], 0, "1"],
+  ]) {
+    const source = types.map(type => `function choose(flag: ${type}): boolean;`).join("\n")
+      + `\nfunction choose(flag: ${types[2]}): boolean { return ${types[2] === "number" ? "true" : "flag"}; }`
+      + `\nexport function use(flag: boolean): boolean { return ${expected === 0 ? "choose" : "(choose)"}(${argument}); }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["use"]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+    const written = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [first, second, third, implementation, use] = written.tree.statements.nodes;
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.owner === use.tsonic.definition);
+    const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+    const native = call.callee;
+    assert.equal(native.kind, "direct");
+    const { decision, activation } = native.resolution;
+    assert.equal(decision.candidate, expected);
+    assert.equal(decision.advertised.declaration, [first, second, third][expected].tsonic.definition);
+    assert.equal(decision.advertised.role, "advertised");
+    assert.equal(decision.advertised.body, null);
+    assert.equal(decision.api.declaration, implementation.tsonic.definition);
+    assert.equal(decision.api.role, "api-body");
+    assert.equal(activation.body, implementation.tsonic.body);
+    assert.equal(decision.completion.signature, decision.api.signature);
+    if (argument === "flag") {
+      assert.deepEqual(decision.parameters, [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
+    } else {
+      const [mapping] = decision.parameters;
+      const { index } = result.value;
+      const formal = index.types.signatures[decision.completion.signature].parameters[0];
+      const from = index.types.terms[mapping.conversion.from];
+      assert.equal(from.kind, "literal");
+      assert.deepEqual(mapping, { kind: "converted-argument", parameter: 0, argument: 0, component: null,
+        passing: "by-value", conversion: { from: mapping.conversion.from, to: formal.type, kind: "literal-fit" } });
+      const value = call.arguments[0];
+      assert.equal(value.kind, "value");
+      assert.equal(value.operand.kind, "place");
+      const conversion = body.mir.blocks.flatMap(row => row.statements).find(statement =>
+        statement.kind === "assign" && statement.place === value.operand.place && statement.value.kind === "convert");
+      assert.equal(conversion?.value.to, formal.type);
+      for (const [print, parse, source] of [
+        [printTir, parseTir, body.tir], [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
+        [value => printModuleBodies(index, value), text => parseModuleBodies(index, text), module],
+      ]) {
+        const text = print(source);
+        const decoded = parse(text);
+        assert.equal(decoded.kind, "parsed");
+        assert.equal(print(decoded.value) === text, true);
+      }
+    }
+    assert.equal(decision.advertised.declaration === third.tsonic.definition, false);
+    assert.equal(result.value.index.bodies.some(row => row.owner === first.tsonic.definition || row.owner === second.tsonic.definition
+      || row.owner === third.tsonic.definition), false);
+  }
+});
+
+test("an authored selection refuses a crossed offer or a forged scalar conversion", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function choose(flag: boolean): boolean;
+    function choose(flag: true): boolean;
+    function choose(flag: boolean): boolean { return flag; }
+    export function use(): boolean { return choose(true); }
+  `, ["use"]);
+  const original = pipelineWiring.infer.resumeSolveGroup;
+  for (const [wrong, cause] of [["offer", "endpoint-agreement"], ["conversion", "parameter-mapping-total"]]) {
+    let replaced = 0;
+    pipelineWiring.infer.resumeSolveGroup = (deps, paused, answers) => {
+      const result = original(deps, paused, answers);
+      if (paused.kind !== "placement" || result.kind !== "done" || result.value.kind !== "ok") return result;
+      const { solution } = result.value.value;
+      const constraints = solution.constraints.map(row => {
+        if (row.decision.kind !== "call") return row;
+        const application = row.decision.application;
+        const mapping = application.parameters[0];
+        if (mapping?.kind !== "converted-argument" || mapping.component !== null) return row;
+        replaced += 1;
+        const bad = wrong === "offer" ? { ...application, candidate: 1 }
+          : { ...application, parameters: [{ ...mapping, conversion: { ...mapping.conversion, to: mapping.conversion.from } }] };
+        return { ...row, decision: { ...row.decision, application: bad } };
+      });
+      return { ...result, value: { ...result.value, value: { ...result.value.value, solution: { ...solution, constraints } } } };
+    };
+    try {
+      assert.throws(() => analyzeHostProgram(input), new RegExp(`The completed inference group violates ${cause}\\.`));
+      assert.equal(replaced, 1);
+    } finally {
+      pipelineWiring.infer.resumeSolveGroup = original;
+    }
+  }
 });
 
 test("candidate inventories retain HIR original ordinals instead of dense list positions", () => {

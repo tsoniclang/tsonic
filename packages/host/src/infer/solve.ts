@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitReq
 import type { TyId } from "../ids/contract.js";
 import type {
   AtomicContribution, BoundSourceObjectField, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -15,8 +15,9 @@ import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
-import { issueMemberSolve, takeMemberSolve } from "./member-pause.js";
-import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./member-pause.js";
+import { issueMemberSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { selectAuthoredCall } from "./authored-call.js";
+import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
 const PORT = "SolveGroup";
@@ -38,6 +39,13 @@ export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
 export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   validateInferenceLimits(RESUME, deps.limits, deps.graph);
   if (paused.kind === "member") return resumeMember(deps, paused, answers);
+  if (paused.kind === "offer") {
+    const pending = takeOfferSolve(deps, paused);
+    const answer = answers[0];
+    if (paused.requests[0].kind !== "declaredSignatureOf" || answers.length !== 1 || answer?.kind !== "declaredSignatureOf")
+      return callerDefect(RESUME, "an authored offer must receive only its actual declaration answer");
+    return pending.resume(answer.value);
+  }
   if (answers.length !== paused.requests.length) return callerDefect(RESUME, `${answers.length} answers for ${paused.requests.length} requests`);
   if (paused.captures.length !== paused.group.bodies.length)
     return callerDefect(RESUME, "the retained capture rows must belong to every actual group body");
@@ -185,7 +193,7 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
   const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
   if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
     || outcome.decision.application.candidate !== outcome.selectedCandidate
-    || !item.set.candidates.some(list => list.id === application?.candidates
+    || item.reached.authored === null && !item.set.candidates.some(list => list.id === application?.candidates
       && list.candidates.some(candidate => candidate.ordinal === outcome.selectedCandidate))))
     return ruleDefect("a selected candidate must retain its actual call constraint, decision and captured candidate identity");
   const undecidedFlow = outcome.decision === null && item.reached.kind === "flow" && outcome.bounds.length === 1
@@ -336,6 +344,18 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       return final.error === null ? final : { ...final, error: absorbed(unit, group.id, variable) };
     });
     const evaluated = evaluate(frame, item, reads);
+    if (evaluated.kind === "call-offer-pressure") {
+      const reached = item.reached;
+      if (reached.kind !== "call" || reached.authored === null)
+        return ruleDefect("authored offer pressure must belong to its actual direct call");
+      const owned = item;
+      return selectAuthoredCall(frame.deps, reached.authored, evaluated, reached.constraint.occurrence, reached.origin, unit,
+        () => {
+          const earned = frame.diagnostics;
+          frame.diagnostics = [];
+          return earned;
+        }, result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+    }
     if (evaluated.kind === "paused") return pauseMember(frame, evaluated, position, task.index, item, null);
     const result = evaluated.kind === "done" ? contributionOf(evaluated.value) : evaluated;
     const stop = finishContribution(frame, task.index, item, result, null);
@@ -466,7 +486,7 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
     if (constraint.kind === "index" && source.kind === "index")
       return { kind: "index", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 3) };
     if (constraint.kind === "call" && source.kind === "call")
-      return { kind: "call", constraint, origin: source.origin, scope: source.scope, evidence: evidence.slice(offset,
+      return { kind: "call", constraint, origin: source.origin, scope: source.scope, authored: source.authored, evidence: evidence.slice(offset,
         offset + 2 + (constraint.application.receiver === null ? 0 : 1) + constraint.application.typeArguments.length
         + constraint.application.arguments.reduce((length, argument) => length + 1 + (argument.tuple?.length ?? 0), 0)) };
     if (constraint.kind === "construct-literal" && source.kind === "construction")
@@ -502,13 +522,13 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
     case "eq": return deps.rules.constraints.eq.enumerate({ ...common, constraint: reached.constraint });
     case "flow": return deps.rules.constraints.flow.enumerate({ ...common, constraint: reached.constraint });
     case "literal": return deps.rules.constraints.literal.enumerate({ ...common, constraint: reached.constraint });
-    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint });
+    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint, authored: reached.authored !== null });
     case "default": return deps.rules.constraints.default.enumerate({ ...common, constraint: reached.constraint });
   }
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> {
+  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const resolved = (type: TyId) => {
@@ -648,7 +668,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         scopeOf: () => deps.bindingScopeOf(deps.hirBody(item.set.body).owner) }, work);
     }
     case "call": return deps.rules.constraints.call.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin,
-      scope: item.reached.scope, typeWork: deps.typeWork, unit, referenceArgument: request => {
+      authored: item.reached.authored !== null, scope: item.reached.scope, typeWork: deps.typeWork, unit, referenceArgument: request => {
         if (admitTypePublicationStep(deps.typeWork) !== null) return null;
         return checkedReferenceArgumentViewOf({ ...request, body: deps.hirBody(item.set.body) }, {
           bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: type => readType(deps.types, type),

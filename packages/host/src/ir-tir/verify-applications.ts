@@ -1,6 +1,6 @@
 import type { BodyId, NodeId, SigId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { CallExpression, HirApplication, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
+import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
@@ -20,7 +20,7 @@ export const tupleArgumentOperation: TupleArgumentOperation = (application, invo
   const { decision } = application.callee;
   const mapping = decision.parameters[parameter];
   const argument = application.arguments[parameter];
-  if (mapping?.kind !== "converted-argument" || argument?.kind !== "provided"
+  if (mapping?.kind !== "converted-argument" || mapping.component === null || argument?.kind !== "provided"
     || mapping.parameter !== parameter || argument.parameter !== parameter) return null;
   const { from, to, kind } = mapping.conversion;
   return {
@@ -50,6 +50,7 @@ export interface TirCallDeclarations {
   readonly advertised: TirDeclarationInventory | null;
   readonly api: TirDeclarationInventory | null;
   readonly candidates: readonly HirCandidate[] | null;
+  readonly authoredOffers: HirAuthoredOffers | null;
   readonly activated: TirBody | null | undefined;
 }
 
@@ -71,11 +72,19 @@ export const verifyCallEndpoints = <Stop extends object>(
   decision: ApplicationDecision, node: TirNode, types: TypeTable, declarations: TirCallDeclarations, admit: TirReadyReadAdmission<Stop>,
   emit: TirOccurrenceEmit,
 ): Stop | null => {
-  const candidate = declarations.candidates?.[decision.candidate];
   const advertisedSignature = types.signatures[decision.advertised.signature];
   const apiSignature = types.signatures[decision.api.signature];
   const activated = declarations.activated;
   const split = decision.advertised.declaration !== decision.api.declaration;
+  const offers = split && (declarations.authoredOffers?.declarations.length ?? 0) > 1 ? declarations.authoredOffers : null;
+  let offered = false;
+  if (offers !== null && validOrdinal(decision.candidate)) {
+    const admission = admit({ kind: "row" });
+    if (admission !== null) return admission;
+    const row = offers.declarations[decision.candidate];
+    offered = row?.declaration === decision.advertised.declaration && row.signature === decision.advertised.signature;
+  }
+  const candidate = offers === null ? declarations.candidates?.[decision.candidate] : undefined;
   let selectedFamily = false;
   if (split) {
     const familyRead = admit({ kind: "row" });
@@ -103,7 +112,8 @@ export const verifyCallEndpoints = <Stop extends object>(
     (split ? selectedFamily : declarations.advertised.endpoints.has(callableEndpointKey(decision.api))) &&
     selectedEndpointRoleFaults(declarations.advertised.overloaded, decision.advertised, decision.api) === 0 &&
     advertisedSignature !== undefined && apiSignature !== undefined;
-  if (declarations.candidates !== null) {
+  if (offers !== null) valid = valid && offered;
+  else if (declarations.candidates !== null) {
     valid = valid && Number.isSafeInteger(decision.candidate) && decision.candidate >= 0 && !Object.is(decision.candidate, -0) &&
       candidate !== undefined && candidate.ordinal === decision.candidate && candidate.declaration === decision.advertised.declaration;
   }
@@ -139,8 +149,7 @@ const verifyDecisionFormals = (decision: ApplicationDecision, node: TirNode, sig
     if (mapping === undefined || parameter === undefined) { total = false; continue; }
     if (!Object.is(mapping.parameter, position)) order = false;
     if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument")
-      && (!validOrdinal(mapping.argument) || mapping.kind === "converted-argument" && !validOrdinal(mapping.component)
-        || mapping.component !== null && !validOrdinal(mapping.component))) order = false;
+      && (!validOrdinal(mapping.argument) || mapping.component !== null && !validOrdinal(mapping.component))) order = false;
     if (mapping.kind === "rest" || mapping.kind === "array-rest") {
       let previous = -1;
       for (const argument of mapping.arguments) {
@@ -447,7 +456,18 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
       if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
         || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (tuple === null ? null : component)
         || passed?.kind !== "provided" || passed.expression !== source.expression) exact = false;
-      if (tuple !== null) {
+      if (tuple === null && mapping?.kind === "converted-argument") {
+        const paidConversion = admit({ kind: "row" });
+        if (paidConversion !== null) return paidConversion;
+        const value = typedValueOf(argument);
+        const selected = value?.conversion.kind === "convert" ? value.conversion : null;
+        const operation = selected?.operation.decision.operation;
+        const conversion = mapping.conversion;
+        if (mapping.component !== null || conversion.kind !== "literal-fit" || selected?.role !== "argument"
+          || operation?.kind !== "conversion" || operation.from !== conversion.from || operation.to !== conversion.to
+          || operation.embedding.kind !== "conversion" || operation.embedding.conversion !== conversion.kind
+          || value?.convertedType !== conversion.to || signature.parameters[effective]?.type !== conversion.to) exact = false;
+      } else if (tuple !== null) {
         const element = tuple.elements[component];
         const formal = signature.parameters[effective];
         if (element?.kind !== "required" || formal === undefined || mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.passing !== "by-value"

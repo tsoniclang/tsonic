@@ -108,7 +108,9 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
       const site: InferSite = { kind: "constraint", constraint: reference };
       if (constraint.occurrence.body !== set.body) emit(output, "group-ownership", site, "occurrence");
       if ((constraint.kind === "call" || constraint.kind === "construct") &&
-        !inventory.candidates.has(candidateKey(set.body, constraint.application.candidates)))
+        !inventory.candidates.has(candidateKey(set.body, constraint.application.candidates)) &&
+        (constraint.kind !== "call" ||
+          (input.authoredCallOffersOf(constraint.occurrence, constraint.application.candidates)?.declarations.length ?? 0) < 2))
         emit(output, "candidate-reference", site, "candidates");
       if (constraint.kind === "discharge") {
         for (const obligation of constraint.obligations)

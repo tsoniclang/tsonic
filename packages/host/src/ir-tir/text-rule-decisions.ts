@@ -14,7 +14,7 @@ import type {
   AccessLocation, ApplicationDecision, BodyCaptureRow, CaptureRow, LogicalCapture, CheckRequirement, ClosureDecision, CompletionEndpoint, ConstructionPartDecision, OperationExecution, CorrespondenceStep, EmbeddingDecision, EmbeddingProof, LiteralConstructionPart, MemberDecision, OperationDecision, OperationIdentity, ParameterMapping, ProtocolStepDecision, ProtocolStepOperation, RefinementDecision
 } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity } from "./contract.js";
-import type { NativeArrayConstructionOperation, NativeArrayPlan, TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { ArgumentConversion, NativeArrayConstructionOperation, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
@@ -223,11 +223,11 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     "ParameterMapping#converted-argument", "ParameterMapping", { field: "kind", value: "converted-argument" }, "converted-argument", null, null, fields => fields
     .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
     .field("argument", "number", value => scalarWork("number", value.argument), numberReader)
-    .field("component", "number", value => scalarWork("number", value.component), numberReader)
+    .field("component", "?number", value => nullableWork(value.component, actual => scalarWork("number", actual)), nullableReader(numberReader))
     .field("from", "t", value => referenceWork("t", value.conversion.from), typeReader)
     .field("to", "t", value => referenceWork("t", value.conversion.to), typeReader)
-    .field("fit", "TupleArgumentFit", value => scalarWork("TupleArgumentFit", value.conversion.kind),
-      literalReader<TupleArgumentConversion["kind"]>("TupleArgumentFit", ["literal-fit","absence","union-injection"]))
+    .field("fit", "ArgumentFit", value => scalarWork("ArgumentFit", value.conversion.kind),
+      literalReader<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection"]))
     .finish((parameter, argument, component, from, to, kind) => ({
       kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
     })));

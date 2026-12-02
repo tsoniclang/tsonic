@@ -231,9 +231,9 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.state.requests[ready.length] !== request)
       return fail("A semantic witness must describe its actual unresolved request and borrowed ordered ready prefix.");
     if (request.kind === "produceType") return request.request.component.root;
-    if (paused.kind === "solve" && paused.state.kind === "member") {
+    if (paused.kind === "solve" && paused.state.kind !== "placement") {
       const source: SourceNodeRef = { kind: "body", value: paused.state.occurrence };
-      if (inputs.sources.nodeOf(source) === null) return fail("A member demand requires its actual checked occurrence.");
+      if (inputs.sources.nodeOf(source) === null) return fail("A suspended contribution requires its actual checked occurrence.");
       return source;
     }
     const reference = paused.kind === "constraints" ? paused.state.requestBodies[ready.length] : paused.group.bodies[ready.length];
@@ -250,7 +250,13 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (step.value.kind === "refused") return { kind: "done", value: step.value };
     if (placements === null) return fail("A completed inference group requires its actual Decls placement answers.");
     const publication = completeInference(group, constraints, step.value.value,
-      inputs.verification(group, constraints, step.value.value), placements, inputs.inference.hirBody, inference.readySourceField);
+      inputs.verification(group, constraints, step.value.value), placements, inputs.inference.hirBody, inference.readySourceField,
+      (occurrence, list) => {
+        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
+        const application = node?.kind === "CallExpression" && node.tsonic.application.kind === "available"
+          ? node.tsonic.application.value : null;
+        return application?.candidates.kind === "available" && application.candidates.value === list ? application.authoredOffers : null;
+      });
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
       diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };
   }
@@ -297,6 +303,12 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
         ? fail("A body signature placement requires an actual signature answer.") : answer);
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, placements), { requests: paused.state.requests, answers: placements });
+    }
+    if (paused.state.kind === "offer") {
+      const actual = answers.map(answer => !("part" in answer) && answer.kind === "declaredSignatureOf" ? answer
+        : fail("An authored offer continuation requires its actual declared-signature answer."));
+      return finishSolve(paused.group, paused.constraints, paused.unit, current,
+        pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
     const actual = answers.map(answer => "part" in answer || (answer.kind !== "membersOf" && answer.kind !== "memberTypeOf")
       ? fail("A member continuation requires its actual member answer.") : answer);

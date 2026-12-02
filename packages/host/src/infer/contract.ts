@@ -1,11 +1,13 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { AtomicContribution, CaptureRow, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
-import type { MemberSolvePause, MemberSolveSuspension, ReadyMemberInventory } from "./member-pause.js";
+import type {
+  MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
+} from "./solve-pause.js";
 
 export interface InferenceLimits {
   readonly maximumVariablesPerGroup: number;
@@ -63,7 +65,8 @@ export type ConstraintsAnswer =
 
 export type SolveRequest =
   | PlacementRequest
-  | MemberRuleNeed;
+  | MemberRuleNeed
+  | OfferRequest;
 
 type PlacementRequest = DeclaredSignatureRequest | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
 export type PlacementAnswer =
@@ -75,8 +78,18 @@ export type SolveAnswer = PlacementAnswer | MemberRuleAnswer;
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
   readonly requestBodies: readonly BodyId[];
-  readonly eligibleCandidates: readonly (readonly HirCandidateList[])[];
+  readonly eligibleCandidates: readonly DiscoveredCandidates[];
   readonly requests: readonly [ConstraintsRequest, ...ConstraintsRequest[]];
+}
+
+export interface AuthoredExecutableOffers {
+  readonly offers: HirAuthoredOffers;
+  readonly family: HirCallableFamily;
+}
+
+export interface DiscoveredCandidates {
+  readonly lists: readonly HirCandidateList[];
+  readonly authored: ((node: NodeId) => AuthoredExecutableOffers | null) | null;
 }
 
 export interface PlacementPaused {
@@ -95,14 +108,19 @@ export interface PlacementPaused {
   readonly memberInventories: readonly ReadyMemberInventory[];
 }
 
-export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>;
+export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
+  | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>;
 
-export type MemberSolveContinuation<State> = MemberSolveSuspension<InferDeps<State>, GroupConstraints, State>;
+export interface OfferSolveContinuation<State> {
+  readonly resume: (signature: Signature) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
+
+export type MemberSolveContinuation<State> = SolveSuspension<InferDeps<State>, GroupConstraints, State>;
 
 export type SelectionConstraintContext = {
   readonly occurrence: NodeRef;
   readonly origin: Origin;
-} & ({ readonly kind: "member" | "index" } | { readonly kind: "call"; readonly scope: BindingScope }
+} & ({ readonly kind: "member" | "index" } | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | { readonly kind: "construction"; readonly bindings: BindingVector });
 
 export interface GroupConstraints {

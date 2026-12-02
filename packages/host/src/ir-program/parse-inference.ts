@@ -4,7 +4,7 @@ import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentF
 import type { NativePrimitive, BindingVector, LiteralValue, MemberKey, MemberOrigin, PassingMode, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { NativeIntegerPrimitive } from "../ir-types/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
-import type { TupleArgumentConversion } from "../ir-infer/contract.js";
+import type { ArgumentConversion } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint, HirUnaryOperator, HirBinaryOperator, HirCoreCapture } from "../ir-hir/contract.js";
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, LogicalCapture, CheckRequirement, ClosureCaptureEvidence, ClosureDecision, ClosureInput, FailureKind, OperationExecution, FlowRole, ProtocolKind, RuleContext, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionPart, LiteralConstructionInput, CandidateArgument, CandidateEndpoint, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, ConversionKind, CorrespondenceStep, EmbeddingProof, EmbeddingDecision, MemberDecision, ParameterMapping, CompletionEndpoint, ApplicationDecision, ConstructionPartDecision, ProtocolStepDecision, ProtocolStepOperation, OperationIdentity, OperationDecision, DeferredInvocation, DeferredDecision, RuleOutcome, RefinementDecision } from "../ir-infer/contract.js";
 import type { Cursor, RecordFields, TextStep, TextReader } from "./parse-values.js";
@@ -282,10 +282,10 @@ export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: P
         case "converted-argument":
           return fieldText<number, Root>(cursor, fields, "parameter", (next, done) => atomicText(next, readNumber, done), parameter =>
             fieldText<number, Root>(cursor, fields, "argument", (next, done) => atomicText(next, readNumber, done), argument =>
-              fieldText<number, Root>(cursor, fields, "component", (next, done) => atomicText(next, readNumber, done), component =>
+              fieldText<number | null, Root>(cursor, fields, "component", (next, done) => nullableText(next, (next, done) => atomicText(next, readNumber, done), done), component =>
                 fieldText<TyId, Root>(cursor, fields, "from", (next, done) => atomicText(next, readTypeId, done), from =>
                   fieldText<TyId, Root>(cursor, fields, "to", (next, done) => atomicText(next, readTypeId, done), to =>
-                    fieldText<TupleArgumentConversion["kind"], Root>(cursor, fields, "fit",
+                    fieldText<ArgumentConversion["kind"], Root>(cursor, fields, "fit",
                       (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["literal-fit","absence","union-injection"]), done), kind =>
                         atomicText(cursor, next => closeRecord(next, fields), () => acceptText({
                           kind: label, parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
