@@ -158,6 +158,7 @@ export interface DeclsDeps {
   readonly types: TypeInterner;
   readonly typeWork: TypePublicationWork;
   readonly typeExpansion: TypeExpansionLimits;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;

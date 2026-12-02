@@ -98,18 +98,20 @@ test("class heritage applies each original extends operand in the immediate clas
     class Middle<First, Second> extends Root<First> {}
     class Leaf<Left, Right> extends Middle<Right, Left> implements Contract {}
     export type Selected = Leaf<boolean, string>;
+    export function construct(item: string) { return new Leaf<boolean, string>(item); }
   `);
   const source = captureSourceBarrier(input);
   assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
   const actual = source.value;
   const { module } = actual.modules.find(row => row.module.module === input.snapshot.entryPoint);
-  const [, root, middle, leaf, selected] = module.tree.statements.nodes;
+  const [, root, middle, leaf, selected, construct] = module.tree.statements.nodes;
+  const scopeOf = definition => actual.descriptions.get(definition).generics;
   const deps = { types: actual.types, typeWork: actual.typeWork, typeExpansion: input.limits.instantiation.typeExpansion,
     itemOf: definition => {
       const reference = actual.checked.declarationSourceOf(definition);
       return reference === null ? null : actual.checked.nodeOf(reference);
     },
-    scopeOf: definition => actual.descriptions.get(definition).generics, cuts: actual.checked.cuts };
+    scopeOf, cuts: actual.checked.cuts, modules: actual.modules, bindingScopeOf: scopeOf };
   const apply = (instance, owner) => {
     const declaration = owner.tsonic.definition;
     const term = types.readType(actual.types, instance);
@@ -142,6 +144,53 @@ test("class heritage applies each original extends operand in the immediate clas
   const fromRoot = apply(fromMiddle.value.base, root);
   assert.deepEqual(fromRoot.value, { kind: "root", instance: fromMiddle.value.base,
     declaration: { owner: root.tsonic.definition, node: root.id } });
+  const expression = construct.body.statements.nodes[0].expression;
+  const { selection, resolvedSignature } = expression.tsonic.application.value;
+  assert.equal(selection.instance, leafInstance);
+  const written = root.members.nodes[0];
+  const [endpoint] = written.tsonic.signatures;
+  assert.equal(selection.originalOwner.owner, endpoint.declaration);
+  assert.equal(selection.originalSignature, endpoint.signature);
+  const signatureRequest = { definition: endpoint.declaration, endpoint: "api-body", ordinal: 0,
+    bindings: { kind: "instantiated", bindings: fromRoot.request.bindings } };
+  const signature = decls.declaredSignatureOf(deps, signatureRequest, deps.cuts);
+  assert.equal(signature.kind, "done");
+  assert.equal(signature.value.kind, "ok");
+  assert.equal(signature.value.value.result, fromRoot.request.instance);
+  assert.notEqual(signature.value.value.result, selection.instance);
+  assert.deepEqual(signature.value.value.typeParameters, []);
+  assert.deepEqual(signature.value.value.parameters.map(row => row.type),
+    types.readSignature(actual.types, resolvedSignature.value).parameters.map(row => row.type));
+  const placement = (bindings, actualDeps = deps) => decls.placeSignature(actualDeps, { kind: "callable-body", parts: [],
+    instance: { body: endpoint.body, bindings } }, { query: "placeSignature", key: endpoint.body }, deps.cuts);
+  assert.equal(placement(signatureRequest.bindings).value.value.signature === signature.value.value, true);
+  const crossed = { kind: "instantiated", bindings: fromLeaf.request.bindings };
+  assert.throws(() => decls.declaredSignatureOf(deps, { ...signatureRequest, bindings: crossed }, deps.cuts),
+    /actual declaring scope/u);
+  assert.throws(() => placement(crossed), /actual declaring scope/u);
+  const sameArity = { kind: "instantiated", bindings: { ...fromRoot.request.bindings,
+    classBindings: [fromLeaf.request.bindings.classBindings[1]] } };
+  assert.equal(sameArity.bindings.classBindings[0].type, fromRoot.request.bindings.classBindings[0].type);
+  assert.throws(() => decls.declaredSignatureOf(deps, { ...signatureRequest, bindings: sameArity }, deps.cuts),
+    /actual declaring scope/u);
+  assert.throws(() => placement(sameArity), /actual declaring scope/u);
+  for (const limits of [{ maximumWork: 0, maximumCreatedRecords: 100 }, { maximumWork: 100, maximumCreatedRecords: 0 }]) {
+    const work = types.createTypePublicationWork(limits);
+    const stoppedDeps = { ...deps, typeWork: work, bindingScopeOf: () => assert.fail("the refused binding setup leaves the scope unread") };
+    const refusedSignature = decls.declaredSignatureOf(stoppedDeps, signatureRequest, deps.cuts);
+    assert.equal(refusedSignature.value.kind, "refused");
+    assert.equal(refusedSignature.value === types.typePublicationRefusalOf(work), true);
+    assert.equal(placement(signatureRequest.bindings, stoppedDeps).value === refusedSignature.value, true);
+  }
+  const afterSetup = types.createTypePublicationWork({ maximumWork: 1, maximumCreatedRecords: 100 });
+  const scopesRead = [];
+  const refusedBindings = decls.declaredSignatureOf({ ...deps, typeWork: afterSetup, bindingScopeOf: definition => {
+    scopesRead.push(definition);
+    return scopeOf(definition);
+  } }, signatureRequest, deps.cuts);
+  assert.deepEqual(scopesRead, [endpoint.declaration]);
+  assert.equal(refusedBindings.value.kind, "refused");
+  assert.equal(refusedBindings.value === types.typePublicationRefusalOf(afterSetup), true);
   const { request, unit } = fromLeaf;
   assert.throws(() => decls.heritageOf(deps, { ...request, instance: fromLeaf.value.base }, unit, selected.origin),
     /actual checked class and nominal instance/u);
@@ -258,7 +307,10 @@ function addProgram(signatureFor = declaredAdd) {
   const shell = addModule(0);
   const { interner, id } = addTypes(shell, signatureFor);
   const program = addModule(id);
-  return { ...program, inputs: { modules: [checked(program.module)], types: interner, typeWork: fixtureTypeWork(types), typeExpansion: NO_EXPANSION_LIMIT } };
+  const module = checked(program.module);
+  const scopes = hir.deriveDeclarationScopes(module.module, module.nodes);
+  return { ...program, inputs: { modules: [module], types: interner, typeWork: fixtureTypeWork(types), typeExpansion: NO_EXPANSION_LIMIT,
+    bindingScopeOf: definition => scopes.bindingScopeOf(definition) ?? assert.fail("actual checked scope required") } };
 }
 const request = (program, extra = {}) => ({ definition: program.add, endpoint: "api-body", ordinal: 0, bindings: { kind: "parametric" }, ...extra });
 const partOrigin = (body, variable) => {
@@ -783,15 +835,9 @@ test("declaredSignatureOf: an unannotated result and a defaulted parameter pause
 });
 
 test("declaredSignatureOf: past the type-expansion limit the answer is refused with the resource-limit diagnostic at the requested declaration", () => {
-  // The bindings are put on the signature by substitution even when nothing in it is bound; here the visit limit is
-  // zero, so the first visit stops it. The vector carries bound and rigid bindings of each family and self bindings,
-  // which enter the request's key (the diagnostic's unit).
   const program = addProgram();
   const limited = { ...program.inputs, typeExpansion: { ...NO_EXPANSION_LIMIT, maximumVisits: 0 } };
-  const parameter = index => typeParameterDeclaration(program.add, index);
-  const vector = { classBindings: [{ kind: "rigid", parameter: parameter(0) }], methodBindings: [{ kind: "bound", parameter: parameter(1), type: 0 }],
-    capturedBindings: [], selfBindings: [{ kind: "rigid", owner: program.moduleDefinition }, { kind: "bound", owner: program.add, type: 0 }] };
-  const step = decls.declaredSignatureOf(limited, request(program, { bindings: { kind: "instantiated", bindings: vector } }), uncutFixture);
+  const step = decls.declaredSignatureOf(limited, request(program, { bindings: { kind: "instantiated", bindings: EMPTY_VECTOR } }), uncutFixture);
   assert.equal(step.kind, "done");
   assert.equal(step.value.kind, "refused");
   assert.equal(step.value.diagnostics.length, 1);

@@ -7,7 +7,7 @@ import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import type { InferredPartRequest, InferredPartType } from "../ir-infer/contract.js";
 import type { ArtifactBindings, Signature, SignatureInput, SignatureRequest, TypePublicationStop, TypeTransform } from "../ir-types/contract.js";
 import { admitTypePublicationStep, encodeSelectorPath, internType, internTypeGraph, readSignature, readType, refuseTypeConstruction,
-  signatureRequestData, signatureRequestKey, substituteSignature, viewTypes } from "../ir-types/index.js";
+  signatureRequestData, signatureRequestKey, substituteSignature, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { DeclaredSignatureErrorData, DeclaredSignaturePause, DeclsDeps, DeclsModule, DeclsStep } from "./contract.js";
 
 type SignatureStep = DeclsStep<Signature, DeclaredSignaturePause>;
@@ -185,8 +185,17 @@ export function finishTypeTransform<Value>(inputs: Pick<DeclsDeps, "typeWork">, 
   return { kind: "ok", value: transformed.value, diagnostics: [] };
 }
 
-export function bindSignature(inputs: DeclsDeps, bindings: ArtifactBindings, signature: Signature, origin: Origin, unit: UnitRequest): Result<Signature> {
+export function bindSignature(inputs: DeclsDeps, definition: DefId, bindings: ArtifactBindings, signature: Signature,
+  origin: Origin, unit: UnitRequest): Result<Signature> {
   if (bindings.kind === "parametric") return { kind: "ok", value: signature, diagnostics: [] };
+  const reserve = admitTypePublicationStep(inputs.typeWork, 1, 2);
+  if (reserve !== null) return refuseTypeConstruction(inputs.typeWork, reserve, origin, unit);
+  const scope = inputs.bindingScopeOf(definition);
+  const verified = verifyBindings([{ vector: bindings.bindings, scope }], viewTypes(inputs.types).terms.length,
+    work => admitTypePublicationStep(inputs.typeWork, work));
+  if (verified.kind === "resource-stop") return refuseTypeConstruction(inputs.typeWork, verified.stop, origin, unit);
+  if (verified.violations.length !== 0)
+    return throwInvariant({ owner: "decls", query: null, origin, message: "Signature bindings must match the actual declaring scope." });
   const transformed = finishTypeTransform(inputs,
     substituteSignature(inputs.types, [signature.id], bindings.bindings, inputs.typeExpansion, "selected", inputs.typeWork), origin, unit);
   if (transformed.kind === "refused") return transformed;
@@ -200,7 +209,7 @@ export function declaredSignatureOf(inputs: DeclsDeps, request: SignatureRequest
   if (cut !== null) return { kind: "done", value: { kind: "refused", diagnostics: cut.diagnostics } };
   const selected = endpointOf(inputs, request);
   const { endpoint, origin } = selected;
-  const bound = bindSignature(inputs, request.bindings, readSignature(inputs.types, endpoint.signature), origin,
+  const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, endpoint.signature), origin,
     { query: "declaredSignatureOf", key: signatureRequestData(request) });
   if (bound.kind === "refused") return { kind: "done", value: bound };
   const signature = bound.value;

@@ -39,7 +39,8 @@ function ready(source) {
     rules: { libraries: { sources: [], sourceRoles: [], guarantees: [] },
     types: interner, selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION }, hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual body required"),
     itemOf: definition => items.get(definition) ?? assert.fail("actual declaration required"), bindings: [checked.bindings], ...fixture.hir.createModuleBindingViews([checked.bindings]), limits: LIMITS, graph: GRAPH });
-  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION };
+  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
+    bindingScopeOf: deps.bindingScopeOf };
   const partition = wiring.infer.groupsOf(deps, checked.bodies.map(body => body.body));
   assert.equal(partition.kind, "ok");
   return { checked, interner, domain, descriptions, deps, inputs, items, nativeFacts: snapshot.nativeFacts, groups: partition.value };
@@ -78,7 +79,9 @@ test("candidate requests borrow the checked bodyless endpoint and reject a cross
   const [endpoint] = endpoints;
   assert.equal(endpoint.role, "api-signature");
   assert.equal(endpoint.body, null);
-  const bindings = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } };
+  const scope = state.deps.bindingScopeOf(callable.tsonic.definition);
+  const bindings = { kind: "instantiated", bindings: fixture.types.rigidBindings(scope) };
+  assert.equal(scope.selfOwners.length, 1);
   const request = endpointRequest(state.deps, endpoint, bindings);
   assert.deepEqual(request, { definition: callable.tsonic.definition, endpoint: "api-signature", ordinal: 0, bindings });
   const step = wiring.decls.declaredSignatureOf(state.inputs, request, state.domain.sources.cuts);

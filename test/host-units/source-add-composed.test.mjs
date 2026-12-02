@@ -626,7 +626,8 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
       parameterCount: "parameters" in item && "nodes" in item.parameters ? item.parameters.nodes.length : null,
       endpoints: "signatures" in item.tsonic ? item.tsonic.signatures : [] };
   };
-  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION };
+  const inputs = { modules: [{ module: checked, nodes }], types: interner, typeWork, typeExpansion: EXPANSION,
+    bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required") };
   const deps = pipeline.inferDepsOf({ typeWork, structuralCuts: domain.sources.structuralCuts, cuts: domain.sources.cuts, checkedNodeOf: domain.nodeOf,
     callableFamilyOf: domain.callableFamilyOf,
     bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),

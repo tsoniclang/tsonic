@@ -1484,6 +1484,7 @@ export function later(value: boolean): boolean { return !value; }`);
     assert.deepEqual(stopped.diagnostics[1].evidence, ["query.maximumRecords", ...stopped.diagnostics[0].evidence.slice(1)]);
     assert.equal(stopped.diagnostics[1].arguments.some(row => row.kind === "number" && row.value === selected.limits.query.maximumRecords), true);
     const declarations = { modules: source.modules, types: source.types, typeWork: source.typeWork,
+      bindingScopeOf: definition => source.descriptions.get(definition).generics,
       typeExpansion: selected.limits.instantiation.typeExpansion };
     const { cuts } = checkedInputs.checkedSourceViews(source.modules);
     const database = query.createDatabase(declarations, { maximumRecords: 2 }, () => assert.fail("a stopped endpoint cannot recurse"), "off");
@@ -1836,12 +1837,13 @@ function ready(source, scope = "post-forms owner") {
   const sources = checkedInputs.checkedSourceViews([{ module: checked, nodes: domain.nodes }], undefined, new Map([[checked.module, formSites]]));
   const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes: domain.nodes }, scopes, []).definitions
     .map(description => [description.definition, description]));
-  const declarations = { modules: [{ module: checked, nodes: domain.nodes }], types: interner, typeWork, typeExpansion: EXPANSION };
+  const bindingScopeOf = definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required");
+  const declarations = { modules: [{ module: checked, nodes: domain.nodes }], types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
   const rulesDeps = { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
     callableFamilyOf: domain.callableFamilyOf,
-    bindingScopeOf: definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required"),
+    bindingScopeOf,
     hirBody: body => domain.bodyOf.get(body) ?? assert.fail("actual checked body"),
     checkerDiagnosticsOf: module => module === checked.module ? checked.checkerDiagnostics : assert.fail("actual diagnostic module"),
     itemOf: definition => items.get(definition) ?? assert.fail("actual checked declaration"), bindings: [checked.bindings], ...fixture.hir.createModuleBindingViews([checked.bindings]), limits: LIMITS, graph: GRAPH });

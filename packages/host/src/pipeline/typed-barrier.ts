@@ -92,7 +92,9 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const unit = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
   const project = new Set(inputs.snapshot.source.input.packages.modules.filter(module => module.package === inputs.snapshot.source.input.packages.rootPackage)
     .map(module => module.id));
-  const base: SourceSemanticInputs = { declarations: { modules: source.modules, types: source.types, typeWork: source.typeWork,
+  const scopeOf = (definition: DefId): BindingScope => source.descriptions.get(definition)?.generics
+    ?? fail("A binding environment needs its actual checked declaration scope.");
+  const base: SourceSemanticInputs = { declarations: { modules: source.modules, types: source.types, typeWork: source.typeWork, bindingScopeOf: scopeOf,
     typeExpansion: inputs.limits.instantiation.typeExpansion, interfaceDescriptionOf: source.interfaceDescriptionOf, classDescriptionOf: source.classDescriptionOf,
     checkedArrayMemberOf: source.checkedArrayMemberOf },
     instantiation: inputs.limits.instantiation };
@@ -175,8 +177,6 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   }
   const itemOf = (definition: DefId): Declaration<CheckedPhase> => items.get(definition)
     ?? fail("An actual checked declaration is absent from its complete F1 inventory.");
-  const scopeOf = (definition: DefId): BindingScope => source.descriptions.get(definition)?.generics
-    ?? fail("A binding environment needs its actual checked declaration scope.");
   const bodyOf = (body: BodyId): HirBody => sources.bodies.get(body)
     ?? fail("A requested body is absent from the actual checked source inventory.");
   const checkerDiagnosticsOf = (module: ModuleId) => checkedModules.get(module)?.module.checkerDiagnostics

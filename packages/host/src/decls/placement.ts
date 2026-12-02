@@ -29,7 +29,7 @@ function placed(answer: UnitValue<Signature>, request: SignatureRequest | null):
 
 function endpointPlacement(inputs: DeclsDeps, request: SignatureRequest, ready: readonly InferredPartType[], unit: UnitRequest): DeclsStep<PlacedSignature, never> {
   const selected = endpointOf(inputs, request);
-  const bound = bindSignature(inputs, request.bindings, readSignature(inputs.types, selected.endpoint.signature), selected.origin, unit);
+  const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, selected.endpoint.signature), selected.origin, unit);
   if (bound.kind === "refused") return { kind: "done", value: bound };
   const parts = inferredParts(request, selected, bound.value);
   if (parts.length !== ready.length || parts.some((expected, index) => {
@@ -154,7 +154,7 @@ export const placeSignature: PlaceSignature = (inputs, placement, unit, cuts) =>
   const signature = constructSignature(inputs, { declaration: null, owner: { kind: "body", value: { body: body.body, node: body.root.id } },
     composition: null, kind: "call", typeParameters: [], receiver, parameters, result: placement.completion }, unit, body.root.origin);
   if (signature.kind === "refused") return { kind: "done", value: signature };
-  const bound = bindSignature(inputs, placement.instance.bindings, signature.value, body.root.origin, unit);
+  const bound = bindSignature(inputs, body.owner, placement.instance.bindings, signature.value, body.root.origin, unit);
   if (bound.kind === "refused") return { kind: "done", value: bound };
   const errors = new Map<number | "receiver" | "result", ErrorValue>();
   if (placement.error !== null) errors.set("result", placement.error);
