@@ -138,7 +138,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
     if (row !== null) return stopped(row);
     const type = readType(deps.types, instance);
     if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null
-      || initial && type.definition !== selection.allocated.owner)
+      || initial && type.definition !== selection.targetClass.owner)
       return callerDefect(PORT, "a construction must follow its actual nominal instance");
     const definition = type.definition;
     const identity = admit(1 + definition.length, 1);
@@ -148,7 +148,7 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
     if (deps.structuralCuts.declaration(definition)) return refuseForm(definition);
     const item = deps.itemOf(definition);
     if ((item.kind !== "ClassDeclaration" && item.kind !== "ClassExpression") || item.tsonic.definition !== definition
-      || initial && item.id !== selection.allocated.node)
+      || initial && item.id !== selection.targetClass.node)
       return callerDefect(PORT, "applied class heritage requires its actual Checked class");
     const bindings = bindingsOf(instance, definition, type.arguments);
     if ("kind" in bindings) return stopped(bindings);

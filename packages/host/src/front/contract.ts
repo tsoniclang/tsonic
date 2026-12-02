@@ -361,19 +361,30 @@ export interface RawInferenceContribution {
   readonly formal: RawTypeId;
 }
 
-export interface RawApplication {
+interface RawApplicationFields {
   readonly invocation: RawNodeRef;
-  readonly kind: "call" | "construct";
   readonly signature: RawSignatureId;
   readonly callee: RawNodeRef;
   readonly receiver: RawNodeRef | null;
+}
+
+interface RawBoundApplication extends RawApplicationFields {
   readonly classOwner: RawNodeRef | null;
   readonly classArguments: readonly RawTypeArgument[];
   readonly signatureArguments: readonly RawTypeArgument[];
 }
 
+interface RawCallApplication extends RawBoundApplication {
+  readonly kind: "call";
+}
+
+export type RawApplication = RawCallApplication
+  | (RawBoundApplication & { readonly kind: "construct" })
+  | (RawApplicationFields & { readonly kind: "base-initialization"; readonly classOwner: RawNodeRef });
+
 export interface RawCallCandidate {
   readonly ordinal: number;
+  readonly offer: RawSignatureId;
   readonly application: RawApplication;
   readonly sourceArguments: readonly RawAuthoredArgument[];
   readonly arguments: RawFact<readonly RawArgumentBinding[]>;
@@ -784,7 +795,7 @@ interface RawLayoutGeometry {
 
 export type RawLayoutConstruction = {
   readonly kind: "layout-construction";
-  readonly application: RawApplication;
+  readonly application: RawCallApplication;
   readonly declaration: RawNodeRef;
   readonly descriptor: RawNodeRef;
 } & (
@@ -795,7 +806,7 @@ export type RawLayoutConstruction = {
 );
 
 export interface RawLayoutApplication {
-  readonly application: RawApplication;
+  readonly application: RawCallApplication;
   readonly declaration: RawNodeRef;
   readonly operands: readonly RawAuthoredArgument[];
 }

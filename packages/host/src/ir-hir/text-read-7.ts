@@ -58,7 +58,8 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_application], value: () => ({ views: field_views.value(), place: field_place.value(), memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), application: field_application.value() }) };
     });
   const record_219 = recordReader<{ readonly kind: "available"; readonly value: Hir.HirApplication; }>("available", read => {
-      const field_value = read("value", unionReader<Hir.HirApplication>(() => [readers().record_220, readers().record_226, readers().record_227, readers().record_228]));
+      const field_value = read("value", unionReader<Hir.HirApplication>(() =>
+        [readers().record_220, readers().record_226, baseInitialization, readers().record_227, readers().record_228]));
       return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
     });
   const declaredOffer = recordReader<Hir.HirDeclaredOffer>("HirDeclaredOffer", read => {
@@ -72,13 +73,13 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
     return { fields: [declarations, selected], value: () => ({ declarations: declarations.value(), selected: selected.value() }) };
   });
   const constructSelection = recordReader<Hir.HirConstructSelection>("HirConstructSelection", read => {
-    const allocated = read("allocated", readers().record_8);
+    const targetClass = read("targetClass", readers().record_8);
     const instance = read("instance", readers().identity_t);
     const offer = read("offer", readers().identity_sig);
     const originalSignature = read("originalSignature", readers().identity_sig);
     const originalOwner = read("originalOwner", readers().record_8);
-    return { fields: [allocated, instance, offer, originalSignature, originalOwner],
-      value: () => ({ allocated: allocated.value(), instance: instance.value(), offer: offer.value(),
+    return { fields: [targetClass, instance, offer, originalSignature, originalOwner],
+      value: () => ({ targetClass: targetClass.value(), instance: instance.value(), offer: offer.value(),
         originalSignature: originalSignature.value(), originalOwner: originalOwner.value() }) };
   });
   const application = (kind: Hir.HirApplication["kind"]) => recordReader<Hir.HirApplication>(kind, read => {
@@ -90,7 +91,7 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       const fields = [field_receiver, field_arguments, field_typeArguments, field_candidates, field_resolvedSignature];
       const common = () => ({ receiver: field_receiver.value(), arguments: field_arguments.value(), typeArguments: field_typeArguments.value(),
         candidates: field_candidates.value(), resolvedSignature: field_resolvedSignature.value() });
-      if (kind === "construct") {
+      if (kind === "construct" || kind === "base-initialization") {
         const selection = read("selection", unionReader<Hir.HirConstructSelection | null>(() => [readers().scalar_null, constructSelection]));
         return { fields: [...fields, selection], value: () => ({ ...common(), kind, selection: selection.value() }) };
       }
@@ -120,6 +121,7 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
     });
   const record_226 = application("construct");
+  const baseInitialization = application("base-initialization");
   const record_227 = application("accessor-get");
   const record_228 = application("accessor-set");
   const record_229 = recordReader<Hir.CheckedCallable>("CheckedCallable", read => {

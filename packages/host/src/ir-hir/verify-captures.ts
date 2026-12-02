@@ -163,12 +163,12 @@ export function createHirSchema(): HirSchema {
       ["bindings", captured("BindingVector")], ["conditionalFailure", captured(hirNullable("Diagnostic"))], ["contributions", hirArray("HirInferenceContribution")]]),
     HirDeclaredOffer: hirRecord("HirDeclaredOffer", [["declaration", "DefId"], ["signature", "SigId"]]),
     HirAuthoredOffers: hirRecord("HirAuthoredOffers", [["declarations", hirArray("HirDeclaredOffer")], ["selected", "number"]]),
-    HirConstructSelection: hirRecord("HirConstructSelection", [["allocated", "ItemNodeRef"], ["instance", "TyId"],
+    HirConstructSelection: hirRecord("HirConstructSelection", [["targetClass", "ItemNodeRef"], ["instance", "TyId"],
       ["offer", "SigId"], ["originalSignature", "SigId"], ["originalOwner", "ItemNodeRef"]]),
-    HirApplication: variants("HirApplication", "kind", ["call", "construct", "accessor-get", "accessor-set"].map(kind => [kind, [
+    HirApplication: variants("HirApplication", "kind", ["call", "construct", "base-initialization", "accessor-get", "accessor-set"].map(kind => [kind, [
       ["receiver", hirNullable("NodeId")], ["arguments", hirArray("HirArgument")], ["typeArguments", hirArray("TyId")],
       ["candidates", captured("CandidateListId")], ["resolvedSignature", captured(hirNullable("SigId"))],
-      kind === "construct" ? ["selection", hirNullable("HirConstructSelection")] : ["authoredOffers", hirNullable("HirAuthoredOffers")],
+      kind === "construct" || kind === "base-initialization" ? ["selection", hirNullable("HirConstructSelection")] : ["authoredOffers", hirNullable("HirAuthoredOffers")],
     ]])),
     HirCandidateList: hirRecord("HirCandidateList", [["id", "CandidateListId"], ["candidates", hirArray("HirCandidate")]]),
     HirProtocolFact: variants("HirProtocolFact", "kind", [

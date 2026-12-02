@@ -5976,6 +5976,38 @@ function captureCallOrder(scope: CaptureScope, invocation: RawNodeRef, signature
   return { order, position };
 }
 
+function baseConstructorOwner(scope: CaptureScope, application: ResolvedCheckedCallCandidateEvidence["application"]): RawNodeRef | null {
+  if (!admit(scope, "edges", 2)) return null;
+  const ast = scope.checked.ast;
+  const expression = application.callee.expression;
+  const actual = ast.as.AsCallExpression(application.invocation);
+  if (actual?.Expression !== expression || ast.kindName(expression) !== "KindSuperKeyword" || application.receiver !== undefined)
+    return throwInvariant(invariant("Base initialization requires its actual checked super occurrence."));
+  const symbol = scope.checker.getTypeSymbol(application.callee.type);
+  const base = scope.checker.getSymbolValueDeclaration(symbol);
+  const kind = ast.kindName(base);
+  if (base === undefined || kind !== "KindClassDeclaration" && kind !== "KindClassExpression")
+    return throwInvariant(invariant("Base initialization requires the actual checked base class value."));
+  return requiredCallReference(scope, base);
+}
+
+function isBaseInitialization(scope: CaptureScope, invocation: Node): boolean {
+  const ast = scope.checked.ast;
+  return ast.kindName(ast.as.AsCallExpression(invocation)?.Expression) === "KindSuperKeyword";
+}
+
+function capturedApplication(kind: "call" | "construct", invocation: RawNodeRef, callee: RawNodeRef,
+  receiver: RawNodeRef | null, signature: RawSignatureId, base: RawNodeRef | null,
+  binding: NonNullable<ReturnType<typeof captureSelectedBindings>>): RawApplication {
+  if (base !== null) {
+    if (kind !== "call" || receiver !== null || binding.classOwner !== null || binding.classArguments.length !== 0 || binding.arguments.length !== 0)
+      return throwInvariant(invariant("A base initializer obtains its bound class from the actual applied constructor, not call arguments."));
+    return { kind: "base-initialization", invocation, callee, receiver, signature, classOwner: base };
+  }
+  return { kind, invocation, callee, receiver, signature, classOwner: binding.classOwner,
+    classArguments: binding.classArguments, signatureArguments: binding.arguments };
+}
+
 function captureRejectedEndpoint(scope: CaptureScope, candidate: ResolvedCheckedCallCandidateEvidence,
   invocation: RawNodeRef, signature: RawSignatureId, endpoint: ResolvedCheckedComponentEvidence): RawComponentId | null {
   if (!admit(scope, "edges")) return null;
@@ -6024,7 +6056,9 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
     }
   }
   const kind = scope.checked.ast.kindName(call.call) === "KindNewExpression" ? "construct" : "call";
-  const declared = captureCallOrder(scope, invocation, call.declarationOrder.signatures, kind, null);
+  const base = kind === "call" && isBaseInitialization(scope, call.call);
+  const signatureKind = base ? "construct" : kind;
+  const declared = captureCallOrder(scope, invocation, call.declarationOrder.signatures, signatureKind, null);
   if (declared === null) return null;
   const candidates: RawCallCandidate[] = [];
   for (let ordinal = 0; ordinal < call.candidates.length; ordinal += 1) {
@@ -6038,7 +6072,7 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       || application.signatureShape.composite !== undefined
       || applied !== application.signature && applied.target !== application.signature)
       throw new TypeError("front: rejected call candidate lacks its actual applied signature association");
-    const signature = rawSignature(scope, applied, invocation, application.kind);
+    const signature = rawSignature(scope, applied, invocation, signatureKind);
     if (signature === null) return null;
     const callee = requiredCallReference(scope, application.callee.expression);
     if (callee === null) return null;
@@ -6046,6 +6080,8 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
     if (receiver === null && application.receiver !== undefined) return null;
     const binding = captureSelectedBindings(scope, candidate, invocation, original, undefined, null);
     if (binding === null) return null;
+    const baseClass = base ? baseConstructorOwner(scope, application) : null;
+    if (base && baseClass === null) return null;
     const sourceArguments: RawAuthoredArgument[] = [];
     for (let index = 0; index < candidate.sourceArguments.length; index += 1) {
       if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
@@ -6122,8 +6158,9 @@ function captureRejectedCall(scope: CaptureScope, invocation: RawNodeRef,
       }
       coverage.push({ kind: "complete", root, obligations, purpose: { kind: "alternative-applicability", invocation, notes } });
     }
-    candidates.push({ ordinal, application: { invocation, kind: application.kind, callee, receiver, signature,
-      classOwner: binding.classOwner, classArguments: binding.classArguments, signatureArguments: binding.arguments }, sourceArguments, arguments: notProvided(),
+    candidates.push({ ordinal, offer: original,
+      application: capturedApplication(application.kind, invocation, callee, receiver, signature, baseClass, binding),
+      sourceArguments, arguments: notProvided(),
       inferenceContributions: binding.contributions, constraints, diagnostics: causes, diagnosticCoverage: coverage });
   }
   if (!admit(scope, "facts")) return null;
@@ -6188,7 +6225,7 @@ function capturedLayoutSelector(scope: CaptureScope, value: Hir.LayoutSelectorSy
   return selected;
 }
 
-function capturedLayoutQuery(scope: CaptureScope, application: RawApplication, declaration: RawNodeRef,
+function capturedLayoutQuery(scope: CaptureScope, application: RawLayoutQuery["application"], declaration: RawNodeRef,
   operation: RawLayoutQuery["operation"], operands: readonly RawAuthoredArgument[]): RawLayoutQuery | null {
   if (operation !== "field-offset") return { application, declaration, operands, operation };
   if (!admit(scope, "edges")) return null;
@@ -6214,7 +6251,7 @@ function capturedLayoutQuery(scope: CaptureScope, application: RawApplication, d
   return selector === null ? null : { application, declaration, operands, operation, selector };
 }
 
-function capturedLayoutConstruction(scope: CaptureScope, application: RawApplication, declaration: RawNodeRef,
+function capturedLayoutConstruction(scope: CaptureScope, application: RawLayoutConstruction["application"], declaration: RawNodeRef,
   kind: RawLayoutConstruction["construction"], sourceArguments: readonly RawAuthoredArgument[]): RawLayoutConstruction | null {
   if (!admit(scope, "edges")) return null;
   const invocation = scope.syntaxOf(application.invocation.node);
@@ -6327,6 +6364,10 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   const tupleProjection = tupleRead !== null && !("Kind" in tupleRead) ? tupleRead : null;
   if (application.invocation !== node || application.kind !== (scope.checked.ast.kindName(node) === "KindNewExpression" ? "construct" : "call"))
     return throwInvariant(invariant("A selected call must retain its actual invocation."));
+  const base = application.kind === "call" && isBaseInitialization(scope, node);
+  const signatureKind = base ? "construct" : application.kind;
+  const classOwnerOfBase = base ? baseConstructorOwner(scope, application) : null;
+  if (base && classOwnerOfBase === null) return null;
   if (info.declarationOrder.kind !== "available" || info.declarationOrder.signatures.length === 0)
     return throwInvariant(invariant("An applicable call requires its actual checked declaration order."));
   if (application.instantiatedSignature !== application.signature && application.instantiatedSignature.target !== application.signature)
@@ -6337,7 +6378,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
     throw new TypeError("front: call diagnostic obligations capture is not implemented");
   if (method !== null && (method.selection !== selected || sharedResult === null))
     return throwInvariant(invariant("A prepared call result must retain its own selection and expression read."));
-  const signature = rawSignature(scope, application.instantiatedSignature, invocation, application.kind, null, method ?? tupleProjection);
+  const signature = rawSignature(scope, application.instantiatedSignature, invocation, signatureKind, null, method ?? tupleProjection);
   if (signature === null) return null;
   const callee = referenceTo(scope, scope.program, application.callee.expression);
   if (callee === null) return scope.meter.refusal !== null ? null : throwInvariant(invariant("The selected callee has no source identity."));
@@ -6445,7 +6486,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
       effectiveArgumentIndex: argument.effectiveArgumentIndex, sourceForm: argument.sourceForm, spreadElementIndex: argument.spreadElementIndex ?? null,
       parameterIndex: argument.parameterIndex, parameterForm: argument.parameterForm, source: available(source), destination: available(destination) });
   }
-  const declared = captureCallOrder(scope, invocation, info.declarationOrder.signatures, application.kind, application.signature,
+  const declared = captureCallOrder(scope, invocation, info.declarationOrder.signatures, signatureKind, application.signature,
     method);
   if (declared === null) return null;
   const declarationOrdinal = declared.position;
@@ -6459,9 +6500,8 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
   if (result === null) return null;
   const candidates = rawCandidateListId(scope.tables.candidates.length);
   if (!admit(scope, "facts") || !admit(scope, "facts")) return null;
-  const rawApplication: RawApplication = { invocation, kind: application.kind, signature, callee, receiver,
-    classOwner: capturedBindings.classOwner, classArguments: capturedBindings.classArguments, signatureArguments: capturedBindings.arguments };
-  scope.tables.candidates.push({ id: candidates, candidates: [{ ordinal: 0,
+  const rawApplication = capturedApplication(application.kind, invocation, callee, receiver, signature, classOwnerOfBase, capturedBindings);
+  scope.tables.candidates.push({ id: candidates, candidates: [{ ordinal: 0, offer: original,
     application: rawApplication, sourceArguments,
     arguments: available(bindings), inferenceContributions: capturedBindings.contributions,
     constraints: [], diagnostics: [], diagnosticCoverage: [] }] });
@@ -6476,7 +6516,8 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
       const callable = declaration === undefined || declaration === null ? undefined : admittedTypeUse(scope, declaration);
-      if (declaration === undefined || declaration === null || scope.checked.ast.as.AsCallExpression(node)?.Expression !== application.callee.expression
+      if (rawApplication.kind !== "call" || declaration === undefined || declaration === null
+        || scope.checked.ast.as.AsCallExpression(node)?.Expression !== application.callee.expression
         || callable === undefined || callable !== application.signatureShape.declaration)
         return throwInvariant(invariant("A layout operation must retain the actual applicable selected call declaration."));
       const provider = providerDeclaration(scope, callable, declaration);
@@ -6502,7 +6543,7 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
         if (!admit(scope, "facts")) return null;
         scope.callCore.set(invocation.node, { role: marker.marker, declaration });
       }
-    } else if (marker === undefined && application.kind === "call") {
+    } else if (marker === undefined && rawApplication.kind === "call") {
       if (!admit(scope, "edges")) return null;
       const declaration = scope.tables.signatures[original]?.declaration;
       if (declaration !== undefined && declaration !== null) {

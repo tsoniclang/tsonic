@@ -165,7 +165,7 @@ test("a mutable reference holds only its actual closed source declarations and s
     }
     assert.equal(bound.kind, "available");
     assert.deepEqual(bound.value.sources, sources);
-    const expectedField = { local, declaration: box.tsonic.definition, receiver: slot.checkerSlot.value,
+    const expectedField = { kind: "local", local, declaration: box.tsonic.definition, receiver: slot.checkerSlot.value,
       occurrence: { body: body.body, node: place.id }, field: place.tsonic.origins.value[0].declaration, parent: null,
       requiredReference: null, presence: null };
     const access = bodySource(place.id, body.body);
@@ -1233,6 +1233,7 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
     export function flag(value: boolean): [boolean, boolean] { return pair(value); }
     class Original<T> { constructor(value: T) {} }
     class Allocated<U> extends Original<U> {}
+    class Child extends Allocated<boolean> { constructor(value: boolean) { super(value); } }
     export function construct(value: boolean) { return new Allocated<boolean>(value); }
   `);
   const source = captureSourceBarrier(input);
@@ -1253,7 +1254,8 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
     structure: () => null, list: () => null }).value;
   const callable = checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration"
     && node.tsonic.signatures.some(row => row.signature !== rewrite.signature(row.signature)));
-  const run = checked.bodies.find(row => row.candidateLists.length > 0);
+  const ordinaryCall = checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === "a");
+  const run = checked.bodies.find(row => row.root === ordinaryCall?.body);
   assert.ok(callable && run && run.locals.length > 0);
   const reads = [];
   for (const [index, node] of [first, second].entries()) {
@@ -1335,19 +1337,26 @@ test("HIR checked image preserves qualified nodes and stops before the next actu
   assert.equal(movedContribution, true, "actual generic evidence crosses a nonidentity type or signature mapping");
   assert.deepEqual(syntax.nodeOf(callable).tsonic.signatures.map(row => row.signature),
     callable.tsonic.signatures.map(row => rewrite.signature(row.signature)));
-  const construction = nodes.find(node => node.kind === "NewExpression");
-  const application = construction.tsonic.application.value;
-  const mapped = syntax.nodeOf(construction).tsonic.application.value;
-  const { selection } = application;
-  assert.notEqual(selection.offer, selection.originalSignature);
-  assert.equal(mapped.resolvedSignature.value, rewrite.signature(application.resolvedSignature.value));
-  assert.deepEqual(mapped.selection, {
-    allocated: selection.allocated, instance: rewrite.type(selection.instance),
-    offer: rewrite.signature(selection.offer), originalSignature: rewrite.signature(selection.originalSignature),
-    originalOwner: selection.originalOwner,
-  });
-  assert.equal(mapped.selection.instance !== selection.instance || mapped.selection.offer !== selection.offer
-    || mapped.selection.originalSignature !== selection.originalSignature, true);
+  const constructions = nodes.filter(node => node.kind === "NewExpression"
+    || node.kind === "CallExpression" && node.expression.kind === "SuperKeyword");
+  assert.equal(constructions.length, 2);
+  for (const construction of constructions) {
+    const application = construction.tsonic.application.value;
+    const target = syntax.nodeOf(construction);
+    const mapped = target.tsonic.application.value;
+    const { selection } = application;
+    assert.notEqual(selection.offer, selection.originalSignature);
+    assert.equal(mapped.kind, application.kind);
+    assert.equal(target.tsonic.views.read.value, rewrite.type(construction.tsonic.views.read.value));
+    assert.equal(mapped.resolvedSignature.value, rewrite.signature(application.resolvedSignature.value));
+    assert.deepEqual(mapped.selection, {
+      targetClass: selection.targetClass, instance: rewrite.type(selection.instance),
+      offer: rewrite.signature(selection.offer), originalSignature: rewrite.signature(selection.originalSignature),
+      originalOwner: selection.originalOwner,
+    });
+    assert.equal(mapped.selection.instance !== selection.instance || mapped.selection.offer !== selection.offer
+      || mapped.selection.originalSignature !== selection.originalSignature, true);
+  }
   const view = checkedSourceViews([{ module: checked, nodes }]);
   const qualified = { kind: "body", value: { body: run.body, node: run.root.id } };
   const crossed = { kind: "body", value: { body: checked.bodies.find(body => body !== run).body, node: run.root.id } };

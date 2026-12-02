@@ -2384,7 +2384,7 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.deepEqual(fixture.types.readType(program.interner, settledInputs[0].value.type), { kind: "primitive", primitive: "bool" });
     } else {
       assert.deepEqual(settledInputs, []);
-      assert.deepEqual(requests.map(row => [row.kind, row.request.declaration]), [["heritageOf", actual.selection.allocated.owner]]);
+      assert.deepEqual(requests.map(row => [row.kind, row.request.declaration]), [["heritageOf", actual.selection.targetClass.owner]]);
       assert.equal(targets[0].kind, "implicit");
       assert.notEqual(targets[0].instance, actual.selection.instance);
       assert.deepEqual(targets[0].owner, actual.selection.originalOwner);

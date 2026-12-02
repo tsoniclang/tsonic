@@ -1,5 +1,5 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
 import { encodeDefId, encodeKey } from "../ids/index.js";
 import { memberStorageData } from "../ir-types/index.js";
@@ -626,12 +626,37 @@ function verifyAuthoredOffers(captured: CapturedFact<HirApplication>, original: 
   }
 }
 
-function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewExpression" }>, original: HirNode | null,
-  entry: HirNodeEntry, context: HirVerificationContext, site: HirSite, report: HirReport): void {
+function checkedBaseOf(entry: HirNodeEntry, inventory: HirInventory): TyId | null {
+  const body = entry.sourceBody;
+  const root = body?.root;
+  if (body === null || root?.kind !== "Block" || root.parent === null) return null;
+  const constructor = inventory.nodesById.get(root.parent);
+  if (constructor?.kind !== "Constructor" || constructor.body !== root || constructor.tsonic.definition !== body.owner
+    || constructor.tsonic.body !== body.body || constructor.parent === null) return null;
+  const owner = inventory.nodesById.get(constructor.parent);
+  if ((owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression") || constructor.tsonic.parent !== owner.tsonic.definition)
+    return null;
+  let base: TyId | null = null;
+  for (const clause of owner.heritageClauses?.nodes ?? []) {
+    if (clause.token !== "ExtendsKeyword") continue;
+    const [operand] = clause.types.nodes;
+    if (base !== null || clause.parent !== owner.id || clause.types.nodes.length !== 1
+      || operand === undefined || operand.parent !== clause.id || operand.tsonic.role !== "heritage" || operand.tsonic.type.kind !== "available")
+      return null;
+    base = operand.tsonic.type.value;
+  }
+  return base;
+}
+
+function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewExpression" | "CallExpression" }>, original: HirNode | null,
+  entry: HirNodeEntry, inventory: HirInventory, context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const mode = node.kind === "NewExpression" ? "construct" : "base-initialization";
   const invalid = () => report("candidate-endpoints", site,
-    "a construction must retain its actual checked class result and selected signature");
+    mode === "construct" ? "a construction must retain its actual checked class result and selected signature"
+      : "a base initializer must retain its direct checked base, original constructor and void result");
   const captured = node.tsonic.application;
-  const checked = original?.kind === "NewExpression" ? original : null;
+  const checked = original?.kind === "NewExpression" && mode === "construct"
+    || original?.kind === "CallExpression" && mode === "base-initialization" && original.expression.kind === "SuperKeyword" ? original : null;
   const originalCapture = checked?.tsonic.application;
   const application = captured.kind === "available" ? captured.value : null;
   const expected = originalCapture?.kind === "available" ? originalCapture.value : null;
@@ -639,12 +664,12 @@ function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewEx
   const originalSignature = expected?.resolvedSignature;
   const resolved = selected?.kind === "available" ? selected.value : null;
   const authored = originalSignature?.kind === "available" ? originalSignature.value : null;
-  const selection = application?.kind === "construct" ? application.selection : null;
-  const originalSelection = expected?.kind === "construct" ? expected.selection : null;
+  const selection = application?.kind === mode ? application.selection : null;
+  const originalSelection = expected?.kind === mode ? expected.selection : null;
   if (resolved === null && authored === null && selection === null && originalSelection === null) return;
-  if (resolved === null || !validHirIndex(resolved) || resolved !== authored || application?.kind !== "construct"
-    || expected?.kind !== "construct" || application.receiver !== null || selection === null || originalSelection === null
-    || selection.allocated.owner !== originalSelection.allocated.owner || selection.allocated.node !== originalSelection.allocated.node
+  if (resolved === null || !validHirIndex(resolved) || resolved !== authored || application?.kind !== mode
+    || expected?.kind !== mode || application.receiver !== null || selection === null || originalSelection === null
+    || selection.targetClass.owner !== originalSelection.targetClass.owner || selection.targetClass.node !== originalSelection.targetClass.node
     || selection.instance !== originalSelection.instance || selection.offer !== originalSelection.offer
     || selection.originalSignature !== originalSelection.originalSignature
     || selection.originalOwner.owner !== originalSelection.originalOwner.owner
@@ -658,20 +683,27 @@ function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewEx
   const signature = context.types.signatures[resolved];
   const candidates = entry.body?.candidateLists[application.candidates.value];
   const candidate = candidates?.candidates[0];
-  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value || result.value !== selection.instance
-    || signature?.kind !== "construct" || signature.result !== result.value || candidates?.id !== application.candidates.value
+  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value
+    || signature?.kind !== "construct" || signature.result !== selection.instance || candidates?.id !== application.candidates.value
     || candidates.candidates.length !== 1 || candidate?.ordinal !== 0 || candidate.appliedSignature.kind !== "available"
     || candidate.appliedSignature.value !== resolved || candidate.conditionalFailure.kind !== "available"
     || candidate.conditionalFailure.value !== null) return invalid();
-  const instance = context.types.terms[result.value];
-  const allocated = context.nodeOf({ kind: "item", value: selection.allocated });
+  if (mode === "construct") {
+    if (result.value !== selection.instance) return invalid();
+  } else {
+    const completion = context.types.terms[result.value];
+    if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void" || checkedBaseOf(entry, inventory) !== selection.instance)
+      return invalid();
+  }
+  const instance = context.types.terms[selection.instance];
+  const target = context.nodeOf({ kind: "item", value: selection.targetClass });
   const offer = context.types.signatures[selection.offer];
   const terminal = context.types.signatures[selection.originalSignature];
   const owner = context.nodeOf({ kind: "item", value: selection.originalOwner });
   if (instance?.kind !== "declared" || instance.facet !== "instance" || instance.extent !== null
-    || instance.definition !== selection.allocated.owner
-    || (allocated?.kind !== "ClassDeclaration" && allocated?.kind !== "ClassExpression")
-    || allocated.id !== selection.allocated.node || allocated.tsonic.definition !== selection.allocated.owner
+    || instance.definition !== selection.targetClass.owner
+    || (target?.kind !== "ClassDeclaration" && target?.kind !== "ClassExpression")
+    || target.id !== selection.targetClass.node || target.tsonic.definition !== selection.targetClass.owner
     || offer?.kind !== "construct" || offer.declaration !== signature.declaration
     || terminal?.kind !== "construct" || terminal.declaration !== signature.declaration || terminal.owner?.kind !== "item"
     || terminal.owner.value.owner !== selection.originalOwner.owner || terminal.owner.value.node !== selection.originalOwner.node
@@ -821,13 +853,15 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         original = checkedModuleIsOriginal ? local : context.nodeOf(entry.source);
       }
       const captured = node.tsonic.application;
-      if (node.kind === "CallExpression") verifyAuthoredOffers(captured, original, entry, context, site, report);
-      else verifyConstructSelection(node, original, entry, context, site, report);
+      if (node.kind === "CallExpression" && node.expression.kind !== "SuperKeyword")
+        verifyAuthoredOffers(captured, original, entry, context, site, report);
+      else verifyConstructSelection(node, original, entry, inventory, context, site, report);
     }
     if ((node.kind === "CallExpression" || node.kind === "NewExpression") && capturedApplication?.kind === "available") {
       const application = capturedApplication.value;
       const authored = node.arguments?.nodes;
-      if (application.kind !== (node.kind === "CallExpression" ? "call" : "construct")
+      const expected = node.kind === "NewExpression" ? "construct" : node.expression.kind === "SuperKeyword" ? "base-initialization" : "call";
+      if (application.kind !== expected
         || (authored?.length ?? 0) !== application.arguments.length)
         report("node-reference", site, "application arguments must retain their exact authored roles in this execution");
       else if (authored !== undefined) for (let index = 0; index < authored.length; index += 1) {

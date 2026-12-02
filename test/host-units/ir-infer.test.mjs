@@ -2747,7 +2747,7 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ...["library", "core"].map(kind => recordGolden(kind, { declaration: definitionGolden, bindings: bindingGolden }, kind)),
     ...["pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].map(kind => recordGolden(kind, {}, kind)),
   ];
-  const checkedConstructor = recordGolden("CheckedConstructor", { allocated: staticField, instance: typeGolden,
+  const checkedConstructor = recordGolden("CheckedConstructor", { targetClass: staticField, instance: typeGolden,
     offer: scalarGolden(1, "sig"), originalSignature: scalarGolden(2, "sig"), originalOwner: staticField });
   const classConstruction = (target, allocationFailure, fieldOrder) => recordGolden("construct", {
     construction: recordGolden("ClassConstruction", { selection: checkedConstructor, appliedSignature: scalarGolden(3, "sig"), target,

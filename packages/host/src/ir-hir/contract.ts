@@ -4030,7 +4030,7 @@ export interface HirAuthoredOffers {
 }
 
 export interface HirConstructSelection {
-  readonly allocated: ItemNodeRef;
+  readonly targetClass: ItemNodeRef;
   readonly instance: TyId;
   readonly offer: SigId;
   readonly originalSignature: SigId;
@@ -4047,6 +4047,7 @@ interface HirApplicationFields {
 
 export type HirApplication = HirApplicationFields &
   ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
+    | { readonly kind: "base-initialization"; readonly selection: HirConstructSelection | null }
     | { readonly kind: "call" | "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {

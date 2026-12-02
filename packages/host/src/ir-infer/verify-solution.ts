@@ -193,7 +193,7 @@ function constructorReferences(context: SolutionContext, decision: ClassConstruc
   const actual = input.constructionOf(constraint.occurrence);
   if (actual === null || decision.appliedSignature !== actual.appliedSignature || selection.offer !== actual.selection.offer
     || selection.instance !== actual.selection.instance || selection.originalSignature !== actual.selection.originalSignature
-    || selection.allocated.owner !== actual.selection.allocated.owner || selection.allocated.node !== actual.selection.allocated.node
+    || selection.targetClass.owner !== actual.selection.targetClass.owner || selection.targetClass.node !== actual.selection.targetClass.node
     || selection.originalOwner.owner !== actual.selection.originalOwner.owner || selection.originalOwner.node !== actual.selection.originalOwner.node
     || finalizedType(constraint.application.result) !== selection.instance) {
     emit(output, "endpoint-agreement", site, "construction-selection");

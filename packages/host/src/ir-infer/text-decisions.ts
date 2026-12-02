@@ -354,13 +354,13 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
   });
 
   const checkedConstructSchema = recordSchema<ClassConstructionDecision["selection"]>("CheckedConstructor", "CheckedConstructor", read => {
-    const allocated = read("allocated", () => itemNodeRefSchema, value => value.allocated);
+    const targetClass = read("targetClass", () => itemNodeRefSchema, value => value.targetClass);
     const instance = read("instance", () => tSchema, value => value.instance);
     const offer = read("offer", () => sigSchema, value => value.offer);
     const originalSignature = read("originalSignature", () => sigSchema, value => value.originalSignature);
     const originalOwner = read("originalOwner", () => itemNodeRefSchema, value => value.originalOwner);
-    return { fields: [allocated, instance, offer, originalSignature, originalOwner], value: () => ({
-      allocated: allocated.value(), instance: instance.value(), offer: offer.value(),
+    return { fields: [targetClass, instance, offer, originalSignature, originalOwner], value: () => ({
+      targetClass: targetClass.value(), instance: instance.value(), offer: offer.value(),
       originalSignature: originalSignature.value(), originalOwner: originalOwner.value(),
     }) };
   });

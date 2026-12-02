@@ -15,7 +15,7 @@ import { childSourceBody, enterSourceBody, layoutSourceRoles } from "./source-bo
 import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
-import { lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
+import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
 import { lowerObjectProperties } from "./lower-members.js";
 import { convertRawType, createTypeConversion, signatureOf } from "./type-conversion.js";
@@ -57,7 +57,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken",
   "AmpersandToken", "BarToken", "CaretToken", "LessThanLessThanToken", "GreaterThanGreaterThanToken", "GreaterThanGreaterThanGreaterThanToken",
   "AmpersandAmpersandToken", "BarBarToken", "QuestionQuestionToken", "CommaToken",
-  "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword",
+  "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword", "SuperKeyword",
   "ImportDeclaration", "ImportClause", "NamedImports", "ImportSpecifier", "NamespaceImport", "QualifiedName",
   "VariableStatement", "VariableDeclarationList", "VariableDeclaration", "ArrayBindingPattern", "ObjectBindingPattern", "BindingElement", "InterfaceDeclaration", "HeritageClause", "ExpressionWithTypeArguments",
   "ClassDeclaration", "PropertyDeclaration", "ClassStaticBlockDeclaration", "SemicolonClassElement", "Constructor", "MethodDeclaration",
@@ -1193,7 +1193,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
   const value = valueOf(lowering, node.id);
   if (value.kind !== "complete") return value;
   switch (node.kind) {
-    case "TrueKeyword": case "FalseKeyword": case "NullKeyword": case "ThisKeyword":
+    case "TrueKeyword": case "FalseKeyword": case "NullKeyword": case "ThisKeyword": case "SuperKeyword":
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind,
         tsonic: { core: coreOf(lowering, node.id), role: "value", value: value.value } } };
     case "StringLiteral": case "NoSubstitutionTemplateLiteral": {
@@ -1430,7 +1430,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
   let application: { readonly kind: "call"; readonly authoredOffers: Hir.HirAuthoredOffers | null }
-    | { readonly kind: "construct"; readonly selection: Hir.HirConstructSelection | null };
+    | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   if (call.kind === "applicable") {
     const selected = lowerCall(lowering, node, call, contextual, lowering, read);
@@ -1440,7 +1440,7 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
     application = selected.value.kind === "call" ? { kind: "call", authoredOffers: selected.value.authoredOffers }
-      : { kind: "construct", selection: selected.value.selection };
+      : { kind: selected.value.kind, selection: selected.value.selection };
     declaration = selected.value.declaration;
   } else {
     const rejected = lowerRejectedCall(lowering, node, call, contextual, read);
@@ -1448,8 +1448,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     candidates = rejected.value.candidates;
     typeArguments = [];
     resolvedSignature = rejected.value.failure;
-    application = node.kind === "CallExpression" ? { kind: "call", authoredOffers: null }
-      : { kind: "construct", selection: null };
+    const mode = constructionMode(node);
+    application = mode === "call" ? { kind: mode, authoredOffers: null } : { kind: mode, selection: null };
     declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];

@@ -470,7 +470,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
             : original.declaration !== null))
           return callerDefect("construction requires its actual lexical constructor target", origin);
         const instance = readType(types, selection.instance);
-        if (instance.kind !== "declared" || instance.facet !== "instance" || instance.definition !== selection.allocated.owner
+        if (instance.kind !== "declared" || instance.facet !== "instance" || instance.definition !== selection.targetClass.owner
           || destination === null && application.result !== selection.instance)
           return callerDefect("construction must produce its actual allocated class instance", origin);
         const plan = admitTypePublicationStep(input.typeWork, 1, destination === null ? 5 : 9);

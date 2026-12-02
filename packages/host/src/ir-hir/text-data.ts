@@ -231,13 +231,13 @@ function applicationData(value: Hir.HirApplication): HirDataWork {
     fieldData("arguments", arrayData(value.arguments, argumentData)), fieldData("typeArguments", arrayData(value.typeArguments, typeData)),
     fieldData("candidates", capturedData(value.candidates, candidateIdData)),
     fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData))),
-    kind === "construct" ? fieldData("selection", nullableData(value.selection, constructSelectionData))
+    kind === "construct" || kind === "base-initialization" ? fieldData("selection", nullableData(value.selection, constructSelectionData))
       : fieldData("authoredOffers", nullableData(value.authoredOffers, authoredOffersData))]);
 }
 
 function constructSelectionData(value: Hir.HirConstructSelection): HirDataWork {
   return recordData("HirConstructSelection", value, () => [
-    fieldData("allocated", itemRefData(value.allocated)), fieldData("instance", typeData(value.instance)),
+    fieldData("targetClass", itemRefData(value.targetClass)), fieldData("instance", typeData(value.instance)),
     fieldData("offer", signatureData(value.offer)), fieldData("originalSignature", signatureData(value.originalSignature)),
     fieldData("originalOwner", itemRefData(value.originalOwner)),
   ]);

@@ -222,7 +222,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
       following(captured(row.resolvedSignature, optionalSignature), (resolvedSignature): SyntaxCopyResult<HirApplication, Stop> => {
         const { kind } = row;
         const common = () => ({ receiver: row.receiver, arguments: args, typeArguments, candidates: row.candidates, resolvedSignature });
-        return kind === "construct"
+        return kind === "construct" || kind === "base-initialization"
           ? following(optional(constructSelection)(row.selection), selection => copied({ ...common(), kind, selection }))
           : following(optional(authoredOffers)(row.authoredOffers), offers => copied({ ...common(), kind, authoredOffers: offers }));
       }))));
@@ -231,7 +231,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   function constructSelection(row: HirConstructSelection): SyntaxCopyResult<HirConstructSelection, Stop> {
     return admit(5, 1, () => following(project.type(row.instance), instance =>
       following(project.signature(row.offer), offer => following(project.signature(row.originalSignature), originalSignature =>
-        copied({ allocated: row.allocated, instance, offer, originalSignature, originalOwner: row.originalOwner })))));
+        copied({ targetClass: row.targetClass, instance, offer, originalSignature, originalOwner: row.originalOwner })))));
   }
 
   function authoredOffers(row: HirAuthoredOffers): SyntaxCopyResult<HirAuthoredOffers, Stop> {

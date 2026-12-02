@@ -566,7 +566,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "BinaryExpression": yield node.left; yield node.right; return;
     case "ConditionalExpression": yield node.condition; yield node.whenTrue; yield node.whenFalse; return;
     case "CallExpression": case "NewExpression":
-      yield node.expression;
+      if (node.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword") yield node.expression;
       if (node.arguments !== null)
         for (const argument of node.arguments.nodes)
           yield argument.kind === "SpreadElement" ? argument.expression : argument;
@@ -601,6 +601,8 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   }
   else if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit") fact = node.tsonic.value.views.read;
   if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+    if (node.kind === "CallExpression" && node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value")
+      collectOriginalFact(deps, node.expression.tsonic.value.views.read, diagnostics);
     const application = node.tsonic.application;
     if (application.kind === "unavailable") fact = application;
     else {
@@ -639,7 +641,7 @@ function resolvedValueName(deps: InferenceInputs, resolution: HirResolution): Hi
 
 function* checkerApplicationChildren(deps: InferenceInputs, body: BodyId,
   node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, application: HirApplication): Generator<HirNode> {
-  yield node.expression;
+  if (application.kind !== "base-initialization") yield node.expression;
   for (const argument of application.arguments) {
     const actual = deps.checkedNodeOf({ kind: "body", value: { body, node: argument.expression } });
     if (actual === null || actual.id !== argument.expression)
@@ -718,7 +720,7 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
       const application = current.tsonic.application.value;
       const checked = checkedConstruction(application);
       if (checked !== null && application.candidates.kind === "available") {
-        const allocated = checked.selection.allocated.owner;
+        const allocated = checked.selection.targetClass.owner;
         const original = checked.selection.originalOwner.owner;
         const qualify = admitTypePublicationStep(deps.typeWork, 1 + allocated.length + original.length);
         if (qualify !== null) return qualify;
@@ -737,7 +739,8 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
         }
       }
     }
-    if (cut === null && diagnostics.size === 0 && current.kind === "CallExpression" && current.tsonic.application.kind === "available") {
+    if (cut === null && diagnostics.size === 0 && current.kind === "CallExpression" && current.tsonic.application.kind === "available"
+      && current.tsonic.application.value.kind === "call") {
       const application = current.tsonic.application.value;
       const candidates = application.candidates;
       const family = authoredExecutableFamily(deps, current, application);
