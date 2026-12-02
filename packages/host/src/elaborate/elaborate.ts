@@ -1,16 +1,16 @@
-import type { InvariantFailure, Result } from "../diag/contract.js";
+import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
-import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
-import type { BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
-import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult } from "./contract.js";
+import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
 
@@ -59,20 +59,16 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
   } } };
 };
 
-export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf, typeWork }, application, bindings, { argumentAt }, origin, unit) => {
-  const implementation = application.implementationBindings;
-  const parametricSelection = bindings.kind === "parametric" && implementation.classBindings.length === 0
-    && implementation.methodBindings.length === 0 && implementation.capturedBindings.length === 0
-    && implementation.selfBindings.length === 0;
-  const activation: BodyInstance | null = application.api.body === null ? null : { body: application.api.body,
-    bindings: parametricSelection ? bindings : { kind: "instantiated", bindings: implementation } };
+function prepareSelectedArguments({ signatureOf, typeWork }: SelectedCallDeps, selectedSignature: () => SigId,
+  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: SelectedCallOperands,
+  origin: Origin, unit: UnitRequest): Result<readonly TirArgument[]> {
   let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
   const operands: TirArgument[] = [];
-  for (const [parameter, mapping] of application.parameters.entries()) {
+  for (const [parameter, mapping] of mappings.entries()) {
     if (mapping.parameter !== parameter) return callerDefect("a call must retain its actual selected parameter order", origin);
     if (mapping.kind === "rest") return notElaboratedYet("unselected rest staging at an executable call", origin);
     if (mapping.kind === "array-rest") {
-      formals ??= signatureOf(application.completion.signature).parameters;
+      formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals[parameter];
       if (formal?.kind !== "rest" || formal.type !== mapping.plan.result || mapping.passing !== "by-value")
         return callerDefect("a rest transport must retain its selected array formal and parts", origin);
@@ -105,9 +101,9 @@ export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf, type
       continue;
     }
     if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") {
-      formals ??= signatureOf(application.completion.signature).parameters;
+      formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals?.[parameter];
-      if (activation === null || formal === undefined || !formal.acceptsOmission)
+      if (activationBindings === null || formal === undefined || !formal.acceptsOmission)
         return callerDefect("an omitted argument retains its actual selected omission and callee activation", origin);
       if (mapping.kind === "omitted" && formal.kind === "optional" && formal.initializer === null && mapping.type === formal.type) {
         operands.push({ kind: "omitted", parameter, value: { kind: "absence" } });
@@ -116,7 +112,7 @@ export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf, type
       if (mapping.kind !== "default" || formal.kind !== "default" || mapping.initializer !== formal.initializer)
         return callerDefect("an omitted argument retains its actual selected default and callee activation", origin);
       operands.push({ kind: "omitted", parameter, value: { kind: "initializer",
-        instance: { body: mapping.initializer, bindings: activation.bindings } } });
+        instance: { body: mapping.initializer, bindings: activationBindings } } });
       continue;
     }
     const source = argumentAt(mapping.argument);
@@ -124,7 +120,20 @@ export const elaborateSelectedCall: ElaborateSelectedCall = ({ signatureOf, type
       return notElaboratedYet("the actual fixed by-value source argument mapping", origin);
     operands.push({ kind: "provided", parameter, expression: source.expression });
   }
-  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: null, arguments: operands } };
+  return { kind: "ok", diagnostics: [], value: operands };
+}
+
+export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, bindings, operands, origin, unit) => {
+  const implementation = application.implementationBindings;
+  const parametricSelection = bindings.kind === "parametric" && implementation.classBindings.length === 0
+    && implementation.methodBindings.length === 0 && implementation.capturedBindings.length === 0
+    && implementation.selfBindings.length === 0;
+  const activation: BodyInstance | null = application.api.body === null ? null : { body: application.api.body,
+    bindings: parametricSelection ? bindings : { kind: "instantiated", bindings: implementation } };
+  const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
+    activation?.bindings ?? null, operands, origin, unit);
+  if (prepared.kind === "refused") return prepared;
+  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: null, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
