@@ -270,6 +270,39 @@ test("Checked generic constructions retain explicit, inferred and defaulted clas
   }
 });
 
+test("a decoded construction cannot borrow a resolved constructor and class from another invocation", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf(`
+    class Left { constructor(value: boolean) {} }
+    class Right { constructor(value: boolean) {} }
+    export function left(value: boolean) { return new Left(value); }
+    export function right(value: boolean) { return new Right(value); }
+  `);
+  const text = fixture.hir.printHir(checked);
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  const verify = change => {
+    const decoded = fixture.hir.parseHir(text);
+    assert.equal(decoded.kind, "parsed");
+    const [, , left, right] = decoded.value.tree.statements.nodes;
+    const first = left.body.statements.nodes[0].expression;
+    const second = right.body.statements.nodes[0].expression;
+    const listOf = (owner, application) =>
+      decoded.value.bodies.find(body => body.body === owner.tsonic.body).candidateLists[application.candidates.value];
+    change(first, second, listOf(left, first.tsonic.application.value), listOf(right, second.tsonic.application.value));
+    return fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).map(row => [row.rule, row.detail[0].value]);
+  };
+  const failure = [["candidate-endpoints", "a construction must retain its actual checked class result and selected signature"]];
+  assert.deepEqual(verify(() => {}), []);
+  assert.deepEqual(verify((first, second, own, foreign) => {
+    first.tsonic.views.read = second.tsonic.views.read;
+    first.tsonic.application.value.resolvedSignature = second.tsonic.application.value.resolvedSignature;
+    own.candidates[0] = foreign.candidates[0];
+  }), failure);
+  assert.deepEqual(verify(first => {
+    first.tsonic.application.value.resolvedSignature = { kind: "available", value: null };
+  }), failure);
+});
+
 test("Checked construction pays for each actual class binding before pulling it", async () => {
   const fixture = await loadFrontFixture();
   const source = `

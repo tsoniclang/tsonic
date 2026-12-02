@@ -607,6 +607,43 @@ function verifyAuthoredOffers(captured: CapturedFact<HirApplication>, original: 
   }
 }
 
+function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewExpression" }>, original: HirNode | null,
+  entry: HirNodeEntry, context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const invalid = () => report("candidate-endpoints", site,
+    "a construction must retain its actual checked class result and selected signature");
+  const captured = node.tsonic.application;
+  const checked = original?.kind === "NewExpression" ? original : null;
+  const originalCapture = checked?.tsonic.application;
+  const application = captured.kind === "available" ? captured.value : null;
+  const expected = originalCapture?.kind === "available" ? originalCapture.value : null;
+  const selected = application?.resolvedSignature;
+  const originalSignature = expected?.resolvedSignature;
+  const resolved = selected?.kind === "available" ? selected.value : null;
+  const authored = originalSignature?.kind === "available" ? originalSignature.value : null;
+  if (resolved === null && authored === null) return;
+  if (resolved === null || !validHirIndex(resolved) || resolved !== authored || application?.kind !== "construct"
+    || expected?.kind !== "construct" || application.receiver !== null || application.authoredOffers !== null
+    || application.candidates.kind !== "available" || expected.candidates.kind !== "available"
+    || application.candidates.value !== expected.candidates.value
+    || application.typeArguments.length !== expected.typeArguments.length
+    || application.typeArguments.some((type, position) => type !== expected.typeArguments[position])) return invalid();
+  const result = node.tsonic.views.read;
+  const actualResult = checked?.tsonic.views.read;
+  const signature = context.types.signatures[resolved];
+  const candidates = entry.body?.candidateLists[application.candidates.value];
+  const candidate = candidates?.candidates[0];
+  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value
+    || signature?.kind !== "construct" || signature.result !== result.value || candidates?.id !== application.candidates.value
+    || candidates.candidates.length !== 1 || candidate?.ordinal !== 0 || candidate.appliedSignature.kind !== "available"
+    || candidate.appliedSignature.value !== resolved || candidate.conditionalFailure.kind !== "available"
+    || candidate.conditionalFailure.value !== null) return invalid();
+  const instance = context.types.terms[result.value];
+  if (instance?.kind !== "declared" || instance.facet !== "instance" || instance.extent !== null
+    || candidate.declaration !== (signature.declaration ?? instance.definition)
+    || signature.declaration === null && (signature.owner?.kind !== "item" || signature.owner.value.owner !== instance.definition))
+    invalid();
+}
+
 function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
@@ -681,17 +718,18 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         || member.tsonic.declaration.definition !== selected.owner || member.name.kind !== "Identifier" || member.name.text !== "length")
         report("definition-reference", site, "an array extent read must retain its actual checked length declaration");
     }
-    const capturedCall = node.kind === "CallExpression" ? node.tsonic.application : null;
-    if (capturedCall !== null) {
+    const capturedApplication = node.kind === "CallExpression" || node.kind === "NewExpression" ? node.tsonic.application : null;
+    if (node.kind === "CallExpression" || node.kind === "NewExpression") {
       const local = localSourceNode(entry.source, module, inventory, paths);
       let original: HirNode | null = null;
       if (local === node) {
         checkedModuleIsOriginal ??= context.moduleOf(module.module) === module;
         original = checkedModuleIsOriginal ? local : context.nodeOf(entry.source);
       }
-      verifyAuthoredOffers(capturedCall, original, entry, context, site, report);
+      const captured = node.tsonic.application;
+      if (node.kind === "CallExpression") verifyAuthoredOffers(captured, original, entry, context, site, report);
+      else verifyConstructSelection(node, original, entry, context, site, report);
     }
-    const capturedApplication = node.kind === "NewExpression" ? node.tsonic.application : capturedCall;
     if ((node.kind === "CallExpression" || node.kind === "NewExpression") && capturedApplication?.kind === "available") {
       const application = capturedApplication.value;
       const authored = node.arguments?.nodes;

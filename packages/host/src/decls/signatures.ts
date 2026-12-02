@@ -172,7 +172,7 @@ export function errorSignature(inputs: DeclsDeps, request: SignatureRequest, cau
   return signatureValue(inputs, unit, data.signature, errors);
 }
 
-export function finishTypeTransform<Value>(inputs: DeclsDeps, transformed: TypeTransform<Value> | TypePublicationStop,
+export function finishTypeTransform<Value>(inputs: Pick<DeclsDeps, "typeWork">, transformed: TypeTransform<Value> | TypePublicationStop,
   origin: Origin, unit: UnitRequest): Result<Value> {
   if (transformed.kind === "resource-limit") {
     if (transformed.dimension === "work" || transformed.dimension === "created-records")

@@ -18,7 +18,7 @@ import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index.js", "definitions.js", "signatures.js", "placement.js"].map(name => resolve(repository, "packages/host/dist/decls", name));
+const runtimeFiles = ["index.js", "definitions.js", "signatures.js", "placement.js", "heritage.js"].map(name => resolve(repository, "packages/host/dist/decls", name));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
   session.post(method, parameters, (error, result) => error === null ? done(result) : reject(error));
@@ -86,6 +86,109 @@ const assembled = modules => {
     assert.ok(list[index - 1].module.module < list[index].module.module, `the modules are in strictly ascending order of identity at position ${index}`);
   return list;
 };
+
+test("class heritage applies each original extends operand in the immediate class environment", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { usedPublicationRecords, usedPublicationWork } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    interface Contract {}
+    class Root<Item> implements Contract { constructor(item: Item) {} }
+    class Middle<First, Second> extends Root<First> {}
+    class Leaf<Left, Right> extends Middle<Right, Left> implements Contract {}
+    export type Selected = Leaf<boolean, string>;
+  `);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const actual = source.value;
+  const { module } = actual.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [, root, middle, leaf, selected] = module.tree.statements.nodes;
+  const deps = { types: actual.types, typeWork: actual.typeWork, typeExpansion: input.limits.instantiation.typeExpansion,
+    itemOf: definition => {
+      const reference = actual.checked.declarationSourceOf(definition);
+      return reference === null ? null : actual.checked.nodeOf(reference);
+    },
+    scopeOf: definition => actual.descriptions.get(definition).generics, cuts: actual.checked.cuts };
+  const apply = (instance, owner) => {
+    const declaration = owner.tsonic.definition;
+    const term = types.readType(actual.types, instance);
+    const bindings = { classBindings: owner.tsonic.parameters.map((parameter, position) =>
+      ({ kind: "bound", parameter: parameter.declaration, type: term.arguments[position] })),
+    methodBindings: [], capturedBindings: [], selfBindings: [{ kind: "bound", owner: declaration, type: instance }] };
+    const request = { instance, declaration, bindings };
+    const unit = { query: "heritageOf", key: [declaration, instance, types.bindingVectorKey(bindings)] };
+    const answer = decls.heritageOf(deps, request, unit, selected.origin);
+    assert.equal(answer.kind, "done");
+    assert.equal(answer.value.kind, "ok");
+    assert.deepEqual(answer.value.positions, [{ position: { kind: "result" }, error: null }]);
+    return { value: answer.value.value, request, unit };
+  };
+  const leafInstance = selected.type.tsonic.type.value;
+  const fromLeaf = apply(leafInstance, leaf);
+  const leafClauses = leaf.heritageClauses.nodes;
+  const [leafClause] = leafClauses;
+  assert.deepEqual(fromLeaf.value, { kind: "base", instance: leafInstance,
+    declaration: { owner: leaf.tsonic.definition, node: leaf.id }, clause: leafClause.id,
+    operand: leafClause.types.nodes[0].id, base: fromLeaf.value.base });
+  const instanceArguments = types.readType(actual.types, leafInstance).arguments;
+  const middleType = types.readType(actual.types, fromLeaf.value.base);
+  assert.equal(middleType.definition, middle.tsonic.definition);
+  assert.deepEqual(middleType.arguments, [...instanceArguments].reverse());
+  const fromMiddle = apply(fromLeaf.value.base, middle);
+  const rootType = types.readType(actual.types, fromMiddle.value.base);
+  assert.equal(rootType.definition, root.tsonic.definition);
+  assert.deepEqual(rootType.arguments, [instanceArguments[1]]);
+  const fromRoot = apply(fromMiddle.value.base, root);
+  assert.deepEqual(fromRoot.value, { kind: "root", instance: fromMiddle.value.base,
+    declaration: { owner: root.tsonic.definition, node: root.id } });
+  const { request, unit } = fromLeaf;
+  assert.throws(() => decls.heritageOf(deps, { ...request, instance: fromLeaf.value.base }, unit, selected.origin),
+    /actual checked class and nominal instance/u);
+  assert.throws(() => decls.heritageOf(deps, { ...request, bindings: { ...request.bindings, classBindings: request.bindings.classBindings.map((binding, position) =>
+    ({ ...binding, type: instanceArguments[1 - position] })) } }, unit, selected.origin), /exact checked class parameter/u);
+  assert.throws(() => decls.heritageOf(deps, { ...request, bindings: fromMiddle.request.bindings }, unit, selected.origin),
+    /actual complete instance environment/u);
+  const unread = () => assert.fail("the original resource stop prevents the next request reads");
+  const observed = [];
+  let typeWork;
+  const track = (object, property, label) => {
+    const descriptor = Object.getOwnPropertyDescriptor(object, property);
+    Object.defineProperty(object, property, { configurable: true, get() {
+      observed.push([label, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+      return descriptor.value;
+    } });
+    return () => Object.defineProperty(object, property, descriptor);
+  };
+  const restore = [track(leaf, "heritageClauses", "clauses"), track(leafClauses, "0", "extends"),
+    track(leafClause.types.nodes, "0", "operand")];
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000 };
+  const run = caps => {
+    observed.length = 0;
+    typeWork = types.createTypePublicationWork({ ...limits, ...caps });
+    return decls.heritageOf({ ...deps, typeWork }, request, unit, selected.origin).value;
+  };
+  try {
+    assert.equal(run({}).kind, "ok");
+    const paid = [...observed];
+    assert.deepEqual(paid.map(([label]) => label), ["clauses", "extends", "operand"]);
+    const bounds = [usedPublicationWork(typeWork), usedPublicationRecords(typeWork)];
+    for (const [index, dimension] of ["maximumWork", "maximumCreatedRecords"].entries()) {
+      for (let cap = 0; cap < bounds[index]; cap += 1) {
+        const stopped = run({ [dimension]: cap });
+        assert.equal(stopped.kind, "refused", dimension + " " + cap);
+        assert.equal(stopped, types.typePublicationRefusalOf(typeWork));
+        assert.deepEqual(observed.map(([label]) => label), paid.filter(row => row[index + 1] <= cap).map(([label]) => label));
+        const retry = decls.heritageOf({ ...deps, typeWork }, { get instance() { return unread(); },
+          get declaration() { return unread(); }, get bindings() { return unread(); } }, unit, selected.origin);
+        assert.equal(retry.value, stopped);
+      }
+      assert.equal(run({ [dimension]: bounds[index] }).kind, "ok");
+    }
+  } finally {
+    for (const reset of restore) reset();
+  }
+});
 
 // ---- hand-written checked modules -----------------------------------------------------------------------------------
 const MODULE = "M[P[p];m]";
