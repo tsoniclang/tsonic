@@ -12675,6 +12675,12 @@ function selectedMethodApplication(receiver, application) {
     return { application, target, owner, parameters, arguments: needsSelf ? [...arguments_, application] : arguments_ };
 }
 function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers, selected) {
+    const row = propertyForSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers, selected);
+    if (selected !== undefined && row !== undefined && "methodAnchor" in row)
+        selected.methodApplication = selectedMethodApplication(receiver, row.methodAnchor);
+    return compositePropertySymbol(row);
+}
+function propertyForSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers, selected) {
     admitNativeChecker(receiver, "work");
     t = Checker_getReducedApparentType(receiver, t);
     if ((t.flags & TypeFlagsObject) !== 0) {
@@ -12691,8 +12697,22 @@ function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunct
                 if (selected !== undefined && (symbol_.Flags & SymbolFlagsMethod) !== 0) {
                     admitNativeChecker(receiver, "work");
                     const application = resolvedMethodApplication(receiver, t, resolved, name, symbol_);
-                    if (application !== undefined)
-                        selected.methodApplication = selectedMethodApplication(receiver, application);
+                    if (application !== undefined) {
+                        if (selected === "method-anchor") {
+                            admitNativeChecker(receiver, "retained");
+                            return { property: symbol_, methodAnchor: application };
+                        }
+                        if ("methodAnchor" in selected) {
+                            if (selected.methodAnchor === application) {
+                                if (selected.property === symbol_)
+                                    return selected;
+                                admitNativeChecker(receiver, "retained");
+                                return { property: symbol_, methodAnchor: application };
+                            }
+                        }
+                        else
+                            selected.methodApplication = selectedMethodApplication(receiver, application);
+                    }
                 }
                 return symbol_;
             }
@@ -12719,17 +12739,17 @@ function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunct
         return Checker_getPropertyOfObjectType(receiver, receiver.globalObjectType, name);
     }
     if ((t.flags & TypeFlagsIntersection) !== 0) {
-        const prop = Checker_getPropertyOfUnionOrIntersectionType(receiver, t, name, true);
+        const prop = visibleCompositeProperty(receiver, t, name, true);
         if (prop !== undefined) {
             return prop;
         }
         if (!skipObjectFunctionPropertyAugment) {
-            return Checker_getPropertyOfUnionOrIntersectionType(receiver, t, name, skipObjectFunctionPropertyAugment);
+            return visibleCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment);
         }
         return undefined;
     }
     if ((t.flags & TypeFlagsUnion) !== 0) {
-        return Checker_getPropertyOfUnionOrIntersectionType(receiver, t, name, skipObjectFunctionPropertyAugment);
+        return visibleCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment);
     }
     return undefined;
 }
@@ -13177,7 +13197,6 @@ export function Checker_addInheritedMembers(receiver, symbols, baseSymbols) {
 function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwner, declaresInterface = false) {
     let result = symbols;
     let applications = structured?.inheritedMethodApplications;
-    const baseMembers = baseOwner === undefined ? undefined : Type_AsStructuredType(baseOwner);
     for (let index = 0; index < (baseSymbols?.length ?? 0); index += 1) {
         admitNativeChecker(receiver, "work");
         const base = baseSymbols[index];
@@ -13194,8 +13213,8 @@ function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwn
                 if (structured !== undefined && (base.Flags & SymbolFlagsMethod) !== 0) {
                     admitNativeChecker(receiver, "work");
                     const name = base.Name;
-                    const application = baseOwner !== undefined && baseMembers !== undefined && base !== undefined && baseMembers.members?.get(name) === base
-                        ? resolvedMethodApplication(receiver, baseOwner, baseMembers, name, base)
+                    const application = baseOwner !== undefined && base !== undefined
+                        ? inheritedMethodAnchor(receiver, baseOwner, name, base)
                         : undefined;
                     if (application !== undefined || declaresInterface) {
                         if (applications === undefined) {
@@ -13215,6 +13234,18 @@ function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwn
         }
     }
     return result;
+}
+function inheritedMethodAnchor(receiver, owner, name, member) {
+    const composite = Type_AsUnionOrIntersectionType(owner);
+    if (composite !== undefined) {
+        const cache = (owner.flags & TypeFlagsIntersection) !== 0
+            ? composite.propertyCacheWithoutFunctionPropertyAugment : composite.propertyCache;
+        const row = cache?.get(name);
+        return row !== undefined && "methodAnchor" in row && row.property === member ? row.methodAnchor : undefined;
+    }
+    const structured = Type_AsStructuredType(owner);
+    return structured !== undefined && structured.members?.get(name) === member
+        ? resolvedMethodApplication(receiver, owner, structured, name, member) : undefined;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveDeclaredMembers","kind":"method","status":"implemented","sigHash":"ebbc7376a9f5c3d77dc74d2dd70a2a736293155bb00cd82acf9a265bcc86c8ea","bodyHash":"cd1ec7855c64058bc9603b1f07627bb05ff875bc20d04a0ee0369143bf077220"}
@@ -14524,12 +14555,15 @@ export function Checker_getPropertyOfObjectType(receiver, t, name) {
  * }
  */
 export function Checker_getPropertyOfUnionOrIntersectionType(receiver, t, name, skipObjectFunctionPropertyAugment) {
-    const prop = Checker_getUnionOrIntersectionProperty(receiver, t, name, skipObjectFunctionPropertyAugment);
-    // We need to filter out partial properties in union types
-    if (prop !== undefined && (prop.CheckFlags & CheckFlagsReadPartial) !== 0) {
-        return undefined;
-    }
-    return prop;
+    return compositePropertySymbol(visibleCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment));
+}
+function compositePropertySymbol(row) {
+    return row !== undefined && "methodAnchor" in row ? row.property : row;
+}
+function visibleCompositeProperty(receiver, type, name, skipObjectFunctionPropertyAugment) {
+    const row = cachedCompositeProperty(receiver, type, name, skipObjectFunctionPropertyAugment);
+    const property = compositePropertySymbol(row);
+    return property !== undefined && (property.CheckFlags & CheckFlagsReadPartial) === 0 ? row : undefined;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getUnionOrIntersectionProperty","kind":"method","status":"implemented","sigHash":"d1035ea62d762b079fae5d4da2ae0a9101fe4bed155cee689bd6088be74474ef","bodyHash":"f71a9ed030349aa302fffbe998cc681e540660d67866783b1aed807a8e38ed1d"}
@@ -14560,6 +14594,9 @@ export function Checker_getPropertyOfUnionOrIntersectionType(receiver, t, name, 
  * }
  */
 export function Checker_getUnionOrIntersectionProperty(receiver, t, name, skipObjectFunctionPropertyAugment) {
+    return compositePropertySymbol(cachedCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment));
+}
+function cachedCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment) {
     const unionOrIntersection = Type_AsUnionOrIntersectionType(t);
     let cache = skipObjectFunctionPropertyAugment
         ? unionOrIntersection.propertyCacheWithoutFunctionPropertyAugment
@@ -14577,9 +14614,11 @@ export function Checker_getUnionOrIntersectionProperty(receiver, t, name, skipOb
     if (cached !== undefined) {
         return cached;
     }
-    const prop = Checker_createUnionOrIntersectionProperty(receiver, t, name, skipObjectFunctionPropertyAugment);
-    if (prop !== undefined) {
-        cache.set(name, prop);
+    const row = createCompositeProperty(receiver, t, name, skipObjectFunctionPropertyAugment, true);
+    const prop = compositePropertySymbol(row);
+    if (row !== undefined && prop !== undefined) {
+        markNativeCheckerProvisional(receiver);
+        cache.set(name, row);
         if (skipObjectFunctionPropertyAugment && (prop.CheckFlags & CheckFlagsPartial) === 0) {
             let augmentedCache = unionOrIntersection.propertyCache;
             if (augmentedCache === undefined) {
@@ -14587,11 +14626,11 @@ export function Checker_getUnionOrIntersectionProperty(receiver, t, name, skipOb
                 unionOrIntersection.propertyCache = augmentedCache;
             }
             if (augmentedCache.get(name) === undefined) {
-                augmentedCache.set(name, prop);
+                augmentedCache.set(name, row);
             }
         }
     }
-    return prop;
+    return row;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.createUnionOrIntersectionProperty","kind":"method","status":"implemented","sigHash":"617241f4a69f9649f2530671ca24c1ad1fad907f0646df4b30c3dc761550b0bb","bodyHash":"c0f21d29ac79cfb8be263542f32b9d7fe2357df61944f397c37e8ad3f320849a"}
@@ -14807,9 +14846,13 @@ export function Checker_getUnionOrIntersectionProperty(receiver, t, name, skipOb
  * }
  */
 export function Checker_createUnionOrIntersectionProperty(receiver, containingType, name, skipObjectFunctionPropertyAugment) {
+    return compositePropertySymbol(createCompositeProperty(receiver, containingType, name, skipObjectFunctionPropertyAugment, false));
+}
+function createCompositeProperty(receiver, containingType, name, skipObjectFunctionPropertyAugment, retainMethodAnchor) {
     admitNativeChecker(receiver, "retained", 3);
     let propFlags = SymbolFlagsNone;
     let singleProp;
+    let methodProperty;
     const propSet = NewOrderedSetWithSizeHint(0);
     const indexTypes = [];
     const isUnion = (containingType.flags & TypeFlagsUnion) !== 0;
@@ -14827,9 +14870,18 @@ export function Checker_createUnionOrIntersectionProperty(receiver, containingTy
         const current = constituents[index];
         const t = Checker_getApparentType(receiver, current);
         if (!Checker_isErrorType(receiver, t) && (t.flags & TypeFlagsNever) === 0) {
-            const prop = Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctionPropertyAugment, false);
+            const selected = retainMethodAnchor ? singleProp === undefined ? "method-anchor" : methodProperty : undefined;
+            const row = propertyForSelection(receiver, t, name, skipObjectFunctionPropertyAugment, false, selected);
+            const prop = compositePropertySymbol(row);
             let modifiers = 0;
             if (prop !== undefined) {
+                if (selected !== undefined) {
+                    const method = row !== undefined && "methodAnchor" in row ? row : undefined;
+                    if (singleProp === undefined)
+                        methodProperty = method;
+                    else if (method?.methodAnchor !== methodProperty?.methodAnchor)
+                        methodProperty = undefined;
+                }
                 modifiers = getDeclarationModifierFlagsFromSymbol(prop);
                 if ((prop.Flags & SymbolFlagsClassMember) !== 0) {
                     if (isUnion) {
@@ -14923,8 +14975,9 @@ export function Checker_createUnionOrIntersectionProperty(receiver, containingTy
         return undefined;
     }
     if (OrderedSet_Size(propSet) === 0 && (checkFlags & CheckFlagsReadPartial) === 0 && indexTypes.length === 0) {
+        const anchor = (checkFlags & CheckFlagsPartial) === 0 ? methodProperty : undefined;
         if (!mergedInstantiations) {
-            return singleProp;
+            return anchor ?? singleProp;
         }
         let singlePropType;
         let singlePropMapper;
@@ -14941,6 +14994,10 @@ export function Checker_createUnionOrIntersectionProperty(receiver, containingTy
         links.containingType = containingType;
         links.mapper = singlePropMapper;
         links.writeType = Checker_getWriteTypeOfSymbol(receiver, singleProp);
+        if (anchor !== undefined && clone !== undefined) {
+            admitNativeChecker(receiver, "retained");
+            return { property: clone, methodAnchor: anchor.methodAnchor };
+        }
         return clone;
     }
     if (OrderedSet_Size(propSet) === 0) {

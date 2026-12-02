@@ -2476,8 +2476,14 @@ export interface EvolvingArrayType {
     elementType: GoPtr<Type>;
     finalArrayType: GoPtr<Type>;
 }
+export interface CompositeMethodProperty {
+    readonly property: Symbol_62f2f8bf;
+    readonly methodAnchor: Type;
+}
+export type CompositeProperty = Symbol_62f2f8bf | CompositeMethodProperty;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/types.go::type::UnionOrIntersectionType","kind":"type","status":"implemented","sigHash":"b6134fce3a624180fbb8f633c08b60268b4c23eb5b2c7fe58272cb3e0b364b58","bodyHash":"3630b6a7a9959024244f24dc47637d781efc754ed09697edadfa42d8d195fc80"}
+ * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"Keep the exact contributing method application in the native composite property row for each augmentation domain.","goSignature":"interface{AsStructuredType?:()=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::StructuredType>;AsUnionOrIntersectionType?:()=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::UnionOrIntersectionType>;CallSignatures?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>;ConstructSignatures?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Signature>>;Properties?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;Types?:()=>packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>>;__tsgoEmbedded0?:packages/tsts/src/internal/checker/types.ts::StructuredType;propertyCache:packages/tsts/src/internal/ast/symbol.ts::SymbolTable;propertyCacheWithoutFunctionPropertyAugment:packages/tsts/src/internal/ast/symbol.ts::SymbolTable;resolvedProperties:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;types:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>>}","tsSignature":"interface{__tsgoEmbedded0?:packages/tsts/src/internal/checker/types.ts::StructuredType;propertyCache:packages/tsts/src/go/compat.ts::GoMap<string,packages/tsts/src/internal/checker/types.ts::CompositeProperty>;propertyCacheWithoutFunctionPropertyAugment:packages/tsts/src/go/compat.ts::GoMap<string,packages/tsts/src/internal/checker/types.ts::CompositeProperty>;resolvedProperties:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/symbol.ts::Symbol>>;types:packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>>}"}
  *
  * Go source:
  * UnionOrIntersectionType struct {
@@ -2491,8 +2497,8 @@ export interface EvolvingArrayType {
 export interface UnionOrIntersectionType {
     readonly __tsgoEmbedded0?: StructuredType;
     types: GoSlice<GoPtr<Type>>;
-    propertyCache: SymbolTable;
-    propertyCacheWithoutFunctionPropertyAugment: SymbolTable;
+    propertyCache: GoMap<string, CompositeProperty>;
+    propertyCacheWithoutFunctionPropertyAugment: GoMap<string, CompositeProperty>;
     resolvedProperties: GoSlice<GoPtr<Symbol_62f2f8bf>>;
 }
 /**
