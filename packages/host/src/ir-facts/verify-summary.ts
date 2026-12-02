@@ -42,8 +42,9 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
   if (signature !== undefined && signature.declaration !== null && signature.declaration !== definition) {
     { const stop = report("cross-owner-qualified", "The summary signature must retain its actual declaration owner."); if (stop !== null) return stop; }
   }
+  const readyBody = summary.key.kind === "body" && definition !== null ? context.tirBody(summary.key.execution.instance) : null;
   const expectedSignature = summary.key.kind === "declared" ? context.signatureIdOf(summary.key.execution.request)
-    : definition === null ? null : context.tirBody(summary.key.execution.instance).signature;
+    : readyBody?.signature ?? null;
   if (signature !== undefined && (expectedSignature === null || !Object.is(expectedSignature, summary.signature))) {
     { const stop = report("signature-resolves", "The summary retains the signature of its exact selected execution request."); if (stop !== null) return stop; }
   }
@@ -95,7 +96,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     return null;
   };
-  const receiver = signature?.receiver !== null && signature?.receiver !== undefined;
+  const receiver = readyBody?.classReceiver != null || signature?.receiver != null;
   const formalExists = (index: number): boolean => signature !== undefined &&
     validIndex(index, signature.parameters.length) && signature.parameters[index] !== undefined;
   for (const producer of summary.arena.producers) {

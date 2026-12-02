@@ -172,8 +172,11 @@ type ClassCallable = ConstructorDeclaration<CheckedPhase> | MethodDeclaration<Ch
 function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody): Result<ClassElement<TypedPhase>> {
   const selected = node.tsonic;
   const signature = deps.signatureOf(body.signature);
+  const completion = node.kind === "Constructor" ? deps.typeOf(body.completion) : null;
   if (body.body !== selected.body || body.owner !== selected.definition || body.root.kind !== "Block"
-    || body.root.id !== node.body?.id || body.root.parent !== node.id || signature.result !== body.completion
+    || body.root.id !== node.body?.id || body.root.parent !== node.id
+    || (node.kind === "Constructor" ? signature.kind !== "construct" || completion?.kind !== "intrinsic" || completion.intrinsic !== "void"
+      : signature.kind !== "call" || signature.result !== body.completion)
     || body.params.length !== node.parameters.nodes.length)
     return defect("A class callable must retain its actual separately placed body and headers.");
   const type = callableTypeHeader(deps, { typeParameters: node.typeParameters, type: node.type, fullSignature: node.fullSignature });

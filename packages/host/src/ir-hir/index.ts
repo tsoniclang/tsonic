@@ -13,8 +13,8 @@ import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, Visi
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassStaticFieldOf, DeriveDeclarationScopes } from "./contract.js";
-import { checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate,
+import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, DeriveDeclarationScopes } from "./contract.js";
+import { checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField } from "./static-storage.js";
 import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
 import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
@@ -62,6 +62,7 @@ export const readWriteRootStorageOf: ReadWriteRootStorageOf = readWriteStorage;
 export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage;
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticField;
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;
+export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classReceiverOwner;
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = classMemberTemplate;
 export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = immutableInitializer;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;

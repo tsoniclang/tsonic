@@ -8,7 +8,7 @@ import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, 
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 
-function ordinaryObjectRepresentation(core: HirCoreCapture): boolean {
+export function ordinaryObjectRepresentation(core: HirCoreCapture): boolean {
   return core.provider.kind === "available" && core.provider.value === null && core.markers.kind === "available"
     && core.markers.value.struct === null && core.markers.value.field === null && !core.markers.value.jsString;
 }

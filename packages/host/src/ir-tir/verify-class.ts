@@ -1,10 +1,63 @@
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
-import type { ClassDeclaration, ClassElement, HirNode } from "../ir-hir/contract.js";
-import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
+import type { ClassDeclaration, ClassElement, HirBody, HirNode } from "../ir-hir/contract.js";
+import { checkedClassFieldPlacementOf, checkedClassReceiverOwnerOf } from "../ir-hir/index.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
-import type { TirFormal, TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
+import type { TirBody, TirFormal, TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
+
+export function verifyClassReceiver<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody, original: HirBody | undefined,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const receiver = body.classReceiver;
+  if (receiver === undefined && body.lexicalBindings.selfBindings.length === 0) return null;
+  const header = admit({ kind: "row" });
+  if (header !== null) return header;
+  const signature = input.types.signatures[body.signature];
+  if (signature?.kind === "construct") {
+    const completion = input.types.terms[body.completion];
+    if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void")
+      emit("type-closed", body.root, "a constructor body completes with void, not the instance of its construct signature");
+  }
+  const report = (): null => {
+    emit("occurrence-role", body.root, "a physical class receiver must retain its actual lexical class body and storage");
+    return null;
+  };
+  if (original === undefined) return report();
+  let stopped: Stop | null = null;
+  const actual = checkedClassReceiverOwnerOf(original, definition => {
+    const at = input.declarationSourceOf(definition);
+    return at?.kind === "item" && at.value.owner === definition ? input.nodeOf(at) : null;
+  }, work => (stopped = admit({ kind: "source-field-proof", work, records: 0 })) === null);
+  if (actual === null) return stopped;
+  if (actual === false) return receiver === undefined ? null : report();
+  const owner = actual.tsonic.definition;
+  if (receiver === undefined || receiver.declaration.owner !== owner || receiver.declaration.node !== actual.id
+    || signature?.receiver !== null) return report();
+  if (body.bindings.kind === "parametric") {
+    const storage = input.types.terms[receiver.storage];
+    return storage?.kind === "self" && storage.owner === owner ? null : report();
+  }
+  const storage = input.types.terms[receiver.storage];
+  const classBindings = body.bindings.bindings.classBindings;
+  if (storage?.kind !== "declared" || storage.definition !== owner || storage.facet !== "instance" || storage.extent !== null
+    || storage.arguments.length !== actual.tsonic.parameters.length || storage.arguments.length !== classBindings.length) return report();
+  for (let position = 0; position < classBindings.length; position += 1) {
+    const read = admit({ kind: "row" });
+    if (read !== null) return read;
+    const binding = classBindings[position];
+    if (binding?.kind !== "bound" || binding.parameter !== actual.tsonic.parameters[position]?.declaration
+      || binding.type !== storage.arguments[position]) return report();
+  }
+  const selfBindings = body.bindings.bindings.selfBindings;
+  for (let position = 0; position < selfBindings.length; position += 1) {
+    const read = admit({ kind: "row" });
+    if (read !== null) return read;
+    const binding = selfBindings[position];
+    if (binding?.owner === owner && binding.kind === "bound")
+      return binding.type === receiver.storage ? null : report();
+  }
+  return report();
+}
 
 export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVerifierInput, node: ClassDeclaration<TypedPhase>,
   original: HirNode | undefined, bindings: ArtifactBindings, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {

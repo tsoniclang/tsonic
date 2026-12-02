@@ -4113,6 +4113,10 @@ export type CheckedClassMemberTemplateOf = (
   itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
 ) => boolean | null;
 
+export type CheckedClassReceiverOwnerOf = (
+  body: HirBody, itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
+) => ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | false | null;
+
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;

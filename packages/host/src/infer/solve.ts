@@ -1,6 +1,6 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
 import type { TyId } from "../ids/contract.js";
-import type { HirCandidate } from "../ir-hir/contract.js";
+import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, SolvedConstraint,
@@ -9,7 +9,7 @@ import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { admitTypePublicationStep, internType, projectBindingScope, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import { checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
@@ -69,8 +69,9 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
     const body = present(paused.group.bodies[index], "the actual signature's body");
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");
     const signature = answer.kind === "placeSignature" ? answer.value.signature : answer.value;
-    bodies.push({ body, captures, signature: signature.id,
-      completion: signature.result, yielded: null, sent: null });
+    const completion = signature.kind === "construct" ? present(paused.constructorCompletion ?? undefined,
+      "the constructor's actual native void completion") : signature.result;
+    bodies.push({ body, captures, signature: signature.id, completion, yielded: null, sent: null });
   }
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
@@ -487,9 +488,8 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     diagnostics.push(...selected.diagnostics);
     captures.push(selected.value);
   }
-  const requests: PlacementPaused["requests"][number][] = group.bodies.map((reference, position) => {
-    const body = deps.hirBody(reference);
-    const owner = deps.itemOf(body.owner);
+  const placementRequest = (body: HirBody, owner: HirNode, position: number): PlacementPaused["requests"][number] => {
+    const reference = body.body;
     if (body.asynchronous || body.generator) return notInferredYet(PORT, "the solved execution channels of an async or generator body", body.root.origin);
     const instance: BodyInstance = { body: reference, bindings: { kind: "parametric" } };
     const layout = isLayoutOperand(body);
@@ -540,7 +540,25 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
     }
     return { kind: "placeSignature", placement: { kind: "callable-body", instance,
       parts: ready.map(part => present(part, "the actual solved signature part")) } };
-  });
+  };
+  const requests: PlacementPaused["requests"][number][] = [];
+  let constructorCompletion: TyId | null = null;
+  for (const [position, reference] of group.bodies.entries()) {
+    const body = deps.hirBody(reference);
+    const owner = deps.itemOf(body.owner);
+    if (owner.kind === "Constructor" && constructorCompletion === null) {
+      const admit = admitTypePublicationStep(deps.typeWork, 1, 3);
+      if (admit !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, admit, body.root.origin, unit).diagnostics);
+      const table = viewTypes(deps.types);
+      const completion = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
+        typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "intrinsic", intrinsic: "void" }], signatures: [],
+      });
+      if (completion.kind !== "complete")
+        return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, completion, body.root.origin, unit).diagnostics);
+      constructorCompletion = present(completion.value.types[0], "the actual native void type");
+    }
+    requests.push(placementRequest(body, owner, position));
+  }
   const [first, ...rest] = requests;
   if (first === undefined) return callerDefect(PORT, "a solve requires actual execution bodies");
   const pending: PlacementPaused["requests"] = [first, ...rest];
@@ -552,7 +570,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
   const constructionOf: ConstructionOf = evidence === null ? noConstruction
     : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
   const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
-    contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, requests: pending,
+    contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, constructorCompletion, requests: pending,
     memberInventories, constructionOf };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }

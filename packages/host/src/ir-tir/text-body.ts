@@ -1,8 +1,8 @@
 import { checkedSyntaxReader, lazyReader, literalReader, mapConstruction, nullableReader, roleSyntaxReader, sequenceReader, syntaxWithRoleReader } from "./text-construction.js";
 import type { TirReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
-import type { TirRecordCodec, TirSyntaxFields, TirSyntaxHeaderValues, TirTypedWork } from "./text-layouts.js";
-import type { TirBodyRoot, TirEnumResolution, TirFormal, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable } from "./contract.js";
+import type { TirRecordCodec, TirRecordFields, TirSyntaxFields, TirSyntaxHeaderValues, TirTypedWork } from "./text-layouts.js";
+import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable } from "./contract.js";
 import type { BlockOrExpression, FunctionDeclarationHeader, SourceFileHeader } from "../ir-hir/contract.js";
 import { requirePresent } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -135,7 +135,11 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const readyCallableRef = roleSyntaxReader<TirReadyCallable>("$TirReadyCallable", value => value.kind === "TirReadyCallable" ? value.value : null);
   const bodyRootRef = syntaxWithRoleReader<TirBodyRoot, BlockOrExpression<TypedPhase>>("$TirBodyRoot", syntaxReads.BlockOrExpression,
     value => value.kind === "TirModuleRoot" ? value.value : null);
-  const work_TirBody: TirRecordCodec<TirBody> = defineRecord<TirBody>("TirBody", "TirBody", null, "TirBody", null, null, fields => fields
+  const classReceiver = defineRecord<TirClassReceiver>("TirClassReceiver", "TirClassReceiver", null, "TirClassReceiver", null, null, fields => fields
+    .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
+    .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
+    .finish((declaration, storage) => ({ declaration, storage })));
+  const bodyFields = <Value extends TirBody, Prefix extends readonly unknown[]>(fields: TirRecordFields<Value, Prefix>) => fields
     .field("body", "body", value => scalarWork("body", value.body), bodyReader)
     .field("owner", "def", value => referenceWork("def", value.owner), definitionReader)
     .field("bindings", "ArtifactBindings", value => withBindingOwner(read.work_ArtifactBindings.write(value.bindings), value.owner), lazyReader(() => read.work_ArtifactBindings.reader))
@@ -154,13 +158,22 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("scopes", "[HirLexicalScope]", value => sequenceWork("[HirLexicalScope]", value.scopes, actual => read.work_HirLexicalScope.write(actual)), sequenceReader("[HirLexicalScope]", lazyReader(() => read.work_HirLexicalScope.reader)))
     .field("evidence", "[TypeEvidence]", value => sequenceWork("[TypeEvidence]", value.evidence, actual => read.work_TypeEvidence.write(actual)), sequenceReader("[TypeEvidence]", lazyReader(() => read.work_TypeEvidence.reader)))
     .field("asynchronous", "boolean", value => scalarWork("boolean", value.asynchronous), booleanReader)
-    .field("generator", "boolean", value => scalarWork("boolean", value.generator), booleanReader)
-    .finish((field_body, field_owner, field_bindings, field_lexicalBindings, field_dependence, field_signature, field_completion, field_yielded, field_sent, field_params, field_locals, field_root, field_nestedBodies, field_captures, field_scopes, field_evidence, field_asynchronous, field_generator) => ({
+    .field("generator", "boolean", value => scalarWork("boolean", value.generator), booleanReader);
+  const makeBody: Parameters<ReturnType<typeof bodyFields<TirBody, readonly []>>["finish"]>[0] =
+    (field_body, field_owner, field_bindings, field_lexicalBindings, field_dependence, field_signature, field_completion, field_yielded, field_sent, field_params, field_locals, field_root, field_nestedBodies, field_captures, field_scopes, field_evidence, field_asynchronous, field_generator) => ({
       body: field_body, owner: field_owner, bindings: field_bindings, lexicalBindings: field_lexicalBindings,
       dependence: field_dependence, signature: field_signature, completion: field_completion, yielded: field_yielded, sent: field_sent,
       params: field_params, locals: field_locals, root: field_root, nestedBodies: field_nestedBodies, captures: field_captures,
       scopes: field_scopes, evidence: field_evidence, asynchronous: field_asynchronous, generator: field_generator,
-    })));
+    });
+  type ClassBody = TirBody & { readonly classReceiver: TirClassReceiver };
+  const hasClassReceiver = (value: TirBody): value is ClassBody => value.classReceiver !== undefined;
+  const body = defineRecord<TirBody>("TirBody", "TirBody", null, "TirBody", null, null, fields => bodyFields(fields).finish(makeBody));
+  const classBody = defineRecord<ClassBody>("TirClassBody", "TirClassBody", null, "TirClassBody", null, null, fields =>
+    bodyFields(fields.field("classReceiver", "TirClassReceiver", value => classReceiver.write(value.classReceiver), classReceiver.reader))
+      .finish((classReceiver, ...values) => ({ ...makeBody(...values), classReceiver })));
+  const work_TirBody = unionRecord<TirBody>("TirBody", value => hasClassReceiver(value) ? classBody.write(value) : body.write(value),
+    () => [body.reader, classBody.reader]);
   const noneInitializer = defineRecord<Extract<TirDefaultInitializer, { readonly kind: "none" }>>("none", "TirDefaultInitializer", null, "none",
     null, null, fields => fields.finish(() => ({ kind: "none" })));
   const checkedInitializer = defineRecord<Extract<TirDefaultInitializer, { readonly kind: "checked-default" }>>("checked-default", "TirDefaultInitializer", null,

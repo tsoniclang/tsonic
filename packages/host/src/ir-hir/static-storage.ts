@@ -1,7 +1,8 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
+import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
+import { ordinaryObjectRepresentation } from "./storage.js";
 
 function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRead): boolean | null {
   let current = node;
@@ -44,6 +45,47 @@ export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field
     if (modifier.kind === "StaticKeyword") placement = "static";
   }
   return placement;
+};
+
+export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, itemOf, admit) => {
+  if (!admit(1)) return null;
+  const definition = body.owner;
+  if (!admit(1 + definition.length)) return null;
+  const declaration = itemOf(definition);
+  if (declaration === null || declaration.id !== body.root.parent) return false;
+  let member = declaration;
+  if (member.kind === "Parameter") {
+    if (!admit(1)) return null;
+    const parent = member.tsonic.parent;
+    if (member.tsonic.initializer !== body.body || member.initializer !== body.root || parent === null) return false;
+    if (!admit(1 + parent.length)) return null;
+    const callable = itemOf(parent);
+    if (callable === null || callable.id !== member.parent) return false;
+    member = callable;
+  }
+  if (member.kind !== "Constructor" && member.kind !== "MethodDeclaration" && member.kind !== "GetAccessor"
+    && member.kind !== "SetAccessor" && member.kind !== "PropertyDeclaration") return false;
+  if (!admit(1)) return null;
+  if (member.kind === "PropertyDeclaration") {
+    if (declaration !== member || member.tsonic.initializer !== body.body || member.initializer !== body.root) return false;
+    const placement = checkedClassFieldPlacementOf(member, () => admit(1));
+    if (placement !== "instance") return placement === null ? null : false;
+  } else {
+    if (declaration === member && (member.tsonic.body !== body.body || member.body !== body.root)) return false;
+    const formal = member.parameters.nodes[0];
+    if (formal?.name.kind === "Identifier" && formal.name.text === "this") return false;
+    const modifiers = member.modifiers?.nodes;
+    if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
+      if (!admit(1)) return null;
+      if (modifiers[position]?.kind === "StaticKeyword") return false;
+    }
+  }
+  const owner = member.tsonic.parent;
+  if (owner === null || member.parent === null) return false;
+  if (!admit(1 + owner.length)) return null;
+  const class_ = itemOf(owner);
+  return (class_?.kind === "ClassDeclaration" || class_?.kind === "ClassExpression") && class_.id === member.parent
+    && class_.tsonic.definition === owner && ordinaryObjectRepresentation(class_.tsonic.core) ? class_ : false;
 };
 
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = (module, member, body, itemOf, admit) => {

@@ -92,8 +92,10 @@ function verifyRows(
       receiverStorage = local.storage;
     }
   }
-  if (signature !== undefined && (signature.receiver === null ? receiverCount !== 0
-    : receiverCount !== 1 || !Object.is(receiverStorage, signature.receiver)))
+  const implicitReceiver = source.classReceiver;
+  const selectedReceiver = implicitReceiver?.storage ?? signature?.receiver;
+  if (signature !== undefined && (implicitReceiver !== undefined && signature.receiver !== null
+    || (selectedReceiver === null ? receiverCount !== 0 : receiverCount !== 1 || !Object.is(receiverStorage, selectedReceiver))))
     violations.push({ rule: "body-receiver-exact", site: bodySite, detail: [] });
   const parameterModes = new Map<LocalId, PassingMode>();
   let receiverRow: TirBody["params"][number]["tsonic"] | undefined;
@@ -132,7 +134,8 @@ function verifyRows(
     } else {
       const parameter = local.role.kind === "receiver" ? receiverRow : local.role.kind === "parameter"
         ? densePosition(local.role.index, parameterRows.length) ? parameterRows[local.role.index] : undefined : null;
-      const expectedMode = parameter === null ? local.source !== null && local.source.body === source.body
+      const expectedMode = local.role.kind === "receiver" && implicitReceiver !== undefined ? "by-value"
+        : parameter === null ? local.source !== null && local.source.body === source.body
         ? parameterModes.get(local.source.local) ?? "local" : "local" : parameter?.passing;
       if (expectedMode !== undefined && local.mode !== expectedMode) violations.push({ rule: "local-storage-exact", site, detail: [] });
       if (local.source !== null) {
@@ -143,12 +146,15 @@ function verifyRows(
       }
     }
   }
-  // A local of role `receiver` or `parameter` names the source local of its row: the receiver the row of role `this`,
-  // parameter i the i-th of the other rows. The laws read from that row whether the local is the caller's storage.
   for (let position = 0; position < locals.length; position += 1) {
     if (!admitWork(meter, 1)) return null;
     const local = locals[position];
     if (local === undefined || local.role.kind !== "receiver" && local.role.kind !== "parameter") continue;
+    if (local.role.kind === "receiver" && implicitReceiver !== undefined) {
+      if (local.source !== null || receiverRow !== undefined)
+        violations.push({ rule: "parameter-source-exact", site: { kind: "local", body: body.body, local: local.id }, detail: [] });
+      continue;
+    }
     const row = local.role.kind === "receiver" ? receiverRow
       : densePosition(local.role.index, parameterRows.length) ? parameterRows[local.role.index] : undefined;
     if (row === undefined || row.local === null || local.source === null || local.source.body !== source.body || !Object.is(local.source.local, row.local.local))

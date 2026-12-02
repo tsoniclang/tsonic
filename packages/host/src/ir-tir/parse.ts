@@ -658,12 +658,12 @@ const verifyWireReferences = (state: TirReadState): void => {
 };
 
 const constructTirBody = (state: TirReadState, accept: (value: TirConstruction<TirBody>) => void): boolean => {
-  const prefix = prefixFailure(state, ["TirBody"]);
+  const prefix = prefixFailure(state, ["TirBody", "TirClassBody"]);
   if (prefix !== null) { state.failure = prefix; return false; }
   const first = peekToken(state);
   if (first.kind === "invalid") { state.failure = first; return false; }
   state.first = first;
-  if (first.kind !== "word" || first.text !== "TirBody") return false;
+  if (first.kind !== "word" || first.text !== "TirBody" && first.text !== "TirClassBody") return false;
   const header = readSchemaValue(state, { kind: "read", requests: state.layouts.bodyReader.requests(accept), destination: { kind: "root" }, definition: null, arena: null });
   if (header.kind === "invalid") { state.failure = header; return false; }
   const checkedStart = tokenHead(state);
@@ -757,5 +757,5 @@ export const parseTypedBody: ParseTir = text => {
     return { kind: "parsed", value: step.value };
   }
   return finishFailure(text, state.failure ?? invalid(state.first.offset,
-    state.first.kind === "end" ? ["value"] : ["TirBody"], tokenFound(state.first)));
+    state.first.kind === "end" ? ["value"] : ["TirBody", "TirClassBody"], tokenFound(state.first)));
 };

@@ -1,7 +1,7 @@
 import type { InvariantFailure } from "../diag/contract.js";
 import type { SigId } from "../ids/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { TirBody } from "../ir-tir/contract.js";
+import type { TirBody, TirClassReceiver } from "../ir-tir/contract.js";
 import type { ArtifactBindings } from "../ir-types/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { ProjectionInventory } from "./program-values.js";
@@ -65,7 +65,20 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
   const yieldedStop = inventoryType(scan, yielded);
   if (yieldedStop !== null) return yieldedStop;
   const sent = value.sent;
-  const stop = inventoryType(scan, sent) ?? drainProjectionInventory(scan);
+  const sentStop = inventoryType(scan, sent);
+  if (sentStop !== null) return sentStop;
+  let receiverDeclaration: TirClassReceiver["declaration"] | undefined;
+  let receiverStorage: TirClassReceiver["storage"] | undefined;
+  if ("classReceiver" in value) {
+    const retained = inventoryRecord(scan, 3);
+    if (retained !== null) return retained;
+    const { declaration, storage } = value.classReceiver;
+    const receiverType = inventoryType(scan, storage);
+    if (receiverType !== null) return receiverType;
+    receiverDeclaration = declaration;
+    receiverStorage = storage;
+  }
+  const stop = drainProjectionInventory(scan);
   if (stop !== null) return stop;
   const { root, body, owner, dependence, nestedBodies, captures, scopes, asynchronous, generator } = value;
   return { kind: "complete", value: {
@@ -75,6 +88,8 @@ export function inventoryTirBody(scan: ProjectionInventory, value: TirBody):
       lexicalBindings: lexical.value(rewrite), signature: placement.kind === "selected" ? placement.signature : rewrite.signature(signature),
       completion: rewrite.type(completion),
       yielded: yielded === null ? null : rewrite.type(yielded), sent: sent === null ? null : rewrite.type(sent),
+      ...(receiverDeclaration === undefined || receiverStorage === undefined ? {} :
+        { classReceiver: { declaration: receiverDeclaration, storage: rewrite.type(receiverStorage) } }),
       locals: locals(rewrite), evidence: evidence(rewrite),
     }),
   } };

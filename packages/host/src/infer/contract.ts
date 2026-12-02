@@ -1,5 +1,5 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
@@ -111,6 +111,7 @@ export interface PlacementPaused {
   readonly solved: readonly SolvedConstraint[];
   readonly checks: readonly RecordedCheck[];
   readonly captures: readonly (readonly CaptureRow[])[];
+  readonly constructorCompletion: TyId | null;
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
   readonly memberInventories: readonly ReadyMemberInventory[];
   readonly constructionOf: ConstructionOf;

@@ -22,7 +22,7 @@ import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
 import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
-import { verifyClassDeclaration } from "./verify-class.js";
+import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
@@ -1112,6 +1112,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   if (bindingSlots !== null) return { kind: "resource-stop", stop: bindingSlots };
   const declarationOf = declarationInventory(input);
   verifyScalarReferences(structure, inventory.sourceNodes, declarationOf, emit);
+  const classReceiver = verifyClassReceiver(input, body, inventory.original, admit, emit);
+  if (classReceiver !== null) return { kind: "resource-stop", stop: classReceiver };
   const instanceRead = admit({ kind: "row" });
   if (instanceRead !== null) return { kind: "resource-stop", stop: instanceRead };
   const instance: BodyInstance = { body: body.body, bindings: body.bindings };

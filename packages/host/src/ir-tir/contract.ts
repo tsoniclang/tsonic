@@ -771,6 +771,11 @@ export interface TirLocal {
   readonly storage: TyId;
 }
 
+export interface TirClassReceiver {
+  readonly declaration: ItemNodeRef;
+  readonly storage: TyId;
+}
+
 export interface TirBody {
   readonly body: BodyId;
   readonly owner: DefId;
@@ -781,6 +786,7 @@ export interface TirBody {
   readonly completion: TyId;
   readonly yielded: TyId | null;
   readonly sent: TyId | null;
+  readonly classReceiver?: TirClassReceiver;
   readonly params: readonly TirFormal[];
   readonly locals: readonly TirLocal[];
   readonly root: TirBodyRoot;

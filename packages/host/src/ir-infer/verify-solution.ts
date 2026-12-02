@@ -805,6 +805,11 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
     if (signature === undefined) emit(output, "body-completion-endpoints", site, "signature");
     else {
       if (input.placedSignatureOf(body.body) !== body.signature) emit(output, "body-completion-endpoints", site, "signature");
+      if (signature.kind === "construct") {
+        const completion = input.types.terms[body.completion];
+        if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void")
+          emit(output, "body-completion-endpoints", site, "constructor-completion");
+      }
       if (signature.declaration !== null) {
         const declaration = input.declarationOf(signature.declaration);
         if (declaration === null || declaration.parameterCount !== null

@@ -3,13 +3,13 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, RuleOutcome } from "../ir-infer/contract.js";
-import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
+import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
-import type { BodyInstance, LiteralValue, TypeEvidence, TypeTerm } from "../ir-types/contract.js";
-import { admitTypePublicationStep, artifactBindingsKey, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
+import type { BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
@@ -261,6 +261,28 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   if (template !== null && (template.signature !== typing.signature || template.completion !== typing.completion ||
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
+  let classReceiver: TirClassReceiver | undefined;
+  const lexicalClass = scope.selfOwners.at(-1);
+  if (lexicalClass !== undefined) {
+    const unit = { query: "elaborateBody", key: body.body };
+    let stop: TypePublicationStop | null = null;
+    const owner = checkedClassReceiverOwnerOf(body, deps.itemOf, work => (stop = admitTypePublicationStep(deps.typeWork, work)) === null);
+    if (owner === null) return refuseTypeConstruction(deps.typeWork,
+      stop ?? compilerDefect("a class receiver admission did not return its stop", rootOrigin), rootOrigin, unit);
+    if (owner !== false) {
+      if (owner.tsonic.definition !== lexicalClass || deps.signatureOf(typing.signature).receiver !== null)
+        return callerDefect("an implicit class receiver has its own checked lexical class and no authored signature receiver", rootOrigin);
+      const retained = admitTypePublicationStep(deps.typeWork, 1, 2);
+      if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, rootOrigin, unit);
+      const table = viewTypes(deps.types);
+      const selected = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
+        typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "self", owner: lexicalClass }], signatures: [],
+      });
+      if (selected.kind !== "complete") return refuseTypeConstruction(deps.typeWork, selected, rootOrigin, unit);
+      classReceiver = { declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
+        failure("compiler defect", "the actual receiver type was not retained", rootOrigin)) };
+    }
+  }
   const moduleStatements = root.kind === "SourceFile" ? root.statements.nodes : null;
   if (moduleStatements !== null && (input.initializers.length !== 0 || body.params.length !== 0
     || body.captures.length !== 0))
@@ -1947,6 +1969,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     body: body.body, owner: body.owner, bindings: instance.bindings,
     lexicalBindings,
     dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
+    ...(classReceiver === undefined ? {} : { classReceiver }),
     params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
     asynchronous: body.asynchronous, generator: body.generator } };
 }

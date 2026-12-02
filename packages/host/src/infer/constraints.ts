@@ -1382,6 +1382,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   } else if (node.kind === "ReturnStatement") {
     const own = walk.returnPart;
     if (node.expression === null) {
+      if (walk.signature?.kind === "construct") return;
       if (own !== undefined) {
         walk.bareReturn ??= node.origin;
         return;

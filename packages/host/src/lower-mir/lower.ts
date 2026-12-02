@@ -86,6 +86,14 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
     return callerDefect("a module initializer has callable parameters", root.origin);
   if (body.captures.length > state.limits.maximumRecords - state.records) return false;
   const capturedLocals = body.captures.length === 0 ? null : captureIndex(body, root);
+  const classReceiver = body.classReceiver;
+  if (classReceiver !== undefined) {
+    if (root.kind === "SourceFile" || lowering.signatureOf(body.signature).receiver !== null)
+      return callerDefect("a class receiver belongs to a body without an authored receiver formal", root.origin);
+    const local = newLocal(state, classReceiver.storage, { kind: "receiver" }, "by-value", null, root.origin);
+    if (local === null) return false;
+    lowering.receiver = local;
+  }
   let parameters = 0;
   for (const header of body.params) {
     const row = header.tsonic;

@@ -4,7 +4,7 @@ import type { ImportTarget, HirLexicalScope } from "../ir-hir/contract.js";
 import type { BodyCaptureRow, FlowRole, EmbeddingDecision, MemberDecision, ApplicationDecision, OperationDecision, OperationIdentity, DeferredDecision, RefinementDecision } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
-import type { TirBodyRoot, TirEnumResolution, TirFormal } from "../ir-tir/contract.js";
+import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal } from "../ir-tir/contract.js";
 import type { ChapterReadPorts, SyntaxValue } from "./parse-syntax-values.js";
 import { delimiter, readString, readNumber, choice, readBoolean, readStringChoice, readSignatureId, openRecord, closeRecord, readDefinitionId, readBodyId, readTypeId, readNodeId, readLocalId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeEvidenceText, readBindings, readArtifactBindings, readInstance } from "./parse-types.js";
@@ -309,9 +309,26 @@ export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal)
                     acceptText({ id: idValue, declaration: declarationValue, name: nameValue, role: roleValue, capturedFrom: capturedFromValue, mutable: mutableValue, storage: storageValue }, finish))))))))));
 }
 
+function readClassReceiverText<Root>(cursor: Cursor, finish: (value: TirClassReceiver) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TirClassReceiver"), fields =>
+    fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+    fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storage =>
+    atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ declaration, storage }, finish)))));
+}
+
 export function readTirBodyText<Root>(cursor: Cursor, chapter: ChapterReadPorts, finish: (value: SyntaxValue<TirBody>) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TirBody"), fields =>
-    fieldText<BodyId, Root>(cursor, fields, "body", (next, done) => atomicText(next, readBodyId, done), bodyValue =>
+  return atomicText(cursor, next => choice(next, ["TirBody", "TirClassBody"]), label =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set() };
+      const read = (classReceiver: TirClassReceiver | undefined) => readBodyFields(cursor, fields, chapter, classReceiver, finish);
+      return label === "TirClassBody" ? fieldText<TirClassReceiver, Root>(cursor, fields, "classReceiver", readClassReceiverText, read)
+        : read(undefined);
+    }));
+}
+
+function readBodyFields<Root>(cursor: Cursor, fields: RecordFields, chapter: ChapterReadPorts, classReceiver: TirClassReceiver | undefined,
+  finish: (value: SyntaxValue<TirBody>) => TextStep<Root>): TextStep<Root> {
+  return fieldText<BodyId, Root>(cursor, fields, "body", (next, done) => atomicText(next, readBodyId, done), bodyValue =>
     fieldText<DefId, Root>(cursor, fields, "owner", (next, done) => atomicText(next, readDefinitionId, done), ownerValue =>
     fieldText<ArtifactBindings, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readArtifactBindings, done), bindingsValue =>
     fieldText<BindingVector, Root>(cursor, fields, "lexicalBindings", (next, done) => atomicText(next, readBindings, done), lexicalBindingsValue =>
@@ -330,6 +347,6 @@ export function readTirBodyText<Root>(cursor: Cursor, chapter: ChapterReadPorts,
     fieldText<boolean, Root>(cursor, fields, "asynchronous", (next, done) => atomicText(next, readBoolean, done), asynchronousValue =>
     fieldText<boolean, Root>(cursor, fields, "generator", (next, done) => atomicText(next, readBoolean, done), generatorValue =>
     finishSyntaxRecord<TirBody, Root>(cursor, fields, {
-      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue })),
-    }, finish))))))))))))))))))));
+      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, ...(classReceiver === undefined ? {} : { classReceiver }), params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue })),
+    }, finish)))))))))))))))))));
 }

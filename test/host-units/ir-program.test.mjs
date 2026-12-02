@@ -2026,7 +2026,8 @@ for (const { text, index } of authoredDocuments) {
             expectedItems = record.name === "CheckJsDirective" && token[1] === "range"
               ? ["SingleLineCommentTrivia", "MultiLineCommentTrivia"]
               : record.name === "ConstantRecord" && token[1] === "reference" ? ["ConstantReference", "EnumConstantReference"]
-                : nameable ? [label, "DeclarationNameExpression"] : [label];
+                : record.name === "PublishedBody" && token[1] === "tir" ? ["TirBody", "TirClassBody"]
+                  : nameable ? [label, "DeclarationNameExpression"] : [label];
             replacement = tail[0] === "Z" ? "Y" : "Z";
           }
           if (expectedItems !== undefined && !valueFaults.has(key)) valueFaults.set(key, {

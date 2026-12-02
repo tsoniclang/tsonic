@@ -178,7 +178,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     } else if (localOwnershipOfMir(local.mode) !== "body")
       return bodyFrontier("BodyAnalysis requires the actual caller-cell binding of this external storage mode.");
     let kind: ReturnType<typeof valueKind>;
-    if (local.role.kind === "exception") {
+    if (local.role.kind === "receiver" && tir.classReceiver !== undefined) {
+      const admit = chargeWork(account, 1);
+      if (admit !== null) return admit;
+      if (local.storage !== tir.classReceiver.storage || local.mode !== "by-value" || local.source !== null)
+        return bodyFrontier("An incoming class receiver retains its actual reference storage, not an authored local.");
+      kind = "reference";
+    } else if (local.role.kind === "exception") {
       const admit = chargeWork(account, 2);
       if (admit !== null) return admit;
       const selected = local.source?.body === tir.body ? tir.locals[local.source.local] : undefined;
@@ -383,6 +389,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const signature = deps.signatureOf(tir.signature);
   const signatureStop = accountFailure(account);
   if (signatureStop !== null) return signatureStop;
+  const hasReceiver = tir.classReceiver !== undefined || signature.receiver !== null;
   const fixed = fixedFormalCount(signature);
   const rest = fixed === signature.parameters.length ? null : fixed;
   if (rest !== null) {
@@ -398,7 +405,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     size <= deps.limits[limit] - retained ? null : refuseAccount(account, { kind: "refused", diagnostics: [
       resourceLimitDiagnostic({ owner: "analyses/body", limit: `analysis.${limit}`, maximum: deps.limits[limit],
         site: { kind: "source", origin: tir.root.origin }, unit: { request: deps.unit, position: { kind: "result" } } })] });
-  const formalCount = signature.parameters.length + (signature.receiver === null ? 0 : 1);
+  const formalCount = signature.parameters.length + (hasReceiver ? 1 : 0);
   const directStatics = statics?.cells ?? [];
   const copyCaptureCount = capturedEntries.length - locationCaptureCount;
   const baseRecords = 2 + formalCount + locationCaptureCount * 3 + copyCaptureCount * 2 + valueEntries.length * 2 + valueCaptureCount;
@@ -434,7 +441,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const staticCallees = imported.value?.cellOf ?? null;
   hasAbsence ||= (imported.value?.absent.size ?? 0) !== 0;
   const producers: Producer[] = [];
-  if (signature.receiver !== null) {
+  if (hasReceiver) {
     const receiverWork = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (receiverWork !== null) return receiverWork;
     producers.push({ id: producerId(0), path: null, kind: "receiver" });
@@ -459,7 +466,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   for (const local of valueEntries) {
     const entry = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
     if (entry !== null) return entry;
-    const producer = local.role.kind === "receiver" ? 0 : local.role.index + (signature.receiver === null ? 0 : 1);
+    const producer = local.role.kind === "receiver" ? 0 : local.role.index + (hasReceiver ? 1 : 0);
     if (producers[producer]?.kind !== local.role.kind)
       return bodyFrontier("An incoming value retains its actual signature formal or receiver producer.");
     const bound = boundProducerId(boundProducers.length);
@@ -524,7 +531,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const argumentWork = chargeWork(account, signature.parameters.length) ?? chargeResultEntries(account, hasAbsence ? 1 : 0);
   if (argumentWork !== null) return argumentWork;
-  const contexts: ValueContext[] = [{ id: valueContextId(0), receiver: signature.receiver === null ? null
+  const contexts: ValueContext[] = [{ id: valueContextId(0), receiver: !hasReceiver ? null
     : requirePresent(receiverOrigins, { owner: "analyses/body", query: null, origin: null, message: "A selected receiver retains its actual scalar origins." }),
     arguments: signature.parameters.map((_, index) => index !== rest && index >= execution.provided ? { kind: "omitted" }
       : { kind: "provided", origins: requirePresent(parameterOrigins[index],
@@ -1518,7 +1525,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     resultCells: [], backing: [], suspends: false, bindingDependent: tir.dependence === "binding-dependent" };
   const effects: Summary["parameters"][number][] = [];
   const captureEffects: Summary["captures"][number][] = [];
-  if (signature.receiver !== null) {
+  if (hasReceiver) {
     const read = effectPaths("read", "receiver", 0);
     if (read.kind !== "complete") return read;
     const write = effectPaths("write", "receiver", 0);

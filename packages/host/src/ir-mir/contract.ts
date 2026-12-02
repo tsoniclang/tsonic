@@ -28,11 +28,9 @@ export type MirLocalRole =
   | { readonly kind: "capture"; readonly index: number }
   | { readonly kind: "user" | "temporary" | "return" | "exception" | "completion" };
 
-// A local of role `receiver` or `parameter` is the storage of a parameter row of the typed body and names that row's
-// source local: the receiver names the local of the row of role `this`; parameter i names the local of the i-th of
-// the other rows. For these two roles `source` is never null. Whether such a local is the body's own slot or the
-// caller's storage is read from its selected storage mode (graph laws 3 and 8), verified against that row even when
-// another local role names the same source binding. Null is only an undecided capture of a parametric template.
+// A formal-backed receiver or parameter names the source local of its actual formal. A class receiver is an
+// incoming object reference, qualified by the body's classReceiver and not by an invented source local or formal.
+// Whether a local is the body's own slot or the caller's storage is read from its selected mode (graph laws 3 and 8).
 export type MirLocalStorageMode = "local" | PassingMode | LogicalCapture | null;
 export interface MirLocal {
   readonly id: LocalId;

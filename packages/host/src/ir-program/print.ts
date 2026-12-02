@@ -11,7 +11,7 @@ import { textBodyCaptureRow } from "./text-inference.js";
 import { textModuleBinding, textModuleExport } from "./text-module-bindings.js";
 import { textProgramInitialization } from "./initialization-text.js";
 import { createSyntaxText } from "./print-syntax.js";
-import { boolean, deferred, emitText, field, identity, nullable, numeric, numericIdentity, record, sequence, text, textDiagnostic, textLocalRef, textSourceNodeRef, token } from "./text-values.js";
+import { boolean, deferred, emitText, field, identity, nullable, numeric, numericIdentity, record, sequence, text, textDiagnostic, textItemNodeRef, textLocalRef, textSourceNodeRef, token } from "./text-values.js";
 
 function packageRecord(value: PackageRecord): TextWork {
   return deferred(value, () => record("PackageRecord", [
@@ -86,27 +86,33 @@ export const printProgramIndex: PrintProgramIndex = index => `${emitText(deferre
 ])), "ProgramIndex")}\n`;
 
 function tirBodyRecord(value: TirBody, context: ChapterTextContext): TextWork {
-  return deferred(value, () => record("TirBody", [
-    field("body", identity("body", value.body)), field("owner", identity("def", value.owner)),
-    field("bindings", textArtifactBindings(value.bindings)), field("lexicalBindings", textBindingVector(value.lexicalBindings)),
-    field("dependence", text(value.dependence)), field("signature", numericIdentity("sig", value.signature)),
-    field("completion", numericIdentity("t", value.completion)),
-    field("yielded", nullable(value.yielded, type => numericIdentity("t", type))),
-    field("sent", nullable(value.sent, type => numericIdentity("t", type))),
-    field("params", sequence(value.params, context.formal)),
-    field("locals", sequence(value.locals, local => deferred(local, () => record("TirLocal", [
-      field("id", numericIdentity("l", local.id)), field("declaration", textSourceNodeRef(local.declaration)),
-      field("name", text(local.name)), field("role", text(local.role)),
-      field("capturedFrom", nullable(local.capturedFrom, textLocalRef)), field("mutable", boolean(local.mutable)),
-      field("storage", numericIdentity("t", local.storage)),
-    ])))),
-    field("root", context.bodyRoot(value.root)),
-    field("nestedBodies", sequence(value.nestedBodies, body => identity("body", body))),
-    field("captures", sequence(value.captures, textBodyCaptureRow)),
-    field("scopes", sequence(value.scopes, textHirLexicalScope)),
-    field("evidence", sequence(value.evidence, textTypeEvidence)),
-    field("asynchronous", boolean(value.asynchronous)), field("generator", boolean(value.generator)),
-  ]));
+  return deferred(value, () => {
+    const receiver = value.classReceiver;
+    return record(receiver === undefined ? "TirBody" : "TirClassBody", [
+      ...(receiver === undefined ? [] : [field("classReceiver", record("TirClassReceiver", [
+        field("declaration", textItemNodeRef(receiver.declaration)), field("storage", numericIdentity("t", receiver.storage)),
+      ]))]),
+      field("body", identity("body", value.body)), field("owner", identity("def", value.owner)),
+      field("bindings", textArtifactBindings(value.bindings)), field("lexicalBindings", textBindingVector(value.lexicalBindings)),
+      field("dependence", text(value.dependence)), field("signature", numericIdentity("sig", value.signature)),
+      field("completion", numericIdentity("t", value.completion)),
+      field("yielded", nullable(value.yielded, type => numericIdentity("t", type))),
+      field("sent", nullable(value.sent, type => numericIdentity("t", type))),
+      field("params", sequence(value.params, context.formal)),
+      field("locals", sequence(value.locals, local => deferred(local, () => record("TirLocal", [
+        field("id", numericIdentity("l", local.id)), field("declaration", textSourceNodeRef(local.declaration)),
+        field("name", text(local.name)), field("role", text(local.role)),
+        field("capturedFrom", nullable(local.capturedFrom, textLocalRef)), field("mutable", boolean(local.mutable)),
+        field("storage", numericIdentity("t", local.storage)),
+      ])))),
+      field("root", context.bodyRoot(value.root)),
+      field("nestedBodies", sequence(value.nestedBodies, body => identity("body", body))),
+      field("captures", sequence(value.captures, textBodyCaptureRow)),
+      field("scopes", sequence(value.scopes, textHirLexicalScope)),
+      field("evidence", sequence(value.evidence, textTypeEvidence)),
+      field("asynchronous", boolean(value.asynchronous)), field("generator", boolean(value.generator)),
+    ]);
+  });
 }
 
 function publishedBody(value: PublishedBody, context: ChapterTextContext): TextWork {
