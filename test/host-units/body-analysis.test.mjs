@@ -5529,7 +5529,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
     dataflow: { maximumWork, maximumResultEntries },
   } });
   assert.equal(bounded(140753, 18815).kind, "ok");
-  const maximumWork = 134838;
+  const metadataOperandWork = 21;
+  const maximumWork = 134838 + metadataOperandWork;
   const maximumRecords = 18040;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
