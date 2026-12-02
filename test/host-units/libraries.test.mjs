@@ -288,7 +288,7 @@ function expectedSummaryOrder(values) {
     .map(entry => entry.value);
 }
 
-function isolationInputs(deps) {
+async function isolationInputs(deps) {
   const owner = hostCatalogue.find(module => module.name === "libraries");
   const names = new Set(owner.imports);
   for (const name of names) {
@@ -307,7 +307,7 @@ function isolationInputs(deps) {
   const interfaces = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index",
     "ir-tir/contract", "ir-tir/index", "ir-facts/contract", "snapshot/contract"].map(path => `packages/host/src/${path}.ts`);
   for (const path of interfaces) assert.equal(candidates.has(path), true, `actual prerequisite source exists: ${path}`);
-  const graph = readImportGraph(parseSources(candidates), candidates);
+  const graph = await deps.graph(candidates);
   const production = new Set(interfaces);
   for (const path of production) {
     for (const edge of graph) if (edge.source === path && edge.target !== null) production.add(edge.target);
@@ -2201,7 +2201,7 @@ test("final admitted guarantees retain native identity, exact authored declarati
 test("the complete actual libraries module passes fresh strict isolation against genuine dependency value declarations", async () => {
   const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
   const deps = isolationDeps(tooling, areas.areas.map(area => area.directory));
-  const { owner, interfaces, production } = isolationInputs(deps);
+  const { owner, interfaces, production } = await isolationInputs(deps);
   const report = await compileIsolated(deps, owner, { root: repository, sourceFiles: ownedSources,
     interfaceSources: interfaces, declarationSources: production, outputDirectory: ".temp/host-f-libraries/isolation" });
   const evidence = resolve(evidenceDirectory, "isolation.json");
@@ -2258,10 +2258,10 @@ test("late native specialization retains every bound and rigid family and refuse
   }
 });
 
-test("fresh actual public declarations accept all nine ports and reject complete readonly/closed-port opposites", () => {
+test("fresh actual public declarations accept all nine ports and reject complete readonly/closed-port opposites", async () => {
   const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
   const deps = isolationDeps(tooling, areas.areas.map(area => area.directory));
-  const { production } = isolationInputs(deps);
+  const { production } = await isolationInputs(deps);
   const stage = mkdtempSync(resolve(evidenceDirectory, "consumer-"));
   writeFileSync(resolve(stage, "package.json"), '{"type":"module","private":true}\n');
   const declarations = new Map();

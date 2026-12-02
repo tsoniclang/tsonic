@@ -12,7 +12,6 @@ import { after, before, test } from "node:test";
 import { runCase } from "../host-cases/case.mjs";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { readImportGraph } from "../architecture/host/import-graph.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
@@ -4297,7 +4296,7 @@ test("MIR complete module isolates against real original public dependency value
   const available = dependencyNames.flatMap(name => deps.enumerate(resolve(repository, `packages/host/src/${name}`)))
     .filter(path => path.endsWith(".ts")).map(path => relative(repository, path).split("\\").join("/")).sort();
   const sources = new Map(available.map(path => [path, readFileSync(resolve(repository, path), "utf8")]));
-  const graph = readImportGraph(parseSources(sources), sources);
+  const graph = await deps.graph(sources);
   const adjacency = new Map(available.map(path => [path, []]));
   for (const edge of graph) if (edge.target !== null) adjacency.get(edge.source).push(edge.target);
   const closure = new Set(interfaceSources);

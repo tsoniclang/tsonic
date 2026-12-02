@@ -10,7 +10,7 @@ import { deserialize, serialize } from "node:v8";
 import test from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
-import { parseSources, readImportGraph } from "../architecture/host/import-graph.mjs";
+import { parseSources } from "../architecture/host/import-graph.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { runCase } from "../host-cases/case.mjs";
 import { signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
@@ -5314,7 +5314,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       }
     };
     for (const name of ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "ir-mir", "snapshot", "dataflow", "step"]) visit(`packages/host/src/${name}`);
-    const graph = readImportGraph(parseSources(files), files);
+    const graph = await deps.graph(files);
     const production = new Set(interfaces);
     for (const path of production) for (const edge of graph) if (edge.source === path && edge.target !== null) {
       assert.equal(files.has(edge.target), true, "the actual public dependency closure stays in the admitted original owners");
