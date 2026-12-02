@@ -368,6 +368,26 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
       }
       break;
     }
+    case "authored-candidate": {
+      const deferred = invocation.input;
+      const authored = value.kind === "call" ? input.authoredCallOffersOf(value.occurrence, value.application.candidates) : null;
+      const owner = input.declarationOf(deferred.implementation)?.family;
+      matches = value.kind === "call" && value.application.receiver === null && value.application.typeArguments.length === 0
+        && deferred.callee.type === context.finalizedType(value.application.callee) && record.result === context.finalizedType(value.application.result)
+        && authored !== null && authored.declarations.length > 1 && owner?.kind === "implementation"
+        && owner.family.implementation === deferred.implementation && owner.family.headers.length === authored.declarations.length
+        && authored.declarations.every((offer, position) => owner.family.headers[position] === offer.declaration
+          && input.types.signatures[offer.signature]?.declaration === offer.declaration
+          && input.types.signatures[offer.signature]?.result === record.result)
+        && deferred.arguments.length === value.application.arguments.length
+        && deferred.arguments.every((argument, position) => {
+          const original = value.application.arguments[position];
+          return original?.kind === "value" && argument.kind === "value" && argument.tuple === null
+            && sameNode(original.occurrence, argument.occurrence) && argument.value.type === context.finalizedType(original.type)
+            && argument.value.component.kind === "body" && sameNode(original.occurrence, argument.value.component.value);
+        });
+      break;
+    }
     case "operator": matches = value.kind === "op" && invocation.input.operator === value.operator &&
       invocation.input.operands.length === value.operands.length && sameNode(invocation.input.permissionScope, value.permissionScope); break;
     case "literal-fit": matches = value.kind === "literal" &&
@@ -924,6 +944,10 @@ export function visitBindings(input: InferenceBindingInput,
             if (argument.tuple !== null) for (const value of argument.tuple) evidence(value);
           }
           for (const endpoint of invocation.input.candidates) vector(endpoint.bindings, endpoint.declaration);
+          break;
+        case "authored-candidate":
+          evidence(invocation.input.callee);
+          for (const argument of invocation.input.arguments) evidence(argument.value);
           break;
         case "operator": for (const operand of invocation.input.operands) evidence(operand); break;
         case "literal-fit": evidence(invocation.input.destination); break;

@@ -440,6 +440,16 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
     withOptionalPlan(value, ready => evidence(() => ready));
   const rows = (values: readonly TypeEvidence[]): PhaseProject<readonly TypeEvidence[]> =>
     prepareProjectionRows(scan, values, evidence);
+  const prepareArguments = (values: readonly CandidateArgument[]) => prepareProjectionRows<CandidateArgument, CandidateArgument>(scan, values,
+    read => paidPhase(scan, 4, () => {
+      const argument = read();
+      const elements = argument.tuple;
+      const tuple = elements === null ? () => null : rows(elements);
+      return withPlan(evidence(() => argument.value), value => {
+        const { occurrence, kind } = argument;
+        return { kind: "copied", value: image => ({ occurrence, kind, tuple: tuple(image), value: value(image) }) };
+      });
+    }));
   switch (invocation.rule) {
     case "embed": return paidPhase(scan, 4, () => {
       const input = invocation.input;
@@ -503,15 +513,7 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
     case "candidate": return paidPhase(scan, 7, () => {
       const input = invocation.input;
       const typeArguments = rows(input.typeArguments);
-      const args = prepareProjectionRows<CandidateArgument, CandidateArgument>(scan, input.arguments, read => paidPhase(scan, 4, () => {
-        const argument = read();
-        const elements = argument.tuple;
-        const tuple = elements === null ? () => null : rows(elements);
-        return withPlan(evidence(() => argument.value), value => {
-          const { occurrence, kind } = argument;
-          return { kind: "copied", value: image => ({ occurrence, kind, tuple: tuple(image), value: value(image) }) };
-        });
-      }));
+      const args = prepareArguments(input.arguments);
       const candidates = prepareProjectionRows(scan, input.candidates, read => prepareCandidateEndpoint(scan, read, domain));
       return withPlan(evidence(() => input.callee), callee => withPlan(optional(input.receiver), receiver => {
         const { kind } = input;
@@ -519,6 +521,16 @@ function prepareInvocationInput(scan: ProjectionInventory, invocation: DeferredI
           kind, callee: callee(image), receiver: receiver(image), typeArguments: typeArguments(image), arguments: args(image), candidates: candidates(image),
         } }) };
       }));
+    });
+    case "authored-candidate": return paidPhase(scan, 4, () => {
+      const input = invocation.input;
+      const { implementation } = input;
+      const identity = inventoryFields(scan, implementation.length);
+      if (identity !== null) return { kind: "refused", stop: identity };
+      const args = prepareArguments(input.arguments);
+      return withPlan(evidence(() => input.callee), callee => ({ kind: "copied", value: image => ({
+        rule: "authored-candidate", input: { context: context(image), implementation, callee: callee(image), arguments: args(image) },
+      }) }));
     });
     case "operator": return paidPhase(scan, 4, () => {
       const { operands, operator, permissionScope } = invocation.input;
@@ -641,8 +653,9 @@ export function prepareReplayedApplication(scan: ProjectionInventory, read: () =
   replay: SpecializationReplay): PreparedPhase<RuleOutcome<TirApplication>> {
   return prepareRuleOutcome(scan, read, value => prepareTirApplication(scan, value, "selected"), value =>
     withPlan(prepareReplay(scan, value, at + ".deferred", replay, input => {
-      if (input.invocation.rule !== "candidate") throw new TypeError("A selected application needs an actual deferred candidate.");
-      return replay.candidate(input.invocation.input, input.result);
+      if (input.invocation.rule !== "candidate" && input.invocation.rule !== "authored-candidate")
+        throw new TypeError("A selected application needs an actual deferred candidate.");
+      return replay.candidate(input.invocation, input.result);
     }), selected => ({ kind: "copied", value: image => ({ kind: "decided", decision: selected(image) }) })));
 }
 

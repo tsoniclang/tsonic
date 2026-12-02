@@ -463,35 +463,6 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (node?.kind !== "CallExpression") return callerDefect("a call decision must name its actual call syntax", origin);
       if (decision.kind === "call" && decision.operation === null) {
         applications[position] = { kind: "decided", decision: decision.application };
-        const unit = { query: "elaborateBody", key: body.body };
-        const application = decision.application;
-        for (let parameter = 0; parameter < application.parameters.length; parameter += 1) {
-          const read = admitTypePublicationStep(deps.typeWork);
-          if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
-          const mapping = application.parameters[parameter];
-          if (mapping?.kind !== "converted-argument" || mapping.component !== null) continue;
-          const retain = admitTypePublicationStep(deps.typeWork, 8, 13);
-          if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, origin, unit);
-          const source = constraint.application.arguments[mapping.argument];
-          const argument = node.arguments.nodes[mapping.argument];
-          const conversion = mapping.conversion;
-          const signature = deps.signatureOf(application.completion.signature);
-          if (mapping.parameter !== parameter || source?.kind !== "value" || argument === undefined || argument.kind === "SpreadElement"
-            || source.occurrence.body !== body.body || source.occurrence.node !== argument.id || conversion.kind !== "literal-fit"
-            || conversion.from !== finalType(source.type, argument.origin) || conversion.to !== signature.parameters[parameter]?.type)
-            return callerDefect("a scalar argument conversion must retain its actual selected operand and formal", origin);
-          const slot = positionOf(source.occurrence);
-          if (flows[slot] !== undefined)
-            return callerDefect("a scalar argument must retain its one selected conversion", argument.origin);
-          flows[slot] = { source: conversion.from, destination: conversion.to, role: "argument",
-            embedding: { kind: "conversion", conversion: conversion.kind, check: { kind: "none" }, proof: { steps: [{
-              rule: conversion.kind, premises: [],
-              from: { root: { kind: "body", value: source.occurrence }, path: [] },
-              to: { root: { kind: "body", value: constraint.occurrence }, path: [
-                { kind: "parameter", signature: signature.id, index: parameter },
-              ] },
-            }], conclusion: 0 } } };
-        }
         const rest = decision.application.parameters.at(-1);
         if (rest?.kind === "array-rest") {
           const fixed = decision.application.parameters[rest.parameter - 1];
@@ -539,8 +510,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (partIndex !== rest.plan.operation.parts.length)
             return callerDefect("an array rest plan must cover exactly the actual reached slots", origin);
         }
-      } else if (decision.kind === "deferred" && decision.deferred.invocation.rule === "candidate"
-        && decision.deferred.invocation.input.kind === "call") applications[position] = decision;
+      } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate"
+        || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
     } else if (constraint.kind === "default") {
@@ -866,6 +837,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (definition === undefined) {
           const owner = calleeOf === null ? -1 : nodePosition(calleeOf);
           const application = applications[owner];
+          const authored = application?.kind === "deferred" ? application.deferred.invocation : null;
+          if (authored?.rule === "authored-candidate") {
+            const implementation = authored.input.implementation;
+            for (let index = 0; index < resolution.definitions.length; index += 1) {
+              const stop = admitTypePublicationStep(deps.typeWork);
+              if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+              if (resolution.definitions[index] === implementation) { definition = implementation; break; }
+            }
+            if (definition === undefined)
+              return callerDefect("a delayed overload must name the actual checked implementation family", node.origin);
+            names[position] = { resolution: { kind: "definition", definition, aliases }, storage: callee, role: checked.role };
+            return;
+          }
           const retained = application?.kind === "deferred" && application.deferred.invocation.rule === "candidate"
             && application.deferred.invocation.input.candidates.length === 1
             ? application.deferred.invocation.input.candidates[0] : undefined;
@@ -888,6 +872,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           }
           if (definition === undefined || !foundImplementation)
             return callerDefect("a selected callee and its implementation must belong to the actual checked declaration group", node.origin);
+          definition = implementation ?? definition;
         }
         names[position] = { resolution: { kind: "definition", definition, aliases }, storage: callee, role: checked.role };
         return;

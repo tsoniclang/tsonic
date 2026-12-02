@@ -9,6 +9,7 @@ import type { MemberSelection, ResolvedCallee, TirApplication, TirBody, TirMembe
 import type { TirLayouts, TirReference, TirRecordAssociation, TirRecordLayout, TirScalarValue, TirTypedWork, TirValuePath } from "./text-layouts.js";
 import { enterTirInline, roleSyntaxReference, tirPathText } from "./text-layouts.js";
 import { requirePresent } from "../diag/index.js";
+import { callArgumentOperation } from "./argument-operation.js";
 
 export interface TirOccurrenceSite { readonly id: NodeId; readonly origin: Origin }
 export type TirOccurrenceEmit = (rule: TirRule, node: TirOccurrenceSite | null, detail: string) => void;
@@ -206,6 +207,7 @@ export const deferredEvidence = (deferred: DeferredDecision): readonly TypeEvide
       ...(invocation.input.destination === null ? [] : [invocation.input.destination]), invocation.input.result];
     case "candidate": return [invocation.input.callee, ...(invocation.input.receiver === null ? [] : [invocation.input.receiver]),
       ...invocation.input.typeArguments, ...invocation.input.arguments.flatMap(argument => [argument.value, ...(argument.tuple ?? [])])];
+    case "authored-candidate": return [invocation.input.callee, ...invocation.input.arguments.map(argument => argument.value)];
     case "operator": return invocation.input.operands;
     case "literal-fit": return [invocation.input.destination];
     case "protocol": return [...(invocation.input.subject === null ? [] : [invocation.input.subject]), ...invocation.input.operands,
@@ -245,7 +247,7 @@ interface TirInitializerUse {
   readonly activation: BodyInstance | null;
 }
 
-export const collectTirSemantics = (structure: TirStructure): TirSemanticInventory => {
+export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirSemanticInventory => {
   const applications: TirApplicationUse[] = [];
   const operations: { value: TypedOperation; node: TirNode }[] = [];
   const protocols: { value: TirProtocol; node: TirNode; ordinal: number | null }[] = [];
@@ -295,10 +297,15 @@ export const collectTirSemantics = (structure: TirStructure): TirSemanticInvento
       if (application.kind === "deferred") pending.push({ kind: "deferred", value: application.deferred, node });
       else {
         pending.push({ kind: "callee", value: application.decision.callee, node });
-        for (const argument of application.decision.arguments) if (argument.kind === "omitted" && argument.value.kind === "initializer") {
-          initializers.push({ value: argument.value.instance, node,
-            signature: application.decision.callee.decision.completion.signature, parameter: argument.parameter,
-            activation: application.decision.callee.activation });
+        for (const argument of application.decision.arguments) {
+          if (argument.kind === "omitted" && argument.value.kind === "initializer") {
+            initializers.push({ value: argument.value.instance, node,
+              signature: application.decision.callee.decision.completion.signature, parameter: argument.parameter,
+              activation: application.decision.callee.activation });
+          } else if (argument.kind === "provided" && application.decision.callee.decision.parameters[argument.parameter]?.kind === "converted-argument") {
+            const selected = callArgumentOperation(application.decision, { body, node: node.id }, argument.parameter);
+            if (selected !== null) pending.push({ kind: "operation", value: selected, node });
+          }
         }
       }
     } else if (node.kind === "ExpressionWithTypeArguments" && node.tsonic.role === "value" && node.tsonic.application !== null) {

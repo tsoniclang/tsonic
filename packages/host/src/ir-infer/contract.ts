@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -451,6 +451,18 @@ export interface CandidateInput {
   readonly candidates: readonly CandidateEndpoint[];
 }
 
+export interface AuthoredExecutableOffers {
+  readonly offers: HirAuthoredOffers;
+  readonly family: HirCallableFamily;
+}
+
+export interface AuthoredCandidateInput {
+  readonly context: RuleContext;
+  readonly implementation: DefId;
+  readonly callee: TypeEvidence;
+  readonly arguments: readonly CandidateArgument[];
+}
+
 export interface OperatorInput {
   readonly context: RuleContext;
   readonly operator: HirUnaryOperator | HirBinaryOperator;
@@ -717,6 +729,7 @@ export type DeferredInvocation =
   | { readonly rule: "index"; readonly input: IndexInput }
   | { readonly rule: "construct-literal"; readonly input: LiteralConstructionInput }
   | { readonly rule: "candidate"; readonly input: CandidateInput }
+  | { readonly rule: "authored-candidate"; readonly input: AuthoredCandidateInput }
   | { readonly rule: "operator"; readonly input: OperatorInput }
   | { readonly rule: "literal-fit"; readonly input: LiteralFitInput }
   | { readonly rule: "protocol"; readonly input: ProtocolInput }
@@ -943,17 +956,17 @@ export interface ConstructionContributionScheme {
   }) => Result<ContributionOutcome>;
 }
 
-export interface CallOfferPressure {
+export interface CallOfferPressure<Value = ContributionOutcome> {
   readonly kind: "call-offer-pressure";
   readonly applicable: (signature: Signature) => Result<boolean>;
-  readonly select: (candidate: CallOfferSelection) => Result<ContributionOutcome>;
+  readonly select: (candidate: CallOfferSelection) => Result<Value>;
   readonly exhausted: () => Result<never>;
 }
 
 export interface CallContributionScheme {
   readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
-    readonly authored: boolean; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
+    readonly authored: AuthoredExecutableOffers | null; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
     Result<ContributionOutcome> | CallOfferPressure;
 }
 
@@ -1005,6 +1018,7 @@ export interface RuleTable<State> {
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
+  readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
   readonly protocol: (input: ProtocolInput) => Result<RuleOutcome<OperationDecision>>;

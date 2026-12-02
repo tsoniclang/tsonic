@@ -1,13 +1,13 @@
-import type { BodyId, NodeId, SigId } from "../ids/contract.js";
+import type { BodyId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
-import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TypedOperation, TypedPhase } from "./contract.js";
+import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
-import type { TupleArgumentOperation, TupleArrayElementOperation } from "./contract.js";
+import type { TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
 
 export interface TirDeclarationInventory {
@@ -16,28 +16,58 @@ export interface TirDeclarationInventory {
   readonly overloaded: boolean;
 }
 
-export const tupleArgumentOperation: TupleArgumentOperation = (application, invocation, parameter) => {
-  const { decision } = application.callee;
-  const mapping = decision.parameters[parameter];
-  const argument = application.arguments[parameter];
-  if (mapping?.kind !== "converted-argument" || mapping.component === null || argument?.kind !== "provided"
-    || mapping.parameter !== parameter || argument.parameter !== parameter) return null;
-  const { from, to, kind } = mapping.conversion;
-  return {
-    permissionScope: null, decision: {
-      kind: "selected", operation: { kind: "conversion", from, to, embedding: {
-        kind: "conversion", conversion: kind, check: { kind: "none" },
-        proof: { steps: [{ rule: kind, premises: [],
-          from: { root: { kind: "body", value: { body: invocation.body, node: argument.expression } },
-            path: [{ kind: "tuple-element", index: mapping.component }] },
-          to: { root: { kind: "body", value: invocation },
-            path: [{ kind: "parameter", signature: decision.completion.signature, index: parameter }] },
-        }], conclusion: 0 },
-      } },
-      operands: [from], result: to, execution: { kind: "pure" },
-    },
-  };
-};
+export function verifyDeferredAuthoredCall<Stop extends object>(body: TirBody, node: TirNode, original: HirNode | undefined,
+  saved: AuthoredCandidateInput, result: TyId, input: TirSemanticVerifierInput,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const header = admit({ kind: "row" });
+  if (header !== null) return header;
+  const bad = () => emit("deferred-parameters", node, "an ordered replay needs the actual checked offers, common result and source operands");
+  const captured = original?.kind === "CallExpression" ? original.tsonic.application : null;
+  const application = captured?.kind === "available" ? captured.value : null;
+  const offers = application?.kind === "call" ? application.authoredOffers : null;
+  if (body.bindings.kind !== "parametric" || original?.kind !== "CallExpression" || node.kind !== "CallExpression"
+    || application === null || application.receiver !== null || application.typeArguments.length !== 0 || offers === null
+    || offers.declarations.length < 2 || application.arguments.length !== saved.arguments.length
+    || "kind" in node.arguments || node.arguments.nodes.length !== saved.arguments.length
+    || saved.callee.component.kind !== "body" || saved.callee.component.value.body !== body.body
+    || saved.callee.component.value.node !== original.expression.id || typedValueOf(node.expression)?.convertedType !== saved.callee.type) {
+    bad();
+    return null;
+  }
+  const owner = admit({ kind: "source-declaration", definition: saved.implementation });
+  if (owner !== null) return owner;
+  const family = input.declarationOf(saved.implementation)?.family;
+  if (family?.kind !== "implementation" || family.family.implementation !== saved.implementation
+    || family.family.headers.length !== offers.declarations.length) {
+    bad();
+    return null;
+  }
+  for (let position = 0; position < offers.declarations.length; position += 1) {
+    const paid = admit({ kind: "row" });
+    if (paid !== null) return paid;
+    const offer = offers.declarations[position];
+    const signature = offer === undefined ? undefined : input.types.signatures[offer.signature];
+    if (offer?.declaration !== family.family.headers[position] || signature?.declaration !== offer?.declaration || signature?.result !== result) {
+      bad();
+      return null;
+    }
+  }
+  for (let position = 0; position < saved.arguments.length; position += 1) {
+    const paid = admit({ kind: "row" });
+    if (paid !== null) return paid;
+    const argument = saved.arguments[position];
+    const source = application.arguments[position];
+    const typed = node.arguments.nodes[position];
+    if (argument?.kind !== "value" || argument.tuple !== null || source?.kind !== "value"
+      || argument.occurrence.body !== body.body || argument.occurrence.node !== source.expression || typed?.id !== source.expression
+      || argument.value.component.kind !== "body" || argument.value.component.value.body !== body.body
+      || argument.value.component.value.node !== typed.id || typedValueOf(typed)?.convertedType !== argument.value.type) {
+      bad();
+      return null;
+    }
+  }
+  return null;
+}
 
 export const tupleArrayElementOperation: TupleArrayElementOperation = (part, from, to) => {
   if (part.kind !== "element" || part.component === null || part.embedding.kind !== "conversion"
@@ -186,6 +216,7 @@ export const verifyArgumentTransport = <Stop extends object>(
   let parameterOrder = true;
   let passing = true;
   let omissions = true;
+  let scalarConversions = true;
   let authoredOrder = original === null || application.receiver === original.receiver;
   let emptySpreads = true;
   const retainedSpreads = new Set<number>();
@@ -230,6 +261,16 @@ export const verifyArgumentTransport = <Stop extends object>(
         if (captured !== undefined && captured !== null && "core" in captured &&
           captured.core.argumentPassing.kind === "available" && captured.core.argumentPassing.value?.role === "argument" &&
           captured.core.argumentPassing.value.mode !== mapping.passing) passing = false;
+        if (mapping.kind === "converted-argument" && ordinal === null) {
+          const paid = admit({ kind: "row" });
+          if (paid !== null) return paid;
+          const conversion = mapping.conversion;
+          const source = node.kind === "CallExpression" && !("kind" in node.arguments) ? node.arguments.nodes[mapping.argument] : undefined;
+          const term = types.terms[conversion.from];
+          if (conversion.kind !== "literal-fit" || term?.kind !== "literal" || conversion.from === conversion.to
+            || conversion.to !== formal.type || source?.id !== argument.expression || typedValueOf(source)?.convertedType !== conversion.from
+            || (term.value.kind === "boolean" || term.value.kind === "string") && term.base !== conversion.to) scalarConversions = false;
+        }
       }
       if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument") && original !== null) {
         const source = original.arguments[mapping.argument];
@@ -289,6 +330,7 @@ export const verifyArgumentTransport = <Stop extends object>(
   if (!parameterOrder) emit("argument-parameter-order", node, "argument and mapping parameters do not retain formal order");
   if (!passing) emit("argument-passing", node, "argument mapping does not retain the formal passing mode");
   if (!omissions) emit("omission-valid", node, "omission does not match the selected capability, default initializer or rest formal");
+  if (!scalarConversions) emit("conversion-carried", node, "a scalar call conversion must fit its actual source and physical formal");
   if (!authoredOrder) emit("authored-order-preserved", node, "argument transport does not retain the original authored argument sequence");
   if (!emptySpreads) emit("empty-spread-preserved", node, "authored empty spread is not retained in the whole spread tuple and rest source indices");
   if (rest?.kind === "array-rest")
@@ -456,18 +498,7 @@ function verifyFixedCallSpread<Stop extends object>(application: TirApplication,
       if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
         || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (tuple === null ? null : component)
         || passed?.kind !== "provided" || passed.expression !== source.expression) exact = false;
-      if (tuple === null && mapping?.kind === "converted-argument") {
-        const paidConversion = admit({ kind: "row" });
-        if (paidConversion !== null) return paidConversion;
-        const value = typedValueOf(argument);
-        const selected = value?.conversion.kind === "convert" ? value.conversion : null;
-        const operation = selected?.operation.decision.operation;
-        const conversion = mapping.conversion;
-        if (mapping.component !== null || conversion.kind !== "literal-fit" || selected?.role !== "argument"
-          || operation?.kind !== "conversion" || operation.from !== conversion.from || operation.to !== conversion.to
-          || operation.embedding.kind !== "conversion" || operation.embedding.conversion !== conversion.kind
-          || value?.convertedType !== conversion.to || signature.parameters[effective]?.type !== conversion.to) exact = false;
-      } else if (tuple !== null) {
+      if (tuple !== null) {
         const element = tuple.elements[component];
         const formal = signature.parameters[effective];
         if (element?.kind !== "required" || formal === undefined || mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.passing !== "by-value"

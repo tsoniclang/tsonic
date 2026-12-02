@@ -11,7 +11,7 @@ export interface TypedOperation {
   readonly permissionScope: NodeId | null;
 }
 
-export type TupleArgumentOperation = (application: TirApplication, invocation: NodeRef, parameter: number) => TypedOperation | null;
+export type CallArgumentOperation = (application: TirApplication, invocation: NodeRef, parameter: number) => TypedOperation | null;
 export type TupleArrayElementOperation = (part: NativeArrayConstructionPart, from: TyId, to: TyId) => TypedOperation | null;
 
 export interface TypedCase {

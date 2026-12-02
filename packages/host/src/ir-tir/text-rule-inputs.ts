@@ -11,7 +11,7 @@ import type {
   HirCallableEndpoint, HirCoreCapture
 } from "../ir-hir/contract.js";
 import type {
-  CandidateArgument, CandidateEndpoint, CandidateInput, CaptureSource, ClosureCaptureEvidence, ClosureInput, ConstructionPartDecision, CoreInput, CorrespondenceStep, DeferredDecision, DeferredInvocation, DomainFitInput, EmbedInput, EmbeddingDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperationIdentity, OperatorInput, ProtocolInput, ProtocolStepDecision, RefinementInput, RuleContext
+  AuthoredCandidateInput, CandidateArgument, CandidateEndpoint, CandidateInput, CaptureSource, ClosureCaptureEvidence, ClosureInput, ConstructionPartDecision, CoreInput, CorrespondenceStep, DeferredDecision, DeferredInvocation, DomainFitInput, EmbedInput, EmbeddingDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperationIdentity, OperatorInput, ProtocolInput, ProtocolStepDecision, RefinementInput, RuleContext
 } from "../ir-infer/contract.js";
 import type {
   Diagnostic
@@ -226,6 +226,11 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("rule", "'candidate", value => scalarWork("'candidate", value.rule), literalReader<(DeferredInvocation & { readonly rule: "candidate" })["rule"]>("'candidate", ["candidate"]))
     .field("input", "CandidateInput", value => work_CandidateInput.write(value.input), lazyReader(() => work_CandidateInput.reader))
     .finish((field_rule, field_input) => ({ rule: field_rule, input: field_input })));
+  const authoredCandidateInvocation = defineRecord<Extract<DeferredInvocation, { readonly rule: "authored-candidate" }>>(
+    "DeferredInvocation@rule=authored-candidate", "DeferredInvocation", { field: "rule", value: "authored-candidate" }, "DeferredInvocation", null, null, fields => fields
+      .field("rule", "'authored-candidate", value => scalarWork("'authored-candidate", value.rule), literalReader<"authored-candidate">("'authored-candidate", ["authored-candidate"]))
+      .field("input", "AuthoredCandidateInput", value => authoredCandidateInput.write(value.input), lazyReader(() => authoredCandidateInput.reader))
+      .finish((rule, input) => ({ rule, input })));
   const work_DeferredInvocation_rule_operator: TirRecordCodec<DeferredInvocation & { readonly rule: "operator" }> = defineRecord<DeferredInvocation & { readonly rule: "operator" }>("DeferredInvocation@rule=operator", "DeferredInvocation", { field: "rule", value: "operator" }, "DeferredInvocation", null, null, fields => fields
     .field("rule", "'operator", value => scalarWork("'operator", value.rule), literalReader<(DeferredInvocation & { readonly rule: "operator" })["rule"]>("'operator", ["operator"]))
     .field("input", "OperatorInput", value => work_OperatorInput.write(value.input), lazyReader(() => work_OperatorInput.reader))
@@ -292,6 +297,12 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("destination", "?TypeEvidence", value => nullableWork(value.destination, actual => read.work_TypeEvidence.write(actual)), nullableReader(lazyReader(() => read.work_TypeEvidence.reader)))
     .field("result", "TypeEvidence", value => read.work_TypeEvidence.write(value.result), lazyReader(() => read.work_TypeEvidence.reader))
     .finish((field_context, field_construction, field_parts, field_destination, field_result) => ({ context: field_context, construction: field_construction, parts: field_parts, destination: field_destination, result: field_result })));
+  const authoredCandidateInput = defineRecord<AuthoredCandidateInput>("AuthoredCandidateInput", "AuthoredCandidateInput", null, "AuthoredCandidateInput", null, null, fields => fields
+    .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
+    .field("implementation", "def", value => referenceWork("def", value.implementation), definitionReader)
+    .field("callee", "TypeEvidence", value => read.work_TypeEvidence.write(value.callee), lazyReader(() => read.work_TypeEvidence.reader))
+    .field("arguments", "[CandidateArgument]", value => sequenceWork("[CandidateArgument]", value.arguments, actual => work_CandidateArgument.write(actual)), sequenceReader("[CandidateArgument]", lazyReader(() => work_CandidateArgument.reader)))
+    .finish((context, implementation, callee, arguments_) => ({ context, implementation, callee, arguments: arguments_ })));
   const work_CandidateInput: TirRecordCodec<CandidateInput> = defineRecord<CandidateInput>("CandidateInput", "CandidateInput", null, "CandidateInput", null, null, fields => fields
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
     .field("kind", "ApplicationKind", value => scalarWork("ApplicationKind", value.kind), literalReader<(CandidateInput)["kind"]>("ApplicationKind", ["call","construct","accessor-get","accessor-set"]))
@@ -437,6 +448,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "index": return work_DeferredInvocation_rule_index.write(value);
       case "construct-literal": return work_DeferredInvocation_rule_construct_literal.write(value);
       case "candidate": return work_DeferredInvocation_rule_candidate.write(value);
+      case "authored-candidate": return authoredCandidateInvocation.write(value);
       case "operator": return work_DeferredInvocation_rule_operator.write(value);
       case "literal-fit": return work_DeferredInvocation_rule_literal_fit.write(value);
       case "protocol": return work_DeferredInvocation_rule_protocol.write(value);
@@ -445,6 +457,6 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "core": return work_DeferredInvocation_rule_core.write(value);
       case "closure": return work_DeferredInvocation_rule_closure.write(value);
     }
-  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
+  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, authoredCandidateInvocation.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
   return { work_ClosureCaptureEvidence, work_ClosureInput, work_DeferredInvocation_rule_closure, work_OperationIdentity_native_operator, work_OperationIdentity_bigint_operator, work_OperationIdentity_string_operator, work_OperationIdentity_boolean_operator, work_OperationIdentity_absence_test, work_OperationIdentity_object_construction, work_OperationIdentity_array_construction, work_OperationIdentity_protocol, work_OperationIdentity_conversion, work_OperationIdentity_library, work_OperationIdentity_core, work_OperationIdentity_pointer_address, work_OperationIdentity_pointer_read, work_OperationIdentity_pointer_write, work_OperationIdentity_pointer_offset, work_OperationIdentity_type_query, work_OperationIdentity_discard, work_CorrespondenceStep, work_DeferredDecision, work_DeferredInvocation_rule_embed, work_DeferredInvocation_rule_domain_fit, work_DeferredInvocation_rule_memory_equivalent, work_DeferredInvocation_rule_member, work_DeferredInvocation_rule_index, work_DeferredInvocation_rule_construct_literal, work_DeferredInvocation_rule_candidate, work_DeferredInvocation_rule_operator, work_DeferredInvocation_rule_literal_fit, work_DeferredInvocation_rule_protocol, work_DeferredInvocation_rule_refinement, work_DeferredInvocation_rule_library, work_DeferredInvocation_rule_core, work_RuleContext, work_EmbedInput, work_DomainFitInput, work_MemoryEquivalentInput, work_MemberInput, work_IndexInput, work_LiteralConstructionInput, work_CandidateInput, work_CandidateArgument, work_CandidateEndpoint, work_OperatorInput, work_LiteralFitInput, work_ProtocolInput, work_RefinementInput, work_LibraryInput, work_CoreInput, work_OperationIdentity, exactArray, work_DeferredInvocation };
 };

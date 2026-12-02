@@ -4,7 +4,7 @@ import type { CallExpression, Expression, NewExpression } from "../ir-hir/contra
 import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument } from "../ir-mir/contract.js";
 import type { TirApplication, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
-import { tupleArgumentOperation } from "../ir-tir/index.js";
+import { callArgumentOperation } from "../ir-tir/index.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
@@ -23,7 +23,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
   if (application.receiver !== null) return notLoweredYet("a call with a receiver", node.origin);
   const callee = unparenthesizedExpression<TypedPhase>(node.expression);
   const direct = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
-  if (direct && node.kind === "CallExpression" && callee.tsonic.resolution.definition !== application.callee.decision.advertised.declaration) {
+  if (direct && node.kind === "CallExpression" && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
     const { advertised, api } = application.callee.decision;
     const carrier = lowering.typeOf(callee.tsonic.type);
     if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
@@ -72,6 +72,11 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> |
     }
     if (count !== 1) return callerDefect("a call has source arguments absent from its selection", argument.origin);
     const mapping = parameters[end];
+    if (mapping?.kind === "converted-argument") {
+      const operation = callArgumentOperation(application, siteOf(lowering.body, node).tir, end);
+      if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
+      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: mapping.conversion.to });
+    }
     lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
       ? "argument-place" : "expression", node: argument });
   }
@@ -163,7 +168,7 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, applica
     } else {
       if (conversion.from !== slot.type) return callerDefect("a tuple slot conversion requires its actual source type", node.origin);
       const selected = siteOf(lowering.body, invocation);
-      const operation = tupleArgumentOperation(application, selected.tir, first + index);
+      const operation = callArgumentOperation(application, selected.tir, first + index);
       if (operation === null) return callerDefect("a tuple slot conversion requires its actual selected operation", node.origin);
       const destination = temporary(lowering, conversion.to, selected);
       if (destination === null || !emitStatement(lowering.state, { ...selected, kind: "assign", place: destination, step: null,

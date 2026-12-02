@@ -621,7 +621,14 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         replayResources ??= createProgramVerificationWork(inputs.limits.instantiation, account);
         const specialized = specializeTir(template.body, instance, placement, elaboration.types, replayResources, {
           replay: candidateReplayOf(elaboration, account, checked, instance, declaredSignature, unit,
-            body => sources.bodies.get(body) ?? null, source.callableFamilyOf),
+            body => sources.bodies.get(body) ?? null, inference, definition => {
+              const site = sources.formOfDeclaration(definition);
+              if (site === null) return fail("An ordered replay refusal needs its actual Forms detector.");
+              const blocked = reports.get(site) ?? settleReport(site);
+              if ("kind" in blocked) return blocked;
+              reports.set(site, blocked);
+              return { kind: "refused", diagnostics: blocked.diagnostics };
+            }),
           embedding: (input, result) => {
             const cost = chargeWork(account, 1);
             if (cost !== null) return cost;

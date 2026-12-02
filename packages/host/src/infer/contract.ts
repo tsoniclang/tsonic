@@ -1,13 +1,14 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { AtomicContribution, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
 } from "./solve-pause.js";
+export type { OfferRequest };
 
 export interface InferenceLimits {
   readonly maximumVariablesPerGroup: number;
@@ -88,10 +89,21 @@ export interface ConstraintsPaused {
   readonly requests: readonly [ConstraintsRequest, ...ConstraintsRequest[]];
 }
 
-export interface AuthoredExecutableOffers {
-  readonly offers: HirAuthoredOffers;
-  readonly family: HirCallableFamily;
+export interface AuthoredOfferDeps {
+  readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
+  readonly itemOf: (definition: DefId) => HirNode;
+  readonly structuralCuts: StructuralTypingCuts;
 }
+
+export type SelectAuthoredOffer = <Value, Next>(
+  deps: AuthoredOfferDeps, authored: AuthoredExecutableOffers, pressure: CallOfferPressure<Value>,
+  occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  read: (request: OfferRequest, resume: (answer: Signature) => Next) => Next,
+  applicationOf: (value: Value) => ApplicationDecision, finish: (value: Result<Value>) => Next,
+) => Next;
 
 export interface DiscoveredCandidates {
   readonly lists: readonly HirCandidateList[];

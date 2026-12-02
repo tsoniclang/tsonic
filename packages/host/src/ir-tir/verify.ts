@@ -14,7 +14,7 @@ import type { CallExpression, ElementAccessExpression, PropertyAccessExpression 
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
-import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord } from "./verify-applications.js";
+import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
@@ -805,7 +805,7 @@ export const tirOperationsOf: TirOperationsOf = (input, instance) => {
   if (body === null) throw new TypeError("The operation inventory requires its actual verified typed body.");
   const boundary = readSourceBoundary(body.body, input.source, input.nodeOf);
   const structure = inspectTirStructure(body, createTirLayouts(), boundary.nestedRoots);
-  return collectTirSemantics(structure).operations.map(({ value, node }) =>
+  return collectTirSemantics(structure, body.body).operations.map(({ value, node }) =>
     ({ operation: value, node: { body: body.body, node: node.id }, origin: node.origin }));
 };
 
@@ -1081,7 +1081,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     emit("kind-children-shape", node, "An excluded source expression cannot occupy a Typed syntax slot.");
   verifyBodylessParameters(input, structure.nodes, inventory.sourceNodes, emit);
   verifyDeclarationNames(structure.nodes, inventory.sourceNodes, emit);
-  const semantics = collectTirSemantics(structure);
+  const semantics = collectTirSemantics(structure, body.body);
   verifyBodyRecords(body, inventory.original, emit);
   verifyClosedReferences(body.root, structure, input.types, input.diagnostics, emit);
   verifyQualifiedReferences(input, body, structure, emit);
@@ -1588,6 +1588,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   for (const deferred of semantics.deferred) {
     const stop = verifyDeferredParameters(deferred.value, deferred.node, body, input.types, emit, admit);
     if (stop !== null) return { kind: "resource-stop", stop };
+    if (deferred.value.invocation.rule === "authored-candidate") {
+      const authored = verifyDeferredAuthoredCall(body, deferred.node, inventory.sourceNodes.get(deferred.node.id),
+        deferred.value.invocation.input, deferred.value.result, input, admit, emit);
+      if (authored !== null) return { kind: "resource-stop", stop: authored };
+    }
   }
   for (const operation of semantics.operations) {
     verifyOperationShape(operation.value, operation.node, emit);

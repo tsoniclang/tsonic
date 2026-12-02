@@ -10,7 +10,7 @@ import { decideIndex, flowScheme, indexScheme, memberRules, narrowOptionalRead, 
 import { localVariableRule, signatureVariableRule } from "./variables.js";
 import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./literal-default.js";
 import { decideLiteralFit, literalScheme } from "./literal-fit.js";
-import { callScheme, constructScheme, decideCandidate } from "./candidates.js";
+import { callScheme, constructScheme, decideCandidate, replayAuthoredCandidate } from "./candidates.js";
 import { decideCaptureModes } from "./captures.js";
 import { constructLiteral, constructionScheme } from "./construction.js";
 import { matchTypePattern as matchPattern } from "./type-pattern.js";
@@ -63,6 +63,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       const selected = decideCandidate(deps, input, referenceArgument, work);
       return selected.kind === "refused" ? selected : decided(selected.value);
     },
+    authoredCandidate: (input, referenceArgument, work) => replayAuthoredCandidate(deps, input, referenceArgument, work),
     operator: input => decided(decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null)),
     literalFit: (input, work) => {
       const selected = decideLiteralFit(deps, input.literal, input.destination.type, input.context.origin, work);

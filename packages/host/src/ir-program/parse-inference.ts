@@ -4,7 +4,7 @@ import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentF
 import type { NativePrimitive, BindingVector, LiteralValue, MemberKey, MemberOrigin, PassingMode, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
 import type { NativeIntegerPrimitive } from "../ir-types/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
-import type { ArgumentConversion } from "../ir-infer/contract.js";
+import type { ArgumentConversion, AuthoredCandidateInput } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint, HirUnaryOperator, HirBinaryOperator, HirCoreCapture } from "../ir-hir/contract.js";
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, LogicalCapture, CheckRequirement, ClosureCaptureEvidence, ClosureDecision, ClosureInput, FailureKind, OperationExecution, FlowRole, ProtocolKind, RuleContext, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionPart, LiteralConstructionInput, CandidateArgument, CandidateEndpoint, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, ConversionKind, CorrespondenceStep, EmbeddingProof, EmbeddingDecision, MemberDecision, ParameterMapping, CompletionEndpoint, ApplicationDecision, ConstructionPartDecision, ProtocolStepDecision, ProtocolStepOperation, OperationIdentity, OperationDecision, DeferredInvocation, DeferredDecision, RuleOutcome, RefinementDecision } from "../ir-infer/contract.js";
 import type { Cursor, RecordFields, TextStep, TextReader } from "./parse-values.js";
@@ -192,7 +192,7 @@ export function readRefinementDecisionText<Root>(cursor: Cursor, finish: (value:
 
 export function readDeferredInvocationText<Root>(cursor: Cursor, finish: (value: DeferredInvocation) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "DeferredInvocation"), fields =>
-    fieldText<"embed" | "domain-fit" | "memory-equivalent" | "member" | "index" | "construct-literal" | "candidate" | "operator" | "literal-fit" | "protocol" | "refinement" | "library" | "core" | "closure", Root>(cursor, fields, "rule", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","operator","literal-fit","protocol","refinement","library","core","closure"]), done), ruleValue => {
+    fieldText<"embed" | "domain-fit" | "memory-equivalent" | "member" | "index" | "construct-literal" | "candidate" | "authored-candidate" | "operator" | "literal-fit" | "protocol" | "refinement" | "library" | "core" | "closure", Root>(cursor, fields, "rule", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","authored-candidate","operator","literal-fit","protocol","refinement","library","core","closure"]), done), ruleValue => {
     switch (ruleValue) {
       case "embed":
         return fieldText<EmbedInput, Root>(cursor, fields, "input", readEmbedInputText, inputValue =>
@@ -220,6 +220,10 @@ export function readDeferredInvocationText<Root>(cursor: Cursor, finish: (value:
             acceptText({ rule: ruleValue, input: inputValue }, finish)));
       case "candidate":
         return fieldText<CandidateInput, Root>(cursor, fields, "input", readCandidateInputText, inputValue =>
+        atomicText(cursor, next => closeRecord(next, fields), () =>
+            acceptText({ rule: ruleValue, input: inputValue }, finish)));
+      case "authored-candidate":
+        return fieldText<AuthoredCandidateInput, Root>(cursor, fields, "input", readAuthoredCandidateInputText, inputValue =>
         atomicText(cursor, next => closeRecord(next, fields), () =>
             acceptText({ rule: ruleValue, input: inputValue }, finish)));
       case "operator":
@@ -538,6 +542,16 @@ export function readLiteralConstructionInputText<Root>(cursor: Cursor, finish: (
           fieldText<TypeEvidence, Root>(cursor, fields, "result", readTypeEvidenceText, resultValue =>
             atomicText(cursor, next => closeRecord(next, fields), () =>
               acceptText({ context: contextValue, construction: constructionValue, parts: partsValue, destination: destinationValue, result: resultValue }, finish))))))));
+}
+
+function readAuthoredCandidateInputText<Root>(cursor: Cursor, finish: (value: AuthoredCandidateInput) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "AuthoredCandidateInput"), fields =>
+    fieldText<RuleContext, Root>(cursor, fields, "context", readRuleContextText, context =>
+    fieldText<DefId, Root>(cursor, fields, "implementation", (next, done) => atomicText(next, readDefinitionId, done), implementation =>
+    fieldText<TypeEvidence, Root>(cursor, fields, "callee", readTypeEvidenceText, callee =>
+    fieldText<readonly CandidateArgument[], Root>(cursor, fields, "arguments", (next, done) => arrayText(next, readCandidateArgumentText, done), arguments_ =>
+      atomicText(cursor, next => closeRecord(next, fields), () =>
+        acceptText({ context, implementation, callee, arguments: arguments_ }, finish)))))));
 }
 
 export function readCandidateInputText<Root>(cursor: Cursor, finish: (value: CandidateInput) => TextStep<Root>): TextStep<Root> {

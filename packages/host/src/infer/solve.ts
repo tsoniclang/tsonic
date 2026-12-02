@@ -798,7 +798,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       };
       const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument };
       return reached.kind === "call"
-        ? deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored !== null, scope: reached.scope })
+        ? deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored, scope: reached.scope })
         : deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
           appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });
     }

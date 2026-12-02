@@ -206,8 +206,9 @@ test("a selected overload keeps its own header and separate actual implementatio
     export function second(value:boolean):boolean { return pick(value); }
     function relay<T extends boolean>(value:T):boolean { return pick(value); }
     export function bound(value:boolean):boolean { return relay<boolean>(value); }
+    export function narrow(value:true):boolean { return relay<true>(value); }
   `;
-  const input = analysisInput(fixture, "sdk-minimal", source, ["first", "second", "bound"]);
+  const input = analysisInput(fixture, "sdk-minimal", source, ["first", "second", "bound", "narrow"]);
   const result = analyzeHostProgram(input);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
   const { index, modules } = result.value;
@@ -243,12 +244,38 @@ test("a selected overload keeps its own header and separate actual implementatio
       assert.deepEqual(invoked.arguments[0].operand, { kind: "place", place: conversions[0].place });
     }
   }
-  const relay = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";relay]"));
-  const relayCall = relay.mir.blocks.find(block => block.terminator.kind === "call").terminator;
-  assert.equal(relayCall.callee.kind, "direct");
-  assert.deepEqual([relayCall.callee.resolution.decision.advertised.declaration, relayCall.callee.resolution.decision.api.declaration,
-    relayCall.callee.resolution.activation.body], [family.headers[1], family.implementation, implementation.tir.body]);
-  assert.equal(relayCall.callee.resolution.decision.completion.signature, implementation.tir.signature);
+  const relays = chapter.bodies.filter(row => row.kind === "selected" && row.tir.owner.endsWith(";relay]"));
+  assert.equal(relays.length, 2);
+  for (const relay of relays) {
+    const [binding] = relay.tir.bindings.bindings.methodBindings;
+    const carrier = index.types.terms[binding.type];
+    const ordinal = carrier.kind === "literal" ? 0 : 1;
+    assert.deepEqual(carrier.kind === "literal" ? carrier.value : carrier, ordinal === 0
+      ? { kind: "boolean", value: true } : { kind: "primitive", primitive: "bool" });
+    const relayCall = relay.mir.blocks.find(block => block.terminator.kind === "call").terminator;
+    assert.equal(relayCall.callee.kind, "direct");
+    const { decision, activation } = relayCall.callee.resolution;
+    assert.deepEqual([decision.advertised.declaration, decision.api.declaration, activation.body],
+      [family.headers[ordinal], family.implementation, implementation.tir.body]);
+    assert.equal(decision.completion.signature, implementation.tir.signature);
+    const conversions = relay.mir.blocks.flatMap(block => block.statements.filter(row => row.kind === "assign" && row.value.kind === "convert"));
+    assert.equal(conversions.length, ordinal === 0 ? 1 : 0);
+    if (ordinal === 0) {
+      assert.deepEqual(relayCall.arguments[0].operand, { kind: "place", place: conversions[0].place });
+      assert.deepEqual(conversions[0].value.operation.decision.operation.embedding.proof.steps[0].from.root,
+        { kind: "body", value: { body: relay.tir.body, node: relay.tir.root.statements.nodes[0].expression.arguments.nodes[0].id } });
+    }
+  }
+  const template = chapter.bodies.find(row => row.kind === "template" && row.tir.owner.endsWith(";relay]"));
+  const pending = template.tir.root.statements.nodes[0].expression.tsonic.application;
+  assert.equal(pending.kind, "deferred");
+  assert.equal(pending.deferred.invocation.rule, "authored-candidate");
+  assert.equal(pending.deferred.invocation.input.implementation, family.implementation);
+  assert.equal("candidates" in pending.deferred.invocation.input, false);
+  const templateWire = irTir.printTir(template.tir);
+  const templateImage = irTir.parseTir(templateWire);
+  assert.equal(templateImage.kind, "parsed");
+  assert.equal(irTir.printTir(templateImage.value), templateWire);
   assert.equal(chapter.bodies.some(row => row.kind === "selected" && row.tir.owner === foreign.implementation), false);
   const wire = printModuleBodies(index, chapter);
   const parsed = parseModuleBodies(index, wire);
@@ -259,6 +286,19 @@ test("a selected overload keeps its own header and separate actual implementatio
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
   assert.equal(typed.kind, "ok");
   const proof = typed.value.verifierOf(input.snapshot.entryPoint);
+  const unbound = proof.module.bodies.find(row => row.owner.endsWith(";relay]") && row.bindings.kind === "parametric");
+  const call = unbound.root.statements.nodes[0].expression;
+  const original = call.tsonic;
+  assert.deepEqual(verifyBody(proof, unbound), []);
+  try {
+    const pending = original.application.deferred;
+    call.tsonic = { ...original, application: { kind: "deferred", deferred: { ...pending, invocation: {
+      ...pending.invocation, input: { ...pending.invocation.input, implementation: foreign.implementation },
+    } } } };
+    assert.equal(verifyBody(proof, unbound).some(finding => finding.rule === "deferred-parameters"), true);
+  } finally {
+    call.tsonic = original;
+  }
   const body = proof.module.bodies.find(row => row.owner.endsWith(";second]") && row.bindings.kind === "instantiated");
   const wrongFamily = checked.value.callableFamilyOf(foreign.implementation);
   assert.equal(wrongFamily.kind, "implementation");

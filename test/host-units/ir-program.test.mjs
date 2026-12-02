@@ -969,8 +969,9 @@ export function run(value:boolean):boolean { return take(value); }`, ["run"]);
   const account = createAccount(input.limits.dataflow);
   const resources = product.createProgramVerificationWork(input.limits.instantiation, account);
   const calls = [];
-  const replay = (candidate, result) => {
-    calls.push(candidate.context.occurrence);
+  const replay = (invocation, result) => {
+    assert.equal(invocation.rule, "candidate");
+    calls.push(invocation.input.context.occurrence);
     assert.equal(result, ready.completion);
     return chargeWork(account, maximumWork + 1);
   };

@@ -187,6 +187,16 @@ export function textDeferredInvocation(value: DeferredInvocation): TextWork {
       field("rule", text(value.rule)),
       field("input", textCandidateInput(value.input)),
     ]);
+      case "authored-candidate": {
+        const input = value.input;
+        return record("DeferredInvocation", [
+          field("rule", text(value.rule)),
+          field("input", deferred(input, () => record("AuthoredCandidateInput", [
+            field("context", textRuleContext(input.context)), field("implementation", identity("def", input.implementation)),
+            field("callee", textTypeEvidence(input.callee)), field("arguments", sequence(input.arguments, textCandidateArgument)),
+          ]))),
+        ]);
+      }
       case "operator":
         return record("DeferredInvocation", [
       field("rule", text(value.rule)),

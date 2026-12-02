@@ -5,7 +5,7 @@ import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, select
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
-import { chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArgumentOperation, tupleArrayElementOperation } from "../ir-tir/index.js";
+import { callArgumentOperation, chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
 import type { MirBlock, MirBody, MirControlEdgeKind, MirControlProjection, MirExecutionEdge, MirExecutionPoint, MirFixedControlEdge, MirRule, MirSite, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite, VisitMirControlEdges } from "./contract.js";
@@ -600,7 +600,7 @@ export function verifySelections(
     if (selection.decision.primary !== null) definition(selection.decision.primary, site);
   };
   const projectedConversion = (selected: TypedOperation, node: TirSyntaxOccurrence, operand: MirOperand, offered: string): boolean => {
-    if (node.kind !== "CallExpression" || !("application" in node.tsonic) || operand.kind !== "place") return false;
+    if (node.kind !== "CallExpression" || !("application" in node.tsonic)) return false;
     if (!admitWork(meter, 1)) return false;
     const identity = selected.decision.operation;
     const call = node.tsonic.application;
@@ -613,11 +613,19 @@ export function verifySelections(
     const mapped = application.callee.decision.parameters[selector.index];
     const arguments_ = node.arguments;
     const syntax = mapped?.kind === "converted-argument" && !("kind" in arguments_) ? arguments_.nodes[mapped.argument] : undefined;
-    const place = body.places[operand.place];
-    if (mapped?.kind !== "converted-argument" || syntax?.kind !== "SpreadElement" || place?.base.kind !== "place"
-      || place.base.tir.body !== body.body || place.base.tir.node !== syntax.id || place.base.projection.kind !== "element"
+    if (mapped?.kind !== "converted-argument" || syntax === undefined) return false;
+    const place = operand.kind === "place" ? body.places[operand.place] : undefined;
+    if (mapped.component === null) {
+      if (syntax.kind === "SpreadElement" || (operand.kind === "constant" ? body.constants[operand.constant]?.type : place?.storage) !== identity.from) return false;
+      if (syntax.kind === "Identifier" && syntax.tsonic.role === "value" && syntax.tsonic.resolution.kind === "local") {
+        const qualified = place?.base.kind === "local" ? body.locals[place.base.local]?.source : undefined;
+        const expected = syntax.tsonic.resolution.local;
+        if (qualified?.body !== expected.body || qualified.local !== expected.local) return false;
+      }
+    } else if (syntax.kind !== "SpreadElement" || place?.base.kind !== "place" || place.base.tir.body !== body.body
+      || place.base.tir.node !== syntax.id || place.base.projection.kind !== "element"
       || place.base.projection.index !== mapped.component || place.storage !== identity.from) return false;
-    const required = tupleArgumentOperation(application, { body: body.body, node: node.id }, selector.index);
+    const required = callArgumentOperation(application, { body: body.body, node: node.id }, selector.index);
     return required !== null && offered === texts.operation(required);
   };
   const operation = (selected: TypedOperation, source: SourceNode | undefined, site: MirViolationSite, operand: MirOperand | null = null): void => {

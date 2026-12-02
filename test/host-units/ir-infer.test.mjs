@@ -2827,6 +2827,9 @@ test("every saved rule invocation retains its actual closed input rather than on
     ...["call", "construct", "accessor-get", "accessor-set"].map(kind => deferredGolden("candidate", recordGolden(kind, {
       context: contextGolden, callee: evidenceGolden, receiver: evidenceGolden, typeArguments: arrayGolden([evidenceGolden]),
       arguments: arrayGolden(candidateArguments), candidates: arrayGolden([candidate]) }, kind))),
+    deferredGolden("authored-candidate", recordGolden("AuthoredCandidateInput", {
+      context: contextGolden, implementation: definitionGolden, callee: evidenceGolden, arguments: arrayGolden(candidateArguments.slice(0, 1)),
+    })),
     deferredGolden("operator", recordGolden("OperatorInput", { context: contextGolden, operator: scalarGolden("*"),
       operands: arrayGolden([evidenceGolden, evidenceGolden]), permissionScope: nodeGolden })),
     deferredGolden("literal-fit", recordGolden("LiteralFitInput", { context: contextGolden, literal: literalGolden, destination: evidenceGolden })),
@@ -3195,7 +3198,7 @@ test("the earliest real text position wins across lexical, framing, field, value
   const ruleOffset = wrongRule.indexOf('"unknown"');
   fullEqual(product.parseSolution(wrongRule), { kind: "invalid-text", offset: ruleOffset, line: 1, column: ruleOffset + 1,
     expected: ['"embed"', '"domain-fit"', '"memory-equivalent"', '"member"', '"index"', '"construct-literal"', '"candidate"',
-      '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
+      '"authored-candidate"', '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
     "the complete saved-rule prefix is checked before any rule-specific input layout");
 });
 
