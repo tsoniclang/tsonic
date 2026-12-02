@@ -107,7 +107,8 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-function checkWalkthroughLimits(analyze, input, work, records) {
+function checkWalkthroughLimits(analyze, input, workWithoutOffers, records, checkedCalls) {
+  const work = workWithoutOffers + checkedCalls * 8;
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
@@ -168,7 +169,7 @@ export async function checkDocumentedRefinementWalkthrough() {
       kind: "invalidated", sites: [{ kind: "call", at: { body: body.tir.body, node: clear.expression.id } }],
     } },
   ]);
-  checkWalkthroughLimits(analyzeHostProgram, input, 118223, 20124);
+  checkWalkthroughLimits(analyzeHostProgram, input, 118223, 20124, 2);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -207,7 +208,7 @@ export async function checkNativeRefinementWalkthrough() {
       { kind: "unproven", node: fieldChecks[1].tir.node, guards: [guard.expression.id],
         reason: { kind: "invalidated", sites: [{ kind: "call", at: clear.tir }] } },
     ]);
-    checkWalkthroughLimits(analyzeHostProgram, prepared, work, records);
+    checkWalkthroughLimits(analyzeHostProgram, prepared, work, records, 2);
   }
 }
 

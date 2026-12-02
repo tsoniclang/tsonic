@@ -71,7 +71,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "SymbolKeyword", "ReadonlyKeyword", "DeclareKeyword", "ComputedPropertyName", "PropertyAccessExpression", "ElementAccessExpression", "QuestionToken",
   "ArrayLiteralExpression", "ObjectLiteralExpression", "PropertyAssignment"];
 
-function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, advertised: ReadonlySet<NodeId>): string | null {
+function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): string | null {
   if (node.kind === "QuestionDotToken" && declarationName) return null;
   if (!writtenKinds.includes(node.kind) && !writtenCompoundAssignmentKinds.includes(node.kind)) return node.kind;
   switch (node.kind) {
@@ -145,7 +145,7 @@ function writtenRestFormal(node: Hir.ParameterDeclaration<Syntax>, owner: Hir.Sy
 }
 
 /** The one check of lowering's development frontier; it names the first unwritten form in preorder. */
-function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlySet<NodeId>): void {
+function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles | null, advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>): void {
   const pending: { readonly node: Hir.SyntaxNode<Syntax>; readonly declarationName: boolean; readonly restFormal: boolean;
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined> }[] = [];
   let next: Hir.SyntaxNode<Syntax> | undefined = tree;
@@ -216,7 +216,7 @@ function markerType(lowering: Lowering, reference: RawNodeRef): { readonly typeN
   return { typeNode: source.occurrence, type: { kind: "available", value: selected.type } };
 }
 
-function coreOf(lowering: Lowering, node: NodeId): Hir.HirCoreCapture {
+function coreOf(lowering: Lowering, node: NodeId, selected: RawNodeRef | null = null): Hir.HirCoreCapture {
   const raw = lowering.core.get(node);
   if (raw === undefined) return throwInvariant(invariant("A node of a lowered module has no captured core facts."));
   const { markers: rawMarkers, provider, pointerType, pointerOperation, fieldBinding, recordBinding,
@@ -249,11 +249,7 @@ function coreOf(lowering: Lowering, node: NodeId): Hir.HirCoreCapture {
     provider: capturedFact(provider, value => {
       if (value === null) return null;
       if (value.node.module !== raw.node.module || value.node.node !== raw.node.node) {
-        const call = lowering.calls.get(node);
-        const declared = call?.kind === "applicable" && call.declarationOrder.kind === "available"
-          ? call.declarationOrder.value[call.declarationOrdinal] : undefined;
-        const selected = declared === undefined ? null : lowering.raw.types.signatures[declared]?.declaration;
-        if (selected?.module !== value.node.module || selected.node !== value.node.node || value.identity.signatureId === null)
+        if (selected === null || !sameSource(selected, value.node) || value.identity.signatureId === null)
           return throwInvariant(invariant("A native call must retain its actual selected provider signature occurrence."));
       }
       return lowering.deps.definitionOf(value.node);
@@ -309,7 +305,7 @@ interface StorageDraft {
 }
 
 interface Lowering extends TypeConversion {
-  readonly advertised: ReadonlySet<NodeId>;
+  readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
@@ -1301,6 +1297,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
     }
     case "CallExpression": {
       let application: Hir.HirApplication | null = null;
+      let selectedDeclaration: RawNodeRef | null = null;
       const read = value.value.views.read;
       const failure = context === "execution" && read.kind === "unavailable" && read.reason === "checker-error"
         && read.causes.length !== 0 && !lowering.calls.has(node.id) ? read : null;
@@ -1309,6 +1306,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
           const selected = applicationOf(lowering, node, value.value.views.contextual);
           if (selected.kind !== "complete") return selected;
           application = selected.value;
+          selectedDeclaration = selected.declaration;
         }
       } else if (lowering.calls.has(node.id)) {
         return throwInvariant(invariant("A nonexecuting declaration name cannot retain a captured runtime call."));
@@ -1327,7 +1325,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       return { kind: "complete", value: { ...headerOf(node), kind: "CallExpression", expression: expression(lowering, node.expression), questionDotToken: null,
         typeArguments: node.typeArguments === null ? null : { loc: node.typeArguments.loc, nodes: typeArguments },
         arguments: { loc: node.arguments.loc, nodes: node.arguments.nodes.map(argument => expression(lowering, argument)) },
-        tsonic: { core: coreOf(lowering, node.id), ...value.value, application: application === null
+        tsonic: { core: coreOf(lowering, node.id, selectedDeclaration), ...value.value, application: application === null
           ? failure ?? { kind: "unavailable", reason: "not-provided", causes: [] } : { kind: "available", value: application } } } };
     }
     case "ObjectLiteralExpression": case "ArrayLiteralExpression": {
@@ -1405,8 +1403,11 @@ function completeExpression(lowering: Lowering, node: Hir.Expression<Syntax>, ow
   return { kind: "complete", value: undefined };
 }
 
+type CallApplicationResult = Exclude<ConversionResult<Hir.HirApplication>, { readonly kind: "complete" }> |
+  { readonly kind: "complete"; readonly value: Hir.HirApplication; readonly declaration: RawNodeRef | null };
+
 function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
-  contextual: Hir.CapturedFact<TyId | null>): ConversionResult<Hir.HirApplication> {
+  contextual: Hir.CapturedFact<TyId | null>): CallApplicationResult {
   const call = lowering.calls.get(node.id);
   if (call === undefined || call.kind === "untyped") return throwInvariant(invariant("A lowered call needs its actual captured selection."));
   const body = lowering.bodyOf.get(node.id);
@@ -1416,19 +1417,25 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
   let candidates: readonly Hir.HirCandidate[];
   let typeArguments: readonly TyId[];
   let resolvedSignature: Hir.HirApplication["resolvedSignature"];
+  let authoredOffers: Hir.HirAuthoredOffers | null;
+  let declaration: RawNodeRef | null;
   if (call.kind === "applicable") {
-    const selected = lowerCall(lowering, node, call, contextual);
+    const selected = lowerCall(lowering, node, call, contextual, lowering);
     if (selected.kind !== "complete") return selected;
     const candidate = selected.value.candidate;
     candidates = [candidate];
     typeArguments = selected.value.typeArguments;
     resolvedSignature = candidate.appliedSignature;
+    authoredOffers = selected.value.authoredOffers;
+    declaration = selected.value.declaration;
   } else {
     const rejected = lowerRejectedCall(lowering, node, call, contextual);
     if (rejected.kind !== "complete") return rejected;
     candidates = rejected.value.candidates;
     typeArguments = [];
     resolvedSignature = rejected.value.failure;
+    authoredOffers = null;
+    declaration = null;
   }
   const arguments_: Hir.HirArgument[] = [];
   let hasSpread = false;
@@ -1464,8 +1471,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax>,
   }
   lists.push({ id, candidates });
   lowering.candidateLists.set(body, lists);
-  return { kind: "complete", value: { kind: "call", receiver: null, arguments: arguments_,
-    typeArguments, candidates: { kind: "available", value: id }, resolvedSignature } };
+  return { kind: "complete", declaration, value: { kind: "call", receiver: null, arguments: arguments_,
+    typeArguments, candidates: { kind: "available", value: id }, resolvedSignature, authoredOffers } };
 }
 
 function statement(lowering: Lowering, node: Hir.Statement<Syntax>): Hir.Statement<Checked> {
@@ -2132,9 +2139,9 @@ function authoredAnnotations(raw: RawModule): ReadonlyMap<NodeId, RawTypeId> {
 }
 
 function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: ReadonlyMap<NodeId, RawCallableAssociation>):
-  ConversionResult<{ readonly families: readonly Hir.HirCallableFamily[]; readonly advertised: ReadonlySet<NodeId> }> {
+  ConversionResult<{ readonly families: readonly Hir.HirCallableFamily[]; readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily> }> {
   const families: Hir.HirCallableFamily[] = [];
-  const advertised = new Set<NodeId>();
+  const advertised = new Map<NodeId, Hir.HirCallableFamily>();
   if (raw.callableFamilies.length === 0) return { kind: "complete", value: { families, advertised } };
   const setup = admitTypePublicationStep(deps.typeWork, 1, 4);
   if (setup !== null) return setup;
@@ -2159,6 +2166,7 @@ function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: Re
       || implementations.has(implementation.node) || advertised.has(implementation.node) || family.headers.length === 0) return fail();
     implementations.add(implementation.node);
     const headers: DefId[] = [];
+    const checkedFamily: Hir.HirCallableFamily = { implementation: deps.definitionOf(implementation), headers };
     let previous = -1;
     for (let index = 0; index < family.headers.length; index += 1) {
       const paid = admitTypePublicationStep(deps.typeWork, 1, 2);
@@ -2178,10 +2186,10 @@ function lowerCallableFamilies(deps: LowerDeps, raw: RawModule, associations: Re
         if (expected === undefined || actual === undefined || !sameSource(actual, expected)) return fail();
       }
       previous = header.node;
-      advertised.add(header.node);
+      advertised.set(header.node, checkedFamily);
       headers.push(deps.definitionOf(header));
     }
-    families.push({ implementation: deps.definitionOf(implementation), headers });
+    families.push(checkedFamily);
   }
   return { kind: "complete", value: { families, advertised } };
 }

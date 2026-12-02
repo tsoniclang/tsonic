@@ -161,9 +161,12 @@ export function createHirSchema(): HirSchema {
     HirCallableEndpoint: hirRecord("HirCallableEndpoint", [["declaration", "DefId"], ["role", hirLiteral("advertised", "api-signature", "api-body")], ["signature", "SigId"], ["body", hirNullable("BodyId")]]),
     HirCandidate: hirRecord("HirCandidate", [["ordinal", "number"], ["declaration", "DefId"], ["appliedSignature", captured("SigId")],
       ["bindings", captured("BindingVector")], ["conditionalFailure", captured(hirNullable("Diagnostic"))], ["contributions", hirArray("HirInferenceContribution")]]),
+    HirDeclaredOffer: hirRecord("HirDeclaredOffer", [["declaration", "DefId"], ["signature", "SigId"]]),
+    HirAuthoredOffers: hirRecord("HirAuthoredOffers", [["declarations", hirArray("HirDeclaredOffer")], ["selected", "number"]]),
     HirApplication: variants("HirApplication", "kind", ["call", "construct", "accessor-get", "accessor-set"].map(kind => [kind, [
       ["receiver", hirNullable("NodeId")], ["arguments", hirArray("HirArgument")], ["typeArguments", hirArray("TyId")],
       ["candidates", captured("CandidateListId")], ["resolvedSignature", captured(hirNullable("SigId"))],
+      ["authoredOffers", hirNullable("HirAuthoredOffers")],
     ]])),
     HirCandidateList: hirRecord("HirCandidateList", [["id", "CandidateListId"], ["candidates", hirArray("HirCandidate")]]),
     HirProtocolFact: variants("HirProtocolFact", "kind", [

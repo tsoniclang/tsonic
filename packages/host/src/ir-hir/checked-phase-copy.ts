@@ -5,7 +5,7 @@ import type {
   CheckedCallableType, CheckedClass, CheckedClassExpression, CheckedDeclarationFacts, CheckedExpression, CheckedFieldSelector, CheckedInstantiation, CheckedIteration,
   CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
-  HirArgument, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot, HirHeritage,
+  HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot, HirHeritage,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
   HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
@@ -214,14 +214,21 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function application(row: HirApplication): SyntaxCopyResult<HirApplication, Stop> {
-    return admit(6, 1, () => following(vector(row.arguments, argument => admit<HirArgument>(1, 0, () => {
+    return admit(7, 1, () => following(vector(row.arguments, argument => admit<HirArgument>(1, 0, () => {
       if (argument.kind === "value") return copied(argument);
       return admit(2, 1, () => following(captured(argument.tuple, optional(tuple => vector(tuple, project.type))),
         tuple => copied({ kind: "spread", expression: argument.expression, tuple })));
     })), args => following(vector(row.typeArguments, project.type), typeArguments =>
-      following(captured(row.resolvedSignature, optionalSignature), resolvedSignature => copied({
-        kind: row.kind, receiver: row.receiver, arguments: args, typeArguments, candidates: row.candidates, resolvedSignature,
-      })))));
+      following(captured(row.resolvedSignature, optionalSignature), resolvedSignature =>
+        following(optional(authoredOffers)(row.authoredOffers), offers => copied({
+          kind: row.kind, receiver: row.receiver, arguments: args, typeArguments, candidates: row.candidates, resolvedSignature, authoredOffers: offers,
+        }))))));
+  }
+
+  function authoredOffers(row: HirAuthoredOffers): SyntaxCopyResult<HirAuthoredOffers, Stop> {
+    return admit(2, 1, () => following(vector(row.declarations, declaration => admit(2, 1, () =>
+      following(project.signature(declaration.signature), signature => copied({ declaration: declaration.declaration, signature })))),
+      declarations => copied({ declarations, selected: row.selected })));
   }
 
   function applicationValue(row: CheckedApplication): SyntaxCopyResult<CheckedApplication, Stop> {

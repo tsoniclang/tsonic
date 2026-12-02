@@ -3,6 +3,185 @@ import { test } from "node:test";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
 
+test("Checked calls retain the actual authored offer order separately from the checker winner", async () => {
+  const fixture = await loadFrontFixture();
+  const source = "function choose(flag:boolean):boolean; function choose(flag:boolean, other:boolean):boolean;"
+    + " function choose(flag:boolean, other?:boolean):boolean{return flag;}"
+    + " function peer(flag:boolean):boolean; function peer(flag:boolean):boolean{return flag;}"
+    + " export function first(flag:boolean):boolean{return choose(flag);}"
+    + " export function second(flag:boolean):boolean{return choose(flag, false);}";
+  const { checked, raw, interner, definitions, exports } = fixture.checkedModuleOf(source);
+  const [first, second, , peer] = checked.tree.statements.nodes;
+  const headers = [first, second].map(node => ({ declaration: node.tsonic.definition, signature: node.tsonic.signatures[0].signature }));
+  const calls = fixture.hir.indexSyntaxTree(checked.tree).filter(node => node.kind === "CallExpression");
+  assert.equal(calls.length, 2);
+  assert.equal(raw.calls.length, 2);
+  for (const [index, rawCall] of raw.calls.entries()) {
+    assert.equal(rawCall.kind, "applicable");
+    assert.equal(rawCall.declarationOrdinal, index);
+    assert.deepEqual(rawCall.declarationOrder.value.map(id => raw.types.signatures[id].declaration.node), [first.id, second.id]);
+    assert.equal(raw.types.candidates[rawCall.candidates].candidates.length, 1);
+    const { application } = calls[index].tsonic;
+    assert.equal(application.kind, "available");
+    assert.deepEqual(application.value.authoredOffers, { declarations: headers, selected: index });
+    assert.equal(application.value.resolvedSignature.value, headers[index].signature);
+  }
+  const printed = fixture.hir.printHir(checked);
+  const decoded = fixture.hir.parseHir(printed);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  assert.equal(fixture.hir.printHir(decoded.value), printed);
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], undefined, checked), []);
+  const offerStart = printed.indexOf(", authoredOffers=HirAuthoredOffers(");
+  const offerEnd = printed.indexOf(", selected=0)", offerStart);
+  assert.equal(offerStart >= 0 && offerEnd > offerStart, true);
+  assert.equal(fixture.hir.parseHir(printed.slice(0, offerStart) + printed.slice(offerEnd + ", selected=0)".length)).kind, "invalid-text");
+
+  const selected = raw.calls[1];
+  const [earlier, later] = selected.declarationOrder.value;
+  const unrelated = raw.callableAssociations.find(row => row.declaration.node === peer.id).advertised[0];
+  for (const [order, ordinal] of [[[later, earlier], 0], [[unrelated, later], 1], [[later, later], 1], [[earlier, later], 0]]) {
+    const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source);
+    const changed = { ...raw, calls: [raw.calls[0], { ...selected, declarationOrder: { kind: "available", value: order },
+      declarationOrdinal: ordinal }] };
+    assert.throws(() => lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => exports }, changed),
+      /applicable call.*actual ordered declaration offers/u);
+  }
+
+  const decodedCalls = fixture.hir.indexSyntaxTree(decoded.value.tree).filter(node => node.kind === "CallExpression");
+  const receipt = decodedCalls[1].tsonic.application.value;
+  const initial = receipt.authoredOffers;
+  const crossed = { declaration: peer.tsonic.definition, signature: peer.tsonic.signatures[0].signature };
+  for (const changed of [
+    { declarations: [headers[1], headers[0]], selected: 0 },
+    { declarations: [crossed, headers[1]], selected: 1 },
+    { declarations: [headers[1], headers[1]], selected: 1 },
+    { declarations: headers, selected: 0 },
+    null,
+  ]) {
+    receipt.authoredOffers = changed;
+    assert.equal(fixture.verifyChecked(decoded.value, interner, [], undefined, checked)
+      .some(finding => finding.rule === "candidate-original-order"), true);
+  }
+  receipt.authoredOffers = initial;
+  const capturedApplication = decodedCalls[1].tsonic.application;
+  decodedCalls[1].tsonic.application = { kind: "unavailable", reason: "not-provided", causes: [] };
+  assert.equal(fixture.verifyChecked(decoded.value, interner, [], undefined, checked)
+    .some(finding => finding.rule === "candidate-original-order"), true);
+  decodedCalls[1].tsonic.application = capturedApplication;
+
+  const publication = fixture.types.exportTypes(interner, { maximumWork: 100000, maximumCreatedRecords: 100000 });
+  assert.equal(publication.kind, "complete");
+  const account = fixture.types.createTypePublicationWork({ maximumWork: 100000, maximumCreatedRecords: 100000 });
+  const admit = (work, records) => fixture.types.admitTypePublicationStep(account, work, records);
+  const read = () => admit(1, 0);
+  const forest = fixture.hir.walkSyntaxForest([{ path: "source", read: () => checked.tree }], {
+    root: read, node: read, edge: read, initializer: () => admit(1, 1), structure: () => admit(1, 1), list: read,
+  });
+  assert.equal(forest.kind, "complete");
+  const hold = value => ({ kind: "copied", value });
+  const copied = fixture.hir.copyCheckedModule(checked, forest.value, {
+    admit, syntaxNode: () => admit(1, 1),
+    type: type => hold(publication.value.types[type]),
+    signature: signature => hold(publication.value.signatures[signature]),
+    bindings: hold, parameter: hold, component: hold, core: hold,
+  });
+  assert.equal(copied.kind, "copied");
+  const mapped = headers.map(row => ({ declaration: row.declaration, signature: publication.value.signatures[row.signature] }));
+  assert.equal(mapped.some((row, index) => row.signature !== headers[index].signature), true);
+  const copiedCalls = fixture.hir.indexSyntaxTree(copied.value.module.tree).filter(node => node.kind === "CallExpression");
+  for (const [index, call] of copiedCalls.entries()) {
+    assert.deepEqual(call.tsonic.application.value.authoredOffers, { declarations: mapped, selected: index });
+    assert.equal(call.tsonic.application.value.authoredOffers === calls[index].tsonic.application.value.authoredOffers, false);
+    assert.equal(call.tsonic.application.value.resolvedSignature.value, mapped[index].signature);
+  }
+  const admitted = fixture.types.admitTypeTable(publication.value.table, {
+    work: count => admit(count, 0), retain: count => admit(0, count),
+  });
+  assert.equal(admitted.kind, "complete");
+  const projected = fixture.hir.parseHir(fixture.hir.printHir(copied.value.module));
+  assert.equal(projected.kind, "parsed", projected.kind === "invalid-text" ? projected.message : undefined);
+  assert.deepEqual(fixture.verifyChecked(projected.value, admitted.types, [], undefined, copied.value.module), []);
+  const projectedCalls = fixture.hir.indexSyntaxTree(projected.value.tree).filter(node => node.kind === "CallExpression");
+  projectedCalls[1].tsonic.application.value.authoredOffers = initial;
+  assert.equal(fixture.verifyChecked(projected.value, admitted.types, [], undefined, copied.value.module)
+    .some(finding => finding.rule === "candidate-original-order"), true);
+
+  const { createTypeConversion, signatureOf } = await import("../../packages/host/dist/front/type-conversion.js");
+  const { lowerCall } = await import("../../packages/host/dist/front/lower-calls.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const syntax = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === selected.invocation.node);
+  const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
+  for (const signature of [earlier, later]) assert.equal(signatureOf(ready, signature).kind, "complete");
+  const offers = { advertised: new Map([[second.id, checked.callableFamilies[0]]]),
+    associations: new Map(raw.callableAssociations.map(row => [row.declaration.node, row])) };
+  const attempt = (maximumWork, maximumCreatedRecords) => {
+    const typeWork = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const reads = [];
+    const signatures = raw.types.signatures.slice();
+    for (const signature of [earlier, later]) Object.defineProperty(signatures, signature, { get() {
+      reads.push(["signature " + signature, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+      return raw.types.signatures[signature];
+    } });
+    const order = new Array(2);
+    for (const [ordinal, signature] of [earlier, later].entries()) Object.defineProperty(order, ordinal, { get() {
+      reads.push([ordinal, usedPublicationWork(typeWork), usedPublicationRecords(typeWork)]);
+      return signature;
+    } });
+    const occurrence = { ...raw, types: { ...raw.types, signatures } };
+    const lower = () => lowerCall({ ...ready, raw: occurrence, typeWork, deps: { ...ready.deps, typeWork } }, syntax,
+      { ...selected, declarationOrder: { kind: "available", value: order } }, { kind: "available", value: null }, offers);
+    return { lower, typeWork, reads, result: lower() };
+  };
+  const complete = attempt(1000, 1000);
+  assert.equal(complete.result.kind, "complete");
+  assert.deepEqual(complete.reads.map(row => row[0]), ["signature " + later, 0, "signature " + earlier, 1]);
+  for (const dimension of ["work", "created-records"]) {
+    const index = dimension === "work" ? 1 : 2;
+    const exact = dimension === "work" ? usedPublicationWork(complete.typeWork) : usedPublicationRecords(complete.typeWork);
+    assert.equal(attempt(dimension === "work" ? exact : 1000, dimension === "work" ? 1000 : exact).result.kind, "complete");
+    for (let cap = 0; cap < exact; cap += 1) {
+      const trial = attempt(dimension === "work" ? cap : 1000, dimension === "work" ? 1000 : cap);
+      assert.equal(trial.result.kind, "resource-limit");
+      assert.equal(trial.result.dimension, dimension);
+      assert.equal(trial.result === fixture.types.admitTypePublicationStep(trial.typeWork, 0), true);
+      assert.equal(trial.result === trial.lower(), true);
+      assert.deepEqual(trial.reads.map(row => row[0]), complete.reads.filter(row => row[index] <= cap).map(row => row[0]));
+    }
+  }
+});
+
+test("an imported alias keeps the actual qualified advertised declarations in their original order", async () => {
+  const fixture = await loadFrontFixture();
+  const { modules: [caller, library], interner, captured } = fixture.checkedModulesOf({
+    "main.ts": "import {choose as pick} from './library.js'; "
+      + "export function use(flag:boolean):boolean{pick(flag, false);return pick(flag, false);}",
+    "library.ts": "export function choose(flag:boolean):boolean; export function choose(flag:boolean, other:boolean):boolean;"
+      + " export function choose(flag:boolean, other?:boolean):boolean{return flag;}",
+  });
+  const [first, second] = library.tree.statements.nodes;
+  const declared = [first, second].map(node => ({
+    declaration: node.tsonic.definition, signature: node.tsonic.signatures[0].signature,
+  }));
+  assert.equal(captured[0].raw.calls.length, 2);
+  for (const rawCall of captured[0].raw.calls) {
+    assert.equal(rawCall.kind, "applicable");
+    assert.equal(rawCall.declarationOrdinal, 1);
+  }
+  const calls = fixture.hir.indexSyntaxTree(caller.tree).filter(node => node.kind === "CallExpression");
+  for (const call of calls)
+    assert.deepEqual(call.tsonic.application.value.authoredOffers, { declarations: declared, selected: 1 });
+  const decoded = fixture.hir.parseHir(fixture.hir.printHir(caller));
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [library], undefined, caller), []);
+  const [left, right] = fixture.hir.indexSyntaxTree(decoded.value.tree)
+    .filter(node => node.kind === "CallExpression").map(node => node.tsonic.application.value);
+  assert.equal(left.resolvedSignature.value, right.resolvedSignature.value);
+  assert.notEqual(left.candidates.value, right.candidates.value);
+  left.candidates = right.candidates;
+  assert.equal(fixture.verifyChecked(decoded.value, interner, [library], undefined, caller)
+    .some(finding => finding.rule === "candidate-original-order"), true);
+});
+
 test("a supplied optional argument preserves its actual original omission arm in Checked", async () => {
   const fixture = await loadFrontFixture();
   const source = "function witness<T>(value?:T, other?:T):boolean { return true; } "
@@ -75,11 +254,13 @@ test("a supplied optional argument preserves its actual original omission arm in
     assert.equal(convertRawType(ready, id).kind, "complete");
   const parents = contributions.map(contribution => raw.types.components[raw.types.types[contribution.formal].component].path.prefix);
   assert.equal(parents.every(parent => parent !== null), true);
+  const offers = { advertised: new Map(), associations: new Map() };
   for (const [extraWork, maximumCreatedRecords, dimension, expected] of [
     [0, 10, "work", []],
     [1, 10, "work", [0]],
     [100, 0, "created-records", [0]],
-    [100, 2, null, [0, 1]],
+    [100, 2, "created-records", [0, 1]],
+    [100, 5, null, [0, 1]],
   ]) {
     const observed = [];
     const components = raw.types.components.slice();
@@ -89,7 +270,7 @@ test("a supplied optional argument preserves its actual original omission arm in
     } });
     const typeWork = fixture.types.createTypePublicationWork({ maximumWork: node.arguments.nodes.length + extraWork, maximumCreatedRecords });
     const conversion = { ...ready, typeWork, deps: { ...ready.deps, typeWork }, raw: { ...raw, types: { ...raw.types, components } } };
-    const lower = () => lowerCall(conversion, node, call, { kind: "available", value: null });
+    const lower = () => lowerCall(conversion, node, call, { kind: "available", value: null }, offers);
     const result = lower();
     if (dimension === null) {
       assert.equal(result.kind, "complete");
@@ -170,6 +351,7 @@ export function fromType(): boolean { return select<Flag>(); }
     assert.equal(calleeType.kind, "callable");
     assert.notEqual(calleeType.calls[0], selected.id);
     const original = types.readSignature(interner, calleeType.calls[0]);
+    assert.deepEqual(applied.authoredOffers, { declarations: [{ declaration, signature: original.id }], selected: 0 });
     assert.equal(original.declaration, declaration);
     assert.equal(selected.declaration, declaration);
     assert.deepEqual(original.typeParameters, [{ declaration: parameter, constraint: null, default: null }]);
@@ -178,6 +360,7 @@ export function fromType(): boolean { return select<Flag>(); }
     assert.deepEqual(types.readType(interner, selected.result), { kind: "primitive", primitive: "bool" });
     const body = checked.value.bodies.find(entry => entry.candidateLists.some(list =>
       list.candidates.some(candidate => candidate.declaration === declaration)));
+    assert.equal(body.candidateLists[0].candidates.length, 1);
     const candidate = body.candidateLists[0].candidates[0];
     assert.equal(candidate.appliedSignature.value, selected.id);
     assert.deepEqual(candidate.bindings.value, { classBindings: [], methodBindings: [

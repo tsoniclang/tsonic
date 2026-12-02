@@ -229,7 +229,17 @@ function applicationData(value: Hir.HirApplication): HirDataWork {
   return recordData(value.kind, value, () => [fieldData("receiver", nullableData(value.receiver, nodeIdData)),
     fieldData("arguments", arrayData(value.arguments, argumentData)), fieldData("typeArguments", arrayData(value.typeArguments, typeData)),
     fieldData("candidates", capturedData(value.candidates, candidateIdData)),
-    fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData)))]);
+    fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData))),
+    fieldData("authoredOffers", nullableData(value.authoredOffers, authoredOffersData))]);
+}
+
+function authoredOffersData(value: Hir.HirAuthoredOffers): HirDataWork {
+  return recordData("HirAuthoredOffers", value, () => [
+    fieldData("declarations", arrayData(value.declarations, row => recordData("HirDeclaredOffer", row, () => [
+      fieldData("declaration", definitionData(row.declaration)), fieldData("signature", signatureData(row.signature)),
+    ]))),
+    fieldData("selected", scalarData(value.selected)),
+  ]);
 }
 
 function candidateListData(value: Hir.HirCandidateList): HirDataWork {

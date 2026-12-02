@@ -5530,7 +5530,8 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   } });
   assert.equal(bounded(140753, 18815).kind, "ok");
   const metadataOperandWork = 21;
-  const maximumWork = 134838 + metadataOperandWork;
+  const checkedOfferWork = 8;
+  const maximumWork = 134838 + metadataOperandWork + checkedOfferWork;
   const maximumRecords = 18040;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));

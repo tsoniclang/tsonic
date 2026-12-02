@@ -303,12 +303,12 @@ export async function loadFrontFixture() {
    * publication gives only the row counts (its table is renumbered canonically, and Pipeline has no publication step yet).
    */
   function verifyChecked(checked, interner, otherModules = [], bindingScopeOf = () =>
-    ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] })) {
+    ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }), source = checked) {
     const published = types.exportTypes(interner, { maximumWork: 1000000, maximumCreatedRecords: 100000 });
     assert.equal(published.kind, "complete");
     const table = { terms: published.value.types.map((unusedValue, position) => types.readType(interner, position)),
       signatures: published.value.signatures.map((unusedValue, position) => types.readSignature(interner, position)) };
-    const modules = new Map([checked, ...otherModules].map(module => [module.module, module]));
+    const modules = new Map([source, ...otherModules].map(module => [module.module, module]));
     const domain = checkedSourceViews([...modules.values()].map(module => ({ module, nodes: hir.indexSyntaxTree(module.tree) })));
     return hir.verifyHir(checked, {
       moduleOf: actual => modules.get(actual) ?? null,

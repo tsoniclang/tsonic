@@ -1269,7 +1269,8 @@ function callScenario(mode = "sync") {
       arguments: [{ kind: "provided", parameter: 0, expression: argument }] } }, operation: null } };
   fixture.outer.root.statements.nodes[0].node.expression = call;
   const captured = { kind: "call", receiver: null, arguments: [{ kind: "value", expression: argument }], typeArguments: [],
-    candidates: available(0), resolvedSignature: available(2) };
+    candidates: available(0), resolvedSignature: available(2),
+    authoredOffers: { declarations: [{ declaration: fixture.definition, signature: 1 }], selected: 0 } };
   const checkedArgument = { ...header(argument, 2), kind: "StringLiteral", text: "s", tokenFlags: [],
     tsonic: { core: emptyCore(), role: "value", value: checkedValue(2), literal: { kind: "string", value: "s" } } };
   const checkedCall = { ...header(2, 1), kind: "CallExpression", expression: fixture.checkedFunction,
@@ -1487,7 +1488,8 @@ function argumentScenario(form = "whole", passing = "by-value") {
       : [{ kind: "rest", parameter: 0, parts }];
   const application = { callee, receiver: null, arguments: argumentsByParameter };
   const captured = { kind: "call", receiver: null, arguments: capturedArguments, typeArguments: [],
-    candidates: available(0), resolvedSignature: available(1) };
+    candidates: available(0), resolvedSignature: available(1),
+    authoredOffers: { declarations: [{ declaration: definition, signature: 1 }], selected: 0 } };
   const call = { ...header(2, 1), kind: "CallExpression", expression: target.typed, questionDotToken: null,
     typeArguments: null, arguments: nodeList(typedArguments),
     tsonic: { ...typedValue(), application: { kind: "decided", decision: application }, operation: null } };
@@ -7671,7 +7673,7 @@ function attachActualGetter(fixture) {
   bodyScopes(fixture.input, fixture.body).push(emptyScope(), emptyScope());
   const source = fixture.input.source.tree.statements.nodes[0].expression.tsonic;
   if ("accessor" in source) source.accessor = available({ kind: "accessor-get", receiver: 3, arguments: [], typeArguments: [],
-    candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(1) });
+    candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(1), authoredOffers: null });
 }
 
 function assignmentMemberScenario(access) {
@@ -7737,7 +7739,7 @@ function attachActualSetter(fixture) {
   fixture.table.accessors = [{ origin: fixture.decision.origins[0], getter: fixture.decision.getter?.declaration ?? null, setter: definition }];
   fixture.sourceMember.tsonic.accessor = available({ kind: "accessor-set", receiver: 3,
     arguments: [{ kind: "value", expression: 12 }], typeArguments: [],
-    candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(signature) });
+    candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(signature), authoredOffers: null });
   bodyScopes(fixture.input, fixture.body).push(emptyScope(), emptyScope());
 }
 

@@ -3571,7 +3571,7 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
         { kind: "spread", expression: holder.arguments.nodes[1].expression.id, tuple },
       ] : kind === "accessor-get" ? [] : [{ kind: "value", expression: expression.right.id }];
       const application = { kind, receiver: kind === "call" || kind === "construct" ? null : holder.expression.id,
-        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved };
+        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved, authoredOffers: null };
       if (kind === "call" || kind === "construct") holder.tsonic.application = available(application);
       else holder.tsonic.accessor = available(application);
       value.bodies[0].candidateLists = [{ id: 0, candidates: [] }];
@@ -3598,7 +3598,7 @@ test("HIR admits only the actual checked call argument slots, roles and order fo
       : change === "reordered" ? [right, left] : change === "wrong-role" ? [{ ...left, kind: "spread", tuple: unavailable() }, right]
         : [left, right];
     call.tsonic.application = available({ kind: "call", receiver: null, arguments: supplied, typeArguments: [],
-      candidates: unavailable(), resolvedSignature: available(null) });
+      candidates: unavailable(), resolvedSignature: available(null), authoredOffers: null });
     assert.deepEqual(product.verifyHir(value, contextFor(value)), change === "none" ? [] : [
       violation("node-reference", nodeSite(call.id), "application arguments must retain their exact authored roles in this execution"),
     ], change);
@@ -3607,7 +3607,7 @@ test("HIR admits only the actual checked call argument slots, roles and order fo
 
 test("HIR candidate-list reference uses the containing body arena, not another scope or a bare global index", () => {
   const expression = callExpression(available({ kind: "call", receiver: null, arguments: [], typeArguments: [],
-    candidates: available(7), resolvedSignature: available(null) }));
+    candidates: available(7), resolvedSignature: available(null), authoredOffers: null }));
   const value = expressionModule(expression);
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), [
     violation("candidate-list-reference", nodeSite(2), "candidate list must exist in the containing body"),
@@ -5471,7 +5471,8 @@ function markerApplicationFixture(role) {
   const markers = { struct: role === "struct" ? { valueType: true, fields: available([field]) } : null,
     field: role === "field" ? field : null, defaultValue: null, jsString: false, application: available(marker) };
   const application = { kind: "call", receiver: null, arguments: [{ kind: "value", expression: argument.id }],
-    typeArguments: [], candidates: available(0), resolvedSignature: available(0) };
+    typeArguments: [], candidates: available(0), resolvedSignature: available(0),
+    authoredOffers: { declarations: [{ declaration: definitionIdentity, signature: 0 }], selected: 0 } };
   const selected = candidate(0, { appliedSignature: available(0) });
   const list = { id: 0, candidates: [selected] };
   const types = { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature(), signature({ id: 1 })] };

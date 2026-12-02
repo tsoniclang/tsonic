@@ -3,7 +3,7 @@ import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef } from "../ids/cont
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
 import { encodeDefId, encodeKey } from "../ids/index.js";
 import { memberStorageData } from "../ir-types/index.js";
-import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
+import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirApplication, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
 import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./text-data.js";
@@ -531,9 +531,54 @@ function verifyNativeArrayAnnotation(node: HirNode, module: ModuleId, context: H
     report("type-reference", site, "a native array annotation must retain its actual checked element and declaration evidence");
 }
 
+function verifyAuthoredOffers(captured: CapturedFact<HirApplication>, original: HirNode | null, entry: HirNodeEntry,
+  context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const invalid = () => report("candidate-original-order", site, "an applicable call must retain its actual declaration offers and checker selection");
+  const originalCapture = original?.kind === "CallExpression" ? original.tsonic.application : null;
+  const actual = originalCapture?.kind === "available" ? originalCapture.value : null;
+  const expected = actual?.authoredOffers ?? null;
+  if (captured.kind === "unavailable") {
+    if (expected !== null) invalid();
+    return;
+  }
+  const application = captured.value;
+  const { authoredOffers: offered, candidates, resolvedSignature } = application;
+  const list = candidates.kind === "available" && validHirIndex(candidates.value) ? entry.body?.candidateLists[candidates.value] : undefined;
+  const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+  const applicable = resolvedSignature.kind === "available" && resolvedSignature.value !== null &&
+    candidate?.conditionalFailure.kind === "available" && candidate.conditionalFailure.value === null;
+  if (offered === null) {
+    if (applicable || expected !== null) invalid();
+    return;
+  }
+  const { declarations, selected } = offered;
+  const originalSignature = actual?.resolvedSignature;
+  const originalCandidates = actual?.candidates;
+  if (!applicable || expected === null || !Object.is(selected, expected.selected) || !validHirIndex(selected) ||
+    declarations.length !== expected.declarations.length || originalSignature?.kind !== "available" ||
+    originalSignature.value !== resolvedSignature.value ||
+    candidates.kind !== "available" || originalCandidates?.kind !== "available" || candidates.value !== originalCandidates.value ||
+    !Object.is(candidate.ordinal, 0) ||
+    candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== resolvedSignature.value ||
+    declarations[selected]?.declaration !== candidate.declaration) {
+    invalid();
+    return;
+  }
+  for (const [position, row] of declarations.entries()) {
+    const source = expected.declarations[position];
+    const signature = row === undefined || !validHirIndex(row.signature) ? undefined : context.types.signatures[row.signature];
+    if (row === undefined || source === undefined || row.declaration !== source.declaration ||
+      !Object.is(row.signature, source.signature) || signature?.declaration !== row.declaration || signature.kind !== application.kind) {
+      invalid();
+      return;
+    }
+  }
+}
+
 function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
+  let checkedModuleIsOriginal: boolean | undefined;
   const storageCandidates: InferredStorageCandidate[] = [];
   const storageBounds: { readonly bound: InferredStorageBound; readonly site: HirSite }[] = [];
   for (const { body, lists } of arenas) {
@@ -604,8 +649,18 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         || member.tsonic.declaration.definition !== selected.owner || member.name.kind !== "Identifier" || member.name.text !== "length")
         report("definition-reference", site, "an array extent read must retain its actual checked length declaration");
     }
-    if (node.kind === "CallExpression" && node.tsonic.application.kind === "available") {
-      const application = node.tsonic.application.value;
+    const capturedCall = node.kind === "CallExpression" ? node.tsonic.application : null;
+    if (capturedCall !== null) {
+      const local = localSourceNode(entry.source, module, inventory, paths);
+      let original: HirNode | null = null;
+      if (local === node) {
+        checkedModuleIsOriginal ??= context.moduleOf(module.module) === module;
+        original = checkedModuleIsOriginal ? local : context.nodeOf(entry.source);
+      }
+      verifyAuthoredOffers(capturedCall, original, entry, context, site, report);
+    }
+    if (node.kind === "CallExpression" && capturedCall?.kind === "available") {
+      const application = capturedCall.value;
       const authored = node.arguments.nodes;
       if (application.kind !== "call" || authored.length !== application.arguments.length)
         report("node-reference", site, "application arguments must retain their exact authored roles in this execution");

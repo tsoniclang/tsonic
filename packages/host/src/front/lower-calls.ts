@@ -1,8 +1,8 @@
-import type { RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
+import type { NodeId, RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { RawCallCandidate, RawCallSelection, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
+import type { RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import { convertRawType, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
@@ -196,28 +196,83 @@ export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawC
 interface LoweredCandidate {
   readonly candidate: Hir.HirCandidate;
   readonly typeArguments: readonly TyId[];
+  readonly declared: RawSignature;
+  readonly declaredId: RawSignatureId;
+  readonly declaration: RawNodeRef;
+}
+
+interface LoweredApplicableCall extends LoweredCandidate {
+  readonly authoredOffers: Hir.HirAuthoredOffers;
+}
+
+interface CallOffersSource {
+  readonly advertised: ReadonlyMap<NodeId, Hir.HirCallableFamily>;
+  readonly associations: ReadonlyMap<NodeId, RawCallableAssociation>;
+}
+
+function lowerAuthoredOffers(conversion: TypeConversion, ordered: readonly RawSignatureId[], length: number, selected: number,
+  original: LoweredCandidate, source: CallOffersSource): ConversionResult<Hir.HirAuthoredOffers> {
+  const { raw, deps, typeWork } = conversion;
+  const setup = admitTypePublicationStep(typeWork, 2, 2);
+  if (setup !== null) return setup;
+  const { declared, declaredId, declaration: occurrence } = original;
+  const headers = occurrence.module === raw.module ? source.advertised.get(occurrence.node)?.headers : undefined;
+  const invalid = () => fail("an applicable call must retain its actual ordered declaration offers and exact checker position");
+  if (headers !== undefined && headers.length !== length) return invalid();
+  const declarations: Hir.HirDeclaredOffer[] = [];
+  for (let position = 0; position < length; position += 1) {
+    const row = admitTypePublicationStep(typeWork, 1, 1);
+    if (row !== null) return row;
+    const id = ordered[position];
+    const checkerWinner = position === selected;
+    if (id === undefined || (id === declaredId) !== checkerWinner) return invalid();
+    const fields = admitTypePublicationStep(typeWork, 2);
+    if (fields !== null) return fields;
+    const rawSignature = checkerWinner ? declared : raw.types.signatures[id];
+    const header = checkerWinner ? occurrence : rawSignature?.declaration;
+    if (rawSignature === undefined || !checkerWinner && (rawSignature.id !== id || rawSignature.kind !== "call") ||
+      header === null || header === undefined ||
+      rawSignature.target !== null || rawSignature.composition !== null)
+      return invalid();
+    const declaration = deps.definitionOf(header);
+    if (headers !== undefined && (header.module !== raw.module || headers[position] !== declaration ||
+      source.associations.get(header.node)?.advertised[0] !== id)) return invalid();
+    const signature = signatureOf(conversion, id);
+    if (signature.kind !== "complete") return signature;
+    declarations.push({ declaration, signature: signature.value });
+  }
+  return { kind: "complete", value: { declarations, selected } };
 }
 
 export function lowerCall(conversion: TypeConversion, node: Call, call: RawCall,
-  contextual: Hir.CapturedFact<TyId | null>): ConversionResult<LoweredCandidate> {
-  const { raw } = conversion;
-  const list = raw.types.candidates[call.candidates];
+  contextual: Hir.CapturedFact<TyId | null>, source: CallOffersSource): ConversionResult<LoweredApplicableCall> {
+  const { raw, typeWork } = conversion;
+  const stop = admitTypePublicationStep(typeWork, 0);
+  if (stop !== null) return stop;
+  const candidates = call.candidates;
+  const list = raw.types.candidates[candidates];
   const order = call.declarationOrder;
-  if (order.kind !== "available" || order.value.length === 0 || list?.id !== call.candidates || list.candidates.length !== 1)
+  const ordered = order.kind === "available" ? order.value : null;
+  const length = ordered?.length ?? 0;
+  if (ordered === null || length === 0 || list?.id !== candidates || list.candidates.length !== 1)
     return fail("an applicable call requires its declaration order and one actual selected candidate");
   const declarationOrdinal = call.declarationOrdinal;
-  const originalId = Number.isSafeInteger(declarationOrdinal) && declarationOrdinal >= 0 && !Object.is(declarationOrdinal, -0)
-    ? order.value[declarationOrdinal] : undefined;
   const [candidate] = list.candidates;
   const invocation = { module: raw.module, node: node.id };
-  if (candidate === undefined || originalId === undefined || candidate.ordinal !== 0 || !sameSource(call.invocation, invocation))
+  if (candidate === undefined || !Number.isSafeInteger(declarationOrdinal) || declarationOrdinal < 0 ||
+    Object.is(declarationOrdinal, -0) || declarationOrdinal >= length ||
+    candidate.ordinal !== 0 || !sameSource(call.invocation, invocation))
     return fail("an applicable candidate must retain its actual selected invocation and callee");
   if (candidate.constraints.length !== 0 || candidate.diagnostics.length !== 0 || candidate.diagnosticCoverage.length !== 0)
     return fail("an applicable candidate cannot carry conditional failure evidence");
-  return lowerCandidate(conversion, node, candidate, originalId, contextual);
+  const checked = lowerCandidate(conversion, node, candidate, null, contextual);
+  if (checked.kind !== "complete") return checked;
+  const offers = lowerAuthoredOffers(conversion, ordered, length, declarationOrdinal, checked.value, source);
+  if (offers.kind !== "complete") return offers;
+  return { kind: "complete", value: { ...checked.value, authoredOffers: offers.value } };
 }
 
-function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCallCandidate, originalId: RawSignatureId,
+function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCallCandidate, expectedOriginal: RawSignatureId | null,
   contextual: Hir.CapturedFact<TyId | null>): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
@@ -227,15 +282,21 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
   if (application.classArguments.length !== 0 || application.receiver !== null)
     return fail("nonempty call candidate binding conversion is not implemented");
   if (candidate.inferenceContributions.kind !== "available") return fail("call inference contributions require their actual selected inventory");
-  const declared = raw.types.signatures[originalId];
-  const applied = raw.types.signatures[application.signature];
-  if (declared?.id !== originalId || declared.declaration === null || declared.typeParameters.kind !== "available"
-    || applied?.id !== application.signature || !sameSource(applied.declaration, declared.declaration)
+  const appliedId = application.signature;
+  const applied = raw.types.signatures[appliedId];
+  if (applied?.id !== appliedId)
+    return fail("a selected call must retain its actual declared and applied signature association");
+  const target = applied.target;
+  const originalId = expectedOriginal ?? target ?? appliedId;
+  const declared = appliedId === originalId ? applied : raw.types.signatures[originalId];
+  const original = declared?.declaration;
+  if (declared === undefined || (applied !== declared && declared.id !== originalId) ||
+    original === null || original === undefined || declared.typeParameters.kind !== "available"
+    || (applied !== declared && !sameSource(applied.declaration, original))
     || applied.typeParameters.kind !== "available" || applied.typeParameters.value.length !== 0
     || declared.kind !== "call" || applied.kind !== "call" || application.kind !== "call"
-    || (declared.typeParameters.value.length === 0 ? applied.id !== originalId : applied.target !== originalId))
+    || (declared.typeParameters.value.length === 0 ? appliedId !== originalId : target !== originalId))
     return fail("a selected call must retain its actual declared and applied signature association");
-  const original = declared.declaration;
   const definition = deps.definitionOf(original);
   const authored = node.typeArguments?.nodes ?? [];
   if (application.signatureArguments.length !== declared.typeParameters.value.length || authored.length > application.signatureArguments.length)
@@ -269,7 +330,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
     bindings.push({ kind: "bound", parameter, type: selected.value });
     if (explicit !== null) typeArguments.push(selected.value);
   }
-  const selected = signatureOf(conversion, applied.id);
+  const selected = signatureOf(conversion, appliedId);
   if (selected.kind !== "complete") return selected;
   const contributions: Hir.HirInferenceContribution[] = [];
   if (candidate.inferenceContributions.value.length !== 0) {
@@ -385,7 +446,8 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
         type: { kind: "available", value: type.value } });
     }
   }
-  return { kind: "complete", value: { typeArguments, candidate: { ordinal: candidate.ordinal, declaration: definition,
+  return { kind: "complete", value: { declared, declaredId: originalId, declaration: original, typeArguments,
+    candidate: { ordinal: candidate.ordinal, declaration: definition,
     appliedSignature: { kind: "available", value: selected.value },
     bindings: { kind: "available", value: { classBindings: [], methodBindings: bindings, capturedBindings: [], selfBindings: [] } },
     conditionalFailure: { kind: "available", value: null }, contributions } } };

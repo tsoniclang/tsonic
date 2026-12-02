@@ -43,7 +43,7 @@ export function declaredInvocationFixture() {
   const typedCallee = { ...calleeName, tsonic: { ...typedValue(callable), role: "value", resolution: selection } };
   const call = { ...header(6, 5), kind: "CallExpression", questionDotToken: null, typeArguments: null, arguments: list([]) };
   const sourceApplication = { kind: "call", receiver: null, arguments: [], typeArguments: [], candidates: available(0),
-    resolvedSignature: available(signature) };
+    resolvedSignature: available(signature), authoredOffers: { declarations: [{ declaration: definition, signature }], selected: 0 } };
   const checkedCall = { ...call, expression: checkedCallee,
     tsonic: { core, ...checkedValue(0), application: available(sourceApplication) } };
   const resolution = { decision: { candidate: 0, advertised: endpoint, api: endpoint, bindings, implementationBindings: bindings,

@@ -4019,6 +4019,16 @@ export interface HirCandidate {
   readonly contributions: readonly HirInferenceContribution[];
 }
 
+export interface HirDeclaredOffer {
+  readonly declaration: DefId;
+  readonly signature: SigId;
+}
+
+export interface HirAuthoredOffers {
+  readonly declarations: readonly HirDeclaredOffer[];
+  readonly selected: number;
+}
+
 export interface HirApplication {
   readonly kind: "call" | "construct" | "accessor-get" | "accessor-set";
   readonly receiver: NodeId | null;
@@ -4026,6 +4036,7 @@ export interface HirApplication {
   readonly typeArguments: readonly TyId[];
   readonly candidates: CapturedFact<CandidateListId>;
   readonly resolvedSignature: CapturedFact<SigId | null>;
+  readonly authoredOffers: HirAuthoredOffers | null;
 }
 
 export interface HirCandidateList {

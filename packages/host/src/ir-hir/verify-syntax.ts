@@ -119,7 +119,7 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "DiagnosticCode" | "DiagnosticSite" | "MessageArgument" | "RelatedDiagnostic" | "TextEdit" | "DiagnosticFix"
   | "Diagnostic" | "CommentDirective" | "CommentRange" | "PragmaArgument" | "PragmaArguments" | "Pragma"
   | "CheckJsDirective" | "HirCheckerViews" | "ImportTarget" | "HirResolution" | "HirAttribute" | "HirArgument"
-  | "HirInferenceContribution" | "HirCallableEndpoint" | "HirCandidate" | "HirApplication" | "HirCandidateList"
+  | "HirInferenceContribution" | "HirCallableEndpoint" | "HirCandidate" | "HirApplication" | "HirCandidateList" | "HirAuthoredOffers" | "HirDeclaredOffer"
   | "HirProtocolFact" | "HirStoragePlace" | "HirMemoryGeometryCapture" | "HirMemoryLayoutCapture"
   | "HirMemoryFieldCapture" | "HirObservationCapture" | "HirCapturedType" | "HirFieldMarkerCapture"
   | "HirMarkersCapture" | "HirPointerTypeCapture" | "HirIntegerOperandCapture" | "HirAddressIntegerCapture"
@@ -599,6 +599,8 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly HirCallableEndpoint: HirShapeBody;
   readonly HirCandidate: HirShapeBody;
   readonly HirApplication: HirShapeBody;
+  readonly HirAuthoredOffers: HirShapeBody;
+  readonly HirDeclaredOffer: HirShapeBody;
   readonly HirCandidateList: HirShapeBody;
   readonly HirProtocolFact: HirShapeBody;
   readonly HirStoragePlace: HirShapeBody;
