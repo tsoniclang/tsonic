@@ -3312,6 +3312,109 @@ test("real public Host analysis reads a declared structural field through its ac
   assert.deepEqual(caller.facts[0].arena.origins[fact.origins].producers, [], "a scalar field read is not the receiver reference");
 });
 
+test("a bound source class field retains its own receiver through an annotated alias and a real write", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { checkedSourceObjectFieldsOf } = await import("../../packages/host/dist/ir-hir/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box<T> { public flag:T; static anchor:boolean = true; }
+    class Peer<T> { flag:T; }
+    type ConcreteBox = Box<boolean>;
+    export function write(value: Box<boolean>, peer: Peer<boolean>, incoming:boolean): boolean {
+      const alias: ConcreteBox = value;
+      alias.flag = incoming;
+      return value.flag;
+    }
+  `, ["write"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index } = result.value;
+  const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  const instance = chapter.bodies.find(row => row.kind === "selected" && row.tir.params.length === 3);
+  assert.equal(instance !== undefined, true);
+  const [, assignment, returned] = instance.tir.root.statements.nodes;
+  const write = assignment.expression.left.tsonic.selection.decision.decision;
+  const read = returned.expression.tsonic.selection.decision.decision;
+  assert.equal(write.read, null);
+  assert.equal(read.write, null);
+  assert.equal(write.write, read.read);
+  assert.deepEqual(index.types.terms[read.read], { kind: "primitive", primitive: "bool" });
+  assert.deepEqual(read.location, { kind: "data", receiver: "by-reference", check: { kind: "none" } });
+  assert.deepEqual(write.location, read.location);
+  assert.equal(write.primary, read.primary);
+  const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
+  assert.deepEqual(summary.parameters.map(parameter => parameter.writes.paths.length), [1, 0, 0]);
+  const [path] = summary.parameters[0].writes.paths;
+  const projection = summary.arena.projections[path].projection;
+  assert.equal(projection.kind, "field");
+  assert.equal(projection.member.decision.primary, read.primary);
+  assert.equal(instance.facts[0].origins.writes.some(row => row.destination === "member"), true);
+
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const checked = captured.value.checked;
+  const body = checked.bodies.get(instance.instance.body);
+  const access = body.root.statements.nodes[2].expression;
+  const sourceModule = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [box, peer] = sourceModule.module.tree.statements.nodes;
+  const owner = box.tsonic.definition;
+  const field = box.members.nodes[0].tsonic.declaration.definition;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const bindings = fixture.hir.createModuleBindingViews(captured.value.modules.map(row => row.module.bindings));
+  const readSource = { ...bindings, bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf,
+    typeOf: identity => fixture.types.readType(captured.value.types, identity), admit: () => true };
+  const actual = checkedSourceObjectFieldsOf(body, readSource);
+  const selected = actual.field(access);
+  assert.equal(selected.declaration, owner);
+  assert.equal(selected.field, field);
+  assert.equal(field, read.primary);
+  assert.equal(actual.ready(access.id) === selected, true);
+  for (const [identity, crossed] of [[owner, peer], [field, peer.members.nodes[0]], [field, box.members.nodes[1]]]) {
+    const reference = checkedSourceObjectFieldsOf(body, { ...readSource, itemOf: requested => requested === identity ? crossed : itemOf(requested) });
+    assert.equal(reference.field(access), null);
+    assert.equal(reference.ready(access.id), null);
+  }
+
+  const slots = box.members.nodes[0].modifiers.nodes;
+  const descriptor = Object.getOwnPropertyDescriptor(slots, 0);
+  let reached = 0;
+  let frontier = 0;
+  let paid = 0;
+  Object.defineProperty(slots, 0, { configurable: true, get() {
+    reached += 1;
+    frontier = paid;
+    return descriptor.value;
+  } });
+  try {
+    const run = (maximumWork, maximumCreatedRecords) => {
+      paid = 0;
+      const account = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+      const owner = checkedSourceObjectFieldsOf(body, { ...readSource, admit: (work, records) => {
+        if (fixture.types.admitTypePublicationStep(account, work, records) !== null) return false;
+        paid += work;
+        return true;
+      } });
+      return { account, owner, result: owner.field(access) };
+    };
+    const complete = run(65536, 65536);
+    assert.equal(complete.result.field, field);
+    assert.equal(reached, 1);
+    assert.ok(frontier > 0);
+    const stopped = run(frontier - 1, 65536);
+    assert.equal(stopped.result, null);
+    assert.equal(stopped.owner.ready(access.id), null);
+    assert.equal(reached, 1);
+    const original = fixture.types.admitTypePublicationStep(stopped.account, 0);
+    assert.equal(original.kind, "resource-limit");
+    assert.equal(stopped.owner.field(access), null);
+    assert.equal(fixture.types.admitTypePublicationStep(stopped.account, 0) === original, true);
+    assert.equal(reached, 1);
+  } finally {
+    Object.defineProperty(slots, 0, descriptor);
+  }
+});
+
 test("a written ordinary field updates the referent and carries its exact parameter effect through a call", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

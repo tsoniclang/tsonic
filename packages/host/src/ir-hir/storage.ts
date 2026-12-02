@@ -28,7 +28,8 @@ type ObjectUnion = Extract<TypeNode<CheckedPhase>, { readonly kind: "UnionType" 
 type AbsenceAnnotation = Extract<TypeNode<CheckedPhase>, { readonly kind: "LiteralType" | "UndefinedKeyword" }>;
 type ObjectAnnotation = TypeLiteral | ObjectUnion | AbsenceAnnotation;
 type InterfaceContainer = Extract<HirNode, { readonly kind: "InterfaceDeclaration" }>;
-type CompleteObjectAnnotation<Value> = (syntax: ObjectAnnotation | InterfaceContainer, alias: ObjectAlias | null) => Value | null | undefined;
+type ClassContainer = Extract<HirNode, { readonly kind: "ClassDeclaration" }>;
+type CompleteObjectAnnotation<Value> = (syntax: ObjectAnnotation | InterfaceContainer | ClassContainer, alias: ObjectAlias | null) => Value | null | undefined;
 
 function absenceAnnotation(node: TypeNode<CheckedPhase>): node is AbsenceAnnotation {
   return node.kind === "UndefinedKeyword" || node.kind === "LiteralType" && node.literal.kind === "NullKeyword";
@@ -64,7 +65,39 @@ function objectReferenceOwner(annotation: ObjectAliasReference, read: CheckedSou
     ? target.value.definitions[0] : null;
 }
 
-type ObjectContainer = TypeLiteral | InterfaceContainer;
+type ObjectContainer = TypeLiteral | InterfaceContainer | ClassContainer;
+
+function excludesRuntimeDeclaration(node: ClassContainer | InstanceProperty, read: CheckedSourceStorageRead): boolean | undefined {
+  if (!read.admit(1, 0)) return undefined;
+  if (node.flags.includes("Ambient")) return true;
+  const modifiers = node.modifiers;
+  const members = modifiers?.nodes;
+  if (members === undefined) return false;
+  for (let position = 0; position < members.length; position += 1) {
+    if (!read.admit(1, 0)) return undefined;
+    const modifier = members[position];
+    if (modifier === undefined || modifier.parent !== node.id) return true;
+    if (modifier.kind === "DeclareKeyword" || node.kind === "PropertyDeclaration"
+      && (modifier.kind === "AbstractKeyword" || modifier.kind === "StaticKeyword")) return true;
+  }
+  return false;
+}
+
+function qualifiedObjectDeclaration(annotation: ObjectAliasReference, declaration: HirNode | null, definition: DefId, type: TyId,
+  read: CheckedSourceObjectRead): InterfaceContainer | ClassContainer | null | undefined {
+  if (declaration?.kind !== "InterfaceDeclaration" && declaration?.kind !== "ClassDeclaration") return null;
+  if (declaration.tsonic.definition !== definition || !ordinaryObjectRepresentation(annotation.tsonic.core)
+    || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
+  if (!read.admit(2 + definition.length, 0)) return undefined;
+  const term = read.typeOf(type);
+  if (term?.kind !== "declared" || term.definition !== definition || term.facet !== "instance" || term.extent !== null) return null;
+  if (declaration.kind === "ClassDeclaration") {
+    const excluded = excludesRuntimeDeclaration(declaration, read);
+    if (excluded === undefined) return undefined;
+    if (excluded) return null;
+  }
+  return declaration;
+}
 
 function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, read: CheckedSourceStorageRead):
   TypeNode<CheckedPhase> | null | undefined {
@@ -80,8 +113,8 @@ function transparentAnnotation(annotation: TypeNode<CheckedPhase>, type: TyId, r
   }
 }
 
-function ordinaryObjectAlias<Value>(definition: DefId, first: HirNode | null, type: TyId, read: CheckedSourceStorageRead,
-  complete: CompleteObjectAnnotation<Value>): Value | null | undefined {
+function ordinaryObjectAlias<Value>(definition: DefId, first: HirNode | null, type: TyId, read: CheckedSourceObjectRead,
+  use: "storage" | "field", complete: CompleteObjectAnnotation<Value>): Value | null | undefined {
   const { itemOf, admit } = read;
   let selected = definition;
   let alias = first;
@@ -97,7 +130,7 @@ function ordinaryObjectAlias<Value>(definition: DefId, first: HirNode | null, ty
     if (isObjectAnnotation(target)) return complete(target, alias);
     if (!isObjectAliasReference(target)) return null;
     if (!admit(1, 0)) return undefined;
-    const next = objectAliasOwner(target, read);
+    const next = use === "storage" ? objectReferenceOwner(target, read) : objectAliasOwner(target, read);
     if (next == null) return next;
     if (!admit(1 + selected.length, followed === null ? 2 : 1)) return undefined;
     (followed ??= new Set()).add(selected);
@@ -105,6 +138,11 @@ function ordinaryObjectAlias<Value>(definition: DefId, first: HirNode | null, ty
     if (followed.has(next)) return null;
     selected = next;
     alias = itemOf(next);
+    if (use === "storage" && (alias?.kind === "ClassDeclaration" || alias?.kind === "InterfaceDeclaration")) {
+      const qualified = qualifiedObjectDeclaration(target, alias, selected, type, read);
+      return qualified == null ? qualified : complete(qualified, null);
+    }
+    if (target.typeArguments !== null) return null;
   }
 }
 
@@ -124,15 +162,11 @@ function objectAnnotation<Value>(annotation: TypeNode<CheckedPhase> | null, type
   if (definition == null) return definition;
   if (use === "field" && !read.admit(6 + definition.length, 0)) return undefined;
   const declaration = read.itemOf(definition);
-  if (use === "storage" && declaration?.kind === "InterfaceDeclaration") {
-    if (declaration.tsonic.definition !== definition || !ordinaryObjectRepresentation(target.tsonic.core)
-      || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
-    if (!read.admit(2 + definition.length, 0)) return undefined;
-    const term = read.typeOf(type);
-    return term?.kind === "declared" && term.definition === definition && term.facet === "instance" && term.extent === null
-      ? complete(declaration, null) : null;
+  if (use === "storage" && (declaration?.kind === "InterfaceDeclaration" || declaration?.kind === "ClassDeclaration")) {
+    const qualified = qualifiedObjectDeclaration(target, declaration, definition, type, read);
+    return qualified == null ? qualified : complete(qualified, null);
   }
-  return applied ? null : ordinaryObjectAlias(definition, declaration, type, read, complete);
+  return applied ? null : ordinaryObjectAlias(definition, declaration, type, read, use, complete);
 }
 
 function captureStorage(body: HirBody, local: HirLocal, type: TyId, read: CheckedSourceStorageRead):
@@ -309,7 +343,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
         const owner = actual;
         const retained = annotation === null ? retain(owner, null, null)
           : objectAnnotation(annotation, type, read, "storage", (syntax, selectedAlias) => {
-            if (syntax.kind === "InterfaceDeclaration") return retain(syntax.tsonic.definition, syntax, null);
+            if (syntax.kind === "InterfaceDeclaration" || syntax.kind === "ClassDeclaration") return retain(syntax.tsonic.definition, syntax, null);
             if (syntax.kind === "TypeLiteral") return retain(selectedAlias?.tsonic.definition ?? owner, syntax, null);
             if (syntax.kind !== "UnionType") return null;
             if (!admit(1, 0)) return undefined;
@@ -353,14 +387,15 @@ export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (decla
   const annotation = declaration.type;
   if (annotation === null || annotation.parent !== declaration.id) return null;
   return objectAnnotation<"reference" | "reference-optional">(annotation, result, read, "storage", (syntax, alias) => {
-    if (syntax.kind === "TypeLiteral" || syntax.kind === "InterfaceDeclaration") return "reference";
+    if (syntax.kind === "TypeLiteral" || syntax.kind === "InterfaceDeclaration" || syntax.kind === "ClassDeclaration") return "reference";
     if (syntax.kind !== "UnionType" || !read.admit(1, 0)) return null;
     const value = optionalObjectValue(syntax, alias, result, read);
     return value?.presence == null ? null : "reference-optional";
   }) ?? null;
 };
 
-type Property = Extract<HirNode, { readonly kind: "PropertySignature" }>;
+type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" }>;
+type Property = Extract<HirNode, { readonly kind: "PropertySignature" }> | InstanceProperty;
 type TypeLiteral = Extract<HirNode, { readonly kind: "TypeLiteral" }>;
 type Access = PropertyAccessExpression<CheckedPhase>;
 
@@ -471,7 +506,7 @@ function optionalObjectValue(annotation: ObjectUnion, alias: ObjectAlias | null,
       }
       const opened = objectAnnotation<true | Pick<OptionalUnionFrame, "union" | "arms" | "owner">>(arm, armType, read, "field", (syntax, nestedOwner) => {
         if (syntax.kind !== "UnionType")
-          return syntax.kind !== "InterfaceDeclaration" && !allowsNestedPresent && absenceAnnotation(syntax) ? true : null;
+          return syntax.kind !== "InterfaceDeclaration" && syntax.kind !== "ClassDeclaration" && !allowsNestedPresent && absenceAnnotation(syntax) ? true : null;
         if (!admit(1, 0)) return undefined;
         if (syntax === union || active?.has(syntax) === true) return null;
         const nestedArms = syntax.types.nodes;
@@ -543,12 +578,12 @@ function fieldMemberOwner(value: FieldValue, holding: SourceObjectHolding): DefI
 }
 
 function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
-  const { nodeOf, itemOf, admit } = read;
+  const { nodeOf, admit } = read;
   let fields: Map<NodeId, CheckedField> | null = null;
   const select = (reached: ReachedField, holding: SourceObjectHolding, memberOwner: DefId,
     container: ObjectContainer, parent: SourceObjectField | null): CheckedField | null => {
     if (!admit(1, 0)) return null;
-    const property = qualifiedSourceField(memberOwner, container, reached.declaration, itemOf);
+    const property = qualifiedSourceField(memberOwner, container, reached.declaration, read);
     if (property === null) return null;
     const value = fieldValue(property, read);
     if (value === undefined) return null;
@@ -685,13 +720,15 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
   return holding === null ? null : select(holding, fieldMemberOwner(value, holding), value.container, proof);
 }
 
-function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, itemOf: (definition: DefId) => HirNode | null) {
-  const field = itemOf(definition);
-  if (field?.kind !== "PropertySignature" || field.postfixToken?.kind === "ExclamationToken" || field.tsonic.parent !== owner
+function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead): Property | null {
+  const field = read.itemOf(definition);
+  if (field?.kind !== "PropertySignature" && field?.kind !== "PropertyDeclaration"
+    || (field.kind === "PropertyDeclaration") !== (container.kind === "ClassDeclaration")
+    || field.postfixToken?.kind === "ExclamationToken" || field.tsonic.parent !== owner
     || field.parent !== container.id
     || field.tsonic.declaration.kind !== "definition" || field.tsonic.declaration.definition !== definition
     || !ordinaryObjectRepresentation(field.tsonic.core)) return null;
-  return field;
+  return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read) !== false ? null : field;
 }
 
 interface ReferenceSurface {
@@ -745,7 +782,7 @@ function referenceField(surface: ReferenceSurface, member: Member, read: Checked
   const origin = member.origins[0];
   if (member.origins.length !== 1 || origin?.kind !== "declared" || !directOrigin(member.readOrigins, origin.declaration)
     || (member.readonly ? member.writeOrigins.length !== 0 : !directOrigin(member.writeOrigins, origin.declaration))) return null;
-  const field = qualifiedSourceField(surface.owner, surface.syntax, origin.declaration, read.itemOf);
+  const field = qualifiedSourceField(surface.owner, surface.syntax, origin.declaration, read);
   if (field === null || (field.postfixToken?.kind === "QuestionToken") !== member.optional
     || (member.key.kind === "text" ? !matchesStaticTextPropertyName(field.name, member.key.value, read.admit)
       : field.name.kind !== "NumericLiteral")) return null;
@@ -892,7 +929,7 @@ export const checkedBindingKeyOf: CheckedBindingKeyOf = element => {
 };
 
 export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, element, key, definition, read) => {
-  const { nodeOf, itemOf, admit } = read;
+  const { nodeOf, admit } = read;
   const occurrence = { body: body.body, node: element.id };
   if (!admit(1, 0) || nodeOf({ kind: "body", value: occurrence }) !== element || element.parent === null
     || element.name?.kind !== "Identifier" || element.dotDotDotToken !== null || key.kind === "symbol") return null;
@@ -911,7 +948,7 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, e
   if (receiver === null) return null;
   const select: ObjectOperandSelection<SourceObjectField> = (holding, memberOwner, container, parent) => {
     if (!admit(1, 0)) return null;
-    const field = qualifiedSourceField(memberOwner, container, definition, itemOf);
+    const field = qualifiedSourceField(memberOwner, container, definition, read);
     if (field === null) return null;
     if (key.kind === "text") {
       if (!matchesStaticTextPropertyName(field.name, key.value, admit)) return null;
