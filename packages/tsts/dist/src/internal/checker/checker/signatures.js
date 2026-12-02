@@ -1,5 +1,7 @@
 import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-admission.js";
 import { readCallInterfaceApplications } from "./symbols.js";
+import { IsElementAccessExpression } from "../../ast/generated/predicates.js";
+import { selectedMethodOccurrence } from "./interface-call-application.js";
 import { hasExactProviderConstructorDeclarations } from "../../../extensions/provider-materialization-integration.js";
 import { beginSelectedCallEvidenceFrame, bindSelectedCallDefaultOwner, bindSelectedCallDefaultContext, bindSelectedCallInferenceContext, commitSelectedCallEvidenceFrame, journalSelectedCallEvidence, rollbackSelectedCallEvidenceFrame, retainSelectedCallDefault, selectedCallDefaultNode, selectedCallInferenceJournal, selectedCallFrameInferenceJournal, } from "./selected-call-evidence-transaction.js";
 import { retainContextualArgumentOwners, selectedCallInferenceEvidence, withSelectedCallInferenceOrigin, withSelectedCallInferenceProjection } from "./selected-call-inference-evidence.js";
@@ -2888,7 +2890,16 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
     if (selectedOutput === undefined) {
         return Checker_resolveCall(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, constructionOwner);
     }
-    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner, readCallInterfaceApplications(receiver, callOwner));
+    const sourceCallee = SkipParentheses(callee);
+    let namedMethodApplication;
+    if (IsPropertyAccessExpression(sourceCallee) || IsElementAccessExpression(sourceCallee)) {
+        admitNativeChecker(receiver, "work");
+        const seed = LinkStore_TryGet(receiver.signatureLinks, node)?.checkedCallSelectionSeed;
+        if (seed?.calleeAccess?.expression === sourceCallee && seed?.calleeAccess?.resultType === calleeType) {
+            namedMethodApplication = seed?.namedMethodApplication;
+        }
+    }
+    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner, namedMethodApplication ?? readCallInterfaceApplications(receiver, callOwner));
     if (resolved.evidence !== undefined) {
         selectedOutput.evidence = resolved.evidence;
     }
@@ -3328,7 +3339,12 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
         });
     const occurrenceAt = positions === undefined || interfaceApplications === undefined ? undefined : (index) => {
         const original = positions[index];
-        return original === undefined ? undefined : interfaceApplications[original];
+        if (original === undefined)
+            return undefined;
+        if (!("parameters" in interfaceApplications))
+            return interfaceApplications[original];
+        const memberSignature = signatures[original];
+        return memberSignature === undefined ? undefined : selectedMethodOccurrence(receiver, interfaceApplications, memberSignature);
     };
     if (output !== undefined)
         output.declarationOrder = callDeclarationOrder(signatures, originalCandidates, declaration => Checker_getSymbolOfDeclaration(receiver, declaration));
@@ -3845,7 +3861,7 @@ function retainApplicableCallSelection(receiver, frame, node, output, signature,
     admitNativeChecker(receiver, "work");
     const occurrence = output.occurrenceAt?.(candidateIndex);
     const declaration = occurrence === undefined ? application.signatureShape.declaration : undefined;
-    const interfaceApplication = occurrence ?? (declaration?.Kind === KindCallSignature &&
+    const interfaceApplication = occurrence ?? ((declaration?.Kind === KindCallSignature || declaration?.Kind === KindMethodSignature) &&
         declaration.Parent?.Kind === KindInterfaceDeclaration ? unavailableInterfaceCall : notInterfaceCall);
     output.selection = Object.freeze({
         signature,

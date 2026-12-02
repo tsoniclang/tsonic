@@ -1,4 +1,5 @@
 import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-admission.js";
+import { interfaceCallOccurrence } from "./interface-call-application.js";
 import { appendSignaturesWithOccurrences, Checker_getSignaturesOfStructuredType } from "./signatures.js";
 import { activeBackingCandidate, checkedComponent, withBackingConstraint } from "./backing-constraint-evidence.js";
 import { Checker_instantiateTypeWorkerWithCapture } from "./types.js";
@@ -5517,6 +5518,8 @@ function checkElementAccessExpressionWithEvidence(receiver, node, exprType, chec
     const resultType = Checker_checkIndexedAccessIndexType(receiver, Checker_getFlowTypeOfAccessExpression(receiver, node, selectedSymbol, indexedAccessType, indexExpression, checkMode), node);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType)) {
         selected.selected = true;
+        if (selected.methodType !== resultType)
+            selected.methodApplication = undefined;
         selected.resultType = resultType;
         if (checkedAccessMode(node) === "read-write") {
             const readAccessType = getIndexedAccessTypeOrUndefinedWithEvidence(receiver, objectType, effectiveIndexType, AccessFlagsExpressionPosition, node, undefined);
@@ -5572,6 +5575,7 @@ function recordSelectedElementAccessEvidence(receiver, node, selected, sourceRes
         ...(selected.selectedElementIndex === undefined ? {} : { selectedElementIndex: selected.selectedElementIndex }),
         receiverType: selected.receiverType,
         argumentType: selected.argumentType,
+        ...(selected.methodApplication === undefined ? {} : { namedMethodApplication: selected.methodApplication }),
         accessMode: checkedAccessMode(node),
         callCallee,
     };
@@ -6763,6 +6767,7 @@ function recordSelectedPropertyAccessEvidence(receiver, node, selected, sourceRe
             receiverType: selected.receiverType,
             receiverSymbol: selected.receiverSymbol,
             receiverDeclaration: selected.receiverDeclaration,
+            ...(selected.methodApplication === undefined ? {} : { namedMethodApplication: selected.methodApplication }),
             accessMode,
             selectionMode,
             callCallee: Checker_isMethodAccessForCall(receiver, node),
@@ -7012,7 +7017,7 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
             retainAnyLikePropertyAccessSelection(selected, node, apparentType, parentSymbol, undefined, writeOnly);
             return apparentType;
         }
-        prop = Checker_getPropertyOfTypeEx(receiver, apparentType, Node_Text(right), isConstEnumObjectType(apparentType), node.Kind === KindQualifiedName);
+        prop = getPropertyOfTypeWithMethodSelection(receiver, apparentType, Node_Text(right), isConstEnumObjectType(apparentType), node.Kind === KindQualifiedName, selected !== undefined && callEvidenceWantedForCallee(node) ? selected : undefined);
     }
     Checker_markLinkedReferences(receiver, node, ReferenceHintProperty, prop, leftType);
     const selectionMode = writeOnly || IsWriteOnlyAccess(node) ? "write" : "read";
@@ -7114,6 +7119,8 @@ function checkPropertyAccessExpressionOrQualifiedNameWithEvidence(receiver, node
     }
     const resultType = Checker_getFlowTypeOfAccessExpression(receiver, node, prop, propType, right, checkMode);
     if (selected !== undefined && !Checker_isErrorType(receiver, resultType) && resultType !== receiver.silentNeverType) {
+        if (propType !== resultType)
+            selected.methodApplication = undefined;
         selected.selected = true;
         selected.selectionMode = selectionMode;
         selected.readType = selectedReadType;
@@ -12630,6 +12637,19 @@ export function Checker_getPropertyOfType(receiver, t, name) {
  * }
  */
 export function Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers) {
+    return getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers);
+}
+function resolvedMethodApplication(receiver, resolved, name, member) {
+    const inherited = resolved.inheritedMethodApplications?.get(name);
+    if (inherited !== undefined)
+        return inherited ?? undefined;
+    const declared = resolved.declaredMethodApplication;
+    if (declared === undefined)
+        return undefined;
+    admitNativeChecker(receiver, "work");
+    return declared.owner.declaredMembers?.get(name) === Checker_getTargetSymbol(receiver, member) ? declared : undefined;
+}
+function getPropertyOfTypeWithMethodSelection(receiver, t, name, skipObjectFunctionPropertyAugment, includeTypeOnlyMembers, selected) {
     admitNativeChecker(receiver, "work");
     t = Checker_getReducedApparentType(receiver, t);
     if ((t.flags & TypeFlagsObject) !== 0) {
@@ -12643,6 +12663,12 @@ export function Checker_getPropertyOfTypeEx(receiver, t, name, skipObjectFunctio
                 return undefined;
             }
             if (Checker_symbolIsValueEx(receiver, symbol_, includeTypeOnlyMembers)) {
+                if (selected !== undefined && (symbol_.Flags & SymbolFlagsMethod) !== 0) {
+                    admitNativeChecker(receiver, "work");
+                    const application = resolvedMethodApplication(receiver, resolved, name, symbol_);
+                    if (application !== undefined)
+                        selected.methodApplication = application;
+                }
                 return symbol_;
             }
         }
@@ -12904,10 +12930,11 @@ export function readCallInterfaceApplications(receiver, type) {
     admitNativeChecker(receiver, "work");
     return Type_AsStructuredType(type)?.callInterfaceApplications;
 }
-function declaredInterfaceCallApplications(receiver, application, target, owner, originals, calls, parameters, arguments_) {
+function declaredInterfaceCallApplications(receiver, application, originals, calls) {
     if (calls.length === 0)
         return undefined;
     admitNativeChecker(receiver, "work");
+    const { owner, parameters, arguments: arguments_ } = application;
     const selfParameter = owner.thisType;
     const localOffset = owner.outerTypeParameterCount;
     const selfPosition = parameters.length - 1;
@@ -12920,53 +12947,17 @@ function declaredInterfaceCallApplications(receiver, application, target, owner,
         admitNativeChecker(receiver, "work");
         const declarationSignature = originals[index];
         const memberSignature = calls[index];
-        const declaration = declarationSignature?.declaration;
-        const fragment = declaration?.Parent;
         if (declarationSignature === undefined || memberSignature === undefined ||
-            declaration?.Kind !== KindCallSignature || fragment?.Kind !== KindInterfaceDeclaration)
+            declarationSignature.declaration?.Kind !== KindCallSignature)
             continue;
-        const authored = Node_TypeParameters(fragment) ?? [];
-        if (authored.length !== localCount)
-            continue;
-        let self;
-        if (selfParameter !== undefined || declarationSignature.thisParameter === undefined) {
-            admitNativeChecker(receiver, "work");
-            if (selfParameter === undefined) {
-                self = application;
+        const occurrence = interfaceCallOccurrence(receiver, application, declarationSignature, memberSignature, () => {
+            if (applications === undefined) {
+                admitNativeChecker(receiver, "retained", 1 + calls.length);
+                applications = new Array(calls.length);
             }
-            else if (parameters[selfPosition] === selfParameter) {
-                self = arguments_[selfPosition];
-            }
-            if (self === undefined || self === receiver.errorType)
-                continue;
-        }
-        admitNativeChecker(receiver, "retained");
-        const typeArguments = [];
-        for (let position = 0; position < ordinaryCount; position++) {
-            admitNativeChecker(receiver, "work");
-            const typeParameter = parameters[position];
-            const symbol = typeParameter?.symbol;
-            const argument = arguments_[position];
-            if (typeParameter === undefined || symbol === undefined || argument === undefined || argument === receiver.errorType)
-                break;
-            const scope = position < localOffset ? "outer" : "local";
-            const declarations = scope === "outer" ? symbol.Declarations : undefined;
-            const parameterDeclaration = scope === "local" ? authored[position - localOffset]
-                : declarations?.length === 1 ? declarations[0] : undefined;
-            if (parameterDeclaration === undefined || Checker_getSymbolOfDeclaration(receiver, parameterDeclaration) !== symbol)
-                break;
-            admitNativeChecker(receiver, "retained", 2);
-            typeArguments.push({ scope, declaration: parameterDeclaration, typeParameter, argument });
-        }
-        if (typeArguments.length !== ordinaryCount)
-            continue;
-        if (applications === undefined) {
-            admitNativeChecker(receiver, "retained", 1 + calls.length);
-            applications = new Array(calls.length);
-        }
-        admitNativeChecker(receiver, "retained");
-        applications[index] = { kind: "selected-interface", declarationSignature, memberSignature, fragment,
-            target, application, typeArguments, self };
+        });
+        if (occurrence !== undefined && applications !== undefined)
+            applications[index] = occurrence;
     }
     return applications;
 }
@@ -13081,8 +13072,16 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
         retainInstantiatedSignatureOwners(t, resolved.declaredConstructSignatures ?? [], constructSignatures, "construct");
         indexInfos = Checker_instantiateIndexInfos(receiver, resolved.declaredIndexInfos ?? [], mapper);
     }
-    let callInterfaceApplications = declaredInterfaceCallApplications(receiver, t, source, resolved, originalCalls, callSignatures, typeParameters, typeArguments);
     const structured = Type_AsStructuredType(t);
+    const declaresInterface = source?.symbol !== undefined && (source.symbol.Flags & SymbolFlagsInterface) !== 0;
+    let callInterfaceApplications;
+    if (declaresInterface && (members?.size || callSignatures.length)) {
+        admitNativeChecker(receiver, "retained");
+        const application = { application: t, target: source, owner: resolved,
+            parameters: typeParameters, arguments: typeArguments };
+        structured.declaredMethodApplication = application;
+        callInterfaceApplications = declaredInterfaceCallApplications(receiver, application, originalCalls, callSignatures);
+    }
     const baseTypes = Checker_getBaseTypes(receiver, source);
     if (baseTypes.length !== 0) {
         if (mapper === undefined) {
@@ -13098,8 +13097,9 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
             admitNativeChecker(receiver, "work");
             const baseType = baseTypes[index];
             const instantiatedBaseType = instantiateObjectBaseType(receiver, baseType, mapper, typeArguments);
-            members = Checker_addInheritedMembers(receiver, members, Checker_getPropertiesOfType(receiver, instantiatedBaseType));
+            const baseProperties = Checker_getPropertiesOfType(receiver, instantiatedBaseType);
             const baseCallOwner = Checker_getReducedApparentType(receiver, instantiatedBaseType);
+            members = addInheritedMembers(receiver, members, baseProperties, structured, Type_AsStructuredType(baseCallOwner));
             const baseCalls = Checker_getSignaturesOfStructuredType(receiver, baseCallOwner, SignatureKindCall);
             callInterfaceApplications = appendCallInterfaceApplications(receiver, callInterfaceApplications, callSignatures.length, readCallInterfaceApplications(receiver, baseCallOwner));
             const baseConstructs = Checker_getSignaturesOfType(receiver, instantiatedBaseType, SignatureKindConstruct);
@@ -13148,7 +13148,11 @@ export function Checker_resolveObjectTypeMembers(receiver, t, source, typeParame
  * }
  */
 export function Checker_addInheritedMembers(receiver, symbols, baseSymbols) {
+    return addInheritedMembers(receiver, symbols, baseSymbols);
+}
+function addInheritedMembers(receiver, symbols, baseSymbols, structured, baseOwner) {
     let result = symbols;
+    let applications = structured?.inheritedMethodApplications;
     for (let index = 0; index < (baseSymbols?.length ?? 0); index += 1) {
         admitNativeChecker(receiver, "work");
         const base = baseSymbols[index];
@@ -13161,7 +13165,27 @@ export function Checker_addInheritedMembers(receiver, symbols, baseSymbols) {
                 }
                 if (symbol_ === undefined)
                     admitNativeChecker(receiver, "retained");
+                let methodApplication;
+                if (structured !== undefined && (base.Flags & SymbolFlagsMethod) !== 0) {
+                    admitNativeChecker(receiver, "work");
+                    const name = base.Name;
+                    const application = baseOwner !== undefined && base !== undefined && baseOwner.members?.get(name) === base
+                        ? resolvedMethodApplication(receiver, baseOwner, name, base)
+                        : undefined;
+                    if (application !== undefined || structured.declaredMethodApplication !== undefined) {
+                        if (applications === undefined) {
+                            admitNativeChecker(receiver, "retained");
+                            applications = new globalThis.Map();
+                        }
+                        admitNativeChecker(receiver, "retained");
+                        methodApplication = application ?? null;
+                    }
+                }
                 result.set(base.Name, base);
+                if (structured !== undefined && applications !== undefined && methodApplication !== undefined) {
+                    applications.set(base.Name, methodApplication);
+                    structured.inheritedMethodApplications = applications;
+                }
             }
         }
     }
@@ -17636,7 +17660,9 @@ function getPropertyTypeForIndexTypeObserved(receiver, originalObjectType, objec
         if ((accessFlags & AccessFlagsContextual) !== 0) {
             return OrElse(Checker_getTypeOfPropertyOfContextualType(receiver, objectType, propName), receiver.anyType);
         }
-        const prop = Checker_getPropertyOfType(receiver, objectType, propName);
+        const methodSelection = selected !== undefined && fullIndexType === indexType &&
+            (accessFlags & AccessFlagsCacheSymbol) !== 0 && callEvidenceWantedForCallee(accessNode) ? selected : undefined;
+        const prop = getPropertyOfTypeWithMethodSelection(receiver, objectType, propName, false, false, methodSelection);
         if (prop !== undefined) {
             if ((accessFlags & AccessFlagsReportDeprecated) !== 0 &&
                 accessNode !== undefined &&
@@ -17672,6 +17698,8 @@ function getPropertyTypeForIndexTypeObserved(receiver, originalObjectType, objec
             const propType = (accessFlags & AccessFlagsWriting) !== 0
                 ? Checker_getWriteTypeOfSymbol(receiver, prop)
                 : Checker_getTypeOfSymbol(receiver, prop);
+            if (methodSelection?.methodApplication !== undefined && propType !== undefined)
+                methodSelection.methodType = propType;
             if (accessExpression !== undefined && getAssignmentTargetKind(accessExpression) !== AssignmentKindDefinite) {
                 return Checker_getFlowTypeOfReference(receiver, accessExpression, propType);
             }
