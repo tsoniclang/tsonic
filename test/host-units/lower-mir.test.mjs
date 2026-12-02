@@ -274,6 +274,67 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
   }
 });
 
+test("authored MIR: one constructed tuple supplies the fixed argument and ordered physical array rest", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(await loadFrontFixture(), `
+    function pair(): [Native, Native, Native] { return [17, 23, 41]; }
+    function receive(first: Native, ...tail: Native[]): Native { return tail.length; }
+    export function run(): Native { return receive(...pair()); }
+  `, true, ["run"]);
+  const facts = input.snapshot.nativeFacts;
+  const program = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
+  } } });
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+  assert.ok(selected);
+  const { tir, mir } = selected;
+  const call = tir.root.statements.nodes[0].expression;
+  const source = call.arguments.nodes[0].expression;
+  const mapping = call.tsonic.application.decision.callee.decision.parameters.at(-1);
+  assert.equal(mapping.kind, "array-rest");
+  const activation = source.tsonic.application.decision.callee.activation;
+  assert.ok(activation);
+  const producer = chapter.bodies.find(row => row.kind === "selected" && instanceKey(row.instance) === instanceKey(activation));
+  assert.ok(producer);
+  const literal = producer.tir.root.statements.nodes[0].expression;
+  const aggregates = producer.mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "assign" && row.value.kind === "aggregate");
+  assert.equal(aggregates.length, 1);
+  const [aggregate] = aggregates;
+  assert.equal(aggregate.tir.node, literal.id);
+  assert.equal(aggregate.value.aggregate.kind, "tuple");
+  assert.equal(aggregate.value.type, producer.tir.completion);
+  assert.deepEqual(aggregate.value.aggregate.elements.map(operand => {
+    assert.equal(operand.kind, "constant");
+    const { value } = producer.mir.constants[operand.constant];
+    return [value.kind, value.value.kind, value.value.value.numerator, value.value.value.denominator];
+  }), [["literal", "number", 17n, 1n], ["literal", "number", 23n, 1n], ["literal", "number", 41n, 1n]]);
+
+  const calls = mir.blocks.map(block => block.terminator).filter(term => term.kind === "call");
+  assert.deepEqual(calls.map(term => term.tir.node), [source.id, call.id]);
+  const [produced, received] = calls;
+  const start = mir.blocks[produced.next];
+  assert.equal(start.terminator.kind, "array-start");
+  const fixed = start.statements.find(row => row.kind === "assign" && row.place === received.arguments[0].operand.place);
+  assert.equal(fixed?.value.kind, "use");
+  const finish = mir.blocks[start.terminator.next];
+  assert.equal(finish.terminator === received, true);
+  const [first, second, completed] = finish.statements;
+  assert.deepEqual([first.kind, second.kind, completed.kind], ["array-element", "array-element", "array-finish"]);
+  assert.deepEqual([first.start, second.start, completed.start], [start.id, start.id, start.id]);
+  assert.deepEqual([first.part, second.part], [0, 1]);
+  assert.deepEqual([fixed.value.operand, first.operand, second.operand].map(operand => {
+    assert.equal(operand.kind, "place");
+    const base = mir.places[operand.place].base;
+    return [base.kind, base.place, base.projection.kind, base.projection.index];
+  }), [0, 1, 2].map(index => ["place", produced.destination, "element", index]));
+  assert.deepEqual(received.arguments.slice(1), [{ kind: "value", passing: "by-value",
+    operand: { kind: "place", place: start.terminator.place } }]);
+});
+
 test("authored MIR: a fixed destructuring initializes its own locals from one tuple producer", async () => {
   const fixture = await loadFrontFixture();
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
