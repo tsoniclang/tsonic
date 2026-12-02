@@ -1,5 +1,5 @@
 import type { BlockId } from "../ids/contract.js";
-import type { MirBlock, MirBody, MirFixedControlEdge } from "../ir-mir/contract.js";
+import type { MirBlock, MirBody, MirControlEdgeKind, MirFixedControlEdge } from "../ir-mir/contract.js";
 import { isMirCompletionControl, prepareMirExecutionGraph, visitMirControlEdges } from "../ir-mir/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop, DirectedGraph, MirDirectedGraph, OrderRows } from "./contract.js";
 import { takeWork, takeEntries } from "./account.js";
@@ -209,7 +209,8 @@ export function mirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<
   const priorStop = takeWork(meter, 0);
   if (priorStop !== null) return priorStop;
   const successors: BlockId[][] = [];
-  let carriers: Set<number> | null = null;
+  let roles: Map<number, MirControlEdgeKind> | null = null;
+  let occurrence = 0;
   let qualified = false;
   for (let index = 0; index < body.blocks.length; index += 1) {
     const stop = takeWork(meter);
@@ -220,29 +221,32 @@ export function mirGraph(body: MirBody, meter: DataflowAccount): DataflowResult<
     const terminator = block.terminator;
     qualified ||= isMirCompletionControl(terminator);
     const row: BlockId[] = [];
-    const carries = "unwind" in terminator && terminator.unwind.kind === "carry";
-    if (carries) {
-      const carry = takeEntries(meter, carriers === null ? 2 : 1);
-      if (carry !== null) return carry;
-      (carriers ??= new Set()).add(index);
-    }
-    const edgeStop = visitMirControlEdges(terminator, { kind: "targets", admit: () => takeWork(meter) ?? takeEntries(meter, 1),
-      visit: target => { row.push(target); } });
-    if (edgeStop !== null) return edgeStop;
+    const stopped = visitMirControlEdges(terminator, { kind: "topology",
+      admit: kind => takeWork(meter) ?? takeEntries(meter, kind === "normal" ? 1 : roles === null ? 3 : 2),
+      visit: (kind, target) => {
+        if (kind !== "normal") (roles ??= new Map()).set(occurrence, kind);
+        occurrence += 1;
+        row.push(target);
+      } });
+    if (stopped !== null) return stopped;
     successors.push(row);
   }
   if (!qualified) return { kind: "complete", value: { successors } };
   const preparedRoom = takeEntries(meter, 1);
   if (preparedRoom !== null) return preparedRoom;
   const controls: MirFixedControlEdge[][] = [];
+  occurrence = 0;
   for (let index = 0; index < successors.length; index += 1) {
     const read = takeWork(meter);
     if (read !== null) return read;
     const row = requireCallerValue(successors[index], "retained physical successor row");
     const room = takeWork(meter, row.length) ?? takeEntries(meter, row.length + 1);
     if (room !== null) return room;
-    controls.push(row.map((target, position) => ({ kind: position === row.length - 1 && carriers?.has(index) === true ? "carry" : "normal",
-      target, destination: null })));
+    controls.push(row.map(target => {
+      const kind = roles?.get(occurrence) ?? "normal";
+      occurrence += 1;
+      return { kind, target, destination: null };
+    }));
   }
   const roots = executionRoots(body, meter);
   if (roots.kind !== "complete") return roots;

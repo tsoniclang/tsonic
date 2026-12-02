@@ -64,13 +64,14 @@ export function readContinuation(control: ControlFlow, position: number): number
 }
 
 function visitUnwindEdge<Stop>(unwind: MirUnwind, projection: MirControlProjection<Stop>): Stop | null {
-  if (unwind.kind !== "handler" && unwind.kind !== "carry") return null;
-  const stop = projection.admit();
+  const unwindKind = unwind.kind;
+  if (unwindKind !== "handler" && unwindKind !== "carry") return null;
+  const kind = unwindKind === "carry" ? "carry" : "unwind";
+  const stop = projection.admit(kind);
   if (stop !== null) return stop;
   if (projection.kind === "targets") projection.visit(unwind.target);
-  else if (projection.kind === "topology") projection.visit(unwind.kind === "carry" ? "carry" : "unwind", unwind.target);
-  else if (unwind.kind === "handler") projection.visit("unwind", unwind.target, unwind.exception);
-  else projection.visit("carry", unwind.target, null);
+  else if (projection.kind === "topology") projection.visit(kind, unwind.target);
+  else projection.visit(kind, unwind.target, unwindKind === "handler" ? unwind.exception : null);
   return null;
 }
 
@@ -84,7 +85,7 @@ function visitAdmittedEdge<Stop>(projection: MirControlProjection<Stop>, kind: E
 export const visitControlEdges: VisitMirControlEdges = (terminator, projection) => {
   switch (terminator.kind) {
     case "goto": case "cleanup-enter": case "cleanup-discard": {
-      const stop = projection.admit();
+      const stop = projection.admit("normal");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "normal", terminator.kind === "cleanup-enter" ? terminator.entry : terminator.target, null);
       return null;
@@ -92,35 +93,35 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
     case "switch": {
       const targets = terminator.targets;
       for (let index = 0; index < targets.length; index += 1) {
-        const stop = projection.admit();
+        const stop = projection.admit("normal");
         if (stop !== null) return stop;
         const target = targets[index];
         if (target === undefined) throw new TypeError("A MIR switch requires its actual indexed successor.");
         visitAdmittedEdge(projection, "normal", target.target, null);
       }
-      const stop = projection.admit();
+      const stop = projection.admit("normal");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "normal", terminator.otherwise, null);
       return null;
     }
     case "check": case "call": case "invoke": {
-      const stop = projection.admit();
+      const stop = projection.admit("normal");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator);
       return visitUnwindEdge(terminator.unwind, projection);
     }
     case "array-start": {
-      const stop = projection.admit();
+      const stop = projection.admit("normal");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "normal", terminator.next, null);
       return visitUnwindEdge(terminator.extentFailure, projection) ?? visitUnwindEdge(terminator.allocationFailure, projection);
     }
     case "await": case "yield": case "delegate": {
-      const stop = projection.admit();
+      const stop = projection.admit("resume");
       if (stop !== null) return stop;
       visitAdmittedEdge(projection, "resume", terminator.resume, terminator);
       if (terminator.kind !== "await") {
-        const endStop = projection.admit();
+        const endStop = projection.admit("suspension-return");
         if (endStop !== null) return endStop;
         const returned = terminator.return;
         visitAdmittedEdge(projection, "suspension-return", returned.target, returned);

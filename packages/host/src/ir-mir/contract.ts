@@ -332,7 +332,7 @@ export type PrepareMirExecutionGraph = <Stop>(body: MirBody, roots: readonly Blo
   | { readonly kind: "invalid"; readonly block: BlockId; readonly reason: MirCompletionFault }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export type MirControlProjection<Stop> = { readonly admit: () => Stop | null } & (
+export type MirControlProjection<Stop> = { readonly admit: (kind: MirControlEdgeKind) => Stop | null } & (
   | { readonly kind: "targets"; readonly visit: (target: BlockId) => void }
   | { readonly kind: "topology"; readonly visit: (kind: MirControlEdgeKind, target: BlockId) => void }
   | { readonly kind: "edges"; readonly visit: (kind: MirControlEdgeKind, target: BlockId, destination: PlaceId | null) => void }

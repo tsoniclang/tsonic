@@ -668,6 +668,41 @@ test("the qualified graph retains actual successive unwind carriers and an endle
     { successors: [[1], [2], [2]], qualification: { blocks: [0, 1, 3], entries: [0] } }, 55, 55);
 });
 
+test("graphOfMir carries native array allocation failure through its actual finally", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(await loadFrontFixture(), `
+    export function read(values: Native[], value: Native): Native {
+      try { return [...values, value].length; } finally { value = value; }
+    }
+  `, true, ["read"]);
+  const original = input.snapshot.nativeFacts;
+  const nativeFacts = { ...original, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+  const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks[0]?.terminator.kind === "array-start").mir;
+  const start = body.blocks[0].terminator;
+  assert.deepEqual([start.extentFailure.kind, start.allocationFailure.kind], ["abort", "carry"]);
+  complete(product.graphOfMir(body, product.createAccount(limits)), { kind: "complete", value: {
+    successors: [[1, 2], [3], [4], [5], [6], [], []],
+    qualification: { blocks: [0, 1, 2, 3, 3, 5, 4], entries: [0] },
+  } }, "only allocation follows the unwind continuation; normal return follows its separate cleanup continuation");
+  for (const [maximumResultEntries, expectedReads] of [[4, 0], [5, 1]]) {
+    let reads = 0;
+    const carried = { ...start.allocationFailure, get target() { reads += 1; return start.allocationFailure.target; } };
+    const blocks = [...body.blocks];
+    blocks[0] = { ...blocks[0], terminator: { ...start, allocationFailure: carried } };
+    const account = product.createAccount({ ...limits, maximumResultEntries });
+    const stop = product.graphOfMir({ ...body, blocks }, account);
+    complete(stop, { kind: "resource-limit", dimension: "result-entries", maximum: maximumResultEntries }, "carried edge retention");
+    assert.equal(stop === product.accountFailure(account), true);
+    assert.equal(reads, expectedReads);
+  }
+});
+
 test("authored cleanup preserves qualified successor order and distinct return and unwind states at exact limits", async () => {
   const finite = await authoredCleanupBody(finiteCleanup, true, true);
   const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
