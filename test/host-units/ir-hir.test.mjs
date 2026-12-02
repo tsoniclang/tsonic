@@ -898,6 +898,7 @@ test("HIR contextual tuple assertion borrows only the authored literal, context 
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const { readType } = await import("../../packages/host/dist/ir-types/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function selected(flag: boolean): readonly [boolean, true] { return <const>(([flag, true])); }
@@ -908,25 +909,51 @@ test("HIR contextual tuple assertion borrows only the authored literal, context 
   const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [selected, direct] = module.tree.statements.nodes.map(node => node.body.statements.nodes[0].expression);
   const expected = selected.tsonic.views.contextual.value;
-  const literal = selected.expression.expression.expression;
-  const read = (node, admit = () => null) => product.checkedContextualTupleAssertionOf(node,
-    type => readType(captured.value.types, type).kind === "tuple", admit);
-  assert.deepEqual(read(selected), { kind: "complete", value: { product: expected, literal: literal.id } });
+  const outer = selected.expression;
+  const inner = outer.expression;
+  const literal = inner.expression;
+  const output = { kind: "complete", value: { product: expected, literal: literal.id } };
+  const isTuple = type => readType(captured.value.types, type).kind === "tuple";
+  const read = node => product.checkedContextualTupleAssertionOf(node, isTuple, () => null);
+  assert.equal(selected.kind, "TypeAssertionExpression");
+  assert.equal(outer.kind, "ParenthesizedExpression");
+  assert.equal(inner.kind, "ParenthesizedExpression");
+  assert.equal(literal.kind, "ArrayLiteralExpression");
+  assert.deepEqual(read(selected), output);
   assert.deepEqual(read(direct), { kind: "complete", value: null });
   assert.deepEqual(read({ ...selected, expression: { ...selected.expression, parent: literal.id } }), { kind: "complete", value: null });
-  const stop = { kind: "resource-limit" };
-  let reached = 0;
-  const refused = read({ ...selected, expression: {
-    ...selected.expression, get parent() { assert.fail("unadmitted assertion operand"); },
-  } }, () => ++reached === 2 ? stop : null);
-  assert.equal(refused.kind === "resource-stop" && refused.stop === stop, true);
+  const reads = [];
+  const retainedInner = { ...inner, get expression() { reads.push("inner operand"); return literal; } };
+  const retainedOuter = { ...outer, get expression() { reads.push("outer operand"); return retainedInner; } };
+  const retainedAssertion = { ...selected, get expression() { reads.push("assertion operand"); return retainedOuter; } };
+  const events = ["assertion operand", "outer operand", "inner operand", "original tuple", "contextual tuple"];
+  const finalWork = 6;
+  for (let maximumWork = 0; maximumWork <= finalWork; maximumWork += 1) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const inspect = () => product.checkedContextualTupleAssertionOf(retainedAssertion, type => {
+      reads.push(type === expected ? "contextual tuple" : "original tuple");
+      return isTuple(type);
+    }, () => chargeWork(account, 1));
+    const result = inspect();
+    if (maximumWork === finalWork) {
+      assert.deepEqual(result, output);
+      assert.equal(remainingWork(account), 0);
+    } else {
+      assert.equal(result.kind === "resource-stop" && result.stop === accountFailure(account)
+        && result.stop.dimension === "work" && result.stop.maximum === maximumWork, true, `work ${maximumWork}`);
+      const retry = inspect();
+      assert.equal(retry.kind === "resource-stop" && retry.stop === result.stop, true, `sticky work ${maximumWork}`);
+    }
+    assert.deepEqual(reads, events.slice(0, Math.max(0, maximumWork - 1)), `work ${maximumWork}`);
+  }
 });
 
 test("HIR tuple product proof follows admitted binding ordinals, not arbitrary initializer descendants", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
-  const { accountFailure, chargeResultEntries, chargeWork, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { accountFailure, chargeResultEntries, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
   const input = analysisInput(fixture, "sdk-minimal", `
     export function hole(flag: boolean): null { const [, [absent, other]] = <const>([flag, <const>[null, flag]]); return absent; }
     export function typed(flag: boolean): null { const [[absent, other]]: readonly [readonly [null, boolean]] = [[null, flag]]; return absent; }
@@ -936,18 +963,32 @@ test("HIR tuple product proof follows admitted binding ordinals, not arbitrary i
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
   const source = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
   const [hole, typed, asserted] = source.tree.statements.nodes.map(node => node.body.statements.nodes[0].declarationList.declarations.nodes[0]);
-  const grouping = hole.initializer.expression;
+  const assertion = hole.initializer;
+  const grouping = assertion.expression;
   const outer = grouping.expression;
-  const inner = outer.elements.nodes[1].expression;
+  const nested = outer.elements.nodes[1];
+  const inner = nested.expression;
+  assert.equal(assertion.kind, "TypeAssertionExpression");
+  assert.equal(grouping.kind, "ParenthesizedExpression");
+  assert.equal(nested.kind, "TypeAssertionExpression");
+  assert.equal(inner.kind, "ArrayLiteralExpression");
   const values = [outer.elements.nodes[0], outer.elements.nodes[1]];
   const reads = [];
+  const nestedValues = [...inner.elements.nodes];
+  Object.defineProperties(nestedValues, {
+    0: { get() { reads.push("first inner element"); return inner.elements.nodes[0]; } },
+    1: { get() { reads.push("second inner element"); return inner.elements.nodes[1]; } },
+  });
+  const retainedInner = { ...inner, elements: { ...inner.elements, nodes: nestedValues } };
+  const retainedNested = { ...nested, get expression() { reads.push("nested assertion operand"); return retainedInner; } };
   Object.defineProperties(values, {
     0: { get() { assert.fail("a hole must not pull an operand for a nested pattern"); } },
-    1: { get() { reads.push("nested operand"); return outer.elements.nodes[1]; } },
+    1: { get() { reads.push("nested operand"); return retainedNested; } },
   });
-  const owned = { ...hole, initializer: { ...hole.initializer, expression: { ...grouping,
-    expression: { ...outer, elements: { ...outer.elements, nodes: values } },
-  } } };
+  const retainedOuter = { ...outer, elements: { ...outer.elements, nodes: values } };
+  const retainedGrouping = { ...grouping, get expression() { reads.push("grouping operand"); return retainedOuter; } };
+  const retainedAssertion = { ...assertion, get expression() { reads.push("assertion operand"); return retainedGrouping; } };
+  const owned = { ...hole, get initializer() { reads.push("initializer"); return retainedAssertion; } };
   const invoke = (node, admit) => {
     const visited = [];
     const stop = product.visitCheckedInferredTupleProducts(node, admit, literal => { visited.push(literal.id); return null; });
@@ -957,19 +998,39 @@ test("HIR tuple product proof follows admitted binding ordinals, not arbitrary i
   let entries = 0;
   assert.deepEqual(invoke(owned, (units, records) => { work += units; entries += records; return null; }),
     { stop: null, visited: [outer.id, inner.id] });
-  assert.deepEqual(reads, ["nested operand"]);
-  for (const limits of [
-    ...Array.from({ length: work }, (_, maximumWork) => ({ maximumWork, maximumResultEntries: entries })),
-    ...Array.from({ length: entries }, (_, maximumResultEntries) => ({ maximumWork: work, maximumResultEntries })),
+  assert.deepEqual([work, entries], [17, 2]);
+  const getterSteps = [[1, "initializer"], [3, "assertion operand"], [4, "grouping operand"], [8, "nested operand"],
+    [10, "nested assertion operand"], [13, "first inner element"], [16, "second inner element"]];
+  assert.deepEqual(reads, getterSteps.map(([, event]) => event));
+  for (const [limits, lastStep, dimension] of [
+    ...Array.from({ length: work }, (_, cap) => [{ maximumWork: cap, maximumResultEntries: entries }, cap, "work"]),
+    [{ maximumWork: work, maximumResultEntries: 0 }, 4, "result-entries"],
+    [{ maximumWork: work, maximumResultEntries: 1 }, 10, "result-entries"],
+    [{ maximumWork: work, maximumResultEntries: entries }, work, null],
   ]) {
     reads.length = 0;
     const account = createAccount(limits);
-    const result = invoke(owned, (units, records) => chargeWork(account, units) ?? chargeResultEntries(account, records));
-    assert.notEqual(result.stop, null);
-    assert.equal(result.stop === accountFailure(account), true);
-    assert.deepEqual(result.visited, [outer.id, inner.id].slice(0, result.visited.length));
-    if (limits.maximumWork === 0 || limits.maximumResultEntries === 0) assert.deepEqual(reads, []);
+    const admit = (units, records) => chargeWork(account, units) ?? chargeResultEntries(account, records);
+    const result = invoke(owned, admit);
+    const label = JSON.stringify(limits);
+    if (dimension === null) {
+      assert.equal(result.stop, null, label);
+      assert.equal(remainingWork(account), 0);
+    } else {
+      assert.equal(result.stop === accountFailure(account) && result.stop?.dimension === dimension, true, label);
+      const retry = invoke(owned, admit);
+      assert.equal(retry.stop === result.stop, true, label);
+      assert.deepEqual(retry.visited, [], label);
+    }
+    assert.deepEqual(result.visited, [[4, outer.id], [10, inner.id]].filter(([step]) => step <= lastStep).map(([, id]) => id), label);
+    assert.deepEqual(reads, getterSteps.filter(([step]) => step <= lastStep).map(([, event]) => event), label);
   }
+  reads.length = 0;
+  const absent = createAccount({ maximumWork: 1, maximumResultEntries: 0 });
+  assert.deepEqual(invoke({ ...hole, get initializer() { reads.push("initializer"); return null; } },
+    (units, records) => chargeWork(absent, units) ?? chargeResultEntries(absent, records)), { stop: null, visited: [] });
+  assert.deepEqual(reads, ["initializer"]);
+  assert.equal(remainingWork(absent), 0);
   assert.deepEqual(invoke({ ...typed, get initializer() { assert.fail("an annotated binding does not select the inferred product"); } }, () => null),
     { stop: null, visited: [] });
   assert.deepEqual(invoke({ ...asserted, initializer: { ...asserted.initializer,

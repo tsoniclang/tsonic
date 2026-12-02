@@ -1,4 +1,4 @@
-import type { ApplicationSyntaxReceipt, ArrayLiteralExpression, BindingElement, BindingName, BindingPattern, CheckedContextualTupleAssertionOf, CheckedPhase, Expression, HirNode, IndexSyntaxTree, ParameterSyntaxReceipt, RetainedSyntaxNode, SyntaxStructureReceipt,
+import type { ApplicationSyntaxReceipt, ArrayLiteralExpression, BindingElement, BindingName, BindingPattern, CheckedContextualTupleAssertionOf, CheckedPhase, Expression, HirNode, IndexSyntaxTree, ParameterSyntaxReceipt, ParenthesizedExpression, RetainedSyntaxNode, SyntaxStructureReceipt,
   DefaultInitializerOwner, BindingElementSyntaxReceipt, OrdinarySyntaxPhase, Phase, SyntaxArgumentListReceipt, SyntaxForest, SyntaxNode, SyntaxRootSlot, SyntaxWalkAdmission, UnparenthesizedExpression,
   SyntaxCallArgumentsImage, SyntaxInitializerImage, VisitCheckedInferredTupleProducts, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
 import type { BodyId, CandidateListId, DefId, Derivation, ItemNodeRef, LocalId, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -30,19 +30,20 @@ export const checkedContextualTupleAssertionOf: CheckedContextualTupleAssertionO
   if (read.kind !== "available" || target.kind !== "available" || target.value !== read.value
     || contextual.kind !== "available" || contextual.value === null || contextual.value === read.value)
     return noContextualTupleProduct();
-  let parent = node.id;
-  let operand = node.expression;
+  let source: typeof node | ParenthesizedExpression<CheckedPhase> = node;
+  let operand: Expression<CheckedPhase>;
   for (;;) {
     const step = admit();
     if (step !== null) return { kind: "resource-stop", stop: step };
+    const parent = source.id;
+    operand = source.expression;
     if (operand.parent !== parent) return noContextualTupleProduct();
     const views = operand.kind === "ParenthesizedExpression" ? operand.tsonic.views
       : operand.kind === "ArrayLiteralExpression" && operand.tsonic.role === "value" ? operand.tsonic.value.views : null;
     if (views?.read.kind !== "available" || views.read.value !== read.value
       || views.contextual.kind !== "available" || views.contextual.value !== contextual.value) return noContextualTupleProduct();
     if (operand.kind !== "ParenthesizedExpression") break;
-    parent = operand.id;
-    operand = operand.expression;
+    source = operand;
   }
   for (const type of [read.value, contextual.value]) {
     const step = admit();
@@ -71,9 +72,11 @@ export const visitCheckedInferredTupleProducts: VisitCheckedInferredTupleProduct
   let pattern: BindingName<CheckedPhase> = name;
   let pending: PendingTupleSlots | null = null;
   for (;;) {
-    while (expression !== null) {
+    if (expression !== null) {
       const reached = admit(1, 0);
       if (reached !== null) return reached;
+    }
+    while (expression !== null) {
       if (expression.parent !== parent) break;
       if (expression.kind === "AsExpression" || expression.kind === "TypeAssertionExpression") {
         const type = expression.type;
@@ -95,6 +98,8 @@ export const visitCheckedInferredTupleProducts: VisitCheckedInferredTupleProduct
         break;
       }
       parent = expression.id;
+      const reached = admit(1, 0);
+      if (reached !== null) return reached;
       expression = expression.expression;
     }
     expression = null;
