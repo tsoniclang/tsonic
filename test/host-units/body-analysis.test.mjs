@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Session } from "node:inspector";
+import { isDeepStrictEqual } from "node:util";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -178,6 +179,7 @@ let bodyNodes;
 let callSummary;
 let scalarArgument;
 let applyScalarCall;
+let bindCallInitialization;
 let joinOrigins;
 let appliedOrigins;
 let noCallBoundary;
@@ -217,7 +219,7 @@ before(async () => {
   ({ sourceOccurrences, selectedSourceApplication, orderedRows } = await import("../../packages/host/dist/analyses/body/source.js"));
   ({ bodyNodes } = await import("../../packages/host/dist/ir-facts/verify-body-nodes.js"));
   const calls = await import("../../packages/host/dist/analyses/body/calls.js");
-  ({ scalarArgument, applyScalarCall, callValueEffects } = calls);
+  ({ scalarArgument, applyScalarCall, bindCallInitialization, callValueEffects } = calls);
   callSummary = (deps, mir, operation, source = unexpectedExpandedApplication) => calls.callSummary(deps, mir, operation, source);
   ({ noCallBoundary } = await import("../../packages/host/dist/analyses/body/open-calls.js"));
   const originValues = await import("../../packages/host/dist/analyses/body/values.js");
@@ -516,6 +518,7 @@ test("error taint follows the real edge and cell rather than suppressing an unre
 });
 
 test("a real placed captured-location initializer discharges its root read against the caller's actual provided slot", async () => {
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { program, child, internal } = locationDefaultProgram("body-round.located-default");
   const initializer = fixture(child);
   const caller = fixture(program, internal, 1);
@@ -546,6 +549,41 @@ test("a real placed captured-location initializer discharges its root read again
   assert.equal(pair.summary.arena.contexts.length, 1, "the internal call context is not an external captured environment");
   assert.deepEqual(pair.summary.initialization.points, [{ kind: "return" }]);
   assert.equal(childPair.summary.initialization.points[0].kind, "need", "application does not mutate away the child's original read");
+  const bind = (bounds, readable) => {
+    const account = createAccount(bounds);
+    const original = childPair.summary.initialization;
+    const cells = original.cells.slice();
+    assert.equal(cells.length, 1);
+    const reads = [];
+    Object.defineProperty(cells, 0, { get() {
+      assert.equal(readable, true, "admit the reached callee cell before pulling it");
+      const { work, entries } = InvocationAccount.stateOf(account);
+      reads.push([work, entries]);
+      return original.cells[0];
+    } });
+    const summary = { ...childPair.summary, initialization: { ...original, cells } };
+    const invoke = () => bindCallInitialization({ ...caller.deps, account }, call.terminator, summary, pair.facts.arena,
+      [{ kind: "cell", index: pair.facts.arena.contexts[1].captures[0].cell }]);
+    return { account, result: invoke(), invoke, reads };
+  };
+  for (const [bounds, dimension] of [
+    [{ ...limits, maximumWork: 1 }, "work"],
+    [{ ...limits, maximumResultEntries: 12 }, "result-entries"],
+  ]) {
+    const { account, result, invoke, reads } = bind(bounds, false);
+    assert.strictEqual(result, accountFailure(account));
+    assert.equal(result.dimension, dimension);
+    assert.strictEqual(invoke(), result);
+    assert.deepEqual(reads, []);
+  }
+  const bound = bind(limits, true);
+  assert.equal(bound.result.kind, "complete");
+  assert.deepEqual(bound.reads[0], [2, 13], "both existing charges precede the first callee cell read");
+  assert.deepEqual(bound.result.value.find(row => row.point.kind === "need" && row.cell !== null)?.cell, { kind: "cell", index: 0 });
+  const { work, entries } = InvocationAccount.stateOf(bound.account);
+  const exact = bind({ maximumWork: work, maximumResultEntries: entries }, true);
+  assert.equal(isDeepStrictEqual(exact.result, bound.result), true, "exact binding caps preserve the result");
+  assert.deepEqual(exact.reads, bound.reads);
   const invalidOrigins = { ...pair.facts, arena: { ...pair.facts.arena, origins: pair.facts.arena.origins.map((row, index) =>
     index === 0 ? { ...row, producers: [0] } : row) } };
   const checked = verifyFacts(invalidOrigins, caller.input.mir, caller.factsContext, createAccount(limits));
@@ -4705,7 +4743,8 @@ function referenceRound(name) {
     point: { block: block.id, statement: null }, initial, state };
 }
 
-test("the direct least round evaluates its supplied argument without applying either continuation", () => {
+test("the direct least round evaluates its supplied argument without applying either continuation", async () => {
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
   const { current, target, summary, operation, point, pair, initial, state } = referenceRound("body-round.direct-least");
   const entry = target.input.mir.entries.find(row => row.provided === target.execution.provided);
   assert.ok(entry);
@@ -4716,6 +4755,42 @@ test("the direct least round evaluates its supplied argument without applying ei
   assert.equal(selected.value.value.summary.returns, false);
   assert.equal(selected.value.value.summary.unwinds, false);
   assert.deepEqual(selected.value.value.facts.origins.invocations, []);
+  const syntax = sourceOccurrences(current.input.tir, createAccount(limits)).value.get(operation.tir.node);
+  const application = selectedSourceApplication(syntax);
+  assert.ok(application);
+  const authored = application.arguments[0];
+  const lowered = operation.arguments[0];
+  assert.equal(authored.kind, "provided");
+  assert.equal(lowered.kind, "value");
+  const measure = (maximumWork, summaryOf) => {
+    const account = createAccount({ ...limits, maximumWork });
+    const sourceReads = [];
+    const mirReads = [];
+    const work = () => InvocationAccount.stateOf(account).work;
+    Object.defineProperty(application.arguments, 0, { configurable: true, get() { sourceReads.push(work()); return authored; } });
+    Object.defineProperty(operation.arguments, 0, { configurable: true, get() { mirReads.push(work()); return lowered; } });
+    try {
+      const result = analyzeBodyRound({ ...current.deps, account, summaryOf }, current.input);
+      return { result, account, sourceReads, mirReads };
+    } finally {
+      Object.defineProperty(application.arguments, 0, { value: authored, writable: true, configurable: true, enumerable: true });
+      Object.defineProperty(operation.arguments, 0, { value: lowered, writable: true, configurable: true, enumerable: true });
+    }
+  };
+  const priorSummary = () => ({ kind: "prior-summary", summary });
+  const stable = analyzeBodyRound({ ...current.deps, account: createAccount(limits), summaryOf: priorSummary }, current.input);
+  for (const [label, summaryOf, expected] of [["least", () => least, selected], ["prior summary", priorSummary, stable]]) {
+    const whole = measure(limits.maximumWork, summaryOf);
+    assert.equal(isDeepStrictEqual(whole.result, expected), true, label);
+    const frontier = whole.mirReads.at(-1);
+    assert.equal(typeof frontier, "number", label);
+    assert.deepEqual(whole.sourceReads, [frontier], `${label}: MIR operand admission precedes the authored argument pull`);
+    const cut = measure(frontier - 1, summaryOf);
+    assert.strictEqual(cut.result, accountFailure(cut.account));
+    assert.equal(cut.result.dimension, "work", label);
+    assert.deepEqual(cut.mirReads, whole.mirReads.slice(0, -1), label);
+    assert.deepEqual(cut.sourceReads, [], label);
+  }
   const boundary = { origins: state, contents: new Set() };
   const account = createAccount(limits);
   const effects = valueProblem({ ...current.deps, account }, current.input, pair.facts.arena,
@@ -4725,8 +4800,6 @@ test("the direct least round evaluates its supplied argument without applying ei
   const noContinuation = { ...operation, get destination() { assert.fail("a least value edge cannot apply a selected destination"); },
     get unwind() { assert.fail("a least value edge cannot apply an unwind effect"); } };
   assert.deepEqual(effects.terminator(noContinuation, boundary, account, point.block), []);
-  const stable = analyzeBodyRound({ ...current.deps, account: createAccount(limits),
-    summaryOf: () => ({ kind: "prior-summary", summary }) }, current.input);
   const prior = checkedPair(current, stable);
   assert.equal(prior.summary.returns, true);
   assert.equal(prior.facts.origins.invocations.length, pair.facts.origins.invocations.length);
@@ -4833,6 +4906,72 @@ test("a private mutual round transports an actual prior detector to both stable 
     }
   } finally {
     pipelineWiring.summaries.convergeComponent = converge;
+    pipelineWiring.bodyAnalysis.analyzeBodyRound = round;
+  }
+});
+
+test("an acyclic caller borrows the actual completed error before publishing its own result position", async () => {
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const source = "function fail(value:boolean):boolean { let unread:boolean; return unread; } "
+    + "export function relay(value:boolean):boolean { return fail(value); }";
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", source, ["relay"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok");
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, checked.value, account);
+  assert.equal(typed.kind, "ok");
+  const round = pipelineWiring.bodyAnalysis.analyzeBodyRound;
+  let received;
+  pipelineWiring.bodyAnalysis.analyzeBodyRound = (deps, roundInput) => round({ ...deps, summaryOf: (key, admittedKey) => {
+    const answer = deps.summaryOf(key, admittedKey);
+    if (!("kind" in answer) && "kind" in answer.value && answer.value.kind === "error")
+      received = { deps, roundInput, answer, admittedKey };
+    return answer;
+  } }, roundInput);
+  try {
+    const result = analyzeTypedSource(input, typed.value, account);
+    assert.equal(result.kind, "refused");
+    assert.deepEqual(result.diagnostics.map(diagnostic => [diagnostic.code.rendered, diagnostic.site.origin.start]),
+      [["TSONIC_READ_BEFORE_INITIALIZATION", source.lastIndexOf("unread")]]);
+    assert.ok(received);
+    const { deps, roundInput, answer, admittedKey } = received;
+    const ground = answer.unit;
+    assert.equal(ground.position.kind, "execution-result");
+    const completed = typed.value.database.errorOf(ground);
+    assert.equal(completed.kind, "completed");
+    assert.deepEqual(completed.error, answer.value);
+    assert.equal(completed.error.causes[0].unit.position.kind, "execution-source-node");
+    const execution = executionKey(roundInput.execution);
+    assert.notEqual(execution, ground.position.execution);
+    assert.deepEqual(typed.value.database.errorOf({ request: deps.unit, position: { kind: "execution-result", execution } }), {
+      kind: "completed", error: { kind: "error", causes: [{ kind: "unit", unit: ground }] },
+    });
+    const replay = maximumResultEntries => {
+      const replayAccount = createAccount({ ...limits, maximumResultEntries });
+      const reads = [];
+      const output = analyzeBodyRound({ ...deps, account: replayAccount, summaryOf: (_key, selected) => {
+        assert.equal(selected, admittedKey);
+        return { value: answer.value, get unit() { reads.push(InvocationAccount.stateOf(replayAccount).entries); return ground; } };
+      } }, roundInput);
+      return { replayAccount, reads, output };
+    };
+    const whole = replay(limits.maximumResultEntries);
+    assert.equal(whole.output.kind, "complete");
+    assert.strictEqual(whole.output.value.value.causes[0].unit, ground);
+    assert.deepEqual(whole.output.value.emissions, []);
+    assert.equal(whole.reads.length, 1);
+    const [entries] = whole.reads;
+    const cut = replay(entries - 1);
+    assert.strictEqual(cut.output, accountFailure(cut.replayAccount));
+    assert.equal(cut.output.dimension, "result-entries");
+    assert.deepEqual(cut.reads, []);
+  } finally {
     pipelineWiring.bodyAnalysis.analyzeBodyRound = round;
   }
 });

@@ -284,15 +284,18 @@ export function bindCallInitialization(deps: BodyRoundDeps, operation: Extract<M
   DataflowResult<readonly BoundInitializationRow[]> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 12);
   if (setup !== null) return setup;
+  const table = summary.initialization;
+  const formals = table.cells;
   const cells = [];
-  for (const cell of summary.initialization.cells) {
+  for (let index = 0; index < formals.length; index += 1) {
     const read = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
     if (read !== null) return read;
-    cells.push(requirePresent(bindings[cell], { owner: "analyses/body", query: null, origin: operation.origin,
+    const cell = formals[index];
+    cells.push(requirePresent(cell === undefined ? undefined : bindings[cell], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "A callee initialization formal retains its actual caller cell binding." }));
   }
   return bindInitialization({ application: { owner: { kind: "summary", key: summary.key }, arena: summary.arena,
-    table: summary.initialization, binding: { cells, events: [] } }, caller, events: [] },
+    table, binding: { cells, events: [] } }, caller, events: [] },
   { account: deps.account, maximumConditionAlternatives: deps.limits.maximumConditionAlternatives,
     refusal: callRelationRefusal(deps, operation, "maximumConditionAlternatives"), eventCount: 0 });
 }

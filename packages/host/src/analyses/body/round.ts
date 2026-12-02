@@ -810,10 +810,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     return null;
   };
-  const readCallArgument = (operation: Extract<MirTerminator, { readonly kind: "call" }>, argument: TirArgument | undefined,
+  const readCallArgument = (operation: Extract<MirTerminator, { readonly kind: "call" }>, sourceArguments: readonly TirArgument[],
     index: number, assigned: AssignedState, point: MirPoint, retain?: (operand: MirOperand) => DataflowStop | null): DataflowStop | null => {
     const selected = scalarArgument(deps, operation, index);
     if (selected.kind !== "complete") return selected;
+    const argument = sourceArguments[index];
     if (argument?.kind !== "provided" || argument.parameter !== index)
       return bodyFrontier("A selected fixed argument retains its actual provided occurrence and formal declaration.");
     const stopped = read(selected.value, argument.expression, assigned, point);
@@ -1004,7 +1005,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const provided = least ? selected.execution.provided : isCallError(selected) ? selected.provided : selected.key.execution.provided;
         const source = sourceApplication(terminator).arguments;
         for (let index = 0; index < provided; index += 1) {
-          const stopped = readCallArgument(terminator, source[index], index, assigned, point);
+          const stopped = readCallArgument(terminator, source, index, assigned, point);
           if (stopped !== null) return stopped;
         }
       }
@@ -1082,13 +1083,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         for (let index = 0; index < signature.parameters.length; index += 1) {
           const argumentWork = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
           if (argumentWork !== null) return argumentWork;
-          const sourceArgument = actual.arguments[index];
           const parameter = requirePresent(signature.parameters[index], { owner: "analyses/body", query: null, origin: terminator.origin,
             message: "An actual fixed call retains every selected signature parameter." });
           const formal: ArgumentTransport["formal"] = { owner: { kind: "summary", key: summary.key },
             producer: requirePresent(formals.get(index), { owner: "analyses/body", query: null, origin: terminator.origin,
               message: "A selected scalar call retains its actual callee formal producer." }) };
           if (parameter.kind === "rest") {
+            const sourceArgument = actual.arguments[index];
             const selected = actual.callee.decision.parameters[index];
             if (selected?.kind !== "array-rest" || selected.parameter !== index)
               return bodyFrontier("A native rest entry requires the actual passed array ABI operand.");
@@ -1140,13 +1141,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             continue;
           }
           if (index >= provided) {
+            const sourceArgument = actual.arguments[index];
             if (sourceArgument?.kind !== "omitted" || sourceArgument.parameter !== index)
               return bodyFrontier("An omitted formal retains its exact selected omitted disposition.");
             arguments_.push({ kind: "omitted" });
             transports.push({ kind: "omitted", parameter: parameter.declaration, parameterIndex: index, formal });
             continue;
           }
-          const readResult = readCallArgument(terminator, sourceArgument, index, assigned, point, argument => {
+          const readResult = readCallArgument(terminator, actual.arguments, index, assigned, point, argument => {
             const paid = chargeWork(account, 1);
             if (paid !== null) return paid;
             const mapping = actual.callee.decision.parameters[index];
