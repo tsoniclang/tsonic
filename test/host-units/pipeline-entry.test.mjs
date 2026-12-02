@@ -315,7 +315,7 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const metadataOperandWork = 29;
   const checkedCalls = 2 * 3;
   const checkedOfferWork = checkedCalls * 8;
-  const exactWork = 122730 + familyInventoryWork + metadataOperandWork + checkedOfferWork + result.value.index.initialization.external.reduce((work, entry) =>
+  const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + result.value.index.initialization.external.reduce((work, entry) =>
     work + 1 + entry.definitions[0].length, 0);
   const exactRecords = 16567;
   assert.equal(run(exactWork, exactRecords).kind, "ok");
