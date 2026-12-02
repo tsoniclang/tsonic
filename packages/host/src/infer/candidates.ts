@@ -43,17 +43,11 @@ export function candidateEndpoints(deps: InferenceInputs, candidate: HirCandidat
   if (candidate.appliedSignature.value !== endpoint.signature) {
     const original = readSignature(deps.types, endpoint.signature);
     const applied = readSignature(deps.types, candidate.appliedSignature.value);
-    if (original.typeParameters.length === 0)
-      return notInferredYet("ConstraintsOf", "the authoritative applied signature of a non-generic candidate", null);
     const bindings = candidate.bindings.value;
     if (original.declaration !== endpoint.declaration || applied.declaration !== endpoint.declaration
       || applied.typeParameters.length !== 0 || original.kind !== applied.kind
-      || bindings.methodBindings.length !== original.typeParameters.length
-      || bindings.classBindings.length !== 0 || bindings.capturedBindings.length !== 0 || bindings.selfBindings.length !== 0
-      || original.typeParameters.some((parameter, index) => {
-        const binding = bindings.methodBindings[index];
-        return binding?.kind !== "bound" || binding.parameter !== parameter.declaration;
-      })) return callerDefect("ConstraintsOf", "an applied signature requires the actual callable's original parameter bindings");
+      || bindings.classBindings.length + bindings.methodBindings.length + bindings.capturedBindings.length + bindings.selfBindings.length === 0)
+      return callerDefect("ConstraintsOf", "an applied signature requires the actual callable's original lexical bindings");
   }
   if (endpoint.role !== "advertised") return { advertised: endpoint, api: endpoint };
   const header = deps.callableFamilyOf(endpoint.declaration);

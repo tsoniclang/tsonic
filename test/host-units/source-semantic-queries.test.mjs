@@ -446,6 +446,7 @@ test("a selected generic rest proves the actual native element beneath the erase
   const original = table.signatures[template.signature];
   const erased = table.signatures[candidate.appliedSignature.value];
   const selected = table.signatures[instance.signature];
+  const scope = captured.value.descriptions.get(candidate.declaration).generics;
   const carrier = signature => table.terms[signature.parameters[0].type];
   assert.equal(carrier(original).kind, "array");
   assert.equal(table.terms[carrier(original).element].kind, "param");
@@ -454,7 +455,7 @@ test("a selected generic rest proves the actual native element beneath the erase
   assert.equal(analyzeHostProgram(input).kind, "ok");
   let work = 0;
   let entries = 0;
-  assert.equal(verifyDirectNativeSignature(table, original, erased, selected, candidate.bindings.value, (read, retain) => {
+  assert.equal(verifyDirectNativeSignature(table, original, erased, selected, scope, candidate.bindings.value, (read, retain) => {
     work += read;
     entries += retain;
     return null;
@@ -462,12 +463,12 @@ test("a selected generic rest proves the actual native element beneath the erase
   for (const [maximumWork, maximumCreatedRecords] of [[work - 1, entries], [work, entries - 1]]) {
     const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
     const admit = (read, retain) => admitTypePublicationStep(account, read, retain);
-    const stop = verifyDirectNativeSignature(table, original, erased, selected, candidate.bindings.value, admit);
+    const stop = verifyDirectNativeSignature(table, original, erased, selected, scope, candidate.bindings.value, admit);
     assert.equal(stop === typePublicationRefusalOf(account), true);
     const unread = { get declaration() { assert.fail("a stopped array slot proof cannot reopen the original"); } };
-    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, candidate.bindings.value, admit) === stop, true);
+    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, scope, candidate.bindings.value, admit) === stop, true);
   }
-  assert.equal(verifyDirectNativeSignature(table, original, erased, erased, candidate.bindings.value, () => null), false);
+  assert.equal(verifyDirectNativeSignature(table, original, erased, erased, scope, candidate.bindings.value, () => null), false);
 });
 
 test("an unopened generic retains its authored native return as a qualified deferred embedding", async () => {
@@ -562,6 +563,7 @@ test("a native generic uses its placed integer signature and reports only the in
   const erased = table.signatures[appliedSignature.value];
   const source = table.signatures[original.signature];
   const selected = table.signatures[chosen.signature];
+  const scope = captured.value.descriptions.get(source.declaration).generics;
   assert.notEqual(selected.id, erased.id);
   assert.equal(table.terms[erased.result].primitive, "float64");
   assert.equal(table.terms[selected.result].primitive, "int32");
@@ -577,7 +579,7 @@ test("a native generic uses its placed integer signature and reports only the in
   assert.deepEqual(called.map(body => body.kind), ["template"]);
 
   const steps = [];
-  assert.equal(verifyDirectNativeSignature(table, source, erased, selected, bindings.value, (work, entries) => {
+  assert.equal(verifyDirectNativeSignature(table, source, erased, selected, scope, bindings.value, (work, entries) => {
     steps.push({ work, entries });
     return null;
   }), true);
@@ -585,12 +587,12 @@ test("a native generic uses its placed integer signature and reports only the in
   for (const [maximumWork, maximumCreatedRecords] of [[total("work") - 1, total("entries")], [total("work"), total("entries") - 1]]) {
     const work = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
     const admit = (steps, entries) => admitTypePublicationStep(work, steps, entries);
-    const stopped = verifyDirectNativeSignature(table, source, erased, selected, bindings.value, admit);
+    const stopped = verifyDirectNativeSignature(table, source, erased, selected, scope, bindings.value, admit);
     assert.equal(stopped === typePublicationRefusalOf(work), true);
     const unread = { get declaration() { assert.fail("a stopped signature proof cannot reopen the original"); } };
-    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, bindings.value, admit) === stopped, true);
+    assert.equal(verifyDirectNativeSignature(table, unread, erased, selected, scope, bindings.value, admit) === stopped, true);
   }
-  assert.equal(verifyDirectNativeSignature(table, source, erased, erased, bindings.value, () => null), false,
+  assert.equal(verifyDirectNativeSignature(table, source, erased, erased, scope, bindings.value, () => null), false,
     "the checker row cannot itself satisfy the selected native completion");
 
   const loss = await buildNativeInt32Input(fixture, definition

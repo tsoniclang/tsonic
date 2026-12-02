@@ -306,7 +306,7 @@ export interface TypeVerificationInput {
 export type VerifyTypes = (input: TypeVerificationInput) => readonly Violation<TypeRule, TypeSite>[];
 
 export type VerifyDirectNativeSignature = <Stop extends object>(
-  table: TypeTable, original: Signature, checked: Signature, selected: Signature, bindings: BindingVector,
+  table: TypeTable, original: Signature, checked: Signature, selected: Signature, scope: BindingScope, bindings: BindingVector,
   admit: (work: number, entries: number) => Stop | null,
 ) => boolean | Stop;
 

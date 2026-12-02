@@ -1672,17 +1672,30 @@ function authoredSelfOwner(scope: CaptureScope, type: Type, syntax: Node): Node 
   const ast = scope.checked.ast;
   let annotation = syntax;
   let parent = ast.parent(annotation);
-  while (parent !== undefined && ast.kindName(parent) !== "KindMethodSignature") {
-    if (!admit(scope, "edges")) return undefined;
+  let method: "KindMethodSignature" | "KindMethodDeclaration" | undefined;
+  while (parent !== undefined) {
     const kind = ast.kindName(parent);
+    if (kind === "KindMethodSignature" || kind === "KindMethodDeclaration") {
+      method = kind;
+      break;
+    }
+    if (!admit(scope, "edges")) return undefined;
     if (kind === "KindParameter" ? ast.typeNode(parent) !== annotation : !typeNodeKinds.includes(kind.replace(/^Kind/u, "")))
       return undefined;
     annotation = parent;
     parent = ast.parent(annotation);
   }
-  if (parent === undefined || ast.typeNode(parent) !== annotation && ast.kindName(annotation) !== "KindParameter") return undefined;
+  if (parent === undefined || method === undefined
+    || ast.typeNode(parent) !== annotation && ast.kindName(annotation) !== "KindParameter") return undefined;
   const owner = ast.parent(parent);
-  if (owner === undefined || ast.kindName(owner) !== "KindInterfaceDeclaration") return undefined;
+  if (owner === undefined) return undefined;
+  const kind = ast.kindName(owner);
+  if (method === "KindMethodDeclaration") {
+    if (kind !== "KindClassDeclaration" && kind !== "KindClassExpression") return undefined;
+    const symbol = scope.checker.getTypeSymbol(type);
+    return symbol !== undefined && scope.checker.getSymbolValueDeclaration(symbol) === owner ? owner : undefined;
+  }
+  if (kind !== "KindInterfaceDeclaration") return undefined;
   const symbol = scope.checker.getSymbolAtLocation(ast.name(owner));
   return symbol !== undefined && scope.checker.getTypeSymbol(type) === symbol ? owner : undefined;
 }
@@ -3405,14 +3418,14 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
     if (!admit(scope, "edges")) return null;
     const owner = authoredSelfOwner(scope, type, binder);
     if (scope.meter.refusal !== null) return null;
-    if (owner === undefined) throw new TypeError("front: a self type requires its actual authored interface method owner");
+    if (owner === undefined) throw new TypeError("front: a self type requires its actual authored method owner");
     const authored = sourceType(scope, { kind: "annotation", node: binder });
     if (scope.meter.refusal !== null) return null;
     if (authored?.type !== type || authored.causes.length !== 0)
       throw new TypeError("front: a self type requires its actual authored checker answer");
     const source = referenceTo(scope, scope.program, owner);
     if (scope.meter.refusal !== null) return null;
-    if (source === null) return throwInvariant(invariant("A self type requires its actual captured interface owner."));
+    if (source === null) return throwInvariant(invariant("A self type requires its actual captured nominal owner."));
     return { kind: "self", owner: source };
   }
   const symbol = scope.checker.getTypeSymbol(type);

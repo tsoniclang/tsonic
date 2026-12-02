@@ -1,7 +1,7 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf,
   VerifyDirectNativeSignature } from "./contract.js";
-import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeTable, TypeTerm } from "./data.js";
+import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeIntegerPrimitive } from "./native-facts.js";
 
 function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]): boolean {
@@ -27,7 +27,7 @@ function booleanPairBase(payload: TypeTerm | undefined, expected: TyId | null,
     && right.value.value !== left.value.value ? left.base : undefined;
 }
 
-export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, original, checked, selected, bindings, admit) => {
+export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, original, checked, selected, scope, bindings, admit) => {
   const setup = admit(1, 0);
   if (setup !== null) return setup;
   if (original.declaration === null || original.declaration !== checked.declaration || original.declaration !== selected.declaration
@@ -36,21 +36,49 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
     || original.composition !== null || checked.composition !== null || selected.composition !== null
     || checked.parameters.length !== original.parameters.length || selected.parameters.length !== original.parameters.length
     || checked.typeParameters.length !== 0 || selected.typeParameters.length !== 0
-    || bindings.classBindings.length !== 0 || bindings.selfBindings.length !== 0 || bindings.capturedBindings.length !== 0
-    || bindings.methodBindings.length !== original.typeParameters.length) return false;
+    || scope.methodParameters.length !== original.typeParameters.length || bindings.methodBindings.length !== scope.methodParameters.length
+    || bindings.classBindings.length !== scope.classParameters.length || bindings.capturedBindings.length !== scope.capturedParameters.length
+    || bindings.selfBindings.length !== scope.selfOwners.length) return false;
   const reserve = admit(1, 1);
   if (reserve !== null) return reserve;
-  const actual = new Map<DefId, TyId>();
-  for (let position = 0; position < bindings.methodBindings.length; position += 1) {
-    const row = admit(1, 0);
-    if (row !== null) return row;
-    const binder = original.typeParameters[position];
-    const binding = bindings.methodBindings[position];
-    if (binder === undefined || binding?.kind !== "bound" || binding.parameter !== binder.declaration) return false;
-    const retain = admit(1 + binding.parameter.length, 1);
-    if (retain !== null) return retain;
-    if (actual.has(binding.parameter)) return false;
-    actual.set(binding.parameter, binding.type);
+  const actual = new Map<DefId, TyId | null>();
+  const collect = (parameters: readonly DefId[], values: readonly TypeBinding[], method: boolean) => {
+    for (let position = 0; position < values.length; position += 1) {
+      const row = admit(1, 0);
+      if (row !== null) return row;
+      const binder = parameters[position];
+      const binding = values[position];
+      if (binder === undefined || binding?.parameter !== binder
+        || method && (binding.kind !== "bound" || original.typeParameters[position]?.declaration !== binder)) return false;
+      const retain = admit(1 + binder.length, 1);
+      if (retain !== null) return retain;
+      if (actual.has(binder)) return false;
+      actual.set(binder, binding.kind === "bound" ? binding.type : null);
+    }
+    return true;
+  };
+  const classes = collect(scope.classParameters, bindings.classBindings, false);
+  if (classes !== true) return classes;
+  const methods = collect(scope.methodParameters, bindings.methodBindings, true);
+  if (methods !== true) return methods;
+  const captures = collect(scope.capturedParameters, bindings.capturedBindings, false);
+  if (captures !== true) return captures;
+  let self: Map<DefId, TyId | null> | null = null;
+  if (bindings.selfBindings.length !== 0) {
+    const ready = admit(1, 1);
+    if (ready !== null) return ready;
+    self = new Map();
+    for (let position = 0; position < bindings.selfBindings.length; position += 1) {
+      const row = admit(1, 0);
+      if (row !== null) return row;
+      const owner = scope.selfOwners[position];
+      const binding = bindings.selfBindings[position];
+      if (owner === undefined || binding?.owner !== owner) return false;
+      const retain = admit(1 + owner.length, 1);
+      if (retain !== null) return retain;
+      if (self.has(owner)) return false;
+      self.set(owner, binding.kind === "bound" ? binding.type : null);
+    }
   }
   const slot = (authored: TyId, erased: TyId, native: TyId,
     role: "formal" | "optional" | "rest" | "operand" | "optional-operand"): boolean | NonNullable<ReturnType<typeof admit>> => {
@@ -107,9 +135,14 @@ export const verifyDirectNativeSignature: VerifyDirectNativeSignature = (table, 
       return true;
     }
     if (role === "optional-operand" && term.kind !== "param") return false;
-    const key = term.kind === "param" ? admit(term.parameter.length, 0) : null;
-    if (key !== null) return key;
-    const expected = term.kind === "param" ? actual.get(term.parameter) : authored;
+    let expected: TyId | undefined = authored;
+    if (term.kind === "param" || term.kind === "self") {
+      const operand = term.kind === "param" ? term.parameter : term.owner;
+      const key = admit(operand.length, 0);
+      if (key !== null) return key;
+      const binding = term.kind === "param" ? actual.get(operand) : self?.get(operand);
+      expected = binding === null ? authored : binding;
+    }
     if (expected !== native) return false;
     if (erased === native) return true;
     if (role === "optional-operand") {

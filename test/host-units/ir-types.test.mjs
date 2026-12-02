@@ -88,23 +88,94 @@ test("native signature proof admits each direct nominal argument and rejects cro
   const erased = signatureRow(1, 5);
   const selected = signatureRow(2, 6);
   const bindings = { classBindings: [], methodBindings: [{ kind: "bound", parameter, type: 0 }], capturedBindings: [], selfBindings: [] };
+  const scope = { classParameters: [], methodParameters: [parameter], capturedParameters: [], selfOwners: [] };
   const verify = product.verifyDirectNativeSignature;
-  assert.equal(verify(table, original, erased, selected, bindings, work => { spent += work; return null; }), true);
+  assert.equal(verify(table, original, erased, selected, scope, bindings, work => { spent += work; return null; }), true);
   assert.equal(calls.length, 1);
   const stopBeforeLaterSlot = calls.pop() - 1;
   const work = product.createTypePublicationWork({ maximumWork: stopBeforeLaterSlot, maximumCreatedRecords: 10 });
   const admit = (count, entries) => product.admitTypePublicationStep(work, count, entries);
-  const stopped = verify(table, original, erased, selected, bindings, admit);
+  const stopped = verify(table, original, erased, selected, scope, bindings, admit);
   assert.deepEqual(stopped, { kind: "resource-limit", dimension: "work", maximum: stopBeforeLaterSlot });
   assert.equal(stopped === product.typePublicationRefusalOf(work), true);
   assert.deepEqual(calls, []);
-  assert.equal(verify(table, original, signatureRow(1, 7), selected, bindings, () => null), false);
-  assert.equal(verify(table, original, erased, signatureRow(2, 8), bindings, () => null), false);
-  assert.equal(verify(table, original, erased, erased, bindings, () => null), false);
+  assert.equal(verify(table, original, signatureRow(1, 7), selected, scope, bindings, () => null), false);
+  assert.equal(verify(table, original, erased, signatureRow(2, 8), scope, bindings, () => null), false);
+  assert.equal(verify(table, original, erased, erased, scope, bindings, () => null), false);
   const nestedTable = { ...table, terms: [...table.terms, closed([4, 2])] };
   const nested = signatureRow(0, 11, original.typeParameters);
-  assert.equal(verify(nestedTable, nested, signatureRow(1, 9), signatureRow(2, 10), bindings, () => null), false);
+  assert.equal(verify(nestedTable, nested, signatureRow(1, 9), signatureRow(2, 10), scope, bindings, () => null), false);
   assert.deepEqual(calls, [], "an invalid early slot does not open a later argument");
+});
+
+test("native signature proof preserves separately qualified class, method and Self types", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { declaredSignatureOf } = await import("../../packages/host/dist/decls/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Pending<Owner> {
+      set<Extra>(owner:Owner, marker:Extra):this { return this; }
+    }
+    export function run(value:Pending<string>, label:string, flag:boolean):Pending<string> {
+      return value.set<boolean>(label,flag);
+    }
+  `, ["run"]);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok");
+  const source = capture.value;
+  const { module } = source.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [owner, run] = module.tree.statements.nodes;
+  const [method] = owner.members.nodes;
+  const definition = method.tsonic.definition;
+  const caller = module.bodies.find(body => body.body === run.tsonic.body);
+  const [candidate] = caller.candidateLists[0].candidates;
+  assert.equal(candidate.declaration, definition);
+  const bindings = candidate.bindings.value;
+  const bindingScopeOf = id => source.descriptions.get(id).generics;
+  const placed = declaredSignatureOf({ ...source, bindingScopeOf, typeExpansion: input.limits.instantiation.typeExpansion }, {
+    definition, endpoint: "api-body", ordinal: 0, bindings: { kind: "instantiated", bindings },
+  }, source.checked.cuts);
+  assert.deepEqual([placed.kind, placed.value.kind], ["done", "ok"]);
+  const table = product.viewTypes(source.types);
+  const selected = placed.value.value;
+  const original = table.signatures[method.tsonic.signatures[0].signature];
+  const erased = table.signatures[candidate.appliedSignature.value];
+  const scope = bindingScopeOf(definition);
+  const [classBinding] = bindings.classBindings;
+  const [methodBinding] = bindings.methodBindings;
+  const [selfBinding] = bindings.selfBindings;
+  const verify = product.verifyDirectNativeSignature;
+  let work = 0;
+  let records = 0;
+  assert.equal(verify(table, original, erased, selected, scope, bindings, (read, created) => {
+    work += read;
+    records += created;
+    return null;
+  }), true);
+  for (const [dimension, total] of [["work", work], ["created-records", records]]) {
+    for (let maximum = 0; maximum < total; maximum += 1) {
+      const account = product.createTypePublicationWork({ maximumWork: dimension === "work" ? maximum : work,
+        maximumCreatedRecords: dimension === "created-records" ? maximum : records });
+      const pay = (read, created) => product.admitTypePublicationStep(account, read, created);
+      const stopped = verify(table, original, erased, selected, scope, bindings, pay);
+      assert.deepEqual(stopped, { kind: "resource-limit", dimension, maximum });
+      assert.equal(stopped === product.typePublicationRefusalOf(account), true);
+      const unopened = { get declaration() { assert.fail("a refused proof cannot reopen the selected method"); } };
+      assert.equal(verify(table, unopened, erased, selected, scope, bindings, pay) === stopped, true);
+    }
+  }
+  const later = new Proxy([classBinding], { get(target, key, receiver) {
+    assert.notEqual(key, "0", "a crossed class family must refuse before the method binder");
+    return Reflect.get(target, key, receiver);
+  } });
+  assert.equal(verify(table, original, erased, selected, scope, {
+    ...bindings, classBindings: [methodBinding], methodBindings: later,
+  }, () => null), false);
+  assert.equal(verify(table, original, erased, selected, scope, {
+    ...bindings, selfBindings: [{ ...selfBinding, type: methodBinding.type }],
+  }, () => null), false);
 });
 
 test("native signature proof preserves the checked Boolean pair and the independently placed optional binder", async () => {
@@ -138,6 +209,7 @@ test("native signature proof preserves the checked Boolean pair and the independ
     const checked = table.signatures[candidate.appliedSignature.value];
     const selected = table.signatures[callee.signature];
     const bindings = candidate.bindings.value;
+    const scope = captured.value.descriptions.get(candidate.declaration).generics;
     const sourceFormal = original.parameters[0];
     const checkedFormal = checked.parameters[0];
     const nativeFormal = selected.parameters[0];
@@ -206,12 +278,12 @@ test("native signature proof preserves the checked Boolean pair and the independ
         if (stop === null) { work += asked; records += retained; steps += 1; }
         return stop;
       };
-      const result = verify(inspected, original, checked, selected, bindings, admit);
+      const result = verify(inspected, original, checked, selected, scope, bindings, admit);
       const stop = product.typePublicationRefusalOf(payer);
       if (stop !== null) {
         assert.equal(result === stop, true);
         const unread = { get declaration() { assert.fail("a stopped proof must not reopen its source"); } };
-        assert.equal(verify(inspected, unread, checked, selected, bindings, admit) === stop, true);
+        assert.equal(verify(inspected, unread, checked, selected, scope, bindings, admit) === stop, true);
       }
       return { result, work, records, steps, reads };
     };
@@ -237,8 +309,8 @@ test("native signature proof preserves the checked Boolean pair and the independ
     }
 
     const sameFormal = (signature, parameter) => ({ ...signature, parameters: [parameter] });
-    const proof = (terms = table, source = original, erased = checked, native = selected, scope = bindings) =>
-      verify(terms, source, erased, native, scope, () => null);
+    const proof = (terms = table, source = original, erased = checked, native = selected, supplied = bindings) =>
+      verify(terms, source, erased, native, scope, supplied, () => null);
     const replace = (type, row) => {
       const terms = [...table.terms];
       terms[type] = row;
@@ -246,7 +318,7 @@ test("native signature proof preserves the checked Boolean pair and the independ
     };
     assert.equal(proof(table, original, selected), true, "an exact checked Boolean operand already agrees");
     const identitySteps = [];
-    assert.equal(verify(table, selected, selected, selected, { ...bindings, methodBindings: [] }, (work, records) => {
+    assert.equal(verify(table, selected, selected, selected, { ...scope, methodParameters: [] }, { ...bindings, methodBindings: [] }, (work, records) => {
       identitySteps.push([work, records]);
       return null;
     }), true, "the actual placed concrete optional retains identity");

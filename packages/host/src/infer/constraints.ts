@@ -1840,11 +1840,13 @@ function readyCandidates(state: Generation, { lists, isConstruction }: Discovere
       const request = endpointRequest(state.deps, advertised, environment);
       const signature = present(state.signatures.get(signatureRequestKey(request)), "the actual authoritative candidate signature");
       const endpointSignature = readSignature(types, advertised.signature);
-      if ((advertised.body === null || endpointSignature.typeParameters.length !== 0) && signature.id !== candidate.appliedSignature.value) {
+      if ((advertised.body === null || endpointSignature.id !== candidate.appliedSignature.value || endpointSignature.typeParameters.length !== 0)
+        && signature.id !== candidate.appliedSignature.value) {
         const checked = readSignature(types, candidate.appliedSignature.value);
         if (readSignature(types, signature.id) !== signature)
           return callerDefect(PORT, "the applied signature must be the actual placed Types row");
-        const native = verifyDirectNativeSignature(viewTypes(types), endpointSignature, checked, signature, candidate.bindings.value,
+        const native = verifyDirectNativeSignature(viewTypes(types), endpointSignature, checked, signature,
+          state.deps.bindingScopeOf(advertised.declaration), candidate.bindings.value,
           (work, entries) => admitTypePublicationStep(typeWork, work, entries));
         if (typeof native !== "boolean") return native;
         if (!native) return callerDefect(PORT, "the authoritative applied signature differs from the checked declared application");

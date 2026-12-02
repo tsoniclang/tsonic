@@ -169,6 +169,53 @@ test("selected call contributions retain the actual checked receiver before nati
   assert.equal(evaluate(work).diagnostics[0] === refusal.diagnostics[0], true);
 });
 
+test("an applied method proves its class, method, and Self bindings against the actual lexical endpoint", () => {
+  const program = ready(`
+    class Cell<Item> {
+      keep<Other>(item:Item, flag:Other):this { return this; }
+    }
+    export function use(cell:Cell<string>, item:string, flag:boolean):Cell<string> {
+      return cell.keep<boolean>(item, flag);
+    }
+  `);
+  const [declaration, use] = program.checked.tree.statements.nodes;
+  const [method] = declaration.members.nodes;
+  const group = program.groups.find(group => group.bodies.includes(use.tsonic.body));
+  const start = wiring.infer.constraintsOf(program.deps, group);
+  assert.equal(start.kind, "paused");
+  let selected;
+  const answers = start.requests.map(request => {
+    assert.equal(request.kind, "declaredSignatureOf");
+    const answer = wiring.decls.declaredSignatureOf(program.inputs, request.request, program.domain.sources.cuts);
+    assert.deepEqual([answer.kind, answer.value.kind], ["done", "ok"]);
+    if (request.request.definition === method.tsonic.definition) selected = answer.value.value;
+    return { kind: request.kind, value: answer.value.value };
+  });
+  assert.ok(selected);
+  const done = wiring.infer.resumeConstraintsOf(program.deps, start.paused, answers);
+  assert.deepEqual([done.kind, done.value.kind], ["done", "ok"]);
+  const set = done.value.value.constraints.find(row => row.body === use.tsonic.body);
+  const [list] = set.candidates;
+  const [candidate] = list.candidates;
+  assert.equal(candidate.endpoints.value.apiSignature, selected.id);
+  assert.equal(candidate.endpoints.value.advertisedSignature, selected.id);
+  const original = fixture.types.readSignature(program.interner, method.tsonic.signatures[0].signature);
+  const erased = fixture.types.readSignature(program.interner, candidate.appliedSignature.value);
+  const scope = program.deps.bindingScopeOf(method.tsonic.definition);
+  const bindings = candidate.bindings.value;
+  assert.notEqual(original.id, erased.id, "the actual checker application is not the original signature");
+  const table = fixture.types.viewTypes(program.interner);
+  const [classBinding] = bindings.classBindings;
+  const [methodBinding] = bindings.methodBindings;
+  const [selfBinding] = bindings.selfBindings;
+  assert.equal(scope.classParameters[0], classBinding.parameter);
+  assert.equal(scope.methodParameters[0], methodBinding.parameter);
+  assert.equal(scope.selfOwners[0], selfBinding.owner);
+  assert.deepEqual(table.terms[original.result], { kind: "self", owner: selfBinding.owner });
+  assert.deepEqual([selected.parameters[0].type, selected.parameters[1].type, selected.result],
+    [classBinding.type, methodBinding.type, selfBinding.type]);
+});
+
 test("ordered native offer continuations stop before reading a later Checked row", async () => {
   const { usedPublicationWork, usedPublicationRecords, publicationRefusalOf } = await import("../../packages/host/dist/ir-types/work.js");
   const source = "function choose(flag: boolean): boolean; function choose(flag: boolean): boolean;"

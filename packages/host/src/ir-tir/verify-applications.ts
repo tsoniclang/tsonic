@@ -125,11 +125,12 @@ export const verifyCallEndpoints = <Stop extends object>(
   const checked = checkedAppliedSignature(decision, candidate);
   let applied = activated !== undefined ? activated?.signature : checked ?? decision.api.signature;
   if (activated === undefined && applied !== decision.completion.signature && checked !== null && apiSignature !== undefined
-    && candidate?.bindings.kind === "available") {
+    && candidate?.bindings.kind === "available" && declarations.api !== null) {
     const source = types.signatures[checked];
     const completed = types.signatures[decision.completion.signature];
     if (source !== undefined && completed !== undefined) {
-      const matched = verifyDirectNativeSignature(types, apiSignature, source, completed, candidate.bindings.value,
+      const matched = verifyDirectNativeSignature(types, apiSignature, source, completed,
+        declarations.api.declaration.scope, candidate.bindings.value,
         (work, records) => admit({ kind: "native-signature-proof", work, records }));
       if (typeof matched !== "boolean") return matched;
       if (matched) applied = completed.id;
