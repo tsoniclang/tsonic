@@ -4097,6 +4097,10 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type CheckedClassMemberTemplateOf = (
+  module: SourceFile<CheckedPhase>, member: HirNode, body: HirBody,
+  itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
+) => boolean | null;
 
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,

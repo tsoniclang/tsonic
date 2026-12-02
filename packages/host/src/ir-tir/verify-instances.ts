@@ -2,10 +2,10 @@ import type { BodyId, DefId, LocalId, LocalRef, NodeId } from "../ids/contract.j
 import { diagnosticIdentityKey, unitPositionData } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { Cause } from "../diag/contract.js";
-import type { BindingScope } from "../ir-types/contract.js";
+import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
 import type { CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
-import { childrenOfSyntax, shortCircuitOperatorOf } from "../ir-hir/index.js";
+import { checkedClassMemberTemplateOf, childrenOfSyntax, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
 import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSemanticVerifierInput, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
@@ -540,7 +540,24 @@ export const verifyBindingSlots = <Stop extends object>(
     if (callable.template === null || callable.template.body === body.body && node === body.root) continue;
     const instanceRead = admit({ kind: "row" });
     if (instanceRead !== null) return instanceRead;
-    const instance = { body: callable.template.body, bindings: body.bindings };
+    let bindings = body.bindings;
+    if (bindings.kind === "instantiated" && body.root.kind === "SourceFile"
+      && (node.kind === "MethodDeclaration" || node.kind === "Constructor" || node.kind === "GetAccessor" || node.kind === "SetAccessor")) {
+      const module = originals.get(body.root.id);
+      const member = originals.get(node.id);
+      const sourceRead = admit({ kind: "artifact", instance: { body: callable.template.body, bindings: { kind: "parametric" } } });
+      if (sourceRead !== null) return sourceRead;
+      const child = sources.get(callable.template.body);
+      if (module?.kind === "SourceFile" && member !== undefined && child !== undefined) {
+        let stopped: Stop | null = null;
+        const template = checkedClassMemberTemplateOf(module, member, child,
+          () => member.parent === null ? null : originals.get(member.parent) ?? null,
+          () => (stopped = admit({ kind: "row" })) === null);
+        if (stopped !== null) return stopped;
+        if (template) bindings = { kind: "parametric" };
+      }
+    }
+    const instance: BodyInstance = { body: callable.template.body, bindings };
     const lookup = admit({ kind: "artifact", instance });
     if (lookup !== null) return lookup;
     const nested = bodyOf(instance);

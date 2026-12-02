@@ -194,7 +194,7 @@ function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallab
 }
 
 function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaration<CheckedPhase>, children: ReadonlyMap<BodyId, ElaborationChild>,
-  causes: ElaborationCause[], bindings: BindingVector): Result<ClassDeclaration<TypedPhase> | null> {
+  causes: ElaborationCause[], bindings: BindingVector, execution: BodyInstance["bindings"]["kind"]): Result<ClassDeclaration<TypedPhase> | null> {
   const definition = node.tsonic.definition;
   const unit = { query: "elaborate", key: definition };
   const admit = (work: number, records = 0) => {
@@ -207,11 +207,14 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
   if (header.kind === "refused") return header;
   const members: ClassElement<TypedPhase>[] = [];
   const firstCause = causes.length;
-  const bodyAt = (id: BodyId): TirBody | null => {
+  const bodyAt = (id: BodyId, expected: BodyInstance["bindings"]["kind"]): TirBody | null => {
     const ready = children.get(id);
     if (ready === undefined || "kind" in ready && ready.kind === "checked")
       return defect("A class member requires its actual separately produced execution.");
-    if (!("kind" in ready)) return ready;
+    if (!("kind" in ready)) {
+      if (ready.bindings.kind !== expected) return defect("A class member cannot exchange its declaration template and selected execution.");
+      return ready;
+    }
     causes.push(...ready.causes);
     return null;
   };
@@ -234,7 +237,7 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
         const placement = checkedClassFieldPlacementOf(member, () => (refusal = admit(1)) === null);
         if (placement === null) return refusal ?? defect("Class field placement may stop only at its admission.");
         const id = phase.initializer;
-        const body = id === null ? null : bodyAt(id);
+        const body = id === null ? null : bodyAt(id, placement === "static" ? execution : "parametric");
         if (id !== null && body === null) continue;
         const owner = phase.declaration.definition;
         const root = completedInitializer(deps, member, owner, body);
@@ -250,7 +253,7 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
       }
       case "ClassStaticBlockDeclaration": {
         const id = member.tsonic.body;
-        const body = bodyAt(id);
+        const body = bodyAt(id, execution);
         if (body === null) continue;
         const signature = deps.signatureOf(body.signature);
         const completion = deps.typeOf(body.completion);
@@ -266,7 +269,7 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
       case "Constructor": case "GetAccessor": case "SetAccessor": case "MethodDeclaration": case "IndexSignature": {
         const id = member.tsonic.body;
         if (member.kind === "IndexSignature" && id !== null) return defect("A class index declaration cannot name an execution.");
-        const body = id === null ? null : bodyAt(id);
+        const body = id === null ? null : bodyAt(id, "parametric");
         if (id !== null && body === null) continue;
         const result = body === null || member.kind === "IndexSignature" ? classBodylessMember(deps, member) : readyClassCallable(deps, member, body);
         if (result.kind === "refused") return result;
@@ -364,7 +367,7 @@ export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: S
       case "TypeAliasDeclaration": selected = declarationAlias(deps, statement); break;
       case "ClassDeclaration": {
         if (typing.kind !== "ready") continue;
-        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings);
+        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings, instance.bindings.kind);
         if (result.kind === "ok") {
           if (result.value !== null) statements.push({ kind: "ready-statement", node: result.value });
           continue;

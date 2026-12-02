@@ -444,7 +444,8 @@ test("TIR checks class actions against the original member order and independent
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const input = analysisInput(fixture, "sdk-minimal",
-    "class Base {} class Counter extends Base { static flag:boolean=false; static {Counter.flag=true;} } export function run():boolean{return Counter.flag;}", ["run"]);
+    "class Base {} class Counter extends Base { static flag:boolean=false; static {Counter.flag=true;} " +
+    "ordinary:boolean=true; method(value:boolean):boolean{return value;} } export function run():boolean{return Counter.flag;}", ["run"]);
   const checked = captureSourceBarrier(input);
   assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
   const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
@@ -462,12 +463,18 @@ test("TIR checks class actions against the original member order and independent
     return violations;
   };
   assert.deepEqual(verify(node), []);
-  assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [...node.members.nodes].reverse() } }),
+  const [field, block, instance, method] = node.members.nodes;
+  assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [block, field, instance, method] } }),
     [["authored-node-ids-preserved", node.id], ["authored-node-ids-preserved", node.id]]);
-  const [field, block] = node.members.nodes;
   assert.deepEqual(verify(node, { ...reader, bodyOf: instance => instance.body === field.tsonic.initializer
     ? reader.bodyOf({ body: block.tsonic.template.body, bindings }) : reader.bodyOf(instance) }),
   [["nested-template-identity", field.id]]);
+  assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [field, block,
+    { ...instance, initializer: { ...instance.initializer } }, { ...method, body: { ...method.body } }] } }),
+  [["nested-template-identity", instance.id], ["nested-template-identity", method.id]]);
+  assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [field, block, instance,
+    { ...method, parameters: { ...method.parameters, nodes: [{ ...method.parameters.nodes[0] }] } }] } }),
+  [["nested-template-identity", method.id]]);
   const cold = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
   const unread = { ...node, get members() { return assert.fail("an unadmitted class must not read members"); } };
   const run = () => verifyClassDeclaration(reader, unread, original, bindings, tirReadyReadAdmission(cold),

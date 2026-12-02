@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
-import { checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassMemberTemplateOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
@@ -89,10 +89,25 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null };
     const internal: InternalBodyInput[] = [];
     const included = new Set<BodyId>();
+    const originalRoot = body.root.kind === "SourceFile" ? sources.bodies.get(body.body)?.root : undefined;
+    const itemOf = (definition: DefId) => {
+      const reference = sources.declarationSourceOf(definition);
+      return reference === null ? null : sources.nodeOf(reference);
+    };
     const include = (child: BodyId): DataflowStop | null => {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
       if (included.has(child)) return null;
+      if (originalRoot?.kind === "SourceFile") {
+        const checked = sources.bodies.get(child);
+        const member = checked === undefined ? null : itemOf(checked.owner);
+        if (checked !== undefined && member !== null) {
+          let stopped: DataflowStop | null = null;
+          const template = checkedClassMemberTemplateOf(originalRoot, member, checked, itemOf,
+            work => (stopped = chargeWork(account, work)) === null);
+          if (stopped !== null || template === true) return stopped;
+        }
+      }
       const instance: BodyInstance = { body: child, bindings: body.bindings };
       const selected = typed.bodies.get(instanceKey(instance));
       if (selected === undefined) {

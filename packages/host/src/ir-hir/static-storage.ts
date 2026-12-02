@@ -1,6 +1,7 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassFieldPlacementOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
+import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
+import { checkedCallableBodyOf } from "./endpoints.js";
 
 function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRead): boolean | null {
   let current = node;
@@ -43,6 +44,28 @@ export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field
     if (modifier.kind === "StaticKeyword") placement = "static";
   }
   return placement;
+};
+
+export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = (module, member, body, itemOf, admit) => {
+  if (member.kind !== "PropertyDeclaration" && member.kind !== "Constructor" && member.kind !== "MethodDeclaration"
+    && member.kind !== "GetAccessor" && member.kind !== "SetAccessor") return false;
+  if (!admit(1)) return null;
+  const parent = member.tsonic.parent;
+  if (parent === null || member.parent === null || body.root.parent !== member.id || member.origin.module !== module.origin.module) return false;
+  if (!admit(1 + parent.length)) return null;
+  const owner = itemOf(parent);
+  if (owner?.kind !== "ClassDeclaration" || owner.id !== member.parent || owner.tsonic.definition !== parent
+    || owner.origin.module !== module.origin.module || owner.parent !== module.id || owner.tsonic.parent !== module.tsonic.definition) return false;
+  if (member.kind !== "PropertyDeclaration") {
+    if (!admit(1 + body.body.length)) return null;
+    const callable = checkedCallableBodyOf(member, body);
+    return callable !== "wrong-body" && callable !== "not-callable";
+  }
+  const field = member.tsonic;
+  if (field.declaration.kind !== "definition" || field.declaration.definition !== body.owner
+    || field.initializer !== body.body || member.initializer !== body.root) return false;
+  const placement = checkedClassFieldPlacementOf(member, () => admit(1));
+  return placement === null ? null : placement === "instance";
 };
 
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = (occurrence, read) => {

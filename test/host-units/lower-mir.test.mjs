@@ -5262,7 +5262,8 @@ test("S-7: public static fields and blocks follow authored order and write only 
     assert.equal(decoded.kind, "parsed");
     assert.equal(printModuleBodies(program.index, decoded.value), text);
     const selected = chapter.bodies.filter(body => body.kind === "selected");
-    return { selected, module: selected.find(body => body.tir.root.kind === "SourceFile").mir };
+    const moduleBody = selected.find(body => body.tir.root.kind === "SourceFile");
+    return { selected, module: moduleBody.mir, syntax: moduleBody.tir.root, bodies: chapter.bodies };
   };
   const literal = (mir, entry, operand) => {
     let selected = operand;
@@ -5288,10 +5289,21 @@ test("S-7: public static fields and blocks follow authored order and write only 
   for (const fieldFirst of [true, false]) {
     const field = "static flag:boolean=false;";
     const block = "static { Base.flag=true; }";
-    const { selected, module } = publish(`class Base { ordinary:boolean; ${fieldFirst ? field + block : block + field} }
+    const { selected, module, syntax, bodies } = publish(`class Base {
+      ordinary:boolean=true; method(value:boolean):boolean { return value; }
+      ${fieldFirst ? field + block : block + field}
+    }
       class Derived extends Base {} class Peer { static flag:boolean=false; }
       export function run():boolean{return Derived.flag;}
       export function peer():boolean{return Peer.flag;}`, ["run", "peer"]);
+    const [instanceField, method] = syntax.statements.nodes[0].node.members.nodes;
+    const fieldTemplate = bodies.filter(row => row.tir.body === instanceField.tsonic.initializer);
+    const methodTemplate = bodies.filter(row => row.tir.body === method.tsonic.template.body);
+    assert.deepEqual(fieldTemplate.map(row => row.kind), ["template"]);
+    assert.deepEqual(methodTemplate.map(row => row.kind), ["template"]);
+    assert.equal(fieldTemplate[0].tir.root === instanceField.initializer, true);
+    assert.equal(methodTemplate[0].tir.root === method.body, true);
+    assert.equal(methodTemplate[0].tir.params[0] === method.parameters.nodes[0], true);
     const values = new Map();
     const calls = [];
     let step = module.blocks[module.entries[0].block];

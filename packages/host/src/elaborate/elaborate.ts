@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedClassMemberTemplateOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -182,16 +182,40 @@ export function elaborateBody<State>(deps: ElaborateDeps<State>, input: Elaborat
   if (cut !== null) return { kind: "no-result", instance, causes: [{ kind: "form", cut }], diagnostics: [] };
   const childStates = new Map<BodyId, ElaborationChild>();
   const bindings = artifactBindingsKey(instance.bindings);
+  const normalize = (refusal: Extract<Result<never>, { readonly kind: "refused" }>): ElaborationNoResult =>
+    ({ kind: "no-result", instance, causes: [{ kind: "producer", refusal }], diagnostics: refusal.diagnostics });
   for (const child of input.nestedBodies) {
     const owner = "kind" in child ? child.instance : child;
-    if (childStates.has(owner.body) || artifactBindingsKey(owner.bindings) !== bindings)
+    if (childStates.has(owner.body))
       return callerDefect("a nested initializer must be its unique completed body or exact no-result under the same actual bindings", body.root.origin);
+    if (artifactBindingsKey(owner.bindings) !== bindings) {
+      let shared = false;
+      if (instance.bindings.kind === "instantiated" && owner.bindings.kind === "parametric" && body.root.kind === "SourceFile"
+        && (!("kind" in child) || child.kind === "no-result")) {
+        const stopped = admitTypePublicationStep(deps.typeWork, 1 + owner.body.length);
+        if (stopped !== null)
+          return normalize(refuseTypeConstruction(deps.typeWork, stopped, body.root.origin, { query: "elaborateBody", key: body.body }));
+        const actual = deps.bodyOf(owner.body);
+        if (actual !== null) {
+          const declared = admitTypePublicationStep(deps.typeWork, 1 + actual.owner.length);
+          if (declared !== null)
+            return normalize(refuseTypeConstruction(deps.typeWork, declared, body.root.origin, { query: "elaborateBody", key: body.body }));
+          const selected = checkedClassMemberTemplateOf(body.root, deps.itemOf(actual.owner), actual, deps.itemOf,
+            work => admitTypePublicationStep(deps.typeWork, work) === null);
+          if (selected === null) {
+            const stop = admitTypePublicationStep(deps.typeWork, 0)
+              ?? compilerDefect("a class template read refused without its Types stop", body.root.origin);
+            return normalize(refuseTypeConstruction(deps.typeWork, stop, body.root.origin, { query: "elaborateBody", key: body.body }));
+          }
+          shared = selected;
+        }
+      }
+      if (!shared) return callerDefect("a nested execution must use the same actual bindings or its actual class declaration template", body.root.origin);
+    }
     childStates.set(owner.body, child);
   }
   if (childStates.size !== body.nestedBodies.length || body.nestedBodies.some(nested => !childStates.has(nested)))
     return callerDefect("the nested execution inputs must retain the actual direct body inventory", body.root.origin);
-  const normalize = (refusal: Extract<Result<never>, { readonly kind: "refused" }>): ElaborationNoResult =>
-    ({ kind: "no-result", instance, causes: [{ kind: "producer", refusal }], diagnostics: refusal.diagnostics });
   if (typing.kind === "no-result") {
     if (typing.instance.body !== instance.body || artifactBindingsKey(typing.instance.bindings) !== bindings)
       return callerDefect("an unavailable typing result must retain its actual body instance", body.root.origin);

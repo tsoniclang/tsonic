@@ -5,7 +5,7 @@ import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
-import { checkedClassFieldPlacementOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
 import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
@@ -380,7 +380,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     | { readonly kind: "visit"; readonly body: BodyId }
     | { readonly kind: "elaborate"; readonly body: HirBody; readonly instance: BodyInstance; readonly key: string;
         readonly scope: BindingScope; readonly publication: ScopedInferencePublication | QueryRefusal; readonly template: TirBody | null;
-        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[] };
+        readonly failure: ElaborationNoResult | null; readonly initializers: readonly BodyId[]; classTemplates: Set<BodyId> | null };
   let layoutAliases: Map<BodyId, CheckedLayoutAlias> | null = null;
   const layoutsAvailable = source.layoutOperands !== null || inputs.snapshot.nativeFacts.geometry.layouts.length !== 0;
   const aliasOf = (body: BodyId): CheckedLayoutAlias | null => layoutAliases?.get(body) ?? null;
@@ -454,19 +454,38 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           if (prior !== null && "kind" in prior) { refusedInstances.set(key, { ...prior, instance, diagnostics: [] }); continue; }
           const template = prior;
           const initializers = checked.params.flatMap(parameter => parameter.initializer === null ? [] : [parameter.initializer]);
-          pending.push({ kind: "elaborate", body: checked, instance, key, scope, publication, template, failure, initializers });
+          const plan: Extract<Work, { kind: "elaborate" }> = { kind: "elaborate", body: checked, instance, key, scope, publication,
+            template, failure, initializers, classTemplates: null };
+          pending.push(plan);
           const eagerDefaults = mode === "parametric" && project.has(checked.root.origin.module) ? initializers : [];
           for (const children of [eagerDefaults, checked.nestedBodies]) {
             for (let index = children.length - 1; index >= 0; index -= 1) {
               const child = children[index];
               if (child === undefined) return fail("The checked nested body inventory is dense.");
-              if (unopenedChild(checked, child, bindings) === null) pending.push({ kind: "visit", body: child });
+              if (unopenedChild(checked, child, bindings) !== null) continue;
+              if (mode === "instantiated" && checked.root.kind === "SourceFile") {
+                const nested = bodyOf(child);
+                let stopped: DataflowStop | null = null;
+                const retained = checkedClassMemberTemplateOf(checked.root, itemOf(nested.owner), nested, itemOf,
+                  work => (stopped = chargeWork(account, work)) === null);
+                if (stopped !== null) return refusal(analysisStop(stopped, unit));
+                if (retained) {
+                  const room = chargeResultEntries(account, plan.classTemplates === null ? 2 : 1);
+                  if (room !== null) return refusal(analysisStop(room, unit));
+                  (plan.classTemplates ??= new Set()).add(child);
+                  continue;
+                }
+              }
+              pending.push({ kind: "visit", body: child });
             }
           }
           continue;
         }
         const { body: checked, instance, key, scope, publication, template } = next;
         const nestedBodies = checked.nestedBodies.map((body): ElaborationChild => {
+          if (next.classTemplates?.has(body) === true)
+            return instanceResult(instanceKey({ body, bindings: { kind: "parametric" } }),
+              "A class member template requires its actual completed declaration body.");
           const child = { body, bindings };
           const checkedChild = unopenedChild(checked, body, bindings);
           const childKey = instanceKey(child);

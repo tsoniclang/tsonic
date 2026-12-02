@@ -3,7 +3,7 @@ import type { ClassDeclaration, ClassElement, HirNode } from "../ir-hir/contract
 import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
-import type { TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
+import type { TirFormal, TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 
 export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVerifierInput, node: ClassDeclaration<TypedPhase>,
@@ -82,6 +82,28 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
     emit("nested-template-identity", member, "a class action retains its actual placed execution and normal completion");
     return null;
   };
+  const template = (member: ClassElement<TypedPhase>, body: BodyId, owner: DefId, root: TirNode,
+    result: { readonly kind: "initializer"; readonly type: TyId } | { readonly kind: "callable"; readonly formals: readonly TirFormal[] },
+  ): Stop | null => {
+    const instance: BodyInstance = { body, bindings: { kind: "parametric" } };
+    const read = admit({ kind: "artifact", instance });
+    if (read !== null) return read;
+    const ready = input.bodyOf(instance);
+    const reject = () => {
+      emit("nested-template-identity", member, "a class member retains its actual parametric declaration template");
+      return null;
+    };
+    if (ready?.body !== body || ready.bindings.kind !== "parametric" || ready.owner !== owner || ready.root !== root) return reject();
+    if (result.kind === "initializer") return ready.params.length === 0 && ready.completion === result.type ? null : reject();
+    if (ready.params.length !== result.formals.length) return reject();
+    for (let position = 0; position < result.formals.length; position += 1) {
+      const row = admit({ kind: "row" });
+      if (row !== null) return row;
+      const formal = result.formals[position];
+      if (formal === undefined || ready.params[position] !== formal) return reject();
+    }
+    return null;
+  };
   for (let position = 0; position < source.length; position += 1) {
     const row = admit({ kind: "row" });
     if (row !== null) return row;
@@ -112,12 +134,29 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
           const stop = placement(member, from.initializer, declaration.owner, member.initializer, phase.storage);
           if (stop !== null) return stop;
         }
+      } else if (selected === "instance" && from.declaration.kind === "definition"
+        && from.initializer !== null && member.initializer !== null) {
+        const stop = template(member, from.initializer, from.declaration.definition, member.initializer,
+          { kind: "initializer", type: phase.storage });
+        if (stop !== null) return stop;
       }
     } else if (member.kind === "ClassStaticBlockDeclaration" && actual.kind === "ClassStaticBlockDeclaration") {
       if (member.tsonic.template.body !== actual.tsonic.body)
         emit("nested-template-identity", member, "a static block cannot select a different placement");
       const stop = placement(member, actual.tsonic.body, actual.tsonic.definition, member.body, null);
       if (stop !== null) return stop;
+    } else if ((member.kind === "Constructor" || member.kind === "MethodDeclaration" || member.kind === "GetAccessor" || member.kind === "SetAccessor")
+      && (actual.kind === "Constructor" || actual.kind === "MethodDeclaration" || actual.kind === "GetAccessor" || actual.kind === "SetAccessor")) {
+      const originalBody = actual.tsonic.body;
+      const offered = member.tsonic.template;
+      if (member.tsonic.definition !== actual.tsonic.definition || (member.body === null) !== (actual.body === null)
+        || (offered?.body ?? null) !== originalBody)
+        emit("nested-template-identity", member, "a class callable retains its actual checked member and body slot");
+      if (originalBody !== null && member.body !== null) {
+        const stop = template(member, originalBody, actual.tsonic.definition, member.body,
+          { kind: "callable", formals: member.parameters.nodes });
+        if (stop !== null) return stop;
+      }
     }
   }
   return null;
