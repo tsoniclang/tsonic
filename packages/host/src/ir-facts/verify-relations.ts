@@ -1,9 +1,10 @@
 import { summaryKey } from "./summary-key.js";
-import type { Violation } from "../diag/contract.js";
+import type { InvariantFailure, Violation } from "../diag/contract.js";
+import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding } from "./verification.js";
-import type { KeyData, SourceNodeRef } from "../ids/contract.js";
+import type { KeyData, LibraryExportIdentity, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
@@ -16,6 +17,9 @@ import type {
   EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
   RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
+
+const missingRow: InvariantFailure = { owner: "ir-facts", query: null, origin: null,
+  message: "An admitted relational vector must retain its dense row." };
 
 export const validIndex = (index: number, length: number): boolean =>
   Number.isSafeInteger(index) && index >= 0 && index < length && !Object.is(index, -0);
@@ -100,11 +104,16 @@ export const sameBindings = (left: ArtifactBindings, right: ArtifactBindings): b
 export const ownerKey = (owner: RelationalOwner): string => encodeKey([owner.kind, owner.kind === "body"
   ? executionKey(owner.execution) : summaryKey(owner.key)]);
 
-export const relationalSiteData = (site: RelationalSite): KeyData => site.kind === "node"
-  ? [site.kind, site.node.kind, site.node.kind === "body" ? site.node.value.body : site.node.value.owner, site.node.value.node]
-  : [site.kind, site.identity.module.providerId, site.identity.module.providerVersion, site.identity.module.packageName,
-    site.identity.module.moduleSpecifier, site.identity.module.providerModuleId,
-    site.identity.exportId, site.identity.memberId, site.identity.signatureId, site.site];
+const nodeSiteData = (node: SourceNodeRef): KeyData => node.kind === "body"
+  ? ["node", "body", node.value.body, node.value.node] : ["node", "item", node.value.owner, node.value.node];
+
+const declaredSiteData = (identity: LibraryExportIdentity, ordinal: number): KeyData => [
+  "declared", identity.module.providerId, identity.module.providerVersion, identity.module.packageName,
+  identity.module.moduleSpecifier, identity.module.providerModuleId, identity.exportId, identity.memberId, identity.signatureId, ordinal,
+];
+
+const relationalSiteData = (site: RelationalSite): KeyData => site.kind === "node"
+  ? nodeSiteData(site.node) : declaredSiteData(site.identity, site.site);
 
 export const escapeData = (target: EscapeTarget): KeyData => {
   switch (target.kind) {
@@ -117,7 +126,9 @@ export const escapeData = (target: EscapeTarget): KeyData => {
   }
 };
 
-export const relationalSite = (owner: RelationalOwner, at: RelationalSite): FactsSite => at.kind === "node"
+type RelationalFindingSite = Extract<FactsSite, { readonly kind: "node" | "declared-site" }>;
+
+const relationalSite = (owner: RelationalOwner, at: RelationalSite): RelationalFindingSite => at.kind === "node"
   ? { kind: "node", at: at.node } : { kind: "declared-site", owner, identity: at.identity, site: at.site };
 
 export const ownerSite = (owner: RelationalOwner): FactsSite => owner.kind === "body"
@@ -281,23 +292,20 @@ export const verifyRelationalArena = (
   const violations: Violation<FactsRule, FactsSite>[] = [];
   const report = (rule: FactsRule, site: FactsSite, text: string): DataflowStop | null =>
     recordFinding(account, violations, "last", rule, site, text);
-  const checkSite = (at: RelationalSite): DataflowStop | null => {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    const site = relationalSite(owner, at);
-    if (at.kind === "declared") {
-      if (!context.libraryExportExists(at.identity)) {
+  const checkSite = (site: RelationalFindingSite): DataflowStop | null => {
+    if (site.kind === "declared-site") {
+      if (!context.libraryExportExists(site.identity)) {
         { const stop = report("relational-site-resolves", site, "A declared relational site must name an existing library export."); if (stop !== null) return stop; }
       }
-      const count = context.declaredSiteCount(at.identity);
-      if (count === null || !validIndex(at.site, count)) {
+      const count = context.declaredSiteCount(site.identity);
+      if (count === null || !validIndex(site.site, count)) {
         { const stop = report("declared-site-ordinal", site, "A logical site ordinal must name an actual declared allocation site of that export."); if (stop !== null) return stop; }
       }
     } else {
-      if (!context.nodeExists(at.node)) {
+      if (!context.nodeExists(site.at)) {
         { const stop = report("relational-site-resolves", site, "A relational site must retain an existing qualified source occurrence."); if (stop !== null) return stop; }
       }
-      if (!nodeOwnedBy(owner, at.node, context)) {
+      if (!nodeOwnedBy(owner, site.at, context)) {
         { const stop = report("cross-owner-qualified", site, "A relational occurrence must belong to the same actual body or summary owner."); if (stop !== null) return stop; }
       }
     }
@@ -343,17 +351,27 @@ export const verifyRelationalArena = (
     projections.add(key);
   }
   const producers = new Set<string>();
-  for (const [index, producer] of arena.producers.entries()) {
+  const producerRows = arena.producers;
+  for (let index = 0; index < producerRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const producer = requirePresent(producerRows[index], missingRow);
     const site: FactsSite = { kind: "producer", owner, producer: producer.id };
-    if (producer.id !== index || !validIndex(producer.id, arena.producers.length)) { const stop = report("producer-id-dense", site, "Producer IDs must equal their dense arena positions."); if (stop !== null) return stop; }
+    if (producer.id !== index || !validIndex(producer.id, producerRows.length)) { const stop = report("producer-id-dense", site, "Producer IDs must equal their dense arena positions."); if (stop !== null) return stop; }
     if (producer.path !== null && (!validIndex(producer.path, arena.projections.length) || !Object.is(arena.projections[producer.path]?.id, producer.path))) {
       { const stop = report("producer-resolves", site, "A producer projection must resolve in its own relational arena."); if (stop !== null) return stop; }
     }
     let identity: KeyData;
     switch (producer.kind) {
-      case "allocation": { const stop = checkSite(producer.at); if (stop !== null) return stop; } identity = relationalSiteData(producer.at); break;
+      case "allocation": {
+        const work = chargeWork(account, 1);
+        if (work !== null) return work;
+        const occurrence = relationalSite(owner, producer.at);
+        const stop = checkSite(occurrence);
+        if (stop !== null) return stop;
+        identity = occurrence.kind === "node" ? nodeSiteData(occurrence.at) : declaredSiteData(occurrence.identity, occurrence.site);
+        break;
+      }
       case "parameter":
       case "capture":
         identity = producer.index;
@@ -391,18 +409,30 @@ export const verifyRelationalArena = (
           { const stop = report("producer-resolves", site, "A shared producer must name an existing declaration."); if (stop !== null) return stop; }
         }
         break;
-      case "suspension-input":
-        { const stop = checkSite({ kind: "node", node: { kind: "body", value: producer.at } }); if (stop !== null) return stop; }
-        identity = [producer.at.body, producer.at.node, producer.channel];
+      case "suspension-input": {
+        const work = chargeWork(account, 1);
+        if (work !== null) return work;
+        const at = producer.at;
+        const stop = checkSite({ kind: "node", at: { kind: "body", value: at } });
+        if (stop !== null) return stop;
+        identity = [at.body, at.node, producer.channel];
         break;
-      case "call-result":
-        { const stop = checkSite({ kind: "node", node: { kind: "body", value: producer.at } }); if (stop !== null) return stop; }
-        identity = [producer.at.body, producer.at.node, producer.callee.kind,
-          producer.callee.kind === "direct" ? producer.callee.definition : null];
-        if (producer.callee.kind === "direct" && !context.definitionExists(producer.callee.definition)) {
+      }
+      case "call-result": {
+        const work = chargeWork(account, 1);
+        if (work !== null) return work;
+        const at = producer.at;
+        const stop = checkSite({ kind: "node", at: { kind: "body", value: at } });
+        if (stop !== null) return stop;
+        const callee = producer.callee;
+        const kind = callee.kind;
+        const definition = kind === "direct" ? callee.definition : null;
+        identity = [at.body, at.node, kind, definition];
+        if (definition !== null && !context.definitionExists(definition)) {
           { const stop = report("producer-resolves", site, "A direct call-result producer must retain its actual callee declaration."); if (stop !== null) return stop; }
         }
         break;
+      }
     }
     const key = encodeKey([producer.kind, producer.path, identity]);
     if (producers.has(key)) { const stop = report("producer-unique", site, "A producer identity and projection must identify exactly one arena row."); if (stop !== null) return stop; }
@@ -414,17 +444,21 @@ export const verifyRelationalArena = (
   if (canonical === null) {
     { const stop = report("cross-owner-qualified", ownerSite(owner), "The actual relational owner must resolve to its canonical arena."); if (stop !== null) return stop; }
   }
-  for (const [index, value] of arena.contexts.entries()) {
+  const contextRows = arena.contexts;
+  for (let index = 0; index < contextRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const value = requirePresent(contextRows[index], missingRow);
     const site: FactsSite = { kind: "context", owner, context: value.id };
-    if (value.id !== index || !validIndex(value.id, arena.contexts.length)) { const stop = report("context-id-dense", site, "Value-context IDs must equal their dense arena positions."); if (stop !== null) return stop; }
+    if (value.id !== index || !validIndex(value.id, contextRows.length)) { const stop = report("context-id-dense", site, "Value-context IDs must equal their dense arena positions."); if (stop !== null) return stop; }
     if (value.receiver !== null && (!validIndex(value.receiver, arena.origins.length) || !Object.is(arena.origins[value.receiver]?.id, value.receiver))) {
       { const stop = report("origins-resolves", site, "A receiver origin must resolve in its own relational arena."); if (stop !== null) return stop; }
     }
-    for (const argument of value.arguments) {
-    const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-    if (step !== null) return step;
+    const arguments_ = value.arguments;
+    for (let position = 0; position < arguments_.length; position += 1) {
+      const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (step !== null) return step;
+      const argument = arguments_[position];
       if (argument?.kind === "omitted" && "origins" in argument || argument?.kind !== "omitted" && argument?.kind !== "provided") {
         const stop = report("context-arguments-total", site, "A parameter slot is either explicitly omitted or provided with actual origins.");
         if (stop !== null) return stop;
@@ -438,19 +472,19 @@ export const verifyRelationalArena = (
       { const stop = report("context-resolves", site, "A value context retains its actual canonical owner and local identity."); if (stop !== null) return stop; }
     }
     if (expected !== undefined && Object.is(expected.id, value.id) &&
-      (expected.arguments.length !== value.arguments.length ||
+      (expected.arguments.length !== arguments_.length ||
         (expected.receiver === null) !== (value.receiver === null))) {
       { const stop = report("context-arguments-total", site, "A value context retains every actual parameter and the actual receiver slot."); if (stop !== null) return stop; }
     }
     let argumentMismatch = false;
-    if (expected !== undefined && Object.is(expected.id, value.id) && expected.arguments.length === value.arguments.length &&
+    if (expected !== undefined && Object.is(expected.id, value.id) && expected.arguments.length === arguments_.length &&
       (expected.receiver === null) === (value.receiver === null)) {
       argumentMismatch = expected.receiver !== value.receiver;
       if (!argumentMismatch) for (let position = 0; position < expected.arguments.length; position += 1) {
         const work = chargeWork(account, 1);
         if (work !== null) return work;
         const left = expected.arguments[position];
-        const right = value.arguments[position];
+        const right = arguments_[position];
         if (left?.kind !== right?.kind || left?.kind === "provided" && right?.kind === "provided" && left.origins !== right.origins) {
           argumentMismatch = true;
           break;
@@ -484,12 +518,12 @@ export const verifyRelationalArena = (
     }
     let captureMismatch = false;
     if (expected !== undefined && Object.is(expected.id, value.id)) {
-      captureMismatch = expected.captures.length !== value.captures.length;
+      captureMismatch = expected.captures.length !== captures.length;
       if (!captureMismatch) for (let position = 0; position < expected.captures.length; position += 1) {
         const work = chargeWork(account, 1);
         if (work !== null) return work;
         const capture = expected.captures[position];
-        const selected = value.captures[position];
+        const selected = captures[position];
         if (capture === undefined || selected === undefined || capture.index !== selected.index ||
           ("origins" in capture ? !("origins" in selected) || capture.origins !== selected.origins
             : "origins" in selected || capture.location !== selected.location || capture.cell !== selected.cell)) {
@@ -503,11 +537,13 @@ export const verifyRelationalArena = (
     }
   }
   const alternatives = new Set<string>();
-  for (const [index, bound] of arena.boundProducers.entries()) {
+  const boundRows = arena.boundProducers;
+  for (let index = 0; index < boundRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const bound = requirePresent(boundRows[index], missingRow);
     const site: FactsSite = { kind: "bound-producer", owner, producer: bound.id };
-    if (bound.id !== index || !validIndex(bound.id, arena.boundProducers.length)) { const stop = report("bound-producer-id-dense", site, "Bound-producer IDs must equal their dense arena positions."); if (stop !== null) return stop; }
+    if (bound.id !== index || !validIndex(bound.id, boundRows.length)) { const stop = report("bound-producer-id-dense", site, "Bound-producer IDs must equal their dense arena positions."); if (stop !== null) return stop; }
     if (!validIndex(bound.producer, arena.producers.length) || !Object.is(arena.producers[bound.producer]?.id, bound.producer)) {
       { const stop = report("producer-resolves", site, "A bound alternative must reference an actual producer in its own arena."); if (stop !== null) return stop; }
     }
@@ -519,9 +555,10 @@ export const verifyRelationalArena = (
       const stop = report("context-arguments-total", site, "An omitted formal has no incoming caller value to bind.");
       if (stop !== null) return stop;
     }
-    const identityStop = admitBindingIdentity(bound.bindings, account);
+    const bindings = bound.bindings;
+    const identityStop = admitBindingIdentity(bindings, account);
     if (identityStop !== null) return identityStop;
-    const key = encodeKey([bound.producer, bindingVectorData(bound.bindings), bound.context]);
+    const key = encodeKey([bound.producer, bindingVectorData(bindings), bound.context]);
     const expected = canonical?.boundProducers[index];
     if (expected !== undefined) {
       const stop = admitBindingIdentity(expected.bindings, account);
@@ -534,15 +571,19 @@ export const verifyRelationalArena = (
     alternatives.add(key);
   }
   const originPayloads = new Set<string>();
-  for (const [index, origins] of arena.origins.entries()) {
+  const originRows = arena.origins;
+  for (let index = 0; index < originRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const origins = requirePresent(originRows[index], missingRow);
     const site: FactsSite = { kind: "origins", owner, origins: origins.id };
-    if (origins.id !== index || !validIndex(origins.id, arena.origins.length)) { const stop = report("origins-id-dense", site, "Origins IDs must equal their dense arena positions."); if (stop !== null) return stop; }
+    if (origins.id !== index || !validIndex(origins.id, originRows.length)) { const stop = report("origins-id-dense", site, "Origins IDs must equal their dense arena positions."); if (stop !== null) return stop; }
     let previous: number | null = null;
-    for (const bound of origins.producers) {
-    const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-    if (step !== null) return step;
+    const boundIds = origins.producers;
+    for (let position = 0; position < boundIds.length; position += 1) {
+      const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (step !== null) return step;
+      const bound = requirePresent(boundIds[position], missingRow);
       const alternative = validIndex(bound, arena.boundProducers.length) ? arena.boundProducers[bound] : undefined;
       if (alternative === undefined || !Object.is(alternative.id, bound)) {
         { const stop = report("bound-producer-resolves", site, "An origin alternative must reference an actual bound producer in its own arena."); if (stop !== null) return stop; }
@@ -560,15 +601,18 @@ export const verifyRelationalArena = (
       }
       previous = bound;
     }
-    if (origins.kind === "open") {
-      if (origins.boundaries.length === 0) {
+    const kind = origins.kind;
+    const boundaryIds = kind === "open" ? origins.boundaries : null;
+    if (boundaryIds !== null) {
+      if (boundaryIds.length === 0) {
         const stop = report("origin-alternatives-order", site, "Open Origins retain a nonempty canonical boundary set.");
         if (stop !== null) return stop;
       }
       let previousBoundary: number | null = null;
-      for (const boundary of origins.boundaries) {
-    const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-    if (step !== null) return step;
+      for (let position = 0; position < boundaryIds.length; position += 1) {
+        const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+        if (step !== null) return step;
+        const boundary = requirePresent(boundaryIds[position], missingRow);
         if (!validIndex(boundary, arena.boundaries.length) || !Object.is(arena.boundaries[boundary]?.id, boundary)) {
           { const stop = report("boundary-resolves", site, "Every open-origin boundary must resolve in its own arena."); if (stop !== null) return stop; }
         }
@@ -579,21 +623,25 @@ export const verifyRelationalArena = (
         previousBoundary = boundary;
       }
     }
-    const payloadWork = chargeWork(account, 3 + origins.producers.length + (origins.kind === "open" ? origins.boundaries.length : 0));
+    const payloadWork = chargeWork(account, 3 + boundIds.length + (boundaryIds?.length ?? 0));
     if (payloadWork !== null) return payloadWork;
-    const payload = encodeKey([origins.kind, origins.producers, origins.includesAbsence, origins.kind === "open" ? origins.boundaries : null]);
+    const payload = encodeKey([kind, boundIds, origins.includesAbsence, boundaryIds]);
     if (originPayloads.has(payload)) {
       const stop = report("origins-unique", site, "An Origins payload identifies exactly one row within its relational arena.");
       if (stop !== null) return stop;
     }
     originPayloads.add(payload);
   }
-  for (const [index, boundary] of arena.boundaries.entries()) {
+  const boundaryRows = arena.boundaries;
+  for (let index = 0; index < boundaryRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const boundary = requirePresent(boundaryRows[index], missingRow);
     const site: FactsSite = { kind: "boundary", owner, boundary: boundary.id };
-    if (boundary.id !== index || !validIndex(boundary.id, arena.boundaries.length)) { const stop = report("boundary-id-dense", site, "Boundary IDs must equal their dense arena positions."); if (stop !== null) return stop; }
-    { const stop = checkSite(boundary.at); if (stop !== null) return stop; }
+    if (boundary.id !== index || !validIndex(boundary.id, boundaryRows.length)) { const stop = report("boundary-id-dense", site, "Boundary IDs must equal their dense arena positions."); if (stop !== null) return stop; }
+    const work = chargeWork(account, 1);
+    if (work !== null) return work;
+    { const stop = checkSite(relationalSite(owner, boundary.at)); if (stop !== null) return stop; }
     if (!validIndex(boundary.subject, arena.producers.length) || !Object.is(arena.producers[boundary.subject]?.id, boundary.subject) ||
       boundary.owner !== null && (!validIndex(boundary.owner, arena.producers.length) || !Object.is(arena.producers[boundary.owner]?.id, boundary.owner))) {
       { const stop = report("producer-resolves", site, "A boundary retains its actual subject and optional mutation-owner producer."); if (stop !== null) return stop; }

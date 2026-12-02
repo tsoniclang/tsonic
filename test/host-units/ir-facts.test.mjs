@@ -1176,6 +1176,228 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     assert.deepEqual(completeVerification(verifyRelationalArena(sparse, identity, supplied.context, createAccount(limits))),
       [violation("projection-id-dense", arenaSite("projection", "projection", ordinal), "Projection IDs must equal their dense arena positions.")]);
   });
+  await suite.test("relational arenas pay for each qualified producer, context and binding before opening it", async group => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+    const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+    const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+    const { admitBindingIdentity, admitOwnerIdentity } = await import("../../packages/host/dist/ir-facts/verification.js");
+    const { verifyRelationalArena } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
+    const fixture = await loadFrontFixture();
+    const analyze = input => {
+      const captured = captureSourceBarrier(input);
+      assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+      const account = createAccount(input.limits.dataflow);
+      const typed = typeSourceBarrier(input, captured.value, account);
+      assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+      const analyzed = analyzeTypedSource(input, typed.value, account);
+      assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+      return analyzed.value;
+    };
+    const qualified = facts => ({ kind: "body", execution: facts.execution });
+    const prefix = owner => {
+      const account = verificationAccount();
+      assert.equal(admitOwnerIdentity(owner, account), null);
+      const { work, entries } = InvocationAccount.stateOf(account);
+      return [1 + work, 6 + entries];
+    };
+    const verify = (facts, context) =>
+      completeVerification(product.verifyFacts(facts, context.mirBody(facts.execution.instance), context, verificationAccount()));
+    const readSlot = (rows, position, read) => Object.defineProperty(rows.slice(), position, { get: () => {
+      read();
+      return rows[position];
+    } });
+    const verifyFrontiers = (invoke, expected) => {
+      const observed = account => {
+        const reads = new Map();
+        const result = invoke(account, name => {
+          const { work, entries } = InvocationAccount.stateOf(account);
+          if (!reads.has(name)) reads.set(name, [work, entries]);
+        });
+        return { result, reads };
+      };
+      const full = verificationAccount();
+      const completed = observed(full);
+      assert.deepEqual(completeVerification(completed.result), []);
+      assert.deepEqual([...completed.reads], expected, "each actual input is first read at its funded position");
+      const final = InvocationAccount.stateOf(full);
+      for (const [label, [work, entries]] of expected) {
+        for (const [dimension, maximumWork, maximumResultEntries] of [
+          ["work", work - 1, final.entries], ["result-entries", final.work, entries - 1],
+        ]) {
+          const account = createAccount({ maximumWork, maximumResultEntries });
+          const stopped = observed(account);
+          assert.equal(stopped.result, accountFailure(account), label);
+          assert.equal(stopped.result.kind, "resource-limit", label);
+          assert.equal(stopped.result.dimension, dimension, label);
+          assert.equal("violations" in stopped.result, false, label);
+          assert.deepEqual([...stopped.reads.keys()], expected.filter(([, [needWork, needEntries]]) =>
+            needWork <= maximumWork && needEntries <= maximumResultEntries).map(([name]) => name), `${label}: funded prefix`);
+          assert.equal(invoke(account, () => assert.fail("A sticky stop must not open any relational input.")), stopped.result);
+        }
+      }
+      return [final.work, final.entries];
+    };
+
+    const { facts, verification } = analyze(analysisInput(fixture, "sdk-minimal", `
+      function choose<T>(input: string): string { return input; }
+      export function first(input: string): string { return choose<boolean>(input); }
+      export function second(input: string): string { return choose<string>(input); }
+      export function capture(left: boolean): boolean {
+        let current: boolean = left;
+        const saved = left;
+        const output = saved === current;
+        return output;
+      }
+    `, ["first", "second", "capture"]));
+    await group.test("same body and row ordinals cannot borrow another selected binding", () => {
+      const variants = [...facts.values()].filter(row => row.arena.boundProducers.some(bound => bound.bindings.methodBindings.length === 1));
+      assert.equal(variants.length, 2);
+      const [bodyFacts, other] = variants;
+      const owner = qualified(bodyFacts);
+      const { arena } = bodyFacts;
+      const [expectedContext] = arena.contexts;
+      const [bound] = arena.boundProducers;
+      const [otherBound] = other.arena.boundProducers;
+      const [empty, populated] = arena.origins;
+      assert.equal(bodyFacts.execution.instance.body, other.execution.instance.body);
+      assert.equal(bodyFacts.execution.provided, other.execution.provided);
+      assert.deepEqual([bound.id, bound.context, bound.producer], [otherBound.id, otherBound.context, otherBound.producer]);
+      assert.notEqual(bound.bindings.methodBindings[0].type, otherBound.bindings.methodBindings[0].type);
+      assert.equal(verification.arenaOf(owner) === arena, true);
+      assert.equal(verification.arenaOf(qualified(other)) === other.arena, true);
+      assert.deepEqual(verify(bodyFacts, verification), []);
+      assert.deepEqual(verify(other, verification), []);
+      const crossed = { ...arena, boundProducers: [{ ...bound, bindings: otherBound.bindings }] };
+      assert.deepEqual(completeVerification(verifyRelationalArena(crossed, owner, verification, verificationAccount())),
+        [violation("origin-alternatives-correlated", { kind: "bound-producer", owner, producer: bound.id },
+          "Producer, complete type bindings and value context remain one canonical correlated alternative.")]);
+
+      const [work, entries] = prefix(owner);
+      const bindingAccount = verificationAccount();
+      assert.equal(admitBindingIdentity(bound.bindings, bindingAccount), null);
+      const bindingPrice = InvocationAccount.stateOf(bindingAccount);
+      assert.equal(empty.producers.length, 0);
+      assert.deepEqual(populated.producers, [bound.id]);
+      assert.equal(arena.boundaries.length, 0);
+      const emptyOriginsWork = work + 7 + 2 * bindingPrice.work;
+      const emptyOriginsEntries = entries + 5 + 2 * bindingPrice.entries;
+      const completePrice = verifyFrontiers((account, read) => {
+        let vectorReads = 0;
+        let bindingReads = 0;
+        const alternatives = readSlot(populated.producers, 0, () => read("origin alternative"));
+        const populatedOrigins = { ...populated, get producers() {
+          read("origin vector");
+          assert.equal(++vectorReads, 1, "checks and payload encoding share the admitted vector");
+          return alternatives;
+        } };
+        const boundProducer = { ...bound, get bindings() {
+          read("binding vector");
+          assert.equal(++bindingReads, 1, "admission and key encoding share the same complete binding");
+          return bound.bindings;
+        } };
+        return verifyRelationalArena({
+          ...arena,
+          producers: readSlot(arena.producers, 0, () => read("producer")),
+          contexts: readSlot([{ ...expectedContext,
+            arguments: readSlot(expectedContext.arguments, 0, () => read("argument")),
+          }], 0, () => read("context")),
+          boundProducers: readSlot([boundProducer], 0, () => read("bound")),
+          origins: readSlot([empty, populatedOrigins], 0, () => read("origins")),
+        }, owner, { ...verification, arenaOf: selected => {
+          assert.equal(selected === owner, true);
+          read("ready owner");
+          return verification.arenaOf(selected);
+        } }, account);
+      }, [
+        ["producer", [work + 1, entries + 1]], ["ready owner", [work + 2, entries + 1]],
+        ["context", [work + 3, entries + 2]], ["argument", [work + 4, entries + 3]], ["bound", [work + 6, entries + 4]],
+        ["binding vector", [work + 6, entries + 4]],
+        ["origins", [emptyOriginsWork, emptyOriginsEntries]],
+        ["origin vector", [emptyOriginsWork + 4, emptyOriginsEntries + 1]],
+        ["origin alternative", [emptyOriginsWork + 5, emptyOriginsEntries + 2]],
+      ]);
+      assert.deepEqual(completePrice, [emptyOriginsWork + 10, emptyOriginsEntries + 2]);
+    });
+    await group.test("actual value and location captures retain independent ordinal order", () => {
+      const selected = [...facts.values()].find(row => verification.tirBody(row.execution.instance).root.kind === "BinaryExpression");
+      assert.ok(selected);
+      const owner = qualified(selected);
+      const { arena } = selected;
+      const [context] = arena.contexts;
+      const [copied, location] = context.captures;
+      assert.deepEqual(context.captures.map(row => [row.index, "origins" in row]), [[0, true], [1, false]]);
+      assert.deepEqual(verify(selected, verification), []);
+      const [work, entries] = prefix(owner);
+      const invokePaid = (account, read) => {
+        const captures = readSlot(context.captures, 0, () => read("value capture"));
+        Object.defineProperty(captures, 1, { get: () => { read("location capture"); return location; } });
+        return verifyRelationalArena({ ...arena, contexts: [{ ...context, captures }] }, owner, verification, account);
+      };
+      verifyFrontiers(invokePaid, [
+        ["value capture", [work + 5, entries + 4]], ["location capture", [work + 6, entries + 5]],
+      ]);
+      const reversed = { ...arena, contexts: [{ ...context, captures: [location, copied] }] };
+      const site = { kind: "context", owner, context: context.id };
+      const invoke = account => verifyRelationalArena(reversed, owner, verification, account);
+      assert.deepEqual(completeVerification(invoke(verificationAccount())), [
+        violation("capture-locations-exact", site, "Captures retain distinct ordered indices, bound value subjects and their actual separately supplied logical cells."),
+        violation("capture-locations-exact", site, "A capture vector retains actual storage locations rather than creation-time values."),
+      ]);
+      verificationStops(invoke);
+    });
+    await group.test("an admitted allocation reads one actual site and rejects a foreign qualified site", async () => {
+      const source = name => `export function ${name}(values: Native[], value: Native): Native {
+        try { return [...values, value].length; } catch (error) { throw error; }
+      }`;
+      const input = await nativeInt32Input(fixture, source("firstArray") + source("secondArray"), true, ["firstArray", "secondArray"]);
+      const native = input.snapshot.nativeFacts;
+      const nativeFacts = { ...native, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+        arrayExtents: native.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+      const analysis = analyze({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+      const variants = [...analysis.facts.values()].filter(row => row.arena.producers.some(producer => producer.kind === "allocation"));
+      assert.equal(variants.length, 2);
+      const [selected, foreign] = variants;
+      const owner = qualified(selected);
+      const { arena } = selected;
+      const allocation = arena.producers.find(row => row.kind === "allocation");
+      const foreignAllocation = foreign.arena.producers.find(row => row.kind === "allocation");
+      assert.equal(allocation.at.node.value.body, selected.execution.instance.body);
+      assert.equal(foreignAllocation.at.node.value.body, foreign.execution.instance.body);
+      assert.notEqual(foreignAllocation.at.node.value.body, allocation.at.node.value.body);
+      assert.equal(analysis.verification.nodeExists(foreignAllocation.at.node), true);
+      const start = analysis.verification.mirBody(selected.execution.instance).blocks.find(row => row.terminator.kind === "array-start");
+      assert.ok(start);
+      assert.deepEqual(start.terminator.tir, allocation.at.node.value);
+      assert.deepEqual(verify(selected, analysis.verification), []);
+      assert.deepEqual(verify(foreign, analysis.verification), []);
+      const replace = row => ({ ...arena, producers: arena.producers.map(producer => producer.id === allocation.id ? row : producer) });
+      assert.deepEqual(verify({ ...selected, arena: replace({ ...allocation, at: foreignAllocation.at }) }, analysis.verification),
+        [violation("cross-owner-qualified", { kind: "node", at: foreignAllocation.at.node },
+          "A relational occurrence must belong to the same actual body or summary owner.")]);
+      const [work, entries] = prefix(owner);
+      verifyFrontiers((account, read) => {
+        let reads = 0; let nodeReads = 0;
+        const retained = { ...allocation.at, get node() {
+          read("qualified node");
+          assert.equal(++nodeReads, 1, "the qualified node is retained before checking or encoding");
+          return allocation.at.node;
+        } };
+        return verifyRelationalArena(replace({ ...allocation, get at() {
+          read("site");
+          assert.equal(++reads, 1, "verification and canonical key share the admitted source occurrence");
+          return retained;
+        } }), owner, analysis.verification, account);
+      }, [
+        ["site", [work + allocation.id + 2, entries + allocation.id + 1]],
+        ["qualified node", [work + allocation.id + 2, entries + allocation.id + 1]],
+      ]);
+    });
+  });
   const basicCases = [
     ["body-instance-exact", (value, supplied) => { supplied.mir.bindings = { kind: "instantiated", bindings: emptyBindings() }; }, bodySite(),
       "Facts, TIR and MIR retain one exact body and complete binding environment."],
