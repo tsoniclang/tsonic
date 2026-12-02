@@ -558,6 +558,101 @@ test("native member type demand follows both actual Checked occurrences and thei
   assert.deepEqual(calls, [], "the unissued selected request never reached the Query producer");
 });
 
+test("equal native carriers keep both independently selected generic accessor members and their ordered binders", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const input = await nativeSelections(`
+    interface Array<T> { get first():T; set first(value:T); }
+    interface Array<T> { get second():T; set second(value:T); }
+  `, `export function inspect(rows:number[]): boolean { rows.first += 1; rows.second += 1; return true; }`);
+  const opened = [];
+  const capture = pipelineWiring.front.captureModules;
+  tester.mock.method(pipelineWiring.front, "captureModules", (...args) => {
+    const result = capture(...args);
+    if (result.kind !== "ok") return result;
+    const raw = result.value.find(row => row.module === input.snapshot.entryPoint);
+    const uses = raw.memberUses.filter(row => row.access === "read-write");
+    assert.equal(uses.length, 2);
+    for (const [index, use] of uses.entries()) {
+      assert.equal(use.kind, "property");
+      const [original] = use.readDeclarations;
+      const description = raw.types.interfaceDescriptions.find(row =>
+        row.group.evidence.declarations.some(declaration => declaration.module === original.module));
+      const inventory = raw.types.members[raw.types.types[description.shape].form.value.inventory];
+      const target = inventory.members.find(member => member.origins.some(origin => origin.kind === "declaration"
+        && origin.declaration.module === original.module && origin.declaration.node === original.node));
+      assert.ok(target);
+      for (const role of ["read", "write"]) {
+        const fact = target[role];
+        Object.defineProperty(target, role, { get() { opened.push([index, role]); return fact; } });
+      }
+    }
+    return result;
+  });
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.deepEqual(opened, []);
+  const deps = { ...captured.value, typeExpansion: input.limits.instantiation.typeExpansion };
+  const [first, second] = [0, 1].map(index => nativeRequest(deps, input.snapshot.entryPoint, index).request);
+  assert.equal(first.receiver, second.receiver);
+  assert.notEqual(first.member.declaration, second.member.declaration);
+  assert.notDeepEqual(first.member.receiver, second.member.receiver);
+  const admit = (work, records) => types.admitTypePublicationStep(deps.typeWork, work, records);
+  const receipts = [first, second].map(request => {
+    const receipt = deps.checkedArrayMemberOf(request.member, admit);
+    assert.equal(receipt.kind, "complete");
+    assert.equal(receipt.value.arms.access, "read-write");
+    return receipt.value;
+  });
+  const [left, right] = receipts;
+  assert.equal(left.description === right.description, true, "distinct selections share the genuine neutral declaration group");
+  const { group, recipe } = left.description;
+  assert.equal(group.slots.length, 1);
+  const [slot] = group.slots;
+  assert.equal(slot.scope, "local");
+  const fragments = group.definitions.map(definition => {
+    const module = deps.modules.find(row => row.module.items.some(item => item.definition === definition));
+    const node = module.nodes[module.module.items.find(item => item.definition === definition).node];
+    assert.equal(node.kind, "InterfaceDeclaration");
+    return node;
+  });
+  assert.deepEqual(slot.parameters, fragments.map(node => node.typeParameters.nodes[0].tsonic.parameter.declaration));
+  const ownerOf = (declaration, kind) => {
+    const owner = fragments.findIndex(fragment => fragment.members.nodes.some(node =>
+      node.kind === kind && node.tsonic.definition === declaration));
+    assert.ok(owner >= 0);
+    return owner;
+  };
+  assert.notEqual(ownerOf(left.arms.read, "GetAccessor"), ownerOf(right.arms.read, "GetAccessor"));
+  assert.equal(new Set(receipts.flatMap(row => [row.arms.read, row.arms.write])).size, 4);
+  for (const [index, request] of [first, second].entries()) {
+    const receipt = receipts[index];
+    const unit = { query: "memberTypeOf", key: types.memberTypeRequestData(request) };
+    const neutral = recipe.member(unit, receipt.arms, request.access);
+    assert.equal(neutral.kind, "ok");
+    assert.equal(ownerOf(receipt.arms.read, "GetAccessor"), ownerOf(receipt.arms.write, "SetAccessor"));
+    for (const [role, kind] of [["read", "GetAccessor"], ["write", "SetAccessor"]]) {
+      assert.deepEqual(types.readType(deps.types, neutral.value[role]),
+        { kind: "merged-parameter", parameters: slot.parameters }, kind);
+    }
+    const bound = declarations.memberTypeOf(deps, request).value;
+    assert.equal(bound.kind, "ok");
+    const element = types.readType(deps.types, request.receiver).element;
+    assert.deepEqual(bound.value, { access: "read-write", read: element, write: element });
+  }
+  assert.deepEqual(opened, [0, 0, 1, 1].flatMap(index => [[index, "read"], [index, "write"]]));
+  opened.length = 0;
+  const selected = checkedArrayMemberOf => ({ ...deps, checkedArrayMemberOf });
+  assert.throws(() => declarations.memberTypeOf(selected((_selector, pay) =>
+    deps.checkedArrayMemberOf(second.member, pay)), first), /crossed receiver, selection or role/u);
+  assert.throws(() => declarations.memberTypeOf(selected((selector, pay) => {
+    const actual = deps.checkedArrayMemberOf(selector, pay);
+    assert.equal(actual.kind, "complete");
+    return { kind: "complete", value: { ...actual.value, arms: { ...actual.value.arms, write: right.arms.write } } };
+  }), first), /original neutral header and roles/u);
+  assert.deepEqual(opened, [], "crossing either the selection or only its write origin opens no member value");
+});
+
 test("native accessor demand keeps distinct original read and write arms and never opens a later value on cut", async tester => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
@@ -636,7 +731,13 @@ test("native accessor demand keeps distinct original read and write arms and nev
     assert.equal(stopped.value.kind, "refused");
     assert.strictEqual(stopped.value, types.typePublicationRefusalOf(stopped.deps.typeWork));
     assert.deepEqual(stopped.observed.map(([role]) => role), seen);
-    assert.strictEqual(declarations.memberTypeOf(stopped.deps, stopped.request).value, stopped.value);
+    const limit = "maximumWork" in caps ? "work" : "created-records";
+    assert.deepEqual(stopped.value.diagnostics[0].evidence.slice(0, 3),
+      [limit, unit.query, ids.encodeKey(types.memberTypeRequestData(stopped.request))]);
+    const unread = () => assert.fail("an already refused account must not open any part of the next request");
+    assert.strictEqual(declarations.memberTypeOf(stopped.deps, {
+      get receiver() { return unread(); }, get member() { return unread(); }, get access() { return unread(); },
+    }).value, stopped.value);
     assert.deepEqual(stopped.observed.map(([role]) => role), seen);
   };
   for (let maximumWork = actual.sourceWork; maximumWork < finishWork; maximumWork += 1)
