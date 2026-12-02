@@ -1,6 +1,6 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
-  HirBody, HirCoreCapture, HirLocal, HirNode, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
+  HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
@@ -396,6 +396,10 @@ export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (decla
 
 type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" }>;
 type Property = Extract<HirNode, { readonly kind: "PropertySignature" }> | InstanceProperty;
+type ParameterProperty = ParameterDeclaration<CheckedPhase> & {
+  readonly name: Extract<PropertyName<CheckedPhase>, { readonly kind: "Identifier" }>;
+};
+type SourceField = Property | ParameterProperty;
 type TypeLiteral = Extract<HirNode, { readonly kind: "TypeLiteral" }>;
 type Access = PropertyAccessExpression<CheckedPhase>;
 
@@ -406,7 +410,7 @@ interface FieldValue {
   readonly presence: SourceObjectFieldPresence | null;
 }
 
-function fieldValue(property: Property, read: CheckedSourceObjectRead): FieldValue | null | undefined {
+function fieldValue(property: SourceField, read: CheckedSourceObjectRead): FieldValue | null | undefined {
   const { typeOf, admit } = read;
   if (!admit(1, 0)) return undefined;
   const annotation = property.type;
@@ -744,8 +748,8 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
   return holding === null ? null : select(holding, fieldMemberOwner(value, holding), value.container, proof);
 }
 
-function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead): Property | null {
-  const field = read.itemOf(definition);
+function qualifiedSourceProperty(owner: DefId, container: ObjectContainer, definition: DefId, field: HirNode | null,
+  read: CheckedSourceObjectRead): Property | null {
   if (field?.kind !== "PropertySignature" && field?.kind !== "PropertyDeclaration"
     || (field.kind === "PropertyDeclaration") !== (container.kind === "ClassDeclaration")
     || field.postfixToken?.kind === "ExclamationToken" || field.tsonic.parent !== owner
@@ -753,6 +757,49 @@ function qualifiedSourceField(owner: DefId, container: ObjectContainer, definiti
     || field.tsonic.declaration.kind !== "definition" || field.tsonic.declaration.definition !== definition
     || !ordinaryObjectRepresentation(field.tsonic.core)) return null;
   return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read) !== false ? null : field;
+}
+
+function isParameterProperty(field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassContainer,
+  definition: DefId, read: CheckedSourceObjectRead): field is ParameterProperty {
+  const { admit, itemOf, bodyOf, nodeOf } = read;
+  if (!admit(1, 0) || field.name.kind !== "Identifier" || !ordinaryObjectRepresentation(field.tsonic.core)) return false;
+  const constructorId = field.tsonic.parent;
+  const declaration = field.tsonic.declaration;
+  if (constructorId === null || declaration.kind !== "local" || field.dotDotDotToken !== null || field.flags.includes("Ambient"))
+    return false;
+  const modifiers = field.modifiers?.nodes;
+  if (modifiers === undefined) return false;
+  let placed = false;
+  for (let position = 0; position < modifiers.length; position += 1) {
+    if (!admit(1, 0)) return false;
+    const modifier = modifiers[position];
+    if (modifier === undefined || modifier.parent !== field.id) return false;
+    switch (modifier.kind) {
+      case "PublicKeyword": case "ProtectedKeyword": case "PrivateKeyword": case "ReadonlyKeyword": case "OverrideKeyword":
+        placed = true;
+        break;
+    }
+  }
+  if (!placed || !admit(1 + constructorId.length, 0)) return false;
+  const constructor = itemOf(constructorId);
+  if (constructor?.kind !== "Constructor" || constructor.id !== field.parent || constructor.parent !== container.id
+    || constructor.tsonic.definition !== constructorId || constructor.tsonic.parent !== owner || constructor.body === null
+    || constructor.tsonic.body !== declaration.local.body || !ordinaryObjectRepresentation(constructor.tsonic.core)) return false;
+  const { body, local } = declaration.local;
+  if (!admit(1 + body.length, 0)) return false;
+  const reached = bodyOf(body);
+  if (reached?.owner !== constructorId || reached.body !== body || reached.root !== constructor.body || !admit(1, 0)) return false;
+  const slot = reached.locals[local];
+  return slot?.id === local && slot.role === "parameter"
+    && slot.declaration.kind === "item" && slot.declaration.value.owner === definition && slot.declaration.value.node === field.id
+    && admit(1 + definition.length, 0) && nodeOf(slot.declaration) === field;
+}
+
+function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead): SourceField | null {
+  const field = read.itemOf(definition);
+  if (field?.kind === "Parameter")
+    return container.kind === "ClassDeclaration" && isParameterProperty(field, owner, container, definition, read) ? field : null;
+  return qualifiedSourceProperty(owner, container, definition, field, read);
 }
 
 interface ReferenceSurface {
@@ -806,7 +853,7 @@ function referenceField(surface: ReferenceSurface, member: Member, read: Checked
   const origin = member.origins[0];
   if (member.origins.length !== 1 || origin?.kind !== "declared" || !directOrigin(member.readOrigins, origin.declaration)
     || (member.readonly ? member.writeOrigins.length !== 0 : !directOrigin(member.writeOrigins, origin.declaration))) return null;
-  const field = qualifiedSourceField(surface.owner, surface.syntax, origin.declaration, read);
+  const field = qualifiedSourceProperty(surface.owner, surface.syntax, origin.declaration, read.itemOf(origin.declaration), read);
   if (field === null || (field.postfixToken?.kind === "QuestionToken") !== member.optional
     || (member.key.kind === "text" ? !matchesStaticTextPropertyName(field.name, member.key.value, read.admit)
       : field.name.kind !== "NumericLiteral")) return null;

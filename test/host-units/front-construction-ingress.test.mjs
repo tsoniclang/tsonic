@@ -307,6 +307,101 @@ test("a parameter property uses the real constructor formal as its member origin
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
+test("parameter property accesses use the exact authored constructor slot and native instance storage", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const text = `
+    class Box<T> { constructor(public field:T, ordinary:T, readonly saved:T) {} }
+    class Peer<T> { constructor(public field:T, ordinary:T, readonly saved:T) {} }
+    export function access(owner: Box<boolean>, next:boolean):boolean {
+      owner.field = next;
+      return owner.saved;
+    }
+  `;
+  const input = analysisInput(fixture, "sdk-minimal", text, ["access"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [owner, peer, callable] = module.tree.statements.nodes;
+  const [constructor] = owner.members.nodes;
+  const [field, ordinary, saved] = constructor.parameters.nodes;
+  const [peerField] = peer.members.nodes[0].parameters.nodes;
+  const body = checked.bodies.get(callable.tsonic.body);
+  const [assignment, returned] = body.root.statements.nodes;
+  const write = assignment.expression.left;
+  const read = returned.expression;
+  const definitionOf = node => module.items.find(row => row.node === node.id).definition;
+  const fieldDefinition = definitionOf(field);
+  const savedDefinition = definitionOf(saved);
+  const readers = { bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, bindingOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)),
+    typeOf: type => fixture.types.readType(types, type) };
+  const constructorBody = constructor.tsonic.body;
+  const verify = (overrides = {}) => fixture.hir.checkedSourceObjectFieldsOf(body, { ...readers, admit: () => true, ...overrides });
+  const allowed = verify();
+  assert.equal(allowed.field(write).field, fieldDefinition);
+  assert.equal(allowed.field(read).field, savedDefinition);
+  assert.equal(allowed.ready(read.id).declaration, owner.tsonic.definition);
+  for (const [replacement, forbiddenBody] of [[peerField, true], [ordinary, true], [{ ...field }, false]]) {
+    const opposite = verify({
+      itemOf: definition => definition === fieldDefinition ? replacement : readers.itemOf(definition),
+      bodyOf: id => {
+        if (forbiddenBody) assert.notEqual(id, constructorBody);
+        return readers.bodyOf(id);
+      },
+    });
+    assert.equal(opposite.field(write), null);
+    assert.equal(opposite.ready(write.id), null);
+  }
+
+  let work = 0;
+  let records = 0;
+  let beforeBody = 0;
+  const measured = verify({
+    bodyOf: id => {
+      if (id === constructorBody) beforeBody = work;
+      return readers.bodyOf(id);
+    },
+    admit: (units, retained) => { work += units; records += retained; return true; },
+  });
+  assert.equal(measured.field(write)?.field, fieldDefinition);
+  assert.ok(beforeBody > 0 && records > 0);
+  for (const [maximumWork, maximumRecords] of [[beforeBody - 1, records], [work, records - 1], [work, records]]) {
+    let remainingWork = maximumWork;
+    let remainingRecords = maximumRecords;
+    const bounded = verify({
+      bodyOf: id => {
+        if (maximumWork < beforeBody) assert.notEqual(id, constructorBody);
+        return readers.bodyOf(id);
+      },
+      admit: (units, retained) => {
+        if (units > remainingWork || retained > remainingRecords) return false;
+        remainingWork -= units; remainingRecords -= retained;
+        return true;
+      },
+    });
+    const complete = maximumWork === work && maximumRecords === records;
+    assert.equal(bounded.field(write)?.field ?? null, complete ? fieldDefinition : null);
+    assert.equal(bounded.ready(write.id)?.field ?? null, complete ? fieldDefinition : null);
+  }
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === body.body);
+  const [typedAssignment, typedReturn] = selected.tir.root.statements.nodes;
+  const writeDecision = typedAssignment.expression.left.tsonic.selection.decision.decision;
+  const readDecision = typedReturn.expression.tsonic.selection.decision.decision;
+  assert.equal(writeDecision.primary, fieldDefinition);
+  assert.equal(readDecision.primary, savedDefinition);
+  assert.equal(writeDecision.location.receiver, "by-reference");
+  assert.equal(readDecision.location.receiver, "by-reference");
+  assert.deepEqual(result.value.index.types.terms[writeDecision.write], { kind: "primitive", primitive: "bool" });
+  assert.deepEqual(result.value.index.types.terms[readDecision.read], { kind: "primitive", primitive: "bool" });
+  assert.equal(readDecision.write, null);
+});
+
 test("class construction captures the actual class independently of its selected constructor", async () => {
   const fixture = await loadFrontFixture();
   const source = `
