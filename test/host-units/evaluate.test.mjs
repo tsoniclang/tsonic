@@ -998,6 +998,114 @@ test("native floating unary operations prove a literal base and refuse crossed c
   }
 });
 
+test("selected Float64 sign materializes the actual lowered literal before applying the native operation", () => {
+  const format = nativeFactsFixture().floatingFormats[0];
+  const other = { ...format, carrier: "float32", interchange: "ieee754-binary32" };
+  const facts = { ...nativeFactsFixture(), floatingFormats: [other, format] };
+  const make = (name, operator, token, value, base = T.float64) => {
+    const operand = declareType(name, { kind: "literal", value: { kind: "number", value }, base });
+    const unary = selected({ kind: "native-operator", operator, carrier: "float64" }, [operand], T.float64);
+    const owner = fixture(name, T.float64, builder => {
+      const node = builder.num("0", operand);
+      const literal = { ...node, text: token, tsonic: { ...node.tsonic, value } };
+      return builder.block(builder.returns(builder.prefix(literal,
+        operator === "+" ? "PlusToken" : "MinusToken", T.float64, unary)));
+    }, [], facts);
+    const statement = owner.body.blocks.flatMap(block => block.statements)
+      .find(statement => statement.kind === "assign" && statement.value.kind === "unary");
+    assert.equal(statement.value.operand.kind, "constant", "the actual selected sign reaches its authored operand");
+    assert.equal(owner.body.constants[statement.value.operand.constant].type, operand, "the actual MIR keeps the checked singleton");
+    const run = deps => product.evaluate(deps, owner.entry, owner.body, [], "compile-time", owner.unit);
+    return { ...owner, run, operand };
+  };
+  const fraction = { numerator: 3n, denominator: 2n, negativeZero: false };
+  const zero = { numerator: 0n, denominator: 1n, negativeZero: false };
+  const subnormal = { numerator: 1n, denominator: 1n << 1074n, negativeZero: false };
+  for (const [name, token, value, positive, negative] of [
+    ["fraction", "1.5", fraction, 0x3ff8000000000000n, 0xbff8000000000000n],
+    ["zero", "0", zero, 0n, 0x8000000000000000n],
+    ["subnormal", `${5n ** 1074n}e-1074`, subnormal, 1n, 0x8000000000000001n],
+  ]) {
+    for (const [operator, bits] of [["+", positive], ["-", negative]]) {
+      const owner = make(`evaluate.floatingUnary.authored.${name}.${operator}`, operator, token, value);
+      const result = owner.run({ ...owner.deps, limits: { ...limits, maximumIntermediateBits: 1128, maximumArithmeticWork: 3000 } });
+      same(result.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits } }, `${operator}${name}`);
+    }
+  }
+
+  const owner = make("evaluate.floatingUnary.authored.work", "-", "1.5", fraction);
+  const materialization = 1024 + 1075 + 64;
+  const postOperation = 5 + materialization + 64;
+  const trace = [[1, owner.operand], [2, T.float64], [3, owner.operand], [4, "format:0"], [5, "format:1"],
+    ...[1, 4, 7].flatMap(position => [[postOperation + position, T.float64],
+      [postOperation + position + 1, "format:0"], [postOperation + position + 2, "format:1"]])];
+  const complete = postOperation + 9;
+  for (let maximum = 0; maximum <= complete; maximum += 1) {
+    const reads = [];
+    const floatingFormats = new Proxy(facts.floatingFormats, { get(rows, key, receiver) {
+      if (key === "0" || key === "1") reads.push(`format:${key}`);
+      return Reflect.get(rows, key, receiver);
+    } });
+    const output = owner.run({ ...owner.deps, selectedNativeFacts: { ...facts, floatingFormats },
+      limits: { ...limits, maximumArithmeticWork: maximum }, typeOf: id => {
+        reads.push(id);
+        return owner.deps.typeOf(id);
+      } });
+    assert.deepEqual(reads, trace.filter(([cut]) => cut <= maximum).map(([, entry]) => entry), String(maximum));
+    if (maximum === complete) {
+      same(output.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0xbff8000000000000n } }, "exact work");
+    } else {
+      assert.equal(output.value.kind, "refused", String(maximum));
+      assert.deepEqual(output.value.diagnostics[0].arguments, [
+        { kind: "text", value: "evaluation.maximumArithmeticWork" }, { kind: "number", value: maximum }]);
+    }
+  }
+
+  const crossed = { ...owner.deps, selectedNativeFacts: { ...facts, get floatingFormats() {
+    assert.fail("the actual crossed base must refuse before the format");
+  } }, typeOf: id => {
+    const type = owner.deps.typeOf(id);
+    return id === owner.operand ? { ...type, base: T.int32 } : type;
+  } };
+  assert.throws(() => owner.run(crossed), /actual selected Float64 literal operand and base/u);
+  assert.throws(() => owner.run({ ...owner.deps, limits: { ...limits, maximumArithmeticWork: complete }, typeOf: id => {
+    const term = owner.deps.typeOf(id);
+    return id === owner.operand ? { ...term, value: { kind: "number", value: zero } } : term;
+  } }), /unchanged, exactly representable literal payload/u);
+
+  const nested = make("evaluate.floatingUnary.authored.nested", "-", "1.5", fraction, owner.operand);
+  const nestedReads = [[1, nested.operand], [2, T.float64], [3, nested.operand], [4, owner.operand], [7, "singleton-payload"],
+    [8, T.float64], [9, "format:0"], [10, "format:1"]];
+  const nestedWork = complete + 5;
+  for (const maximum of [...Array.from({ length: 11 }, (_, cut) => cut), nestedWork - 1, nestedWork]) {
+    const reads = [];
+    const floatingFormats = new Proxy(facts.floatingFormats, { get(rows, key, receiver) {
+      if (key === "0" || key === "1") reads.push(`format:${key}`);
+      return Reflect.get(rows, key, receiver);
+    } });
+    const output = nested.run({ ...nested.deps, selectedNativeFacts: { ...facts, floatingFormats },
+      limits: { ...limits, maximumArithmeticWork: maximum }, typeOf: id => {
+        reads.push(id);
+        const term = nested.deps.typeOf(id);
+        return id === owner.operand ? { ...term, get value() { reads.push("singleton-payload"); return term.value; } } : term;
+      } });
+    const expected = [...nestedReads, ...trace.slice(5).map(([cut, entry]) => [cut + 5, entry])];
+    same(reads, expected.filter(([cut]) => cut <= maximum).map(([, entry]) => entry), `nested read prefix at ${maximum}`);
+    if (maximum === nestedWork)
+      same(output.value.value, { kind: "value", value: { kind: "floating", type: T.float64, bits: 0xbff8000000000000n } }, "nested exact work");
+    else {
+      assert.equal(output.value.kind, "refused", String(maximum));
+      same(output.value.diagnostics[0].arguments, [
+        { kind: "text", value: "evaluation.maximumArithmeticWork" }, { kind: "number", value: maximum }], "nested original stop");
+    }
+  }
+  const contradictory = { ...nested.deps, selectedNativeFacts: crossed.selectedNativeFacts, typeOf: id => {
+    const term = nested.deps.typeOf(id);
+    return id === owner.operand ? { ...term, value: { kind: "number", value: zero } } : term;
+  } };
+  assert.throws(() => nested.run(contradictory), /actual selected Float64 literal operand and base/u);
+});
+
 function identityFixture(name, carrier, type, operand, facts = nativeFactsFixture()) {
   const decision = selected({ kind: "native-operator", operator: "+", carrier }, [type], type);
   const value = fixture(name, type, builder => builder.block(builder.returns(

@@ -6,8 +6,8 @@ import { isNativeBinaryFloatPrimitive, nativeCarrierOf, nativeIntegerGeometryOf 
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
-import { arithmetic, evaluationFault, limit, selectedFloatingWidth } from "./budget.js";
-import { compareFloating, compareOrdered, floatingSignBit, isNumericComparison } from "./comparison.js";
+import { arithmetic, evaluationFault, limit } from "./budget.js";
+import { compareFloating, compareOrdered, isNumericComparison, unaryFloating } from "./comparison.js";
 import { enterUnwind } from "./execution.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
@@ -420,32 +420,16 @@ function unaryIntegerArithmetic(machine: Machine, operation: NativeNumericSelect
   return boundedInteger(machine, -operand, Math.max(input.bits, output.bits), output, result, law, site, unwind);
 }
 
-function unaryNumber(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"],
+function unaryIntegerIdentity(machine: Machine, operation: NativeNumericSelection, result: ConstValue["type"],
   site: MirSite, value: ConstValue): ConstValue | null {
   const selected = nativeCarrierOf(machine.deps.types, result, type => {
     if (!arithmetic(machine, 1, site.origin)) return null;
     return machine.deps.typeOf(type);
   });
   if (selected.kind === "resource-stop") return null;
-  const family = value.kind === "floating" ? "floating" : "integer";
-  if (selected.kind !== "primitive") return fail(`Evaluate needs the actual selected ${family} result carrier association.`, site.origin);
+  if (selected.kind !== "primitive") return fail("Evaluate needs the actual selected integer result carrier association.", site.origin);
   if (selected.primitive !== operation.carrier)
-    return fail(`Evaluate needs the actual Rules-selected unary ${family} result conversion association.`, site.origin);
-  if (value.kind === "floating") {
-    if (value.type !== result) {
-      const input = nativeCarrierOf(machine.deps.types, value.type, type => {
-        if (!arithmetic(machine, 1, site.origin)) return null;
-        return machine.deps.typeOf(type);
-      });
-      if (input.kind === "resource-stop") return null;
-      if (input.kind !== "primitive" || input.type !== selected.type)
-        return fail("A selected unary floating operation requires the actual unchanged operand carrier.", site.origin);
-    }
-    if (operation.operator === "+") return value.type === result ? value : { ...value, type: result };
-    const width = selectedFloatingWidth(machine, selected.primitive, value.bits, site.origin);
-    if (width === null || !arithmetic(machine, width, site.origin)) return null;
-    return { kind: "floating", type: result, bits: value.bits ^ floatingSignBit(width) };
-  }
+    return fail("Evaluate needs the actual Rules-selected unary integer result conversion association.", site.origin);
   const geometry = nativeIntegerGeometryOf(operation.carrier, machine.deps.selectedNativeFacts, (work, bits) => {
     if (!arithmetic(machine, work, site.origin)) return false;
     return bits <= machine.deps.limits.maximumIntermediateBits || limit(machine, "maximumIntermediateBits", site.origin);
@@ -579,8 +563,10 @@ export function nativeNumericOperation(machine: Machine, operation: NativeNumeri
   }
   if ((operation.operator === "+" || operation.operator === "-") && values.length === 1) {
     const value = requirePresent(values[0], { owner: "evaluate", query: null, origin: site.origin, message: "The unary operation has its actual operand." });
-    return operation.operator === "-" && value.kind !== "floating"
-      ? unaryIntegerArithmetic(machine, operation, result, site, unwind, value) : unaryNumber(machine, operation, result, site, value);
+    if (isNativeBinaryFloatPrimitive(operation.carrier))
+      return unaryFloating(machine, operation.operator, operation.carrier, result, site, value);
+    return operation.operator === "-" ? unaryIntegerArithmetic(machine, operation, result, site, unwind, value)
+      : unaryIntegerIdentity(machine, operation, result, site, value);
   }
   return operation.operator === "+" || operation.operator === "-" || operation.operator === "*" || operation.operator === "<<"
       ? binaryIntegers(machine, operation, result, site, unwind, values)

@@ -1,8 +1,8 @@
 import { throwInvariant } from "../diag/index.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { MirSite } from "../ir-mir/contract.js";
-import type { ConstValue, NativeBinaryFloatPrimitive, NativeFloatingFormat } from "../ir-types/contract.js";
-import { floatingBitsFit, nativeCarrierOf } from "../ir-types/index.js";
+import type { ConstValue, LiteralTypeValue, NativeBinaryFloatPrimitive, NativeFloatingFormat } from "../ir-types/contract.js";
+import { floatingBitsFit, literalTypeValuesEqual, nativeCarrierOf } from "../ir-types/index.js";
 import { arithmetic, selectedFloatingFormat, selectedFloatingWidth } from "./budget.js";
 import { packFloat64Literal } from "./conversions.js";
 import type { EvaluateDeps } from "./contract.js";
@@ -11,7 +11,7 @@ import type { Machine as EvaluationMachine } from "./pause.js";
 type Machine = EvaluationMachine<EvaluateDeps>;
 type NumericComparison = "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=";
 
-export function floatingSignBit(width: 16 | 32 | 64): bigint {
+function floatingSignBit(width: 16 | 32 | 64): bigint {
   return width === 16 ? 0x8000n : width === 32 ? 0x80000000n : 0x8000000000000000n;
 }
 
@@ -48,12 +48,96 @@ function operandCarrier(machine: Machine, value: ConstValue, carrier: NativeBina
   return selected.type;
 }
 
+function exactFloat64LiteralBits(
+  machine: Machine, value: Extract<ConstValue, { readonly kind: "number" }>, site: MirSite,
+  admitBase: (base: TyId, literal: LiteralTypeValue) => TyId | null,
+  formatOf: () => NativeFloatingFormat | null, missingLiteral: string,
+): bigint | null {
+  const { origin } = site;
+  if (!arithmetic(machine, 1, origin)) return null;
+  const literal = machine.deps.typeOf(value.type);
+  if (literal?.kind !== "literal")
+    return throwInvariant({ owner: "evaluate", query: null, origin, message: missingLiteral });
+  const expected = literal.value;
+  if (expected.kind !== "number")
+    return throwInvariant({ owner: "evaluate", query: null, origin, message: missingLiteral });
+  if (admitBase(literal.base, expected) === null) return null;
+  const row = formatOf();
+  return row === null ? null : packFloat64Literal(machine, value.value, expected.value, site, row, "authored");
+}
+
+function exactFloat64Base(machine: Machine, type: TyId, expected: LiteralTypeValue, known: TyId,
+  origin: Origin, wrongCarrier: () => never): TyId | null {
+  if (type === known) return known;
+  const selected = nativeCarrierOf(machine.deps.types, type, id => {
+    if (!arithmetic(machine, 1, origin)) return null;
+    const term = machine.deps.typeOf(id);
+    if (term?.kind === "literal") {
+      if (!arithmetic(machine, 3, origin)) return null;
+      if (!literalTypeValuesEqual(expected, term.value)) return wrongCarrier();
+    }
+    return term;
+  });
+  if (selected.kind === "resource-stop") return null;
+  if (selected.kind !== "primitive" || selected.primitive !== "float64" || selected.type !== known)
+    return wrongCarrier();
+  return selected.type;
+}
+
+export function unaryFloating(machine: Machine, operator: "+" | "-", carrier: NativeBinaryFloatPrimitive,
+  result: TyId, site: MirSite, value: ConstValue): ConstValue | null {
+  const { origin } = site;
+  const fail = (message: string): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
+  const read = (type: TyId) => arithmetic(machine, 1, origin) ? machine.deps.typeOf(type) : null;
+  const selected = nativeCarrierOf(machine.deps.types, result, read);
+  if (selected.kind === "resource-stop") return null;
+  if (selected.kind !== "primitive") return fail("Evaluate needs the actual selected floating result carrier association.");
+  if (selected.primitive !== carrier) return fail("Evaluate needs the actual Rules-selected unary floating result conversion association.");
+  let bits: bigint;
+  let width: 16 | 32 | 64;
+  if (value.kind === "floating") {
+    if (value.type !== result) {
+      const input = nativeCarrierOf(machine.deps.types, value.type, read);
+      if (input.kind === "resource-stop") return null;
+      if (input.kind !== "primitive" || input.type !== selected.type)
+        return fail("A selected unary floating operation requires the actual unchanged operand carrier.");
+    }
+    if (operator === "+") return value.type === result ? value : { kind: "floating", type: result, bits: value.bits };
+    bits = value.bits;
+    const encoding = selectedFloatingWidth(machine, carrier, bits, origin);
+    if (encoding === null) return null;
+    width = encoding;
+  } else {
+    if (value.kind !== "number" || carrier !== "float64")
+      return fail("A selected unary floating operation requires an exact floating operand.");
+    const missingLiteral = "A selected unary sign requires its actual selected Float64 literal operand and base.";
+    const packed = exactFloat64LiteralBits(machine, value, site,
+      (base, expected) => exactFloat64Base(machine, base, expected, selected.type, origin, () => fail(missingLiteral)),
+      () => selectedFloatingFormat(machine, carrier, origin), missingLiteral);
+    if (packed === null) return null;
+    if (operator === "+") return { kind: "floating", type: result, bits: packed };
+    bits = packed;
+    width = 64;
+  }
+  if (!arithmetic(machine, width, origin)) return null;
+  return { kind: "floating", type: result, bits: bits ^ floatingSignBit(width) };
+}
+
 function exactFloat64Operands(machine: Machine, left: ConstValue, right: ConstValue, site: MirSite): readonly [bigint, bigint] | null {
   const { origin } = site;
   let base: TyId | null = null;
   let format: NativeFloatingFormat | null = null;
   const formatOf = () => format ??= selectedFloatingFormat(machine, "float64", origin);
   const wrongCarrier = (): never => throwInvariant({ owner: "evaluate", query: null, origin, message: "A selected floating comparison requires both actual operand carriers." });
+  const missingLiteral = "A selected floating comparison requires both exact floating bit values.";
+  const admitBase = (type: TyId): TyId | null => {
+    if (base !== null) return base === type ? base : wrongCarrier();
+    if (!arithmetic(machine, 1, origin)) return null;
+    const term = machine.deps.typeOf(type);
+    if (term.kind !== "primitive" || term.primitive !== "float64") return wrongCarrier();
+    base = type;
+    return base;
+  };
   const bitsOf = (value: ConstValue): bigint | null => {
     if (!arithmetic(machine, 1, origin)) return null;
     if (value.kind === "floating") {
@@ -69,21 +153,8 @@ function exactFloat64Operands(machine: Machine, left: ConstValue, right: ConstVa
       if (!floatingBitsFit(bits, row)) throw new TypeError("Evaluate floating values require a valid selected encoding");
       return bits;
     }
-    if (value.kind === "number") {
-      if (!arithmetic(machine, 1, origin)) return null;
-      const literal = machine.deps.typeOf(value.type);
-      if (literal.kind === "literal" && literal.value.kind === "number") {
-        if (base === null) {
-          if (!arithmetic(machine, 1, origin)) return null;
-          const term = machine.deps.typeOf(literal.base);
-          if (term.kind !== "primitive" || term.primitive !== "float64") return wrongCarrier();
-          base = literal.base;
-        } else if (base !== literal.base) return wrongCarrier();
-        const row = formatOf();
-        return row === null ? null : packFloat64Literal(machine, value.value, literal.value.value, site, row, "authored");
-      }
-    }
-    return throwInvariant({ owner: "evaluate", query: null, origin, message: "A selected floating comparison requires both exact floating bit values." });
+    if (value.kind === "number") return exactFloat64LiteralBits(machine, value, site, admitBase, formatOf, missingLiteral);
+    return throwInvariant({ owner: "evaluate", query: null, origin, message: missingLiteral });
   };
   const leftBits = bitsOf(left);
   if (leftBits === null) return null;
