@@ -645,6 +645,135 @@ test("a concrete incompatible native return reports one completed detector and l
   }
 });
 
+test("native returns preserve exact integer storage and diagnose a nonliteral Float64 transfer", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { createTypePublicationWork, typePublicationRefusalOf } = await import("../../packages/host/dist/ir-types/index.js");
+  const { readyModuleRoot, readyModuleStatements } = await import("./fixtures/chapter-syntax.mjs");
+  const moduleRead = "const size = 4; export function read(): number { return size; }";
+  const cases = [
+    [moduleRead, "int64", "size"],
+    ["export function read(): number { const size = 9_007_199_254_740_993; return size; }", "int64", "size"],
+    ["export function read(size = (9_007_199_254_740_993)): number { return size; }", "int64", "size"],
+    ["const left = 9_007_199_254_740_993; const right = 2; export function read(): number { return left + right; }", "uint64", "left + right"],
+  ];
+  const createRules = wiring.rules.createRuleTable;
+  const detections = [];
+  try {
+    wiring.rules.createRuleTable = deps => {
+      const rules = createRules(deps);
+      const flow = rules.constraints.flow;
+      return { ...rules, constraints: { ...rules.constraints, flow: { ...flow, evaluate: (input, work) => {
+        const result = flow.evaluate(input, work);
+        if (input.constraint.role === "return" && result.kind === "ok" && "emission" in result.value) {
+          detections.push({ emission: result.value.emission, work, input, facts: deps.selectedNativeFacts,
+            run: (typeWork, floatingFormats) => createRules({
+              ...deps, selectedNativeFacts: { ...deps.selectedNativeFacts, floatingFormats },
+            }).constraints.flow.evaluate(input, { ...work, typeWork }),
+          });
+        }
+        return result;
+      } } } };
+    };
+    for (const [source, carrier, returned] of cases) {
+      let input = analysisInput(fixture, "sdk-minimal", source, ["read"]);
+      if (carrier === "uint64") input = { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+        integerOverflow: [{ carrier: "int64", operation: "add", result: "uint64", law: "wrap" }],
+      } } };
+      assert.equal(captureSourceBarrier(input).kind, "ok");
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "refused", source);
+      assert.equal("value" in result, false);
+      assert.equal(detections.length, 1);
+      const [detection] = detections.splice(0);
+      const [diagnostic] = result.diagnostics;
+      assert.equal(result.diagnostics.length, 1);
+      assert.equal(diagnostic === detection.emission.diagnostic, true);
+      assert.equal(diagnostic.code.rendered, "TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+      assert.deepEqual(diagnostic.arguments.map(argument => argument.value), [carrier, "float64", "return", "lossy-numeric"]);
+      assert.equal(diagnostic.site.origin === detection.input.origin, true);
+      assert.equal(diagnostic.site.origin.start, source.lastIndexOf(returned), source);
+      assert.equal(diagnostic.site.origin.length, returned.length, source);
+      assert.deepEqual(detection.emission.identity.unit, { request: detection.work.unit,
+        position: { kind: "source-node", node: { kind: "body", value: detection.input.constraint.occurrence } },
+      });
+      if (source !== moduleRead) continue;
+      const [format] = detection.facts.floatingFormats;
+      assert.equal(format.interchange, "ieee754-binary64");
+      const unrelatedFormat = { ...format, carrier: "float32",
+        get interchange() { assert.fail("an unrelated floating carrier supplied its interchange law"); } };
+      for (const rows of [[format], [unrelatedFormat, format]]) {
+        const formatReads = [];
+        const formats = rows.slice();
+        for (const [index, row] of rows.entries()) {
+          Object.defineProperty(formats, index, { get() { formatReads.push(index); return row; } });
+        }
+        const exactWork = rows.length + 3;
+        for (const [maximumWork, maximumCreatedRecords] of [
+          ...Array.from({ length: exactWork }, (_, work) => [work, 23]), [exactWork, 22], [exactWork, 23],
+        ]) {
+          const account = createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+          formatReads.length = 0;
+          const selected = detection.run(account, formats);
+          const reads = Array.from({ length: Math.min(maximumWork, rows.length) }, (_, index) => index);
+          assert.deepEqual(formatReads, reads);
+          if (maximumWork === exactWork && maximumCreatedRecords === 23) {
+            assert.equal(selected.kind, "ok");
+            assert.deepEqual(selected.value.emission.diagnostic, diagnostic);
+          } else {
+            assert.equal(selected.kind, "refused");
+            assert.equal(selected.diagnostics[0].evidence[0], maximumWork < exactWork ? "work" : "created-records");
+            assert.equal(selected === typePublicationRefusalOf(account), true);
+            assert.equal(detection.run(account, formats) === selected, true);
+            assert.deepEqual(formatReads, reads);
+          }
+        }
+      }
+      for (const unselected of [[], [{ ...format, interchange: "ieee754-binary32" }]]) {
+        const missing = createTypePublicationWork({ maximumWork: 4, maximumCreatedRecords: 23 });
+        assert.throws(() => detection.run(missing, unselected), /embedding of int64 into float64 \(return\)/u);
+        assert.equal(typePublicationRefusalOf(missing), null);
+      }
+    }
+  } finally {
+    wiring.rules.createRuleTable = createRules;
+  }
+
+  const accepted = analysisInput(fixture, "sdk-minimal", `
+    export function required(size: number): number { return size; }
+    export function inferred(size = (9_007_199_254_740_993)) { return size; }
+    export function contextual(): number { return 9_007_199_254_740_994; }
+    export const omitted = inferred();
+  `, ["required", "contextual"]);
+  const good = analyzeHostProgram(accepted);
+  assert.equal(good.kind, "ok", JSON.stringify(good.diagnostics));
+  const { index: { types }, modules } = good.value;
+  const chapter = modules.find(row => row.module === accepted.snapshot.entryPoint);
+  const declarations = readyModuleStatements(readyModuleRoot(chapter.tree));
+  for (const [name, primitive, conversion] of [
+    ["required", "float64", "identity"], ["inferred", "int64", "identity"], ["contextual", "float64", "convert"],
+  ]) {
+    const declaration = declarations.find(row => row.kind === "FunctionDeclaration" && row.name.text === name);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === declaration.tsonic.signatures[0].body);
+    assert.ok(body);
+    assert.deepEqual(types.terms[body.tir.completion], { kind: "primitive", primitive });
+    assert.equal(body.tir.root.statements.nodes[0].expression.tsonic.conversion.kind, conversion);
+    const lowered = body.mir.blocks.flatMap(block => block.statements).filter(statement =>
+      statement.kind === "assign" && statement.value.kind === "convert");
+    assert.equal(lowered.length, Number(conversion === "convert"));
+    if (conversion === "convert") {
+      const [transfer] = lowered;
+      assert.equal(transfer.value.operation.decision.operation.embedding.conversion, "literal-fit");
+      const operand = body.mir.constants[transfer.value.operand.constant];
+      assert.equal(operand.value.value.value.numerator, 9_007_199_254_740_994n);
+    }
+  }
+  const inexact = analysisInput(fixture, "sdk-minimal",
+    "export function read(): number { return 9_007_199_254_740_993; }", ["read"]);
+  assert.throws(() => analyzeHostProgram(inexact), /embedding of literal into float64 \(return\)/u);
+});
+
 test("a failed recursive native specialization leaves an independently demanded binding ready in either order", async () => {
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const original = "function choose<T extends number>(value:T, again:boolean):Native{if(again){return choose<T>(value,false);}return value;}";
