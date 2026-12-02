@@ -200,7 +200,7 @@ export type AdmitGuarantees = (
   definitionOfExport: (identity: LibraryExportIdentity) => DefId | null,
 ) => Result<Libraries>;
 
-export type LibraryRolesOf = (libraries: BoundLibraries, role: LibraryRole) => readonly DefId[];
+export type LibraryRolesOf = (libraries: BoundLibraries, role: LibraryRole) => readonly LibraryRoleBinding[];
 export type LibraryRoleOf = (libraries: LibraryCatalogue, identity: LibraryExportIdentity) => LibraryRole | null;
 export type LibraryExportKey = (identity: LibraryExportIdentity) => string;
 

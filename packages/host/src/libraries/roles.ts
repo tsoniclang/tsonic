@@ -70,8 +70,7 @@ export function roleOf(catalogue: LibraryCatalogue, identity: LibraryExportIdent
   return role;
 }
 
-export function rolesOf(libraries: BoundLibraries, role: LibraryRole): readonly DefId[] {
+export function rolesOf(libraries: BoundLibraries, role: LibraryRole): readonly LibraryRoleBinding[] {
   return libraries.sourceRoles.filter(entry => entry.role === role)
-    .sort((left, right) => compareExports(left.identity, right.identity) || compareText(left.definition, right.definition))
-    .map(entry => entry.definition);
+    .sort((left, right) => compareExports(left.identity, right.identity) || compareText(left.definition, right.definition));
 }
