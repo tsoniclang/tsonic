@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captureSingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 function traceFirstCaptureStop(run, maximum, stop, label) {
   let lower = 0;
@@ -234,45 +235,46 @@ test("an aliased element or a collapsed written arm cannot borrow the direct tup
 });
 
 async function checkedTupleReceivers(text) {
-  const { fixture, module, snapshot } = await opened(text, false);
+  const { fixture, module, snapshot, program, deps, ast, checker, arrays } = await resultProbe(text, null);
+  const raw = captureSingleModule(fixture.front, deps, program, module);
+  assert.equal(raw.kind, "ok");
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const file = OpenedProgram.file(program, module).file;
+  const numbered = OpenedProgram.syntax(program).get(ast.getFileName(file)).outcome.numbering;
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
-  const { membersOf, memberTypeOf } = await import("../../packages/host/dist/decls/index.js");
   const input = { ...analysisInput(fixture, "sdk-minimal"), snapshot };
   const result = captureSourceBarrier(input);
   assert.equal(result.kind, "ok");
-  const { modules, types, typeWork, interfaceDescriptionOf } = result.value;
-  const deps = { modules, types, typeWork, interfaceDescriptionOf, typeExpansion: input.limits.instantiation.typeExpansion };
+  const { modules, types, nativeArrayAnnotationOf } = result.value;
+  const recipes = await checkedNativeArrayRecipes(fixture, program, result.value, input.limits.instantiation.typeExpansion, module);
   const statements = modules.find(row => row.module.module === module).module.tree.statements.nodes;
   const build = statements.find(node => node.name?.text === "Build").members.nodes[0];
   const declaration = (owner, name) => statements.find(node => node.name?.text === owner
     && node.members.nodes.some(member => member.name?.text === name)).members.nodes.find(member => member.name?.text === name);
   const form = id => fixture.types.readType(types, id);
   const signatureOf = id => fixture.types.readSignature(types, id);
-  const selectedMethod = (receiver, name, source) => {
-    const inventory = membersOf(deps, receiver).value;
-    assert.equal(inventory.kind, "ok");
-    const member = inventory.value.members.findIndex(row => row.key.kind === "text" && row.key.value === name);
-    assert.ok(member >= 0);
-    const selected = memberTypeOf(deps, { receiver, member, access: "read" }).value;
-    assert.equal(selected.kind, "ok");
-    const callable = form(selected.value.read);
-    assert.equal(callable.kind, "callable");
-    assert.equal(callable.calls.length, 1);
-    const method = signatureOf(callable.calls[0]);
-    assert.equal(method.declaration, source.tsonic.definition);
-    return method;
-  };
   const construct = signatureOf(build.tsonic.signatures[0].signature);
   assert.equal(construct.parameters.length, 2);
   assert.notEqual(build.parameters.nodes[0].type.id, build.parameters.nodes[1].type.id);
-  const receivers = construct.parameters.map(({ type }) => {
+  const receivers = construct.parameters.map(({ type }, position) => {
     const optional = form(type);
     assert.equal(optional.kind, "optional");
-    assert.equal(form(optional.value).kind, "merged-interface");
-    return optional.value;
+    const formal = build.parameters.nodes[position];
+    assert.equal(formal.type.kind, "UnionType");
+    assert.equal(formal.type.tsonic.type.value, type);
+    const anchors = formal.type.types.nodes.filter(node => node.kind === "ArrayType" || node.kind === "TypeOperator");
+    assert.equal(anchors.length, 1);
+    const [authored] = anchors;
+    assert.equal(checker.getTypeFromTypeNode(numbered.nodes[authored.id]).type === arrays[position], true);
+    const authority = nativeArrayAnnotationOf(module, authored.id);
+    assert.ok(authority);
+    assert.equal(authority.type, optional.value);
+    const selected = recipes.application(arrays[position], optional.value, authority.element);
+    assert.deepEqual(selected.description.group.definitions, authority.declarations);
+    return selected;
   });
-  return { build, form, signatureOf, declaration, selectedMethod, receivers };
+  return { build, form, signatureOf, declaration, recipes, receivers };
 }
 
 test("an indexed tuple retains the written slot of the actually selected declared index", async () => {
@@ -437,18 +439,20 @@ test("a first-class selected method consumes one occurrence and only its proved 
 });
 
 async function checkedTupleMembers(text, memberName) {
-  const { build, form, signatureOf, declaration, selectedMethod, receivers } = await checkedTupleReceivers(text);
+  const { build, form, signatureOf, declaration, recipes, receivers } = await checkedTupleReceivers(text);
   const produce = declaration("ReadonlyArray", "produce");
   const member = declaration("Array", memberName);
   const selected = receivers.map(receiver => {
-    const original = form(receiver);
-    const method = selectedMethod(receiver, "produce", produce);
-    const returned = form(method.result);
-    assert.equal(returned.kind, "merged-interface");
-    assert.notDeepEqual(returned.definitions, original.definitions);
-    return { receiver: method.result, method: selectedMethod(method.result, memberName, member) };
+    const { signature, native } = recipes.method(receiver, "produce", produce);
+    const result = recipes.checker.getReturnTypeOfSignature(native).type;
+    const returned = recipes.application(result, signature.result, receiver.element);
+    assert.equal(returned.slot.argument === receiver.slot.argument, true);
+    assert.equal(returned.target === receiver.target, false);
+    assert.notDeepEqual(returned.description.group.definitions, receiver.description.group.definitions);
+    const selected = recipes.method(returned, memberName, member);
+    return { receiver: returned, method: selected.signature, native: selected.native };
   });
-  return { build, form, signatureOf, member, selected };
+  return { build, form, signatureOf, member, selected, recipes };
 }
 
 test("each actual bracketed result transports its tuple occurrence to the different mutable receiver", async () => {
@@ -521,7 +525,7 @@ async function demandedTupleProperty(source, name, declarations, includeArrayInd
 }
 
 async function resultProbe(source, observedMethod = "produce", foreignSource) {
-  const { fixture, program, deps, set, module } = await opened(source, false, foreignSource);
+  const { fixture, program, deps, set, module, snapshot } = await opened(source, false, foreignSource);
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
   const checked = OpenedProgram.checked(program);
   const file = OpenedProgram.file(program, module).file;
@@ -532,7 +536,7 @@ async function resultProbe(source, observedMethod = "produce", foreignSource) {
   const arrays = typeShape.getSignatureParameterInfos(constructor).map(row =>
     typeShape.getUnionOrIntersectionTypes(row.type).find(arm => !typeShape.isNullish(arm)));
   const selected = (receiver, name) => typeShape.getCallSignatures(propertyRows(typeShape, receiver).find(row => row.name === name).type)[0];
-  const produce = selected(arrays[0], observedMethod);
+  const produce = observedMethod === null ? null : selected(arrays[0], observedMethod);
   let observedProgram = program;
   const capture = (query, limits = deps.navigationCapture, shape = {}) => {
     observedProgram = OpenedProgram.create({ ...checked, getSourceFileQueries(sourceFile) {
@@ -547,7 +551,7 @@ async function resultProbe(source, observedMethod = "produce", foreignSource) {
     const path = ast.getFileName(ast.getSourceFile(node));
     return { module: OpenedProgram.moduleAt(observedProgram, path), node: OpenedProgram.syntax(observedProgram).get(path).outcome.numbering.ids.get(node) };
   };
-  return { ast, checker, typeShape, arrays, selected, produce, capture, reference, limits: deps.navigationCapture };
+  return { fixture, module, snapshot, program, deps, ast, checker, typeShape, arrays, selected, produce, capture, reference, limits: deps.navigationCapture };
 }
 
 test("neither a crossed native result target nor a different actual tuple argument earns the result association", async () => {
@@ -601,16 +605,19 @@ function withComparator(signature) {
 }
 
 async function checkedComparators(syntax) {
-  const { build, form, signatureOf, selected } = await checkedTupleMembers(withComparator(syntax), "sort");
-  const callbacks = selected.map(({ method, receiver }) => {
+  const { build, form, signatureOf, selected, recipes } = await checkedTupleMembers(withComparator(syntax), "sort");
+  const callbacks = selected.map(({ method, receiver, native }) => {
     const comparator = form(method.parameters[0].type);
     assert.equal(comparator.kind, "optional");
     const callable = form(comparator.value);
     assert.equal(callable.kind, "callable");
     assert.equal(callable.calls.length, 1);
-    return { receiver, callback: signatureOf(callable.calls[0]) };
+    const original = recipes.typeShape.getSignatureParameterInfos(native)[0].type;
+    const present = recipes.typeShape.getUnionOrIntersectionTypes(original).find(arm => !recipes.typeShape.isNullish(arm));
+    const [nativeCallback] = recipes.typeShape.getCallSignatures(present);
+    return { receiver, callback: signatureOf(callable.calls[0]), nativeCallback };
   });
-  return { build, form, callbacks };
+  return { build, form, callbacks, recipes };
 }
 
 async function comparatorProbe(signature) {
@@ -646,7 +653,7 @@ test("both actual required comparator formals retain the independently qualified
     assert.equal(callback.parameters.length, 2);
     for (const parameter of callback.parameters) {
       assert.equal(parameter.kind, "required");
-      assert.equal(parameter.type, form(receiver).arguments[0]);
+      assert.equal(parameter.type, receiver.element);
       const tuple = form(parameter.type);
       assert.equal(tuple.kind, "tuple");
       assert.equal(tuple.readonly, true);
@@ -675,14 +682,16 @@ test("an unexpanded rest remains one rest array, not a required tuple formal", a
   const { formal } = await comparatorProbe(syntax);
   assert.equal(formal.length, 1);
   assert.equal(formal[0].parameterKind, "rest");
-  const { form, callbacks } = await checkedComparators(syntax);
-  for (const { receiver, callback } of callbacks) {
+  const { callbacks, recipes } = await checkedComparators(syntax);
+  for (const { receiver, callback, nativeCallback } of callbacks) {
     assert.equal(callback.parameters.length, 1);
     const [rest] = callback.parameters;
     assert.equal(rest.kind, "rest");
-    const type = form(rest.type);
-    assert.equal(type.kind, "merged-interface");
-    assert.deepEqual(type.arguments, form(receiver).arguments);
+    const [nativeRest] = recipes.typeShape.getSignatureParameterInfos(nativeCallback);
+    assert.equal(nativeRest.parameterKind, "rest");
+    const array = recipes.application(nativeRest.type, rest.type, receiver.element);
+    assert.equal(array.target === receiver.target && array.slot.argument === receiver.slot.argument, true);
+    assert.deepEqual(array.description.group.definitions, receiver.description.group.definitions);
   }
 });
 
@@ -773,7 +782,7 @@ test("a declared result retains only the authored occurrence at the actually cha
     assert.equal(outer.readonly, false);
     assert.deepEqual(form(outer.elements[0].type), { kind: "primitive", primitive: "float64" });
     const selected = outer.elements[1].type;
-    assert.equal(selected, form(receiver).arguments[0]);
+    assert.equal(selected, receiver.element);
     const tuple = form(selected);
     assert.equal(tuple.kind, "tuple");
     assert.equal(tuple.readonly, true);
@@ -892,9 +901,9 @@ test("the direct member and callback results qualify independently of their unre
   for (const callback of [false, true]) {
     const text = directMutableMembers(callback ? "take(compare?: (value: number) => T): boolean;" : "take(value: number): T;")
       .replace("first?: (readonly [K,V])[]", "first?: (readonly [V,K])[]");
-    const { build, form, signatureOf, declaration, selectedMethod, receivers } = await checkedTupleReceivers(text);
+    const { build, form, signatureOf, declaration, recipes, receivers } = await checkedTupleReceivers(text);
     const source = declaration("Array", "take");
-    const members = receivers.map(receiver => selectedMethod(receiver, "take", source));
+    const members = receivers.map(receiver => recipes.method(receiver, "take", source).signature);
     const signatures = callback ? members.map(method => {
       const optional = form(method.parameters[0].type);
       assert.equal(optional.kind, "optional");
@@ -1138,24 +1147,26 @@ test("the changed merged dependency retains each actual composed rest union's ow
   for (const second of ["K,V", "V,K"]) {
     const { source, typeShape, rest, parameters, arguments_ } = await restDependencyProbe(second);
     assert.equal(rest[0].type === rest[1].type, second === "K,V");
-    const { build, form, declaration, selectedMethod, receivers } = await checkedTupleReceivers(source);
+    const { build, form, declaration, recipes, receivers } = await checkedTupleReceivers(source);
     const method = declaration("Array", "take");
     for (const [index, receiver] of receivers.entries()) {
-      const signature = selectedMethod(receiver, "take", method);
+      const { signature, native } = recipes.method(receiver, "take", method);
       assert.equal(signature.parameters.length, 1);
       assert.equal(signature.parameters[0].kind, "rest");
-      const dependency = form(signature.parameters[0].type);
-      assert.equal(dependency.kind, "merged-interface");
-      assert.deepEqual(dependency.definitions, form(receiver).definitions);
-      assert.equal(dependency.arguments.length, 1);
-      const union = form(dependency.arguments[0]);
+      const restType = signature.parameters[0].type;
+      const nativeRest = recipes.typeShape.getSignatureParameterInfos(native)[0];
+      assert.equal(nativeRest.parameterKind, "rest");
+      const dependency = recipes.application(nativeRest.type, restType, form(restType).element);
+      assert.equal(dependency.target === receiver.target, true);
+      assert.deepEqual(dependency.description.group.definitions, receiver.description.group.definitions);
+      const union = form(dependency.element);
       assert.equal(union.kind, "union");
       const arms = typeShape.getUnionOrIntersectionTypes(arguments_[index].argument);
       assert.equal(arms.length, 2);
       assert.equal(arms.includes(parameters[index].argument), true);
       assert.equal(union.members.length, 2);
       const bare = union.members.find(arm => form(arm).kind === "tuple");
-      assert.equal(bare, form(receiver).arguments[0]);
+      assert.equal(bare, receiver.element);
       const wrapped = form(union.members.find(arm => arm !== bare));
       assert.equal(wrapped.kind, "declared");
       assert.deepEqual(wrapped.arguments, [bare]);
@@ -1303,20 +1314,22 @@ test("a directly declared rest element retains two ordered argument components w
     ...rootPath, { kind: "argument-place", index: 0 }, { kind: "argument-place", index: 0 },
   ]);
 
-  const { build, form, declaration, selectedMethod, receivers } = await checkedTupleReceivers(declaredRestSource());
+  const { build, form, declaration, recipes, receivers } = await checkedTupleReceivers(declaredRestSource());
   const selected = declaration("Array", "take");
   const parameters = build.typeParameters.nodes.map(parameter => parameter.tsonic.definition);
   for (const receiver of receivers) {
-    const signature = selectedMethod(receiver, "take", selected);
+    const { signature, native } = recipes.method(receiver, "take", selected);
     assert.equal(signature.parameters.length, 1);
     assert.equal(signature.parameters[0].kind, "rest");
-    const rest = form(signature.parameters[0].type);
-    assert.equal(rest.kind, "merged-interface");
-    assert.deepEqual(rest.definitions, form(receiver).definitions);
-    assert.equal(rest.arguments.length, 1);
-    const inner = form(rest.arguments[0]);
+    const restType = signature.parameters[0].type;
+    const nativeRest = recipes.typeShape.getSignatureParameterInfos(native)[0];
+    assert.equal(nativeRest.parameterKind, "rest");
+    const rest = recipes.application(nativeRest.type, restType, form(restType).element);
+    assert.equal(rest.target === receiver.target, true);
+    assert.deepEqual(rest.description.group.definitions, receiver.description.group.definitions);
+    const inner = form(rest.element);
     assert.equal(inner.kind, "declared");
-    assert.deepEqual(inner.arguments, form(receiver).arguments);
+    assert.deepEqual(inner.arguments, [receiver.element]);
     const tuple = form(inner.arguments[0]);
     assert.equal(tuple.kind, "tuple");
     assert.equal(tuple.readonly, true);

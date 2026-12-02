@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { captureSingleModule, identifySingleModule, primeCaptureReader, propertyRows, loadFrontFixture, observeSourceType, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+import { checkedNativeArrayRecipes } from "./fixtures/front/native-array-recipe.mjs";
 
 test("a reached interface accessor earns the same neutral recipe from either access arm", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -1043,6 +1044,7 @@ async function checkedSelectedMethods(fixture, snapshot, module = snapshot.entry
   const typeOf = type => fixture.types.readType(types, type);
   const signatureOf = signature => fixture.types.readSignature(types, signature);
   const methodOf = (receiver, name) => {
+    assert.notEqual(typeOf(receiver).kind, "array");
     const inventory = membersOf(checked, receiver).value;
     assert.equal(inventory.kind, "ok");
     const member = inventory.value.members.findIndex(row => row.key.kind === "text" && row.key.value === name);
@@ -1054,7 +1056,9 @@ async function checkedSelectedMethods(fixture, snapshot, module = snapshot.entry
     assert.equal(callable.calls.length, 1);
     return signatureOf(callable.calls[0]);
   };
-  return { source, typeOf, signatureOf, methodOf };
+  const arrayRecipes = (program, queryModule = module) =>
+    checkedNativeArrayRecipes(fixture, program, captured.value, input.limits.instantiation.typeExpansion, queryModule);
+  return { source, typeOf, signatureOf, methodOf, arrayRecipes, nativeArrayAnnotationOf: captured.value.nativeArrayAnnotationOf };
 }
 
 for (const [scenario, annotation, optional, wrapper] of [
@@ -1174,18 +1178,29 @@ test("a directly declared callback receiver retains its selected interface appli
   const ids = OpenedProgram.syntax(program).get("/checker/lib.es2023.array.d.ts").outcome.numbering.ids;
   const authored = raw.types.types.find(type => type.authoredTypeNode?.node === ids.get(use));
   assert.equal(authored.form.value.kind, "merged-interface-dependency");
-  const { source: checkedSource, typeOf, signatureOf, methodOf } = await checkedSelectedMethods(fixture, snapshot, module);
+  const { source: checkedSource, typeOf, signatureOf, arrayRecipes, nativeArrayAnnotationOf } =
+    await checkedSelectedMethods(fixture, snapshot, module);
   const owner = checkedSource.tree.statements.nodes.find(node => node.id === ids.get(declaration));
   const property = owner.members.nodes.find(node => node.type?.id === ids.get(use));
   const applied = property.type.tsonic.type.value;
-  const signature = methodOf(applied, "find");
+  const recipes = await arrayRecipes(program);
+  const authority = nativeArrayAnnotationOf(module, property.type.id);
+  assert.equal(authority.type, applied);
+  const application = recipes.application(receiver, applied, authority.element);
+  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const found = owner.members.nodes.find(node => node.name.text === "find");
+  const chosen = recipes.method(application, "find", found);
+  assert.equal(chosen.native === method, true);
+  const signature = chosen.signature;
   const checkedCallback = typeOf(signature.parameters[0].type);
   assert.equal(checkedCallback.kind, "callable");
   assert.equal(checkedCallback.calls.length, 1);
   const predicate = signatureOf(checkedCallback.calls[0]);
   assert.deepEqual(typeOf(predicate.parameters[0].type), { kind: "param", parameter: owner.typeParameters.nodes[0].tsonic.definition });
   assert.equal(predicate.parameters[2].type, applied);
-  assert.equal(methodOf(predicate.parameters[2].type, "find").id, signature.id);
+  const callbackReceiver = recipes.application(selected.type, predicate.parameters[2].type, application.element);
+  assert.equal(callbackReceiver.target === application.target && callbackReceiver.slot.argument === application.slot.argument, true);
+  assert.equal(recipes.method(callbackReceiver, "find", found).signature.id, signature.id);
 });
 
 test("an alias of the same selected callback receiver cannot borrow its array operand", async () => {
@@ -1658,23 +1673,34 @@ test("an actual whole rest array preserves the qualified receiver through its me
   assert.equal(captured.kind, "ok");
   const raw = captured.value;
   const numbered = OpenedProgram.syntax(program).get("/checker/" + library).outcome.numbering;
-  const { source: checkedSource, typeOf, methodOf } = await checkedSelectedMethods(fixture, snapshot, module);
+  const { source: checkedSource, typeOf, arrayRecipes, nativeArrayAnnotationOf } =
+    await checkedSelectedMethods(fixture, snapshot, module);
   const declaration = checkedSource.tree.statements.nodes.find(node => node.id === numbered.ids.get(owner));
   const property = declaration.members.nodes.find(member => member.name.text === "anchor");
   const actualReceiver = property.type.tsonic.type.value;
   const root = raw.types.types.find(row => row.authoredTypeNode?.node === numbered.ids.get(anchor));
   assert.equal(root.form.value.kind, "merged-interface-dependency");
-  const applied = methodOf(actualReceiver, "patch");
+  const recipes = await arrayRecipes(program);
+  const authority = nativeArrayAnnotationOf(module, property.type.id);
+  assert.equal(authority.type, actualReceiver);
+  const application = recipes.application(receiver, actualReceiver, authority.element);
+  assert.deepEqual(application.description.group.definitions, authority.declarations);
+  const patch = declaration.members.nodes.find(member => member.name.text === "patch");
+  const chosen = recipes.method(application, "patch", patch);
+  assert.equal(chosen.native === selected, true);
+  const applied = chosen.signature;
   const parameter = applied.parameters[1];
   assert.equal(parameter.kind, "rest");
   assert.equal(applied.parameters.length, 2);
-  const patch = declaration.members.nodes.find(member => member.name.text === "patch");
   const formal = patch.parameters.nodes[1].tsonic.declaration;
   assert.equal(formal.kind, "definition");
   assert.equal(parameter.declaration, formal.definition);
   assert.equal(parameter.type, actualReceiver);
-  assert.equal(methodOf(parameter.type, "patch").id, applied.id);
-  const later = methodOf(parameter.type, "with").parameters[1];
+  const restReceiver = recipes.application(appliedRest.type, parameter.type, application.element);
+  assert.equal(restReceiver.target === application.target && restReceiver.slot.argument === application.slot.argument, true);
+  assert.equal(recipes.method(restReceiver, "patch", patch).signature.id, applied.id);
+  const withMethod = declaration.members.nodes.find(member => member.name.text === "with");
+  const later = recipes.method(restReceiver, "with", withMethod).signature.parameters[1];
   assert.deepEqual(typeOf(later.type), { kind: "param", parameter: declaration.typeParameters.nodes[0].tsonic.definition });
 });
 
@@ -1737,8 +1763,9 @@ test("a composed rest preserves original and applied native arm orders and their
     }
     assert.equal(deps.definitionOf({ module, node: expectedOwner.typeParameters.nodes[0].id }) !== undefined, true);
   }
-  const { source, typeOf, methodOf } = await checkedSelectedMethods(fixture, snapshot);
+  const { source, typeOf, methodOf, arrayRecipes } = await checkedSelectedMethods(fixture, snapshot);
   const [checkedWrapper, checkedLeft, checkedRight, , checkedHolder] = source.tree.statements.nodes;
+  const recipes = await arrayRecipes(opened.program);
   const nativeWith = [];
   const boundVectors = [];
   for (const [owner, checkedOwner, property] of [[left, checkedLeft, "left"], [right, checkedRight, "right"], [holder, checkedHolder, "chosen"]]) {
@@ -1773,12 +1800,9 @@ test("a composed rest preserves original and applied native arm orders and their
       const signature = methodOf(actualReceiver, name);
       assert.equal(signature.declaration, checkedLeft.members.nodes.find(row => row.name.text === name).tsonic.definition);
       assert.equal(signature.parameters[0].kind, "rest");
-      const appliedRest = typeOf(signature.parameters[0].type);
-      assert.equal(appliedRest.kind, "merged-interface");
-      assert.equal(appliedRest.arguments.length, 1);
-      const selectedWith = methodOf(signature.parameters[0].type, "with");
-      assert.equal(selectedWith.parameters[1].type, appliedRest.arguments[0]);
-      const boundUnion = typeOf(selectedWith.parameters[1].type);
+      const restType = signature.parameters[0].type;
+      const appliedRest = recipes.application(selectedFormal.type, restType, typeOf(restType).element);
+      const boundUnion = typeOf(appliedRest.element);
       assert.equal(boundUnion.kind, "union");
       assert.equal(boundUnion.members.length, 2);
       const bare = boundUnion.members.find(arm => typeOf(arm).kind === "param");
@@ -1786,11 +1810,10 @@ test("a composed rest preserves original and applied native arm orders and their
       assert.deepEqual(typeOf(boundUnion.members.find(arm => arm !== bare)), {
         kind: "declared", definition: checkedWrapper.tsonic.definition, facet: "instance", extent: null, arguments: [bare],
       });
-      boundVectors.push(selectedWith.parameters[1].type);
-      if (owner === left) {
-        const property = propertyRows(typeShape, selectedFormal.type).find(row => row.name === "with");
-        nativeWith.push(typeShape.getCallSignatures(property.type)[0]);
-      }
+      const selectedWith = recipes.method(appliedRest, "with");
+      assert.equal(selectedWith.signature.parameters[1].type, appliedRest.element);
+      boundVectors.push(selectedWith.signature.parameters[1].type);
+      if (owner === left) nativeWith.push(selectedWith.native);
     }
   }
   assert.equal(nativeWith[0] === nativeWith[1], true);
@@ -1969,16 +1992,19 @@ for (const scenario of ["direct", "crossed", "stop"]) test("a composed receiver 
     if (arm === undefinedType) assert.deepEqual(row.form.value, { kind: "scalar", scalar: "undefined" });
     else assert.deepEqual(row.form.value.parameter, { module: libraryModule, node: libNumbered.ids.get(ast.typeParameters(array)[0]) });
   }
-  const { source, typeOf, methodOf } = await checkedSelectedMethods(fixture, snapshot, module);
+  const { source, typeOf, methodOf, arrayRecipes } = await checkedSelectedMethods(fixture, snapshot, module);
   const [wrapper, owner] = source.tree.statements.nodes;
   const actual = owner.members.nodes.find(member => member.name.text === "anchor").type.tsonic.type.value;
   const applied = methodOf(actual, "collect").parameters[0].type;
-  const restType = typeOf(applied);
-  assert.equal(restType.kind, "merged-interface");
-  const last = methodOf(applied, "last");
+  const recipes = await arrayRecipes(program);
+  const restType = recipes.application(rest.type, applied, typeOf(applied).element);
+  assert.equal(restType.slot.argument === actualElement.argument, true);
+  const reached = recipes.method(restType, "last");
+  assert.equal(reached.native === selected, true);
+  const last = reached.signature;
   const resultType = typeOf(last.result);
   assert.equal(resultType.kind, "optional");
-  assert.equal(resultType.value, restType.arguments[0]);
+  assert.equal(resultType.value, restType.element);
   const resultUnion = typeOf(resultType.value);
   assert.equal(resultUnion.kind, "union");
   const exposed = resultUnion.members.find(arm => typeOf(arm).kind === "param");
@@ -1989,7 +2015,9 @@ for (const scenario of ["direct", "crossed", "stop"]) test("a composed receiver 
   const oppositeSignature = methodSignature("crossed");
   assert.equal(oppositeSignature.target === checker.getSignatureFromDeclaration(counter) && oppositeSignature.target !== original, true);
   assert.equal(checker.getReturnTypeOfSignature(oppositeSignature)?.type === selectedResult, true);
-  const crossed = methodOf(applied, "crossed");
+  const crossedMember = recipes.method(restType, "crossed");
+  assert.equal(crossedMember.native === oppositeSignature, true);
+  const crossed = crossedMember.signature;
   assert.notEqual(crossed.declaration, last.declaration);
   assert.notEqual(crossed.id, last.id);
   assert.equal(crossed.result, last.result);
