@@ -97,6 +97,74 @@ test("Checked heritage rejects another same-shaped class and a crossed availabil
   }), ["a heritage occurrence must retain both actual checked facts"]);
 });
 
+test("unavailable class bases retain their original checker errors through the checked and typed barriers", async () => {
+  const fixture = await loadFrontFixture();
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { heritageOf } = await import("../../packages/host/dist/decls/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Unresolved extends Missing {}
+    const nonClass: boolean = true;
+    class InvalidName extends nonClass {}
+    class InvalidLiteral extends true {}
+    export type UnresolvedInstance = Unresolved;
+    export function independent(): boolean { return true; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const source = captured.value;
+  const { module } = source.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [unresolved, , invalidName, invalidLiteral, alias] = module.tree.statements.nodes;
+  const rejected = [unresolved, invalidName, invalidLiteral];
+  const facts = rejected.map(owner => {
+    const operand = owner.heritageClauses.nodes[0].types.nodes[0];
+    const { type, declarations } = operand.tsonic;
+    assert.equal(type.kind, "unavailable");
+    assert.equal(type.reason, "checker-error");
+    assert.equal(type === declarations, true);
+    assert.equal(type.causes.length, 1);
+    const witness = type.causes[0].diagnostic;
+    assert.equal(witness.kind, "checker");
+    assert.equal(witness.diagnostic.module, module.module);
+    return { operand, type, diagnostic: module.checkerDiagnostics[witness.diagnostic.index] };
+  });
+  assert.deepEqual(facts.map(({ diagnostic }) => diagnostic.code.rendered), ["TS2304", "TS2507", "TS2507"]);
+  assert.equal(new Set(facts.map(({ diagnostic }) => diagnostic)).size, 3);
+  const decoded = fixture.hir.parseHir(fixture.hir.printHir(module));
+  assert.equal(decoded.kind, "parsed");
+  const scopes = fixture.hir.deriveDeclarationScopes(module, fixture.hir.indexSyntaxTree(module.tree));
+  const verify = () => fixture.verifyChecked(decoded.value, source.types, [], scopes.bindingScopeOf, module);
+  assert.deepEqual(verify(), []);
+  const [first, , second] = decoded.value.tree.statements.nodes;
+  const original = first.heritageClauses.nodes[0].types.nodes[0];
+  const crossed = second.heritageClauses.nodes[0].types.nodes[0];
+  original.tsonic.type = crossed.tsonic.type;
+  original.tsonic.declarations = crossed.tsonic.declarations;
+  assert.deepEqual(verify().map(row => row.detail[0].value),
+    ["an unavailable heritage occurrence must retain its original checker cause"]);
+  const instance = alias.type.tsonic.type.value;
+  const declaration = unresolved.tsonic.definition;
+  const bindings = { classBindings: [], methodBindings: [], capturedBindings: [],
+    selfBindings: [{ kind: "bound", owner: declaration, type: instance }] };
+  const unit = { query: "heritageOf", key: [declaration, instance, fixture.types.bindingVectorKey(bindings)] };
+  const answer = heritageOf({ ...source, typeExpansion: input.limits.instantiation.typeExpansion,
+    itemOf: definition => {
+      const reference = source.checked.declarationSourceOf(definition);
+      return reference === null ? null : source.checked.nodeOf(reference);
+    }, scopeOf: definition => source.descriptions.get(definition).generics, cuts: source.checked.cuts },
+  { instance, declaration, bindings }, unit, unresolved.origin);
+  assert.equal(answer.value.kind, "ok");
+  assert.equal(answer.value.value.kind, "unavailable");
+  assert.equal(answer.value.value.operand, facts[0].operand.id);
+  assert.equal(answer.value.value.fact === facts[0].type, true);
+  const typed = typeSourceBarrier(input, source, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "refused");
+  const diagnostics = new Set(typed.diagnostics);
+  assert.equal(typed.diagnostics.length, 3);
+  assert.equal(facts.every(({ diagnostic }) => diagnostics.has(diagnostic)), true);
+});
+
 test("Decls places the exact authored constructor endpoint from the real checked class body", async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -3650,9 +3650,12 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
       else holder.tsonic.accessor = available(application);
       value.bodies[0].candidateLists = [{ id: 0, candidates: [] }];
       const decoded = roundtrip((value), `application/${kind}/${tuple.kind}/${resolved.kind}`);
+      const unproved = kind === "construct" && resolved.kind === "available" && resolved.value !== null
+        ? [violation("candidate-endpoints", nodeSite(holder.id), "a construction must retain its actual checked class result and selected signature")]
+        : [];
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value, { types: {
         terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: null, kind: kind === "construct" ? "construct" : "call" })],
-      } })), []);
+      } })), unproved);
       if (kind === "accessor-get") {
         application.arguments = [{ kind: "value", expression: holder.expression.id }];
         roundtrip(value, "getter format retains supplied argument data without validating application semantics");

@@ -689,16 +689,18 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
     },
     resolution: node => resolutionOf(lowering, node, "type"),
     heritage: node => {
+      const stop = admitTypePublicationStep(lowering.typeWork);
+      if (stop !== null) return stop;
       const captured = lowering.authoredTypes.get(node);
       if (captured === undefined)
         return throwInvariant(invariant("A heritage annotation must retain its actual checked base type."));
+      const selected = lowering.raw.types.types[captured]?.form;
+      if (selected?.kind === "unavailable" && selected.reason === "checker-error")
+        return { kind: "complete", value: { type: selected, declarations: selected } };
       const base = typeFactOf(lowering, { kind: "available", value: captured });
       if (base.kind !== "complete") return base;
       const type = base.value;
       if (type.kind === "unavailable") return { kind: "complete", value: { type, declarations: type } };
-      const stop = admitTypePublicationStep(lowering.typeWork);
-      if (stop !== null) return stop;
-      const selected = lowering.raw.types.types[captured]?.form;
       const form = selected?.kind === "available" ? selected.value : null;
       const declarations = form?.kind === "merged-interface-dependency" || form?.kind === "merged-interface-backedge"
         ? form.group.evidence.declarations
@@ -1919,7 +1921,10 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
       if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
       if (child.initializer !== null) yield { kind: "expression", node: child.initializer, owner };
     } else if (node.kind === "ClassDeclaration") {
-      if (child.kind === "PropertyDeclaration") {
+      if (child.kind === "HeritageClause") {
+        for (const operand of child.types.nodes)
+          if (operand.expression.kind !== "Identifier") yield { kind: "expression", node: operand.expression, owner };
+      } else if (child.kind === "PropertyDeclaration") {
         if (child.name.kind === "ComputedPropertyName") yield { kind: "expression", node: child.name.expression, owner };
         if (child.initializer !== null) yield { kind: "expression", node: child.initializer, owner };
       } else if (child.kind === "ClassStaticBlockDeclaration") yield { kind: "statement", node: child.body, owner: ownerOf(child.id) };

@@ -489,23 +489,29 @@ export function lowerCheckedHeritage(context: DeclarationLowering, source: Hir.I
     if (source.kind === "InterfaceDeclaration" && clause.token !== "ExtendsKeyword") return fail("an interface base must be an extends clause");
     const bases: Hir.ExpressionWithTypeArguments<Checked>[] = [];
     for (const base of clause.types.nodes) {
-      if (base.expression.kind !== "Identifier") return fail("a qualified base");
-      const name = checkedTypeIdentifier(context, base.expression);
-      if (name.kind !== "complete") return name;
       const checked = context.heritage(base.id);
       if (checked.kind !== "complete") return checked;
       const { type, declarations } = checked.value;
-      const resolution = name.value.tsonic.role === "type-name" ? name.value.tsonic.resolution : fail("the actual checked base name role");
-      if (declarations.kind === "available" && (resolution.kind !== "declarations"
-        || declarations.value.some(declaration => !resolution.definitions.includes(declaration))))
-        return fail("the checked base declaration group and source binding must agree");
+      let expression: Hir.Expression<Checked>;
+      if (base.expression.kind === "Identifier") {
+        const name = checkedTypeIdentifier(context, base.expression);
+        if (name.kind !== "complete") return name;
+        expression = name.value;
+        const resolution = name.value.tsonic.role === "type-name" ? name.value.tsonic.resolution : fail("the actual checked base name role");
+        if (declarations.kind === "available" && (resolution.kind !== "declarations"
+          || declarations.value.some(declaration => !resolution.definitions.includes(declaration))))
+          return fail("the checked base declaration group and source binding must agree");
+      } else {
+        if (source.kind !== "ClassDeclaration" || type.kind !== "unavailable" || type.reason !== "checker-error") return fail("a qualified base");
+        expression = context.expression(base.expression);
+      }
       const arguments_: Hir.TypeNode<Checked>[] = [];
       for (const argument of base.typeArguments?.nodes ?? []) {
         const selected = typeOf(argument, definition);
         if (selected.kind !== "complete") return selected;
         arguments_.push(selected.value);
       }
-      bases.push({ ...header(base), kind: base.kind, expression: name.value,
+      bases.push({ ...header(base), kind: base.kind, expression,
         typeArguments: base.typeArguments === null ? null : { loc: base.typeArguments.loc, nodes: arguments_ },
         tsonic: { core: context.core(base.id), role: "heritage", type, declarations } });
     }

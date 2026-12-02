@@ -173,6 +173,24 @@ function syntaxViolations(module: HirModule, inventory: HirInventory, context: H
         report("definition-reference", site, "a heritage occurrence must retain both actual checked facts");
         return;
       }
+      const source = context.nodeOf(entry.source);
+      const original = source?.kind === "ExpressionWithTypeArguments" && source.tsonic.role === "heritage" ? source.tsonic.type : null;
+      const errored = (fact: typeof type) => fact.kind === "unavailable" && fact.reason === "checker-error";
+      if (errored(type) || original !== null && errored(original)) {
+        const matches = (fact: typeof type | typeof declarations): boolean => {
+          if (original?.kind !== "unavailable" || original.reason !== "checker-error" || fact.kind !== "unavailable"
+            || fact.reason !== "checker-error" || original.causes.length === 0 || fact.causes.length !== original.causes.length) return false;
+          return fact.causes.every((cause, position) => {
+            const expected = original.causes[position];
+            return cause.kind === "diagnostic" && cause.diagnostic.kind === "checker"
+              && expected?.kind === "diagnostic" && expected.diagnostic.kind === "checker"
+              && cause.diagnostic.diagnostic.module === expected.diagnostic.diagnostic.module
+              && cause.diagnostic.diagnostic.index === expected.diagnostic.diagnostic.index;
+          });
+        };
+        if (!matches(type) || !matches(declarations))
+          report("definition-reference", site, "an unavailable heritage occurrence must retain its original checker cause");
+      }
       if (type.kind === "available" && declarations.kind === "available") {
         const name = node.expression;
         const resolution = name.kind === "Identifier" && name.tsonic.role === "type-name" ? name.tsonic.resolution : null;

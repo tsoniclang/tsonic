@@ -15,6 +15,22 @@ function fail(message: string): never {
   return throwInvariant({ owner: "elaborate", query: null, origin: null, message });
 }
 
+function refuseCheckedAnnotation<State>(deps: ElaborateDeps<State>, source: Extract<Hir.CapturedFact<TyId>, { readonly kind: "unavailable" }>):
+  Extract<Result<never>, { readonly kind: "refused" }> {
+  if (source.reason !== "checker-error") return fail("A declaration annotation requires its actual captured type or original error.");
+  let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
+  for (const cause of source.causes) {
+    if (cause.kind !== "diagnostic" || cause.diagnostic.kind !== "checker")
+      return fail("A failed annotation needs its actual original checker diagnostic identity.");
+    const { module, index } = cause.diagnostic.diagnostic;
+    const diagnostic = deps.checkerDiagnosticsOf(module)[index];
+    if (diagnostic?.severity !== "error") return fail("A failed annotation must name its actual published checker error.");
+    if (diagnostics === null) diagnostics = [diagnostic];
+    else diagnostics.push(diagnostic);
+  }
+  return { kind: "refused", diagnostics: diagnostics ?? fail("A failed annotation needs at least one original cause.") };
+}
+
 function verifyNumericSingleton(types: TypeInterner, type: TyId, evidence: Hir.CheckedLiteral | Hir.CheckedUnary): void {
   if (evidence.role !== "type-literal" || evidence.type.kind !== "available" || evidence.type.value !== type
     || (evidence.literal.kind !== "number" && evidence.literal.kind !== "bigint"))
@@ -95,21 +111,7 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
   const read: TypeReader = node => node === null ? null : child(node);
   for (let frame = take(); frame !== undefined; frame = take()) {
     const node = frame.node;
-    if (isTypeNode(node) && node.tsonic.type.kind === "unavailable") {
-      if (node.tsonic.type.reason !== "checker-error")
-        return fail("A declaration annotation requires its actual captured type or original error.");
-      let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
-      for (const cause of node.tsonic.type.causes) {
-        if (cause.kind !== "diagnostic" || cause.diagnostic.kind !== "checker")
-          return fail("A failed annotation needs its actual original checker diagnostic identity.");
-        const { module, index } = cause.diagnostic.diagnostic;
-        const diagnostic = deps.checkerDiagnosticsOf(module)[index];
-        if (diagnostic?.severity !== "error") return fail("A failed annotation must name its actual published checker error.");
-        if (diagnostics === null) diagnostics = [diagnostic];
-        else diagnostics.push(diagnostic);
-      }
-      return { kind: "refused", diagnostics: diagnostics ?? fail("A failed annotation needs at least one original cause.") };
-    }
+    if (isTypeNode(node) && node.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, node.tsonic.type);
     const next = frame.children.next();
     if (!next.done) {
       pending.push(frame, enter(next.value));
@@ -590,8 +592,10 @@ export function classTypeHeader<State>(deps: ElaborateDeps<State>, node: Hir.Cla
       const keep = admit(1, 5);
       if (keep !== null) return keep;
       const operand = clause.types.nodes[index];
-      if (operand === undefined || operand.tsonic.role !== "heritage" || operand.tsonic.type.kind !== "available"
-        || operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
+      if (operand?.tsonic.role !== "heritage")
+        return fail("A class heritage clause requires its actual named checked instance operand.");
+      if (operand.tsonic.type.kind === "unavailable") return refuseCheckedAnnotation(deps, operand.tsonic.type);
+      if (operand.tsonic.declarations.kind !== "available" || operand.expression.kind !== "Identifier"
         || operand.expression.tsonic.role !== "type-name")
         return fail("A class heritage clause requires its actual named checked instance operand.");
       const { type: { value: type }, declarations: { value: definitions } } = operand.tsonic;

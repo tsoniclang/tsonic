@@ -71,6 +71,14 @@ export function retainDirectErrorSource(checker, result, cause) {
     links.resolvedType = checker.errorType;
     links.resolutionFailure = cause;
 }
+export function retainHeritageFailure(checker, operand, cause) {
+    if (cause === undefined)
+        return;
+    admitNativeChecker(checker, "retained");
+    const links = LinkStore_Get(checker.typeNodeLinks, operand);
+    links.declarationFailure = cause;
+    delete links.resolvedTypeSource;
+}
 export function completedCallErrorAnswer(checker, node, admits) {
     if (node?.Kind !== KindCallExpression)
         return undefined;

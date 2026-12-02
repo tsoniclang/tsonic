@@ -43,7 +43,7 @@ import { AsSourceFile, IsTypeOrJSTypeAliasDeclaration, Node_ArgumentList, Node_A
 import { Node_QuestionDotToken, Node_TypeArgumentList, SourceFile_Text } from "../../ast/ast.js";
 import { CheckFlagsIndexSymbol, CheckFlagsLate, CheckFlagsNone, CheckFlagsOptionalParameter, CheckFlagsRestParameter, CheckFlagsDeferredType } from "../../ast/checkflags.js";
 import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
-import { retainDirectErrorSource, retainErrorOperandSource } from "./source-type-answers.js";
+import { retainDirectErrorSource, retainErrorOperandSource, retainHeritageFailure, sourceTypeAnswer } from "./source-type-answers.js";
 import { Tristate_IsTrue } from "../../core/tristate.js";
 import { Checker_checkComputedPropertyName, Checker_checkDeclarationInitializer, Checker_checkPropertyDeclaration, Checker_checkTypeNameIsReserved, Checker_checkVariableLikeDeclaration, Checker_classDeclarationExtendsNull, Checker_cloneSymbol, Checker_createCombinedSymbolFromTypes, Checker_createSymbolWithType, Checker_getAliasForTypeNode, Checker_getAwaitedTypeNoAlias, Checker_getClassElementPropertyKeyType, Checker_getClassOrInterfaceDeclarationsOfSymbol, Checker_getDeclarationOfAliasSymbol, Checker_getDeclaredTypeOfSymbol, Checker_getEffectiveDeclarationFlags, Checker_getIndexInfoOfType, Checker_getIndexInfosOfType, Checker_getIndexSymbol, Checker_getIndexTypeOfType, Checker_getLiteralTypeFromProperty, Checker_getLiteralTypeFromPropertyName, Checker_getMembersOfSymbol, Checker_getMergedSymbol, Checker_getParentOfSymbol, Checker_getPropertyOfObjectType, Checker_getPropertyOfType, Checker_getResolvedSymbol, Checker_getResolvedSymbolOrNil, Checker_getSymbolFromTypeReference, Checker_getSymbolOfDeclaration, Checker_getSymbolOfNode, Checker_getTypeOfPrototypeProperty, Checker_getTypeOfPropertyOfType, Checker_getTypeOfSymbol, Checker_getTypeOfEnumMember, Checker_getTypeWithSyntheticDefaultImportType, Checker_getUniqAssociatedNamesFromTupleType, Checker_getWidenedTypeForVariableLikeDeclaration, Checker_widenTypeForVariableLikeDeclaration, Checker_hasBindableName, Checker_instantiateSymbol, Checker_instantiateSymbols, Checker_isArrayOrTupleSymbol, Checker_isAutoTypedProperty, Checker_isGenericIndexType, Checker_isReadonlyArraySymbol, Checker_isSpreadableProperty, Checker_getSpreadSymbol, Checker_newIndexInfo, Checker_newSymbol, Checker_newSymbolEx, Checker_newClassMemberDecoratorContextTypeForNode, Checker_newTypedPropertyDescriptorType, Checker_registerForUnusedIdentifiersCheck, Checker_reportUnusedImports, Checker_reportUnusedLocal, Checker_reportUnusedVariableDeclarations, Checker_resolveEntityName, Checker_resolveExternalModuleName, Checker_resolveExternalModuleSymbol, Checker_resolveStructuredTypeMembers, Checker_getIndexedAccessTypeEx, Checker_setStructuredTypeMembers } from "./symbols.js";
 import { Checker_getESSymbolLikeTypeForNode } from "./symbols.js";
@@ -6174,7 +6174,8 @@ export function Checker_getBaseConstructorTypeOfClass(receiver, t) {
     if (!Checker_pushTypeResolution(receiver, t, TypeSystemPropertyNameResolvedBaseConstructorType)) {
         return receiver.errorType;
     }
-    const baseConstructorType = Checker_checkExpression(receiver, Node_Expression(baseTypeNode));
+    const expression = Node_Expression(baseTypeNode);
+    const baseConstructorType = Checker_checkExpression(receiver, expression);
     if ((baseConstructorType.flags & (TypeFlagsObject | TypeFlagsIntersection)) !== 0) {
         Checker_resolveStructuredTypeMembers(receiver, baseConstructorType);
     }
@@ -6185,8 +6186,13 @@ export function Checker_getBaseConstructorTypeOfClass(receiver, t) {
         }
         return data.resolvedBaseConstructorType;
     }
+    if (baseConstructorType === receiver.errorType) {
+        const source = sourceTypeAnswer(receiver, expression, baseConstructorType);
+        retainHeritageFailure(receiver, baseTypeNode, source?.causes[0]);
+    }
     if ((baseConstructorType.flags & TypeFlagsAny) === 0 && baseConstructorType !== receiver.nullWideningType && !Checker_isConstructorType(receiver, baseConstructorType)) {
-        const err = Checker_error(receiver, Node_Expression(baseTypeNode), Type_0_is_not_a_constructor_function_type, Checker_TypeToString(receiver, baseConstructorType));
+        const err = Checker_error(receiver, expression, Type_0_is_not_a_constructor_function_type, Checker_TypeToString(receiver, baseConstructorType));
+        retainHeritageFailure(receiver, baseTypeNode, err);
         if ((baseConstructorType.flags & TypeFlagsTypeParameter) !== 0) {
             const constraint = Checker_getConstraintFromTypeParameter(receiver, baseConstructorType);
             let ctorReturn = receiver.unknownType;
