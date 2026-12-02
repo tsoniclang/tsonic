@@ -2299,6 +2299,122 @@ test("Checked module, callable and formal receipts retain each acquired structur
     "formal list range", "formal list row", "type", "fullSignature", "body", "endOfFileToken"]);
 });
 
+test("Checked formal and binding defaults share their one admitted value and exact initializer body", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { inventoryRecord } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf(`
+    export function choose(source: { first: boolean; second?: boolean }, flag: boolean = !true): boolean {
+      const { first: left, second = !left } = source;
+      return flag && second;
+    }
+  `);
+  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
+  const original = product.printHir(checked);
+  const parsed = product.parseHir(original);
+  assert.equal(parsed.kind, "parsed");
+  const callable = checked.tree.statements.nodes[0];
+  const [required, formal] = callable.parameters.nodes;
+  const [undecorated, binding] = callable.body.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes;
+  const formalDefault = formal.initializer;
+  const bindingDefault = binding.initializer;
+  const foreignDefault = parsed.value.tree.statements.nodes[0].parameters.nodes[1].initializer;
+  assert.equal(foreignDefault.id === formalDefault.id && foreignDefault !== formalDefault, true);
+  const phases = [formalDefault, formalDefault.operand, bindingDefault, bindingDefault.operand];
+  assert.deepEqual(phases.map(node => node.kind), ["PrefixUnaryExpression", "TrueKeyword", "PrefixUnaryExpression", "Identifier"]);
+  const opened = [];
+  const events = [];
+  let current;
+  let sealed = false;
+  const trace = label => {
+    assert.equal(sealed, false, label);
+    events.push({ label, work: InvocationAccount.stateOf(current.account).work, records: current.created });
+  };
+  const watch = (row, field, label) => {
+    const raw = row[field];
+    Object.defineProperty(row, field, { get() { trace(label); return raw; } });
+  };
+  for (const [node, label] of [[required, "required formal"], [formal, "defaulted formal"],
+    [undecorated, "direct binding"], [binding, "defaulted binding"]]) watch(node, "initializer", label);
+  for (const [position, node] of phases.entries()) {
+    const payload = node.tsonic;
+    assert.equal(payload.role, "value");
+    watch(node, "tsonic", `phase:${position}`);
+    for (const field of ["role", "core", "value"]) watch(payload, field, `${field}:${position}`);
+  }
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
+  const hold = value => ({ kind: "copied", value });
+  const run = bounds => {
+    opened.length = 0;
+    events.length = 0;
+    sealed = false;
+    const meter = createInstantiationMeter(bounds);
+    current = meter;
+    const scan = { meter };
+    const work = () => chargeInstantiationWork(meter);
+    const admit = (units, records) => admitCheckedProjection(meter, units, records);
+    const prepared = product.projectCheckedContent([{ path: "module", read: () => checked.tree }], {
+      root: work, edge: work, node: work,
+      initializer: node => {
+        const stop = admit(1, 1);
+        if (stop === null) opened.push(node);
+        return stop;
+      },
+      structure: node => inventoryRecord(scan, 5) ?? inventoryRecord(scan, node.kind === "Block" ? 2 : 0),
+      list: node => node.kind === "BinaryExpression" ? work() : inventoryRecord(scan, 2),
+    }, {
+      admit, syntaxNode: node => inventoryRecord(scan, node.kind === "ExcludedExpression" ? 6 : 5),
+      type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold,
+    }, prefix => {
+      assert.equal(prefix.nodeOf(formalDefault) !== null && prefix.nodeOf(bindingDefault) !== null, true);
+      trace("independent evidence");
+      sealed = true;
+      return hold(null);
+    });
+    const result = prepared.kind === "copied" ? prepared.value.projectModule(checked) : prepared;
+    return { result, prepared, stop: meter.failure ?? accountFailure(meter.account), work: InvocationAccount.stateOf(meter.account).work,
+      records: meter.created };
+  };
+  const earned = run(limits);
+  assert.equal(earned.result.kind, "copied");
+  assert.deepEqual(events.map(event => event.label), ["required formal", "defaulted formal", "direct binding", "defaulted binding",
+    ...phases.flatMap((unused, index) => ["phase", "role", "core", "value"].map(field => `${field}:${index}`)), "independent evidence"]);
+  assert.equal(opened.length === 4 && opened.every((row, position) => row === [required, formal, undecorated, binding][position]), true);
+  const expected = [...events];
+  const { module, syntax } = earned.result.value;
+  const selected = syntax.parameterOf(formal);
+  const copiedBinding = syntax.nodeOf(binding);
+  assert.equal(syntax.parameterOf(required).initializer, null);
+  assert.equal(syntax.nodeOf(undecorated).initializer, null);
+  for (const [slot, source, root] of [[selected, formal, formalDefault], [copiedBinding, binding, bindingDefault]]) {
+    const placement = checked.bodies.find(row => row.root === root);
+    const copied = module.bodies.find(row => row.body === placement.body);
+    assert.equal(copied.owner, placement.owner);
+    assert.equal(slot.initializer === copied.root && copied.root === syntax.bodyRootOf(root) && copied.root !== root, true);
+    assert.equal(slot.tsonic.declaration === source.tsonic.declaration, true);
+  }
+  assert.equal(product.printHir(module), original);
+  assert.deepEqual(fixture.verifyChecked(module, interner), []);
+  assert.equal(syntax.nodeOf(foreignDefault), null);
+  const crossed = { ...checked, bodies: checked.bodies.map(row => row.root === formalDefault ? { ...row, root: foreignDefault } : row) };
+  assert.throws(() => earned.prepared.value.projectModule(crossed), /use its actual admitted roots/u);
+  for (const [field, end, coordinate, dimension] of [
+    ["maximumWork", earned.work, "work", "work"], ["maximumCreatedRecords", earned.records, "records", "created-records"],
+  ]) {
+    for (let cap = 0; cap < end; cap += 1) {
+      const label = `${field}:${cap}`;
+      const attempt = run({ ...limits, [field]: cap });
+      assert.equal(attempt.result.kind === "refused" && attempt.result.stop === attempt.stop && attempt.stop.dimension === dimension, true, label);
+      assert.deepEqual(events, expected.filter(event => event[coordinate] <= cap), label);
+      assert.deepEqual(Object.keys(attempt.result), ["kind", "stop"], label);
+    }
+  }
+  assert.equal(run({ ...limits, maximumWork: earned.work, maximumCreatedRecords: earned.records }).result.kind, "copied");
+});
+
 test("Checked branch, operand and annotation slots are read once before the completed image", async () => {
   const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
   const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");

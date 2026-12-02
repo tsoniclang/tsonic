@@ -5,7 +5,7 @@ import type {
   CheckedCallableType, CheckedClass, CheckedClassExpression, CheckedDeclarationFacts, CheckedExpression, CheckedFieldSelector, CheckedInstantiation, CheckedIteration,
   CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
-  HirArgument, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCarrier, HirDiagnosticRoot, HirHeritage,
+  HirArgument, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot, HirHeritage,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
   HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
@@ -133,8 +133,9 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   function name(row: CheckedName): SyntaxCopyResult<CheckedName, Stop> {
     return admit(1, 0, () => {
       switch (row.role) {
-        case "value": return valueRole(row, 4);
-        case "shorthand-value": return valueRole(row, 5);
+        case "value": return valueRole<CheckedName>(row, 4, (core, value) => ({ role: "value", resolution: row.resolution, core, value }));
+        case "shorthand-value": return valueRole<CheckedName>(row, 5, (core, value) =>
+          ({ role: "shorthand-value", resolution: row.resolution, key: row.key, core, value }));
         case "assignment-target": return admit(7, 1, () => following(project.core(row.core), core =>
           following(views(row.views), views => following(captured(row.place, storage), place => copied({ ...row, core, views, place })))));
         case "property-name": case "enum-qualifier": return carrier<CheckedName>(4)(row);
@@ -143,9 +144,10 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     });
   }
 
-  function valueRole<Value extends HirCoreCarrier & { readonly value: CheckedValue }>(row: Value, fields: number): SyntaxCopyResult<Value, Stop> {
+  function valueRole<Value>(row: HirCoreCarrier & { readonly value: CheckedValue }, fields: number,
+    finish: (core: HirCoreCapture, value: CheckedValue) => Value): SyntaxCopyResult<Value, Stop> {
     return admit(fields + 2, 1, () => following(project.core(row.core), core =>
-      following(valueFields(row.value), value => copied({ ...row, core, value }))));
+      following(valueFields(row.value), value => copied(finish(core, value)))));
   }
 
   function typeRole<Value extends HirCoreCarrier & { readonly type: CapturedFact<TyId> }>(row: Value, fields: number): SyntaxCopyResult<Value, Stop> {
@@ -156,7 +158,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   function literal(row: CheckedLiteral): SyntaxCopyResult<CheckedLiteral, Stop> {
     return admit(1, 0, () => {
       switch (row.role) {
-        case "value": return valueRole(row, 4);
+        case "value": return valueRole<CheckedLiteral>(row, 4, (core, value) => ({ role: "value", literal: row.literal, core, value }));
         case "type-literal": return typeRole(row, 4);
         case "property-name": return carrier<CheckedLiteral>(4)(row);
         default: return carrier<CheckedLiteral>(3)(row);
@@ -165,7 +167,8 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function keyword(row: CheckedKeyword): SyntaxCopyResult<CheckedKeyword, Stop> {
-    return admit<CheckedKeyword>(1, 0, () => row.role === "value" ? valueRole(row, 3) : typeRole(row, 4));
+    return admit<CheckedKeyword>(1, 0, () => row.role === "value"
+      ? valueRole<CheckedKeyword>(row, 3, checkedValueRole) : typeRole(row, 4));
   }
 
   function targetRole<Value extends HirCoreCarrier & {
@@ -176,13 +179,20 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function binary(row: CheckedBinary): SyntaxCopyResult<CheckedBinary, Stop> {
-    return admit<CheckedBinary>(1, 0, () => row.role === "assignment" ? targetRole(row) : valueRole(row, 3));
+    return admit<CheckedBinary>(1, 0, () => {
+      const role = row.role;
+      return role === "assignment" ? targetRole(row) : valueRole<CheckedBinary>(row, 3, (core, value) => ({ role, core, value }));
+    });
+  }
+
+  function checkedValueRole(core: HirCoreCapture, value: CheckedValue): { readonly role: "value"; readonly core: HirCoreCapture; readonly value: CheckedValue } {
+    return { role: "value", core, value };
   }
 
   function unary(row: CheckedUnary): SyntaxCopyResult<CheckedUnary, Stop> {
     return admit<CheckedUnary>(1, 0, () => {
       switch (row.role) {
-        case "value": return valueRole(row, 3);
+        case "value": return valueRole<CheckedUnary>(row, 3, checkedValueRole);
         case "update": return targetRole(row);
         case "type-literal": return typeRole(row, 4);
       }
@@ -190,12 +200,13 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function instantiation(row: CheckedInstantiation): SyntaxCopyResult<CheckedInstantiation, Stop> {
-    return admit<CheckedInstantiation>(1, 0, () => row.role === "value" ? valueRole(row, 3) : typeRole(row, 4));
+    return admit<CheckedInstantiation>(1, 0, () => row.role === "value"
+      ? valueRole<CheckedInstantiation>(row, 3, checkedValueRole) : typeRole(row, 4));
   }
 
   function aggregate(row: CheckedAggregate): SyntaxCopyResult<CheckedAggregate, Stop> {
     return admit<CheckedAggregate>(1, 0, () => {
-      if (row.role === "value") return valueRole(row, 3);
+      if (row.role === "value") return valueRole<CheckedAggregate>(row, 3, checkedValueRole);
       return admit(row.role === "assignment-pattern" ? 5 : 6, 1, () =>
         following(project.core(row.core), core => following(views(row.views), mapped => copied(row.role === "assignment-pattern"
           ? { role: row.role, core, views: mapped } : { role: row.role, core, call: row.call, views: mapped }))));
