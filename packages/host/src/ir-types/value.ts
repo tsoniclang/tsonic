@@ -82,7 +82,11 @@ export const memberTypeRequestData: MemberTypeRequestData = request => {
   const { receiver, member, access } = request;
   if (access !== "read" && access !== "write" && access !== "read-write")
     throw new TypeError("ir-types: a member type request requires its exact access.");
-  return [receiver, member, access];
+  if (typeof member === "number") return [receiver, member, access];
+  if (member.kind !== "checked-selection")
+    throw new TypeError("ir-types: a member type request requires its exact qualified selector.");
+  return [receiver, member.kind, member.occurrence.body, member.occurrence.node,
+    member.receiver.body, member.receiver.node, member.declaration, access];
 };
 
 const instanceData = (instance: BodyInstance): KeyData => [instance.body, artifactBindingsData(instance.bindings)];

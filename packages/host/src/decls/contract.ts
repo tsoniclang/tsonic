@@ -1,6 +1,6 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
-import type { BodyId, DefId, DefinitionPath, ModuleId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BodyInstance, CheckedInterfaceDescription, ConstantReference, ConstValue, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
 import type { InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
@@ -102,6 +102,22 @@ export interface DeclsModule {
   readonly nodes: readonly HirNode[];
 }
 
+export interface CheckedArrayMember {
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly carrier: TyId;
+  readonly element: TyId;
+  readonly readonly: boolean;
+  readonly description: CheckedInterfaceDescription;
+  readonly arms: DeclaredMemberArms;
+}
+
+export type CheckedArrayMemberOf = (selection: CheckedMemberSelector,
+  admit: (work: number, records: number) => TypePublicationStop | null) =>
+  | { readonly kind: "complete"; readonly value: CheckedArrayMember }
+  | { readonly kind: "unavailable" }
+  | TypePublicationStop;
+
 /** What Decls reads: data, and the type interner. */
 export interface DeclsDeps {
   /**
@@ -115,6 +131,7 @@ export interface DeclsDeps {
   readonly typeWork: TypePublicationWork;
   readonly typeExpansion: TypeExpansionLimits;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
+  readonly checkedArrayMemberOf: CheckedArrayMemberOf;
 }
 
 /** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */

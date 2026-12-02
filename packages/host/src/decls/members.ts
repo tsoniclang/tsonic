@@ -2,7 +2,7 @@ import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { DefId, SigId, TyId } from "../ids/contract.js";
 import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction,
   substitute, substituteSignature, typePublicationRefusalOf } from "../ir-types/index.js";
-import type { AccessorCorrespondence, BindingVector, ConstructorCorrespondence, InterfaceDescriptionInventory, InterfaceDescriptionRecipe,
+import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, InterfaceDescriptionInventory, InterfaceDescriptionRecipe,
   Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
@@ -37,13 +37,19 @@ function interfaceBindings(deps: DeclsDeps, term: InterfaceType, unit: UnitReque
     if ((term.kind === "declared" ? term.definition : term.definitions[position]) !== group.definitions[position])
       throw new TypeError("decls: an interface application cannot borrow a different declaration group");
   }
+  return bindInterfaceSlots(selected, position => term.arguments[position], admit);
+}
+
+function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (position: number) => TyId | undefined,
+  admit: () => Result<never> | null): Result<{ readonly recipe: InterfaceDescriptionRecipe; readonly bindings: BindingVector }> {
+  const { group, recipe } = selected;
   const classBindings: TypeBinding[] = [];
   const capturedBindings: TypeBinding[] = [];
   for (let position = 0; position < group.slots.length; ++position) {
     const stop = admit();
     if (stop !== null) return stop;
     const slot = group.slots[position];
-    const type = term.arguments[position];
+    const type = argumentAt(position);
     if (slot === undefined || type === undefined) throw new TypeError("decls: a merged application retains each actual binding slot");
     const bindings = slot.scope === "local" ? classBindings : capturedBindings;
     for (let index = 0; index < slot.parameters.length; ++index) {
@@ -225,11 +231,44 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
   const prior = typePublicationRefusalOf(deps.typeWork);
   if (prior?.kind === "refused") return settle(prior);
   const unit: UnitRequest = { query: "memberTypeOf", key: memberTypeRequestData(request) };
+  const selector = request.member;
+  if (typeof selector !== "number") {
+    const stop = admitTypePublicationStep(deps.typeWork);
+    if (stop !== null) return settle(refuseTypeConstruction(deps.typeWork, stop, selector.origin, unit));
+    const answer = deps.checkedArrayMemberOf(selector, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+    if (answer.kind === "resource-limit") return settle(refuseTypeConstruction(deps.typeWork, answer, selector.origin, unit));
+    if (answer.kind !== "complete")
+      throw new TypeError("decls: a selected native member requires its actual qualified checked selection");
+    const { occurrence, receiver, arms, carrier } = answer.value;
+    if (occurrence.body !== selector.occurrence.body || occurrence.node !== selector.occurrence.node
+      || receiver.body !== selector.receiver.body || receiver.node !== selector.receiver.node || carrier !== request.receiver
+      || arms.access !== request.access || (arms.access === "write" ? arms.write : arms.read) !== selector.declaration)
+      throw new TypeError("decls: a selected native member cannot borrow a crossed receiver, selection or role");
+    const check = admitTypePublicationStep(deps.typeWork);
+    if (check !== null) return settle(refuseTypeConstruction(deps.typeWork, check, selector.origin, unit));
+    const { element, readonly } = answer.value;
+    const term = readType(deps.types, carrier);
+    if (term.kind !== "array" || term.readonly !== readonly || term.element !== element)
+      throw new TypeError("decls: a selected native member must match its actual verified receiver application");
+    const group = admitTypePublicationStep(deps.typeWork);
+    if (group !== null) return settle(refuseTypeConstruction(deps.typeWork, group, selector.origin, unit));
+    const description = answer.value.description;
+    const selected = bindInterfaceSlots(description, position => position === 0 ? element : undefined, () => {
+      const stopped = admitTypePublicationStep(deps.typeWork);
+      return stopped === null ? null : refuseTypeConstruction(deps.typeWork, stopped, selector.origin, unit);
+    });
+    if (selected.kind === "refused") return settle(selected);
+    const values = selected.value.recipe.member(unit, arms, request.access);
+    if (values.kind === "refused") return settle(values);
+    if (values.value.access !== request.access)
+      throw new TypeError("decls: a selected native member must retain its exact requested access");
+    return settle(bindMemberValues(deps, values.value, selected.value, unit));
+  }
   const receiver = readType(deps.types, request.receiver);
   if (receiver.kind === "merged-interface" || receiver.kind === "declared" && receiver.facet === "instance") {
     const selected = interfaceBindings(deps, receiver, unit);
     if (selected.kind === "refused") return settle(selected);
-    const values = selected.value.recipe.member(unit, request.member, request.access);
+    const values = selected.value.recipe.member(unit, selector, request.access);
     if (values.kind === "refused") return settle(values);
     if (values.value.access !== request.access) throw new TypeError("decls: a selected interface member must retain its exact requested access");
     return settle(bindMemberValues(deps, values.value, selected.value, unit));
@@ -237,7 +276,7 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
   if (receiver.kind !== "shape" && receiver.kind !== "source-environment")
     throw new TypeError("decls: memberTypeOf requires an actual retained typed member inventory");
   if (receiver.kind === "source-environment") {
-    const member = memberAt(receiver.members, request.member);
+    const member = memberAt(receiver.members, selector);
     requireProperty(member);
     return settle(ready(selectMemberTypes(request.access, role => {
       if (role === "write" && member.readonly) return null;
@@ -256,7 +295,7 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
       return type;
     })));
   }
-  const member = memberAt(receiver.members, request.member);
+  const member = memberAt(receiver.members, selector);
   if (member.kind === "accessor") return settle(accessorTypes(deps, member, request.access, unit));
   requireProperty(member);
   for (const origin of member.origins) {

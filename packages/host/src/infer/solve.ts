@@ -575,7 +575,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const read = node.tsonic.value.views.read;
         if (read.kind === "available") checkedRead = read.value;
       }
-      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead });
+      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead },
+        { typeWork: deps.typeWork, unit });
     }
     case "index": return deps.rules.constraints.index.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin });
     case "eq": return deps.rules.constraints.eq.evaluate({ ...common, constraint: item.reached.constraint });

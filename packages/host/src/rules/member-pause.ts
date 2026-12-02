@@ -15,7 +15,8 @@ export type MemberPhase =
       readonly access: Exclude<MemberAccessRole, "call">;
       readonly storage: BoundSourceObjectField | null }
   | { readonly kind: "type"; readonly request: MemberTypeRequest; readonly inventory: MemberInventoryEntry;
-      readonly storage: BoundSourceObjectField | null };
+      readonly storage: BoundSourceObjectField | null }
+  | { readonly kind: "checked-type"; readonly request: MemberTypeRequest };
 
 export type MemberStep = MemberRuleStep<MemberRuleCompletion, MemberSuspension>;
 

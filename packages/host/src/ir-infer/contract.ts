@@ -803,7 +803,7 @@ export interface MemberContributionScheme<State> {
   readonly enumerate: (input: EnumerationInput<MemberConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
     readonly origin: Origin; readonly storage: BoundSourceObjectField | null; readonly checkedRead: TyId | null;
-  }) =>
+  }, work: RuleWork) =>
     MemberRuleStep<MemberRuleCompletion, State>;
 }
 
@@ -892,7 +892,7 @@ export interface RuleTable<State> {
   readonly embed: (input: EmbedInput, work: RuleWork) => UnitResult<BoundEmbedding>;
   readonly domainFit: (input: DomainFitInput) => Result<RuleOutcome<boolean>>;
   readonly memoryEquivalent: (input: MemoryEquivalentInput) => Result<RuleOutcome<boolean>>;
-  readonly member: (input: MemberInput, storage: BoundSourceObjectField | null) => MemberRuleStep<MemberRuleCompletion, State>;
+  readonly member: (input: MemberInput, storage: BoundSourceObjectField | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;

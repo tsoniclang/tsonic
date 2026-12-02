@@ -1,6 +1,6 @@
 import type { Result, UnitRequest } from "../diag/contract.js";
-import type { Origin, RawTypeId, SigId, TyId } from "../ids/contract.js";
-import type { IndexInventoryEntry, InterfaceDescriptionInventory, InterfaceDescriptionRecipe, MemberInventoryEntry } from "../ir-types/contract.js";
+import type { DefId, Origin, RawTypeId, SigId, TyId } from "../ids/contract.js";
+import type { IndexInventoryEntry, InterfaceDescriptionInventory, InterfaceDescriptionRecipe, MemberInventoryEntry, MemberOrigin } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareIndexSignatures, compareMemberKeys, refuseTypeConstruction } from "../ir-types/index.js";
 import { sourceOccurrence } from "./bindings.js";
 import type { RawFact, RawMember, RawMemberTable } from "./contract.js";
@@ -92,16 +92,53 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       calls: calls.value, constructs: constructs.value };
     return done(inventory);
   };
-  const member: InterfaceDescriptionRecipe["member"] = (unit, ordinal, access) => {
+  const member: InterfaceDescriptionRecipe["member"] = (unit, selector, access) => {
     if (access !== "read" && access !== "write" && access !== "read-write")
       throw new TypeError("front: a selected interface member requires its exact requested access");
     const rows = headerRows(unit);
     if (rows.kind !== "ok") return rows;
-    const stop = admit(unit);
-    if (stop !== null) return stop;
-    const row = rows.value[ordinal];
-    if (!Number.isSafeInteger(ordinal) || Object.is(ordinal, -0) || row === undefined)
-      throw new TypeError("front: a selected interface member must name an actual inventory position");
+    let row: SelectedMember | undefined;
+    if (typeof selector === "number") {
+      const stop = admit(unit);
+      if (stop !== null) return stop;
+      row = rows.value[selector];
+      if (!Number.isSafeInteger(selector) || Object.is(selector, -0) || row === undefined)
+        throw new TypeError("front: a selected interface member must name an actual inventory position");
+    } else {
+      if (selector.access !== access)
+        throw new TypeError("front: a declared member selector requires its exact requested access arms");
+      const matches = (origins: readonly MemberOrigin[], declaration: DefId): Result<boolean> => {
+        for (let position = 0; position < origins.length; position += 1) {
+          const stop = admit(unit);
+          if (stop !== null) return stop;
+          const origin = origins[position];
+          if (origin?.kind === "declared" && origin.declaration === declaration) return done(true);
+        }
+        return done(false);
+      };
+      for (let position = 0; position < rows.value.length; position += 1) {
+        const stop = admit(unit);
+        if (stop !== null) return stop;
+        const candidate = rows.value[position];
+        if (candidate === undefined) throw new TypeError("front: each neutral header position must be present");
+        if (selector.access !== "write") {
+          const read = matches(candidate.header.readOrigins, selector.read);
+          if (read.kind === "refused") return read;
+          if (!read.value) continue;
+        }
+        if (selector.access !== "read") {
+          const write = matches(candidate.header.writeOrigins, selector.write);
+          if (write.kind === "refused") return write;
+          if (!write.value) continue;
+        }
+        if (row !== undefined)
+          throw new TypeError("front: a declared member selector requires one actual neutral header");
+        row = candidate;
+      }
+      if (row === undefined)
+        throw new TypeError("front: a declared member selector requires its original neutral header and roles");
+    }
+    const selected = row;
     const role = (read: () => RawFact<RawTypeId | null>): Result<TyId | null> => {
       const stop = admit(unit);
       if (stop !== null) return stop;
@@ -110,13 +147,13 @@ export function interfaceDescriptionRecipe(conversion: TypeConversion, original:
       return fact.value === null ? done(null) : typeOf(unit, fact.value);
     };
     if (access === "write") {
-      const write = role(() => row.source.write);
+      const write = role(() => selected.source.write);
       return write.kind === "ok" ? done({ access, write: write.value }) : write;
     }
-    const read = role(() => row.source.read);
+    const read = role(() => selected.source.read);
     if (read.kind !== "ok") return read;
     if (access === "read") return done({ access, read: read.value });
-    const write = role(() => row.source.write);
+    const write = role(() => selected.source.write);
     return write.kind === "ok" ? done({ access, read: read.value, write: write.value }) : write;
   };
   return { origin, inventory: inventoryOf, member };

@@ -3800,9 +3800,9 @@ test("a real Query budget refusal abandons the member contribution without resum
   const original = program.inputs.inference.rules;
   let entered = 0;
   let resumed = 0;
-  const member = { ...original.constraints.member, evaluate: input => {
+  const member = { ...original.constraints.member, evaluate: (input, work) => {
     entered += 1;
-    const first = original.constraints.member.evaluate(input);
+    const first = original.constraints.member.evaluate(input, work);
     assert.equal(first.kind, "paused");
     assert.notEqual(typeof first.paused, "function");
     return first;
@@ -3839,8 +3839,8 @@ test("the owning solve resumes the exact member contribution once and rejects cr
   const original = program.inputs.inference;
   const rules = original.rules;
   let rulesPause;
-  const member = { ...rules.constraints.member, evaluate: input => {
-    const step = rules.constraints.member.evaluate(input);
+  const member = { ...rules.constraints.member, evaluate: (input, work) => {
+    const step = rules.constraints.member.evaluate(input, work);
     assert.equal(step.kind, "paused");
     rulesPause = step.paused;
     return step;
@@ -3928,9 +3928,9 @@ test("successive checked member contributions resume the same solver cursor with
   const member = { enumerate: input => {
     order.push(["enumerate", input.constraint.key.value]);
     return rules.constraints.member.enumerate(input);
-  }, evaluate: input => {
+  }, evaluate: (input, work) => {
     order.push(["evaluate", input.constraint.key.value]);
-    return rules.constraints.member.evaluate(input);
+    return rules.constraints.member.evaluate(input, work);
   } };
   const inputs = { ...program.inputs.inference, rules: { ...rules, constraints: { ...rules.constraints, member },
     resumeMember: (state, answers, work) => {

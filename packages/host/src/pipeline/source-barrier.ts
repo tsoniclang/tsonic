@@ -1,4 +1,4 @@
-import type { DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
+import type { CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
@@ -8,7 +8,7 @@ import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyM
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedInterfaceDescription, InterfaceDeclarationSlots, InterfaceDescriptionRecipe, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedInterfaceDescription, InterfaceDeclarationSlots, InterfaceDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -42,6 +42,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
+  readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly libraries: Libraries;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
@@ -299,6 +300,64 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
   };
   const table = viewTypes(types);
+  const checkedArrayMemberOf: CheckedArrayMemberOf = (selection, admit) => {
+    const accessRead = admit(1, 0);
+    if (accessRead !== null) return accessRead;
+    const { occurrence, receiver, origin } = selection;
+    const body = sources.bodies.get(occurrence.body);
+    const node = sources.nodeOf({ kind: "body", value: occurrence });
+    if (body === undefined || node?.kind !== "PropertyAccessExpression" || receiver.body !== occurrence.body
+      || node.origin.module !== origin.module || node.origin.start !== origin.start || node.origin.length !== origin.length)
+      return { kind: "unavailable" };
+    const receiverRead = admit(1, 0);
+    if (receiverRead !== null) return receiverRead;
+    if (node.expression !== sources.nodeOf({ kind: "body", value: receiver })) return { kind: "unavailable" };
+    const producerRead = admit(1, 0);
+    if (producerRead !== null) return producerRead;
+    const module = paths.get(body.owner)?.module;
+    const row = module === undefined ? null : checked.get(module)?.nativeArrayMemberOf(node.id) ?? null;
+    if (row?.node !== node) return { kind: "unavailable" };
+    const { arms } = row;
+    const payload = node.tsonic;
+    if (payload.role !== "value" && payload.role !== "assignment-target" ||
+      (payload.role === "value" ? "read" : payload.access) !== arms.access)
+      return fail("A selected native member must retain its actual checked access role.");
+    const main = arms.access === "write" ? arms.write : arms.read;
+    if (selection.declaration !== main) return { kind: "unavailable" };
+    const originRead = admit(1, 0);
+    if (originRead !== null) return originRead;
+    const matches = (origins: readonly MemberOrigin[], declaration: DefId): boolean =>
+      origins.length === 1 && origins[0]?.kind === "declared" && origins[0].declaration === declaration;
+    if (payload.origins.kind !== "available" || !matches(payload.origins.value, main))
+      return fail("A selected native member must retain its actual checked declaration.");
+    if (arms.access !== "read") {
+      const writeRead = admit(1, 0);
+      if (writeRead !== null) return writeRead;
+      const step = payload.role === "assignment-target" && payload.place.kind === "available" ? payload.place.value.step : null;
+      if (step?.kind !== "member" || !matches(step.origins, arms.write))
+        return fail("A writable native member must retain its independently checked write origin.");
+    }
+    const groupRead = admit(1, 0);
+    if (groupRead !== null) return groupRead;
+    const application = row.application;
+    const group = application.kind === "single" ? groups.get(application.declaration) : exactGroups.get(application.evidence);
+    const description = group === undefined ? undefined : interfaceDescriptions.get(group);
+    const slot = description?.group.slots[0];
+    if (description === undefined || description.group.slots.length !== 1 || slot?.scope !== "local"
+      || slot.parameters.length !== description.group.definitions.length
+      || application.kind === "single" && (group?.kind !== "single-interface" || description.group.definitions.length !== 1
+        || description.group.definitions[0] !== application.declaration || slot.parameters[0] !== application.parameter))
+      return fail("A native member selection must borrow its actual checked interface application and sole ordered slot.");
+    const carrierRead = admit(1, 0);
+    if (carrierRead !== null) return carrierRead;
+    const carrier = table.terms[row.carrier];
+    if (carrier?.kind !== "array" || carrier.element !== row.element || carrier.readonly !== row.readonly)
+      return fail("A checked array member must preserve its verified application independently of the canonical carrier.");
+    const finish = admit(1, 1);
+    if (finish !== null) return finish;
+    return { kind: "complete", value: { occurrence, receiver, carrier: row.carrier, element: row.element,
+      readonly: row.readonly, description, arms } };
+  };
   let callableFamilies: Map<DefId, HirCallableFamilyMember> | null = null;
   for (const { module } of modules) {
     const violations = verifyHir(module, {
@@ -435,6 +494,6 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, libraries: admitted.value,
-      nativeArrayAnnotationOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
+      nativeArrayAnnotationOf, checkedArrayMemberOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

@@ -1,4 +1,4 @@
-import type { BodyId, DefId, GroupId, LocalRef, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, GroupId, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 
 export type NativeSignedIntegerPrimitive = "int8" | "int16" | "int32" | "int64" | "int128" | "native-int";
 export type NativeUnsignedIntegerPrimitive = "uint8" | "uint16" | "uint32" | "uint64" | "uint128" | "native-uint";
@@ -347,10 +347,22 @@ export interface MemberInventory {
 
 export type MemberTypeAccess = "read" | "write" | "read-write";
 
+export type DeclaredMemberArms =
+  | { readonly access: "read"; readonly read: DefId }
+  | { readonly access: "write"; readonly write: DefId }
+  | { readonly access: "read-write"; readonly read: DefId; readonly write: DefId };
+
+export interface CheckedMemberSelector {
+  readonly kind: "checked-selection";
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly declaration: DefId;
+  readonly origin: Origin;
+}
+
 export interface MemberTypeRequest {
   readonly receiver: TyId;
-  /** Position in this exact receiver's canonical member inventory, not a declaration or source position. */
-  readonly member: number;
+  readonly member: number | CheckedMemberSelector;
   readonly access: MemberTypeAccess;
 }
 

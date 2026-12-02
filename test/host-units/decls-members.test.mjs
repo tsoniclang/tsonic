@@ -349,6 +349,305 @@ for (const merged of [false, true]) test(`a ${merged ? "merged" : "named"} inter
   }
 });
 
+async function nativeSelections(library, text) {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const input = analysisInput(fixture, "sdk-minimal");
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, libraries: [
+    { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent },
+    { name: "lib.es2023.array.d.ts", text: library },
+  ] });
+  return { ...input, snapshot };
+}
+
+function nativeRequest(source, module, statement) {
+  const body = source.modules.find(row => row.module.module === module).module.bodies.find(candidate => candidate.root.kind === "Block");
+  const expression = body.root.statements.nodes[statement].expression;
+  const node = expression.kind === "PropertyAccessExpression" ? expression : expression.left;
+  assert.equal(node.kind, "PropertyAccessExpression");
+  const member = node.tsonic;
+  const access = member.role === "value" ? "read" : member.access;
+  const request = { receiver: node.expression.tsonic.value.views.read.value, access, member: {
+    kind: "checked-selection", occurrence: { body: body.body, node: node.id },
+    receiver: { body: body.body, node: node.expression.id }, declaration: member.origins.value[0].declaration, origin: node.origin,
+  } };
+  return { node, request };
+}
+
+test("native member type demand follows both actual Checked occurrences and their independent declaration applications", async tester => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { createDatabase } = await import("../../packages/host/dist/query/index.js");
+  const { checkedSourceViews } = await import("../../packages/host/dist/pipeline/checked-inputs.js");
+  const registration = await import("../../packages/host/dist/pipeline/semantic-queries.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = await nativeSelections(
+    "interface ReadonlyArray<T> { produce():T[]; readonly marker:boolean; } interface Array<T> { produce():T[]; }",
+    `export function inspect<K,V>(left:readonly (readonly [K,V])[], right:readonly (readonly [K,V])[], rows:(readonly [K,V])[]): boolean {
+      left.produce; right.produce; left.marker; rows.produce; return true;
+    }`);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
+  const deps = { ...capture.value, typeExpansion: input.limits.instantiation.typeExpansion };
+  const selected = [0, 1, 2, 3].map(index => nativeRequest(deps, input.snapshot.entryPoint, index));
+  const [left, right, marker, mutable] = selected.map(value => value.request);
+  assert.equal(left.receiver, right.receiver);
+  assert.equal(left.receiver, marker.receiver);
+  assert.notEqual(left.receiver, mutable.receiver);
+  assert.equal(left.member.declaration, right.member.declaration);
+  assert.notEqual(left.member.declaration, mutable.member.declaration);
+  assert.notDeepEqual(types.memberTypeRequestData(left), types.memberTypeRequestData(right));
+  assert.equal(new Set(selected.map(row => ids.encodeKey(types.memberTypeRequestData(row.request)))).size, 4);
+  for (const { node, request } of selected) {
+    const choice = declarations.memberTypeOf(deps, request);
+    assert.equal(choice.kind, "done");
+    assert.equal(choice.value.kind, "ok");
+    const literal = types.readType(deps.types, choice.value.value.read);
+    if (node.name.text === "marker") assert.deepEqual(literal, { kind: "primitive", primitive: "bool" });
+    else {
+      assert.equal(literal.kind, "callable");
+      const signature = types.readSignature(deps.types, literal.calls[0]);
+      const actual = types.readType(deps.types, node.tsonic.value.views.read.value);
+      assert.equal(signature.result, types.readSignature(deps.types, actual.calls[0]).result);
+      assert.equal(signature.declaration, request.member.declaration);
+      const array = types.readType(deps.types, signature.result);
+      assert.equal(array.kind, "array");
+      assert.equal(array.readonly, false);
+      assert.equal(array.element, types.readType(deps.types, request.receiver).element);
+      assert.equal(types.readType(deps.types, array.element).kind, "tuple");
+    }
+  }
+  for (const request of [
+    { ...left, member: { ...left.member, receiver: right.member.receiver } },
+    { ...left, member: { ...left.member, declaration: mutable.member.declaration } },
+    { ...left, member: { ...left.member, declaration: marker.member.declaration } },
+    { ...left, member: { ...left.member, origin: right.member.origin } },
+  ]) assert.throws(() => declarations.memberTypeOf(deps, request), /actual qualified checked selection/u);
+  const crossed = { ...deps, checkedArrayMemberOf: (_request, admit) => {
+    const original = deps.checkedArrayMemberOf(right.member, admit);
+    assert.equal(original.kind, "complete");
+    return { kind: "complete", value: { ...original.value,
+      get element() { return assert.fail("a crossed selection never opens its argument"); },
+      get description() { return assert.fail("a crossed selection never opens its neutral inventory"); },
+    } };
+  } };
+  assert.throws(() => declarations.memberTypeOf(crossed, left), /crossed receiver, selection or role/u);
+  assert.throws(() => declarations.memberTypeOf(deps, { ...left, access: "write" }), /crossed receiver, selection or role/u);
+  assert.throws(() => declarations.memberTypeOf(deps, { ...left, member: 0 }), /actual retained typed member inventory/u);
+
+  const producer = pipelineWiring.decls.memberTypeOf;
+  const calls = [];
+  const grouping = pipelineWiring.infer.groupsOf;
+  const table = pipelineWiring.rules.createRuleTable;
+  const solve = pipelineWiring.infer.solveGroup;
+  let liveDeclarations;
+  let liveGroups;
+  let liveInference;
+  let beforeIssue;
+  tester.mock.method(pipelineWiring.infer, "groupsOf", (...args) => {
+    const grouped = grouping(...args);
+    if (grouped.kind === "ok") liveGroups = grouped.value;
+    return grouped;
+  });
+  tester.mock.method(pipelineWiring.infer, "solveGroup", (inference, ...args) => {
+    liveInference = inference;
+    return solve(inference, ...args);
+  });
+  tester.mock.method(pipelineWiring.rules, "createRuleTable", rulesDeps => {
+    const rules = table(rulesDeps);
+    const actual = rules.constraints.member;
+    return { ...rules, constraints: { ...rules.constraints, member: { ...actual, evaluate: (input, work) => {
+      if (input.constraint.occurrence.node === left.member.occurrence.node)
+        beforeIssue = { work: usedPublicationWork(work.typeWork), records: usedPublicationRecords(work.typeWork), unit: work.unit };
+      return actual.evaluate(input, work);
+    } } } };
+  });
+  tester.mock.method(pipelineWiring.decls, "memberTypeOf", (live, request) => {
+    liveDeclarations = live;
+    const result = producer(live, request);
+    calls.push({ key: types.memberTypeRequestData(request), outcome: result.value.kind });
+    return result;
+  });
+  assert.throws(() => analyzeHostProgram(input), /actual selected native receiver representation/u);
+  assert.deepEqual(calls, [{ key: types.memberTypeRequestData(left), outcome: "ok" }]);
+
+  const base = { declarations: liveDeclarations, instantiation: input.limits.instantiation };
+  const registered = registration.createSourceSemanticQueries(base, { inference: liveInference, groups: liveGroups,
+    sources: checkedSourceViews(liveDeclarations.modules), forms: registration.formDiagnosticsQuery(base, () => false),
+    projectForms: new Map(), groupForms: () => assert.fail("No Forms dependency in an independent member type demand"),
+    bindingScopeOf: liveInference.bindingScopeOf, verification: () => assert.fail("No solve during an independent member type demand") });
+  const database = createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand"), "recorded");
+  const memberQuery = registered.queries.memberTypeOf;
+  const exactCopy = request => ({ ...request, member: { ...request.member, occurrence: { ...request.member.occurrence },
+    receiver: { ...request.member.receiver } } });
+  const live = [0, 1].map(index => nativeRequest(liveDeclarations, input.snapshot.entryPoint, index));
+  for (const { request } of live) {
+    const first = database.run(memberQuery, request);
+    assert.equal(first.kind, "completed");
+    const warm = database.run(memberQuery, exactCopy(request));
+    assert.equal(warm.kind, "completed");
+    assert.equal(warm.value === first.value, true);
+  }
+  const starts = database.trace().filter(row => row.kind === "start" && row.fact.query === "memberTypeOf");
+  assert.deepEqual(starts.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const completed = live.map(({ request }) => {
+    const value = database.run(memberQuery, request).value;
+    const origin = { request: { query: "memberTypeOf", key: types.memberTypeRequestData(request) }, position: { kind: "result" } };
+    assert.deepEqual(database.errorOf(origin), { kind: "completed", error: null });
+    return { kind: "memberTypeOf", request: exactCopy(request), value, origin, error: null };
+  });
+  const rules = table({ types: liveDeclarations.types, typeExpansion: input.limits.instantiation.typeExpansion,
+    selectedNativeFacts: input.snapshot.nativeFacts, libraries: capture.value.libraries });
+  const { request: original, node } = live[0];
+  const emptyBindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
+  const reader = (receiver, occurrence, work) => rules.member({ context: { occurrence, bindings: emptyBindings, origin: node.origin },
+    receiver: { type: original.receiver, component: { kind: "body", value: receiver }, category: { kind: "dynamic" },
+      numeric: null, pointer: null, sum: null, nominal: null },
+    key: node.name.tsonic.key.value, access: "read", origins: node.tsonic.origins.value }, null, work);
+  const issue = (work = liveDeclarations.typeWork) => reader(original.member.receiver, original.member.occurrence,
+    { typeWork: work, unit: beforeIssue.unit });
+  for (const bad of [completed[1], { ...completed[0], origin: completed[1].origin }, { ...completed[0], origin: {
+    ...completed[0].origin, request: { query: "memberTypeOf", key: completed[0].origin.request.key.slice(0, -1) },
+  } }]) {
+    const step = issue();
+    assert.throws(() => rules.resumeMember(step.paused, [bad],
+      { typeWork: liveDeclarations.typeWork, unit: beforeIssue.unit }), /qualified selected member type|actual completed result position/u);
+  }
+  const copied = issue();
+  assert.deepEqual(types.memberTypeRequestData(copied.requests[0].request), types.memberTypeRequestData(original));
+  assert.throws(() => rules.resumeMember(copied.paused, [completed[0]],
+    { typeWork: liveDeclarations.typeWork, unit: beforeIssue.unit }), /actual selected native receiver representation/u);
+
+  const qualifiedWidth = 1 + types.memberTypeRequestData(original).reduce((sum, value) =>
+    sum + 1 + (typeof value === "string" ? value.length : 0), 0);
+  for (const [maximumWork, maximumCreatedRecords, expected] of [
+    [0, 11, []], [qualifiedWidth - 1, 11, ["access body", "receiver body"]],
+    [qualifiedWidth, 10, ["access body", "receiver body"]],
+    [qualifiedWidth, 11, ["access body", "receiver body", "access node", "receiver node"]],
+  ]) {
+    const seen = [];
+    const offered = (label, value) => ({
+      get body() { seen.push(label + " body"); return value.body; },
+      get node() { seen.push(label + " node"); return value.node; },
+    });
+    const typeWork = types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const step = reader(offered("receiver", original.member.receiver), offered("access", original.member.occurrence),
+      { typeWork, unit: beforeIssue.unit });
+    if (maximumWork === qualifiedWidth && maximumCreatedRecords === 11) {
+      assert.equal(step.kind, "paused");
+      assert.deepEqual(types.memberTypeRequestData(step.requests[0].request), types.memberTypeRequestData(original));
+      assert.equal(usedPublicationWork(typeWork), qualifiedWidth);
+      assert.equal(usedPublicationRecords(typeWork), 11);
+    } else {
+      assert.equal(step.kind, "done");
+      assert.equal(step.value.kind, "refused");
+      assert.equal(step.value === types.typePublicationRefusalOf(typeWork), true);
+    }
+    assert.deepEqual(seen, expected);
+  }
+  const issueCap = beforeIssue.work;
+  const parentUnit = beforeIssue.unit;
+  calls.length = 0;
+  const stopped = analyzeHostProgram({ ...input, limits: { ...input.limits, instantiation: {
+    ...input.limits.instantiation, maximumWork: issueCap,
+  } } });
+  assert.equal(stopped.kind, "refused");
+  assert.equal(stopped.diagnostics[0].code.name, "TSONIC_COMPILER_RESOURCE_LIMIT");
+  assert.deepEqual(stopped.diagnostics[0].evidence.slice(0, 3), ["work", parentUnit.query, ids.encodeKey(parentUnit.key)]);
+  assert.deepEqual(calls, [], "the unissued selected request never reached the Query producer");
+});
+
+test("native accessor demand keeps distinct original read and write arms and never opens a later value on cut", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = await nativeSelections("interface Array<T> { get measure():number; set measure(value:number); readonly unused:boolean; }",
+    `export function inspect(rows:boolean[]): boolean { rows.measure; rows.measure = 2; rows.measure += 1; return true; }`);
+  let observed;
+  let account;
+  const capture = pipelineWiring.front.captureModules;
+  tester.mock.method(pipelineWiring.front, "captureModules", (...args) => {
+    const result = capture(...args);
+    if (result.kind !== "ok") return result;
+    const raw = result.value.find(row => row.module === input.snapshot.entryPoint);
+    if (raw === undefined) return result;
+    const selected = raw.memberUses.find(row => row.access === "read-write");
+    assert.equal(selected.kind, "property");
+    const original = selected.readDeclarations[0];
+    const description = raw.types.interfaceDescriptions.find(row =>
+      row.group.evidence.declarations.some(declaration => declaration.module === original.module));
+    const inventory = raw.types.members[raw.types.types[description.shape].form.value.inventory];
+    const target = inventory.members.find(member => member.origins.some(origin => origin.kind === "declaration"
+      && origin.declaration.module === original.module && origin.declaration.node === original.node));
+    const unused = inventory.members.find(member => member.name === "unused");
+    for (const role of ["read", "write"]) {
+      const value = target[role];
+      Object.defineProperty(target, role, { get() {
+        assert.ok(account !== undefined, "Checked capture must not open the neutral role");
+        observed.push([role, usedPublicationWork(account), usedPublicationRecords(account)]);
+        return value;
+      } });
+      Object.defineProperty(unused, role, { get() { assert.fail("an unrelated member's value must stay unread"); } });
+    }
+    return result;
+  });
+  const select = (position, limits = input.limits.instantiation) => {
+    account = undefined;
+    observed = [];
+    const capture = captureSourceBarrier({ ...input, limits: { ...input.limits, instantiation: limits } });
+    assert.equal(capture.kind, "ok", JSON.stringify(capture.diagnostics));
+    account = capture.value.typeWork;
+    const sourceWork = usedPublicationWork(account);
+    const sourceRecords = usedPublicationRecords(account);
+    const { request } = nativeRequest(capture.value, input.snapshot.entryPoint, position);
+    const deps = { ...capture.value, typeExpansion: limits.typeExpansion,
+      get checkedArrayMemberOf() {
+        observed.push(["source", usedPublicationWork(account), usedPublicationRecords(account)]);
+        return capture.value.checkedArrayMemberOf;
+      } };
+    return { deps, sourceWork, sourceRecords, request, value: declarations.memberTypeOf(deps, request).value, observed };
+  };
+  for (const [position, access, roles] of [[0, "read", ["read"]], [1, "write", ["write"]], [2, "read-write", ["read", "write"]]]) {
+    const actual = select(position);
+    assert.equal(actual.value.kind, "ok");
+    assert.equal(actual.value.value.access, access);
+    assert.deepEqual(actual.observed.map(([role]) => role), ["source", ...roles]);
+    for (const role of roles)
+      assert.deepEqual(types.readType(actual.deps.types, actual.value.value[role]), { kind: "primitive", primitive: "float64" });
+  }
+  const actual = select(2);
+  const finishWork = usedPublicationWork(actual.deps.typeWork);
+  const finishRecords = usedPublicationRecords(actual.deps.typeWork);
+  const prefix = actual.observed.slice();
+  const independent = actual.deps.checkedArrayMemberOf(actual.request.member, () => null);
+  assert.equal(independent.kind, "complete");
+  assert.equal(independent.value.arms.access, "read-write");
+  assert.notEqual(independent.value.arms.read, independent.value.arms.write);
+  const unit = { query: "memberTypeOf", key: types.memberTypeRequestData(actual.request) };
+  assert.throws(() => independent.value.description.recipe.member(unit,
+    { access: "read-write", read: independent.value.arms.read, write: independent.value.arms.read }, "read-write"),
+  /original neutral header and roles/u);
+  const limits = input.limits.instantiation;
+  const [, [, readWork], [, writeWork]] = actual.observed;
+  assert.ok(actual.sourceWork < readWork && readWork < writeWork && writeWork <= finishWork);
+  const checkStop = (caps, seen) => {
+    const stopped = select(2, { ...limits, ...caps });
+    assert.equal(stopped.value.kind, "refused");
+    assert.strictEqual(stopped.value, types.typePublicationRefusalOf(stopped.deps.typeWork));
+    assert.deepEqual(stopped.observed.map(([role]) => role), seen);
+    assert.strictEqual(declarations.memberTypeOf(stopped.deps, stopped.request).value, stopped.value);
+    assert.deepEqual(stopped.observed.map(([role]) => role), seen);
+  };
+  for (let maximumWork = actual.sourceWork; maximumWork < finishWork; maximumWork += 1)
+    checkStop({ maximumWork }, prefix.filter(([, work]) => work <= maximumWork).map(([role]) => role));
+  for (let maximumCreatedRecords = actual.sourceRecords; maximumCreatedRecords < finishRecords; maximumCreatedRecords += 1)
+    checkStop({ maximumCreatedRecords }, prefix.filter(([, , records]) => records <= maximumCreatedRecords).map(([role]) => role));
+  const exact = select(2, { ...limits, maximumWork: finishWork, maximumCreatedRecords: finishRecords });
+  assert.equal(exact.value.kind, "ok");
+  assert.deepEqual(exact.observed, prefix);
+});
+
 test("membersOf projects real checked accessor origins and construct endpoints without demanding their value types", async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const fixture = await loadFrontFixture();
