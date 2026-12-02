@@ -77,10 +77,15 @@ function admittedEnumKey(account: DataflowAccount, reference: EnumMemberReferenc
 
 const noEnumValue: ReadyEnumValueOf = account => accountFailure(account) ?? { kind: "complete", value: null };
 
+interface StaticMir {
+  readonly runtime: (identity: string) => Result<MirBody>;
+  readonly enumeration: (identity: string) => Result<MirBody>;
+  readonly layout: (identity: string) => Result<MirBody>;
+  readonly named: (body: TirBody, identity: string) => Result<MirBody>;
+}
+
 export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, table: TypeTable,
-  mir: ReadonlyMap<string, MirBody>, constantMir: ReadonlyMap<string, MirBody> | null,
-  layoutMir: (instance: BodyInstance, identity: string) => Result<MirBody>,
-  lowerNamed: (body: TirBody, identity: string) => Result<MirBody>, demands: readonly ObservationDemand[] | null,
+  mir: StaticMir, demands: readonly ObservationDemand[] | null,
   account: DataflowAccount, unit: UnitRequest): Result<StaticValues> {
   const { source, database } = typed;
   if (source.enums.length === 0 && demands === null)
@@ -145,9 +150,8 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSour
     name: "constantMirBody", keyData: identity => identity, answerPolicy: { kind: "refusal-only" },
     compute: (context, identity) => {
       if (context.inputs !== database.inputs) return fail("A constant MIR lookup requires the actual prepared source database.");
-      const value = mir.get(identity);
-      if (value === undefined) return fail("Constant evaluation demands only an independently verified MIR execution.");
-      return completed(value);
+      const value = mir.runtime(identity);
+      return value.kind === "refused" ? value : completed(value.value);
     },
   };
 
@@ -162,12 +166,12 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSour
     producer: {
       start: (base, key) => {
         if (base !== database.inputs) return fail("Constant evaluation requires the actual prepared source database.");
-        const privateLayout = source.layoutOperands?.has(key.instance.body) === true ? layoutMir(key.instance, key.instanceKey) : null;
+        const privateLayout = source.layoutOperands?.has(key.instance.body) === true ? mir.layout(key.instanceKey) : null;
         if (privateLayout !== null)
           return privateLayout.kind === "refused" ? { kind: "done", value: privateLayout } : evaluateBody(key, privateLayout.value);
         if (key.context === "enum-member") {
-          const body = constantMir?.get(key.instanceKey);
-          return body === undefined ? fail("Enum evaluation requires its verified initializer MIR.") : evaluateBody(key, body);
+          const body = mir.enumeration(key.instanceKey);
+          return body.kind === "refused" ? { kind: "done", value: body } : evaluateBody(key, body.value);
         }
         if (key.context !== "compile-time") return fail("A fixed extent needs its actual selected layout operand.");
         const demand = typed.namedInitializerOf(key.instance);
@@ -184,7 +188,7 @@ export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSour
           if (answer.kind !== "prepare-named") return fail("A named initializer needs its actual completed inference publication.");
           const body = paused.demand.prepare(answer.publication);
           if (body.kind === "refused") return { kind: "done", value: body };
-          const lowered = lowerNamed(body.value, paused.key.instanceKey);
+          const lowered = mir.named(body.value, paused.key.instanceKey);
           return lowered.kind === "refused" ? { kind: "done", value: lowered } : evaluateBody(paused.key, lowered.value);
         }
         if (answer.kind === "prepare-named") return fail("A pending Evaluate request cannot resume with an inference publication.");

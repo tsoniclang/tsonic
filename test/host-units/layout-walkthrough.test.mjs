@@ -533,6 +533,93 @@ test("a real enum/layout cycle returns the first owner's refusal before converge
   }
 });
 
+test("the first static value demand lowers only its verified initializer", async () => {
+  const { create, baseline } = layoutInput(await loadFrontFixture());
+  const source = `export const unrelated: boolean = true;
+    export enum First { Item = 2 }
+    export enum Later { Item = 3 }`;
+  const originalSafety = pipelineWiring.validate.safetyDiagnostics;
+  const originalLower = pipelineWiring.lowerMir.lowerToMir;
+  const originalEvaluate = pipelineWiring.evaluate.evaluate;
+  const events = [];
+  const graphs = new Map();
+  const safeBodies = new Set();
+  const run = (maximumSteps, mirVerification = baseline.limits.mirVerification) => {
+    const input = create(source, { ...baseline, limits: { ...baseline.limits,
+      evaluation: { ...baseline.limits.evaluation, maximumSteps }, mirVerification } });
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok");
+    const result = analyzeTypedSource(input, typed.value, account);
+    return { result, database: typed.value.database };
+  };
+  let stop;
+  pipelineWiring.validate.safetyDiagnostics = (...args) => {
+    const result = originalSafety(...args);
+    if (result.kind === "ok" && result.value === null) safeBodies.add(args[1]);
+    return result;
+  };
+  pipelineWiring.lowerMir.lowerToMir = (deps, body, children, entries) => {
+    const owner = nameOf(body.owner);
+    assert.equal(safeBodies.has(body), true, owner);
+    events.push(["lower", owner]);
+    const lowered = originalLower(deps, body, children, entries);
+    if (lowered.kind === "ok") {
+      assert.equal(graphs.has(body.body), false, owner);
+      graphs.set(body.body, lowered.value);
+    }
+    return lowered;
+  };
+  pipelineWiring.evaluate.evaluate = (...args) => {
+    assert.equal(graphs.get(args[2].body) === args[2], true);
+    const result = originalEvaluate(...args);
+    events.push(["evaluate", nameOf(decodeBodyId(args[2].body).value.owner)]);
+    if (result.kind === "done" && result.value.kind === "refused") stop = result.value.diagnostics[0];
+    return result;
+  };
+  try {
+    const cut = run(0);
+    assert.equal(cut.result.kind, "refused");
+    assert.equal("value" in cut.result, false);
+    assert.equal(cut.result.diagnostics.length, 1);
+    assert.equal(cut.result.diagnostics[0] === stop, true);
+    assert.deepEqual(events, [["lower", "First.Item"], ["evaluate", "First.Item"]]);
+
+    events.length = 0;
+    graphs.clear();
+    safeBodies.clear();
+    const unverified = run(baseline.limits.evaluation.maximumSteps, { maximumWork: 0 });
+    assert.equal(unverified.result.kind, "refused");
+    assert.equal("value" in unverified.result, false);
+    assert.deepEqual(unverified.result.diagnostics.map(row => row.arguments), [[
+      { kind: "text", value: "work" }, { kind: "number", value: 0 },
+    ]]);
+    assert.deepEqual(events, [["lower", "First.Item"]]);
+
+    events.length = 0;
+    graphs.clear();
+    safeBodies.clear();
+    const ready = run(baseline.limits.evaluation.maximumSteps);
+    assert.equal(ready.result.kind, "ok");
+    assert.deepEqual(events.slice(0, 4), [
+      ["lower", "First.Item"], ["evaluate", "First.Item"],
+      ["lower", "Later.Item"], ["evaluate", "Later.Item"],
+    ]);
+    assert.deepEqual(events.slice(4).filter(([event]) => event === "lower").map(([, owner]) => owner), ["unrelated", ""]);
+    assert.deepEqual([...ready.result.value.mir.values()].map(body => nameOf(decodeBodyId(body.body).value.owner)),
+      ["unrelated", ""]);
+    assert.deepEqual(ready.result.value.constants.map(({ reference, value }) => [nameOf(reference.member), value.value.numerator]),
+      [["First.Item", 2n], ["Later.Item", 3n]]);
+    assert.equal(ready.database.stats().find(row => row.name === "evaluateConstant")?.computed, 2);
+  } finally {
+    pipelineWiring.validate.safetyDiagnostics = originalSafety;
+    pipelineWiring.lowerMir.lowerToMir = originalLower;
+    pipelineWiring.evaluate.evaluate = originalEvaluate;
+  }
+});
+
 test("a real early evaluator work cut escapes unchanged without entering geometry or convergence", async () => {
   const { create, baseline } = layoutInput(await loadFrontFixture());
   const input = create(`${geometry} export enum Bytes { Packed = measure(packed) }`, {

@@ -60,7 +60,6 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
   });
   const table = viewTypes(source.types);
   const mir = new Map<string, MirBody>();
-  let constantMir: Map<string, MirBody> | null = null;
   const observations = new Map<string, { readonly instance: BodyInstance; readonly rows: ObservationFact[] }>();
   let observationDemands: ObservationDemand[] | null = null;
   const facts = new Map<string, BodyFacts>();
@@ -78,8 +77,9 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         { query: context.fact.query, key: context.fact.key });
     },
   };
-  const readyBody = (instance: BodyInstance) => typed.bodies.get(instanceKey(instance))
+  const readyBodyByKey = (identity: string) => typed.bodies.get(identity)
     ?? fail("The selected dependency needs its actual verified typed body instance.");
+  const readyBody = (instance: BodyInstance) => readyBodyByKey(instanceKey(instance));
   const lower = (body: TirBody, identity: string, requiredEntries: readonly number[]): Result<MirBody> => {
     const run = { selectedNativeFacts: inputs.snapshot.nativeFacts, interner: source.types, table,
       defs: { completionSelector: internType(source.types, { kind: "primitive", primitive: "int32" }),
@@ -130,6 +130,19 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     if (verified.violations.length !== 0) return fail(`The actual LowerMir result violates ${verified.violations[0]?.rule}.`);
     return lowered;
   };
+  const lowerAdmittedRuntime = (identity: string): Result<MirBody> => {
+    const previous = mir.get(identity);
+    if (previous !== undefined) return { kind: "ok", diagnostics: [], value: previous };
+    const entries = typed.required.provided.get(identity);
+    if (entries === undefined)
+      return fail("A runtime MIR demand needs the actual independently required execution entries.");
+    const lowered = lower(readyBodyByKey(identity), identity, entries);
+    if (lowered.kind === "refused") return lowered;
+    const growth = chargeResultEntries(account, 1);
+    if (growth !== null) return analysisStop(growth, unit);
+    mir.set(identity, lowered.value);
+    return lowered;
+  };
   for (const body of typed.bodies.values()) {
     const declarationWork = chargeWork(account, 1);
     if (declarationWork !== null) return analysisStop(declarationWork, unit);
@@ -150,18 +163,9 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       if (first === undefined) return fail("A safety error requires its actual original diagnostic.");
       return { kind: "refused", diagnostics: [first, ...safe.diagnostics.slice(1)] };
     }
-    const constantEntries = typed.constantEntriesOf(body);
-    const requiredEntries = constantEntries ?? typed.required.provided.get(identity) ?? fail("Each selected body needs its independently required entries.");
-    const lowered = lower(body, identity, requiredEntries);
-    if (lowered.kind === "refused") return lowered;
-    const growth = chargeResultEntries(account, constantEntries === null ? 3 : constantMir === null ? 2 : 1);
+    if (typed.constantEntriesOf(body) !== null) continue;
+    const growth = chargeResultEntries(account, 2);
     if (growth !== null) return analysisStop(growth, unit);
-    if (constantEntries !== null) {
-      constantMir ??= new Map();
-      constantMir.set(identity, lowered.value);
-      continue;
-    }
-    mir.set(identity, lowered.value);
     if (sources.bodies.get(body.body)?.owner !== body.owner)
       return fail("A selected execution requires its actual checked body and declaration.");
     for (const range of observationRanges.get(body.body) ?? []) for (let position = range.start; position < range.end; position += 1) {
@@ -180,14 +184,34 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     }
     observations.set(identity, { instance, rows: [] });
   }
-  const staticValues = produceStaticValues(inputs, typed, table, mir, constantMir, (instance, identity) => {
-    const body = readyBody(instance);
-    const signature = readSignature(source.types, body.signature);
-    if (body.params.length !== 0 || body.captures.length !== 0 || signature.parameters.length !== 0)
-      return fail("A Layout operand requires the actual argumentless capture-free prepared execution.");
-    return lower(body, identity, [0]);
-  }, (body, identity) => lower(body, identity, [0]), observationDemands, account, unit);
+  const staticValues = produceStaticValues(inputs, typed, table, {
+    runtime: identity => {
+      const read = chargeWork(account, 1);
+      if (read !== null) return analysisStop(read, unit);
+      if (!observations.has(identity))
+        return fail("Constant evaluation demands only an independently required, Safety-checked runtime body.");
+      return lowerAdmittedRuntime(identity);
+    },
+    enumeration: identity => {
+      const body = readyBodyByKey(identity);
+      const entries = typed.constantEntriesOf(body);
+      if (entries === null) return fail("Enum evaluation requires its actual verified initializer entries.");
+      return lower(body, identity, entries);
+    },
+    layout: identity => {
+      const body = readyBodyByKey(identity);
+      const signature = readSignature(source.types, body.signature);
+      if (body.params.length !== 0 || body.captures.length !== 0 || signature.parameters.length !== 0)
+        return fail("A Layout operand requires the actual argumentless capture-free prepared execution.");
+      return lower(body, identity, [0]);
+    },
+    named: (body, identity) => lower(body, identity, [0]),
+  }, observationDemands, account, unit);
   if (staticValues.kind === "refused") return staticValues;
+  for (const identity of observations.keys()) {
+    const lowered = lowerAdmittedRuntime(identity);
+    if (lowered.kind === "refused") return lowered;
+  }
   let observationProofs: Map<string, { readonly values: Map<NodeId, ObservationSourceEvidence>; readonly scopes: BindingScope[] }> | null = null;
   for (const row of staticValues.value.rows) {
     const paid = chargeWork(account, 1 + row.instance.body.length) ?? admitArtifactIdentity(row.instance.bindings, account);
