@@ -2,12 +2,14 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { BodyInstance } from "../ir-types/contract.js";
+import type { BindingVector, BodyInstance } from "../ir-types/contract.js";
 import type { CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ClassDeclaration, ClassElement, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, SetAccessorDeclaration } from "../ir-hir/contract.js";
+import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
-import { internType, typePublicationRefusalOf } from "../ir-types/index.js";
+import { admitTypePublicationStep, internType, refuseTypeConstruction, typePublicationRefusalOf } from "../ir-types/index.js";
 import type { AttachDefault, ElaborateDeps, ElaborationCause, ElaborationChild, ElaborationNoResult } from "./contract.js";
-import { callableTypeHeader, declarationAlias, declarationFunction, declarationInterface, declarationModifiers as modifiers, declarationName as name, declarationType as annotation, propertyName } from "./declarations.js";
+import { callableTypeHeader, classBodylessMember, classTypeHeader, declarationAlias, declarationFunction, declarationInterface, declarationModifiers as modifiers, declarationName as name, declarationType as annotation, propertyName } from "./declarations.js";
 import { elaborateExport, elaborateImport, moduleLinkRefusal } from "./imports.js";
 
 function defect(message: string): never {
@@ -80,7 +82,7 @@ function callable<State>(deps: ElaborateDeps<State>, node: FunctionDeclaration<C
       template: templateOf(body), attributes: checked.attributes } } };
 }
 
-function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase> | EnumMember<CheckedPhase>,
+function completedInitializer<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase> | EnumMember<CheckedPhase> | PropertyDeclaration<CheckedPhase>,
   definition: DefId, body: TirBody | null): Expression<TypedPhase> | null {
   if (body === null) {
     if (node.initializer !== null) return defect("An authored declaration initializer requires its actual completed execution.");
@@ -162,6 +164,120 @@ function elaborateEnum<State>(deps: ElaborateDeps<State>, node: EnumDeclaration<
   }
   return blocked ? null : { ...node, modifiers: modifiers(node.modifiers), name: name(node.name, null),
     members: { loc: node.members.loc, nodes: members }, tsonic: { definition, type, members: node.tsonic.members } };
+}
+
+type ClassCallable = ConstructorDeclaration<CheckedPhase> | MethodDeclaration<CheckedPhase>
+  | GetAccessorDeclaration<CheckedPhase> | SetAccessorDeclaration<CheckedPhase>;
+
+function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody): Result<ClassElement<TypedPhase>> {
+  const selected = node.tsonic;
+  const signature = deps.signatureOf(body.signature);
+  if (body.body !== selected.body || body.owner !== selected.definition || body.root.kind !== "Block"
+    || body.root.id !== node.body?.id || body.root.parent !== node.id || signature.result !== body.completion
+    || body.params.length !== node.parameters.nodes.length)
+    return defect("A class callable must retain its actual separately placed body and headers.");
+  const type = callableTypeHeader(deps, { typeParameters: node.typeParameters, type: node.type, fullSignature: node.fullSignature });
+  if (type.kind === "refused") return type;
+  const parameters = { loc: node.parameters.loc, nodes: node.parameters.nodes.map((parameter, index) => {
+    const row = body.params[index];
+    if (row === undefined || row.id !== parameter.id || row.parent !== node.id)
+      return defect("A class callable must retain the original typed formal at each authored slot.");
+    return row;
+  }) };
+  const common = { ...node, ...type.value, modifiers: modifiers(node.modifiers), parameters, body: body.root,
+    asteriskToken: node.asteriskToken === null ? null : { ...node.asteriskToken, tsonic: null },
+    tsonic: { definition: selected.definition, parameters: selected.parameters, signatures: selected.signatures,
+      attributes: selected.attributes, template: templateOf(body) } };
+  if (node.kind === "Constructor") return { kind: "ok", diagnostics: [], value: { ...common, kind: "Constructor" } };
+  return { kind: "ok", diagnostics: [], value: { ...common, kind: node.kind, name: propertyName(node.name),
+    postfixToken: node.postfixToken === null ? null : { ...node.postfixToken, tsonic: null } } };
+}
+
+function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaration<CheckedPhase>, children: ReadonlyMap<BodyId, ElaborationChild>,
+  causes: ElaborationCause[], bindings: BindingVector): Result<ClassDeclaration<TypedPhase> | null> {
+  const definition = node.tsonic.definition;
+  const unit = { query: "elaborate", key: definition };
+  const admit = (work: number, records = 0) => {
+    const stop = admitTypePublicationStep(deps.typeWork, work, records);
+    return stop === null ? null : refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
+  };
+  const setup = admit(1, 4);
+  if (setup !== null) return setup;
+  const header = classTypeHeader(deps, node, bindings, admit);
+  if (header.kind === "refused") return header;
+  const members: ClassElement<TypedPhase>[] = [];
+  const firstCause = causes.length;
+  const bodyAt = (id: BodyId): TirBody | null => {
+    const ready = children.get(id);
+    if (ready === undefined || "kind" in ready && ready.kind === "checked")
+      return defect("A class member requires its actual separately produced execution.");
+    if (!("kind" in ready)) return ready;
+    causes.push(...ready.causes);
+    return null;
+  };
+  const slots = node.members;
+  for (let position = 0; position < slots.nodes.length; position += 1) {
+    const paid = admit(1);
+    if (paid !== null) return paid;
+    const member = slots.nodes[position];
+    if (member === undefined) return defect("A class must retain every authored member slot.");
+    const cut = deps.cuts.syntax(member);
+    if (cut !== null) { causes.push({ kind: "form", cut }); continue; }
+    const retain = admit(1, 3);
+    if (retain !== null) return retain;
+    switch (member.kind) {
+      case "PropertyDeclaration": {
+        const phase = member.tsonic;
+        if (phase.parent !== definition || phase.declaration.kind !== "definition" || phase.declaredType.kind !== "available")
+          return defect("A class field must retain its actual checked declaration, owner and type endpoint.");
+        let refusal: ReturnType<typeof admit> = null;
+        const placement = checkedClassFieldPlacementOf(member, () => (refusal = admit(1)) === null);
+        if (placement === null) return refusal ?? defect("Class field placement may stop only at its admission.");
+        const id = phase.initializer;
+        const body = id === null ? null : bodyAt(id);
+        if (id !== null && body === null) continue;
+        const owner = phase.declaration.definition;
+        const root = completedInitializer(deps, member, owner, body);
+        const storage = phase.declaredType.value ?? body?.completion;
+        if (storage === undefined || body !== null && body.completion !== storage || placement === "nonexecuting" && body !== null)
+          return defect("A class field must retain its actual storage and eligible initializer result.");
+        const type = annotation(deps, member.type);
+        if (type.kind === "refused") return type;
+        members.push({ ...member, modifiers: modifiers(member.modifiers), name: propertyName(member.name), type: type.value, initializer: root,
+          postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
+          tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement } });
+        break;
+      }
+      case "ClassStaticBlockDeclaration": {
+        const id = member.tsonic.body;
+        const body = bodyAt(id);
+        if (body === null) continue;
+        const signature = deps.signatureOf(body.signature);
+        const completion = deps.typeOf(body.completion);
+        if (body.body !== id || body.owner !== member.tsonic.definition || body.root.kind !== "Block"
+          || body.root.id !== member.body.id || body.root.parent !== member.id || body.params.length !== 0
+          || signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== body.completion
+          || completion.kind !== "intrinsic" || completion.intrinsic !== "void")
+          return defect("A static block requires its own parameterless placed void execution.");
+        members.push({ ...member, modifiers: modifiers(member.modifiers), body: body.root, tsonic: { template: templateOf(body) } });
+        break;
+      }
+      case "SemicolonClassElement": members.push({ ...member, tsonic: null }); break;
+      case "Constructor": case "GetAccessor": case "SetAccessor": case "MethodDeclaration": case "IndexSignature": {
+        const id = member.tsonic.body;
+        if (member.kind === "IndexSignature" && id !== null) return defect("A class index declaration cannot name an execution.");
+        const body = id === null ? null : bodyAt(id);
+        if (id !== null && body === null) continue;
+        const result = body === null || member.kind === "IndexSignature" ? classBodylessMember(deps, member) : readyClassCallable(deps, member, body);
+        if (result.kind === "refused") return result;
+        members.push(result.value);
+        break;
+      }
+    }
+  }
+  if (causes.length !== firstCause) return { kind: "ok", diagnostics: [], value: null };
+  return { kind: "ok", diagnostics: [], value: { ...node, ...header.value, modifiers: modifiers(node.modifiers),
+    name: node.name === null ? null : name(node.name, null), members: { loc: slots.loc, nodes: members } } };
 }
 
 export function isInlineModuleStatement(statement: Statement<CheckedPhase>): boolean {
@@ -246,6 +362,16 @@ export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: S
       }
       case "InterfaceDeclaration": selected = declarationInterface(deps, statement); break;
       case "TypeAliasDeclaration": selected = declarationAlias(deps, statement); break;
+      case "ClassDeclaration": {
+        if (typing.kind !== "ready") continue;
+        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings);
+        if (result.kind === "ok") {
+          if (result.value !== null) statements.push({ kind: "ready-statement", node: result.value });
+          continue;
+        }
+        selected = result;
+        break;
+      }
       case "EnumDeclaration": {
         const node = elaborateEnum(deps, statement, children, causes);
         if (node !== null) statements.push({ kind: "ready-statement", node });

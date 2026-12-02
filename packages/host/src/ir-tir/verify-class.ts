@@ -1,0 +1,124 @@
+import type { BodyId, DefId, TyId } from "../ids/contract.js";
+import type { ClassDeclaration, ClassElement, HirNode } from "../ir-hir/contract.js";
+import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
+import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
+import { sameInstance } from "../ir-types/index.js";
+import type { TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
+import type { TirOccurrenceEmit } from "./verify-occurrences.js";
+
+export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVerifierInput, node: ClassDeclaration<TypedPhase>,
+  original: HirNode | undefined, bindings: ArtifactBindings, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const entered = admit({ kind: "row" });
+  if (entered !== null) return entered;
+  if (original?.kind !== "ClassDeclaration" || node.tsonic.definition !== original.tsonic.definition) {
+    emit("module-node-identity", node, "a typed class retains its actual checked declaration");
+    return null;
+  }
+  const owner = admit({ kind: "source-declaration", definition: original.tsonic.definition });
+  if (owner !== null) return owner;
+  const nominal = input.nominalOf(original.tsonic.definition);
+  const type = input.types.terms[node.tsonic.type];
+  if (nominal?.kind !== "declared" || !nominal.facets.includes("instance") || !nominal.facets.includes("value") ||
+    type?.kind !== "declared" || type.definition !== original.tsonic.definition || type.facet !== "instance" || type.extent !== null
+    || type.arguments.length !== original.tsonic.parameters.length)
+    emit("type-closed", node, "a class retains the actual checked nominal instance");
+  else for (let position = 0; position < type.arguments.length; position += 1) {
+    const row = admit({ kind: "row" });
+    if (row !== null) return row;
+    const reference = type.arguments[position];
+    const argument = reference === undefined ? undefined : input.types.terms[reference];
+    if (argument?.kind !== "param" || argument.parameter !== original.tsonic.parameters[position]?.declaration)
+      emit("type-closed", node, "a class retains the actual ordered rigid parameters of its instance");
+  }
+  const clauses = node.heritageClauses?.nodes ?? [];
+  const originalClauses = original.heritageClauses?.nodes ?? [];
+  let heritagePosition = 0;
+  if (clauses.length !== originalClauses.length) emit("type-closed", node, "a class retains its actual checked heritage clauses");
+  for (let position = 0; position < originalClauses.length; position += 1) {
+    const row = admit({ kind: "row" });
+    if (row !== null) return row;
+    const clause = clauses[position];
+    const checked = originalClauses[position];
+    if (checked === undefined || clause === undefined || checked.id !== clause.id || checked.token !== clause.token
+      || clause.types.nodes.length !== checked.types.nodes.length || clause.tsonic.types.length !== checked.types.nodes.length) {
+      emit("type-closed", node, "a class must retain the actual ordered checked heritage operands");
+      continue;
+    }
+    for (let index = 0; index < checked.types.nodes.length; index += 1) {
+      const operandRead = admit({ kind: "row" });
+      if (operandRead !== null) return operandRead;
+      const actual = checked.types.nodes[index];
+      const operand = clause.types.nodes[index];
+      const selected = node.tsonic.heritage[heritagePosition++];
+      if (actual === undefined || operand === undefined || operand.id !== actual.id || operand.tsonic.role !== "heritage"
+        || actual.tsonic.role !== "heritage" || actual.tsonic.type.kind !== "available" || operand.tsonic.type !== actual.tsonic.type.value
+        || operand.tsonic.type !== clause.tsonic.types[index] || selected !== operand.tsonic.type)
+        emit("type-closed", node, "a class must retain each actual checked heritage type");
+    }
+  }
+  if (node.tsonic.heritage.length !== heritagePosition)
+    emit("type-closed", node, "a class cannot substitute a different heritage inventory");
+  const members = node.members.nodes;
+  const source = original.members.nodes;
+  if (members.length !== source.length)
+    emit("authored-node-ids-preserved", node, "a class retains all actual authored member slots");
+  const placement = (member: ClassElement<TypedPhase>, id: BodyId, definition: DefId, root: TirNode, completion: TyId | null): Stop | null => {
+    const instance: BodyInstance = { body: id, bindings };
+    const lookup = admit({ kind: "artifact", instance });
+    if (lookup !== null) return lookup;
+    const selected = input.bodyOf(instance);
+    if (selected !== null) {
+      const selectedInstance = { body: selected.body, bindings: selected.bindings };
+      const identity = admit({ kind: "artifact", instance: selectedInstance });
+      if (identity !== null) return identity;
+      const signature = input.types.signatures[selected.signature];
+      const result = input.types.terms[selected.completion];
+      if (selected.root === root && selected.owner === definition && sameInstance(selectedInstance, instance)
+        && selected.params.length === 0 && signature?.receiver === null && signature.declaration === null
+        && signature.owner?.kind === "body" && signature.owner.value.body === id && signature.owner.value.node === root.id
+        && signature.parameters.length === 0 && signature.result === selected.completion
+        && (completion === null ? result?.kind === "intrinsic" && result.intrinsic === "void" : completion === selected.completion)) return null;
+    }
+    emit("nested-template-identity", member, "a class action retains its actual placed execution and normal completion");
+    return null;
+  };
+  for (let position = 0; position < source.length; position += 1) {
+    const row = admit({ kind: "row" });
+    if (row !== null) return row;
+    const member = members[position];
+    const actual = source[position];
+    if (member === undefined || actual === undefined || member.id !== actual.id || member.kind !== actual.kind) {
+      emit("authored-node-ids-preserved", node, "class action order must be the original member order");
+      continue;
+    }
+    if (member.kind === "PropertyDeclaration" && actual.kind === "PropertyDeclaration") {
+      let stopped: Stop | null = null;
+      const selected = checkedClassFieldPlacementOf(actual, () => (stopped = admit({ kind: "row" })) === null);
+      if (stopped !== null) return stopped;
+      const phase = member.tsonic;
+      const from = actual.tsonic;
+      if (phase.placement !== selected || from.parent !== original.tsonic.definition || from.declaration.kind !== "definition"
+        || from.declaration.definition !== phase.definition || phase.initializer !== from.initializer
+        || from.declaredType.kind !== "available" || from.declaredType.value !== null && phase.storage !== from.declaredType.value
+        || (member.initializer === null) !== (actual.initializer === null))
+        emit("static-reference-exact", member, "class field retains its actual declaration, storage and initialization role");
+      if (selected === "static" && from.declaration.kind === "definition") {
+        const declaration = { owner: from.declaration.definition, node: actual.id };
+        const ready = admit({ kind: "static-item", declaration });
+        if (ready !== null) return ready;
+        if (input.staticStorageOf(declaration) !== phase.storage)
+          emit("static-reference-exact", member, "class field storage must agree with the independent declaration");
+        if (from.initializer !== null && member.initializer !== null) {
+          const stop = placement(member, from.initializer, declaration.owner, member.initializer, phase.storage);
+          if (stop !== null) return stop;
+        }
+      }
+    } else if (member.kind === "ClassStaticBlockDeclaration" && actual.kind === "ClassStaticBlockDeclaration") {
+      if (member.tsonic.template.body !== actual.tsonic.body)
+        emit("nested-template-identity", member, "a static block cannot select a different placement");
+      const stop = placement(member, actual.tsonic.body, actual.tsonic.definition, member.body, null);
+      if (stop !== null) return stop;
+    }
+  }
+  return null;
+}

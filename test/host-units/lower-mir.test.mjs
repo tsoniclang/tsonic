@@ -165,32 +165,18 @@ test("authored MIR: inherited static fields use the declaring cell after the rea
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
-  const { internType } = await import("../../packages/host/dist/ir-types/index.js");
-  const elaborate = pipelineWiring.elaborate.elaborate;
+  const lower = pipelineWiring.lowerMir.lowerToMir;
   const captured = [];
-  tester.mock.method(pipelineWiring.elaborate, "elaborate", (views, original) => {
-    const template = elaborate(views, original);
-    if (original.typing.kind !== "ready" || template.kind !== "ok" || !original.body.owner.endsWith(";run]")) return template;
-    const { classParameters, methodParameters, capturedParameters, selfOwners } = original.scope;
-    assert.deepEqual([classParameters.length, methodParameters.length, capturedParameters.length, selfOwners.length], [0, 0, 0, 0]);
-    const instance = { body: original.body.body, bindings: SELECTED_BINDINGS };
-    const selected = elaborate(views, { ...original, instance, typing: { ...original.typing, template: template.value } });
-    assert.equal(selected.kind, "ok");
-    const unit = { request: { query: "mirBody", key: instanceKey(instance) }, position: { kind: "result" } };
-    const lower = { defs: { completionSelector: internType(views.types, { kind: "primitive", primitive: "int32" }),
-      exceptionStorage: internType(views.types, { kind: "intrinsic", intrinsic: "unknown" }) },
-      typeOf: views.typeOf, signatureOf: views.signatureOf, limits: { maximumRecords: 100 }, unit };
-    const body = selected.value;
-    const entries = [body.params.length];
-    const graph = lowerRequired(lower, body, [], entries);
-    assert.equal(graph.kind, "ok");
+  tester.mock.method(pipelineWiring.lowerMir, "lowerToMir", (views, body, internal, entries) => {
+    const graph = lower(views, body, internal, entries);
+    if (graph.kind !== "ok" || !body.owner.endsWith(";run]")) return graph;
     const mir = graph.value;
     const exact = mir.locals.length + mir.places.length + mir.constants.length + recordsOf(mir).length;
-    const cut = lowerRequired({ ...lower, limits: { maximumRecords: exact - 1 } }, body, [], entries);
+    const cut = lower({ ...views, limits: { maximumRecords: exact - 1 } }, body, internal, entries);
     assert.equal(cut.kind, "refused");
     assert.equal("value" in cut, false);
     captured.push(graph.value);
-    return template;
+    return graph;
   });
   const prefix = "class Base { static flag:boolean=false; } class Derived extends Base {} ";
   for (const [source, use] of [
@@ -199,7 +185,13 @@ test("authored MIR: inherited static fields use the declaring cell after the rea
     ["function touch():boolean { return true; } export function run(held:typeof Derived):boolean { return (touch(),held).flag; }", "evaluate"],
   ]) {
     const position = captured.length;
-    assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix + source, ["run"])), /module statement ClassDeclaration/u);
+    const input = analysisInput(fixture, "sdk-minimal", prefix + source, ["run"]);
+    if (use === "evaluate")
+      assert.throws(() => analyzeHostProgram(input), /BodyAnalysis requires the actual Origins reference\/cell producer/u);
+    else {
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    }
     assert.equal(captured.length, position + 1);
     const graph = captured[position];
     const statics = graph.places.filter(place => place.base.kind === "static");
@@ -5255,16 +5247,150 @@ for (const order of ["fields-first", "base-first"]) {
   });
 }
 
-test("S-7: static initializer and static block run at the class declaration in member order", () => {
-  const programs = s7("fields-first");
-  const mir = lower(programs.moduleBody, programs.moduleInternal);
-  // R8 and section 5 part 1 rows 5 and 6: static field initializers and static blocks run "at the class declaration's
-  // occurrence in its enclosing body, in member order". S-7: "The static initializer and the static block run in
-  // authored order".
-  const steps = internalCalls(walk(mir));
-  assert.deepEqual(steps.map(calleeNameOf), [programs.COUNT_INIT, programs.STATIC_BLOCK]);
-  assert.deepEqual(destinationBaseOf(mir, steps[0]), { kind: "static", definition: def("Derived.count") });
-  assert.equal(destinationBaseOf(mir, steps[1]), null);
+test("S-7: public static fields and blocks follow authored order and write only on normal completion", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const publish = (source, entries = ["run"]) => {
+    const input = analysisInput(fixture, "sdk-minimal", source, entries);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const program = result.value;
+    const chapter = program.modules.find(module => module.module === input.snapshot.entryPoint);
+    const text = printModuleBodies(program.index, chapter);
+    const decoded = parseModuleBodies(program.index, text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printModuleBodies(program.index, decoded.value), text);
+    const selected = chapter.bodies.filter(body => body.kind === "selected");
+    return { selected, module: selected.find(body => body.tir.root.kind === "SourceFile").mir };
+  };
+  const literal = (mir, entry, operand) => {
+    let selected = operand;
+    const encountered = new Set();
+    while (selected.kind === "place") {
+      assert.equal(encountered.has(selected.place), false);
+      encountered.add(selected.place);
+      const store = entry.statements.find(statement => statement.kind === "assign" && statement.place === selected.place);
+      assert.ok(store);
+      if (store.value.kind === "convert") {
+        const conversion = store.value.operation.decision;
+        assert.equal(conversion.operation.kind, "conversion");
+        assert.equal(conversion.operation.embedding.conversion, "literal-fit");
+        assert.equal(conversion.execution.kind, "pure");
+      } else assert.equal(store.value.kind, "use");
+      selected = store.value.operand;
+    }
+    const value = mir.constants[selected.constant].value;
+    assert.equal(value.kind, "literal");
+    assert.equal(value.value.kind, "boolean");
+    return value.value.value;
+  };
+  for (const fieldFirst of [true, false]) {
+    const field = "static flag:boolean=false;";
+    const block = "static { Base.flag=true; }";
+    const { selected, module } = publish(`class Base { ordinary:boolean; ${fieldFirst ? field + block : block + field} }
+      class Derived extends Base {} class Peer { static flag:boolean=false; }
+      export function run():boolean{return Derived.flag;}
+      export function peer():boolean{return Peer.flag;}`, ["run", "peer"]);
+    const values = new Map();
+    const calls = [];
+    let step = module.blocks[module.entries[0].block];
+    while (step.terminator.kind === "call") {
+      const call = step.terminator;
+      assert.equal(call.callee.kind, "body");
+      const child = selected.find(body => body.instance.body === call.callee.instance.body).mir;
+      const entry = child.blocks[child.entries[0].block];
+      assert.equal(entry.terminator.kind, "return");
+      if (call.destination === null) {
+        calls.push("block");
+        const store = entry.statements.find(statement => statement.kind === "assign" && child.places[statement.place].base.kind === "static");
+        const destination = child.places[store.place].base;
+        assert.equal(store.value.kind, "use");
+        values.set(destination.definition, literal(child, entry, store.value.operand));
+      } else {
+        const destination = module.places[call.destination].base;
+        assert.equal(destination.kind, "static");
+        calls.push(destination.definition.includes(";Base/") ? "base-field" : "peer-field");
+        values.set(destination.definition, literal(child, entry, entry.terminator.value));
+      }
+      step = module.blocks[call.next];
+    }
+    assert.equal(step.terminator.kind, "return");
+    assert.deepEqual(calls, fieldFirst ? ["base-field", "block", "peer-field"] : ["block", "base-field", "peer-field"]);
+    for (const [name, expected] of [["run", fieldFirst], ["peer", false]]) {
+      const body = selected.find(row => row.tir.owner.endsWith(`;${name}]`));
+      const cells = body.mir.places.filter(place => place.base.kind === "static");
+      assert.equal(cells.length, 1);
+      const [cell] = cells;
+      const entry = body.mir.blocks[body.mir.entries[0].block];
+      assert.equal(entry.terminator.kind, "return");
+      const returned = entry.terminator.value;
+      assert.equal(returned.kind, "place");
+      const load = entry.statements.find(statement => statement.kind === "assign" && statement.place === returned.place);
+      assert.deepEqual(load?.value, { kind: "use", operand: { kind: "place", place: cell.id } });
+      assert.equal(values.get(cell.base.definition), expected);
+      assert.match(cell.base.definition, name === "run" ? /;Base\/flag\]$/u : /;Peer\/flag\]$/u);
+    }
+  }
+  const control = publish("function risky(flag:boolean):boolean{if(flag) throw true;return false;} "
+    + "class Base { static flag:boolean=risky(true); static {Base.flag=true;} } export function run():boolean{return Base.flag;}");
+  const first = control.module.blocks[control.module.entries[0].block];
+  assert.equal(first.terminator.kind, "call");
+  assert.equal(first.terminator.unwind.kind, "escape");
+  assert.equal(first.statements.some(row => row.kind === "assign" && row.place === first.terminator.destination), false);
+  assert.equal(control.module.places[first.terminator.destination].base.kind, "static");
+  const later = control.module.blocks[first.terminator.next].terminator;
+  assert.equal(later.kind, "call");
+  assert.equal(later.destination, null);
+  assert.equal(later.callee.kind, "body");
+  assert.equal(control.selected.find(body => body.instance.body === later.callee.instance.body).tir.root.kind, "Block");
+
+  const uninitialized = analyzeHostProgram(analysisInput(fixture, "sdk-minimal",
+    "class Base { static flag:boolean; } export function run():boolean { return Base.flag; }", ["run"]));
+  assert.equal(uninitialized.kind, "refused");
+  assert.deepEqual(uninitialized.diagnostics.map(row => row.code.name), ["TSONIC_STATIC_READ_BEFORE_INITIALIZATION"]);
+});
+
+test("S-7: public verifiers reject a changed class-field role or a skipped static action", async tester => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    "class Counter { static flag:boolean=false; static {Counter.flag=true;} } export function run():boolean{return Counter.flag;}", ["run"]);
+  const original = pipelineWiring.elaborate.elaborate;
+  let changeRole = true;
+  let changed = 0;
+  tester.mock.method(pipelineWiring.elaborate, "elaborate", (deps, request) => {
+    const result = original(deps, request);
+    if (changeRole && result.kind === "ok" && result.value.root.kind === "SourceFile" && result.value.root.origin.module === input.snapshot.entryPoint) {
+      const slot = result.value.root.statements.nodes.find(row => row.node.kind === "ClassDeclaration");
+      const field = slot.node.members.nodes.find(member => member.kind === "PropertyDeclaration");
+      assert.equal(field.tsonic.placement, "static");
+      field.tsonic.placement = "instance";
+      changed += 1;
+    }
+    return result;
+  });
+  assert.throws(() => analyzeHostProgram(input), /actual typed module violates static-reference-exact/u);
+  assert.ok(changed > 0);
+  changeRole = false;
+  const lower = pipelineWiring.lowerMir.lowerToMir;
+  let skipped = 0;
+  tester.mock.method(pipelineWiring.lowerMir, "lowerToMir", (deps, body, internal, provided) => {
+    const result = lower(deps, body, internal, provided);
+    if (result.kind !== "ok" || body.root.kind !== "SourceFile" || body.root.origin.module !== input.snapshot.entryPoint) return result;
+    const mir = result.value;
+    const origin = mir.blocks[mir.entries[0].block];
+    assert.equal(origin.terminator.kind, "call");
+    const later = mir.blocks[origin.terminator.next];
+    assert.equal(later.terminator.kind, "call");
+    assert.equal(later.terminator.destination, null);
+    skipped += 1;
+    return { ...result, value: { ...mir, blocks: mir.blocks.map(block => block !== origin ? block
+      : { ...block, terminator: { ...block.terminator, next: later.terminator.next } }) } };
+  });
+  assert.throws(() => analyzeHostProgram(input), /actual LowerMir result violates operation-selected/u);
+  assert.equal(skipped, 1);
 });
 
 // ---- S-2 ------------------------------------------------------------------------------------

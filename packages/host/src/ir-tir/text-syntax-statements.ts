@@ -1,9 +1,9 @@
 import { constructBindingPattern, constructImportDeclaration } from "./text-syntax-construction.js";
 import { lazyReader, literalReader, nullableReader, roleSyntaxReader, sequenceReader } from "./text-construction.js";
 import type { TirRecordCodec } from "./text-layouts.js";
-import type { TirFormal, TirDefaultInitializer, TypedCase } from "./contract.js";
+import type { TirFormal, TirDefaultInitializer, TypedCase, TypedClassField } from "./contract.js";
 import type {
-  TypedBindingElement, TypedBindingPattern, TypedControlTransfer, TypedExport, TypedExportAssignment, TypedExportBinding, TypedNamespaceExport, TypedImport, TypedImportBinding, TypedIteration, TypedNamespace, TypedParameter, TypedPhase, TypedStorageDeclaration, TypedVariableList
+  TypedBindingElement, TypedBindingPattern, TypedControlTransfer, TypedExport, TypedExportAssignment, TypedExportBinding, TypedNamespaceExport, TypedImport, TypedImportBinding, TypedIteration, TypedNamespace, TypedParameter, TypedPhase, TypedVariableList
 } from "./contract.js";
 import type {
   Origin
@@ -36,7 +36,7 @@ export interface SyntaxStatementsTextReads {
   readonly work_TypedNamespace: TirRecordCodec<TypedNamespace>;
   readonly work_TypedParameter: TirRecordCodec<TypedParameter>;
   readonly work_TirDefaultInitializer: TirRecordCodec<TirDefaultInitializer>;
-  readonly work_TypedStorageDeclaration: TirRecordCodec<TypedStorageDeclaration>;
+  readonly work_TypedClassField: TirRecordCodec<TypedClassField>;
   readonly work_TypedVariableList: TirRecordCodec<TypedVariableList>;
 }
 
@@ -435,7 +435,7 @@ export const createSyntaxStatementsText = (kernel: TirTextKernel, read: SyntaxSt
     .field("postfixToken", "?$PostfixToken", value => nullableWork(value.postfixToken, actual => syntaxReference("$PostfixToken", actual)), nullableReader(syntaxReads.PostfixToken))
     .field("type", "?$TypeNode", value => nullableWork(value.type, actual => syntaxReference("$TypeNode", actual)), nullableReader(syntaxReads.TypeNode))
     .field("initializer", "?$Expression", value => nullableWork(value.initializer, actual => syntaxReference("$Expression", actual)), nullableReader(syntaxReads.Expression))
-    .field("tsonic", "TypedStorageDeclaration", value => read.work_TypedStorageDeclaration.write(value.tsonic), lazyReader(() => read.work_TypedStorageDeclaration.reader))
+    .field("tsonic", "TypedClassField", value => read.work_TypedClassField.write(value.tsonic), lazyReader(() => read.work_TypedClassField.reader))
     .finishSyntax((syntaxKind, field_id, field_origin, field_parent, field_flags, field_loc, field_modifiers, field_name, field_postfixToken, field_type, field_initializer, field_tsonic) => ({
       id: field_id, origin: field_origin, parent: field_parent, flags: field_flags, loc: field_loc, kind: syntaxKind, modifiers: field_modifiers, name: field_name, postfixToken: field_postfixToken, type: field_type,
       initializer: field_initializer, tsonic: field_tsonic }), (kind, make) => ({ kind, value: make(kind),

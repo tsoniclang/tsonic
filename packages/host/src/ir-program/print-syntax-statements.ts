@@ -7,6 +7,7 @@ import type { TirFormal, TirReadyCallable } from "../ir-tir/contract.js";
 import { textSyntaxHeader, field, record, token, text, boolean, textNodeList } from "./text-values.js";
 import { textTypedCase, textTypedIteration, textTypedControlTransfer, textTypedVariableList, textTypedClassValue } from "./text-phase.js";
 import { textTypedBinding, textTypedBindingPattern, textTypedParameter, textTypedCallable, textTypedClass, textTypedHeritage, textTypedInterface, textTypedAlias, textTypedStorageDeclaration, textTypedEnum, textTypedIndexDeclaration, textTypedStaticBlock } from "./text-phase-declarations.js";
+import { textTypedClassField } from "./text-phase-declarations.js";
 
 export function printEmptyStatement(node: EmptyStatement<TypedPhase>, _context: SyntaxTextContext): TextWork {
   return record(node.kind, [
@@ -526,7 +527,7 @@ export function printPropertyDeclaration(node: PropertyDeclaration<TypedPhase>, 
     field("postfixToken", (node.postfixToken === null ? token("null") : context.reference(node.postfixToken))),
     field("type", (node.type === null ? token("null") : context.reference(node.type))),
     field("initializer", (node.initializer === null ? token("null") : context.reference(node.initializer))),
-    field("tsonic", textTypedStorageDeclaration(node.tsonic)),
+    field("tsonic", textTypedClassField(node.tsonic)),
   ]);
 }
 

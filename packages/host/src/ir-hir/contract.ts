@@ -4093,6 +4093,10 @@ export interface CheckedClassStaticField {
 }
 
 export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
+export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
+export type CheckedClassFieldPlacementOf = (
+  field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
+) => ClassFieldPlacement | null;
 
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,

@@ -17,7 +17,7 @@ import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPl
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest } from "./calls.js";
-import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, finishPatternValue, initializeAbsence, initializeLocal, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
+import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
@@ -168,6 +168,7 @@ function walk(lowering: Lowering): boolean {
             : next.kind === "conditional-false" ? endConditionalFalse(lowering, next)
               : next.kind === "selected-end" ? endSelected(lowering, next)
         : next.kind === "declaration" ? declareLocal(lowering, next.node, next.lexical)
+          : next.kind === "class-initialization" ? classInitialization(lowering, next)
           : next.kind === "declarations" ? nextDeclaration(lowering, next)
           : next.kind === "pattern-value" ? finishPatternValue(lowering, next.node)
           : next.kind === "tuple-value" ? tupleValue(lowering, next)
@@ -216,6 +217,20 @@ function moduleStatement(lowering: Lowering, pending: Extract<Work, { readonly k
   if (node.kind !== "FunctionDeclaration" && node.kind !== "ImportDeclaration" && node.kind !== "ExportDeclaration")
     lowering.work.push({ kind: "statement", node });
   return true;
+}
+
+function classInitialization(lowering: Lowering, pending: Extract<Work, { readonly kind: "class-initialization" }>): boolean {
+  const slots = pending.node.members.nodes;
+  if (lowering.state.current === null || pending.position === slots.length) return true;
+  const member = requirePresent(slots[pending.position], failure("a class member list has a hole", pending.node.origin));
+  lowering.work.push({ ...pending, position: pending.position + 1 });
+  if (member.kind === "ClassStaticBlockDeclaration")
+    return executePlacedBlock(lowering, member, member.tsonic.template.body);
+  if (member.kind !== "PropertyDeclaration") return true;
+  const phase = member.tsonic;
+  if (phase.placement !== "static" || phase.initializer === null) return true;
+  const destination = placeOfStatic(lowering.state, phase.definition, phase.storage, member.origin);
+  return destination !== null && initializePlace(lowering, member, destination, phase.storage, phase.initializer);
 }
 
 /** Ends a body whose last block is still open, and assembles the graph. Null: refused. */
@@ -308,6 +323,7 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
       return true;
     case "WhileStatement": return enterWhile(lowering, node);
     case "EmptyStatement": case "TypeAliasDeclaration": case "InterfaceDeclaration": case "EnumDeclaration": return true;
+    case "ClassDeclaration": lowering.work.push({ kind: "class-initialization", node, position: 0 }); return true;
     case "ExpressionStatement":
       lowering.work.push({ kind: "discard", node, read: null }, { kind: "expression", node: node.expression });
       return true;

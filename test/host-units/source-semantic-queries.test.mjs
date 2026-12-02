@@ -159,7 +159,7 @@ test("class static access binds the declaring field and distinguishes name quali
   const recorded = [];
   tester.mock.method(wiring.elaborate, "elaborate", (deps, input) => {
     const result = elaborate(deps, input);
-    if (input.typing.kind !== "ready" || result.kind !== "ok") return result;
+    if (input.typing.kind !== "ready" || result.kind !== "ok" || input.instance.bindings.kind !== "parametric") return result;
     const decisions = input.typing.solution.constraints.filter(row => row.constraint.body === input.body.body && row.decision.kind === "member");
     if (decisions.length === 0) return result;
     const bytes = printSolution(input.typing.solution);
@@ -194,7 +194,12 @@ test("class static access binds the declaring field and distinguishes name quali
   ]) {
     const last = recorded.length;
     const input = analysisInput(fixture, "sdk-minimal", prefix + source, ["run"]);
-    assert.throws(() => analyzeHostProgram(input), /module statement ClassDeclaration/u);
+    if (qualifier === "evaluate")
+      assert.throws(() => analyzeHostProgram(input), /BodyAnalysis requires the actual Origins reference\/cell producer/u);
+    else {
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    }
     assert.equal(recorded.length, last + 1);
     const row = recorded[last];
     assert.equal(row.access, access);

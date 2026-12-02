@@ -1,9 +1,9 @@
 import type { ModuleId, DefId, BodyId, TyId, LocalRef, SourceNodeRef } from "../ids/contract.js";
 import type { TypeParameter, BindingVector, PassingMode } from "../ir-types/contract.js";
-import type { ImportTarget, HirAttribute, HirCallableEndpoint, DeclarationTarget } from "../ir-hir/contract.js";
+import type { ClassFieldPlacement, ImportTarget, HirAttribute, HirCallableEndpoint, DeclarationTarget } from "../ir-hir/contract.js";
 import type { TypedBinding, TypedBindingPattern, TypedParameter, TypedBodyTemplate, TypedCallable, TypedClass, TypedHeritage, TypedInterface, TypedAlias, TypedEnum, TypedStorageDeclaration, TypedStaticBlock, TypedIndexDeclaration, TypedType, TypedPredicate, TypedTypeParameter, TypedImport, TypedImportBinding, TypedModuleReference, TypedExport, TypedExportBinding, TypedNamespaceExport, TypedExportAssignment, TypedNamespace, TypedSourceFile } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextStep } from "./parse-values.js";
-import type { MemberSelection, TypedBindingElement, TypedPatternVariable } from "../ir-tir/contract.js";
+import type { MemberSelection, TypedBindingElement, TypedClassField, TypedPatternVariable } from "../ir-tir/contract.js";
 import { choice, delimiter, startFieldChoice } from "./parse-values.js";
 import { readBoolean, readStringChoice, openRecord, closeRecord, readModuleId, readDefinitionId, readBodyId, readTypeId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeParameterText, readBindings } from "./parse-types.js";
@@ -125,12 +125,22 @@ export function readTypedAliasText<Root>(cursor: Cursor, finish: (value: TypedAl
 
 export function readTypedStorageDeclarationText<Root>(cursor: Cursor, finish: (value: TypedStorageDeclaration) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "TypedStorageDeclaration"), fields =>
-    fieldText<DefId, Root>(cursor, fields, "definition", (next, done) => atomicText(next, readDefinitionId, done), definitionValue =>
+    readStorageFields(cursor, fields, value => atomicText(cursor, next => closeRecord(next, fields), () => acceptText(value, finish))));
+}
+
+function readStorageFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedStorageDeclaration) => TextStep<Root>): TextStep<Root> {
+  return fieldText<DefId, Root>(cursor, fields, "definition", (next, done) => atomicText(next, readDefinitionId, done), definitionValue =>
     fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storageValue =>
       fieldText<BodyId | null, Root>(cursor, fields, "initializer", (next, done) => nullableText(next, (next, done) => atomicText(next, readBodyId, done), done), initializerValue =>
         fieldText<readonly (HirAttribute)[], Root>(cursor, fields, "attributes", (next, done) => arrayText(next, readHirAttributeText, done), attributesValue =>
-          atomicText(cursor, next => closeRecord(next, fields), () =>
-              acceptText({ definition: definitionValue, storage: storageValue, initializer: initializerValue, attributes: attributesValue }, finish)))))));
+          acceptText({ definition: definitionValue, storage: storageValue, initializer: initializerValue, attributes: attributesValue }, finish)))));
+}
+
+export function readTypedClassFieldText<Root>(cursor: Cursor, finish: (value: TypedClassField) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TypedClassField"), fields => readStorageFields(cursor, fields, storage =>
+    fieldText<ClassFieldPlacement, Root>(cursor, fields, "placement",
+      (next, done) => atomicText(next, at => readStringChoice(at, ["static", "instance", "nonexecuting"]), done), placement =>
+      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ ...storage, placement }, finish)))));
 }
 
 export function readTypedEnumText<Root>(cursor: Cursor, finish: (value: TypedEnum) => TextStep<Root>): TextStep<Root> {

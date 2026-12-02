@@ -5,7 +5,7 @@ import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, Declaration, HirBody, HirNode, SourceFile } from "../ir-hir/contract.js";
-import { checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedImmutableInitializerOf, resolveCheckedLayoutAlias } from "../ir-hir/index.js";
 import type { BoundEmbedding, EmbedInput, InferenceDeclaration, InferenceGroup, InferSite, PlacedSignature } from "../ir-infer/contract.js";
 import { inferenceBindingSites, inferredPartKey } from "../ir-infer/index.js";
 import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
@@ -154,12 +154,23 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   }
   const cuts = sources.bindForms(site => reports.get(site));
   const items = new Map<DefId, Declaration<CheckedPhase>>();
+  let classStaticFields: Set<DefId> | null = null;
   for (const module of source.modules) {
     items.set(module.module.tree.tsonic.definition, module.module.tree);
     for (const item of module.module.items) {
       const node = module.nodes[item.node];
       if (node === undefined || !isDeclaration(node)) return fail("A checked declaration has no actual canonical declaration source node.");
       items.set(item.definition, node);
+      if (node.kind === "PropertyDeclaration") {
+        let stopped: DataflowStop | null = null;
+        const placement = checkedClassFieldPlacementOf(node, () => (stopped = chargeWork(account, 1)) === null);
+        if (stopped !== null) return analysisStop(stopped, unit);
+        if (placement === "static") {
+          const retain = chargeResultEntries(account, classStaticFields === null ? 2 : 1);
+          if (retain !== null) return analysisStop(retain, unit);
+          (classStaticFields ??= new Set()).add(item.definition);
+        }
+      }
     }
   }
   const itemOf = (definition: DefId): Declaration<CheckedPhase> => items.get(definition)
@@ -280,14 +291,16 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     ({ kind: "no-result", instance, causes: [{ kind: "producer", refusal }], diagnostics: [] });
   const staticStorageOf: StaticStorageOf = declaration => {
     const checked = sources.nodeOf({ kind: "item", value: declaration });
-    if (checked?.kind !== "VariableDeclaration" || !("declaration" in checked.tsonic) || checked.tsonic.declaration.kind !== "definition"
+    if (checked?.kind !== "VariableDeclaration" && !(checked?.kind === "PropertyDeclaration" && classStaticFields?.has(declaration.owner) === true)
+      || !("declaration" in checked.tsonic) || checked.tsonic.declaration.kind !== "definition"
       || checked.tsonic.declaration.definition !== declaration.owner || checked.tsonic.declaredType.kind !== "available") return null;
     if (checked.tsonic.declaredType.value !== null) return checked.tsonic.declaredType.value;
     const initializer = checked.tsonic.initializer;
     if (initializer === null) return null;
     const publication = groupOf.get(initializer)?.result;
     if (publication === undefined || "kind" in publication) return null;
-    const part = inferredPartKey({ definition: declaration.owner, part: { kind: "variable" } });
+    const part = inferredPartKey({ definition: declaration.owner,
+      part: checked.kind === "PropertyDeclaration" ? { kind: "field" } : { kind: "variable" } });
     const variable = publication.signatureVariables.get(part);
     if (variable?.occurrence.body !== initializer) return null;
     const finalized = publication.solution.variables[variable.id];
@@ -1078,7 +1091,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       const row = itemRows.next();
       if (row.done) return fail("The checked static storage candidates are complete.");
       const [owner, node] = row.value;
-      if (node.kind !== "VariableDeclaration") continue;
+      if (node.kind !== "VariableDeclaration" && (node.kind !== "PropertyDeclaration" || classStaticFields?.has(owner) !== true)) continue;
       const admission = chargeResultEntries(account, 3);
       if (admission !== null) return admission;
       const declaration = { owner, node: node.id };

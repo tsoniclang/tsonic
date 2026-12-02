@@ -472,11 +472,23 @@ export function initializeLocal(lowering: Lowering, node: NodeHeader, local: Loc
   return initializePlace(lowering, node, destination, storage, initializer);
 }
 
-function initializePlace(lowering: Lowering, node: NodeHeader, destination: PlaceId, storage: TyId, initializer: BodyId): boolean {
+export function initializePlace(lowering: Lowering, node: NodeHeader, destination: PlaceId, storage: TyId, initializer: BodyId): boolean {
+  return executePlaced(lowering, node, destination, storage, initializer);
+}
+
+export function executePlacedBlock(lowering: Lowering, node: NodeHeader, body: BodyId): boolean {
+  return executePlaced(lowering, node, null, null, body);
+}
+
+function executePlaced(lowering: Lowering, node: NodeHeader, destination: PlaceId | null, storage: TyId | null, initializer: BodyId): boolean {
   const site = siteOf(lowering.body, node);
   const input = initializerOf(lowering, node, initializer);
   const signature = lowering.signatureOf(input.signature);
-  if (signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== storage)
+  if (storage === null) {
+    const completion = lowering.typeOf(signature.result);
+    if (signature.receiver !== null || signature.parameters.length !== 0 || completion.kind !== "intrinsic" || completion.intrinsic !== "void")
+      return callerDefect("a placed static block requires void completion without a destination", node.origin);
+  } else if (signature.receiver !== null || signature.parameters.length !== 0 || signature.result !== storage)
     return callerDefect("an initializer signature differs from its selected destination", node.origin);
   const captures: MirClosureCapture[] = [];
   for (const capture of input.captures) {

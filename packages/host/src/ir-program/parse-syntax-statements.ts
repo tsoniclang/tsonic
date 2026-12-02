@@ -5,6 +5,8 @@ import type { Cursor, TextStep } from "./parse-values.js";
 import type { TextReader } from "./parse-values.js";
 import type { FunctionDeclarationHeader } from "../ir-hir/contract.js";
 import type { TirFormal, TirDefaultInitializer, TirReadyCallable } from "../ir-tir/contract.js";
+import type { TypedClassField } from "../ir-tir/contract.js";
+import { readTypedClassFieldText } from "./parse-phase-declarations.js";
 import type { ChapterReadPorts, SyntaxValue, SyntaxReadPorts } from "./parse-syntax-values.js";
 import { readBoolean, readNull, readStringChoice, atomicText, fieldText } from "./parse-values.js";
 import { readTypedBindingElementText, readTypedBindingText, readTypedBindingPatternText, readTypedParameterText, readTypedCallableText, readTypedClassText, readTypedHeritageText, readTypedInterfaceText, readTypedAliasText, readTypedStorageDeclarationText, readTypedEnumText, readTypedIndexDeclarationText, readTypedStaticBlockText } from "./parse-phase-declarations.js";
@@ -587,7 +589,7 @@ export function readPropertyDeclarationSyntax<Root>(cursor: Cursor, ports: Synta
     fieldText<SyntaxValue<QuestionToken<TypedPhase> | ExclamationToken<TypedPhase> | null>, Root>(cursor, fields, "postfixToken", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxReference(next, syntaxAlternatives<QuestionToken<TypedPhase> | ExclamationToken<TypedPhase>>([ports.QuestionToken, ports.ExclamationToken]), done), done), postfixTokenValue =>
     fieldText<SyntaxValue<TypeNode<TypedPhase> | null>, Root>(cursor, fields, "type", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxReference(next, ports.TypeNode, done), done), typeValue =>
     fieldText<SyntaxValue<Expression<TypedPhase> | null>, Root>(cursor, fields, "initializer", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxReference(next, ports.Expression, done), done), initializerValue =>
-    fieldText<TypedStorageDeclaration, Root>(cursor, fields, "tsonic", readTypedStorageDeclarationText, tsonicValue =>
+    fieldText<TypedClassField, Root>(cursor, fields, "tsonic", readTypedClassFieldText, tsonicValue =>
     finishSyntaxRecord<PropertyDeclaration<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(modifiersValue, modifiersResolved => resolveSyntaxValue(nameValue, nameResolved => resolveSyntaxValue(postfixTokenValue, postfixTokenResolved => resolveSyntaxValue(typeValue, typeResolved => resolveSyntaxValue(initializerValue, initializerResolved => ({ ...header, kind, modifiers: modifiersResolved, name: nameResolved, postfixToken: postfixTokenResolved, type: typeResolved, initializer: initializerResolved, tsonic: tsonicValue })))))),
     }, finish))))))));

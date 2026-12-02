@@ -3,6 +3,7 @@ import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import type { ParameterMapping, PlacedSignature } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
@@ -182,6 +183,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         }
       }
       let bindings = operation.execution.instance.bindings;
+      if (occurrence?.kind === "ClassStaticBlockDeclaration") {
+        if (typeof initializer !== "string" || occurrence.tsonic.body !== initializer) return null;
+        const checked = sources.bodies.get(initializer);
+        if (checked === undefined || checked.params.length !== 0 || checked.root !== occurrence.body
+          || checked.owner !== occurrence.tsonic.definition)
+          return fail("A class static block requires its actual parameterless checked execution.");
+        return { kind: "body", execution: { instance: { body: initializer, bindings }, provided: 0 } };
+      }
       if (typeof initializer !== "string") {
         if (occurrence?.kind !== "CallExpression" || occurrence.tsonic.application.kind !== "available") return null;
         const captured = occurrence.tsonic.application.value;
@@ -206,6 +215,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       }
       if (occurrence === null || occurrence.kind !== "Parameter" && occurrence.kind !== "VariableDeclaration"
         && occurrence.kind !== "PropertyDeclaration" && occurrence.kind !== "BindingElement") return null;
+      if (occurrence.kind === "PropertyDeclaration"
+        && checkedClassFieldPlacementOf(occurrence, () => chargeWork(account, 1) === null) !== "static") return null;
       const instance: BodyInstance = typeof initializer === "string"
         ? { body: initializer, bindings } : initializer.instance;
       if (occurrence.kind !== "BindingElement" && (!("initializer" in occurrence.tsonic) || instance.body !== occurrence.tsonic.initializer))

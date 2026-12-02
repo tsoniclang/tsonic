@@ -22,6 +22,7 @@ import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
 import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
+import { verifyClassDeclaration } from "./verify-class.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
@@ -349,6 +350,10 @@ function verifyChapterRoles<Stop extends object>(
     }
     if (statement.kind === "ready-statement" && statement.node.kind === "InterfaceDeclaration") {
       const stop = verifyInterfaceInstance(input, statement.node, actual, admit, emit);
+      if (stop !== null) return stop;
+    }
+    if (statement.kind === "ready-statement" && statement.node.kind === "ClassDeclaration") {
+      const stop = verifyClassDeclaration(input, statement.node, actual, moduleInstance.bindings, admit, emit);
       if (stop !== null) return stop;
     }
     if (actual.kind !== "FunctionDeclaration") {
@@ -1067,6 +1072,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     : verifySourcePairing(body, owner.input.source.module, { get: owner.input.source.nodeAt,
       has: node => owner.input.source.nodeAt(node) !== undefined }, boundary, null, emit);
   const fields = sourceFieldsOf(input, boundary, admit);
+  if (body.bindings.kind === "instantiated") for (const node of structure.nodes) {
+    if (node.kind !== "ClassDeclaration") continue;
+    const stop = verifyClassDeclaration(input, node, inventory.sourceNodes.get(node.id), body.bindings, admit, emit);
+    if (stop !== null) return { kind: "resource-stop", stop };
+  }
   for (const node of structure.excluded)
     emit("kind-children-shape", node, "An excluded source expression cannot occupy a Typed syntax slot.");
   verifyBodylessParameters(input, structure.nodes, inventory.sourceNodes, emit);

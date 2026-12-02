@@ -5,7 +5,7 @@ import type { DefId, ItemNodeRef, LocalId, NodeId, PlaceId, TyId } from "../../i
 import { decodeDefId } from "../../ids/index.js";
 import type { LogicalCellRow } from "../../ir-facts/contract.js";
 import type { MirBody, MirOperand, MirPlace } from "../../ir-mir/contract.js";
-import type { TirNode, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
+import type { TirNode, TirSyntaxOccurrence, TypedBinding } from "../../ir-tir/contract.js";
 import type { ArtifactBindings } from "../../ir-types/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { orderedRows } from "./source.js";
@@ -88,6 +88,20 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
   return { kind: "complete", value: slots };
 }
 
+type StaticDeclaration = Extract<TirNode, { readonly kind: "PropertyDeclaration" }>
+  | (Extract<TirNode, { readonly kind: "VariableDeclaration" }> & {
+    readonly tsonic: TypedBinding & { readonly declaration: { readonly kind: "definition"; readonly definition: DefId } };
+  });
+
+function staticDeclaration(node: TirSyntaxOccurrence | undefined): node is StaticDeclaration {
+  return node?.kind === "PropertyDeclaration" ? node.tsonic.placement === "static"
+    : node?.kind === "VariableDeclaration" && "declaration" in node.tsonic && node.tsonic.declaration.kind === "definition";
+}
+
+function staticDefinition(node: StaticDeclaration): DefId {
+  return node.kind === "PropertyDeclaration" ? node.tsonic.definition : node.tsonic.declaration.definition;
+}
+
 export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: ReadonlyMap<NodeId, TirSyntaxOccurrence>, locationCaptureCount: number,
   preparedSlots: Map<PlaceId, StorageSlot> | null):
   DataflowResult<StaticCells> {
@@ -97,15 +111,26 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
   if (start !== null) return start;
   if (mir.bindings.kind !== "instantiated")
     return bodyFrontier("BodyAnalysis requires the actual selected projection or static-cell producer for this place.");
-  const declarations = new Map<DefId, Extract<TirNode, { readonly kind: "VariableDeclaration" }>>();
+  const declarations = new Map<DefId, StaticDeclaration>();
   const references = new Map<DefId, { readonly source: ItemNodeRef; readonly storage: TyId }>();
   for (const node of source.values()) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
+    let reference: ItemNodeRef | null = null;
+    let storage: TyId | null = null;
     if (node.kind === "Identifier" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
       && node.tsonic.resolution.kind === "static") {
-      const reference = node.tsonic.resolution.declaration;
-      const storage = node.tsonic.role === "value" ? node.tsonic.type : node.tsonic.access.storage;
+      reference = node.tsonic.resolution.declaration;
+      storage = node.tsonic.role === "value" ? node.tsonic.type : node.tsonic.access.storage;
+    } else if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
+      && node.tsonic.selection.kind === "decided") {
+      const location = node.tsonic.selection.decision.decision.location;
+      if (location.kind === "static") {
+        reference = location.field;
+        storage = node.tsonic.role === "value" ? node.tsonic.type : node.tsonic.access.storage;
+      }
+    }
+    if (reference !== null && storage !== null) {
       const lookup = chargeWork(account, reference.owner.length);
       if (lookup !== null) return lookup;
       const prior = references.get(reference.owner);
@@ -117,8 +142,8 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
         return bodyFrontier("One static reference must retain its actual declaration node and storage.");
       continue;
     }
-    if (node.kind !== "VariableDeclaration" || !("declaration" in node.tsonic) || node.tsonic.declaration.kind !== "definition") continue;
-    const definition = node.tsonic.declaration.definition;
+    if (!staticDeclaration(node)) continue;
+    const definition = staticDefinition(node);
     const admission = chargeWork(account, definition.length) ?? chargeResultEntries(account, 1);
     if (admission !== null) return admission;
     declarations.set(definition, node);
@@ -136,8 +161,7 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
     if (read !== null) return read;
     const declaration = source.get(call.tir.node);
     if (call.tir.body !== tir.body || call.callee.kind !== "body"
-      || declaration?.kind !== "VariableDeclaration" || !("declaration" in declaration.tsonic) || declaration.tsonic.declaration.kind !== "definition"
-      || declaration.tsonic.declaration.definition !== definition || declaration.tsonic.storage !== place.storage
+      || !staticDeclaration(declaration) || staticDefinition(declaration) !== definition || declaration.tsonic.storage !== place.storage
       || declaration.tsonic.initializer !== call.callee.instance.body || destinations.has(call.destination))
       return bodyFrontier("A module static retains its actual declaration, storage and placed initializer.");
     const growth = chargeResultEntries(account, 1);
@@ -162,7 +186,7 @@ export function staticCells(deps: BodyRoundDeps, input: BodyRoundInput, source: 
     if (growth !== null) return growth;
     named.add(definition);
     if (declaration !== undefined) {
-      if (tir.root.kind !== "SourceFile" || !("storage" in declaration.tsonic) || declaration.tsonic.storage !== place.storage
+      if (tir.root.kind !== "SourceFile" || declaration.tsonic.storage !== place.storage
         || (declaration.tsonic.initializer !== null) !== destinations.has(place.id))
         return bodyFrontier("A module static-cell association retains one actual declaration root and its selected initialization disposition.");
       rows.push({ place: place.id, declaration: { owner: definition, node: declaration.id }, bindings: mir.bindings });

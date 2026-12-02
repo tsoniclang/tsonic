@@ -509,6 +509,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
       // The bodies a node executes by a call of its own: the initializer of the binding, parameter or storage it
       // declares. A template is the body of a closure or a declaration, which a call of an internal body never runs.
       if ("initializer" in payload && payload.initializer !== null) bodies.add(payload.initializer);
+      if (node.kind === "ClassStaticBlockDeclaration") bodies.add(node.tsonic.template.body);
     }
     const steps: SourceStep[][] = [];
     for (const protocol of protocols) {
@@ -543,6 +544,7 @@ export function verifySelections(
 ): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
+  let classCalls: Map<NodeId, MirBlock> | null = null;
   const knownNode = (node: NodeId): boolean => findSourceNode(nodes, node) !== undefined;
   const parameterDefaults = new Set<BodyId>();
   for (const parameter of context.source.params) if (parameter.tsonic.initializer !== null) parameterDefaults.add(parameter.tsonic.initializer);
@@ -715,6 +717,16 @@ export function verifySelections(
           && !parameterDefaults.has(selected.instance.body)) report("operation-selected", site);
         const target = internalBody(selected.instance);
         if (meter.exhausted) return violations;
+        const authored = source?.node;
+        if (authored?.kind === "ClassStaticBlockDeclaration" || authored?.kind === "PropertyDeclaration") {
+          if (!admitWork(meter, 1)) return violations;
+          (classCalls ??= new Map()).set(authored.id, block);
+          const expected = authored.kind === "ClassStaticBlockDeclaration" ? authored.tsonic.template.body
+            : authored.tsonic.placement === "static" ? authored.tsonic.initializer : null;
+          const root = authored.kind === "ClassStaticBlockDeclaration" ? authored.body : authored.initializer;
+          if (expected !== selected.instance.body || target === undefined || target.root !== root
+            || block.terminator.receiver !== null || target.params.length !== 0) report("operation-selected", site);
+        }
         if (target === undefined || target.captures.length !== selected.captures.length) report("capture-location-exact", site);
         for (const [index, capture] of selected.captures.entries()) {
           const expected = target?.captures[index];
@@ -724,6 +736,30 @@ export function verifySelections(
             || capture.capture === null && body.bindings.kind !== "parametric") report("local-storage-exact", site);
         }
       }
+    }
+  }
+  if (classCalls !== null && context.source.root.kind === "SourceFile") {
+    const root = context.source.root;
+    for (let statement = 0; statement < root.statements.nodes.length; statement += 1) {
+      if (!admitWork(meter, 1)) return violations;
+      const slot = root.statements.nodes[statement];
+      if (slot?.kind !== "ready-statement" || slot.node.kind !== "ClassDeclaration") continue;
+      let previous: MirBlock | null = null;
+      let missing = false;
+      const members = slot.node.members.nodes;
+      for (let position = 0; position < members.length; position += 1) {
+        if (!admitWork(meter, 1)) return violations;
+        const member = members[position];
+        if (member?.kind !== "ClassStaticBlockDeclaration" &&
+          (member?.kind !== "PropertyDeclaration" || member.tsonic.placement !== "static" || member.tsonic.initializer === null)) continue;
+        const current = classCalls.get(member.id);
+        if (current === undefined) { missing = true; continue; }
+        if (previous !== null && (previous.terminator.kind !== "call" || previous.terminator.next !== current.id))
+          report("operation-selected", { kind: "instruction", body: body.body, block: current.id, statement: null });
+        previous = current;
+      }
+      if (missing && previous !== null)
+        report("operation-selected", { kind: "instruction", body: body.body, block: previous.id, statement: null });
     }
   }
   return violations;

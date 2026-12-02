@@ -180,7 +180,8 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       case "VariableDeclaration":
         return !("initializer" in node.tsonic) || node.tsonic.initializer === null || layoutBindingOf(node.initializer) !== null ? null : initializer(at, node.tsonic.initializer);
       case "PropertyDeclaration":
-        return node.tsonic.initializer === null ? null : initializer(at, node.tsonic.initializer);
+        return node.tsonic.placement !== "static" || node.tsonic.initializer === null ? null : initializer(at, node.tsonic.initializer);
+      case "ClassStaticBlockDeclaration": return initializer(at, node.tsonic.template.body);
       case "BindingElement":
         return node.tsonic.role !== "field-binding" || node.tsonic.present === null || node.tsonic.initializer === null
           ? null : initializer(at, node.tsonic.initializer);
@@ -255,7 +256,8 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       if (stop !== null) return stop;
       const placed = subject.kind === "formal" || (node?.kind === "VariableDeclaration" || node?.kind === "PropertyDeclaration" || node?.kind === "BindingElement")
         && "initializer" in node.tsonic && node.tsonic.initializer !== null;
-      stack.push({ children: chapterSyntaxSlots(subject)[Symbol.iterator](), callable: node !== null && callableSyntax(node),
+      stack.push({ children: chapterSyntaxSlots(subject)[Symbol.iterator](),
+        callable: node !== null && (node.kind === "ClassStaticBlockDeclaration" || callableSyntax(node)),
         placed, target: node?.kind === "ParenthesizedExpression" ? accountedTarget : selectedTarget,
         targetField: node?.kind === "TaggedTemplateExpression" ? "tag" : "expression" });
       subject = null;

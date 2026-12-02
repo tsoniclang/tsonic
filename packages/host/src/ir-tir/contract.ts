@@ -4,7 +4,7 @@ import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, Exact
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { InferenceNativeFacts, NativeArrayConstructionPart } from "../ir-infer/contract.js";
-import type { ArrowFunction, CheckedLayoutAlias, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ArrowFunction, CheckedLayoutAlias, ClassFieldPlacement, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
@@ -414,6 +414,10 @@ export interface TypedStorageDeclaration {
   readonly attributes: readonly HirAttribute[];
 }
 
+export interface TypedClassField extends TypedStorageDeclaration {
+  readonly placement: ClassFieldPlacement;
+}
+
 export interface TypedStaticBlock {
   readonly template: TypedBodyTemplate;
 }
@@ -545,7 +549,7 @@ export interface TypedPhase extends Phase {
   readonly MethodSignatureDeclaration: TypedCallable;
   readonly MethodDeclaration: TypedCallable;
   readonly PropertySignatureDeclaration: TypedStorageDeclaration;
-  readonly PropertyDeclaration: TypedStorageDeclaration;
+  readonly PropertyDeclaration: TypedClassField;
   readonly SemicolonClassElement: null;
   readonly ClassStaticBlockDeclaration: TypedStaticBlock;
   readonly OmittedExpression: TypedOmission;

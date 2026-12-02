@@ -13,8 +13,8 @@ import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, Visi
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedClassStaticFieldOf, DeriveDeclarationScopes } from "./contract.js";
-import { checkedClassStaticFieldOf as classStaticField } from "./static-storage.js";
+import type { CheckedClassFieldPlacementOf, CheckedClassStaticFieldOf, DeriveDeclarationScopes } from "./contract.js";
+import { checkedClassFieldPlacementOf as classFieldPlacement, checkedClassStaticFieldOf as classStaticField } from "./static-storage.js";
 import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
 import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
 import { parseCheckedDeclarations as parseChecked, parseHir as parse } from "./parse.js";
@@ -60,6 +60,7 @@ export const writableRootStorageOf: WritableRootStorageOf = writableStorage;
 export const readWriteRootStorageOf: ReadWriteRootStorageOf = readWriteStorage;
 export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage;
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticField;
+export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;
 export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = immutableInitializer;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;

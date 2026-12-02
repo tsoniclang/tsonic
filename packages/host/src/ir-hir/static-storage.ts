@@ -1,5 +1,5 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
+import type { CheckedClassFieldPlacementOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 
 function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRead): boolean | null {
@@ -27,6 +27,23 @@ function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRe
   }
   return false;
 }
+
+export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {
+  if (!admit()) return null;
+  const provider = field.tsonic.core.provider;
+  if (field.flags.includes("Ambient") || provider.kind !== "available" || provider.value !== null) return "nonexecuting";
+  const modifiers = field.modifiers?.nodes;
+  if (modifiers === undefined) return "instance";
+  let placement: "static" | "instance" = "instance";
+  for (let position = 0; position < modifiers.length; position += 1) {
+    if (!admit()) return null;
+    const modifier = modifiers[position];
+    if (modifier === undefined) throw new TypeError("ir-hir: a checked field must retain its dense authored modifiers");
+    if (modifier.kind === "DeclareKeyword") return "nonexecuting";
+    if (modifier.kind === "StaticKeyword") placement = "static";
+  }
+  return placement;
+};
 
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = (occurrence, read) => {
   if (!read.admit(1 + occurrence.body.length, 0)) return null;
@@ -56,24 +73,13 @@ export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = (occurrence,
   if (origin?.kind !== "declared" || !read.admit(1 + origin.declaration.length, 0)) return null;
   const selected = read.itemOf(origin.declaration);
   if (selected?.kind !== "PropertyDeclaration" || selected.tsonic.declaration.kind !== "definition"
-    || selected.tsonic.declaration.definition !== origin.declaration || selected.tsonic.parent === null
-    || selected.flags.includes("Ambient") || selected.tsonic.core.provider.kind !== "available"
-    || selected.tsonic.core.provider.value !== null) return null;
+    || selected.tsonic.declaration.definition !== origin.declaration || selected.tsonic.parent === null) return null;
   if (!read.admit(1 + selected.tsonic.parent.length, 0)) return null;
   const owner = read.itemOf(selected.tsonic.parent);
   if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || selected.parent !== owner.id
     || owner.tsonic.definition !== selected.tsonic.parent || selected.origin.module !== owner.origin.module
     || owner.flags.includes("Ambient")) return null;
-  const modifiers = selected.modifiers?.nodes;
-  if (modifiers === undefined) return null;
-  let staticField = false;
-  for (let position = 0; position < modifiers.length; position += 1) {
-    if (!read.admit(1, 0)) return null;
-    const modifier = modifiers[position];
-    if (modifier?.kind === "DeclareKeyword") return null;
-    if (modifier?.kind === "StaticKeyword") staticField = true;
-  }
-  if (!staticField) return null;
+  if (checkedClassFieldPlacementOf(selected, () => read.admit(1, 0)) !== "static") return null;
   const named = className(receiver, type.definition, read);
   if (named === null || !read.admit(1, 3)) return null;
   return { occurrence, receiver: { body: occurrence.body, node: receiverId }, carrier,

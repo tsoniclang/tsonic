@@ -592,6 +592,13 @@ export function verifyValues(
   };
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
   const term = (type: TyId): TypeTerm | null => densePosition(type, context.types.terms.length) ? context.types.terms[type] ?? null : null;
+  const selectedStaticField = (node: Expression<TypedPhase>): DefId | null => {
+    if (node.kind !== "PropertyAccessExpression") return null;
+    const phase = node.tsonic;
+    if (phase.role !== "value" && phase.role !== "assignment-target" || phase.selection.kind !== "decided") return null;
+    const location = phase.selection.decision.decision.location;
+    return location.kind === "static" ? location.field.owner : null;
+  };
   const staticTarget = (target: Expression<TypedPhase>): DefId | null => {
     while (target.kind === "ParenthesizedExpression") {
       chargeWork(meter, 1);
@@ -599,7 +606,7 @@ export function verifyValues(
       target = target.expression;
     }
     return target.kind === "Identifier" && target.tsonic.role === "assignment-target" && target.tsonic.resolution.kind === "static"
-      ? target.tsonic.resolution.declaration.owner : null;
+      ? target.tsonic.resolution.declaration.owner : selectedStaticField(target);
   };
   const staticUpdateTarget = (node: SourceNode["node"] | undefined): DefId | null => {
     return node?.kind === "PostfixUnaryExpression" || node?.kind === "PrefixUnaryExpression" && node.tsonic.role === "update"
@@ -703,6 +710,17 @@ export function verifyValues(
           const read = selected.role === "value" ? selected.type : selected.access.kind === "read-write" ? selected.access.read : null;
           if (read !== null) {
             const actual = operandType(value.operand, site, selected.resolution.declaration.owner);
+            match(actual, read, "static-read-exact", site);
+            return actual;
+          }
+        }
+        if (source?.kind === "PropertyAccessExpression") {
+          const field = selectedStaticField(source);
+          const phase = source.tsonic;
+          const read = phase.role === "value" ? phase.type
+            : phase.role === "assignment-target" && phase.access.kind === "read-write" ? phase.access.read : null;
+          if (field !== null && read !== null) {
+            const actual = operandType(value.operand, site, field);
             match(actual, read, "static-read-exact", site);
             return actual;
           }
@@ -1005,7 +1023,14 @@ export function verifyValues(
           }
           if (terminator.receiver !== null) operandType(terminator.receiver, site);
           if (terminator.arguments.length !== 0) report("call-arguments-total", site);
-          if (terminator.destination !== null) placeType(terminator.destination, site);
+          const source = sourceNode?.node;
+          if (source?.kind === "PropertyDeclaration" && source.tsonic.placement === "static") {
+            if (terminator.destination === null) report("static-write-exact", site);
+            else match(placeType(terminator.destination, site, source.tsonic.definition, "static-write-exact"),
+              source.tsonic.storage, "call-destination-type", site);
+          } else if (source?.kind === "ClassStaticBlockDeclaration") {
+            if (terminator.destination !== null) report("call-destination-type", site);
+          } else if (terminator.destination !== null) placeType(terminator.destination, site);
           break;
         }
         const decision = terminator.callee.resolution.decision;

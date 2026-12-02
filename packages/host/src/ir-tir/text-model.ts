@@ -212,7 +212,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedNamespace: lazyRecord(() => phase_declarations.work_TypedNamespace),
     work_TypedParameter: lazyRecord(() => phase_declarations.work_TypedParameter),
     work_TirDefaultInitializer: lazyRecord(() => body.work_TirDefaultInitializer),
-    work_TypedStorageDeclaration: lazyRecord(() => phase_declarations.work_TypedStorageDeclaration),
+    work_TypedClassField: lazyRecord(() => phase_declarations.work_TypedClassField),
     work_TypedVariableList: lazyRecord(() => phase_declarations.work_TypedVariableList)
   });
   const syntax_types = createSyntaxTypesText(kernel, {

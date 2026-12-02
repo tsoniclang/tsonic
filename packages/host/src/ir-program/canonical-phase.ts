@@ -3,7 +3,7 @@ import type { TyId } from "../ids/contract.js";
 import type { RuleOutcome, ClosureDecision, IndexDecision } from "../ir-infer/contract.js";
 import type {
   DeclarationNameExpression, TargetAccess, TirEnumResolution, TirProtocol, TirResolution, TypedAlias, TypedApplication, TypedBigInt, TypedBinary, TypedBinding,
-  TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassValue, TypedClosure, TypedConditional,
+  TypedBindingElement, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassField, TypedClassValue, TypedClosure, TypedConditional,
   TypedConstruction, TypedDecorator, TypedElement, TypedEnum, TypedExportAssignment, TypedHeritage, TypedIndexDeclaration, TypedInstantiation,
   TypedInterface, TypedIteration, TypedKeyword, TypedLayoutApplication, TypedMember, TypedName, TypedNamespace, TypedNumber, TypedObjectSpread,
   TypedOmission, TypedParameter, TypedPhase, TypedPredicate, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue,
@@ -506,6 +506,16 @@ function prepareStoragePhase(scan: ProjectionInventory, source: TypedStorageDecl
   return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, storage: rewrite.type(storage) }) };
 }
 
+function prepareClassFieldPhase(scan: ProjectionInventory, source: TypedClassField): PreparedPhase<TypedClassField> {
+  const header = inventoryRecord(scan, 5);
+  if (header !== null) return { kind: "refused", stop: header };
+  const storage = source.storage;
+  const stop = inventoryType(scan, storage);
+  if (stop !== null) return { kind: "refused", stop };
+  const { definition, initializer, attributes, placement } = source;
+  return { kind: "copied", value: rewrite => ({ definition, initializer, attributes, placement, storage: rewrite.type(storage) }) };
+}
+
 function prepareOmissionPhase(scan: ProjectionInventory, source: TypedOmission): PreparedPhase<TypedOmission> {
   const header = inventoryRecord(scan, 1);
   if (header !== null) return { kind: "refused", stop: header };
@@ -689,7 +699,7 @@ export function typedSyntaxPhaseCopy(scan: ProjectionInventory, at: string): Syn
     PrivateIdentifier: value => prepareName(scan, value, at + ".PrivateIdentifier.tsonic"),
     PropertyAccessExpression: value => prepareTypedMember(scan, value, at + ".PropertyAccessExpression.tsonic"),
     PropertyAssignment: value => prepareProperty(scan, value, at + ".PropertyAssignment.tsonic"),
-    PropertyDeclaration: value => prepareStoragePhase(scan, value),
+    PropertyDeclaration: value => prepareClassFieldPhase(scan, value),
     PropertySignatureDeclaration: value => prepareStoragePhase(scan, value),
     QualifiedName: value => prepareName(scan, value, at + ".QualifiedName.tsonic"),
     RegularExpressionLiteral: value => prepareValue(scan, value, at + ".RegularExpressionLiteral.tsonic"),

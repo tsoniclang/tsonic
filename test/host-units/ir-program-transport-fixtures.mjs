@@ -229,7 +229,7 @@ function syntaxParentCarrier(node, family, definition, first) {
     case "BindingName": return { ...own, kind: "VariableDeclaration", name: node, type: null, exclamationToken: null, initializer: null,
       tsonic: { declaration: { kind: "definition", definition }, storage: 0, initializer: null } };
     case "PropertyName": return { ...own, kind: "PropertyDeclaration", modifiers: null, name: node, postfixToken: null, type: null, initializer: null,
-      tsonic: { definition, storage: 0, initializer: null, attributes: [] } };
+      tsonic: { definition, storage: 0, initializer: null, attributes: [], placement: "instance" } };
     case "LiteralTypeChild": return { ...own, kind: "LiteralType", literal: node, tsonic: { type: 0, declarations: [] } };
     case "TypePredicateParameterName": return { ...own, kind: "TypePredicate", assertsModifier: null, parameterName: node, type: null,
       tsonic: { parameter: definition, narrowed: null, asserts: false } };

@@ -436,6 +436,48 @@ test("TIR field bindings read the independently checked destination and default 
   }
 });
 
+test("TIR checks class actions against the original member order and independently placed bodies", async () => {
+  const fixture = await loadFrontFixture();
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyClassDeclaration } = await import("../../packages/host/dist/ir-tir/verify-class.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal",
+    "class Base {} class Counter extends Base { static flag:boolean=false; static {Counter.flag=true;} } export function run():boolean{return Counter.flag;}", ["run"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const module = input.snapshot.entryPoint;
+  const reader = typed.value.verifierOf(module);
+  const original = reader.source.tree.statements.nodes[1];
+  const node = readyModuleStatements(readyModuleRoot(typed.value.modules.get(module).tree))[1];
+  const bindings = { kind: "parametric" };
+  const verify = (candidate, context = reader) => {
+    const violations = [];
+    const stop = verifyClassDeclaration(context, candidate, original, bindings,
+      tirReadyReadAdmission(createAccount(input.limits.dataflow)), (rule, at) => violations.push([rule, at.id]));
+    assert.equal(stop, null);
+    return violations;
+  };
+  assert.deepEqual(verify(node), []);
+  assert.deepEqual(verify({ ...node, members: { ...node.members, nodes: [...node.members.nodes].reverse() } }),
+    [["authored-node-ids-preserved", node.id], ["authored-node-ids-preserved", node.id]]);
+  const [field, block] = node.members.nodes;
+  assert.deepEqual(verify(node, { ...reader, bodyOf: instance => instance.body === field.tsonic.initializer
+    ? reader.bodyOf({ body: block.tsonic.template.body, bindings }) : reader.bodyOf(instance) }),
+  [["nested-template-identity", field.id]]);
+  const cold = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
+  const unread = { ...node, get members() { return assert.fail("an unadmitted class must not read members"); } };
+  const run = () => verifyClassDeclaration(reader, unread, original, bindings, tirReadyReadAdmission(cold),
+    () => assert.fail("a resource stop has no verifier findings"));
+  const stopped = run();
+  assert.equal(stopped, accountFailure(cold));
+  assert.notEqual(stopped, null);
+  assert.equal(run(), stopped);
+});
+
 test("TIR verifies interface header type bindings independently of the candidate's valid type table", async () => {
   const fixture = await loadFrontFixture();
   const { createAccount, chargeWork } = await import("../../packages/host/dist/dataflow/index.js");
@@ -3927,11 +3969,14 @@ test("actual enum members preserve initializer publication, attributes and synta
 });
 for (const kind of ["PropertySignature", "PropertyDeclaration"]) {
   test(`actual ${kind} retains its complete storage declaration and nullable fields`, () => {
+    const placement = kind === "PropertyDeclaration" ? { placement: "static" } : {};
+    const record = kind === "PropertyDeclaration" ? "TypedClassField" : "TypedStorageDeclaration";
+    const placementText = kind === "PropertyDeclaration" ? ', placement="static"' : "";
     assertSyntaxPayload({ ...header(4, 2), kind, modifiers: nodeList(), name: codecName(5, 4),
       postfixToken: { ...header(6, 4), kind: "QuestionToken", tsonic: null }, type: codecType(7, 4),
-      initializer: codecName(8, 4), tsonic: { definition: ownerId, storage: 0, initializer: bodyId, attributes: [codecAttribute] } }, [
+      initializer: codecName(8, 4), tsonic: { definition: ownerId, storage: 0, initializer: bodyId, attributes: [codecAttribute], ...placement } }, [
       `${kind}(${syntaxHeaderWire(4, 2)}, modifiers=ModifierList(loc=TextRange(pos=0, end=0), nodes=[]), name=n:5, postfixToken=n:6, type=n:7, initializer=n:8, ` +
-        `tsonic=TypedStorageDeclaration(definition=def:"${ownerId}", storage=t:0, initializer=body:"${bodyId}", attributes=[${codecAttributeWire}]))`,
+        `tsonic=${record}(definition=def:"${ownerId}", storage=t:0, initializer=body:"${bodyId}", attributes=[${codecAttributeWire}]${placementText}))`,
       codecNameWire(5, 4), `QuestionToken(${syntaxHeaderWire(6, 4)}, tsonic=null)`, codecTypeWire(7, 4), codecNameWire(8, 4),
     ], kind);
   });
