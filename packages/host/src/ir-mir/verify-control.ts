@@ -2,7 +2,7 @@ import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision } from "../ir-infer/contract.js";
+import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TypedOperation } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArgumentOperation, tupleArrayElementOperation } from "../ir-tir/index.js";
@@ -555,14 +555,16 @@ export function verifySelections(
     if (!validOrigin(instruction.origin) || instruction.origin.module !== context.source.root.origin.module) report("origin-valid", site);
     return reference(instruction.tir, site);
   };
-  const definitions = new Map<DefId, boolean>();
+  const declarations = new Map<DefId, InferenceDeclaration | null>();
+  const readDeclaration = (value: DefId): InferenceDeclaration | null => {
+    const retained = declarations.get(value);
+    if (retained !== undefined) return retained;
+    const declaration = context.declarationOf(value);
+    declarations.set(value, declaration);
+    return declaration;
+  };
   const definition = (value: DefId, site: MirViolationSite): void => {
-    let known = definitions.get(value);
-    if (known === undefined) {
-      known = context.declarationOf(value) !== null;
-      definitions.set(value, known);
-    }
-    if (!known) report("definition-resolves", site);
+    if (readDeclaration(value) === null) report("definition-resolves", site);
   };
   const families = new Map<DefId, EndpointFamily | null>();
   // Whether the two endpoints of a selection are members of the selected declaration's endpoint family with valid
@@ -571,19 +573,19 @@ export function verifySelections(
     const owner = decision.advertised.declaration;
     let family = families.get(owner);
     if (family === undefined) {
-      const declaration = context.declarationOf(owner);
+      const declaration = readDeclaration(owner);
       family = declaration === null ? null : { overloaded: hasOverloadEndpoints(declaration.endpoints),
         members: new Set(declaration.endpoints.map(endpoint => callableEndpointKey(endpoint))) };
       families.set(owner, family);
     }
     const separated = decision.advertised.declaration !== decision.api.declaration;
-    if (family === null) return !separated;
+    if (family === null) return true;
     let implementation = false;
     if (separated) {
       if (!admitWork(meter, 1)) return false;
-      const header = context.declarationOf(owner);
-      const api = context.declarationOf(decision.api.declaration);
-      implementation = header !== null && api !== null && isCallableFamilyPair(decision.advertised, header.family, decision.api, api.family)
+      const header = readDeclaration(owner);
+      const api = readDeclaration(decision.api.declaration);
+      implementation = header === null || api === null || isCallableFamilyPair(decision.advertised, header.family, decision.api, api.family)
         && api.endpoints.some(endpoint => callableEndpointKey(endpoint) === callableEndpointKey(decision.api));
     } else implementation = family.members.has(callableEndpointKey(decision.api));
     return family.members.has(callableEndpointKey(decision.advertised)) &&

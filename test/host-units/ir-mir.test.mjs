@@ -3253,6 +3253,15 @@ for (const passing of ["by-value", "move", "byref-readonly", "byref-readwrite", 
 }
 
 const callInstruction = { kind: "instruction", block: 0, statement: null };
+function selectBodyImplementation(context, selected, declaration) {
+  const body = identities.encodeBodyId({ owner: declaration, role: "function", ordinal: 0 });
+  const api = { ...selected.decision.api, declaration, role: "api-body", body };
+  context.bodyOwners.set(body, declaration);
+  selected.decision.api = api;
+  selected.activation = { body, bindings: { kind: "parametric" } };
+  return api;
+}
+
 test("MIR an overloaded family's API endpoint cannot stand in for its advertised endpoint", () => {
   const { body, context } = callSetup();
   const selected = body.blocks[0].terminator.callee.resolution;
@@ -3276,12 +3285,18 @@ test("MIR an API endpoint declared by another definition is selected only throug
   const { body, context } = callSetup();
   const selected = body.blocks[0].terminator.callee.resolution;
   const other = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "native", ordinal: 0 }] });
-  const foreign = { ...selected.decision.api, declaration: other };
-  const declared = context.declarations.get(selected.decision.advertised.declaration);
+  const { advertised } = selected.decision;
+  const declared = context.declarations.get(advertised.declaration);
+  const foreign = selectBodyImplementation(context, selected, other);
   context.declarations.set(other, { ...declared, endpoints: [foreign] });
-  selected.decision.api = foreign;
   same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "an unrelated declaration's API endpoint");
-  context.declarations.set(selected.decision.advertised.declaration, { ...declared, endpoints: [...declared.endpoints, foreign] });
+  context.declarations.set(advertised.declaration, { ...declared, endpoints: [...declared.endpoints, foreign] });
+  same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "a copied endpoint does not supply a family");
+  const family = { implementation: other, headers: [advertised.declaration] };
+  context.declarations.set(advertised.declaration, { ...declared, endpoints: [advertised],
+    family: { kind: "header", ordinal: 0, family } });
+  context.declarations.set(other, { ...declared, endpoints: [foreign],
+    family: { kind: "implementation", family } });
   same(verified(body, context), [], "the associated API endpoint of another definition");
 });
 test("MIR an advertised row is a family member by its signature as well as its owner, role and body", () => {
@@ -3295,13 +3310,18 @@ test("MIR an advertised row is a family member by its signature as well as its o
   selected.decision.advertised = second;
   same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "an existing signature the family does not have");
 });
-test("MIR an unresolved selected declaration is reported once as unresolved and has no family to judge", () => {
-  const { body, context } = callSetup();
-  const selected = body.blocks[0].terminator.callee.resolution;
-  const missing = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "missing", ordinal: 0 }] });
-  context.declarations.set(missing, null);
-  selected.decision.advertised = { ...selected.decision.advertised, declaration: missing };
-  same(verified(body, context), [expectedViolation("definition-resolves", callInstruction)], "the unresolved declaration only");
+test("MIR unresolved selected declarations report their actual references and have no family to judge", () => {
+  for (const endpoint of ["advertised", "api"]) {
+    const { body, context } = callSetup();
+    const selected = body.blocks[0].terminator.callee.resolution;
+    const missing = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "missing", ordinal: 0 }] });
+    context.declarations.set(missing, null);
+    if (endpoint === "advertised") selected.decision.advertised = { ...selected.decision.advertised, declaration: missing };
+    selectBodyImplementation(context, selected, endpoint === "api" ? missing : selected.decision.api.declaration);
+    const unresolved = expectedViolation("definition-resolves", callInstruction);
+    same(verified(body, context), endpoint === "advertised" ? [unresolved] : [unresolved, unresolved],
+      `only the unresolved ${endpoint} declaration references (including the API activation when present)`);
+  }
 });
 
 test("MIR a source-owned body activation retains its actual full instance and complete physical call", () => {
