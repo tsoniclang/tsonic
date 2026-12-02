@@ -880,6 +880,73 @@ test("native accessor demand keeps distinct original read and write arms and nev
   assert.deepEqual(exact.observed, prefix);
 });
 
+test("an inherited construct offer retains the separately authored endpoint of its actual constructor", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<T> { constructor(value:T) {} }
+    class Intermediate<U> extends Base<U> {}
+    class Leaf extends Intermediate<boolean> {}
+    class Peer { constructor(value:boolean) {} }
+    class Default {}
+    class Implicit extends Default {}
+    export type LeafConstructor = typeof Leaf;
+    export type ImplicitConstructor = typeof Implicit;
+  `);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const deps = { ...source.value, typeExpansion: expansion };
+  const { module } = deps.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [base, , leaf, peer, , implicit, leafAlias, implicitAlias] = module.tree.statements.nodes;
+  const actual = base.members.nodes[0].tsonic.signatures[0];
+  const other = peer.members.nodes[0].tsonic.signatures[0];
+  const receiver = leafAlias.type.tsonic.type.value;
+  const inventory = answer(deps, receiver);
+  assert.equal(inventory.constructors.length, 1);
+  const [correspondence] = inventory.constructors;
+  assert.notEqual(correspondence.signature, actual.signature);
+  assert.equal(correspondence.signature, inventory.constructs[0]);
+  assert.equal(correspondence.declaration, actual.declaration);
+  assert.equal(correspondence.body, actual.body);
+  const selected = types.readSignature(deps.types, correspondence.signature);
+  assert.deepEqual(types.readType(deps.types, selected.parameters[0].type), { kind: "primitive", primitive: "bool" });
+  assert.equal(types.readType(deps.types, selected.result).definition, leaf.tsonic.definition);
+  const description = deps.classDescriptionOf(leaf.tsonic.definition, "value");
+  const request = { query: "membersOf", key: receiver };
+  const recipe = description.recipe.inventory(request);
+  assert.equal(recipe.kind, "ok");
+  assert.deepEqual(recipe.value.constructs, [{ signature: correspondence.signature, authored: actual.signature }]);
+  assert.throws(() => declarations.membersOf({ ...deps, classDescriptionOf: () => ({ ...description,
+    recipe: { ...description.recipe, inventory: () => ({ ...recipe, value: { ...recipe.value,
+      constructs: [{ signature: correspondence.signature, authored: other.signature }] } }) } }) }, receiver),
+  /original signature of its actual declaration/u);
+  const defaultInventory = answer(deps, implicitAlias.type.tsonic.type.value);
+  const [defaultOffer] = defaultInventory.constructors;
+  assert.equal(defaultOffer.declaration, null);
+  assert.equal(defaultOffer.body, null);
+  assert.equal(types.readType(deps.types, types.readSignature(deps.types, defaultOffer.signature).result).definition, implicit.tsonic.definition);
+});
+
+test("a static access through a derived value does not activate the inherited constructor it describes", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base { constructor(value: boolean) {} static flag:boolean=false; }
+    class Derived extends Base {}
+    export function run():boolean { return Derived.flag; }
+  `, ["run"]);
+  const answer = analyzeHostProgram(input);
+  assert.equal(answer.kind, "ok", JSON.stringify(answer.diagnostics));
+  const chapter = answer.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  const executions = chapter.bodies.filter(body => body.kind === "selected");
+  const module = executions.find(body => body.tir.root.kind === "SourceFile");
+  const declaration = module.tir.root.statements.nodes[0].node.members.nodes[0].tsonic.template.body;
+  assert.equal(chapter.bodies.find(body => body.tir.body === declaration).kind, "template");
+  assert.equal(executions.some(body => body.tir.body === declaration), false);
+});
+
 test("membersOf projects real checked accessor origins and construct endpoints without demanding their value types", async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const fixture = await loadFrontFixture();

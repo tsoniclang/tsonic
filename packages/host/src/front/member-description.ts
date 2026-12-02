@@ -79,25 +79,56 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
       if (key.kind !== "ok") return key;
       indexes.push({ origin: origin.occurrence, key: key.value, readonly: index.readonly });
     }
-    const endpoints = (family: "calls" | "constructs"): Result<readonly SigId[]> => {
-      const selected: SigId[] = [];
-      for (let position = 0; position < original[family].length; ++position) {
-        const stop = admit(unit);
-        if (stop !== null) return stop;
-        const identity = original[family][position];
-        if (identity === undefined) throw new TypeError("front: a member description must retain each endpoint");
-        const signature = signatureOf(conversion, identity);
-        if (signature.kind !== "complete") return refusal(unit, signature);
-        selected.push(signature.value);
+    const calls = new Set<SigId>();
+    for (let position = 0; position < original.calls.length; ++position) {
+      const stop = admit(unit);
+      if (stop !== null) return stop;
+      const identity = original.calls[position];
+      if (identity === undefined) throw new TypeError("front: a member description must retain each call endpoint");
+      const signature = signatureOf(conversion, identity);
+      if (signature.kind !== "complete") return refusal(unit, signature);
+      calls.add(signature.value);
+    }
+    const constructs = new Map<SigId, MemberDescriptionInventory["constructs"][number]>();
+    for (let position = 0; position < original.constructs.length; ++position) {
+      const stop = admit(unit);
+      if (stop !== null) return stop;
+      const identity = original.constructs[position];
+      if (identity === undefined) throw new TypeError("front: a member description must retain each construct offer");
+      const offered = conversion.raw.types.signatures[identity];
+      if (offered?.kind !== "construct" || offered.id !== identity)
+        throw new TypeError("front: a construct offer must retain its actual raw signature");
+      let authored: SigId | null = null;
+      const declaration = offered.declaration;
+      if (declaration !== null) {
+        let source = offered;
+        for (let target = source.target; target !== null; target = source.target) {
+          const targetRead = admit(unit);
+          if (targetRead !== null) return targetRead;
+          const next = conversion.raw.types.signatures[target];
+          if (next?.kind !== "construct" || next.id !== target || !sameSource(next.declaration, declaration))
+            throw new TypeError("front: a declared construct offer must retain the original signature of the same declaration");
+          source = next;
+        }
+        const originalSignature = signatureOf(conversion, source.id);
+        if (originalSignature.kind !== "complete") return refusal(unit, originalSignature);
+        authored = originalSignature.value;
       }
-      return done([...new Set(selected)].sort((first, second) => first - second));
-    };
-    const calls = endpoints("calls");
-    if (calls.kind !== "ok") return calls;
-    const constructs = endpoints("constructs");
-    if (constructs.kind !== "ok") return constructs;
+      const signature = signatureOf(conversion, identity);
+      if (signature.kind !== "complete") return refusal(unit, signature);
+      const previous = constructs.get(signature.value);
+      if (previous !== undefined) {
+        if (previous.authored !== authored)
+          throw new TypeError("front: a construct offer cannot retain competing original signatures");
+        continue;
+      }
+      const retain = admitTypePublicationStep(typeWork, 1, 1);
+      if (retain !== null) return refusal(unit, retain);
+      constructs.set(signature.value, { signature: signature.value, authored });
+    }
     inventory = { members: rows.value.map(row => row.header), indexes: indexes.sort(compareIndexSignatures),
-      calls: calls.value, constructs: constructs.value };
+      calls: [...calls].sort((first, second) => first - second),
+      constructs: [...constructs.values()].sort((first, second) => first.signature - second.signature) };
     return done(inventory);
   };
   const member: MemberDescriptionRecipe["member"] = (unit, selector, access) => {

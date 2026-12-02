@@ -2,8 +2,8 @@ import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { DefId, SigId, TyId } from "../ids/contract.js";
 import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction,
   substitute, substituteSignature, typePublicationRefusalOf } from "../ir-types/index.js";
-import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionInventory, MemberDescriptionRecipe,
-  Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionRecipe,
+  Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, Signature, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
 import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
@@ -148,21 +148,26 @@ function accessorTypes(deps: DeclsDeps, member: Member, access: MemberTypeAccess
   return ready(selectMemberTypes(access, role => role === "read" ? read.value : write.value));
 }
 
-function constructorOf(deps: DeclsDeps, identity: SigId, unit: UnitRequest): ConstructorCorrespondence {
-  const signature = readSignature(deps.types, identity);
+function constructorOf(deps: DeclsDeps, signature: Signature, authored: SigId | null, unit: UnitRequest): ConstructorCorrespondence {
   if (signature.kind !== "construct") throw new TypeError("decls: a construct inventory requires an actual construct signature");
-  if (signature.declaration === null) return { signature: identity, declaration: null, body: null };
+  if (signature.declaration === null) {
+    if (authored !== null) throw new TypeError("decls: an implicit constructor has no authored endpoint");
+    return { signature: signature.id, declaration: null, body: null };
+  }
+  const original = authored === null ? null : authored === signature.id ? signature : readSignature(deps.types, authored);
+  if (original?.kind !== "construct" || original.declaration !== signature.declaration)
+    throw new TypeError("decls: a construct offer requires the original signature of its actual declaration");
   const node = declarationNode(deps, signature.declaration, unit);
   if (node.tsonic === null || !("signatures" in node.tsonic))
     throw new TypeError("decls: a constructor correspondence requires its actual checked endpoint");
-  const endpoints = node.tsonic.signatures.filter(endpoint => endpoint.signature === identity);
+  const endpoints = node.tsonic.signatures.filter(endpoint => endpoint.signature === original.id);
   const first = endpoints[0];
   if (first === undefined || endpoints.some(endpoint => endpoint.body !== first.body))
     throw new TypeError("decls: a constructor correspondence requires one agreeing actual body association");
-  return { signature: identity, declaration: signature.declaration, body: first.body };
+  return { signature: signature.id, declaration: signature.declaration, body: first.body };
 }
 
-function describeInventory(deps: DeclsDeps, receiver: TyId, term: MemberDescriptionInventory,
+function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInventory, "members" | "indexes" | "calls" | "constructs">,
   unit: UnitRequest, constructors: readonly ConstructorCorrespondence[]): MemberInventory {
   const accessors: AccessorCorrespondence[] = [];
   for (const member of term.members) {
@@ -191,7 +196,8 @@ function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, un
   const keys = finishTypeTransform(deps, substitute(deps.types, keyRoots, bindings, deps.typeExpansion, deps.typeWork), recipe.origin, unit);
   if (keys.kind === "refused") return keys;
   const endpoints = finishTypeTransform(deps,
-    substituteSignature(deps.types, [...row.calls, ...row.constructs], bindings, deps.typeExpansion, "lexical", deps.typeWork), recipe.origin, unit);
+    substituteSignature(deps.types, [...row.calls, ...row.constructs.map(offer => offer.signature)],
+      bindings, deps.typeExpansion, "lexical", deps.typeWork), recipe.origin, unit);
   if (endpoints.kind === "refused") return endpoints;
   const indexes = row.indexes.map((index, position) => {
     const key = keys.value[position];
@@ -204,7 +210,7 @@ function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, un
     return signature;
   };
   const calls = [...new Set(row.calls.map((_, position) => boundAt(position)))].sort((first, second) => first - second);
-  const constructors = row.constructs.map((identity, position) => ({ ...constructorOf(deps, identity, unit),
+  const constructors = row.constructs.map((offer, position) => ({ ...constructorOf(deps, readSignature(deps.types, offer.signature), offer.authored, unit),
     signature: boundAt(row.calls.length + position) })).sort((first, second) => first.signature - second.signature);
   const constructs = [...new Set(constructors.map(row => row.signature))];
   return ready(describeInventory(deps, receiver, { members: row.members, indexes, calls, constructs }, unit, constructors));
@@ -232,7 +238,10 @@ export const membersOf: MembersOf = (deps, receiver) => {
     const indexes = term.kind === "shape" ? term.indexes.map(index => ({ origin: index.origin, key: index.key,
       readonly: index.readonly })) : [];
     inventory = describeInventory(deps, receiver, { members, indexes, calls: term.calls, constructs: term.constructs }, unit,
-      term.constructs.map(signature => constructorOf(deps, signature, unit)));
+      term.constructs.map(identity => {
+        const signature = readSignature(deps.types, identity);
+        return constructorOf(deps, signature, signature.declaration === null ? null : identity, unit);
+      }));
   } else throw new TypeError(`decls: membersOf requires the actual retained checker inventory for ${term.kind}`);
   return { kind: "done", value: { kind: "ok", value: inventory, positions: [{ position: { kind: "result" }, error: null }],
     diagnostics: [], emissions: [] } };

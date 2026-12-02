@@ -267,7 +267,7 @@ export interface MemberDescriptionInventory {
   readonly members: readonly MemberInventoryEntry[];
   readonly indexes: readonly IndexInventoryEntry[];
   readonly calls: readonly SigId[];
-  readonly constructs: readonly SigId[];
+  readonly constructs: readonly { readonly signature: SigId; readonly authored: SigId | null }[];
 }
 
 export interface MemberDescriptionRecipe {
