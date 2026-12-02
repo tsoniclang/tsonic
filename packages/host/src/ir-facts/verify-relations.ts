@@ -104,15 +104,17 @@ export const sameBindings = (left: ArtifactBindings, right: ArtifactBindings): b
 export const ownerKey = (owner: RelationalOwner): string => encodeKey([owner.kind, owner.kind === "body"
   ? executionKey(owner.execution) : summaryKey(owner.key)]);
 
-const nodeSiteData = (node: SourceNodeRef): KeyData => node.kind === "body"
+type RelationalSiteData = readonly (string | number | null)[];
+
+const nodeSiteData = (node: SourceNodeRef): RelationalSiteData => node.kind === "body"
   ? ["node", "body", node.value.body, node.value.node] : ["node", "item", node.value.owner, node.value.node];
 
-const declaredSiteData = (identity: LibraryExportIdentity, ordinal: number): KeyData => [
+const declaredSiteData = (identity: LibraryExportIdentity, ordinal: number): RelationalSiteData => [
   "declared", identity.module.providerId, identity.module.providerVersion, identity.module.packageName,
   identity.module.moduleSpecifier, identity.module.providerModuleId, identity.exportId, identity.memberId, identity.signatureId, ordinal,
 ];
 
-const relationalSiteData = (site: RelationalSite): KeyData => site.kind === "node"
+const relationalSiteData = (site: RelationalSite): RelationalSiteData => site.kind === "node"
   ? nodeSiteData(site.node) : declaredSiteData(site.identity, site.site);
 
 export const escapeData = (target: EscapeTarget): KeyData => {
@@ -292,6 +294,14 @@ export const verifyRelationalArena = (
   const violations: Violation<FactsRule, FactsSite>[] = [];
   const report = (rule: FactsRule, site: FactsSite, text: string): DataflowStop | null =>
     recordFinding(account, violations, "last", rule, site, text);
+  let canonical: RelationalArena | null | undefined;
+  const readCanonical = (): DataflowStop | null => {
+    if (canonical !== undefined) return null;
+    const lookup = chargeWork(account, 1);
+    if (lookup !== null) return lookup;
+    canonical = context.arenaOf(owner);
+    return accountFailure(account);
+  };
   const checkSite = (site: RelationalFindingSite): DataflowStop | null => {
     if (site.kind === "declared-site") {
       if (!context.libraryExportExists(site.identity)) {
@@ -356,12 +366,14 @@ export const verifyRelationalArena = (
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
     const producer = requirePresent(producerRows[index], missingRow);
+    const previousFindings = violations.length;
     const site: FactsSite = { kind: "producer", owner, producer: producer.id };
     if (producer.id !== index || !validIndex(producer.id, producerRows.length)) { const stop = report("producer-id-dense", site, "Producer IDs must equal their dense arena positions."); if (stop !== null) return stop; }
     if (producer.path !== null && (!validIndex(producer.path, arena.projections.length) || !Object.is(arena.projections[producer.path]?.id, producer.path))) {
       { const stop = report("producer-resolves", site, "A producer projection must resolve in its own relational arena."); if (stop !== null) return stop; }
     }
     let identity: KeyData;
+    let allocation: RelationalSiteData | null = null;
     switch (producer.kind) {
       case "allocation": {
         const work = chargeWork(account, 1);
@@ -369,7 +381,8 @@ export const verifyRelationalArena = (
         const occurrence = relationalSite(owner, producer.at);
         const stop = checkSite(occurrence);
         if (stop !== null) return stop;
-        identity = occurrence.kind === "node" ? nodeSiteData(occurrence.at) : declaredSiteData(occurrence.identity, occurrence.site);
+        allocation = occurrence.kind === "node" ? nodeSiteData(occurrence.at) : declaredSiteData(occurrence.identity, occurrence.site);
+        identity = allocation;
         break;
       }
       case "parameter":
@@ -437,10 +450,39 @@ export const verifyRelationalArena = (
     const key = encodeKey([producer.kind, producer.path, identity]);
     if (producers.has(key)) { const stop = report("producer-unique", site, "A producer identity and projection must identify exactly one arena row."); if (stop !== null) return stop; }
     producers.add(key);
+    if (allocation === null || previousFindings !== violations.length) continue;
+    const lookup = readCanonical();
+    if (lookup !== null) return lookup;
+    if (canonical === null || canonical === undefined || canonical === arena) continue;
+    const row = chargeWork(account, 1);
+    if (row !== null) return row;
+    const expected = canonical.producers[index];
+    if (expected === producer) continue;
+    let matches = false;
+    if (expected?.kind === "allocation" && Object.is(expected.id, index)) {
+      const opening = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (opening !== null) return opening;
+      const occurrence = relationalSiteData(expected.at);
+      matches = occurrence.length === allocation.length;
+      for (let position = 0; matches && position < occurrence.length; position += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const actual = allocation[position];
+        const authorized = occurrence[position];
+        if (typeof actual === "string" && typeof authorized === "string") {
+          const width = chargeWork(account, actual.length + authorized.length);
+          if (width !== null) return width;
+        }
+        matches = Object.is(actual, authorized);
+      }
+    }
+    if (!matches) {
+      const stop = report("producer-resolves", site, "An allocation producer retains its actual construction occurrence in this relational arena.");
+      if (stop !== null) return stop;
+    }
   }
-  const lookup = chargeWork(account, 1);
+  const lookup = readCanonical();
   if (lookup !== null) return lookup;
-  const canonical = context.arenaOf(owner);
   if (canonical === null) {
     { const stop = report("cross-owner-qualified", ownerSite(owner), "The actual relational owner must resolve to its canonical arena."); if (stop !== null) return stop; }
   }
