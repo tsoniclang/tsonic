@@ -2840,6 +2840,180 @@ test("ordered default entries execute real child MIR and capture the actual earl
   }
 });
 
+async function lowerAuthoredEntries(fixture, input) {
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const ready = typed.value;
+  const statements = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes;
+  const interner = checked.value.types;
+  const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
+    defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: ready.declarationOf,
+    bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner, bodyOf: instance => ready.bodies.get(instanceKey(instance)) ?? null };
+  return name => {
+    const declaration = statements.find(node => node.kind === "FunctionDeclaration" && node.name?.text === name);
+    assert.equal(declaration !== undefined, true, name);
+    const required = ready.required.operations.find(row => row.kind === "body" && row.execution.instance.body === declaration.tsonic.body);
+    assert.equal(required !== undefined, true, name);
+    const instance = required.execution.instance;
+    const identity = instanceKey(instance);
+    const body = run.bodyOf(instance);
+    const offered = ready.required.provided.get(identity);
+    const internal = body.params.flatMap(header => {
+      if (header.initializer.kind !== "ready-default") return [];
+      const selected = { body: header.tsonic.initializer, bindings: body.bindings };
+      const child = run.bodyOf(selected);
+      assert.equal(child !== null && child.root === header.initializer.root, true, name);
+      return [{ instance: selected, captures: child.captures, signature: child.signature }];
+    });
+    const unit = { request: { query: "mirBody", key: identity }, position: { kind: "result" } };
+    const deps = lowerMirDeps(run, unit);
+    const attempt = (maximumRecords, signatures = []) => lowerRequired({ ...deps, limits: { maximumRecords }, signatureOf: id => {
+      signatures.push(id);
+      return deps.signatureOf(id);
+    } }, body, internal, offered);
+    const lowered = attempt(deps.limits.maximumRecords);
+    assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+    const mir = lowered.value;
+    const context = mirVerificationContext(run, body, offered);
+    assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+    const size = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
+      + mir.blocks.reduce((count, block) => count + block.statements.length, 0);
+    const cut = (maximum, signatures) => {
+      const diagnostic = resourceLimitDiagnostic({ owner: "lower-mir", limit: "lower-mir.maximumRecords", maximum,
+        site: { kind: "source", origin: body.root.origin }, unit });
+      assert.deepEqual(attempt(maximum, signatures), { kind: "refused", diagnostics: [diagnostic] }, `${name} at ${maximum}`);
+    };
+    return { body, context, cut, instance, internal, mir, offered, size, attempt };
+  };
+}
+
+test("authored MIR: sparse offered entries share ordered defaults after the written body is lowered", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    function choose(first: boolean = true, second = first): boolean { return !second; }
+    export function omit(): boolean { return choose(); }
+    export function supply(flag: boolean): boolean { return choose(flag, flag); }
+  `;
+  let ordinarySize;
+  for (const [roots, expected] of [[["supply"], [2]], [["omit"], [0]], [["omit", "supply"], [2, 0]]]) {
+    const selected = await lowerAuthoredEntries(fixture, analysisInput(fixture, "sdk-minimal", source, roots));
+    const { body, context, cut, internal, mir, offered, size, attempt } = selected("choose");
+    assert.deepEqual(offered, expected);
+    assert.deepEqual(providedCountsOf(mir), expected);
+    const expression = body.root.statements.nodes[0].expression;
+    assert.equal(expression.kind, "PrefixUnaryExpression");
+    const ordinary = mir.blocks[0];
+    assert.equal(ordinary.terminator.kind, "return");
+    assert.equal(ordinary.statements.filter(row => row.tir.node === expression.id && row.kind === "assign" && row.value.kind === "unary").length, 1);
+    const formals = body.params.map(header => header.tsonic);
+    for (const [position, entry] of mir.entries.entries()) {
+      const path = walk(mir, { entry: position });
+      assert.equal(path.end, "return");
+      assert.equal(path.events.at(-1).record === ordinary.terminator, true);
+      const defaults = internalCallsOn(path);
+      assert.deepEqual(defaults.map(calleeNameOf), formals.slice(entry.provided).map(formal => formal.initializer));
+      assert.deepEqual(defaults.map(call => destinationRootOf(mir, call)), formals.slice(entry.provided)
+        .map(formal => sourceLocal(mir, formal.local.local)));
+      if (entry.provided === 2) assert.equal(entry.block, 0);
+      else assert.deepEqual(capturedRootsOf(mir, defaults[1]), [sourceLocal(mir, formals[0].local.local)]);
+      if (expected.length === 2 && entry.provided === 0) {
+        const unoffered = { provided: 1, block: defaults[1].block };
+        const crossed = verifyMir({ ...mir, entries: [mir.entries[0], unoffered, entry] }, context);
+        assert.deepEqual(crossed, { kind: "complete",
+          violations: [{ rule: "entries-exact", site: { kind: "body", body: body.body }, detail: [] }] });
+      }
+    }
+    if (!expected.includes(0)) {
+      assert.deepEqual(internal, []);
+      ordinarySize = size;
+      assert.equal(body.params.every(header => header.initializer.kind === "checked-default"), true);
+    } else {
+      const signatures = [];
+      cut(ordinarySize - 1, signatures);
+      assert.deepEqual(signatures, []);
+      cut(ordinarySize, signatures);
+      assert.deepEqual(signatures, [body.signature], "the first suffix block must be admitted before its initializer opens");
+    }
+    for (let maximum = 0; maximum < size; maximum += 1) cut(maximum);
+    assert.deepEqual(attempt(size), { kind: "ok", value: mir, diagnostics: [] });
+  }
+});
+
+test("authored MIR: a trailing native rest is incoming even when the fixed argument is omitted", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const input = await nativeInt32Input(fixture, `
+    function measure(flag?: boolean, ...tail: Native[]): Native { return tail.length; }
+    export function omit(): Native { return measure(); }
+    export function supply(): Native { return measure(undefined, 17, 23); }
+  `, true, ["omit", "supply"]);
+  const facts = input.snapshot.nativeFacts;
+  const selected = await lowerAuthoredEntries(fixture, { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...facts,
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: facts.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row),
+  } } });
+  const { body, cut, instance, mir, offered, size, attempt } = selected("measure");
+  assert.deepEqual(offered, [1, 0]);
+  assert.deepEqual(providedCountsOf(mir), [1, 0]);
+  const [fixed, rest] = body.params;
+  assert.deepEqual([fixed.tsonic.role, rest.tsonic.role, rest.initializer.kind], ["optional", "rest", "none"]);
+  const restLocal = sourceLocal(mir, rest.tsonic.local.local);
+  assert.deepEqual(mir.locals[restLocal].role, { kind: "parameter", index: 1 });
+  assert.equal(mir.locals[restLocal].mode, "by-value");
+  const supplied = walk(mir, { entry: 0 });
+  const omitted = walk(mir, { entry: 1 });
+  assert.deepEqual([supplied.end, omitted.end], ["return", "return"]);
+  const initialized = path => path.events.filter(row => row.node === fixed.id || row.node === rest.id);
+  assert.deepEqual(initialized(supplied), []);
+  const [absence, jump] = initialized(omitted);
+  assert.deepEqual(initialized(omitted).map(row => [row.node, row.kind]), [[fixed.id, "assign"], [fixed.id, "goto"]]);
+  assert.equal(rootLocalOf(mir, absence.record.place), sourceLocal(mir, fixed.tsonic.local.local));
+  assert.deepEqual(mir.constants[absence.record.value.operand.constant].value, { kind: "literal", value: { kind: "absence" } });
+  assert.equal(jump.record.target, 0);
+  assert.equal(omitted.events.at(-1).record === supplied.events.at(-1).record, true);
+  for (const [name, provided, values] of [["omit", 0, []], ["supply", 1, [17n, 23n]]]) {
+    const caller = selected(name);
+    const callNode = caller.body.root.statements.nodes[0].expression;
+    const application = callNode.tsonic.application.decision;
+    assert.equal(instanceKey(application.callee.activation), instanceKey(instance));
+    const calls = at(caller.mir, callNode.id, "call");
+    const starts = caller.mir.blocks.filter(block => block.terminator.kind === "array-start");
+    assert.deepEqual([calls.length, starts.length], [1, 1]);
+    const [call] = calls;
+    const [start] = starts;
+    assert.equal(start.terminator.range, null);
+    const path = caller.mir.blocks[start.terminator.next];
+    assert.deepEqual(path.statements.filter(row => row.kind === "array-element").map(row => {
+      assert.equal(row.operand.kind, "constant");
+      return [row.start, row.part, caller.mir.constants[row.operand.constant].value];
+    }), values.map((numerator, part) => [start.id, part,
+      { kind: "literal", value: { kind: "number", token: String(numerator), value: { numerator, denominator: 1n, negativeZero: false } } }]));
+    assert.deepEqual(path.statements.filter(row => row.kind === "array-finish").map(row => row.start), [start.id]);
+    assert.equal(path.terminator === call.record, true);
+    assert.deepEqual(call.record.arguments.map(argument => argument.kind), [provided === 0 ? "omitted" : "value", "value"]);
+    if (provided === 0) {
+      assert.deepEqual(application.arguments[0], { kind: "omitted", parameter: 0, value: { kind: "absence" } });
+    } else {
+      const suppliedAbsence = callNode.arguments.nodes[0];
+      assert.equal(suppliedAbsence.tsonic.resolution.kind, "intrinsic-value");
+      assert.deepEqual(application.arguments[0], { kind: "provided", parameter: 0, expression: suppliedAbsence.id });
+    }
+    assert.deepEqual(call.record.arguments[1].operand, { kind: "place", place: start.terminator.place });
+  }
+  for (let maximum = 0; maximum < size; maximum += 1) cut(maximum);
+  assert.deepEqual(attempt(size), { kind: "ok", value: mir, diagnostics: [] });
+});
+
 test("nested call arguments execute in authored order and protect only genuinely exposed earlier values", () => {
   for (const passing of ["by-value", "byref-readwrite"]) {
     const name = `call.nested.${passing}`;
