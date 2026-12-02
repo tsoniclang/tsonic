@@ -1,7 +1,7 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, CallConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { AuthoredExecutableOffers, ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
@@ -562,10 +562,11 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": yield node.operand; return;
     case "BinaryExpression": yield node.left; yield node.right; return;
     case "ConditionalExpression": yield node.condition; yield node.whenTrue; yield node.whenFalse; return;
-    case "CallExpression":
+    case "CallExpression": case "NewExpression":
       yield node.expression;
-      for (const argument of node.arguments.nodes)
-        yield argument.kind === "SpreadElement" ? argument.expression : argument;
+      if (node.arguments !== null)
+        for (const argument of node.arguments.nodes)
+          yield argument.kind === "SpreadElement" ? argument.expression : argument;
       return;
     case "ObjectLiteralExpression":
       if (node.tsonic.role !== "layout-quote") yield* node.properties.nodes;
@@ -596,7 +597,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
     fact = target.kind === "unavailable" && target.reason === "checker-error" ? target : node.tsonic.views.read;
   }
   else if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit") fact = node.tsonic.value.views.read;
-  if (node.kind === "CallExpression") {
+  if (node.kind === "CallExpression" || node.kind === "NewExpression") {
     const application = node.tsonic.application;
     if (application.kind === "unavailable") fact = application;
     else {
@@ -604,14 +605,14 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
       if (resolvedSignature.kind === "unavailable" && resolvedSignature.reason === "checker-error") {
         const group = candidates.kind === "available" ? body.candidateLists[candidates.value] : undefined;
         if (group === undefined || candidates.kind !== "available" || group.id !== candidates.value)
-          return callerDefect(PORT, "an original rejected call retains its actual candidate list");
+          return callerDefect(PORT, "an original rejected application retains its actual candidate list");
         fact = resolvedSignature;
       }
     }
-  }
-  if (fact !== null) collectOriginalFact(deps, fact, diagnostics);
-  if (node.kind === "CallExpression" && node.typeArguments !== null)
-    for (const argument of node.typeArguments.nodes) collectOriginalFact(deps, argument.tsonic.type, diagnostics);
+    if (fact !== null) collectOriginalFact(deps, fact, diagnostics);
+    if (node.typeArguments !== null)
+      for (const argument of node.typeArguments.nodes) collectOriginalFact(deps, argument.tsonic.type, diagnostics);
+  } else if (fact !== null) collectOriginalFact(deps, fact, diagnostics);
 }
 
 function collectOriginalFact(deps: InferenceInputs, fact: CapturedFact<unknown>, diagnostics: Set<Diagnostic>): void {
@@ -633,8 +634,9 @@ function resolvedValueName(deps: InferenceInputs, resolution: HirResolution): Hi
   return answer.kind === "available" ? answer.value : answer;
 }
 
-function* checkerCallChildren(deps: InferenceInputs, body: BodyId, call: CallExpression<CheckedPhase>, application: HirApplication): Generator<HirNode> {
-  yield call.expression;
+function* checkerApplicationChildren(deps: InferenceInputs, body: BodyId,
+  node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, application: HirApplication): Generator<HirNode> {
+  yield node.expression;
   for (const argument of application.arguments) {
     const actual = deps.checkedNodeOf({ kind: "body", value: { body, node: argument.expression } });
     if (actual === null || actual.id !== argument.expression)
@@ -776,8 +778,9 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
         }
       }
     }
-    const children = cut !== null && current.kind === "CallExpression" && current.tsonic.application.kind === "available"
-      ? checkerCallChildren(deps, body.body, current, current.tsonic.application.value) : childrenOf(current, statementList);
+    const children = cut !== null && (current.kind === "CallExpression" || current.kind === "NewExpression")
+      && current.tsonic.application.kind === "available"
+      ? checkerApplicationChildren(deps, body.body, current, current.tsonic.application.value) : childrenOf(current, statementList);
     pending.push({ parent: current, children, next: 0 });
   }
   if (cut !== null && diagnostics.size === 0) return cut.request;

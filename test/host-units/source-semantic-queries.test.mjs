@@ -2037,6 +2037,25 @@ test("actual type production exposes its first qualified work and entry refusals
   }
 });
 
+test("rejected construction reports independent original checker evidence before generating constraints", () => {
+  const actual = ready(`
+    export function rejected(): boolean {
+      new Box<boolean>(1);
+      return missing;
+    }
+    class Box<T> { constructor(value: T) {} }
+  `);
+  const [callable] = actual.checked.tree.statements.nodes;
+  const group = actual.inputs.groups.find(row => row.bodies.includes(callable.tsonic.body));
+  assert.ok(group);
+  const original = actual.checked.checkerDiagnostics;
+  assert.deepEqual(original.map(row => row.code.rendered), ["TS2345", "TS2304"]);
+  const result = actual.database.run(actual.queries.solutionOf, group.id);
+  assert.equal(result.kind, "refused");
+  assert.deepEqual(result.diagnostics.map(row => row.code.rendered), ["TS2345", "TS2304"]);
+  assert.equal(result.diagnostics.every((row, index) => row === original[index]), true);
+});
+
 test("constructor constraints request their own construct endpoint without making the instance result a body operand", () => {
   const program = ready(`
     function control(): boolean { return true; }
