@@ -5474,30 +5474,33 @@ function requiredCallReference(scope: CaptureScope, node: Node): RawNodeRef | nu
 
 type SelectedCall = Extract<ResolvedCallSelectionEvidence, { readonly kind: "applicable" }>["selection"];
 
-function contributedFormalType(scope: CaptureScope, application: ResolvedCheckedCallCandidateEvidence["application"],
-  contribution: ResolvedCallInferenceContribution): Type | undefined {
+function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedCallCandidateEvidence["application"],
+  contribution: ResolvedCallInferenceContribution): { readonly member: Type; readonly index: number | null } | null | undefined {
   if (contribution.sourcePath.length !== 0) return undefined;
   const { origin, formalPath, formalRootType } = contribution;
-  if (formalPath.length === 0) return formalRootType;
+  if (formalPath.length === 0) return null;
   if (origin.kind !== "argument" || formalPath.length !== 1 || !admit(scope, "edges")) return undefined;
   const projection = formalPath[0];
-  if (projection?.kind !== "union-member" || projection.owner !== formalRootType || projection.member !== contribution.typeParameter)
+  if (projection?.kind !== "union-member" || projection.owner !== formalRootType || projection.member !== contribution.typeParameter
+    || !admit(scope, "edges"))
     return undefined;
   const parameter = application.signatureShape.parameters[origin.parameterIndex];
   const declaration = parameter?.declaration;
   const ast = scope.checked.ast;
   if (parameter?.index !== origin.parameterIndex || parameter.rest || !parameter.optional ||
     declaration === undefined || ast.parent(declaration) !== application.signatureShape.declaration ||
-    ast.kindName(declaration) !== "KindParameter" || !admit(scope, "edges")) return undefined;
+    ast.kindName(declaration) !== "KindParameter") return undefined;
   const formal = ast.as.AsParameterDeclaration(declaration);
   const annotation = formal?.Type;
-  if (formal === undefined || (formal.Initializer === undefined) === (formal.QuestionToken === undefined)
-    || annotation === undefined || !admit(scope, "edges"))
+  if (formal === undefined || formal.DotDotDotToken !== undefined ||
+    (formal.Initializer === undefined) === (formal.QuestionToken === undefined) ||
+    annotation === undefined || !admit(scope, "edges"))
     return undefined;
   const written = sourceType(scope, { kind: "annotation", node: annotation });
   if (written?.type !== projection.member || written.causes.length !== 0) return undefined;
   const arms = undefinedUnionArms(scope, formalRootType);
-  return arms?.value === projection.member && arms.valueIndex === projection.index ? arms.value : undefined;
+  if (arms?.value !== projection.member || !Object.is(arms.valueIndex, projection.index)) return undefined;
+  return { member: arms.value, index: formal.Initializer === undefined ? arms.valueIndex : null };
 }
 
 function contextualTupleContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
@@ -5630,8 +5633,8 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
       contributions.push({ declaration: parameter, origin: { kind: "contextual-result", subject: invocation }, ...projected });
       continue;
     }
-    const formalType = contributedFormalType(scope, application, contribution);
-    if (formalType === undefined) {
+    const arm = contributedFormalArm(scope, application, contribution);
+    if (arm === undefined) {
       if (scope.meter.refusal !== null) return null;
       throw new TypeError("front: projected, tail or receiver inference contribution capture is not implemented");
     }
@@ -5641,8 +5644,13 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     if (declaration === null) return null;
     const source = rawType(scope, () => withoutTypeCause(contribution.sourceRootType), component(scope, subject, null), null);
     if (source === null) return null;
-    const formal = rawType(scope, () => withoutTypeCause(formalType), component(scope, declaration, origin.kind === "argument"
-      ? { kind: "parameter", signature: original, index: origin.parameterIndex } : { kind: "result", signature: original }), null);
+    const selector = component(scope, declaration, origin.kind === "argument"
+      ? { kind: "parameter", signature: original, index: origin.parameterIndex } : { kind: "result", signature: original });
+    if (selector === null) return null;
+    const armIndex = arm?.index ?? null;
+    if (armIndex !== null && !admit(scope, "edges")) return null;
+    const position = armIndex === null ? selector : component(scope, declaration, { kind: "union-member", index: armIndex }, selector);
+    const formal = rawType(scope, () => withoutTypeCause(arm === null ? contribution.formalRootType : arm.member), position, null);
     if (formal === null) return null;
     contributions.push({ declaration: parameter, origin: { ...origin, subject }, source, formal });
   }

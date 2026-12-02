@@ -1,6 +1,107 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { lowerSingleCheckedModule, captureSingleModule, loadFrontFixture, rawComponentPath } from "./fixtures/front/checked-module.mjs";
+
+test("a supplied optional argument preserves its actual original omission arm in Checked", async () => {
+  const fixture = await loadFrontFixture();
+  const source = "function witness<T>(value?:T, other?:T):boolean { return true; } "
+    + "export function run(flag:boolean):boolean { return witness(flag, flag); }";
+  const { module, raw, checked, definitions, interner, exports } = fixture.checkedModuleOf(source);
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const original = source.replace(", other?:T", "").replace("witness(flag, flag)", "witness(flag)");
+  const verified = captureSourceBarrier(analysisInput(fixture, "sdk-minimal", original));
+  assert.equal(verified.kind, "ok", JSON.stringify(verified.diagnostics));
+  const [call] = raw.calls;
+  const signature = raw.types.signatures[call.declarationOrder.value[0]];
+  const [candidate] = raw.types.candidates[call.candidates].candidates;
+  const contributions = candidate.inferenceContributions.value;
+  assert.deepEqual(contributions.map(row => [row.origin.kind, row.origin.parameterIndex]), [["argument", 0], ["argument", 1]]);
+  const paths = contributions.map((row, index) => {
+    const formal = raw.types.types[row.formal];
+    const { members } = raw.types.types[signature.parameters[index].type].form.value;
+    const arm = members.findIndex(member => raw.types.types[member].form.value.kind === "parameter");
+    const path = rawComponentPath(raw.types.components, raw.types.components[formal.component]);
+    assert.deepEqual(path, [{ kind: "parameter", signature: signature.id, index }, { kind: "union-member", index: arm }]);
+    assert.deepEqual(formal.form, raw.types.types[members[arm]].form);
+    return path;
+  });
+  const body = checked.bodies.find(row => row.candidateLists.length !== 0);
+  const lowered = body.candidateLists[0].candidates[0].contributions;
+  assert.equal(lowered.length, contributions.length);
+  for (const [index, row] of lowered.entries()) {
+    const [slot, arm] = row.component.path;
+    assert.deepEqual(row.component.root, { kind: "item", value: { owner: definitions.rows.find(def => def.node === signature.declaration.node).definition,
+      node: signature.declaration.node } });
+    assert.equal(row.source.value.node, contributions[index].origin.subject.node);
+    assert.deepEqual(slot, { kind: "parameter", signature: slot.signature, index });
+    assert.deepEqual(arm, { kind: "optional-value" });
+    const original = fixture.types.readSignature(interner, slot.signature);
+    assert.deepEqual(original.owner, row.component.root);
+    const parameter = original.parameters[index];
+    assert.equal(parameter.kind, "optional");
+    const formal = fixture.types.readType(interner, parameter.type);
+    assert.equal(formal.kind, "optional");
+    assert.deepEqual(fixture.types.readType(interner, formal.value), { kind: "param", parameter: row.parameter });
+  }
+  const opened = fixture.openedModule(source.replace("value?:T,", "value?:T|undefined,"));
+  assert.equal(opened.module, module);
+  assert.throws(() => captureSingleModule(fixture.front, opened.deps, opened.program, opened.module),
+    /projected, tail or receiver inference contribution capture is not implemented/u);
+
+  const [first, second] = contributions;
+  const assertRejected = (types, reason) => {
+    const deps = { ...fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source),
+      exportsOf: requested => requested === module ? exports : null };
+    assert.throws(() => lowerSingleCheckedModule(fixture.front, deps, { ...raw, types }), reason);
+  };
+  assertRejected({ ...raw.types, candidates: raw.types.candidates.map(list => list.id !== call.candidates ? list : {
+    ...list, candidates: [{ ...candidate, inferenceContributions: { kind: "available", value: [{ ...first, formal: second.formal }, second] } }],
+  }) }, /original parameter selector/u);
+  const firstComponent = raw.types.types[first.formal].component;
+  const wrongArm = 1 - paths[0][1].index;
+  assertRejected({ ...raw.types, components: raw.types.components.map(component => component.id !== firstComponent ? component
+    : { ...component, path: { ...component.path, step: { kind: "union-member", index: wrongArm } } }) }, /actual original omission arm/u);
+  assertRejected({ ...raw.types, signatures: raw.types.signatures.map(row => row !== signature ? row : {
+    ...row, parameters: [{ ...row.parameters[0], type: row.parameters[1].type }, row.parameters[1]],
+  }) }, /actual original omission formal/u);
+
+  const { createTypeConversion, convertRawType, signatureOf } = await import("../../packages/host/dist/front/type-conversion.js");
+  const { lowerCall } = await import("../../packages/host/dist/front/lower-calls.js");
+  const node = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === call.invocation.node);
+  const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
+  for (const id of [signature.id, candidate.application.signature]) assert.equal(signatureOf(ready, id).kind, "complete");
+  for (const id of [candidate.application.signatureArguments[0].argument.value, first.source, second.source])
+    assert.equal(convertRawType(ready, id).kind, "complete");
+  const parents = contributions.map(contribution => raw.types.components[raw.types.types[contribution.formal].component].path.prefix);
+  assert.equal(parents.every(parent => parent !== null), true);
+  for (const [extraWork, maximumCreatedRecords, dimension, expected] of [
+    [0, 10, "work", []],
+    [1, 10, "work", [0]],
+    [100, 0, "created-records", [0]],
+    [100, 2, null, [0, 1]],
+  ]) {
+    const observed = [];
+    const components = raw.types.components.slice();
+    for (const [ordinal, parent] of parents.entries()) Object.defineProperty(components, parent, { get() {
+      observed.push(ordinal);
+      return raw.types.components[parent];
+    } });
+    const typeWork = fixture.types.createTypePublicationWork({ maximumWork: node.arguments.nodes.length + extraWork, maximumCreatedRecords });
+    const conversion = { ...ready, typeWork, deps: { ...ready.deps, typeWork }, raw: { ...raw, types: { ...raw.types, components } } };
+    const lower = () => lowerCall(conversion, node, call, { kind: "available", value: null });
+    const result = lower();
+    if (dimension === null) {
+      assert.equal(result.kind, "complete");
+    } else {
+      assert.equal(result.kind, "resource-limit");
+      assert.equal(result.dimension, dimension);
+      assert.equal(result === fixture.types.admitTypePublicationStep(typeWork, 0), true);
+      assert.equal(result === lower(), true);
+    }
+    assert.deepEqual(observed, expected, `work+${extraWork}; records ${maximumCreatedRecords}`);
+  }
+});
 
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {
   const fixture = await loadFrontFixture();

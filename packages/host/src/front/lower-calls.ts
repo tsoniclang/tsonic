@@ -1,8 +1,8 @@
 import type { RawSignatureId, RawTypeId, TyId } from "../ids/contract.js";
 import type * as Hir from "../ir-hir/contract.js";
-import type { ComponentSelector, TypeBinding } from "../ir-types/contract.js";
+import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { RawCallCandidate, RawCallSelection, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef } from "./contract.js";
+import type { RawCallCandidate, RawCallSelection, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
 import { sameSource, sourceOccurrence } from "./bindings.js";
 import { convertRawType, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
@@ -76,6 +76,63 @@ function contextualTuplePath(conversion: TypeConversion, source: RawComponent, f
   if (to.path?.prefix !== null || to.path.step.kind !== "result" || to.path.step.signature !== signature)
     return fail("a contextual tuple contribution must retain the actual original result selector");
   return { kind: "complete", value: slots.reverse() };
+}
+
+function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, original: Signature,
+  slot: number, index: number, binder: RawNodeRef): ConversionResult<void> {
+  const { deps, raw: { types }, typeWork } = conversion;
+  if (!Object.is(index, 0) && index !== 1) return fail("an inference contribution must select its actual original omission arm");
+  const parameterStop = admitTypePublicationStep(typeWork, 2);
+  if (parameterStop !== null) return parameterStop;
+  const parameter = declared.parameters[slot];
+  const checked = original.parameters[slot];
+  if (parameter?.declaration == null || parameter.kind !== "optional" || !parameter.acceptsOmission || parameter.initializer !== null ||
+    checked?.kind !== "optional" || !checked.acceptsOmission || checked.initializer !== null ||
+    checked.declaration !== deps.definitionOf(parameter.declaration))
+    return fail("an inference contribution must select its actual original omission formal");
+  const rootStop = admitTypePublicationStep(typeWork, 2);
+  if (rootStop !== null) return rootStop;
+  const root = types.types[parameter.type];
+  const component = types.components[parameter.component];
+  const union = root?.form.kind === "available" ? root.form.value : null;
+  if (root?.id !== parameter.type || root.component !== parameter.component || component?.id !== parameter.component ||
+    declared.owner === null || !sameSource(component.root, declared.owner) ||
+    component.path?.prefix !== null || component.path.step.kind !== "parameter" ||
+    component.path.step.signature !== declared.id || component.path.step.index !== slot ||
+    union?.kind !== "union" || union.members.length !== 2)
+    return fail("an inference contribution must select its actual original omission formal");
+  const readArm = (ordinal: number): ConversionResult<RawCheckedType> => {
+    const stop = admitTypePublicationStep(typeWork, 2);
+    if (stop !== null) return stop;
+    const id = union.members[ordinal];
+    const arm = id === undefined ? undefined : types.types[id];
+    const child = arm === undefined ? undefined : types.components[arm.component];
+    if (arm === undefined || arm.id !== id || child?.id !== arm.component || child.id <= component.id ||
+      child.path?.prefix !== component.id || child.path.step.kind !== "union-member" || child.path.step.index !== ordinal ||
+      !sameSource(child.root, component.root))
+      return fail("an inference contribution must select its actual original omission arm");
+    return { kind: "complete", value: arm };
+  };
+  const selected = readArm(index);
+  if (selected.kind !== "complete") return selected;
+  const bound = selected.value.form;
+  if (bound.kind !== "available" || bound.value.kind !== "parameter" || !sameSource(bound.value.parameter, binder))
+    return fail("an inference contribution must select its actual original omission arm");
+  const absent = readArm(1 - index);
+  if (absent.kind !== "complete") return absent;
+  const absence = absent.value.form;
+  if (absence.kind !== "available" || absence.value.kind !== "scalar" || absence.value.scalar !== "undefined")
+    return fail("an inference contribution must select its actual original omission arm");
+  const checkedStop = admitTypePublicationStep(typeWork, 2);
+  if (checkedStop !== null) return checkedStop;
+  const formal = readType(deps.types, checked.type);
+  const mapped = typeOf(conversion, selected.value.id);
+  if (mapped.kind !== "complete") return mapped;
+  const payload = readType(deps.types, mapped.value);
+  if (formal?.kind !== "optional" || formal.value !== mapped.value ||
+    payload?.kind !== "param" || payload.parameter !== deps.definitionOf(binder))
+    return fail("an inference contribution must retain its actual checked omission payload and binder");
+  return { kind: "complete", value: undefined };
 }
 
 export function verifyFiniteCallTransport(conversion: TypeConversion, call: RawCall,
@@ -231,10 +288,10 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
       const formal = raw.types.types[contribution.formal];
       const sourceComponent = source === undefined ? undefined : raw.types.components[source.component];
       const formalComponent = formal === undefined ? undefined : raw.types.components[formal.component];
-      const rawSelector = formalComponent?.path?.step;
       if (parameter === undefined || declaration === null || source?.id !== contribution.source || sourceComponent === undefined
         || !sameSource(sourceComponent.root, origin.subject) || formal?.id !== contribution.formal || formalComponent === undefined
-        || !sameSource(formalComponent.root, original) || formal.form.kind !== "available" || formal.form.value.kind !== "parameter"
+        || formalComponent.id !== formal.component || !sameSource(formalComponent.root, original)
+        || formal.form.kind !== "available" || formal.form.value.kind !== "parameter"
         || !sameSource(formal.form.value.parameter, declaration))
         return fail("an inference contribution must retain its genuine source and original formal components");
       const qualifiedSource = sourceOccurrence(deps, origin.subject);
@@ -271,8 +328,23 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
           type: { kind: "available", value: sourceType } });
         continue;
       }
-      if (formalComponent.path?.prefix !== null)
+      const formalPath = formalComponent.path;
+      if (formalPath === null)
         return fail("an unprojected inference contribution must retain its direct original formal selector");
+      let rawSelector = formalPath.step;
+      let omissionArm: number | null = null;
+      if (formalPath.prefix !== null) {
+        if (origin.kind !== "argument" || rawSelector.kind !== "union-member")
+          return fail("an unprojected inference contribution must retain its direct original formal selector");
+        const stop = admitTypePublicationStep(deps.typeWork);
+        if (stop !== null) return stop;
+        const parent = raw.types.components[formalPath.prefix];
+        if (parent?.id !== formalPath.prefix || parent.id >= formalComponent.id || parent.path?.prefix !== null ||
+          !sameSource(parent.root, original))
+          return fail("an omission arm must retain its actual original parameter selector");
+        omissionArm = rawSelector.index;
+        rawSelector = parent.path.step;
+      }
       let selector: ComponentSelector;
       let role: Hir.HirInferenceContribution["role"];
       let declaredFormal: RawTypeId | undefined;
@@ -285,7 +357,7 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
           return fail("an argument contribution must retain its actual argument and original parameter selector");
         selector = { kind: "parameter", signature: declaredSignature.value, index: origin.parameterIndex };
         role = "argument";
-        declaredFormal = declared.parameters[origin.parameterIndex]?.type;
+        if (omissionArm === null) declaredFormal = declared.parameters[origin.parameterIndex]?.type;
       } else {
         if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation) || rawSelector?.kind !== "result"
           || rawSelector.signature !== originalId)
@@ -294,12 +366,22 @@ function lowerCandidate(conversion: TypeConversion, node: Call, candidate: RawCa
         role = "context";
         declaredFormal = declared.result.kind === "available" ? declared.result.value : undefined;
       }
-      const actual = declaredFormal === undefined ? undefined : raw.types.types[declaredFormal]?.form;
-      if (actual?.kind !== "available" || actual.value.kind !== "parameter" || !sameSource(actual.value.parameter, declaration))
-        return fail("an inference contribution must name the actual original signature's formal binder");
+      if (omissionArm === null) {
+        const actual = declaredFormal === undefined ? undefined : raw.types.types[declaredFormal]?.form;
+        if (actual?.kind !== "available" || actual.value.kind !== "parameter" || !sameSource(actual.value.parameter, declaration))
+          return fail("an inference contribution must name the actual original signature's formal binder");
+      } else {
+        if (selector.kind !== "parameter" || originalSignature === undefined)
+          return fail("an omission arm must retain its actual original parameter selector");
+        const arm = verifyOmissionArm(conversion, declared, originalSignature, selector.index, omissionArm, declaration);
+        if (arm.kind !== "complete") return arm;
+      }
       const type = typeOf(conversion, contribution.source);
       if (type.kind !== "complete") return type;
-      contributions.push({ parameter, role, source: qualifiedSource.occurrence, component: { root: qualifiedFormal, path: [selector] },
+      const stop = omissionArm === null ? null : admitTypePublicationStep(deps.typeWork, 1, 1);
+      if (stop !== null) return stop;
+      const path: readonly ComponentSelector[] = omissionArm === null ? [selector] : [selector, { kind: "optional-value" }];
+      contributions.push({ parameter, role, source: qualifiedSource.occurrence, component: { root: qualifiedFormal, path },
         type: { kind: "available", value: type.value } });
     }
   }
