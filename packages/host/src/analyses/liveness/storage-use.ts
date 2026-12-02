@@ -104,13 +104,18 @@ function reverseRows<Value>(analysis: Analysis, rows: Value[], first: number): b
 }
 function storeEdges(analysis: Analysis, terminator: MirTerminator, edges: readonly Edge[], entryOf: (target: BlockId) => Bits,
   block: BlockId, stores: StoreLiveness[], writes: boolean[]): boolean {
+  let previousStore: Edge | null = null;
   for (const edge of edges) {
     if (!work(analysis)) return false;
-    if (edge.writes === null) continue;
+    const place = edge.writes;
+    if (place === null) continue;
+    if (previousStore !== null && previousStore.role === edge.role && previousStore.target === edge.target
+      && previousStore.writes === place) continue;
     if (!resultRow(analysis)) return false;
     stores.push({ node: terminator.tir.node, point: { block, statement: null }, edge: edge.role,
-      observed: observed(analysis, edge.writes, entryOf(edge.target)) });
-    captureWrite(analysis, edge.writes, writes);
+      observed: observed(analysis, place, entryOf(edge.target)) });
+    captureWrite(analysis, place, writes);
+    previousStore = edge;
   }
   if (terminator.kind === "call") for (const row of terminator.arguments) {
     if (!work(analysis)) return false;
