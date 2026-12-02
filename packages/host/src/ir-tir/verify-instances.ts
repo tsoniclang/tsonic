@@ -53,8 +53,23 @@ export const verifyDeclarationNames = (
 ): void => {
   const parents = new Map<NodeId, Extract<TirNode, { readonly kind: "PropertySignature" | "MethodSignature" }>>();
   const eligible = new Set<NodeId>();
+  const markName = (root: TirNode): void => {
+    const pending = [root];
+    for (let child = pending.pop(); child !== undefined; child = pending.pop()) {
+      if (eligible.has(child.id)) continue;
+      eligible.add(child.id);
+      if (child.tsonic !== null && (!("role" in child.tsonic) || child.tsonic.role !== "declaration-name-expression"))
+        emit("occurrence-role", child, "every nonexecuting name-expression payload asserts syntax role only");
+      for (const nested of typedSyntaxChildren(child)) pending.push(nested);
+    }
+  };
   for (const node of nodes) if (node.kind === "PropertySignature" || node.kind === "MethodSignature") parents.set(node.id, node);
   for (const node of nodes) {
+    if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
+      && node.tsonic.selection.kind === "decided") {
+      const location = node.tsonic.selection.decision.decision.location;
+      if (location.kind === "static" && location.qualifier === "name") markName(node.expression);
+    }
     if (node.kind !== "ComputedPropertyName" || node.tsonic.kind !== "declaration") continue;
     const checked = originals.get(node.id);
     const originalParent = checked?.parent === null || checked?.parent === undefined ? undefined : originals.get(checked.parent);
@@ -85,14 +100,7 @@ export const verifyDeclarationNames = (
       }
     }
     if (!same) emit("occurrence-role", node, "a declaration name retains its one original checked key fact and causes");
-    const pending: TirNode[] = [node.expression];
-    for (let child = pending.pop(); child !== undefined; child = pending.pop()) {
-      if (eligible.has(child.id)) continue;
-      eligible.add(child.id);
-      if (child.tsonic !== null && (!("role" in child.tsonic) || child.tsonic.role !== "declaration-name-expression"))
-        emit("occurrence-role", child, "every nonexecuting name-expression payload asserts syntax role only");
-      for (const nested of typedSyntaxChildren(child)) pending.push(nested);
-    }
+    markName(node.expression);
   }
   for (const node of nodes) if (node.tsonic !== null && "role" in node.tsonic
     && node.tsonic.role === "declaration-name-expression" && !eligible.has(node.id))

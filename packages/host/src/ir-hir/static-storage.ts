@@ -1,0 +1,81 @@
+import type { DefId } from "../ids/contract.js";
+import type { CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode } from "./contract.js";
+import { resolveModuleBindingOn } from "./bindings.js";
+
+function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRead): boolean | null {
+  let current = node;
+  while (current.kind === "ParenthesizedExpression") {
+    if (!read.admit(1, 0)) return null;
+    current = current.expression;
+  }
+  if (current.kind !== "Identifier") return false;
+  if (!read.admit(1, 0)) return null;
+  if (current.tsonic.role !== "value") return false;
+  let resolution = current.tsonic.resolution;
+  if (resolution.kind === "binding") {
+    const reference = resolution.occurrence;
+    const resolved = resolveModuleBindingOn(read, reference, (work, records) => read.admit(work, records) ? null : reference);
+    if (!("target" in resolved)) return null;
+    if (resolved.target.kind !== "available" || resolved.target.value.kind !== "declarations")
+      return false;
+    resolution = resolved.target.value;
+  }
+  if (resolution.kind !== "declarations") return false;
+  for (let position = 0; position < resolution.definitions.length; position += 1) {
+    if (!read.admit(1, 0)) return null;
+    if (resolution.definitions[position] === definition) return true;
+  }
+  return false;
+}
+
+export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = (occurrence, read) => {
+  if (!read.admit(1 + occurrence.body.length, 0)) return null;
+  const access = read.nodeOf({ kind: "body", value: occurrence });
+  if (access?.kind !== "PropertyAccessExpression" || access.id !== occurrence.node || access.questionDotToken !== null) return null;
+  if (!read.admit(1, 0)) return null;
+  const receiver = access.expression;
+  const receiverId = receiver.id;
+  if (!read.admit(1 + occurrence.body.length, 0) ||
+    read.nodeOf({ kind: "body", value: { body: occurrence.body, node: receiverId } }) !== receiver) return null;
+  const payload = receiver.tsonic;
+  if (payload === null) return null;
+  const value = "value" in payload ? payload.value : payload;
+  if (!("views" in value) || value.views.read.kind !== "available") return null;
+  const carrier = value.views.read.value;
+  if (!read.admit(1, 0)) return null;
+  const type = read.typeOf(carrier);
+  if (type?.kind !== "declared" || type.facet !== "value" || type.arguments.length !== 0 || type.extent !== null) return null;
+  if (!read.admit(1 + type.definition.length, 0)) return null;
+  const qualifier = read.itemOf(type.definition);
+  if (qualifier?.kind !== "ClassDeclaration" && qualifier?.kind !== "ClassExpression"
+    || qualifier.tsonic.definition !== type.definition) return null;
+  const phase = access.tsonic;
+  if (phase.role !== "value" && phase.role !== "assignment-target"
+    || phase.origins.kind !== "available" || phase.origins.value.length !== 1 || !read.admit(1, 0)) return null;
+  const origin = phase.origins.value[0];
+  if (origin?.kind !== "declared" || !read.admit(1 + origin.declaration.length, 0)) return null;
+  const selected = read.itemOf(origin.declaration);
+  if (selected?.kind !== "PropertyDeclaration" || selected.tsonic.declaration.kind !== "definition"
+    || selected.tsonic.declaration.definition !== origin.declaration || selected.tsonic.parent === null
+    || selected.flags.includes("Ambient") || selected.tsonic.core.provider.kind !== "available"
+    || selected.tsonic.core.provider.value !== null) return null;
+  if (!read.admit(1 + selected.tsonic.parent.length, 0)) return null;
+  const owner = read.itemOf(selected.tsonic.parent);
+  if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || selected.parent !== owner.id
+    || owner.tsonic.definition !== selected.tsonic.parent || selected.origin.module !== owner.origin.module
+    || owner.flags.includes("Ambient")) return null;
+  const modifiers = selected.modifiers?.nodes;
+  if (modifiers === undefined) return null;
+  let staticField = false;
+  for (let position = 0; position < modifiers.length; position += 1) {
+    if (!read.admit(1, 0)) return null;
+    const modifier = modifiers[position];
+    if (modifier?.kind === "DeclareKeyword") return null;
+    if (modifier?.kind === "StaticKeyword") staticField = true;
+  }
+  if (!staticField) return null;
+  const named = className(receiver, type.definition, read);
+  if (named === null || !read.admit(1, 3)) return null;
+  return { occurrence, receiver: { body: occurrence.body, node: receiverId }, carrier,
+    field: { owner: origin.declaration, node: selected.id }, qualifier: named ? "name" : "evaluate" };
+};

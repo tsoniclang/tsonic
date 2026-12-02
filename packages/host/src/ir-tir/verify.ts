@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, SourceNodeRef
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
-import { checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
+import { checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
   checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
@@ -71,9 +71,12 @@ function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, bo
   const referenceArgument = (request: ReferenceArgumentRequest) => body === undefined ? null
     : checkedReferenceArgumentViewOf({ ...request, body }, { bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
       typeOf: type => input.types.terms[type], admit: work });
+  const staticField = (node: NodeId) => body === undefined ? null
+    : checkedClassStaticFieldOf({ body: body.body, node }, { bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
+      typeOf: type => input.types.terms[type], admit: work });
   return { field: (access: PropertyAccessExpression<CheckedPhase>) => fields()?.field(access) ?? null,
     presence: (operand: HirNode, access: "read" | "write") => fields()?.presence(operand, access) ?? null,
-    referenceArgument, work, stop: () => stopped, missing: () => missing };
+    staticField, referenceArgument, work, stop: () => stopped, missing: () => missing };
 }
 
 function sameReferenceView<Stop extends object>(actual: ReferenceArgumentView, selected: ReferenceArgumentView,
@@ -1195,7 +1198,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
       const present = domain?.kind === "optional-value" ? domain.present : witness?.storage === narrowing.source ? witness.present : null;
       if (read?.kind !== "available" || read.value !== narrowing.result || selection.kind !== "decided"
-        || selection.decision.decision.location.kind !== "data" || selection.decision.decision.read !== narrowing.source
+        || selection.decision.decision.location.kind === "accessor" || selection.decision.decision.read !== narrowing.source
         || present !== narrowing.result)
         emit("refinement-destination", node, "a narrowed field requires its completed native storage and actual checked read endpoint");
     }
@@ -1664,10 +1667,21 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           || (selected.kind === "read-write" && (selected.read !== storage.read || member.decision.read !== storage.read)))
           emit("access-location", member.node, "reference-held field assignment must retain its actual checked write and reached read types");
       }
-      const holding = fields.field(original);
+      const { location, primary } = member.decision;
+      const receiver = table === null ? undefined : input.types.terms[table.receiver];
+      if (location.kind === "static" || receiver?.kind === "declared" && receiver.facet === "value") {
+        const actual = fields.staticField(original.id);
+        const stopped = fields.stop();
+        if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+        if (location.kind === "static"
+          ? actual === null || primary !== actual.field.owner || location.field.owner !== actual.field.owner || location.field.node !== actual.field.node
+            || location.qualifier !== actual.qualifier || table?.receiver !== actual.carrier
+          : actual !== null)
+          emit("access-location", member.node, "class static access must retain its actual declaring field and qualifier");
+      }
+      const holding = location.kind === "static" ? null : fields.field(original);
       const stopped = fields.stop();
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
-      const { location, primary } = member.decision;
       if (holding !== null) {
         if (table?.receiver !== holding.receiver || primary !== holding.field || location.kind !== "data"
           || location.receiver !== "by-reference" || location.check.kind !== "none")

@@ -48,6 +48,8 @@ export function textCheckRequirement(value: CheckRequirement): TextWork {
 export function textAccessLocation(value: AccessLocation): TextWork {
   return deferred(value, () => {
     switch (value.kind) {
+      case "static":
+        return record(value.kind, [field("field", textItemNodeRef(value.field)), field("qualifier", text(value.qualifier))]);
       case "data":
         return record(value.kind, [
       field("check", textCheckRequirement(value.check)),

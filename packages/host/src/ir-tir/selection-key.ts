@@ -12,7 +12,8 @@ const each = <Value>(values: readonly Value[], project: (value: Value) => KeyDat
 const endpointKey = (endpoint: HirCallableEndpoint | null): KeyData => endpoint === null ? null : callableEndpointKey(endpoint);
 
 const locationKey = (location: AccessLocation): KeyData => location.kind === "accessor" ? [location.kind]
-  : [location.kind, location.check.kind === "none" ? [location.check.kind] : [location.check.kind, location.check.failure], location.receiver];
+  : location.kind === "static" ? [location.kind, location.field.owner, location.field.node, location.qualifier]
+    : [location.kind, location.check.kind === "none" ? [location.check.kind] : [location.check.kind, location.check.failure], location.receiver];
 
 const componentKey = ({ root, path }: TypeComponent): KeyData => [root.kind,
   root.kind === "body" ? root.value.body : root.value.owner, root.value.node, encodeSelectorPath(path)];

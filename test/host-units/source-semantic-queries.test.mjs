@@ -150,6 +150,83 @@ const visitBindingScopes = (module, bodyOf, scopeOf) => (target, subject, visit)
 const LIMITS = { maximumVariablesPerGroup: 128, maximumAtomicContributionsPerGroup: 256 };
 const GRAPH = { maximumWork: 65536, maximumResultEntries: 65536 };
 
+test("class static access binds the declaring field and distinguishes name qualification from evaluation", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseSolution, printSolution } = irInfer;
+  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const elaborate = wiring.elaborate.elaborate;
+  const recorded = [];
+  tester.mock.method(wiring.elaborate, "elaborate", (deps, input) => {
+    const result = elaborate(deps, input);
+    if (input.typing.kind !== "ready" || result.kind !== "ok") return result;
+    const decisions = input.typing.solution.constraints.filter(row => row.constraint.body === input.body.body && row.decision.kind === "member");
+    if (decisions.length === 0) return result;
+    const bytes = printSolution(input.typing.solution);
+    const parsed = parseSolution(bytes);
+    assert.equal(parsed.kind, "parsed");
+    assert.equal(printSolution(parsed.value), bytes);
+    const tirText = printTir(result.value);
+    const parsedTir = parseTir(tirText);
+    assert.equal(parsedTir.kind, "parsed");
+    assert.equal(printTir(parsedTir.value), tirText);
+    const root = result.value.root;
+    assert.equal(root.kind, "Block");
+    const [statement] = root.statements.nodes;
+    const typed = statement.kind === "ReturnStatement" ? statement.expression : statement.expression.left;
+    for (const row of decisions) {
+      const at = input.typing.constraints.constraints[row.constraint.index].occurrence;
+      assert.equal(typed.kind, "PropertyAccessExpression");
+      assert.equal(typed.id, at.node);
+      const member = row.decision.member;
+      assert.deepEqual(typed.tsonic.selection.decision.decision.location, member.location);
+      const receiver = typed.expression;
+      recorded.push({ access: typed.tsonic.role, field: member.location.field, qualifier: member.location.qualifier,
+        receiver: receiver.tsonic.role });
+    }
+    return result;
+  });
+  const prefix = "class Base { static flag:boolean=false; } class Derived extends Base {} ";
+  for (const [source, access, qualifier] of [
+    ["export function run():boolean { return Derived.flag; }", "value", "name"],
+    ["export function run():void { (Derived).flag=true; }", "assignment-target", "name"],
+    ["export function run(held:typeof Derived):boolean { return held.flag; }", "value", "evaluate"],
+  ]) {
+    const last = recorded.length;
+    const input = analysisInput(fixture, "sdk-minimal", prefix + source, ["run"]);
+    assert.throws(() => analyzeHostProgram(input), /module statement ClassDeclaration/u);
+    assert.equal(recorded.length, last + 1);
+    const row = recorded[last];
+    assert.equal(row.access, access);
+    assert.equal(row.qualifier, qualifier);
+    assert.equal(row.receiver, qualifier === "name" ? "declaration-name-expression" : "value");
+    assert.match(row.field.owner, /;Base\/flag\]$/u);
+    assert.equal(row.field.node, 3);
+  }
+  const resume = wiring.infer.resumeSolveGroup;
+  let crossedLocation = location => ({ ...location, qualifier: "evaluate" });
+  let crossed = 0;
+  tester.mock.method(wiring.infer, "resumeSolveGroup", (...args) => {
+    const solved = resume(...args);
+    if (solved.kind !== "done" || solved.value.kind !== "ok") return solved;
+    const solution = solved.value.value.solution;
+    const constraints = solution.constraints.map(row => {
+      const decision = row.decision;
+      if (decision.kind !== "member" || decision.member.location.kind !== "static") return row;
+      crossed += 1;
+      return { ...row, decision: { ...decision, member: { ...decision.member,
+        location: crossedLocation(decision.member.location) } } };
+    });
+    return { ...solved, value: { ...solved.value, value: { ...solved.value.value, solution: { ...solution, constraints } } } };
+  });
+  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix
+    + "export function run():boolean { return Derived.flag; }", ["run"])), /inference group violates access-location/u);
+  crossedLocation = () => ({ kind: "data", check: { kind: "none" }, receiver: "by-reference" });
+  assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix
+    + "export function run():boolean { return Derived.flag; }", ["run"])), /inference group violates access-location/u);
+  assert.equal(crossed, 2);
+});
+
 test("an unopened named array rest retains one authored tail formal without acquiring an entry", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -2275,6 +2352,7 @@ test("recursive generic inference defers the candidate with its distinct placed 
       }) },
     placedSignatureOf: identity => identity === original.body ? original.signature : null,
     readySourceField: program.inputs.inference.readySourceField,
+    readyStaticField: program.inputs.inference.readyStaticField,
     authoredCallOffersOf: () => null,
     ...program.verification(group, publication.constraints, publication) }).map(row => row.rule);
   assert.deepEqual(verify({ ...deferred, invocation: { ...deferred.invocation, input: { ...deferred.invocation.input,
@@ -2381,6 +2459,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const placed = new Map(publication.solution.bodies.map(body => [body.body, body.signature]));
   const invalid = irInfer.verifyInference({ group, constraints: publication.constraints.constraints, contributions: publication.contributions,
     solution: crossed, placedSignatureOf: body => placed.get(body) ?? null, readySourceField: program.inputs.inference.readySourceField,
+    readyStaticField: program.inputs.inference.readyStaticField,
     authoredCallOffersOf: () => null,
     ...program.verification(group, publication.constraints, publication) });
   assert.deepEqual(invalid.map(({ rule, detail }) => [rule, detail.map(part => part.value)]), [["endpoint-agreement", ["completion"]]]);
@@ -3895,7 +3974,8 @@ test("reference argument mapping verifies the actual finalized source slot, not 
     ...program.verification(group, publication.constraints, publication), types: fixture.types.viewTypes(program.interner),
     group, constraints: publication.constraints.constraints, contributions: publication.contributions, solution,
     placedSignatureOf: body => publication.placed.get(body)?.signature.id ?? null,
-    readySourceField: program.inputs.inference.readySourceField, selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null,
+    readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
+    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null,
   });
   assert.deepEqual(verify(publication.solution), []);
   const crossed = { ...mapping, view: { ...mapping.view, caller: mapping.view.formal } };
@@ -3946,7 +4026,8 @@ test("actual selected member constraints retain their checked origins and distin
   assert.deepEqual(inferIr.parseConstraints(inferIr.printConstraints(set)), { kind: "parsed", value: set });
   const verification = program.verification(group, generated.value.value, null);
   assert.deepEqual(inferIr.verifyInference({ ...verification, group, constraints: generated.value.value.constraints, placedSignatureOf: () => null,
-    readySourceField: program.inputs.inference.readySourceField, authoredCallOffersOf: () => null, contributions: [], solution: null,
+    readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
+    authoredCallOffersOf: () => null, contributions: [], solution: null,
     bindingScopes: set.constraints.filter(constraint => constraint.kind === "flow" || constraint.kind === "member")
       .map(() => program.descriptions.get(source.owner).generics) }), []);
   const scheme = program.inputs.inference.rules.constraints.member;

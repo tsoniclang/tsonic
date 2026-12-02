@@ -127,7 +127,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   nativeArrayPlanSchema: () => RecordSchema<NativeArrayPlan>): DecisionValuesSchemas {
   const { hirCallableEndpointSchema } = captureValues;
   const { ruleIdentitySchema } = constraints;
-  const { bindingVectorSchema, bodySchema, defSchema, memberKeySchema, memberOriginSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
+  const { bindingVectorSchema, bodySchema, defSchema, itemNodeRefSchema, memberKeySchema, memberOriginSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
   const { typeComponentSchema } = evidence;
   const embeddingDecisionSchema: RecordSchema<EmbeddingDecision> = unionSchema<EmbeddingDecision>("EmbeddingDecision",
     () => [identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema], value => {
@@ -171,9 +171,10 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const accessLocationSchema: RecordSchema<AccessLocation> = unionSchema<AccessLocation>("AccessLocation",
-    () => [dataLocationSchema, accessorLocationSchema], value => {
+    () => [dataLocationSchema, staticLocationSchema, accessorLocationSchema], value => {
     switch (value.kind) {
       case "data": return dataLocationSchema.stage(value);
+      case "static": return staticLocationSchema.stage(value);
       case "accessor": return accessorLocationSchema.stage(value);
     }
   });
@@ -186,6 +187,12 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
 
   const accessorLocationSchema = recordSchema<AccessorLocationRecord>("AccessorLocation", "accessor", () => {
     return { fields: [], value: () => ({ kind: "accessor" }) };
+  });
+  const staticQualifierSchema = enumSchema<"name" | "evaluate">("StaticQualifier", ["name", "evaluate"]);
+  const staticLocationSchema = recordSchema<AccessLocation & { readonly kind: "static" }>("StaticLocation", "static", read => {
+    const field = read("field", () => itemNodeRefSchema, value => value.field);
+    const qualifier = read("qualifier", () => staticQualifierSchema, value => value.qualifier);
+    return { fields: [field, qualifier], value: () => ({ kind: "static", field: field.value(), qualifier: qualifier.value() }) };
   });
 
   const receiverAccessSchema = enumSchema<ReceiverAccess>("ReceiverAccess", ["in-place","by-reference"]);

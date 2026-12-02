@@ -357,15 +357,25 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
     case "op": case "construct-literal": case "protocol": pending.push({ kind: "operation", value: decision.operation }); break;
     case "member": {
       memberReferences(input, decision.member, site, endpoints, output);
+      const location = decision.member.location;
+      const member = constraint?.value.kind === "member" ? constraint.value : null;
+      const receiver = member === null ? undefined : context.finalizedType(member.receiver);
+      const carrier = receiver === undefined ? undefined : input.types.terms[receiver];
+      const source = member !== null && carrier?.kind === "declared" && carrier.facet === "value"
+        ? input.readyStaticField(member.occurrence) : null;
+      if (location.kind === "static" ? source === null || source.carrier !== receiver
+        || source.field.owner !== location.field.owner || source.field.node !== location.field.node
+        || source.qualifier !== location.qualifier || decision.member.primary !== source.field.owner : source !== null)
+        emit(output, "access-location", site, "static-field");
       const refinement = decision.refinement;
       if (refinement !== null) {
-        const source = input.types.terms[refinement.source];
-        const domain = source === undefined ? null : optionalValueDomainOf(source, type => input.types.terms[type] ?? null);
+        const term = input.types.terms[refinement.source];
+        const domain = term === undefined ? null : optionalValueDomainOf(term, type => input.types.terms[type] ?? null);
         const qualified = domain?.kind !== "optional-value" && constraint?.value.kind === "member"
           ? input.readySourceField(constraint.value.occurrence) : null;
         const reference = qualified?.presence?.storage === refinement.source && qualified.field === decision.member.primary
           && qualified.presence.present === refinement.result && refinement.failure === input.selectedNativeFacts.absentAccessFailure;
-        if (constraint?.value.kind !== "member" || constraint.value.access !== "read" || decision.member.location.kind !== "data"
+        if (constraint?.value.kind !== "member" || constraint.value.access !== "read" || location.kind === "accessor"
           || decision.member.read !== refinement.source || !reference && (domain?.kind !== "optional-value" || domain.present !== refinement.result))
           emit(output, "operation-types", site, "refinement");
         pending.push({ kind: "proof", value: refinement.proof });

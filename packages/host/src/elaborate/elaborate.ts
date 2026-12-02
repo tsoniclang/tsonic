@@ -12,7 +12,7 @@ import type { BodyInstance, LiteralValue, TypeEvidence, TypeTerm } from "../ir-t
 import { admitTypePublicationStep, artifactBindingsKey, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
-import { declarationAlias, declarationInterface, declarationModifiers, declarationType } from "./declarations.js";
+import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
 
 const failure = (kind: string, what: string, origin: Origin | null): InvariantFailure =>
   ({ owner: "elaborate", query: null, origin, message: `${kind}: ${what}` });
@@ -1591,10 +1591,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
             tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection };
           }
           read.members.add(position);
-          expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: expressionOf(node.expression),
+          const location = member.location;
+          const receiver = location.kind === "static" && location.qualifier === "name"
+            ? declarationNameExpression(node.expression) : expressionOf(node.expression);
+          expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
               tsonic: { role: "property-name", key: member.key } }, tsonic };
-        } else visit(node.expression);
+        } else {
+          const location = members[position]?.member.location;
+          if (location?.kind !== "static" || location.qualifier !== "name") visit(node.expression);
+        }
         return;
       case "CallExpression":
         if (building) {

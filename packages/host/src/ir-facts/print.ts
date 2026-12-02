@@ -1,4 +1,4 @@
-import type { LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { ItemNodeRef, LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
@@ -146,10 +146,11 @@ const nodeRef = (writer: Writer, value: NodeRef): void => record(writer, "NodeRe
 const localRef = (writer: Writer, value: LocalRef): void => record(writer, "LocalRef", [
   ["body", () => identity(writer, "body", value.body)], ["local", () => identity(writer, "l", value.local)],
 ]);
+const itemRef = (writer: Writer, value: ItemNodeRef): void => record(writer, "ItemNodeRef", [
+  ["owner", () => identity(writer, "def", value.owner)], ["node", () => identity(writer, "n", value.node)],
+]);
 const sourceRef = (writer: Writer, value: SourceNodeRef): void => record(writer, value.kind, [
-  ["value", () => value.kind === "body" ? nodeRef(writer, value.value) : record(writer, "ItemNodeRef", [
-    ["owner", () => identity(writer, "def", value.value.owner)], ["node", () => identity(writer, "n", value.value.node)],
-  ])],
+  ["value", () => value.kind === "body" ? nodeRef(writer, value.value) : itemRef(writer, value.value)],
 ]);
 const typeBinding = (writer: Writer, value: TypeBinding): void => {
   const common: Field[] = [["parameter", () => identity(writer, "def", value.parameter)]];
@@ -247,7 +248,8 @@ const checkRequirement = (writer: Writer, value: CheckRequirement): void =>
   record(writer, value.kind, value.kind === "required" ? [["failure", () => scalar(writer, value.failure)]] : []);
 const accessLocation = (writer: Writer, value: AccessLocation): void =>
   record(writer, value.kind, value.kind === "data"
-    ? [["check", () => checkRequirement(writer, value.check)], ["receiver", () => scalar(writer, value.receiver)]] : []);
+    ? [["check", () => checkRequirement(writer, value.check)], ["receiver", () => scalar(writer, value.receiver)]]
+    : value.kind === "static" ? [["field", () => itemRef(writer, value.field)], ["qualifier", () => scalar(writer, value.qualifier)]] : []);
 const memberDecision = (writer: Writer, value: MemberDecision): void => record(writer, "MemberDecision", [
   ["key", () => memberKey(writer, value.key)], ["origins", () => sequence(writer, value.origins, item => memberOrigin(writer, item))],
   ["selectedDeclarations", () => sequence(writer, value.selectedDeclarations, item => identity(writer, "def", item))],

@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
 import type { TyId } from "../ids/contract.js";
 import type {
-  AtomicContribution, BoundSourceObjectField, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
@@ -543,7 +543,10 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
-      const storage = node?.kind === "PropertyAccessExpression"
+      const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"
+        ? resolved(constraint.receiver) : null;
+      const staticField = receiver?.kind === "declared" && receiver.facet === "value" ? deps.staticField(constraint.occurrence) : null;
+      const storage = staticField === null && node?.kind === "PropertyAccessExpression"
         ? deps.sourceFields(item.set.body)?.field(node) ?? null
         : node?.kind === "BindingElement" && original?.kind === "declared" && constraint.access === "read"
           ? checkedSourceBindingFieldOf(deps.hirBody(item.set.body), node, constraint.key, original.declaration, {
@@ -553,8 +556,17 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           : null;
       const stop = admitTypePublicationStep(deps.typeWork, 0);
       if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
-      let boundStorage: BoundSourceObjectField | null = null;
-      if (storage !== null) {
+      let boundStorage: BoundMemberStorage | null = null;
+      if (staticField !== null) {
+        const definition = staticField.field.owner;
+        const paid = admitTypePublicationStep(deps.typeWork, 1 + definition.length, 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        const scoped = projectBindingScope(constraint.bindings, deps.bindingScopeOf(definition),
+          (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+        if (scoped.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, scoped.stop, origin, unit);
+        if (scoped.value === null) return callerDefect(PORT, "a static field needs its actual declaring scope");
+        boundStorage = { staticField, bindings: scoped.value };
+      } else if (storage !== null) {
         const declaration = storage.field;
         const paid = admitTypePublicationStep(deps.typeWork, 1 + declaration.length, 1);
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
@@ -590,7 +602,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         boundStorage = { field: storage, bindings: scoped.value };
       }
       let checkedRead: TyId | null = null;
-      if (storage !== null && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
+      if ((storage !== null || staticField !== null) && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
         const stopped = admitTypePublicationStep(deps.typeWork);
         if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
         const read = node.tsonic.value.views.read;

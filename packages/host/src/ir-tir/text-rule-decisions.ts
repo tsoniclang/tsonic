@@ -5,7 +5,7 @@ import type {
   BindingVector, MemberKey, MemberOrigin, ReferenceArgumentField, TypeComponent, TypeEvidence
 } from "../ir-types/contract.js";
 import type {
-  LocalRef, NodeRef
+  ItemNodeRef, LocalRef, NodeRef
 } from "../ids/contract.js";
 import type {
   HirCallableEndpoint
@@ -26,6 +26,7 @@ export interface RuleDecisionsTextReads {
   readonly work_MemberKey: TirRecordCodec<MemberKey>;
   readonly work_MemberOrigin: TirRecordCodec<MemberOrigin>;
   readonly work_NodeRef: TirRecordCodec<NodeRef>;
+  readonly work_ItemNodeRef: TirRecordCodec<ItemNodeRef>;
   readonly work_OperationIdentity: TirRecordCodec<OperationIdentity>;
   readonly exactArray: TirRecordCodec<NativeArrayConstructionOperation>;
   readonly work_OperationIdentity_conversion: TirRecordCodec<ConversionIdentity>;
@@ -89,12 +90,17 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .finish((field_check, field_receiver) => ({ kind: "data", check: field_check, receiver: field_receiver })));
   const work_AccessLocation_accessor: TirRecordCodec<AccessLocation & { readonly kind: "accessor" }> = defineRecord<AccessLocation & { readonly kind: "accessor" }>("AccessLocation#accessor", "AccessLocation", { field: "kind", value: "accessor" }, "accessor", null, null, fields => fields
     .finish(() => ({ kind: "accessor" })));
+  const staticLocation = defineRecord<AccessLocation & { readonly kind: "static" }>("AccessLocation#static", "AccessLocation", { field: "kind", value: "static" }, "static", null, null, fields => fields
+    .field("field", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.field), lazyReader(() => read.work_ItemNodeRef.reader))
+    .field("qualifier", "StaticQualifier", value => scalarWork("StaticQualifier", value.qualifier), literalReader<"name" | "evaluate">("StaticQualifier", ["name", "evaluate"]))
+    .finish((field, qualifier) => ({ kind: "static", field, qualifier })));
   const work_AccessLocation: TirRecordCodec<AccessLocation> = unionRecord<AccessLocation>("AccessLocation", (value: AccessLocation): TirTypedRecordWork => {
     switch (value.kind) {
       case "data": return work_AccessLocation_data.write(value);
+      case "static": return staticLocation.write(value);
       case "accessor": return work_AccessLocation_accessor.write(value);
     }
-  }, () => [work_AccessLocation_data.reader, work_AccessLocation_accessor.reader]);
+  }, () => [work_AccessLocation_data.reader, staticLocation.reader, work_AccessLocation_accessor.reader]);
   const work_OperationExecution_pure: TirRecordCodec<OperationExecution & { readonly kind: "pure" }> = defineRecord<OperationExecution & { readonly kind: "pure" }>("OperationExecution#pure", "OperationExecution", { field: "kind", value: "pure" }, "pure", null, null, fields => fields
     .finish(() => ({ kind: "pure" })));
   const arrayInitialization = defineRecord<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("OperationExecution#array-initialization", "OperationExecution", { field: "kind", value: "array-initialization" }, "array-initialization", null, null,

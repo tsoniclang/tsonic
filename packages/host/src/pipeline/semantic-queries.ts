@@ -256,7 +256,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
         const application = node?.kind === "CallExpression" && node.tsonic.application.kind === "available"
           ? node.tsonic.application.value : null;
         return application?.candidates.kind === "available" && application.candidates.value === list ? application.authoredOffers : null;
-      });
+      }, inference.readyStaticField);
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
       diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };
   }

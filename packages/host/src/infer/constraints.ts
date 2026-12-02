@@ -497,7 +497,7 @@ function inCurrentExecution(body: HirBody, node: HirNode): boolean {
     || node.kind === "VariableStatement" || node.kind === "Block" || node.kind === "IfStatement" || node.kind === "LabeledStatement"
     || node.kind === "WhileStatement" || node.kind === "DoStatement" || node.kind === "ForStatement"
     || node.kind === "SwitchStatement") return true;
-  if (node.kind === "FunctionDeclaration" || node.kind === "InterfaceDeclaration"
+  if (node.kind === "FunctionDeclaration" || node.kind === "ClassDeclaration" || node.kind === "InterfaceDeclaration"
     || node.kind === "TypeAliasDeclaration" || node.kind === "EnumDeclaration"
     || node.kind === "ImportDeclaration" || node.kind === "ExportDeclaration") return false;
   return notInferredYet(PORT, `a ${node.kind} in a module body`, node.origin);

@@ -1,7 +1,7 @@
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirAuthoredOffers, HirBindingViews, HirBody, HirCallableFamily, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { AtomicContribution, CaptureRow, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -45,6 +45,8 @@ export interface InferDeps<State> extends InferenceInputs {
   readonly rules: RuleTable<State>;
   readonly sourceFields: (body: BodyId) => CheckedSourceObjectFields | null;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
+  readonly staticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
+  readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
 }
 
 export interface DeclaredSignatureRequest {

@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamilyMember, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -434,6 +434,7 @@ export type OperationExecution =
 
 export type AccessLocation =
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
+  | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
   | { readonly kind: "accessor" };
 
 // The logical capture of one captured local. A captured location preserves its source location identity: the closure and
@@ -802,10 +803,13 @@ export interface BoundSourceObjectField {
   readonly bindings: BindingVector;
 }
 
+export type BoundMemberStorage = BoundSourceObjectField |
+  { readonly staticField: CheckedClassStaticField; readonly bindings: BindingVector };
+
 export interface MemberContributionScheme<State> {
   readonly enumerate: (input: EnumerationInput<MemberConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
-    readonly origin: Origin; readonly storage: BoundSourceObjectField | null; readonly checkedRead: TyId | null;
+    readonly origin: Origin; readonly storage: BoundMemberStorage | null; readonly checkedRead: TyId | null;
   }, work: RuleWork) =>
     MemberRuleStep<MemberRuleCompletion, State>;
 }
@@ -903,7 +907,7 @@ export interface RuleTable<State> {
   readonly embed: (input: EmbedInput, work: RuleWork) => UnitResult<BoundEmbedding>;
   readonly domainFit: (input: DomainFitInput) => Result<RuleOutcome<boolean>>;
   readonly memoryEquivalent: (input: MemoryEquivalentInput) => Result<RuleOutcome<boolean>>;
-  readonly member: (input: MemberInput, storage: BoundSourceObjectField | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
+  readonly member: (input: MemberInput, storage: BoundMemberStorage | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
@@ -1003,6 +1007,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly nodeExists: (node: SourceNodeRef) => boolean;
   readonly localExists: (local: LocalRef) => boolean;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
+  readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
 }
 

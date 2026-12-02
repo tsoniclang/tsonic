@@ -107,8 +107,17 @@ function prepareMember(scan: ProjectionInventory, value: MemberDecision): Prepar
   const bindings = prepareBindingsProjection(scan, value.bindings);
   if (bindings.kind === "refused") return bindings;
   const { key, origins, selectedDeclarations, primary, location } = value;
+  let selectedLocation = location;
+  if (location.kind === "static") {
+    const header = inventoryRecord(scan, 2);
+    if (header !== null) return { kind: "refused", stop: header };
+    const { field, qualifier } = location;
+    const item = inventoryRecord(scan, 2);
+    if (item !== null) return { kind: "refused", stop: item };
+    selectedLocation = { kind: "static", field: { owner: field.owner, node: field.node }, qualifier };
+  }
   return { kind: "copied", value: rewrite => ({
-    key, origins, selectedDeclarations, primary, location, bindings: bindings.value(rewrite),
+    key, origins, selectedDeclarations, primary, location: selectedLocation, bindings: bindings.value(rewrite),
     read: read === null ? null : rewrite.type(read), write: write === null ? null : rewrite.type(write),
     getter: getter(rewrite), setter: setter(rewrite),
   }) };

@@ -92,6 +92,7 @@ test("candidate requests borrow the checked bodyless endpoint and reject a cross
 function verifyRecord(program, record) {
   return irInfer.verifyInference({ ...record, ...verificationViews(program, record),
     placedSignatureOf: body => record.placements.get(body) ?? null, readySourceField: program.deps.readySourceField,
+    readyStaticField: program.deps.readyStaticField,
     authoredCallOffersOf: () => null });
 }
 
@@ -397,7 +398,8 @@ test("verified group placement retains the actual endpoint and rejects a same-ta
   const answer = first.handoff.answers[0];
   const foreign = second.handoff.answers[0];
   const views = verificationViews(program, first);
-  const complete = handoff => completeInference(first.group, first.generated, first, views, handoff, program.deps.hirBody, program.deps.readySourceField, () => null);
+  const complete = handoff => completeInference(first.group, first.generated, first, views, handoff, program.deps.hirBody,
+    program.deps.readySourceField, () => null, program.deps.readyStaticField);
   assert.equal(complete(first.handoff).placed.get(body) === answer.value, true);
   assert.equal(views.types.signatures[foreign.value.signature.id] === foreign.value.signature, true);
   assert.throws(() => complete({ ...first.handoff, answers: [foreign] }), /actual complete bindings/u);
@@ -414,7 +416,8 @@ test("verified group placement retains the actual endpoint and rejects a same-ta
   const crossedResult = { ...first, solution: { ...first.solution, bodies: [{ ...first.solution.bodies[0], signature: crossedId }] } };
   const crossedHandoff = { ...first.handoff, answers: [{ ...answer, value: { ...answer.value, signature: crossed } }] };
   assert.throws(() => completeInference(first.group, first.generated, crossedResult, verificationViews(program, crossedResult),
-    crossedHandoff, program.deps.hirBody, program.deps.readySourceField, () => null), /actual checked signature owner occurrence/u);
+    crossedHandoff, program.deps.hirBody, program.deps.readySourceField, () => null, program.deps.readyStaticField),
+  /actual checked signature owner occurrence/u);
   for (const request of [
     { ...answer.value.request, endpoint: "api-signature" },
     { ...answer.value.request, ordinal: 1 },

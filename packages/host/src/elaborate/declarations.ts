@@ -316,11 +316,11 @@ export function propertyName(node: Hir.PropertyName<Checked>): Hir.PropertyName<
   if ((node.kind === "StringLiteral" || node.kind === "NumericLiteral") && node.tsonic.role === "declaration-name")
     return { ...node, tsonic: { role: "declaration-name", declaration: node.tsonic.declaration } };
   if (node.kind === "ComputedPropertyName") return { ...node,
-    expression: nameExpression(node.expression), tsonic: { kind: "declaration", key: node.tsonic.key } };
+    expression: declarationNameExpression(node.expression), tsonic: { kind: "declaration", key: node.tsonic.key } };
   return fail(`The actual ${node.kind} declaration name requires its typed non-executing key-expression projection.`);
 }
 
-function nameExpression(root: Hir.Expression<Checked>): Hir.Expression<TypedPhase> {
+export function declarationNameExpression(root: Hir.Expression<Checked>): Hir.Expression<TypedPhase> {
   const completed = new Map<NodeId, Hir.Expression<TypedPhase>>();
   const pending: { readonly node: Hir.Expression<Checked>; readonly build: boolean }[] = [{ node: root, build: false }];
   const child = (node: Hir.Expression<Checked>): Hir.Expression<TypedPhase> => completed.get(node.id)

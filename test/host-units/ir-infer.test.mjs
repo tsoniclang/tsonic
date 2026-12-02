@@ -120,7 +120,8 @@ function verificationInput(records = {}) {
   const nodeMap = new Map(nodes.map(row => [row.owner.kind === "body" ? `body:${row.owner.value.body}` : `item:${row.owner.value.owner}`, new Set(row.ids)]));
   const localMap = new Map(locals.map(row => [row.body, new Set(row.ids)]));
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
-    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [], readySourceField: () => null,
+    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
+    readySourceField: () => null, readyStaticField: () => null,
     authoredCallOffersOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
@@ -2704,10 +2705,13 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
   ]), selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: typeGolden,
   getter: endpointGolden("api-signature"), setter: endpointGolden("api-body", bodyGolden), bindings: bindingGolden,
   location: accessorLocationGolden });
-  const dataMembers = checkGoldens.flatMap(check => ["in-place", "by-reference"].map(receiver =>
+  const staticField = recordGolden("ItemNodeRef", { owner: definitionGolden, node: scalarGolden(2, "n") });
+  const locations = [...checkGoldens.flatMap(check => ["in-place", "by-reference"].map(receiver => dataLocationGolden(check, receiver))),
+    ...["name", "evaluate"].map(qualifier => recordGolden("static", { field: staticField, qualifier: scalarGolden(qualifier) }, "static"))];
+  const dataMembers = locations.map(location =>
     recordGolden("MemberDecision", { key: textKeyGolden, origins: arrayGolden([recordGolden("declared", { declaration: definitionGolden }, "declared")]),
       selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: typeGolden,
-      getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location: dataLocationGolden(check, receiver) })));
+      getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location }));
   const mappings = [
     recordGolden("argument", { parameter: scalarGolden(0), argument: scalarGolden(0), component: nullGolden, passing: scalarGolden("by-value") }, "argument"),
     recordGolden("argument", { parameter: scalarGolden(1), argument: scalarGolden(1), component: scalarGolden(0), passing: scalarGolden("borrow-shared") }, "argument"),
@@ -3553,7 +3557,7 @@ test("check, failure, execution, location and activation fields refuse an unknow
     ["conversion", 'failure="unwind"', '"none"', checkFailures, '"none"'],
     ["conversion", 'check=required(failure="unwind")', "proved()", ["none", "required"], "proved"],
     ["member", 'receiver="in-place"', '"copied"', ['"in-place"', '"by-reference"'], '"copied"'],
-    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "accessor"], "field"],
+    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "static", "accessor"], "field"],
     ["member", "check=none()", "proved()", ["none", "required"], "proved"],
     ["call", 'activation="at-creation"', '"lazy"', ['"at-creation"', '"when-first-driven"'], '"lazy"'],
     ["operation", 'failure="abort"', '"proved"', ['"none"', '"unwind"', '"abort"'], '"proved"'],

@@ -4084,6 +4084,16 @@ export interface CheckedSourceObjectRead extends CheckedSourceStorageRead {
   readonly typeOf: (type: TyId) => TypeTerm | undefined;
 }
 
+export interface CheckedClassStaticField {
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly carrier: TyId;
+  readonly field: ItemNodeRef;
+  readonly qualifier: "name" | "evaluate";
+}
+
+export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
+
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;

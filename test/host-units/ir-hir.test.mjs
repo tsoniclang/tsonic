@@ -23,7 +23,7 @@ const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const runtimeNames = ["index","bindings","declaration-scopes","storage","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
 runtimeNames.push("copy-auxiliary", "copy-expressions", "copy-node", "copy-statements", "copy-syntax", "copy-types", "checked-phase-copy", "grouping-frontier");
 runtimeNames.push("child-slot-storage", "control-slots", "declaration-slots", "documentation-slots", "expression-slots", "header-slots", "jsx-slots", "module-slots", "type-slots");
-runtimeNames.push("storage-inputs", "layout");
+runtimeNames.push("static-storage", "storage-inputs", "layout");
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-hir/${name}.js`));
 const ownedSources = ["contract", "capture-data", "binding-data", "text-read-model", ...runtimeNames].map(name => `packages/host/src/ir-hir/${name}.ts`);
 const inspector = new Session();
@@ -49,6 +49,76 @@ before(async () => {
   product = await import(pathToFileURL(resolve(repository, "packages/host/dist/ir-hir/index.js")).href);
   ids = await import(pathToFileURL(resolve(repository, "packages/host/dist/ids/index.js")).href);
   ({ childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } = product);
+});
+
+test("a checked static field requires its actual receiver and declaring storage", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base { static flag:boolean=false; value:boolean=false; }
+    class Derived extends Base {}
+    export function named():boolean { return (Derived).flag; }
+    export function held(receiver:typeof Derived):boolean { return receiver.flag; }
+    export function instance(receiver:Derived):boolean { return receiver.value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [base, , named, held, instance] = module.tree.statements.nodes;
+  const reference = declaration => {
+    const body = checked.bodies.get(declaration.tsonic.body);
+    return { body: body.body, node: body.root.statements.nodes[0].expression.id };
+  };
+  const readers = {
+    bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, bindingOf,
+    itemOf: definition => {
+      const node = checked.declarationSourceOf(definition);
+      return node === null ? null : checked.nodeOf(node);
+    },
+    typeOf: type => fixture.types.readType(types, type),
+  };
+  const namedRef = reference(named);
+  const heldRef = reference(held);
+  const attempts = [];
+  const metered = (workCap, recordCap) => {
+    let work = 0;
+    let records = 0;
+    let stopped = false;
+    return product.checkedClassStaticFieldOf(namedRef, {
+      ...readers,
+      admit: (units, entries) => {
+        assert.equal(stopped, false);
+        if (work + units > workCap || records + entries > recordCap) {
+          stopped = true;
+          return false;
+        }
+        work += units;
+        records += entries;
+        attempts.push([work, records]);
+        return true;
+      },
+    });
+  };
+  const direct = metered(Infinity, Infinity);
+  assert.equal(direct.qualifier, "name");
+  const property = base.members.nodes[0];
+  assert.deepEqual(direct.field, { owner: property.tsonic.declaration.definition, node: property.id });
+  const alternate = product.checkedClassStaticFieldOf(heldRef, { ...readers, admit: () => true });
+  assert.equal(alternate.qualifier, "evaluate");
+  assert.deepEqual(alternate.field, direct.field);
+  assert.equal(alternate.carrier, direct.carrier);
+  assert.equal(product.checkedClassStaticFieldOf(reference(instance), { ...readers, admit: () => true }), null);
+  assert.equal(product.checkedClassStaticFieldOf(namedRef, {
+    ...readers, admit: () => true, nodeOf: node => node.value.node === direct.receiver.node
+      ? checked.nodeOf({ kind: "body", value: alternate.receiver }) : checked.nodeOf(node),
+    typeOf: () => assert.fail("The crossed receiver cannot open its carrier."),
+  }), null);
+  for (const [work, records] of attempts.slice()) {
+    assert.equal(metered(work - 1, Infinity), null);
+    if (records !== 0) assert.equal(metered(Infinity, records - 1), null);
+  }
 });
 
 test("a mutable reference holds only its actual closed source declarations and selected field", async () => {
@@ -2128,7 +2198,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
