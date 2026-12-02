@@ -161,6 +161,63 @@ after(async () => {
 test("authored MIR: compound static assignment reads before the same-cell RHS store", checkCompoundStaticAssignment);
 test("authored MIR: static prefix and postfix updates keep their selected result and storage", checkStaticUpdates);
 test("authored MIR: local and imported static reads retain the actual storage identity", checkQualifiedStaticRead);
+test("authored MIR: inherited static fields use the declaring cell after the reached qualifier", async tester => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { internType } = await import("../../packages/host/dist/ir-types/index.js");
+  const elaborate = pipelineWiring.elaborate.elaborate;
+  const captured = [];
+  tester.mock.method(pipelineWiring.elaborate, "elaborate", (views, original) => {
+    const template = elaborate(views, original);
+    if (original.typing.kind !== "ready" || template.kind !== "ok" || !original.body.owner.endsWith(";run]")) return template;
+    const { classParameters, methodParameters, capturedParameters, selfOwners } = original.scope;
+    assert.deepEqual([classParameters.length, methodParameters.length, capturedParameters.length, selfOwners.length], [0, 0, 0, 0]);
+    const instance = { body: original.body.body, bindings: SELECTED_BINDINGS };
+    const selected = elaborate(views, { ...original, instance, typing: { ...original.typing, template: template.value } });
+    assert.equal(selected.kind, "ok");
+    const unit = { request: { query: "mirBody", key: instanceKey(instance) }, position: { kind: "result" } };
+    const lower = { defs: { completionSelector: internType(views.types, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: internType(views.types, { kind: "intrinsic", intrinsic: "unknown" }) },
+      typeOf: views.typeOf, signatureOf: views.signatureOf, limits: { maximumRecords: 100 }, unit };
+    const body = selected.value;
+    const entries = [body.params.length];
+    const graph = lowerRequired(lower, body, [], entries);
+    assert.equal(graph.kind, "ok");
+    const mir = graph.value;
+    const exact = mir.locals.length + mir.places.length + mir.constants.length + recordsOf(mir).length;
+    const cut = lowerRequired({ ...lower, limits: { maximumRecords: exact - 1 } }, body, [], entries);
+    assert.equal(cut.kind, "refused");
+    assert.equal("value" in cut, false);
+    captured.push(graph.value);
+    return template;
+  });
+  const prefix = "class Base { static flag:boolean=false; } class Derived extends Base {} ";
+  for (const [source, use] of [
+    ["export function run():boolean { return Derived.flag; }", "read"],
+    ["export function run():void { (Derived).flag=true; }", "write"],
+    ["function touch():boolean { return true; } export function run(held:typeof Derived):boolean { return (touch(),held).flag; }", "evaluate"],
+  ]) {
+    const position = captured.length;
+    assert.throws(() => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", prefix + source, ["run"])), /module statement ClassDeclaration/u);
+    assert.equal(captured.length, position + 1);
+    const graph = captured[position];
+    const statics = graph.places.filter(place => place.base.kind === "static");
+    assert.equal(statics.length, 1);
+    const [cell] = statics;
+    assert.match(cell.base.definition, /;Base\/flag\]$/u);
+    const reads = statement => statement.kind === "assign" && statement.value.kind === "use"
+      && statement.value.operand.kind === "place" && statement.value.operand.place === cell.id;
+    if (use === "evaluate") {
+      const call = graph.blocks.find(block => block.terminator.kind === "call");
+      assert.ok(call);
+      assert.equal(call.statements.some(reads), false);
+      assert.equal(graph.blocks[call.terminator.next].statements.some(reads), true);
+    } else if (use === "write") {
+      assert.equal(graph.blocks.some(block => block.statements.some(statement => statement.kind === "assign" && statement.place === cell.id)), true);
+    } else assert.equal(graph.blocks.some(block => block.statements.some(reads)), true);
+  }
+});
 test("authored MIR: comma sequences execute in order and return the final value", checkCommaSequence);
 test("authored MIR: coalescing assignment evaluates the RHS only for absent storage", checkCoalescingAssignment);
 test("authored MIR: optional embeddings preserve the selected payload or native absence", checkOptionalEmbedding);

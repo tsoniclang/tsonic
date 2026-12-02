@@ -1,6 +1,6 @@
 import type { InvariantFailure } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BlockId, BodyId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
+import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Block, CallExpression, ConditionalExpression, DoStatement, Expression, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, DefaultClause, ElementAccessExpression, PropertyAccessExpression, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
@@ -17,7 +17,8 @@ export interface CheckedWrite {
   readonly stamp: PlaceCheckStamp | null;
 }
 
-export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" };
+export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" }
+  | { readonly kind: "static"; readonly definition: DefId };
 
 interface IndexWork {
   readonly node: ElementAccessExpression<TypedPhase>;

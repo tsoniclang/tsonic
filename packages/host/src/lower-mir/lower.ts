@@ -1,7 +1,7 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
-import type { BodyId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
-import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, Statement } from "../ir-hir/contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
+import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, PropertyAccessExpression, Statement } from "../ir-hir/contract.js";
 import { shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { MirBody, MirLocalRole, MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
@@ -475,17 +475,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       if (resolution.kind === "initializer-constant")
         return namedConstantOperand(lowering, node, payload, { context: "compile-time", initializer: resolution.initializer });
       value(lowering, payload, node);
-      if (resolution.kind === "static") {
-        const site = siteOf(body, node);
-        const storage = rawType(payload);
-        const place = placeOfStatic(state, resolution.declaration.owner, storage, node.origin);
-        if (place === null) return false;
-        const saved = temporary(lowering, storage, site);
-        if (saved === null || !emitStatement(state, { ...site, kind: "assign", place: saved,
-          value: { kind: "use", operand: { kind: "place", place } }, step: null })) return false;
-        pushOperand(lowering, held(saved, storage, site));
-        return true;
-      }
+      if (resolution.kind === "static") return staticRead(lowering, node, resolution.declaration.owner, rawType(payload));
       if (resolution.kind === "error") return callerDefect("an error resolution", node.origin);
       if (resolution.kind !== "local") return notLoweredYet(`a name resolved to a ${resolution.kind}`, node.origin);
       const local = localFromSource(lowering, resolution.local);
@@ -529,11 +519,14 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
       const member = payload.selection.decision;
       const access = member.decision.location;
-      if (access.kind !== "data") return notLoweredYet("a selected accessor invocation", node.origin);
-      if (access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
+      if (access.kind === "accessor") return notLoweredYet("a selected accessor invocation", node.origin);
+      if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
       const storage = rawType(payload);
       if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
       value(lowering, payload, node);
+      if (access.kind === "static")
+        return scheduleStaticMember(lowering, node, access.qualifier, { kind: "field-read", node, member, storage,
+          receiver: { kind: "static", definition: access.field.owner } });
       const receiver = node.expression;
       const direct = access.receiver === "in-place" ? directStaticValue(receiver) : null;
       if (direct !== null) {
@@ -723,11 +716,16 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
       return callerDefect("a field assignment requires its actual selected member", target.origin);
     const member = selected.selection.decision;
     const location = member.decision.location;
-    if (target.questionDotToken !== null || location.kind !== "data" || location.check.kind !== "none"
+    if (target.questionDotToken !== null || location.kind === "accessor"
+      || location.kind === "data" && location.check.kind !== "none"
       || member.getter !== null || member.setter !== null)
       return notLoweredYet("a field assignment without a selected direct storage location", target.origin);
     if (member.decision.write !== selected.access.storage || selected.access.kind === "read-write" && member.decision.read !== read)
       return callerDefect("a field assignment differs from its actual selected field type", target.origin);
+    if (location.kind === "static")
+      return scheduleStaticMember(lowering, target, location.qualifier, { kind: "field-assignment", node, target, member,
+        storage: selected.access.storage, read, value: payload, conditional: selection !== null, calculation,
+        receiver: { kind: "static", definition: location.field.owner } });
     const direct = location.receiver === "in-place" ? directStaticValue(target.expression) : null;
     const staticRoot = direct === null ? null : placeOfStatic(lowering.state, direct.definition, direct.storage, target.expression.origin);
     if (direct !== null && staticRoot === null) return false;
@@ -886,8 +884,27 @@ function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<NonNulla
   return true;
 }
 
+function scheduleStaticMember(lowering: Lowering, access: PropertyAccessExpression<TypedPhase>, qualifier: "name" | "evaluate",
+  pending: Extract<Work, { readonly kind: "field-read" | "field-assignment" }>): boolean {
+  if (qualifier === "name") return pending.kind === "field-read" ? fieldRead(lowering, pending) : fieldAssignment(lowering, pending);
+  const receiver = access.expression;
+  lowering.work.push(pending, { kind: "discard", node: receiver, read: null }, { kind: "expression", node: receiver });
+  return true;
+}
+
+function staticRead(lowering: Lowering, node: NodeHeader, definition: DefId, storage: TyId): boolean {
+  const place = placeOfStatic(lowering.state, definition, storage, node.origin);
+  if (place === null) return false;
+  const site = siteOf(lowering.body, node);
+  const saved = temporary(lowering, storage, site);
+  if (saved === null || !emitStatement(lowering.state, { ...site, kind: "assign", place: saved,
+    value: { kind: "use", operand: { kind: "place", place } }, step: null })) return false;
+  pushOperand(lowering, held(saved, storage, site));
+  return true;
+}
+
 function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, { readonly kind: "field-read" }>["member"], storage: TyId,
-  receiver: FieldReceiver, access: "read" | "write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null } | null {
+  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null } | null {
   const staticRoot = receiver.kind === "in-place" ? receiver.staticRoot : null;
   let source: Evaluated | null = null;
   let base: PlaceId;
@@ -914,6 +931,11 @@ function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, 
 
 function fieldAssignment(lowering: Lowering, pending: Extract<Work, { readonly kind: "field-assignment" }>): boolean {
   const { state } = lowering;
+  if (pending.receiver.kind === "static") {
+    const place = placeOfStatic(state, pending.receiver.definition, pending.storage, pending.target.origin);
+    return place !== null && scheduleAssignment(lowering, pending.node, pending.target, place, null,
+      pending.value, pending.read, pending.calculation, pending.conditional);
+  }
   const selected = fieldPlace(lowering, pending.target, pending.member, pending.storage, pending.receiver, "write");
   if (selected === null) return false;
   let local: LocalId | null = null;
@@ -941,6 +963,7 @@ function fieldAssignment(lowering: Lowering, pending: Extract<Work, { readonly k
 }
 
 function fieldRead(lowering: Lowering, { node, member, storage, receiver }: Extract<Work, { readonly kind: "field-read" }>): boolean {
+  if (receiver.kind === "static") return staticRead(lowering, node, receiver.definition, storage);
   const selected = fieldPlace(lowering, node, member, storage, receiver, "read");
   if (selected === null) return false;
   const { place, base, source } = selected;
