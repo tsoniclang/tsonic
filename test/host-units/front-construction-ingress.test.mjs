@@ -456,6 +456,15 @@ test("instance field placement uses the exact ready result and selected base ord
       block = derived.mir.blocks[terminator.next];
     }
     assert.equal(block.terminator.kind, "return");
+    const returned = index.summaries.find(row => row.key.kind === "body" && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
+    const returnedFields = returned.resultCells.map(row => {
+      const member = returned.arena.projections[row.path].projection.member;
+      const source = returned.arena.cells[row.cell].occurrence.source;
+      assert.equal(source.kind, "application");
+      assert.equal(returned.contentsOnReturn.some(value => value.target === row.cell), true);
+      return member.decision.key.value;
+    });
+    assert.deepEqual(returnedFields.sort(), ["base", "own"]);
     const peer = (firstField.owner === derivedClass ? baseClass : derivedClass).members.nodes.find(member => member.kind === "PropertyDeclaration");
     const wrong = { ...derived.mir, places: derived.mir.places.map(place => place !== firstField.destination ? place
       : { ...place, base: { ...place.base, projection: { ...place.base.projection, field: { owner: peer.tsonic.definition, node: peer.id } } } }) };

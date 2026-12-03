@@ -476,7 +476,18 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
-    hasReceiverCalls ||= call.callee.kind === "virtual" || call.callee.kind === "construction" && call.destination === null;
+    if (!hasReceiverCalls && (call.callee.kind === "virtual" || call.callee.kind === "construction" && call.destination === null)) {
+      for (let position = 0; position < summary.arena.cells.length; position += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const cell = requirePresent(summary.arena.cells[position], { owner: "analyses/body", query: null, origin: call.origin,
+          message: "A reached receiver application retains each actual completed cell." });
+        const role = cell.role;
+        if (role.kind !== "projected" || role.anchor.kind !== "held") continue;
+        hasReceiverCalls = true;
+        break;
+      }
+    }
     if (imported.value === null) {
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
         (additional, absence) => bounded("maximumRelationalRecordsPerBody",
@@ -590,7 +601,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null
     || referenceReceiver && (projections !== null || hasReceiverCalls || hasFieldPlacements);
-  const ownedProjection = (projections !== null || appliedReceiverFields !== null || hasFieldPlacements)
+  const ownedProjection = (projections !== null || appliedReceiverFields !== null || hasFieldPlacements || hasReceiverCalls)
     && (solved.value.classes !== null || objectValues !== null);
   if (projections !== null && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
@@ -718,7 +729,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
   const incomingReceiver = tir.classReceiver !== undefined && (projections !== null || hasReceiverCalls || hasFieldPlacements) ? receiverLocal : null;
-  const fieldFlow = localEffects === null || incomingReceiver === null && !appliesProjectedResult && !hasFieldPlacements && (projections === null && appliedReceiverFields === null
+  const fieldFlow = localEffects === null || incomingReceiver === null && !appliesProjectedResult && !hasFieldPlacements && (projections === null && appliedReceiverFields === null && !hasReceiverCalls
     || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
     : projectedFields(mir, account, projections, (field, bindings, storage) => {
       const kind = valueKind(deps, storage);
