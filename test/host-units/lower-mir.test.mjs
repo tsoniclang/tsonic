@@ -3343,7 +3343,9 @@ test("call frontiers and mismatched selected inputs never invent a callee, recei
     ["nonexecuting", node => { node.tsonic = { role: "declaration-name-expression" }; }, true, "a nonexecuting declaration name in an executable call"],
     ["operation", node => { node.tsonic.operation = { kind: "decided", decision: typedOperation(plus("int32", T.int32)) }; }, false, "a call with a selected operation"],
     ["deferred", node => { node.tsonic.application = { kind: "deferred", deferred: { invocation: { rule: "embed", input: null }, result: T.int32 } }; }, true, "a deferred call application"],
-    ["receiver", node => { node.tsonic.application.decision.receiver = node.expression.id; }, false, "a call with a receiver"],
+    ["crossed-static-qualifier", node => {
+      node.tsonic.application.decision.receiver = { node: node.expression.id, sequenceTerminal: null };
+    }, true, "a static method call must retain its selected qualifier, not an instance receiver"],
     ["foreign-local", node => { node.expression.tsonic.resolution = { kind: "local", local: { body: bodyId("direct.local"), local: 0 } }; }, false, "a local that is not a parameter of the body"],
     ["other-declaration", node => { node.expression.tsonic.resolution.definition = def("direct.other"); }, true, "a direct call target differs from its selected declaration"],
     ["spread", node => { const argument = node.arguments.nodes[0]; node.arguments.nodes[0] = { ...argument, kind: "SpreadElement", expression: argument }; }, false, "a spread call argument"],
