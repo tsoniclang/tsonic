@@ -7,7 +7,7 @@ import type { RulesDeps } from "./contract.js";
 import { validateValue } from "./errors.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
-import { integerLiteralFit } from "./embed.js";
+import { nativeNumericLiteralFit } from "./embed.js";
 
 function ok<Value>(value: Value): Result<Value> {
   return { kind: "ok", value, diagnostics: [] };
@@ -19,7 +19,7 @@ export function decideLiteralFit(deps: RulesDeps, literal: LiteralValue, destina
   const selected = readType(deps.types, destination);
   if (literal.kind !== "number" && literal.kind !== "bigint" || selected.kind !== "primitive" || !isNativeIntegerPrimitive(selected.primitive))
     return notDecidedYet("literal materialization outside the selected native integer domain", origin);
-  const fit = integerLiteralFit(deps, literal, destination, work);
+  const fit = nativeNumericLiteralFit(deps, literal, destination, work);
   if (fit === "literal-fit") return ok({ kind: "identity" });
   if (fit === "lossy-numeric") return ok({ kind: "refused", reason: fit });
   if (fit !== null) return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);

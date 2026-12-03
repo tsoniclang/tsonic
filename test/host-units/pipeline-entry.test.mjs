@@ -7468,8 +7468,8 @@ test("authored arithmetic literals fit their finalized native peer without chang
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
-  const analyze = async expression => {
-    const input = await nativeInt32Input(fixture, `export function compute(value:Native):Native { return ${expression}; }`, true, ["compute"]);
+  const analyze = async (expression, annotation = "Native") => {
+    const input = await nativeInt32Input(fixture, `export function compute(value:${annotation}):${annotation} { return ${expression}; }`, true, ["compute"]);
     const nativeFacts = { ...input.snapshot.nativeFacts, integerOverflow: [
       { carrier: "int32", operation: "add", result: "int32", law: "wrap" },
       { carrier: "int32", operation: "multiply", result: "int32", law: "wrap" },
@@ -7512,6 +7512,15 @@ test("authored arithmetic literals fit their finalized native peer without chang
     assert.equal(result.kind, "refused");
     assert.deepEqual(result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
   }
+  const floating = await analyze("value + (0.5)", "number");
+  assert.equal(floating.result.kind, "ok", floating.result.diagnostics[0]?.message);
+  const module = floating.result.value.modules.find(row => row.module === floating.input.snapshot.entryPoint);
+  const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
+  assert.deepEqual(floating.result.value.index.types.terms[body.mir.constants[0].type], { kind: "primitive", primitive: "float64" });
+  assert.equal(body.mir.constants[0].value.value.value.denominator, 2n);
+  const inexact = await analyze("9_007_199_254_740_993 + value", "number");
+  assert.equal(inexact.result.kind, "refused");
+  assert.deepEqual(inexact.result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
 });
 
 for (const [operator, token, name, operand, expected] of [

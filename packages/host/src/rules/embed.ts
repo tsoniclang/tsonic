@@ -48,7 +48,7 @@ export function fitsFloat64(deps: RulesDeps, value: ExactRational): boolean {
   return format !== undefined && exactFloat64LiteralFit(value, format);
 }
 
-export function integerLiteralFit(deps: RulesDeps, literal: LiteralTypeValue, to: TyId, work: RuleWork):
+export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeValue, to: TyId, work: RuleWork):
   "literal-fit" | "lossy-numeric" | TypePublicationStop | null {
   let stop: TypePublicationStop | null = null;
   const fit = literalCompatibilityOf(viewTypes(deps.types), to, literal, deps.selectedNativeFacts, {
@@ -76,7 +76,7 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const target = readType(deps.types, to);
   if (source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint")
     && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive))
-    return integerLiteralFit(deps, source.value, to, work);
+    return nativeNumericLiteralFit(deps, source.value, to, work);
   if (source.kind === "primitive" && isNativeBinaryFloatPrimitive(source.primitive)
     && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) return "lossy-numeric";
   if (source.kind === "primitive" && (source.primitive === "int64" || source.primitive === "uint64")
@@ -91,10 +91,10 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
     return null;
   }
   if (source.kind === "literal" && source.base === to) {
+    if (source.value.kind === "number" && target.kind === "primitive" && target.primitive === "float64")
+      return nativeNumericLiteralFit(deps, source.value, to, work);
     return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
-      || source.value.kind === "string" && target.kind === "string"
-      || source.value.kind === "number" && target.kind === "primitive" && target.primitive === "float64"
-        && fitsFloat64(deps, source.value.value)) ? "literal-fit" : null;
+      || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
   }
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
   const boolean = source.kind === "primitive" && source.primitive === "bool" ? from

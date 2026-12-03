@@ -5,7 +5,7 @@ import type { ConstraintScheme, DefaultConstraint, EqualityConstraint, Inference
 import type { CategoryEvidence } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, isNativeIntegerPrimitive, nativeIntegerGeometryOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { fitsFloat64, integerLiteralFit } from "./embed.js";
+import { fitsFloat64, nativeNumericLiteralFit } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { variableOf } from "./schemes.js";
 
@@ -68,8 +68,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
       const type = readType(deps.types, input.final.value.type);
       if (type.kind !== "primitive")
         return callerDefect("a literal storage demand names its selected numeric carrier", origin);
-      const fit = type.primitive === "float64" ? fitsFloat64(deps, input.variable.value.value) ? "literal-fit" : "lossy-numeric"
-        : integerLiteralFit(deps, input.variable.value, input.final.value.type, work);
+      const fit = nativeNumericLiteralFit(deps, input.variable.value, input.final.value.type, work);
       if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
       if (fit !== "literal-fit")
         return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", "The authored literal does not fit its required native carrier.");
