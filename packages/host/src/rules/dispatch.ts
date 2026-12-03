@@ -1,0 +1,137 @@
+import type { Result } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
+import type { TyId } from "../ids/contract.js";
+import type { ClassMethodCorrespondence, ClassMethodCorrespondenceInput, ClassMethodSlot, RuleWork } from "../ir-infer/contract.js";
+import type { TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, refuseTypeConstruction, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import type { RulesDeps } from "./contract.js";
+
+export function correspondImplementation(deps: RulesDeps, input: ClassMethodCorrespondenceInput, work: RuleWork): Result<ClassMethodCorrespondence> {
+  const origin = input.context.origin;
+  const refuse = (): Result<never> => {
+    const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+    return { kind: "refused", diagnostics: [{
+      code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
+      source: "rules", evidence: [], message: "The reached class method does not implement the selected native slot.",
+      arguments: [], related: [], fix: null,
+    }] };
+  };
+  const limit = (stop: TypePublicationStop) => refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
+  const admit = (count = 1, records = 0) => admitTypePublicationStep(work.typeWork, count, records);
+  const start = admit();
+  if (start !== null) return limit(start);
+  const { reached, advertised, implementation, heritage } = input;
+  if (implementation.inventory.receiver !== reached) return refuse();
+  const table = viewTypes(deps.types);
+  const instance = (id: TyId) => {
+    const type = table.terms[id];
+    return type?.kind === "declared" && type.facet === "instance" && type.extent === null ? type : null;
+  };
+  let current = reached;
+  let seenAdvertisedReceiver = false;
+  let implementationOwner = false;
+  let seenAdvertisedOwner = false;
+  for (let position = 0; ; position += 1) {
+    const row = admit();
+    if (row !== null) return limit(row);
+    const selected = instance(current);
+    if (selected === null) return refuse();
+    implementationOwner ||= !seenAdvertisedReceiver && current === implementation.declaringInstance;
+    seenAdvertisedReceiver ||= current === advertised.inventory.receiver;
+    seenAdvertisedOwner ||= seenAdvertisedReceiver && current === advertised.declaringInstance;
+    if (position === heritage.length) break;
+    const next = heritage[position];
+    if (next === undefined || next.instance !== current || next.base === current) return refuse();
+    const owner = admit(next.declaration.owner.length + selected.definition.length);
+    if (owner !== null) return limit(owner);
+    if (next.declaration.owner !== selected.definition) return refuse();
+    current = next.base;
+  }
+  if (!seenAdvertisedReceiver || !seenAdvertisedOwner
+    || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance)
+    return refuse();
+
+  const slot = (ready: ClassMethodSlot) => {
+    const paid = admit(2);
+    if (paid !== null) return paid;
+    const { inventory, member, declaringInstance, endpoint, placement } = ready;
+    if (inventory.completeness.kind !== "complete" || !Number.isSafeInteger(member) || member < 0 || Object.is(member, -0))
+      return null;
+    const selected = inventory.members[member];
+    const owner = instance(declaringInstance);
+    const original = table.signatures[endpoint.signature];
+    const { request, signature } = placement;
+    if (selected?.kind !== "method" || selected.optional || owner === null
+      || request?.definition !== endpoint.declaration || request.endpoint !== endpoint.role || request.bindings.kind !== "instantiated"
+      || !Number.isSafeInteger(request.ordinal) || request.ordinal < 0 || Object.is(request.ordinal, -0)
+      || original === undefined || original.kind !== "call" || original.declaration !== endpoint.declaration
+      || signature.kind !== "call" || signature.declaration !== endpoint.declaration || table.signatures[signature.id] !== signature)
+      return null;
+    let found = false;
+    for (let position = 0; position < selected.readOrigins.length; position += 1) {
+      const read = admit();
+      if (read !== null) return read;
+      const occurrence = selected.readOrigins[position];
+      if (occurrence?.kind !== "declared") continue;
+      const key = admit(occurrence.declaration.length + endpoint.declaration.length);
+      if (key !== null) return key;
+      if (occurrence.declaration === endpoint.declaration) { found = true; break; }
+    }
+    if (!found) return null;
+    const bindings = request.bindings.bindings;
+    if (bindings.classBindings.length !== owner.arguments.length) return null;
+    for (let position = 0; position < owner.arguments.length; position += 1) {
+      const read = admit(2);
+      if (read !== null) return read;
+      const binding = bindings.classBindings[position];
+      if (binding?.kind !== "bound" || binding.type !== owner.arguments[position]) return null;
+    }
+    for (let position = 0; position < bindings.capturedBindings.length; position += 1) {
+      const read = admit();
+      if (read !== null) return read;
+      if (bindings.capturedBindings[position]?.kind !== "bound") return null;
+    }
+    for (let position = 0; position + 1 < bindings.selfBindings.length; position += 1) {
+      const read = admit();
+      if (read !== null) return read;
+      if (bindings.selfBindings[position]?.kind !== "bound") return null;
+    }
+    const selfRead = admit();
+    if (selfRead !== null) return selfRead;
+    const self = bindings.selfBindings.at(-1);
+    if (self?.kind !== "bound" || self.owner !== owner.definition || self.type !== declaringInstance) return null;
+    const exact = verifyDirectNativeSignature(table, original, signature, signature, ready.scope, bindings, admit);
+    return typeof exact === "boolean" ? exact ? selected : null : exact;
+  };
+
+  const advertisedSlot = slot(advertised);
+  if (advertisedSlot === null) return refuse();
+  if ("dimension" in advertisedSlot) return limit(advertisedSlot);
+  const implementationSlot = slot(implementation);
+  if (implementationSlot === null) return refuse();
+  if ("dimension" in implementationSlot) return limit(implementationSlot);
+  let stopped: TypePublicationStop | null = null;
+  const sameSlot = compareAdmittedMemberKeys(advertisedSlot.key, implementationSlot.key,
+    count => (stopped ??= admit(count)) === null);
+  if (stopped !== null) return limit(stopped);
+  const expected = advertised.placement.signature;
+  const actual = implementation.placement.signature;
+  const { endpoint, placement } = implementation;
+  if (sameSlot !== 0 || endpoint.role !== "api-body" || endpoint.body === null || placement.request === null
+    || expected.result !== actual.result || expected.parameters.length !== actual.parameters.length)
+    return refuse();
+  for (let position = 0; position < expected.parameters.length; position += 1) {
+    const formal = admit(2);
+    if (formal !== null) return limit(formal);
+    const source = expected.parameters[position];
+    const target = actual.parameters[position];
+    if (source === undefined || target === undefined || source.type !== target.type || source.passing !== target.passing
+      || source.kind !== target.kind || source.acceptsOmission !== target.acceptsOmission)
+      return refuse();
+  }
+  const result = admit(1, 2);
+  return result === null ? { kind: "ok", diagnostics: [], value: {
+    reached, advertised: advertised.placement, implementation: placement,
+    body: { body: endpoint.body, bindings: placement.request.bindings },
+  } } : limit(result);
+}

@@ -13,6 +13,7 @@ import { decideLiteralFit, literalScheme } from "./literal-fit.js";
 import { callScheme, constructScheme, decideCandidate, replayAuthoredCandidate } from "./candidates.js";
 import { decideCaptureModes } from "./captures.js";
 import { constructLiteral, constructionScheme } from "./construction.js";
+import { correspondImplementation } from "./dispatch.js";
 import { matchTypePattern as matchPattern } from "./type-pattern.js";
 
 export { decideCaptureModes };
@@ -59,6 +60,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     resumeMember,
     index: input => decided(decideIndex(deps, input)),
     constructLiteral: (input, work) => constructLiteral(deps, input, work),
+    correspondImplementation: (input, work) => correspondImplementation(deps, input, work),
     candidate: (input, referenceArgument, work) => {
       const selected = decideCandidate(deps, input, referenceArgument, work);
       return selected.kind === "refused" ? selected : decided(selected.value);

@@ -4678,6 +4678,114 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
   assert.ok(crossed.mock.callCount() > 0);
 });
 
+test("Rules joins an actual reached class slot to its inherited or overriding method under each placed binding", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base { constructor() { this.read(true); } read(value:boolean):boolean { return value; } }
+    class Derived extends Base { read(value:boolean):boolean { return !value; } }
+    class Inherits extends Base {}
+    class Peer { read(value:boolean):boolean { return !value; } }
+    export type View = Base;
+    export type Reached = Derived;
+    export type Inherited = Inherits;
+    export type Foreign = Peer;
+    export function make():Derived { return new Derived(); }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const source = captured.value;
+  const chapter = source.modules.find(candidate => candidate.module.module === input.snapshot.entryPoint);
+  const [base, derived, inherits, peer, ...aliases] = chapter.module.tree.statements.nodes;
+  const definitions = new Map([base, derived, inherits, peer].map((node, position) =>
+    [node.tsonic.definition, aliases[position].type.tsonic.type.value]));
+  const scope = definition => source.descriptions.get(definition).generics;
+  const deps = { ...source, typeExpansion: input.limits.instantiation.typeExpansion, scopeOf: scope, bindingScopeOf: scope,
+    itemOf: definition => {
+      const reference = source.checked.declarationSourceOf(definition);
+      return reference === null ? null : source.checked.nodeOf(reference);
+    }, cuts: source.checked.cuts,
+  };
+  const bindings = (owner, type) => ({ classBindings: [], methodBindings: [], capturedBindings: [],
+    selfBindings: [{ kind: "bound", owner, type }] });
+  const prepare = owner => {
+    const declaration = owner.tsonic.definition;
+    const instance = definitions.get(declaration);
+    const memberInventory = wiring.decls.membersOf(deps, instance);
+    assert.equal(memberInventory.value.kind, "ok");
+    const inventory = memberInventory.value.value;
+    const member = inventory.members.findIndex(row => row.key.kind === "text" && row.key.value === "read");
+    const origin = inventory.members[member].readOrigins[0];
+    const method = deps.itemOf(origin.declaration);
+    const endpoint = method.tsonic.signatures.find(row => row.role === "api-body");
+    const declaringInstance = definitions.get(method.tsonic.parent);
+    const request = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0,
+      bindings: { kind: "instantiated", bindings: bindings(method.tsonic.parent, declaringInstance) } };
+    const completed = wiring.decls.declaredSignatureOf(deps, request, source.checked.cuts);
+    assert.equal(completed.kind, "done");
+    assert.equal(completed.value.kind, "ok");
+    const heritageRequest = { declaration, instance, bindings: bindings(declaration, instance) };
+    const heritage = wiring.decls.heritageOf(deps, heritageRequest, { query: "heritageOf",
+      key: [declaration, instance, fixture.types.bindingVectorKey(heritageRequest.bindings)] }, owner.origin);
+    assert.equal(heritage.value.kind, "ok");
+    return { instance, heritage: heritage.value.value.kind === "base" ? [heritage.value.value] : [],
+      slot: { inventory, member, declaringInstance, endpoint, scope: scope(endpoint.declaration),
+        placement: { request, signature: completed.value.value } } };
+  };
+  const [view, reached, inherited, foreign] = [base, derived, inherits, peer].map(prepare);
+  const constructor = base.members.nodes[0];
+  const call = constructor.body.statements.nodes[0].expression;
+  const authoredCandidates = source.checked.bodies.get(constructor.tsonic.body).candidateLists[call.tsonic.application.value.candidates.value];
+  assert.equal(authoredCandidates.candidates[0].declaration, view.slot.endpoint.declaration);
+  const allocation = aliases[4].body.statements.nodes[0].expression.tsonic.application.value;
+  assert.equal(allocation.selection.instance, reached.instance);
+  const context = { origin: call.origin, occurrence: { body: constructor.tsonic.body, node: call.id },
+    bindings: bindings(base.tsonic.definition, view.instance) };
+  const rules = wiring.rules.createRuleTable({ ...deps, selectedNativeFacts: input.snapshot.nativeFacts });
+  const decide = (row, typeWork, advertised = view.slot) => rules.correspondImplementation({
+    context, reached: row.instance, heritage: row.heritage, advertised, implementation: row.slot,
+  }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, context.occurrence.node, row.instance] } });
+  const ample = () => fixture.types.createTypePublicationWork({ maximumWork: 65536, maximumCreatedRecords: 65536 });
+  const account = ample();
+  const chosen = decide(reached, account);
+  assert.equal(chosen.kind, "ok", JSON.stringify(chosen.diagnostics));
+  assert.equal(chosen.value.advertised === view.slot.placement, true);
+  assert.equal(chosen.value.implementation === reached.slot.placement, true);
+  assert.equal(chosen.value.body.body, reached.slot.endpoint.body);
+  assert.notEqual(chosen.value.body.body, view.slot.endpoint.body);
+  const inheritedMethod = decide(inherited, ample());
+  assert.equal(inheritedMethod.kind, "ok");
+  assert.equal(inheritedMethod.value.body.body, view.slot.endpoint.body);
+  assert.equal(inheritedMethod.value.reached, inherited.instance);
+  for (const opposite of [foreign, { ...reached, heritage: inherited.heritage },
+    { ...reached, slot: { ...reached.slot, placement: foreign.slot.placement } }]) {
+    const denied = decide(opposite, ample());
+    assert.equal(denied.kind, "refused");
+    assert.equal(denied.diagnostics[0].message, "The reached class method does not implement the selected native slot.");
+  }
+  const highWork = usedPublicationWork(account), highRecords = usedPublicationRecords(account);
+  const exact = fixture.types.createTypePublicationWork({ maximumWork: highWork, maximumCreatedRecords: highRecords });
+  assert.equal(decide(reached, exact).kind, "ok");
+  const empty = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: highRecords });
+  const first = rules.correspondImplementation({ context, get reached() { assert.fail("a refused rule must leave the receiver unread"); },
+    get heritage() { assert.fail("a refused rule must leave ancestry unread"); },
+    get advertised() { assert.fail("a refused rule must leave the advertised slot unread"); },
+    get implementation() { assert.fail("a refused rule must leave the reached slot unread"); },
+  }, { typeWork: empty, unit: { query: "correspondImplementation", key: context.occurrence.body } });
+  assert.equal(first === fixture.types.typePublicationRefusalOf(empty), true);
+  for (const [maximumWork, maximumCreatedRecords] of [
+    ...Array.from({ length: highWork }, (_, cap) => [cap, highRecords]),
+    ...Array.from({ length: highRecords }, (_, cap) => [highWork, cap]),
+  ]) {
+    const limited = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const stop = decide(reached, limited);
+    assert.equal(stop.kind, "refused");
+    assert.equal(stop === fixture.types.typePublicationRefusalOf(limited), true);
+    assert.equal(decide(reached, limited) === stop, true);
+  }
+});
+
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

@@ -190,6 +190,30 @@ export interface AppliedClassBase extends ClassHeritageOwner {
   readonly base: TyId;
 }
 
+export interface ClassMethodSlot {
+  readonly inventory: MemberInventory;
+  readonly member: number;
+  readonly declaringInstance: TyId;
+  readonly endpoint: HirCallableEndpoint;
+  readonly placement: PlacedSignature;
+  readonly scope: BindingScope;
+}
+
+export interface ClassMethodCorrespondenceInput {
+  readonly context: RuleContext;
+  readonly reached: TyId;
+  readonly heritage: readonly AppliedClassBase[];
+  readonly advertised: ClassMethodSlot;
+  readonly implementation: ClassMethodSlot;
+}
+
+export interface ClassMethodCorrespondence {
+  readonly reached: TyId;
+  readonly advertised: PlacedSignature;
+  readonly implementation: PlacedSignature;
+  readonly body: BodyInstance;
+}
+
 export type ClassHeritage = AppliedClassBase | (ClassHeritageOwner & (
   | { readonly kind: "root" }
   | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
@@ -1031,6 +1055,7 @@ export interface RuleTable<State> {
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
+  readonly correspondImplementation: (input: ClassMethodCorrespondenceInput, work: RuleWork) => Result<ClassMethodCorrespondence>;
   readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
