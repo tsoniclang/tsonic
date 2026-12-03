@@ -1,13 +1,15 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, NodeRef, TyId } from "../ids/contract.js";
-import type { BindingVector, TypeEvidence } from "../ir-types/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type {
-  ApplicationArgument, ApplicationDecision, BodyTyping, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
-  InferenceBindingInput, InferVerificationInput, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
+  ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
+  CallConstraint, ConstructConstraint, ParameterMapping,
+  IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
-import { callableEndpointKey, hasOverloadEndpoints, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
@@ -37,6 +39,25 @@ function actualEndpoint(input: InferVerificationInput, endpoint: HirCallableEndp
   return values.has(callableEndpointKey(endpoint));
 }
 
+export function executableFamilyMatch(input: InferVerificationInput, advertised: HirCallableEndpoint, api: HirCallableEndpoint): boolean {
+  const header = input.declarationOf(advertised.declaration);
+  const implementation = input.declarationOf(api.declaration);
+  return header !== null && implementation !== null && isCallableFamilyPair(advertised, header.family, api, implementation.family)
+    && implementation.endpoints.some(endpoint => callableEndpointKey(endpoint) === callableEndpointKey(api));
+}
+
+function actualBodyEndpoint(input: InferVerificationInput, declaration: DefId, body: BodyId,
+  endpoints: readonly HirCallableEndpoint[]): boolean {
+  let found = false;
+  for (const endpoint of endpoints) {
+    if (endpoint.role !== "api-body" || endpoint.body !== body) continue;
+    if (found || endpoint.declaration !== declaration || !ordinal(endpoint.signature)
+      || input.types.signatures[endpoint.signature]?.declaration !== declaration) return false;
+    found = true;
+  }
+  return found;
+}
+
 function overloadedDeclaration(input: InferVerificationInput, owner: DefId, overloads: Map<DefId, boolean>): boolean {
   let overloaded = overloads.get(owner);
   if (overloaded === undefined) {
@@ -59,34 +80,101 @@ function memberReferences(input: InferVerificationInput, member: MemberDecision,
     emit(output, "access-location", site, "location");
 }
 
-function mappingReferences(input: InferVerificationInput, decision: ApplicationDecision, site: InferSite,
-  arguments_: readonly ApplicationArgument[] | null, operandCount: number | null, endpoints: Map<DefId, ReadonlySet<string>>,
-  overloads: Map<DefId, boolean>, bodies: ReadonlyMap<BodyId, BodyTyping>,
-  output: Violation<InferRule, InferSite>[]): void {
-  const signature = ordinal(decision.api.signature) ? input.types.signatures[decision.api.signature] : undefined;
+function mappingReferences(context: SolutionContext, decision: ApplicationDecision, site: InferSite,
+  arguments_: readonly ApplicationArgument[] | null, operandCount: number | null,
+  output: Violation<InferRule, InferSite>[], applied: SigId): void {
+  const { input, endpoints, overloads, bodies } = context;
+  const signature = ordinal(applied) ? input.types.signatures[applied] : undefined;
+  const split = decision.advertised.declaration !== decision.api.declaration;
   if (!actualEndpoint(input, decision.advertised, endpoints) ||
-    !actualEndpoint(input, decision.api, endpoints, decision.advertised.declaration))
+    (split ? !executableFamilyMatch(input, decision.advertised, decision.api) : !actualEndpoint(input, decision.api, endpoints)))
     emit(output, "endpoint-agreement", site, "endpoints");
-  if (signature === undefined || decision.parameters.length !== signature.parameters.length)
+  if (split) {
+    const promised = input.types.signatures[decision.advertised.signature];
+    if (promised === undefined || signature === undefined || promised.result !== signature.result
+      || promised.result !== decision.result || signature.result !== decision.completion.completion)
+      emit(output, "endpoint-agreement", site, "overload-result");
+  }
+  parameterReferences(context, decision.parameters, decision.api, signature, site, arguments_, operandCount, output);
+  if (arguments_ !== null && signature !== undefined && arguments_.some(argument => argument.kind === "spread")
+    && arguments_.every(argument => argument.kind === "value" || argument.tuple !== null)
+    && signature.parameters.every(parameter => parameter.kind !== "rest")
+    && !fixedSpreadMappings(input, arguments_, decision.parameters))
+    emit(output, "parameter-mapping-total", site, "authored-spread-slots");
+  const roles = selectedEndpointRoleFaults(overloadedDeclaration(input, decision.advertised.declaration, overloads),
+    decision.advertised, decision.api);
+  if ((roles & 1) !== 0) emit(output, "api-endpoint-role", site, "advertised");
+  if ((roles & 2) !== 0) emit(output, "api-endpoint-role", site, "api");
+  if (decision.completion.signature !== applied) emit(output, "endpoint-agreement", site, "completion");
+  if (decision.api.body !== null) {
+    const body = bodies.get(decision.api.body);
+    if (body !== undefined) {
+      const completion = decision.completion;
+      let exact = body.signature === applied && applied === completion.signature && body.completion === completion.completion
+        && body.yielded === completion.yielded && body.sent === completion.sent;
+      if (body.signature !== applied && body.signature === decision.api.signature && ordinal(body.signature)
+        && signature?.declaration === decision.api.declaration && completion.signature === applied) {
+        const original = input.types.signatures[body.signature];
+        exact = original?.declaration === decision.api.declaration
+          && body.completion === original.result && completion.completion === signature.result
+          && body.yielded === null && completion.yielded === null && body.sent === null && completion.sent === null;
+      }
+      if (!exact) emit(output, "body-completion-endpoints", site, "completion");
+    }
+  }
+}
+
+function parameterReferences(context: SolutionContext, parameters: readonly ParameterMapping[], endpoint: HirCallableEndpoint,
+  signature: Signature | undefined, site: InferSite, arguments_: readonly ApplicationArgument[] | null, operandCount: number | null,
+  output: Violation<InferRule, InferSite>[]): void {
+  const { input, finalizedType } = context;
+  if (signature === undefined || parameters.length !== signature.parameters.length)
     emit(output, "parameter-mapping-total", site, "parameters");
   let previous: number | null = null;
-  for (const [index, parameter] of decision.parameters.entries()) {
+  for (const [index, parameter] of parameters.entries()) {
     const formal = signature?.parameters[index];
     if (!ordinal(parameter.parameter) || previous !== null && compareNumber(parameter.parameter, previous) <= 0)
       emit(output, "parameter-mapping-total", site, "parameters");
     if (parameter.parameter !== index || formal === undefined ||
       parameter.kind === "default" && (formal.kind !== "default" || !formal.acceptsOmission || parameter.initializer !== formal.initializer) ||
       parameter.kind === "omitted" && (!formal.acceptsOmission || formal.kind === "default" || formal.kind === "rest" || parameter.type !== formal.type) ||
-      parameter.kind === "rest" && (formal.kind !== "rest" || formal.passing !== parameter.passing) ||
-      parameter.kind === "argument" && (formal.kind === "rest" || formal.passing !== parameter.passing))
+      (parameter.kind === "rest" || parameter.kind === "array-rest") && (formal.kind !== "rest" || formal.passing !== parameter.passing) ||
+      parameter.kind === "array-rest" && (signature === undefined || index !== signature.parameters.length - 1 || parameter.plan.result !== formal.type
+        || input.types.terms[parameter.plan.result]?.kind !== "array" || parameter.passing !== "by-value"
+        || parameter.plan.operands.length !== parameter.plan.operation.parts.length) ||
+      (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument")
+        && (formal.kind === "rest" || formal.passing !== parameter.passing) ||
+      parameter.kind === "reference-argument" && (endpoint.body === null || formal.type !== parameter.view.formal))
       emit(output, "parameter-mapping-total", site, "formal");
     previous = parameter.parameter;
-    if (parameter.kind === "argument" && (!ordinal(parameter.argument) ||
+    if ((parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument") && (!ordinal(parameter.argument) ||
       operandCount !== null && parameter.argument >= operandCount ||
+      parameter.kind === "converted-argument" && parameter.passing !== "by-value" ||
       parameter.component !== null && (!ordinal(parameter.component) || arguments_ !== null &&
-        (arguments_[parameter.argument]?.tuple === null || arguments_[parameter.argument]?.tuple?.[parameter.component] === undefined))))
+        arguments_[parameter.argument]?.tuple?.[parameter.component] === undefined)))
       emit(output, "parameter-mapping-total", site, "arguments");
-    if (parameter.kind === "rest") {
+    if ((parameter.kind === "argument" || parameter.kind === "converted-argument") && parameter.component !== null) {
+      const conversion = parameter.kind === "converted-argument" ? parameter.conversion : null;
+      const source = arguments_?.[parameter.argument]?.tuple?.[parameter.component];
+      if (conversion === null ? source !== undefined && formal?.type !== finalizedType(source)
+        : formal?.type !== conversion.to || source !== undefined && finalizedType(source) !== conversion.from
+          || conversion.from === conversion.to)
+        emit(output, "parameter-mapping-total", site, "component");
+    }
+    if (parameter.kind === "converted-argument" && parameter.component === null) {
+      const source = arguments_?.[parameter.argument];
+      const conversion = parameter.conversion;
+      if (conversion.kind !== "literal-fit" || input.types.terms[conversion.from]?.kind !== "literal"
+        || conversion.from === conversion.to || formal?.type !== conversion.to
+        || source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== conversion.from))
+        emit(output, "parameter-mapping-total", site, "scalar-conversion");
+    }
+    if (parameter.kind === "reference-argument") {
+      const source = arguments_?.[parameter.argument];
+      if (source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== parameter.view.caller))
+        emit(output, "parameter-mapping-total", site, "reference-argument");
+    }
+    if (parameter.kind === "rest" || parameter.kind === "array-rest") {
       let previousArgument: number | null = null;
       for (const argument of parameter.arguments) {
         if (!ordinal(argument) || previousArgument !== null && compareNumber(argument, previousArgument) <= 0 ||
@@ -96,23 +184,105 @@ function mappingReferences(input: InferVerificationInput, decision: ApplicationD
       }
     }
   }
-  const roles = selectedEndpointRoleFaults(overloadedDeclaration(input, decision.advertised.declaration, overloads),
-    decision.advertised, decision.api);
-  if ((roles & 1) !== 0) emit(output, "api-endpoint-role", site, "advertised");
-  if ((roles & 2) !== 0) emit(output, "api-endpoint-role", site, "api");
-  if (decision.completion.signature !== decision.api.signature) emit(output, "endpoint-agreement", site, "completion");
-  if (decision.api.body !== null) {
-    const body = bodies.get(decision.api.body);
-    if (body !== undefined && (body.signature !== decision.completion.signature || body.completion !== decision.completion.completion ||
-      body.yielded !== decision.completion.yielded || body.sent !== decision.completion.sent))
-      emit(output, "body-completion-endpoints", site, "completion");
+}
+
+function constructorReferences(context: SolutionContext, decision: ClassConstructionDecision, constraint: ConstructConstraint,
+  site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const { input, endpoints, finalizedType } = context;
+  const { selection, target, execution } = decision;
+  const actual = input.constructionOf(constraint.occurrence);
+  const baseCompletion = actual?.action.kind === "base-initialization" ? input.types.terms[actual.action.completion] : null;
+  if (actual === null || decision.appliedSignature !== actual.appliedSignature || selection.offer !== actual.selection.offer
+    || selection.instance !== actual.selection.instance || selection.originalSignature !== actual.selection.originalSignature
+    || selection.targetClass.owner !== actual.selection.targetClass.owner || selection.targetClass.node !== actual.selection.targetClass.node
+    || selection.originalOwner.owner !== actual.selection.originalOwner.owner || selection.originalOwner.node !== actual.selection.originalOwner.node
+    || execution.kind !== actual.action.kind
+    || (actual.action.kind === "base-initialization" && (execution.kind !== "base-initialization"
+      || execution.completion !== actual.action.completion || baseCompletion?.kind !== "intrinsic" || baseCompletion.intrinsic !== "void"))
+    || finalizedType(constraint.application.result) !== (execution.kind === "allocation" ? selection.instance : execution.completion)) {
+    emit(output, "endpoint-agreement", site, "construction-selection");
+    return;
   }
+  const facts = input.selectedNativeFacts;
+  if (facts.constructionIdentity !== "available" || execution.kind === "allocation" && execution.failure !== (facts.allocationFailure === "abort" ? "abort" : "unwind")
+    || decision.derivedFieldInitialization !== facts.derivedFieldInitialization) emit(output, "operation-types", site, "construction-policy");
+  const expected = actual.target;
+  if (target.kind !== expected.kind || target.instance !== expected.instance
+    || target.owner.owner !== expected.owner.owner || target.owner.node !== expected.owner.node
+    || target.bindings !== expected.bindings && bindingVectorKey(target.bindings) !== bindingVectorKey(expected.bindings)) {
+    emit(output, "endpoint-agreement", site, "constructor-target");
+    return;
+  }
+  const steps = target.inherited;
+  const actualSteps = expected.inherited;
+  if (steps.length !== actualSteps.length) {
+    emit(output, "endpoint-agreement", site, "constructor-heritage");
+    return;
+  }
+  for (let position = 0; position < actualSteps.length; position += 1) {
+    const step = steps[position];
+    const actualStep = actualSteps[position];
+    if (step === undefined || actualStep === undefined || step.heritage.kind !== "base"
+      || step.heritage.instance !== actualStep.heritage.instance || step.heritage.base !== actualStep.heritage.base
+      || step.heritage.declaration.owner !== actualStep.heritage.declaration.owner
+      || step.heritage.declaration.node !== actualStep.heritage.declaration.node
+      || step.heritage.clause !== actualStep.heritage.clause || step.heritage.operand !== actualStep.heritage.operand
+      || step.bindings !== actualStep.bindings && bindingVectorKey(step.bindings) !== bindingVectorKey(actualStep.bindings)) {
+      emit(output, "endpoint-agreement", site, "constructor-heritage");
+      return;
+    }
+  }
+  const arguments_ = constraint.application.arguments;
+  if (target.kind === "implicit") {
+    if (arguments_.length !== 0) emit(output, "parameter-mapping-total", site, "implicit-constructor");
+    return;
+  }
+  if (expected.kind !== "declared" || target.ordinal !== expected.request.ordinal || target.signature !== expected.signature.id
+    || callableEndpointKey(target.endpoint) !== callableEndpointKey(expected.endpoint) || !actualEndpoint(input, target.endpoint, endpoints)) {
+    emit(output, "endpoint-agreement", site, "constructor-endpoint");
+    return;
+  }
+  const signature = expected.signature;
+  parameterReferences(context, target.parameters, target.endpoint, signature, site, arguments_, arguments_.length, output);
+  if (signature.parameters.every(parameter => parameter.kind !== "rest") && !fixedSpreadMappings(input, arguments_, target.parameters))
+    emit(output, "parameter-mapping-total", site, "constructor-arguments");
+  for (const mapping of target.parameters) {
+    if (mapping.kind === "argument" && mapping.component === null) {
+      const argument = arguments_[mapping.argument];
+      if (argument?.kind !== "value" || finalizedType(argument.type) !== signature.parameters[mapping.parameter]?.type)
+        emit(output, "parameter-mapping-total", site, "constructor-value");
+    }
+  }
+}
+
+function fixedSpreadMappings(input: InferVerificationInput, arguments_: readonly ApplicationArgument[],
+  mappings: ApplicationDecision["parameters"]): boolean {
+  let effective = 0;
+  for (const [authored, argument] of arguments_.entries()) {
+    const slots = argument.tuple;
+    if (argument.kind === "spread") {
+      const source = input.types.terms[argument.type];
+      const variable = source?.kind === "open" && source.group === input.group.id ? input.solution?.variables[source.variable] : undefined;
+      const selected = variable === undefined ? source : input.types.terms[variable.value.type];
+      if (slots === null || selected?.kind !== "tuple" || selected.elements.length !== slots.length
+        || slots.some((type, index) => selected.elements[index]?.kind !== "required" || selected.elements[index]?.type !== type)) return false;
+    } else if (slots !== null) return false;
+    for (let slot = 0; slot < (slots?.length ?? 1); slot += 1, effective += 1) {
+      const mapping = mappings[effective];
+      if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
+        || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (slots === null ? null : slot)) return false;
+    }
+  }
+  for (; effective < mappings.length; effective += 1)
+    if (mappings[effective]?.kind === "argument" || mappings[effective]?.kind === "reference-argument"
+      || mappings[effective]?.kind === "converted-argument") return false;
+  return true;
 }
 
 type DecisionWork =
   | { readonly kind: "embedding"; readonly value: EmbeddingDecision }
   | { readonly kind: "application"; readonly value: ApplicationDecision;
-      readonly arguments: readonly ApplicationArgument[] | null; readonly operandCount: number | null }
+      readonly arguments: readonly ApplicationArgument[] | null; readonly operandCount: number | null; readonly applied: SigId }
   | { readonly kind: "operation"; readonly value: OperationDecision }
   | { readonly kind: "proof"; readonly value: EmbeddingProof };
 
@@ -122,6 +292,8 @@ interface SolutionContext {
   readonly endpoints: Map<DefId, ReadonlySet<string>>;
   readonly overloads: Map<DefId, boolean>;
   readonly bodies: ReadonlyMap<BodyId, BodyTyping>;
+  readonly finalizedType: (type: TyId) => TyId | undefined;
+  readonly callAt: (occurrence: NodeRef) => CallConstraint | null;
 }
 
 function sameNode(left: NodeRef | null, right: NodeRef | null): boolean {
@@ -148,8 +320,10 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
         const original = value.origins[index];
         return original !== undefined && printDocument({ kind: "MemberOrigin", value: origin }) === printDocument({ kind: "MemberOrigin", value: original });
       }); break;
-    case "index": matches = value.kind === "index" && invocation.input.access === value.access; break;
+    case "index": matches = value.kind === "index" && invocation.input.access === value.access && invocation.input.result === value.result; break;
     case "construct-literal": matches = value.kind === "construct-literal" && invocation.input.construction === value.construction &&
+      invocation.input.result.component.kind === "body" &&
+      sameNode(invocation.input.result.component.value, value.occurrence) &&
       (invocation.input.destination === null) === (value.destination === null) && invocation.input.parts.length === value.parts.length &&
       invocation.input.parts.every((part, index) => {
         const original = value.parts[index];
@@ -163,7 +337,8 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
         candidate.advertised.declaration === candidate.declaration &&
         selectedEndpointRoleFaults(overloadedDeclaration(input, candidate.declaration, overloads), candidate.advertised, candidate.api) === 0 &&
         actualEndpoint(input, candidate.advertised, endpoints, candidate.declaration) &&
-        actualEndpoint(input, candidate.api, endpoints, candidate.declaration));
+        (candidate.api.declaration === candidate.declaration ? actualEndpoint(input, candidate.api, endpoints)
+          : executableFamilyMatch(input, candidate.advertised, candidate.api)));
       if (candidateInput.kind === "accessor-get" || candidateInput.kind === "accessor-set") break;
       if (value.kind !== "call" && value.kind !== "construct") {
         matches = false;
@@ -171,7 +346,11 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
       }
       const application = value.application;
       const candidates = inventory.candidates.get(candidateKey(constraint.set.body, application.candidates));
-      matches = matches && candidateInput.kind === value.kind && (candidateInput.receiver === null) === (application.receiver === null) &&
+      const { receiver } = application;
+      const actualReceiver = candidateInput.receiver;
+      const receiverMatches = receiver === null ? actualReceiver === null : actualReceiver?.component.kind === "body"
+        && sameNode(actualReceiver.component.value, receiver.occurrence) && actualReceiver.type === context.finalizedType(receiver.type);
+      matches = matches && candidateInput.kind === value.kind && receiverMatches &&
         candidateInput.typeArguments.length === application.typeArguments.length &&
         candidateInput.arguments.length === application.arguments.length && candidateInput.arguments.every((argument, index) => {
           const original = application.arguments[index];
@@ -181,8 +360,36 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
         candidateInput.candidates.every((candidate, index) => {
           const original = candidates.candidates[index];
           return original !== undefined && candidate.ordinal === original.ordinal && candidate.declaration === original.declaration &&
-            candidate.advertised.declaration === original.declaration && actualEndpoint(input, candidate.advertised, endpoints) &&
-              actualEndpoint(input, candidate.api, endpoints, original.declaration);
+            original.endpoints.kind === "available" &&
+            callableEndpointKey(candidate.advertised) === callableEndpointKey(original.endpoints.value.advertised) &&
+            callableEndpointKey(candidate.api) === callableEndpointKey(original.endpoints.value.api) &&
+            candidate.advertisedSignature === original.endpoints.value.advertisedSignature &&
+            candidate.apiSignature === original.endpoints.value.apiSignature;
+        });
+      if (matches && candidateInput.candidates.length === 1) {
+        const applied = candidateInput.candidates[0]?.advertisedSignature;
+        if (applied === undefined || input.types.signatures[applied]?.result !== record.result)
+          emit(output, "deferred-invocation", site, "result");
+      }
+      break;
+    }
+    case "authored-candidate": {
+      const deferred = invocation.input;
+      const authored = value.kind === "call" ? input.authoredCallOffersOf(value.occurrence, value.application.candidates) : null;
+      const owner = input.declarationOf(deferred.implementation)?.family;
+      matches = value.kind === "call" && value.application.receiver === null && value.application.typeArguments.length === 0
+        && deferred.callee.type === context.finalizedType(value.application.callee) && record.result === context.finalizedType(value.application.result)
+        && authored !== null && authored.declarations.length > 1 && owner?.kind === "implementation"
+        && owner.family.implementation === deferred.implementation && owner.family.headers.length === authored.declarations.length
+        && authored.declarations.every((offer, position) => owner.family.headers[position] === offer.declaration
+          && input.types.signatures[offer.signature]?.declaration === offer.declaration
+          && input.types.signatures[offer.signature]?.result === record.result)
+        && deferred.arguments.length === value.application.arguments.length
+        && deferred.arguments.every((argument, position) => {
+          const original = value.application.arguments[position];
+          return original?.kind === "value" && argument.kind === "value" && argument.tuple === null
+            && sameNode(original.occurrence, argument.occurrence) && argument.value.type === context.finalizedType(original.type)
+            && argument.value.component.kind === "body" && sameNode(original.occurrence, argument.value.component.value);
         });
       break;
     }
@@ -211,35 +418,91 @@ function deferredReferences(context: SolutionContext, record: DeferredDecision, 
 
 function decisionRecords(context: SolutionContext, record: SolvedConstraint, constraint: OwnedConstraint | undefined,
   output: Violation<InferRule, InferSite>[]): void {
-  const { input, inventory, endpoints, overloads, bodies } = context;
+  const { input, inventory, endpoints } = context;
   const decision = record.decision;
   const site: InferSite = { kind: "constraint", constraint: record.constraint };
   const pending: DecisionWork[] = [];
   switch (decision.kind) {
     case "flow": case "literal": pending.push({ kind: "embedding", value: decision.embedding }); break;
-    case "call": case "construct":
+    case "call":
       {
-        const arguments_ = constraint?.value.kind === "call" || constraint?.value.kind === "construct"
+        const arguments_ = constraint?.value.kind === "call"
           ? constraint.value.application.arguments : null;
-        pending.push({ kind: "application", value: decision.application, arguments: arguments_, operandCount: arguments_?.length ?? null });
-        if (constraint?.value.kind === "call" || constraint?.value.kind === "construct") {
-          const list = inventory.candidates.get(candidateKey(constraint.set.body, constraint.value.application.candidates));
-          const candidate = ordinal(decision.application.candidate) && list !== undefined
-            ? inventory.originalCandidates.get(list)?.get(decision.application.candidate) : undefined;
-          if (candidate === undefined || candidate === null) emit(output, "candidate-reference", site, "candidate");
-          else if (candidate.declaration !== decision.application.advertised.declaration)
-            emit(output, "endpoint-agreement", site, "candidate");
-          else if (candidate.endpoints.kind !== "available"
-            || callableEndpointKey(candidate.endpoints.value.advertised) !== callableEndpointKey(decision.application.advertised)
-            || callableEndpointKey(candidate.endpoints.value.api) !== callableEndpointKey(decision.application.api))
-            emit(output, "endpoint-agreement", site, "candidate");
+        let applied = decision.application.api.signature;
+        if (constraint?.value.kind === "call") {
+          const authored = decision.application.advertised.role === "advertised"
+            ? input.authoredCallOffersOf(constraint.value.occurrence, constraint.value.application.candidates) : null;
+          if (authored !== null && authored.declarations.length > 1 && ordinal(decision.application.candidate)) {
+            const offer = authored.declarations[decision.application.candidate];
+            if (offer === undefined || offer.declaration !== decision.application.advertised.declaration ||
+              offer.signature !== decision.application.advertised.signature)
+              emit(output, "endpoint-agreement", site, "authored-offer");
+          } else {
+            const list = inventory.candidates.get(candidateKey(constraint.set.body, constraint.value.application.candidates));
+            const candidate = ordinal(decision.application.candidate) && list !== undefined
+              ? inventory.originalCandidates.get(list)?.get(decision.application.candidate) : undefined;
+            if (candidate === undefined || candidate === null) emit(output, "candidate-reference", site, "candidate");
+            else if (candidate.declaration !== decision.application.advertised.declaration)
+              emit(output, "endpoint-agreement", site, "candidate");
+            else if (candidate.endpoints.kind !== "available"
+              || callableEndpointKey(candidate.endpoints.value.advertised) !== callableEndpointKey(decision.application.advertised)
+              || callableEndpointKey(candidate.endpoints.value.api) !== callableEndpointKey(decision.application.api))
+              emit(output, "endpoint-agreement", site, "candidate");
+            else applied = candidate.endpoints.value.apiSignature;
+          }
         }
+        pending.push({ kind: "application", value: decision.application, arguments: arguments_, operandCount: arguments_?.length ?? null, applied });
       }
       if (decision.operation?.kind === "decided") pending.push({ kind: "operation", value: decision.operation.decision });
       else if (decision.operation?.kind === "deferred") deferredReferences(context, decision.operation.deferred, constraint, site, output);
       break;
+    case "construct":
+      if (constraint?.value.kind === "construct") constructorReferences(context, decision.construction, constraint.value, site, output);
+      break;
     case "op": case "construct-literal": case "protocol": pending.push({ kind: "operation", value: decision.operation }); break;
-    case "member": case "index": memberReferences(input, decision.member, site, endpoints, output); break;
+    case "member": {
+      memberReferences(input, decision.member, site, endpoints, output);
+      const location = decision.member.location;
+      const member = constraint?.value.kind === "member" ? constraint.value : null;
+      if (location.kind === "method") {
+        const call = member?.access === "call" && location.call.body === member.occurrence.body
+          ? context.callAt(location.call) : null;
+        const list = call === null ? undefined : inventory.candidates.get(candidateKey(call.occurrence.body, call.application.candidates));
+        const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+        const selected = decision.member;
+        if (member === null || call === null || call.occurrence.node === member.occurrence.node
+          || call.application.receiver?.type !== member.receiver || call.application.callee !== member.result
+          || selected.primary === null || selected.primary !== candidate?.declaration
+          || selected.selectedDeclarations.length !== 1 || selected.selectedDeclarations[0] !== selected.primary
+          || selected.read === null || context.finalizedType(member.result) !== selected.read
+          || input.types.terms[selected.read]?.kind !== "callable" || selected.write !== null || decision.refinement !== null
+          || candidate.bindings.kind !== "available" || (candidate.bindings.value !== selected.bindings
+            && bindingVectorKey(candidate.bindings.value) !== bindingVectorKey(selected.bindings)))
+          emit(output, "access-location", site, "method designator");
+      } else if (member?.access === "call") emit(output, "access-location", site, "method designator");
+      const receiver = member === null ? undefined : context.finalizedType(member.receiver);
+      const carrier = receiver === undefined ? undefined : input.types.terms[receiver];
+      const source = member !== null && carrier?.kind === "declared" && carrier.facet === "value"
+        ? input.readyStaticField(member.occurrence) : null;
+      if (location.kind === "static" ? source === null || source.carrier !== receiver
+        || source.field.owner !== location.field.owner || source.field.node !== location.field.node
+        || source.qualifier !== location.qualifier || decision.member.primary !== source.field.owner : source !== null)
+        emit(output, "access-location", site, "static-field");
+      const refinement = decision.refinement;
+      if (refinement !== null) {
+        const term = input.types.terms[refinement.source];
+        const domain = term === undefined ? null : optionalValueDomainOf(term, type => input.types.terms[type] ?? null);
+        const qualified = domain?.kind !== "optional-value" && constraint?.value.kind === "member"
+          ? input.readySourceField(constraint.value.occurrence) : null;
+        const reference = qualified?.presence?.storage === refinement.source && qualified.field === decision.member.primary
+          && qualified.presence.present === refinement.result && refinement.failure === input.selectedNativeFacts.absentAccessFailure;
+        if (constraint?.value.kind !== "member" || constraint.value.access !== "read" || location.kind === "accessor"
+          || decision.member.read !== refinement.source || !reference && (domain?.kind !== "optional-value" || domain.present !== refinement.result))
+          emit(output, "operation-types", site, "refinement");
+        pending.push({ kind: "proof", value: refinement.proof });
+      }
+      break;
+    }
     case "refine": if (decision.refinement.kind === "narrowed") pending.push({ kind: "proof", value: decision.refinement.proof }); break;
     case "discharge":
       if (constraint?.value.kind === "discharge" &&
@@ -252,6 +515,7 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       for (const obligation of decision.proof.obligations) pending.push({ kind: "proof", value: obligation.evidence });
       break;
     case "closure":
+      if (decision.closure.execution.kind === "array-initialization") emit(output, "operation-types", site, "execution");
       if (constraint?.value.kind === "closure") {
         const captures = constraint.value.captures;
         const rows = decision.closure.captures;
@@ -271,19 +535,39 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
     if (task.kind === "proof") proofReferences(task.value, record.constraint, output);
     else if (task.kind === "embedding") {
       if (task.value.kind === "conversion") pending.push({ kind: "proof", value: task.value.proof });
-    } else if (task.kind === "application") mappingReferences(input, task.value, site, task.arguments, task.operandCount, endpoints, overloads, bodies, output);
+    } else if (task.kind === "application") mappingReferences(context, task.value, site, task.arguments, task.operandCount, output, task.applied);
     else {
       const operation = task.value.operation;
+      const nativeArray = operation.kind === "exact-array-construction";
+      if (nativeArray !== (task.value.execution.kind === "array-initialization")
+        || nativeArray && constraint?.value.kind !== "construct-literal") emit(output, "operation-types", site, "execution");
       if (operation.kind === "conversion") pending.push({ kind: "embedding", value: operation.embedding });
+      if (operation.kind === "exact-array-construction") {
+        for (const part of operation.parts) if (part.kind === "element") pending.push({ kind: "embedding", value: part.embedding });
+      }
       if (operation.kind === "object-construction" || operation.kind === "array-construction") {
         const original = constraint?.value.kind === "construct-literal" ? constraint.value : null;
         if (original !== null && (original.parts.length !== operation.parts.length ||
           operation.kind !== `${original.construction}-construction`)) emit(output, "construction-part-total", site, "parts");
+        const expected = original?.construction === "array" ? original.destination ?? original.result : null;
+        const tuple = expected === null ? null : input.types.terms[expected];
+        if (tuple?.kind === "tuple" && (task.value.result !== expected || task.value.execution.kind !== "pure"
+          || tuple.elements.length !== operation.parts.length || task.value.operands.length !== operation.parts.length))
+          emit(output, "construction-part-total", site, "parts");
         for (const [index, part] of operation.parts.entries()) {
           const source = original?.parts[index];
           if (part.part !== index || Object.is(part.part, -0) || source !== undefined &&
             (part.source.body !== source.occurrence.body || part.source.node !== source.occurrence.node))
             emit(output, "construction-part-total", site, "parts");
+          if (tuple?.kind === "tuple" && original !== null) {
+            const element = tuple.elements[index];
+            const { root, path } = part.destination;
+            if (source?.kind !== "element" || element?.kind !== "required" || task.value.operands[index] !== element.type
+              || part.member !== null || part.embedding.kind === "refused" || root.kind !== "body"
+              || root.value.body !== original.occurrence.body || root.value.node !== original.occurrence.node || path.length !== 1
+              || path[0]?.kind !== "tuple-element" || !Object.is(path[0].index, index))
+              emit(output, "construction-part-total", site, "parts");
+          }
           if (part.member !== null) memberReferences(input, part.member, site, endpoints, output);
           pending.push({ kind: "embedding", value: part.embedding });
         }
@@ -295,7 +579,8 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
         for (const step of operation.steps) {
           if (step.operation.kind === "call") {
             if (step.result !== step.operation.application.result) emit(output, "protocol-channels", site, "result");
-            pending.push({ kind: "application", value: step.operation.application, arguments: null, operandCount: step.operands.length });
+            pending.push({ kind: "application", value: step.operation.application, arguments: null, operandCount: step.operands.length,
+              applied: step.operation.application.api.signature });
           }
           if (step.role === "completion" && step.result !== operation.completion)
             emit(output, "protocol-channels", site, "completion");
@@ -312,12 +597,30 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
 // below its top, and this verifier has no substitution.
 function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: OperatorConstraint,
   operation: OperationDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  if (constraint.operator === "array-extent") {
+    const selected = operation.operation;
+    const receiver = operation.operands[0];
+    const native = receiver === undefined ? undefined : input.types.terms[receiver];
+    const result = input.types.terms[operation.result];
+    if (selected.kind !== "array-extent" || selected.declaration.owner !== constraint.declaration.owner
+      || selected.declaration.node !== constraint.declaration.node
+      || !input.nodeExists({ kind: "item", value: constraint.declaration })
+      || operation.operands.length !== 1 || operation.execution.kind !== "pure"
+      || (native?.kind !== "array" && native?.kind !== "fixed-array") || result?.kind !== "primitive"
+      || result.primitive !== nativeArrayExtentOf(input.selectedNativeFacts.arrayExtents, native.kind)
+      || selected.holding !== nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, native.kind))
+      emit(output, "operation-types", site, "array-extent");
+  } else if (operation.operation.kind === "array-extent") {
+    emit(output, "operation-types", site, "array-extent");
+  }
   const expected = (type: TyId): TyId | null => {
     const term = input.types.terms[type];
     if (term === undefined) return null;
     switch (term.kind) {
       case "open": return term.group === input.group.id ? finals.get(term.variable)?.type ?? null : type;
-      case "primitive": case "string": case "intrinsic": case "enum": case "param": case "self": case "error": return type;
+      case "primitive": case "string": case "intrinsic": case "enum": case "param": case "merged-parameter":
+      case "self": case "error": return type;
+      case "array": case "fixed-array": return constraint.operator === "array-extent" ? type : null;
       default: return null;
     }
   };
@@ -331,8 +634,82 @@ function operationTypes(input: InferVerificationInput, finals: ReadonlyMap<numbe
   }) || !agrees(operation.result, constraint.result)) emit(output, "operation-types", site, "operation");
 }
 
+function constructionTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: LiteralConstructionConstraint,
+  decision: OperationDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const checked = input.types.terms[constraint.result];
+  const operation = decision.operation;
+  if (operation.kind !== "exact-array-construction") {
+    if (constraint.inferredResult !== null || checked?.kind === "array" || decision.execution.kind === "array-initialization")
+      emit(output, "operation-types", site, "construction");
+    return;
+  }
+  const final = (type: TyId): TyId | undefined => {
+    const term = input.types.terms[type];
+    return term?.kind === "open" && term.group === input.group.id ? finals.get(term.variable)?.type : type;
+  };
+  const result = input.types.terms[decision.result];
+  const expected = constraint.destination ?? (constraint.inferredResult === null ? undefined : final(constraint.inferredResult));
+  const native = input.selectedNativeFacts;
+  const policy = native.arrayConstruction;
+  if (constraint.construction !== "array" || checked?.kind !== "array" || result?.kind !== "array"
+    || decision.result !== expected || decision.execution.kind !== "array-initialization"
+    || constraint.destination === null && result.readonly !== checked.readonly
+    || policy?.kind !== "exact-length" || policy.rangeCopy !== "contiguous" || policy.extentFailure !== operation.extentFailure
+    || operation.extent !== nativeArrayExtentOf(native.arrayExtents, "array")
+    || operation.holding !== nativeCarrierHoldingOf(native.carrierHolding, "array")
+    || operation.allocationFailure !== (native.allocationFailure === "abort" ? "abort" : "unwind")
+    || operation.parts.length !== constraint.parts.length || decision.operands.length !== operation.parts.length) {
+    emit(output, "operation-types", site, "construction");
+    return;
+  }
+  let spread = false;
+  for (const [index, part] of operation.parts.entries()) {
+    const original = constraint.parts[index];
+    const selected = decision.operands[index];
+    if (original?.kind !== part.kind || nodeKey(original.occurrence) !== nodeKey(part.source) || selected === undefined) {
+      emit(output, "construction-part-total", site, "parts");
+      continue;
+    }
+    const source = final(original.type);
+    if (part.kind === "spread") {
+      const range = input.types.terms[selected];
+      if (spread || source !== selected || range?.kind !== "array" || range.element !== result.element)
+        emit(output, "construction-part-total", site, "parts");
+      spread = true;
+    } else if (part.component !== null || selected !== result.element || source === undefined || part.embedding.kind === "refused"
+      || part.embedding.kind === "identity" && source !== selected)
+      emit(output, "construction-part-total", site, "parts");
+  }
+}
+
 function decisionMatches(decision: ConstraintDecision, constraint: OwnedConstraint): boolean {
   return decision.kind === "error" || decision.kind === "deferred" || decision.kind === constraint.value.kind;
+}
+
+function indexTypes(input: InferVerificationInput, finals: ReadonlyMap<number, TypeEvidence>, constraint: IndexConstraint,
+  selected: IndexDecision, site: InferSite, output: Violation<InferRule, InferSite>[]): void {
+  const expected = (type: TyId): TyId | null => {
+    const term = input.types.terms[type];
+    if (term === undefined) return null;
+    return term.kind === "open" ? term.group === input.group.id ? finals.get(term.variable)?.type ?? null : null : type;
+  };
+  if (expected(constraint.receiver) !== selected.receiver || expected(constraint.key) !== selected.key) {
+    emit(output, "operation-types", site, "index");
+    return;
+  }
+  const receiver = input.types.terms[selected.receiver];
+  const key = input.types.terms[selected.key];
+  const { access } = constraint;
+  const result = expected(constraint.result);
+  const holding = nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, selected.carrier);
+  if ((receiver?.kind !== "array" && receiver?.kind !== "fixed-array") || receiver.kind !== selected.carrier
+    || holding === null || selected.holding !== holding
+    || key?.kind !== "primitive" || !isNativeIntegerPrimitive(key.primitive)
+    || receiver.element !== result || (receiver.kind === "array" && receiver.readonly && access !== "read")
+    || selected.read !== (access === "write" ? null : result) || selected.write !== (access === "read" ? null : result)
+    || selected.writeCheck !== (access === "read" ? null : input.selectedNativeFacts.destinationCheck)
+    || selected.failure !== (receiver.kind === "array" ? input.selectedNativeFacts.arrayIndexFailure : input.selectedNativeFacts.fixedArrayIndexFailure))
+    emit(output, "operation-types", site, "index");
 }
 
 export function verifySolution(input: InferVerificationInput, inventory: Inventory,
@@ -343,7 +720,6 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
   const endpoints = new Map<DefId, ReadonlySet<string>>();
   const bodies = new Map<BodyId, BodyTyping>();
   for (const body of solution.bodies) if (!bodies.has(body.body)) bodies.set(body.body, body);
-  const context: SolutionContext = { input, inventory, endpoints, overloads: new Map(), bodies };
   if (solution.group !== input.group.id) emit(output, "group-ownership", groupSite, "solution");
   const published = new Set<number>();
   const finals = new Map<number, TypeEvidence>();
@@ -360,6 +736,27 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
   }
   for (const variable of inventory.variables.keys()) if (!published.has(variable))
     emit(output, "solution-total", { kind: "variable", group: input.group.id, variable }, "variables");
+  const finalizedType = (type: TyId): TyId | undefined => {
+    const term = input.types.terms[type];
+    return term?.kind === "open" ? term.group === input.group.id ? finals.get(term.variable)?.type : undefined : type;
+  };
+  let calls: Map<BodyId, ReadonlyMap<NodeId, CallConstraint | null>> | null = null;
+  const callAt = (occurrence: NodeRef): CallConstraint | null => {
+    calls ??= new Map();
+    let index = calls.get(occurrence.body);
+    if (index === undefined) {
+      const rows = new Map<NodeId, CallConstraint | null>();
+      for (const candidate of inventory.sets.get(occurrence.body)?.constraints ?? []) {
+        if (candidate.kind !== "call" || candidate.occurrence.body !== occurrence.body) continue;
+        const node = candidate.occurrence.node;
+        rows.set(node, rows.has(node) ? null : candidate);
+      }
+      index = rows;
+      calls.set(occurrence.body, index);
+    }
+    return index.get(occurrence.node) ?? null;
+  };
+  const context: SolutionContext = { input, inventory, endpoints, overloads: new Map(), bodies, finalizedType, callAt };
   const solved = new Set<string>();
   let previous: SolvedConstraint | null = null;
   for (const record of solution.constraints) {
@@ -372,7 +769,36 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       compareNumber(previous.constraint.index, record.constraint.index)) >= 0) emit(output, "solution-order", site, "constraints");
     solved.add(key); previous = record;
     decisionRecords(context, record, target, output);
+    if (target?.value.kind === "eq" && record.decision.kind === "eq") {
+      const destination = input.types.terms[target.value.right];
+      if (destination?.kind === "open" && destination.group === input.group.id && inventory.variables.get(destination.variable)?.kind === "literal") {
+        const final = finals.get(destination.variable)?.type;
+        if (!record.decision.equivalent || final === undefined || finalizedType(target.value.left) !== final)
+          emit(output, "operation-types", site, "storage carrier equality");
+      }
+    }
     if (target !== undefined && target.value.kind === "op" && record.decision.kind === "op") operationTypes(input, finals, target.value, record.decision.operation, site, output);
+    if (target !== undefined && target.value.kind === "construct-literal" && record.decision.kind === "construct-literal")
+      constructionTypes(input, finals, target.value, record.decision.operation, site, output);
+    if (target?.value.kind === "index" && record.decision.kind === "index") indexTypes(input, finals, target.value, record.decision.index, site, output);
+    if (target?.value.kind === "member" && record.decision.kind === "member" && record.decision.refinement !== null) {
+      const type = target.value.result;
+      const result = input.types.terms[type];
+      const finalized = result?.kind === "open" && result.group === input.group.id ? finals.get(result.variable)?.type : type;
+      if (finalized !== record.decision.refinement.result) emit(output, "operation-types", site, "result");
+    }
+    if (target?.value.kind === "default" && target.value.rule === "literal-native-default" && target.value.type === null
+      && record.decision.kind === "default" && record.decision.type !== finals.get(target.value.variable)?.type)
+      emit(output, "decision-kind", site, "decision");
+    if (target?.value.kind === "default" && target.value.rule === "signature-producers" && target.value.type !== null) {
+      const variable = inventory.variables.get(target.value.variable);
+      const term = input.types.terms[target.value.type];
+      if (variable?.kind !== "signature" || variable.signature.part.kind !== "return"
+        || nodeKey(variable.occurrence) !== nodeKey(target.value.occurrence)
+        || term?.kind !== "intrinsic" || term.intrinsic !== "void" || record.decision.kind !== "default"
+        || record.decision.type !== target.value.type || record.decision.type !== finals.get(variable.id)?.type)
+        emit(output, "decision-kind", site, "decision");
+    }
   }
   for (const [key, value] of inventory.constraints) if (!solved.has(key))
     emit(output, "solution-total", { kind: "constraint", constraint: value.reference }, "constraints");
@@ -387,6 +813,14 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       emit(output, "check-recorded", site, "bound");
     if (contribution !== undefined && check.outcome.kind === "satisfied" && check.outcome.embedding.kind === "conversion")
       proofReferences(check.outcome.embedding.proof, contribution.value.constraint, output);
+    if (contribution?.value.key.role.kind === "equality" && inventory.variables.get(check.variable)?.kind === "literal") {
+      const target = inventory.constraints.get(constraintKey(contribution.value.constraint))?.value;
+      const destination = target?.kind === "eq" ? input.types.terms[target.right] : undefined;
+      if (target?.kind !== "eq" || destination?.kind !== "open" || destination.group !== input.group.id || destination.variable !== check.variable
+        || check.bound.kind !== "demand" || check.bound.value.type !== finalizedType(target.left)
+        || check.bound.value.type !== finalizedType(target.right) || contribution.value.key.role.direction !== "left-to-right")
+        emit(output, "check-recorded", site, "storage carrier");
+    }
     if (previousCheck !== null && (compareNumber(previousCheck.variable, check.variable) ||
       compareContribution(previousCheck.contribution, check.contribution)) >= 0) emit(output, "solution-order", site, "checks");
     previousCheck = check;
@@ -426,11 +860,19 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
     }
     const signature = ordinal(body.signature) ? input.types.signatures[body.signature] : undefined;
     if (signature === undefined) emit(output, "body-completion-endpoints", site, "signature");
-    else if (signature.declaration !== null) {
-      const declaration = input.declarationOf(signature.declaration);
-      if (declaration === null || declaration.parameterCount !== null && !actualEndpoint(input,
-        { declaration: signature.declaration, role: "api-body", signature: body.signature, body: body.body }, endpoints))
-        emit(output, "body-completion-endpoints", site, "endpoint");
+    else {
+      if (input.placedSignatureOf(body.body) !== body.signature) emit(output, "body-completion-endpoints", site, "signature");
+      if (signature.kind === "construct") {
+        const completion = input.types.terms[body.completion];
+        if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void")
+          emit(output, "body-completion-endpoints", site, "constructor-completion");
+      }
+      if (signature.declaration !== null) {
+        const declaration = input.declarationOf(signature.declaration);
+        if (declaration === null || declaration.parameterCount !== null
+          && !actualBodyEndpoint(input, signature.declaration, body.body, declaration.endpoints))
+          emit(output, "body-completion-endpoints", site, "endpoint");
+      }
     }
     bodyIds.add(body.body); previousBody = body.body;
   }
@@ -493,14 +935,15 @@ export function visitBindings(input: InferenceBindingInput,
     else if (task.kind === "evidence") {
       visitEvidence(task.value, task.site);
       if (task.value.sum !== null) vector(task.value.sum.bindings);
-    } else if (task.kind === "member") vector(task.value.bindings);
+    } else if (task.kind === "member") vector(task.value.bindings, task.value.primary);
     else if (task.kind === "application") {
       vector(task.value.bindings, task.value.advertised.declaration);
       vector(task.value.implementationBindings, task.value.api.declaration);
     } else if (task.kind === "decision") {
       const value = task.value;
-      if (value.kind === "member" || value.kind === "index") children.push({ kind: "member", value: value.member, site: task.site });
-      else if (value.kind === "call" || value.kind === "construct") {
+      if (value.kind === "member") children.push({ kind: "member", value: value.member, site: task.site });
+      else if (value.kind === "construct") vector(value.construction.target.bindings, value.construction.target.owner.owner);
+      else if (value.kind === "call") {
         children.push({ kind: "application", value: value.application, site: task.site });
         if (value.operation?.kind === "decided") children.push({ kind: "operation", value: value.operation.decision, site: task.site });
         else if (value.operation?.kind === "deferred") children.push({ kind: "deferred", value: value.operation.deferred, site: task.site });
@@ -529,7 +972,7 @@ export function visitBindings(input: InferenceBindingInput,
         case "index": evidence(invocation.input.receiver); evidence(invocation.input.key); break;
         case "construct-literal":
           for (const part of invocation.input.parts) evidence(part.value);
-          evidence(invocation.input.destination); break;
+          evidence(invocation.input.destination); evidence(invocation.input.result); break;
         case "candidate":
           evidence(invocation.input.callee); evidence(invocation.input.receiver);
           for (const value of invocation.input.typeArguments) evidence(value);
@@ -538,6 +981,10 @@ export function visitBindings(input: InferenceBindingInput,
             if (argument.tuple !== null) for (const value of argument.tuple) evidence(value);
           }
           for (const endpoint of invocation.input.candidates) vector(endpoint.bindings, endpoint.declaration);
+          break;
+        case "authored-candidate":
+          evidence(invocation.input.callee);
+          for (const argument of invocation.input.arguments) evidence(argument.value);
           break;
         case "operator": for (const operand of invocation.input.operands) evidence(operand); break;
         case "literal-fit": evidence(invocation.input.destination); break;

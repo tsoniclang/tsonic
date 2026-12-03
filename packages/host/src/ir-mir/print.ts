@@ -5,7 +5,7 @@ import type {
   MirAggregate, MirAggregateField, MirBlock, MirBody, MirCallArgument, MirCallee,
   MirClosureCapture, MirConstant, MirConstantValue, MirEntry, MirLocal, MirLocalRole, MirLocalStorageMode,
   MirOperand, MirPlace, MirPlaceBase, MirProjection, MirRvalue, MirSite,
-  MirStatement, MirStepRef, MirSuspensionReturn, MirSwitchTarget, MirTerminator, MirUnwind,
+  MirCleanupTransfer, MirStatement, MirStepRef, MirSuspensionReturn, MirSwitchTarget, MirTerminator, MirUnwind,
 } from "./contract.js";
 import { createDecisionWires } from "./text-decisions.js";
 import { choice, field, finish, literals, nullable, record, variants, vector, wireText } from "./text.js";
@@ -19,7 +19,7 @@ export function printBody(body: MirBody): string {
 export function createBodyWire(): Wire<MirBody> {
   const scalars = createScalarWires();
   const { numberWire } = scalars;
-  const { artifactWire, blockWire, bodyWire, calleeWire, constantWire, definitionWire, instanceWire, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
+  const { artifactWire, blockWire, bodyWire, calleeWire, virtualCalleeWire, constantWire, definitionWire, instanceWire, itemRef, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
   function siteFields<Value extends MirSite>(tail: (origin: Origin, tir: NodeRef) => Fields<Value>): Fields<Value> {
     return field("origin", () => originWire, value => value.origin, origin =>
       field("tir", () => nodeRefWire, value => value.tir, tir => tail(origin, tir)));
@@ -103,6 +103,11 @@ export function createBodyWire(): Wire<MirBody> {
   const projectionField = record<MirProjection & { readonly kind: "field" }>("field", () =>
     field("member", () => selectionWire, value => value.member, member => finish(() => ({ kind: "field", member }))));
 
+  const projectionInitialization = record<MirProjection & { readonly kind: "initialization-field" }>("initialization-field", () =>
+    field("field", () => itemRef, value => value.field, reference =>
+      field("placement", () => numberWire, value => value.placement, placement =>
+        finish(() => ({ kind: "initialization-field", field: reference, placement })))));
+
   const projectionIndex = record<MirProjection & { readonly kind: "index" }>("index", () =>
     field("operand", () => operandWire, value => value.operand, operand => finish(() => ({ kind: "index", operand }))));
 
@@ -117,10 +122,12 @@ export function createBodyWire(): Wire<MirBody> {
 
   const projectionWire: Wire<MirProjection> = variants([
     choice("field", () => projectionField), choice("index", () => projectionIndex), choice("element", () => numberedProjection("element")),
+    choice("initialization-field", () => projectionInitialization),
     choice("deref", () => projectionDeref), choice("capture", () => numberedProjection("capture")), choice("refined", () => projectionRefined),
   ], (value, path, next) => {
     switch (value.kind) {
       case "field": return projectionField.write(value, path, next);
+      case "initialization-field": return projectionInitialization.write(value, path, next);
       case "index": return projectionIndex.write(value, path, next);
       case "element": case "capture": return numberedProjection(value.kind).write(value, path, next);
       case "deref": return projectionDeref.write(value, path, next);
@@ -248,19 +255,36 @@ export function createBodyWire(): Wire<MirBody> {
     return record<MirSite & { readonly kind: Kind; readonly local: LocalId }>(kind, () => siteFields((origin, tir) =>
       field("local", () => localWire, value => value.local, local => finish(() => ({ origin, tir, kind, local })))));
   }
+  const arrayElement = record<Extract<MirStatement, { readonly kind: "array-element" }>>("array-element", () => siteFields((origin, tir) =>
+    field("start", () => blockWire, value => value.start, start =>
+      field("part", () => numberWire, value => value.part, part =>
+        field("operand", () => operandWire, value => value.operand, operand =>
+          finish(() => ({ origin, tir, kind: "array-element", start, part, operand })))))));
+  const arrayRange = record<Extract<MirStatement, { readonly kind: "array-range" }>>("array-range", () => siteFields((origin, tir) =>
+    field("start", () => blockWire, value => value.start, start =>
+      field("part", () => numberWire, value => value.part, part => finish(() => ({ origin, tir, kind: "array-range", start, part }))))));
+  const arrayFinish = record<Extract<MirStatement, { readonly kind: "array-finish" }>>("array-finish", () => siteFields((origin, tir) =>
+    field("start", () => blockWire, value => value.start, start => finish(() => ({ origin, tir, kind: "array-finish", start })))));
 
   const statementWire: Wire<MirStatement> = variants([
     choice("assign", () => assignStatement), choice("storage-live", () => storageStatement("storage-live")), choice("storage-dead", () => storageStatement("storage-dead")),
+    choice("array-element", () => arrayElement), choice("array-range", () => arrayRange), choice("array-finish", () => arrayFinish),
   ], (value, path, next) => {
     switch (value.kind) {
       case "assign": return assignStatement.write(value, path, next);
+      case "array-element": return arrayElement.write(value, path, next);
+      case "array-range": return arrayRange.write(value, path, next);
+      case "array-finish": return arrayFinish.write(value, path, next);
       case "storage-live": case "storage-dead": return storageStatement(value.kind).write(value, path, next);
     }
   });
 
   const handlerUnwind = record<MirUnwind & { readonly kind: "handler" }>("handler", () =>
-    field("exception", () => placeWire, value => value.exception, exception =>
+    field("exception", () => nullable(() => placeWire), value => value.exception, exception =>
       field("target", () => blockWire, value => value.target, target => finish(() => ({ kind: "handler", exception, target })))));
+
+  const carryUnwind = record<MirUnwind & { readonly kind: "carry" }>("carry", () =>
+    field("target", () => blockWire, value => value.target, target => finish(() => ({ kind: "carry", target }))));
 
   const escapeUnwind = record<MirUnwind & { readonly kind: "escape" }>("escape", () => finish(() => ({ kind: "escape" })));
 
@@ -268,11 +292,12 @@ export function createBodyWire(): Wire<MirBody> {
 
   const noneUnwind = record<MirUnwind & { readonly kind: "none" }>("none", () => finish(() => ({ kind: "none" })));
 
-  const unwindWire: Wire<MirUnwind> = variants([choice("handler", () => handlerUnwind), choice("escape", () => escapeUnwind),
+  const unwindWire: Wire<MirUnwind> = variants([choice("handler", () => handlerUnwind), choice("carry", () => carryUnwind), choice("escape", () => escapeUnwind),
     choice("abort", () => abortUnwind), choice("none", () => noneUnwind)],
     (value, path, next) => {
       switch (value.kind) {
         case "handler": return handlerUnwind.write(value, path, next);
+        case "carry": return carryUnwind.write(value, path, next);
         case "escape": return escapeUnwind.write(value, path, next);
         case "abort": return abortUnwind.write(value, path, next);
         case "none": return noneUnwind.write(value, path, next);
@@ -315,18 +340,28 @@ export function createBodyWire(): Wire<MirBody> {
   const indirectCallee = record<MirCallee & { readonly kind: "indirect" }>("indirect", () =>
     field("operand", () => operandWire, value => value.operand, operand =>
       field("resolution", () => calleeWire, value => value.resolution, resolution => finish(() => ({ kind: "indirect", operand, resolution })))));
+  const virtualCallee = record<MirCallee & { readonly kind: "virtual" }>("virtual", () =>
+    field("slot", () => virtualCalleeWire, value => value.slot, slot => finish(() => ({ kind: "virtual", slot }))));
 
   const bodyCallee = record<MirCallee & { readonly kind: "body" }>("body", () =>
     field("instance", () => instanceWire, value => value.instance, instance =>
       field("captures", () => vector(() => closureCapture), value => value.captures, captures => finish(() => ({ kind: "body", instance, captures })))));
 
-  const mirCallee: Wire<MirCallee> = variants([choice("direct", () => directCallee), choice("indirect", () => indirectCallee),
-    choice("body", () => bodyCallee)],
+  const constructionCallee = record<MirCallee & { readonly kind: "construction" }>("construction", () =>
+    field("placement", () => numberWire, value => value.placement, placement =>
+      field("instance", () => instanceWire, value => value.execution.instance, instance =>
+        field("provided", () => numberWire, value => value.execution.provided, provided =>
+          finish(() => ({ kind: "construction", placement, execution: { instance, provided } }))))));
+
+  const mirCallee: Wire<MirCallee> = variants([choice("direct", () => directCallee), choice("indirect", () => indirectCallee), choice("virtual", () => virtualCallee),
+    choice("body", () => bodyCallee), choice("construction", () => constructionCallee)],
     (value, path, next) => {
       switch (value.kind) {
         case "direct": return directCallee.write(value, path, next);
         case "indirect": return indirectCallee.write(value, path, next);
+        case "virtual": return virtualCallee.write(value, path, next);
         case "body": return bodyCallee.write(value, path, next);
+        case "construction": return constructionCallee.write(value, path, next);
       }
     });
 
@@ -363,6 +398,20 @@ export function createBodyWire(): Wire<MirBody> {
               field("step", () => stepWire, value => value.step, step =>
                 finish(() => ({ origin, tir, kind: "invoke", operation, operands, destination, next, unwind, step }))))))))));
 
+  const classAllocate = record<Extract<MirTerminator, { readonly kind: "class-allocate" }>>("class-allocate", () => siteFields((origin, tir) =>
+    field("destination", () => placeWire, value => value.destination, destination =>
+      field("next", () => blockWire, value => value.next, next =>
+        field("unwind", () => unwindWire, value => value.unwind, unwind =>
+          finish(() => ({ origin, tir, kind: "class-allocate", destination, next, unwind })))))));
+
+  const arrayStart = record<Extract<MirTerminator, { readonly kind: "array-start" }>>("array-start", () => siteFields((origin, tir) =>
+    field("place", () => placeWire, value => value.place, place =>
+      field("range", () => nullable(() => operandWire), value => value.range, range =>
+        field("next", () => blockWire, value => value.next, next =>
+          field("extentFailure", () => unwindWire, value => value.extentFailure, extentFailure =>
+            field("allocationFailure", () => unwindWire, value => value.allocationFailure, allocationFailure =>
+              finish(() => ({ origin, tir, kind: "array-start", place, range, next, extentFailure, allocationFailure })))))))));
+
   const awaitTerminator = record<MirTerminator & { readonly kind: "await" }>("await", () => siteFields((origin, tir) =>
     field("operand", () => operandWire, value => value.operand, operand =>
       field("destination", () => placeWire, value => value.destination, destination =>
@@ -392,6 +441,22 @@ export function createBodyWire(): Wire<MirBody> {
     field("operand", () => operandWire, value => value.operand, operand =>
       field("unwind", () => unwindWire, value => value.unwind, unwind => finish(() => ({ origin, tir, kind: "throw", operand, unwind }))))));
 
+  const cleanupEnter = record<MirTerminator & { readonly kind: "cleanup-enter" }>("cleanup-enter", () => siteFields((origin, tir) =>
+    field("entry", () => blockWire, value => value.entry, entry =>
+      field("continuation", () => blockWire, value => value.continuation, continuation =>
+        field("transfer", () => literals<MirCleanupTransfer>(["control", "unwind"]), value => value.transfer, transfer =>
+          finish(() => ({ origin, tir, kind: "cleanup-enter", entry, continuation, transfer })))))));
+
+  const cleanupResume = record<MirTerminator & { readonly kind: "cleanup-resume" }>("cleanup-resume", () => siteFields((origin, tir) =>
+    field("entry", () => blockWire, value => value.entry, entry => finish(() => ({ origin, tir, kind: "cleanup-resume", entry })))));
+
+  const cleanupDiscard = record<MirTerminator & { readonly kind: "cleanup-discard" }>("cleanup-discard", () => siteFields((origin, tir) =>
+    field("entry", () => blockWire, value => value.entry, entry =>
+      field("target", () => blockWire, value => value.target, target => finish(() => ({ origin, tir, kind: "cleanup-discard", entry, target }))))));
+
+  const unwindPropagate = record<MirTerminator & { readonly kind: "unwind-propagate" }>("unwind-propagate", () => siteFields((origin, tir) =>
+    field("unwind", () => unwindWire, value => value.unwind, unwind => finish(() => ({ origin, tir, kind: "unwind-propagate", unwind })))));
+
   const returnTerminator = record<MirTerminator & { readonly kind: "return" }>("return", () => siteFields((origin, tir) =>
     field("value", () => nullable(() => operandWire), value => value.value, value => finish(() => ({ origin, tir, kind: "return", value })))));
 
@@ -400,8 +465,11 @@ export function createBodyWire(): Wire<MirBody> {
 
   const terminatorWire: Wire<MirTerminator> = variants([
     choice("goto", () => gotoTerminator), choice("switch", () => switchTerminator), choice("check", () => checkTerminator),
-    choice("call", () => callTerminator), choice("invoke", () => invokeTerminator),
+    choice("call", () => callTerminator), choice("invoke", () => invokeTerminator), choice("class-allocate", () => classAllocate),
+    choice("array-start", () => arrayStart),
     choice("await", () => awaitTerminator), choice("yield", () => yieldTerminator), choice("delegate", () => delegateTerminator), choice("throw", () => throwTerminator),
+    choice("cleanup-enter", () => cleanupEnter), choice("cleanup-resume", () => cleanupResume), choice("cleanup-discard", () => cleanupDiscard),
+    choice("unwind-propagate", () => unwindPropagate),
     choice("return", () => returnTerminator), choice("unreachable", () => unreachableTerminator),
   ], (value, path, next) => {
     switch (value.kind) {
@@ -410,10 +478,16 @@ export function createBodyWire(): Wire<MirBody> {
       case "check": return checkTerminator.write(value, path, next);
       case "call": return callTerminator.write(value, path, next);
       case "invoke": return invokeTerminator.write(value, path, next);
+      case "class-allocate": return classAllocate.write(value, path, next);
+      case "array-start": return arrayStart.write(value, path, next);
       case "await": return awaitTerminator.write(value, path, next);
       case "yield": return yieldTerminator.write(value, path, next);
       case "delegate": return delegateTerminator.write(value, path, next);
       case "throw": return throwTerminator.write(value, path, next);
+      case "cleanup-enter": return cleanupEnter.write(value, path, next);
+      case "cleanup-resume": return cleanupResume.write(value, path, next);
+      case "cleanup-discard": return cleanupDiscard.write(value, path, next);
+      case "unwind-propagate": return unwindPropagate.write(value, path, next);
       case "return": return returnTerminator.write(value, path, next);
       case "unreachable": return unreachableTerminator.write(value, path, next);
     }

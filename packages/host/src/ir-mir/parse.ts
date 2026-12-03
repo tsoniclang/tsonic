@@ -2,7 +2,7 @@ import type { TextParseResult } from "../diag/contract.js";
 import type { DecodedIdentity } from "../ids/contract.js";
 import type { MirBody } from "./contract.js";
 import { createBodyWire } from "./print.js";
-import type { ReadChoice, ReadStep, TextReader } from "./text.js";
+import type { ReadChoice, ReadStep, TextReader, Wire } from "./text.js";
 
 interface LexicalFailure {
   readonly offset: number;
@@ -17,8 +17,8 @@ interface Name {
   readonly failure: LexicalFailure | null;
 }
 
-function createReader(source: string): { readonly reader: TextReader; readonly offset: () => number } {
-  let offset = 0;
+function createReader(source: string, start: number): { readonly reader: TextReader; readonly offset: () => number } {
+  let offset = start;
   const space = (): void => {
     while (/[\t\r\n ]/u.test(source.charAt(offset))) offset += 1;
   };
@@ -275,13 +275,16 @@ function createReader(source: string): { readonly reader: TextReader; readonly o
   return { reader, offset: () => { space(); return offset; } };
 }
 
-export function parseBody(source: string): TextParseResult<MirBody> {
-  const parser = createReader(source);
-  let current: ReadStep<MirBody> = createBodyWire().read(parser.reader, value => ({ kind: "complete", value }));
+export function readAt<Value>(wire: Wire<Value>, source: string, start: number, whole: boolean):
+  TextParseResult<{ readonly value: Value; readonly end: number }> {
+  if (!Number.isSafeInteger(start) || start < 0 || Object.is(start, -0) || start > source.length)
+    return { kind: "invalid-text", offset: 0, line: 1, column: 1, expected: ["an in-range source offset"], found: null };
+  const parser = createReader(source, start);
+  let current: ReadStep<Value> = wire.read(parser.reader, value => ({ kind: "complete", value }));
   while (current.kind === "continue") current = current.next();
   if (current.kind === "complete") {
     const offset = parser.offset();
-    if (offset === source.length) return { kind: "parsed", value: current.value };
+    if (!whole || offset === source.length) return { kind: "parsed", value: { value: current.value, end: offset } };
     current = { kind: "invalid", offset, expected: ["end of text"], found: source.charAt(offset) };
   }
   let line = 1;
@@ -298,4 +301,9 @@ export function parseBody(source: string): TextParseResult<MirBody> {
     } else column += 1;
   }
   return { kind: "invalid-text", offset: current.offset, line, column, expected: current.expected, found: current.found };
+}
+
+export function parseBody(source: string): TextParseResult<MirBody> {
+  const result = readAt(createBodyWire(), source, 0, true);
+  return result.kind === "parsed" ? { kind: "parsed", value: result.value.value } : result;
 }

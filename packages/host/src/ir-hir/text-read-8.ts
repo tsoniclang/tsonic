@@ -1,9 +1,18 @@
 import type * as Hir from "./contract.js";
 import type * as Ids from "../ids/contract.js";
 import type * as Types from "../ir-types/contract.js";
-import { recordReader, sequenceReader, unionReader } from "./text-construction.js";
+import { literalReader, recordReader, sequenceReader, unionReader } from "./text-construction.js";
+import type { ReadField } from "./text-construction.js";
 import type { HirTextReaders, HirReadGroup8 } from "./text-read-model.js";
 export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
+  const arrayExtent = recordReader<Extract<Hir.CheckedMember, { readonly role: "array-extent" }>>("CheckedMember", read => {
+    const core = read("core", readers().record_84);
+    const role = read("role", literalReader<"array-extent">(["array-extent"]));
+    const value = read("value", readers().record_140);
+    const selectedMember = read("selectedMember", readers().record_8);
+    return { fields: [core, role, value, selectedMember],
+      value: () => ({ core: core.value(), role: role.value(), value: value.value(), selectedMember: selectedMember.value() }) };
+  });
   const record_240 = recordReader<{ readonly core: Hir.HirCoreCapture; readonly role: "value"; readonly value: Hir.CheckedValue; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>("CheckedMember", read => {
       const field_core = read("core", readers().record_84);
       const field_role = read("role", readers().literal_93);
@@ -37,19 +46,55 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       const field_attributes = read("attributes", sequenceReader(readers().record_13));
       const field_memory = read("memory", unionReader<Hir.CapturedFact<Hir.HirMemoryFieldCapture | Hir.HirMemoryLayoutCapture | null>>(() => [readers().record_157, readers().record_10]));
       const field_definition = read("definition", readers().identity_def);
+      const field_nominal = read("nominal", readers().identity_def);
       const field_members = read("members", sequenceReader(readers().identity_def));
-      return { fields: [field_core, field_parent, field_attributes, field_memory, field_definition, field_members], value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), memory: field_memory.value(), definition: field_definition.value(), members: field_members.value() }) };
+      return { fields: [field_core, field_parent, field_attributes, field_memory, field_definition, field_nominal, field_members],
+        value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), memory: field_memory.value(),
+          definition: field_definition.value(), nominal: field_nominal.value(), members: field_members.value() }) };
     });
-  const record_245 = recordReader<Hir.CheckedVariable>("CheckedVariable", read => {
+  const inferredStorageBound = recordReader<Hir.InferredStorageBound>("InferredStorageBound", read => {
+    const type = read("type", readers().identity_t);
+    const alias = read("alias", readers().identity_def);
+    const sources = read("sources", unionReader<readonly Ids.LocalId[] | null>(() =>
+      [readers().scalar_null, sequenceReader(readers().identity_l)]));
+    return { fields: [type, alias, sources], value: () => ({ type: type.value(), alias: alias.value(), sources: sources.value() }) };
+  });
+  const availableInferredBound = recordReader<{ readonly kind: "available"; readonly value: Ids.TyId | Hir.InferredStorageBound }>("available", read => {
+    const value = read("value", unionReader<Ids.TyId | Hir.InferredStorageBound>(() => [readers().identity_t, inferredStorageBound]));
+    return { fields: [value], value: () => ({ kind: "available", value: value.value() }) };
+  });
+  const variableFields = (read: ReadField) => {
       const field_core = read("core", readers().record_84);
       const field_parent = read("parent", unionReader<Ids.DefId | null>(() => [readers().scalar_null, readers().identity_def]));
       const field_attributes = read("attributes", sequenceReader(readers().record_13));
       const field_memory = read("memory", unionReader<Hir.CapturedFact<Hir.HirMemoryFieldCapture | Hir.HirMemoryLayoutCapture | null>>(() => [readers().record_157, readers().record_10]));
       const field_declaration = read("declaration", unionReader<Hir.DeclarationTarget>(() => [readers().record_146, readers().record_201]));
       const field_declaredType = read("declaredType", unionReader<Hir.CapturedFact<Ids.TyId | null>>(() => [readers().record_142, readers().record_10]));
+      const field_inferredTypeBound = read("inferredTypeBound", unionReader<Hir.CheckedVariable["inferredTypeBound"]>(() =>
+        [readers().scalar_null, availableInferredBound, readers().record_10]));
       const field_initializer = read("initializer", unionReader<Ids.BodyId | null>(() => [readers().scalar_null, readers().identity_body]));
-      return { fields: [field_core, field_parent, field_attributes, field_memory, field_declaration, field_declaredType, field_initializer], value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(), memory: field_memory.value(), declaration: field_declaration.value(), declaredType: field_declaredType.value(), initializer: field_initializer.value() }) };
-    });
+      return { fields: [field_core, field_parent, field_attributes, field_memory, field_declaration, field_declaredType, field_inferredTypeBound,
+        field_initializer], value: () => ({ core: field_core.value(), parent: field_parent.value(), attributes: field_attributes.value(),
+        memory: field_memory.value(), declaration: field_declaration.value(), declaredType: field_declaredType.value(),
+        inferredTypeBound: field_inferredTypeBound.value(), initializer: field_initializer.value() }) };
+  };
+  const record_245 = recordReader<Hir.CheckedVariable>("CheckedVariable", variableFields);
+  const patternVariable = recordReader<Hir.CheckedPatternVariable>("CheckedPatternVariable", read => {
+    const core = read("core", readers().record_84);
+    const parent = read("parent", readers().identity_def);
+    const declaredType = read("declaredType", unionReader<Hir.CapturedFact<Ids.TyId | null>>(() => [readers().record_142, readers().record_10]));
+    return { fields: [core, parent, declaredType], value: () => ({ core: core.value(), parent: parent.value(), declaredType: declaredType.value() }) };
+  });
+  const enumValueSource = recordReader<Hir.EnumValueSource>("EnumValueSource", read => {
+    const definition = read("definition", readers().identity_def);
+    const body = read("body", readers().identity_body);
+    return { fields: [definition, body], value: () => ({ definition: definition.value(), body: body.value() }) };
+  });
+  const enumMember = recordReader<Hir.CheckedEnumMember>("CheckedEnumMember", read => {
+    const variable = variableFields(read);
+    const valueSource = read("valueSource", unionReader<Hir.EnumValueSource | null>(() => [readers().scalar_null, enumValueSource]));
+    return { fields: [...variable.fields, valueSource], value: () => ({ ...variable.value(), valueSource: valueSource.value() }) };
+  });
   const record_246 = recordReader<Hir.CheckedExport>("CheckedExport", read => {
       const field_core = read("core", readers().record_84);
       const field_target = read("target", unionReader<Hir.CapturedFact<Hir.ImportTarget | null>>(() => [readers().record_248, readers().record_10]));
@@ -65,12 +110,17 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       const field_value = read("value", readers().record_140);
       return { fields: [field_core, field_role, field_value], value: () => ({ core: field_core.value(), role: field_role.value(), value: field_value.value() }) };
     });
-  const record_250 = recordReader<Hir.HirCoreCarrier & { readonly role: "heritage"; readonly type: Hir.CapturedFact<Ids.TyId>; readonly definition: Hir.CapturedFact<Ids.DefId>; }>("CheckedInstantiation", read => {
+  const heritageDeclarations = recordReader<{ readonly kind: "available"; readonly value: readonly Ids.DefId[] }>("available", read => {
+    const field_value = read("value", sequenceReader(readers().identity_def));
+    return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
+  });
+  const record_250 = recordReader<Extract<Hir.CheckedInstantiation, { readonly role: "heritage" }>>("CheckedInstantiation", read => {
       const field_core = read("core", readers().record_84);
       const field_role = read("role", readers().literal_116);
       const field_type = read("type", unionReader<Hir.CapturedFact<Ids.TyId>>(() => [readers().record_9, readers().record_10]));
-      const field_definition = read("definition", unionReader<Hir.CapturedFact<Ids.DefId>>(() => [readers().record_165, readers().record_10]));
-      return { fields: [field_core, field_role, field_type, field_definition], value: () => ({ core: field_core.value(), role: field_role.value(), type: field_type.value(), definition: field_definition.value() }) };
+      const field_declarations = read("declarations", unionReader<Hir.CapturedFact<readonly Ids.DefId[]>>(() => [heritageDeclarations, readers().record_10]));
+      return { fields: [field_core, field_role, field_type, field_declarations], value: () => ({
+        core: field_core.value(), role: field_role.value(), type: field_type.value(), declarations: field_declarations.value() }) };
     });
   const record_251 = recordReader<Hir.CheckedIteration>("CheckedIteration", read => {
       const field_core = read("core", readers().record_84);
@@ -177,5 +227,5 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       const field_nodes = read("nodes", sequenceReader(readers().syntax_50));
       return { fields: [field_loc, field_nodes], value: () => ({ loc: field_loc.value(), nodes: field_nodes.value() }) };
     });
-  return { record_240, record_241, record_242, record_243, record_244, record_245, record_246, record_248, record_249, record_250, record_251, record_252, record_253, record_254, record_255, record_256, record_257, record_258, record_259, record_260, record_261, record_262, record_263, record_265, record_266, record_267, record_268, record_269 };
+  return { arrayExtent, record_240, record_241, record_242, record_243, record_244, record_245, record_246, record_248, record_249, record_250, record_251, record_252, record_253, record_254, record_255, record_256, record_257, record_258, record_259, record_260, record_261, record_262, record_263, record_265, record_266, record_267, record_268, record_269, enumMember, patternVariable };
 }

@@ -1,27 +1,32 @@
 import { checkerBackingConstraints } from "../internal/checker/checker/backing-constraint-evidence.js";
 import { Background } from "../go/context.js";
 import { Node_Arguments, Node_Expression, Node_PropertyNameOrName, Node_Symbol, Node_Text, SourceFile_FileName, SourceFile_Path } from "../internal/ast/ast.js";
+import { AsExportDeclaration } from "../internal/ast/generated/casts.js";
 import { LinkStore_TryGet } from "../internal/core/linkstore.js";
 import { Node_Name } from "../internal/ast/spine.js";
-import { readTypeIndexInfo } from "./type-members.js";
+import { readTypeIndexInfo, readTypePropertyHeader } from "./type-members.js";
 import { readInvocationReturnType } from "./signature-returns.js";
-import { withOwnedChecker, withCheckerById } from "./checker-ownership.js";
+import { sourceModuleLink } from "./source-module-link.js";
+import { acquireLeasedChecker, withOwnedChecker, withCheckerById, withSourceFileChecker } from "./checker-ownership.js";
 import { sourceTypeAnswer } from "../internal/checker/checker/source-type-answers.js";
+import { admitSourceTypeAnswer, querySourceType, readSourceType, settleSourceTypeAnswer } from "./source-type-answer.js";
+import { admitNativeChecker } from "../internal/checker/resource-admission.js";
+import { readNativeArrayType } from "./type-shape.js";
 import { NodeFlagsOptionalChain, SymbolFlagsAlias, SymbolFlagsNamespace, SymbolFlagsType, SymbolFlagsValue, } from "../internal/ast/generated/flags.js";
-import { IsElementAccessExpression, IsAwaitExpression, IsExportSpecifier, IsGetAccessorDeclaration, IsIdentifier, IsImportClause, IsImportEqualsDeclaration, IsImportSpecifier, IsNamespaceExport, IsNamespaceImport, IsObjectLiteralExpression, IsMethodDeclaration, IsMethodSignatureDeclaration, IsPropertyAccessExpression, IsPropertyAssignment, IsPropertyDeclaration, IsPropertySignatureDeclaration, IsSetAccessorDeclaration, IsShorthandPropertyAssignment, } from "../internal/ast/generated/predicates.js";
-import { GetSourceFileOfNode, GetContainingFunction, IsCallOrNewExpression, IsFunctionLike, IsObjectLiteralMethod, IsPropertyName, IsDynamicName, IsImportCall, ModuleExportNameIsDefault, OEKAssertions, OEKParentheses, SkipOuterExpressions, SkipParentheses, } from "../internal/ast/utilities.js";
-import { Program_GetSourceFile, Program_GetTypeChecker, Program_GetTypeCheckerForFile, Program_IsSourceFileDefaultLibrary } from "../internal/compiler/program.js";
+import { IsElementAccessExpression, IsAwaitExpression, IsExportDeclaration, IsExportSpecifier, IsGetAccessorDeclaration, IsIdentifier, IsImportSpecifier, IsNamespaceExport, IsNamespaceImport, IsObjectLiteralExpression, IsMethodDeclaration, IsMethodSignatureDeclaration, IsPropertyAccessExpression, IsPropertyAssignment, IsPropertyDeclaration, IsPropertySignatureDeclaration, IsSetAccessorDeclaration, IsShorthandPropertyAssignment, } from "../internal/ast/generated/predicates.js";
+import { GetSourceFileOfNode, GetContainingFunction, IsCallOrNewExpression, IsFunctionLike, IsObjectLiteralMethod, IsOuterExpression, IsPropertyName, IsDynamicName, IsImportCall, IsInExpressionContext, IsRightSideOfQualifiedNameOrPropertyAccess, ModuleExportNameIsDefault, OEKAssertions, OEKParentheses, SkipOuterExpressions, SkipParentheses, } from "../internal/ast/utilities.js";
+import { Program_GetSourceFile, Program_GetTypeChecker, Program_HasUsableCheckerSession, Program_IsSourceFileDefaultLibrary } from "../internal/compiler/program.js";
 import { CheckerLifetimeAPI, CheckerLifetimeDiagnostics, WithCheckerLifetime } from "../internal/core/context.js";
 import { getExtensionHost } from "../extensions/host.js";
-import { Checker_GetPropertyOfType, Checker_GetPropertiesOfType, Checker_ResolveName, Checker_GetReturnTypeOfSignature, Checker_GetSignaturesOfType, Checker_GetTypeFromTypeNode, Checker_GetTypeOfPropertyOfType, } from "../internal/checker/exports.js";
-import { Checker_finalizeResolvedCallEvidence, Checker_getResolvedCallSelectionEvidence, Checker_getResolvedSignature, } from "../internal/checker/checker/signatures.js";
+import { Checker_GetPropertyOfType, Checker_GetPropertiesOfType, Checker_ResolveName, Checker_GetSignaturesOfType, Checker_GetTypeOfPropertyOfType, } from "../internal/checker/exports.js";
+import { Checker_getCompletedCallEvidence, Checker_getResolvedSignature, } from "../internal/checker/checker/signatures.js";
 import { CheckModeNormal, getNumberLiteralValue } from "../internal/checker/checker/state.js";
-import { Checker_GetAliasedSymbol, Checker_getResolvedSourceElementAccessInfo, Checker_getResolvedSourcePropertyAccessInfo, Checker_GetSymbolAtLocation, Checker_getDeclarationOfAliasSymbol, Checker_getDeclaredTypeOfSymbol, Checker_getEffectivePropertyNameForPropertyNameNode, Checker_getImmediateAliasedSymbol, Checker_getLiteralTypeFromPropertyName, Checker_getTypeOfPropertyOfContextualTypeEx, Checker_getResolvedSymbolOrNil, Checker_getModuleSpecifierForImportOrExport, Checker_getTypeOfSymbol, Checker_getWriteTypeOfSymbol, Checker_resolveExternalModuleName, Checker_resolveExternalModuleSymbol, } from "../internal/checker/checker/symbols.js";
-import { Checker_getApparentTypeOfContextualType, Checker_getAwaitedType, Checker_getContextualType, Checker_GetTypeAtLocation, } from "../internal/checker/checker/types.js";
+import { Checker_GetAliasedSymbol, Checker_getResolvedSourceElementAccessInfo, Checker_getResolvedSourcePropertyAccessInfo, Checker_GetSymbolAtLocation, Checker_getDeclarationOfAliasSymbol, Checker_getDeclaredTypeOfSymbol, Checker_getEffectivePropertyNameForPropertyNameNode, Checker_getExportSymbolOfValueSymbolIfExported, Checker_getIdentifierAssignmentError, Checker_getImmediateAliasedSymbol, Checker_getLiteralTypeFromPropertyName, Checker_getTypeOfPropertyOfContextualTypeEx, Checker_getResolvedSymbolOrNil, Checker_getModuleSpecifierForImportOrExport, Checker_getExportsOfModule, Checker_getTypeOfSymbol, Checker_getWriteTypeOfSymbol, Checker_resolveExternalModuleName, Checker_resolveExternalModuleSymbol, isSourceModuleBinding, retainedAliasFailure, } from "../internal/checker/checker/symbols.js";
+import { Checker_getApparentTypeOfContextualType, Checker_getAwaitedType, Checker_GetTypeAtLocation, } from "../internal/checker/checker/types.js";
 import { Checker_isAssignmentToReadonlyEntity } from "../internal/checker/checker/relations.js";
-import { AssignmentKindDefinite } from "../internal/checker/utilities.js";
+import { AssignmentKindDefinite, AssignmentKindNone, getAssignmentTargetKind, isReservedMemberName } from "../internal/checker/utilities.js";
 import { Checker_getResolvedSourceIterationInfo } from "../internal/checker/checker/syntax-checking.js";
-import { Checker_GetConstantValue, Checker_GetExportsOfModule, Checker_GetRootSymbols, Checker_GetSignatureFromDeclaration, } from "../internal/checker/services.js";
+import { Checker_GetConstantValue, Checker_GetRootSymbols, Checker_GetSignatureFromDeclaration, } from "../internal/checker/services.js";
 import { Checker_TypeToString } from "../internal/checker/printer.js";
 import { ContextFlagsNone, SignatureKindCall, SignatureKindConstruct, TypeFlagsNumberLiteral, TypeFlagsStringLiteral, TypeFlagsUniqueESSymbol } from "../internal/checker/types.js";
 import { Number_String } from "../internal/jsnum/string.js";
@@ -32,13 +37,138 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         throw new Error("Type-checker queries require one source file from the compiler program.");
     }
     const callInfos = new WeakMap();
+    const readCall = (node, acquisition) => {
+        if (node === undefined || !IsCallOrNewExpression(node))
+            return { kind: "unavailable" };
+        const context = defaultOptions.context ?? Background();
+        const result = withSourceFileChecker(program, defaultOptions.sourceFile, GetSourceFileOfNode(node), context, (checker) => {
+            const read = () => {
+                admitNativeChecker(checker, "work");
+                const known = callInfos.get(node);
+                if (known !== undefined)
+                    return known;
+                if (acquisition.kind === "produce")
+                    Checker_getResolvedSignature(checker, node, undefined, CheckModeNormal);
+                const selected = Checker_getCompletedCallEvidence(checker, node, acquisition.kind === "produce" ? () => Checker_GetTypeAtLocation(checker, node) : null);
+                if (selected !== undefined) {
+                    admitNativeChecker(checker, "retained");
+                    callInfos.set(node, selected);
+                }
+                return selected;
+            };
+            return acquisition.kind === "produce" ? { kind: "complete", value: read() }
+                : acquireLeasedChecker(checker, WithCheckerLifetime(context, CheckerLifetimeDiagnostics), acquisition.admit, read);
+        });
+        if (result === undefined || result.kind === "unavailable")
+            return { kind: "unavailable" };
+        if (result.kind === "refused")
+            return result;
+        return result.value === undefined ? { kind: "unavailable" } : { kind: "complete", value: result.value };
+    };
     const propertyNames = new WeakMap();
     const propertyAccessInfos = new WeakMap();
+    const readProperty = (node, admit) => {
+        if (node === undefined || !IsPropertyAccessExpression(node))
+            return { kind: "unavailable" };
+        const context = defaultOptions.context ?? Background();
+        const result = withSourceFileChecker(program, defaultOptions.sourceFile, GetSourceFileOfNode(node), context, checker => acquireLeasedChecker(checker, WithCheckerLifetime(context, CheckerLifetimeDiagnostics), admit, () => {
+            admitNativeChecker(checker, "work");
+            const known = propertyAccessInfos.get(node);
+            if (known !== undefined)
+                return known;
+            const selected = Checker_getResolvedSourcePropertyAccessInfo(checker, node);
+            if (selected === undefined)
+                return undefined;
+            const exported = isSyntheticDefaultMember(checker, selected.sourceSymbol);
+            if (exported)
+                admitNativeChecker(checker, "retained");
+            const offered = exported
+                ? { kind: "module-exported-value", target: exportedValueBoundary(checker, node) }
+                : withResolvedPropertyAccessEvidence(checker, selected);
+            if (offered !== undefined) {
+                admitNativeChecker(checker, "retained");
+                propertyAccessInfos.set(node, Object.freeze(offered));
+            }
+            return offered;
+        }));
+        if (result === undefined || result.kind === "unavailable")
+            return { kind: "unavailable" };
+        if (result.kind === "refused")
+            return result;
+        return result.value === undefined ? { kind: "unavailable" } : { kind: "complete", value: result.value };
+    };
     const elementAccessInfos = new WeakMap();
+    const readElement = (node, admit) => {
+        if (node === undefined || !IsElementAccessExpression(node))
+            return { kind: "unavailable" };
+        const context = defaultOptions.context ?? Background();
+        const result = withSourceFileChecker(program, defaultOptions.sourceFile, GetSourceFileOfNode(node), context, checker => acquireLeasedChecker(checker, WithCheckerLifetime(context, CheckerLifetimeDiagnostics), admit, () => {
+            admitNativeChecker(checker, "work");
+            const known = elementAccessInfos.get(node);
+            if (known !== undefined)
+                return known;
+            const selected = Checker_getResolvedSourceElementAccessInfo(checker, node, defaultOptions.admitsCheckerDiagnostic);
+            if (selected === undefined || isSyntheticDefaultMember(checker, selected.sourceSymbol))
+                return undefined;
+            const resolved = withResolvedSourceReceiverValueEvidence(checker, selected);
+            if (resolved === undefined)
+                return undefined;
+            const nativeArray = nativeArrayIndexOf(checker, selected);
+            admitNativeChecker(checker, "retained", 2);
+            const offered = Object.freeze({ ...resolved, nativeArray });
+            elementAccessInfos.set(node, offered);
+            return offered;
+        }));
+        if (result === undefined || result.kind === "unavailable")
+            return { kind: "unavailable" };
+        if (result.kind === "refused")
+            return result;
+        return result.value === undefined ? { kind: "unavailable" } : { kind: "complete", value: result.value };
+    };
     const iterationInfos = new WeakMap();
     const objectLiteralElementInfos = new WeakMap();
     const objectLiteralElementSymbols = new WeakMap();
     const storageInfos = new WeakMap();
+    const readStorage = (node, admit) => {
+        if (node === undefined)
+            return { kind: "unavailable" };
+        const context = defaultOptions.context ?? Background();
+        let known;
+        const head = withSourceFileChecker(program, defaultOptions.sourceFile, GetSourceFileOfNode(node), context, (checker) => {
+            const read = () => {
+                admitNativeChecker(checker, "work");
+                known = storageInfos.get(node);
+                const selected = known ?? getResolvedSourceStorageInfo(checker, node);
+                if (selected === undefined)
+                    return undefined;
+                const type = admitSourceTypeAnswer(selected.type, defaultOptions.admitsCheckerDiagnostic, checker);
+                if (type === selected.type)
+                    return selected;
+                admitNativeChecker(checker, "retained");
+                return Object.freeze({ ...selected, type });
+            };
+            return admit === null ? { kind: "complete", value: read() }
+                : acquireLeasedChecker(checker, WithCheckerLifetime(context, CheckerLifetimeDiagnostics), admit, read);
+        });
+        if (head === undefined || head.kind === "unavailable")
+            return { kind: "unavailable" };
+        if (head.kind === "refused")
+            return head;
+        const selected = head.value;
+        if (selected === undefined)
+            return { kind: "unavailable" };
+        const type = settleSourceTypeAnswer(program, defaultOptions, selected.type, admit);
+        if (type.kind !== "complete")
+            return type;
+        if (selected === known && type.value === selected.type)
+            return { kind: "complete", value: selected };
+        const stop = admit?.("retained", type.value === selected.type ? 1 : 2) ?? null;
+        if (stop !== null)
+            return { kind: "refused", stop };
+        const completed = type.value === selected.type ? selected : Object.freeze({ ...selected, type: type.value });
+        storageInfos.set(node, completed);
+        return { kind: "complete", value: completed };
+    };
     const callableCompletionInfos = new WeakMap();
     const flowConditionInfos = new WeakMap();
     const generatorInfos = new WeakMap();
@@ -74,20 +204,10 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         getAwaitedType(type) {
             return withOwnedChecker(program, defaultOptions.sourceFile, type?.checker, defaultOptions.context ?? Background(), owner => Checker_getAwaitedType(owner, type));
         },
-        getTypeAtLocation: (node) => withCheckerForNode(program, node, defaultOptions, checker => sourceTypeAnswer(checker, node, Checker_GetTypeAtLocation(checker, node))),
-        getTypeFromTypeNode(node) {
-            if (node === undefined)
-                return undefined;
-            return withCheckedFile(program, GetSourceFileOfNode(node), defaultOptions, checker => {
-                return sourceTypeAnswer(checker, node, Checker_GetTypeFromTypeNode(checker, node));
-            });
-        },
-        getContextualType: (node, contextFlags = ContextFlagsNone) => withCheckerForNode(program, node, defaultOptions, checker => {
-            const output = { value: undefined };
-            const type = Checker_getContextualType(checker, node, contextFlags, output);
-            return output.value?.type === type && output.value !== undefined
-                ? output.value : type === undefined ? undefined : { type, cause: undefined };
-        }),
+        acquireSourceType: (request, admit) => readSourceType(program, defaultOptions, request, admit),
+        getTypeAtLocation: (node) => querySourceType(program, defaultOptions, { kind: "expression", node }),
+        getTypeFromTypeNode: (node) => querySourceType(program, defaultOptions, { kind: "annotation", node }),
+        getContextualType: (node, flags = ContextFlagsNone) => querySourceType(program, defaultOptions, { kind: "contextual", node, flags }),
         getEffectivePropertyName(node) {
             if (node === undefined)
                 return undefined;
@@ -131,9 +251,18 @@ export function createTypeCheckerQueries(program, defaultOptions) {
             : undefined),
         getResolvedSymbol: (node) => withCheckerForNode(program, node, defaultOptions, (checker) => getDiagnosticFreeResolvedSymbol(checker, node)),
         getResolvedSymbolOrNil: (node) => withCheckerForNode(program, node, defaultOptions, (checker) => Checker_getResolvedSymbolOrNil(checker, node)),
+        getResolvedIntrinsicValueInfo: (node) => withCheckerForNode(program, node, defaultOptions, (checker) => {
+            if (checker === undefined || node?.Parent === undefined || !IsIdentifier(node))
+                return undefined;
+            const symbol = LinkStore_TryGet(checker.symbolNodeLinks, node)?.resolvedSymbol;
+            return symbol !== undefined && symbol === checker.undefinedSymbol
+                && IsInExpressionContext(node) && !IsRightSideOfQualifiedNameOrPropertyAccess(node)
+                && getAssignmentTargetKind(node) !== AssignmentKindDefinite
+                ? { kind: "undefined", symbol } : undefined;
+        }),
         getAliasedSymbol: (symbol) => withCheckerForSymbol(program, symbol, defaultOptions, (checker) => {
             // The made default member of a module's exported value is shared between modules: its alias target is the
-            // first module's and is not handed out. Its boundary is asked by occurrence (getResolvedPropertyAccessInfo).
+            // first module's and is not handed out. Its boundary is asked by occurrence (acquireResolvedPropertyAccess).
             if (isSyntheticDefaultMember(checker, symbol))
                 return undefined;
             const target = Checker_GetAliasedSymbol(checker, symbol);
@@ -153,23 +282,24 @@ export function createTypeCheckerQueries(program, defaultOptions) {
                 const namespaceForm = IsNamespaceImport(declaration) || IsNamespaceExport(declaration);
                 const memberForm = (IsImportSpecifier(declaration) || IsExportSpecifier(declaration))
                     && !ModuleExportNameIsDefault(Node_PropertyNameOrName(declaration));
-                const moduleForm = namespaceForm || IsImportSpecifier(declaration) || IsExportSpecifier(declaration)
-                    || IsImportClause(declaration) || IsImportEqualsDeclaration(declaration);
+                const moduleForm = isSourceModuleBinding(declaration);
                 const moduleSpecifier = moduleForm ? Checker_getModuleSpecifierForImportOrExport(checker, declaration) : undefined;
                 const selectedModule = moduleSpecifier === undefined ? undefined : moduleOfSpecifier(checker, declaration, moduleSpecifier);
                 const referenced = namespaceForm || memberForm ? selectedModule : undefined;
-                const moduleFailure = selectedModule === undefined && moduleSpecifier !== undefined
-                    ? LinkStore_TryGet(checker.nodeLinks, moduleSpecifier)?.externalModuleFailure : undefined;
+                const exportDeclaration = IsExportSpecifier(declaration) ? AsExportDeclaration(declaration.Parent?.Parent) : undefined;
+                if (exportDeclaration !== undefined && exportDeclaration.ModuleSpecifier === undefined && Node_Symbol(declaration) !== symbol)
+                    return undefined;
                 // A namespace form names the module itself: its `export =` assignment when it has one, the module otherwise.
                 // The checker's own target for it is the final value behind the assignment or a symbol it makes for the import.
                 if (referenced !== undefined && namespaceForm)
                     return { kind: "symbol", symbol: referenced.exportAssignment ?? referenced.module };
-                const immediate = retained?.immediateFailure === undefined && moduleFailure === undefined
+                const failure = retainedAliasFailure(checker, declaration, symbol, selectedModule === undefined);
+                const immediate = failure === undefined
                     ? Checker_getImmediateAliasedSymbol(checker, symbol) : retained?.immediateTarget;
                 const target = immediate === checker?.unknownSymbol ? undefined : immediate;
-                const cause = LinkStore_TryGet(checker.aliasSymbolLinks, symbol)?.immediateFailure ?? moduleFailure;
+                const cause = failure ?? LinkStore_TryGet(checker.aliasSymbolLinks, symbol)?.immediateFailure;
                 const answer = target !== undefined ? { kind: "symbol", symbol: target }
-                    : cause === undefined ? undefined : { kind: "unresolved", cause };
+                    : cause === undefined || defaultOptions.admitsCheckerDiagnostic?.(cause) === false ? undefined : { kind: "unresolved", cause };
                 if (referenced?.exportAssignment !== undefined) {
                     return { kind: "exported-value-member", exportAssignment: referenced.exportAssignment, member: answer };
                 }
@@ -188,33 +318,20 @@ export function createTypeCheckerQueries(program, defaultOptions) {
                 return undefined;
             return withCheckedFile(program, sourceFile, defaultOptions, checker => Checker_GetSignatureFromDeclaration(checker, declaration));
         },
-        getResolvedCallInfo: (node) => memoizeResolvedNodeQuery(callInfos, node, () => withCheckedFile(program, GetSourceFileOfNode(node), defaultOptions, (checker) => {
-            if (!IsCallOrNewExpression(node)) {
-                return undefined;
-            }
-            Checker_getResolvedSignature(checker, node, undefined, CheckModeNormal);
-            const selection = Checker_getResolvedCallSelectionEvidence(checker, node);
-            if (selection?.kind !== "applicable")
-                return selection;
-            const sourceResultType = Checker_GetTypeAtLocation(checker, node);
-            return Checker_finalizeResolvedCallEvidence(checker, node, sourceResultType);
-        })),
-        getResolvedPropertyAccessInfo: (node) => memoizeResolvedNodeQuery(propertyAccessInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => {
-            const selected = Checker_getResolvedSourcePropertyAccessInfo(checker, node);
-            return isSyntheticDefaultMember(checker, selected?.sourceSymbol)
-                ? { kind: "module-exported-value", target: exportedValueBoundary(checker, node) }
-                : withResolvedPropertyAccessEvidence(checker, selected);
-        })),
-        getResolvedElementAccessInfo: (node) => memoizeResolvedNodeQuery(elementAccessInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => {
-            const selected = Checker_getResolvedSourceElementAccessInfo(checker, node);
-            // An element access that reads the made default member would name the first module's value: nothing.
-            return isSyntheticDefaultMember(checker, selected?.sourceSymbol)
-                ? undefined
-                : withResolvedSourceReceiverValueEvidence(checker, selected);
-        })),
+        getResolvedCallInfo: (node) => {
+            const result = readCall(node, { kind: "produce" });
+            return result.kind === "complete" ? result.value : undefined;
+        },
+        acquireResolvedCall: (node, admit) => readCall(node, { kind: "ready", admit }),
+        acquireResolvedPropertyAccess: readProperty,
+        acquireResolvedElementAccess: readElement,
         getResolvedIterationInfo: (node) => memoizeResolvedNodeQuery(iterationInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => Checker_getResolvedSourceIterationInfo(checker, node))),
         getResolvedObjectLiteralElementInfo: (node) => memoizeResolvedNodeQuery(objectLiteralElementInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => getResolvedSourceObjectLiteralElementInfo(checker, node, objectLiteralElementSymbols))),
-        getResolvedStorageInfo: (node) => memoizeResolvedNodeQuery(storageInfos, node, () => withCheckedFile(program, GetSourceFileOfNode(node), defaultOptions, (checker) => getResolvedSourceStorageInfo(checker, node))),
+        getResolvedStorageInfo: (node) => {
+            const result = readStorage(node, null);
+            return result.kind === "complete" ? result.value : undefined;
+        },
+        acquireResolvedStorage: readStorage,
         getResolvedCallableCompletionInfo: (node) => memoizeResolvedNodeQuery(callableCompletionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceCallableCompletionInfo(checker, node))),
         getResolvedFlowConditionInfo: (node) => memoizeResolvedNodeQuery(flowConditionInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceFlowConditionInfo(checker, node))),
         getResolvedGeneratorInfo: (node) => memoizeResolvedNodeQuery(generatorInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceGeneratorInfo(checker, node))),
@@ -225,7 +342,7 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         })),
         getResolvedWellKnownSymbolInfo: (node) => memoizeResolvedNodeQuery(wellKnownSymbolInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceWellKnownSymbolInfo(checker, node))),
         getResolvedResourceManagementInfo: (node) => memoizeResolvedNodeQuery(resourceManagementInfos, node, () => withCheckerForNode(program, node, defaultOptions, (checker) => resolveSourceResourceManagementInfo(checker, node))),
-        getReturnTypeOfSignature: (signature) => withCheckerForSignature(program, signature, defaultOptions, (checker) => Checker_GetReturnTypeOfSignature(checker, signature)),
+        getReturnTypeOfSignature: (signature) => querySourceType(program, defaultOptions, { kind: "signature-return", signature }),
         getInvocationReturnTypeOfSignature: (signature) => withCheckerForSignature(program, signature, defaultOptions, (checker) => readInvocationReturnType(checker, signature)),
         getCallSignaturesOfType: (type) => withCheckerForType(program, type, defaultOptions, (checker) => Checker_GetSignaturesOfType(checker, type, SignatureKindCall)) ?? [],
         getConstructSignaturesOfType: (type) => withCheckerForType(program, type, defaultOptions, (checker) => Checker_GetSignaturesOfType(checker, type, SignatureKindConstruct)) ?? [],
@@ -234,8 +351,49 @@ export function createTypeCheckerQueries(program, defaultOptions) {
         getConstantValue: (node) => withCheckerForNode(program, node, defaultOptions, (checker) => Checker_GetConstantValue(checker, node)),
         typeToString: (type) => withCheckerForType(program, type, defaultOptions, (checker) => Checker_TypeToString(checker, type)) ?? "",
         getModuleSymbolFromSpecifier: (moduleSpecifier) => withCheckerForNode(program, moduleSpecifier, defaultOptions, (checker) => Checker_resolveExternalModuleName(checker, moduleSpecifier, moduleSpecifier, true)),
+        getResolvedSourceModuleLink: (specifier) => specifier === undefined ? undefined
+            : withCheckedFile(program, GetSourceFileOfNode(specifier), defaultOptions, checker => checker === undefined ? undefined : sourceModuleLink(checker, specifier, defaultOptions.admitsCheckerDiagnostic)),
         getResolvedExternalModuleSymbol: (moduleSymbol, dontResolveAlias = false) => withCheckerForSymbol(program, moduleSymbol, defaultOptions, (checker) => Checker_resolveExternalModuleSymbol(checker, moduleSymbol, dontResolveAlias)),
-        getExportsOfModule: (moduleSymbol) => withCheckerForSymbol(program, moduleSymbol, defaultOptions, (checker) => Checker_GetExportsOfModule(checker, moduleSymbol)) ?? [],
+        getExportsOfModule: (moduleSymbol) => {
+            if (moduleSymbol === undefined)
+                return [];
+            const readExports = (checker) => {
+                if (checker === undefined)
+                    return undefined;
+                const exports = Checker_getExportsOfModule(checker, moduleSymbol);
+                const links = LinkStore_TryGet(checker.moduleSymbolLinks, moduleSymbol);
+                if (links?.resolvedExports !== exports)
+                    throw new Error("A module export answer requires its actual native export table.");
+                const rows = [];
+                for (const [name, symbol] of exports) {
+                    if (isReservedMemberName(name))
+                        continue;
+                    if (symbol === undefined)
+                        throw new Error("A native export row requires its actual symbol.");
+                    rows.push({ name, symbol, typeOnlyStar: links.typeOnlyExportStarMap?.get(name) ?? null });
+                }
+                return rows;
+            };
+            const owner = moduleSymbol.checkerId;
+            const rows = (owner === undefined
+                ? withCheckedFile(program, getSymbolSourceFile(moduleSymbol), defaultOptions, readExports)
+                : withCheckerById(program, defaultOptions.sourceFile, owner, defaultOptions.context ?? Background(), readExports)) ?? [];
+            for (const row of rows) {
+                if (row.typeOnlyStar !== null || (row.symbol.Flags & SymbolFlagsAlias) === 0)
+                    continue;
+                const alias = Checker_getDeclarationOfAliasSymbol(undefined, row.symbol);
+                if (alias === undefined)
+                    continue;
+                row.typeOnlyStar = withCheckedFile(program, GetSourceFileOfNode(alias), defaultOptions, checker => {
+                    const origin = LinkStore_TryGet(checker?.aliasSymbolLinks, row.symbol)?.typeOnlyDeclaration;
+                    if (origin === undefined || !IsExportDeclaration(origin))
+                        return undefined;
+                    const declaration = AsExportDeclaration(origin);
+                    return declaration?.IsTypeOnly && declaration.ExportClause === undefined ? origin : undefined;
+                }) ?? null;
+            }
+            return rows;
+        },
         getSymbolName: (symbol) => symbol?.Name ?? "",
         getSymbolDeclarations: (symbol) => symbol?.Declarations ?? [],
         getRootSymbols: (symbol) => withCheckerForSymbol(program, symbol, defaultOptions, (checker) => Checker_GetRootSymbols(checker, symbol)) ?? [],
@@ -348,7 +506,14 @@ function getResolvedSourceStorageInfo(checker, expression) {
     if (checker === undefined || expression === undefined) {
         return undefined;
     }
-    const storageExpression = SkipOuterExpressions(expression, (OEKAssertions | OEKParentheses));
+    let storageExpression = expression;
+    const kinds = (OEKAssertions | OEKParentheses);
+    for (; storageExpression !== undefined;) {
+        admitNativeChecker(checker, "work");
+        if (!IsOuterExpression(storageExpression, kinds))
+            break;
+        storageExpression = Node_Expression(storageExpression);
+    }
     if (storageExpression === undefined
         || (storageExpression.Flags & NodeFlagsOptionalChain) !== 0) {
         return undefined;
@@ -359,17 +524,28 @@ function getResolvedSourceStorageInfo(checker, expression) {
             ? Checker_GetAliasedSymbol(checker, referenceSymbol)
             : referenceSymbol;
         const type = sourceTypeAnswer(checker, storageExpression, Checker_GetTypeAtLocation(checker, storageExpression));
-        if (symbol === undefined || symbol === checker.unknownSymbol || type === undefined) {
+        if (referenceSymbol === undefined || symbol === undefined || symbol === checker.unknownSymbol || type === undefined) {
             return undefined;
         }
+        let writable;
+        if (getAssignmentTargetKind(storageExpression) !== AssignmentKindNone) {
+            const localOrExport = Checker_getExportSymbolOfValueSymbolIfExported(checker, referenceSymbol);
+            if (localOrExport === undefined)
+                return undefined;
+            writable = Checker_getIdentifierAssignmentError(checker, storageExpression, localOrExport) === undefined;
+        }
+        else {
+            writable = !Checker_isAssignmentToReadonlyEntity(checker, storageExpression, symbol, AssignmentKindDefinite);
+        }
         const declaration = getPrimarySymbolDeclaration(symbol);
+        admitNativeChecker(checker, "retained");
         return Object.freeze({
             expression,
             storageExpression,
             type,
             symbol,
             ...(declaration === undefined ? {} : { declaration }),
-            writable: !Checker_isAssignmentToReadonlyEntity(checker, storageExpression, symbol, AssignmentKindDefinite),
+            writable,
         });
     }
     if (IsPropertyAccessExpression(storageExpression)) {
@@ -378,6 +554,7 @@ function getResolvedSourceStorageInfo(checker, expression) {
         if (selected === undefined || type === undefined) {
             return undefined;
         }
+        admitNativeChecker(checker, "retained");
         return Object.freeze({
             expression,
             storageExpression,
@@ -392,11 +569,12 @@ function getResolvedSourceStorageInfo(checker, expression) {
         });
     }
     if (IsElementAccessExpression(storageExpression)) {
-        const selected = Checker_getResolvedSourceElementAccessInfo(checker, storageExpression);
+        const selected = Checker_getResolvedSourceElementAccessInfo(checker, storageExpression, undefined);
         const type = sourceTypeAnswer(checker, storageExpression, selectedAccessType(selected));
         if (selected === undefined || type === undefined) {
             return undefined;
         }
+        admitNativeChecker(checker, "retained");
         return Object.freeze({
             expression,
             storageExpression,
@@ -449,17 +627,38 @@ function getDiagnosticFreeResolvedSymbol(checker, node) {
 function withResolvedPropertyAccessEvidence(checker, selected) {
     if (checker === undefined || selected === undefined)
         return undefined;
+    admitNativeChecker(checker, "work");
     const { selectedIndex, ...access } = selected;
     const resolved = withResolvedSourceReceiverValueEvidence(checker, access);
     if (resolved === undefined)
         return undefined;
-    return Object.freeze({
+    const property = selectedIndex !== undefined || selected.sourceSymbol === undefined || selected.selectedSymbol === undefined
+        ? null : Object.freeze(readTypePropertyHeader(checker, selected.sourceSymbol));
+    admitNativeChecker(checker, "retained", selectedIndex === undefined ? 1 : 3);
+    const value = {
         kind: "member",
         ...resolved,
+        property,
         ...(selectedIndex === undefined ? {} : {
             selectedIndex: Object.freeze(readTypeIndexInfo(checker, selected.receiver.type, selectedIndex)),
         }),
-    });
+    };
+    return value;
+}
+function nativeArrayIndexOf(checker, selected) {
+    admitNativeChecker(checker, "work");
+    if (selected.sourceSymbol !== undefined || selected.optionalChain || selected.selectedDeclaration === undefined)
+        return null;
+    admitNativeChecker(checker, "work");
+    const array = readNativeArrayType(checker, selected.receiver.type);
+    if (array === undefined)
+        return null;
+    admitNativeChecker(checker, "work");
+    if ((selected.sourceReadType !== undefined && selected.sourceReadType !== array.element)
+        || (selected.sourceWriteType !== undefined && selected.sourceWriteType !== array.element)
+        || array.readonly === selected.writable)
+        return null;
+    return array;
 }
 function withResolvedSourceReceiverValueEvidence(checker, selected) {
     if (checker === undefined || selected === undefined) {
@@ -548,21 +747,10 @@ function withCheckerForSignature(program, signature, defaultOptions, callback) {
     return withCheckerById(program, defaultOptions.sourceFile, signature.checkerId, defaultOptions.context ?? Background(), callback);
 }
 function withCheckedFile(program, sourceFile, defaultOptions, callback) {
-    if (program === undefined || sourceFile === undefined ||
-        Program_GetSourceFile(program, SourceFile_FileName(defaultOptions.sourceFile)) !== defaultOptions.sourceFile ||
-        Program_GetSourceFile(program, SourceFile_FileName(sourceFile)) !== sourceFile)
-        return undefined;
-    const context = defaultOptions.context ?? Background();
-    const [checker, done] = Program_GetTypeCheckerForFile(program, WithCheckerLifetime(context, CheckerLifetimeDiagnostics), sourceFile);
-    try {
-        return callback(checker);
-    }
-    finally {
-        done();
-    }
+    return withSourceFileChecker(program, defaultOptions.sourceFile, sourceFile, defaultOptions.context ?? Background(), callback);
 }
 function withChecker(program, sourceFile, defaultOptions, callback) {
-    if (program === undefined || sourceFile === undefined ||
+    if (program === undefined || sourceFile === undefined || !Program_HasUsableCheckerSession(program) ||
         Program_GetSourceFile(program, SourceFile_FileName(sourceFile)) !== sourceFile) {
         return undefined;
     }

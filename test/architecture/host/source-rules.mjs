@@ -2,7 +2,8 @@ import { sourceOwner } from "./catalogue.mjs";
 import { publicDeclarations, quarantineReference, sourceSymbol } from "./import-graph.mjs";
 const producerMembers = (["builder", "seed", "register", "sealRegistration", "provide", "producer", "seal", "set", "delete", "clear", "resourceScope", "withDepth", "authenticate", "authorize", "lease", "questionView"]);
 const scopedOwners = (["KindFunctionDeclaration", "KindFunctionExpression", "KindArrowFunction", "KindMethodDeclaration", "KindConstructor", "KindGetAccessor", "KindSetAccessor"]);
-const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", ProgramVerificationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow" });
+const runtimePrivateOpaqueOwners = ({ SourcePreparationReceipt: "front", MemberRuleContinuation: "rules", MemberSolveContinuation: "infer" });
+const nativeOpaqueOwners = ({ TypeInterner: "ir-types", TypePublicationWork: "ir-types", ProgramVerificationWork: "ir-program", EvaluationContinuation: "evaluate", DataflowAccount: "dataflow", ...runtimePrivateOpaqueOwners });
 const opaqueOwners = ({ ...nativeOpaqueOwners, CheckerExtensions: "front", CheckedProgram: "front", PluginModule: "plugins", TargetSession: "orchestration" });
 const rawCaptureTypes = (["RawModule", "RawTypeTable", "RawTypeId", "RawNumericLiteral"]);
 const sdkPayloads = ({ CompilerExtension: "compiler-extension", SourceDeclarationProvider: "declaration-provider", SourceSemanticsModule: "semantics-module" });
@@ -10,10 +11,14 @@ const readyPortSignatures = ({
   front: {
     CreateCheckerExtensions: ["readonly front.CheckerRegistration[]", "front.CheckerExtensions"],
     ExtensionReferencesOf: ["front.CheckerExtensions", "readonly snapshot.ExtensionReferenceEntry[]"],
-    LowerModuleDefinitions: ["front.ModuleDefinitionsInput", "diag.Result<front.ModuleDefinitions>"],
+    ImportPreparationOf: ["front.SourcePreparationReceipt", "snapshot.ImportPreparation"],
+    LowerModuleDefinitions: ["front.LowerModuleDefinitionsDeps", "readonly front.RawModule[]", "diag.Result<readonly front.ModuleDefinitions[]>"],
   },
-  decls: { DescribeDefinitions: ["decls.DeclsModule", "readonly decls.DefinitionExports[]", "decls.DefinitionTable"] },
-  rules: { CreateRuleTable: ["rules.RulesDeps", "ir-infer.RuleTable"] },
+  decls: { DescribeDefinitions: ["decls.DeclsModule", "ir-hir.HirDeclarationScopes", "readonly decls.DefinitionExports[]", "decls.DefinitionTable"] },
+  rules: {
+    CreateRuleTable: ["rules.RulesDeps", "ir-infer.RuleTable<rules.MemberRuleContinuation>"],
+    TypePatternMatch: ["ir-types.TypeTerm", "ir-types.TypeTerm", "ir-infer.TypePatternMatchOutcome"],
+  },
 });
 export function sourceFindings(source, files, catalogue, graph, quarantineRoots) {
   const { ast } = source;
@@ -43,6 +48,7 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     [ast.getFileName(file).slice("/host-gate/".length), file]).filter(([path]) => files.has(path)));
   const opaqueClasses = new Set();
   const opaqueFiles = new Set();
+  const opaqueAliases = new Set();
   for (const [path, file] of sourceFiles) {
     const module = owner(path);
     if (module === undefined || ![module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(path)) continue;
@@ -58,16 +64,21 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       const selectedFile = ast.getFileName(ast.getSourceFile(selected)).slice("/host-gate/".length);
       const members = ast.members(selected);
       const constructors = members.filter(member => ast.is.IsConstructorDeclaration(member));
+      const runtimePrivate = runtimePrivateOpaqueOwners[ast.text(ast.name(declaration))] === module.name;
+      const privateState = member => ast.is.IsPropertyDeclaration(member) && !ast.hasModifierKind(member, "static") &&
+        (runtimePrivate
+          ? ast.kindName(ast.name(member)) === "KindPrivateIdentifier" &&
+            (ast.isDeclarationFile(ast.getSourceFile(selected)) || ast.hasModifierKind(member, "readonly"))
+          : ast.hasModifierKind(member, "private") && ast.hasModifierKind(member, "readonly"));
       if (owner(selectedFile) !== module || [module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(selectedFile) || publicValues.has(selected) ||
         constructors.length !== 1 || !ast.hasModifierKind(constructors[0], "private") ||
         ast.children(selected).some(child => ast.kindName(child) === "KindHeritageClause") ||
-        !members.some(member => ast.is.IsPropertyDeclaration(member) && !ast.hasModifierKind(member, "static")) ||
-        !members.every(member => ast.is.IsConstructorDeclaration(member) ||
-          ast.is.IsPropertyDeclaration(member) && ast.hasModifierKind(member, "private") &&
-            ast.hasModifierKind(member, "readonly") && !ast.hasModifierKind(member, "static") ||
+        !members.some(privateState) ||
+        !members.every(member => ast.is.IsConstructorDeclaration(member) || privateState(member) ||
           ast.is.IsMethodDeclaration(member) && ast.hasModifierKind(member, "static"))) continue;
       opaqueClasses.add(selected);
       opaqueFiles.add(selectedFile);
+      opaqueAliases.add(declaration);
     }
   }
   const closedFiles = new Set([...files.keys()].filter(path => {
@@ -150,6 +161,7 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
   const objectModelMember = (namespace, name) => namespace === "Reflect" ||
     namespace === "Object" && (name === undefined || objectModelMethods.has(name));
   const contractFunctions = new Map();
+  const contractExports = new Map();
   for (const [path, file] of sourceFiles) {
     const module = owner(path);
     if (module === undefined || ![module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(path)) continue;
@@ -157,13 +169,17 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     const identity = symbol(file);
     if (identity === undefined) continue;
     const functions = new Set();
+    const exports = new Set();
     for (const exported of queries.getExportsOfModule(identity)) {
-      const selected = sourceSymbol(source, file, exported);
+      const selected = sourceSymbol(source, file, exported.symbol);
+      if (selected === undefined) continue;
+      exports.add(selected);
       const declarations = queries.getSymbolDeclarations(selected);
       if (declarations.length > 0 && declarations.every(declaration => ast.getSourceFile(declaration) === file &&
         ast.is.IsTypeAliasDeclaration(declaration) && ast.typeNode(declaration) !== undefined && ast.is.IsFunctionTypeNode(ast.typeNode(declaration)))) functions.add(selected);
     }
     contractFunctions.set(module, functions);
+    contractExports.set(module, exports);
   }
   const stageTypes = new Set();
   const readyPortType = node => {
@@ -177,12 +193,14 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       return element === undefined ? undefined : `${element}[]`;
     }
     if (!ast.is.IsTypeReferenceNode(node)) return undefined;
-    const declarations = checker(node).getSymbolDeclarations(symbol(ast.as.AsTypeReferenceNode(node).TypeName));
+    const selected = symbol(ast.as.AsTypeReferenceNode(node).TypeName);
+    if (selected === undefined) return undefined;
+    const declarations = checker(node).getSymbolDeclarations(selected);
     if (declarations.length !== 1) return undefined;
     const declaration = declarations[0];
     const path = ast.getFileName(ast.getSourceFile(declaration)).slice("/host-gate/".length);
     const module = owner(path);
-    if (module === undefined || ![module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(path)) return undefined;
+    if (module === undefined || !contractExports.get(module)?.has(selected)) return undefined;
     const argumentsOfType = ast.typeArguments(node).map(readyPortType);
     if (argumentsOfType.includes(undefined)) return undefined;
     return `${module.name}.${ast.text(ast.name(declaration))}${argumentsOfType.length === 0 ? "" : `<${argumentsOfType.join(",")}>`}`;
@@ -261,31 +279,194 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     return arms.length === 2 && arms.includes(node) && arms.some(arm => ast.is.IsLiteralTypeNode(arm) &&
       ast.kindName(ast.as.AsLiteralTypeNode(arm).Literal) === "KindNullKeyword");
   };
-  const phaseSlotSelectionData = node => {
-    const slot = ast.parent(node);
-    const record = ast.parent(slot);
-    if (!canonicalSyntax(node) || !ast.is.IsPropertySignatureDeclaration(slot) || !ast.hasModifierKind(slot, "readonly") ||
-      ast.questionToken(slot) !== undefined || memberName(ast.name(slot)) !== "tsonic" ||
-      ast.typeNode(slot) !== node || !ast.is.IsInterfaceDeclaration(record)) return false;
+  const phaseAccessData = (node, record) => {
+    if (!canonicalSyntax(node) || !ast.is.IsIndexedAccessTypeNode(node)) return false;
     const access = ast.as.AsIndexedAccessTypeNode(node);
     if (!ast.is.IsTypeReferenceNode(access.ObjectType) || ast.typeArguments(access.ObjectType).length !== 0 || !ast.is.IsLiteralTypeNode(access.IndexType)) return false;
     const key = ast.as.AsLiteralTypeNode(access.IndexType).Literal;
     if (!ast.is.IsStringLiteral(key)) return false;
-    const parameter = ast.typeParameters(record).find(candidate => symbol(ast.name(candidate)) === symbol(ast.as.AsTypeReferenceNode(access.ObjectType).TypeName));
+    const selected = symbol(ast.as.AsTypeReferenceNode(access.ObjectType).TypeName);
+    if (selected === undefined) return false;
+    const parameter = ast.typeParameters(record).find(candidate => symbol(ast.name(candidate)) === selected);
     const constraint = parameter === undefined ? undefined : ast.as.AsTypeParameterDeclaration(parameter).Constraint;
     if (constraint === undefined || !ast.is.IsTypeReferenceNode(constraint)) return false;
     const declarations = checker(node).getSymbolDeclarations(symbol(ast.as.AsTypeReferenceNode(constraint).TypeName));
     if (declarations.length !== 1 || !phaseDeclaration(declarations[0]) ||
       !ast.members(declarations[0]).some(member => ast.is.IsPropertySignatureDeclaration(member) &&
         ast.hasModifierKind(member, "readonly") && memberName(ast.name(member)) === ast.text(key))) return false;
-    if (!ast.members(record).some(member => memberName(ast.name(member)) === "kind")) return false;
     return { record, parameter, phase: declarations[0], key: ast.text(key) };
+  };
+  const phaseSlotSelectionData = node => {
+    const slot = ast.parent(node);
+    const record = ast.parent(slot);
+    if (!ast.is.IsPropertySignatureDeclaration(slot) || !ast.hasModifierKind(slot, "readonly") ||
+      ast.questionToken(slot) !== undefined || memberName(ast.name(slot)) !== "tsonic" ||
+      ast.typeNode(slot) !== node || !ast.is.IsInterfaceDeclaration(record) ||
+      !ast.members(record).some(member => memberName(ast.name(member)) === "kind")) return false;
+    return phaseAccessData(node, record);
+  };
+  const selectsParameter = (node, parameter) => {
+    const target = symbol(ast.name(parameter));
+    return target !== undefined && node !== undefined && ast.is.IsTypeReferenceNode(node) &&
+      ast.typeArguments(node).length === 0 && symbol(ast.as.AsTypeReferenceNode(node).TypeName) === target;
+  };
+  const requiredValueParameter = formal => {
+    if (formal === undefined || !ast.is.IsParameterDeclaration(formal)) return false;
+    const parameter = ast.as.AsParameterDeclaration(formal);
+    return parameter.QuestionToken === undefined && parameter.DotDotDotToken === undefined &&
+      parameter.Initializer === undefined && ast.is.IsIdentifier(ast.name(formal));
+  };
+  const exactPhasePort = (node, name, parameter) => {
+    if (node === undefined || !ast.is.IsTypeReferenceNode(node)) return false;
+    const [selected] = ast.typeArguments(node);
+    const identity = symbol(ast.as.AsTypeReferenceNode(node).TypeName);
+    const declarations = identity === undefined ? [] : checker(node).getSymbolDeclarations(identity);
+    return ast.typeArguments(node).length === 1 && selectsParameter(selected, parameter) && declarations.length === 1 &&
+      canonicalSyntax(declarations[0]) && ast.text(ast.name(declarations[0])) === name;
+  };
+  const phaseInitializerSelection = node => {
+    const container = ast.parent(node);
+    const declaration = ast.parent(container);
+    if (!canonicalSyntax(node)) return false;
+    if (ast.is.IsPropertySignatureDeclaration(container) && ast.hasModifierKind(container, "readonly") &&
+      ast.questionToken(container) === undefined && ast.typeNode(container) === node &&
+      memberName(ast.name(container)) === "initializer" &&
+      ast.is.IsInterfaceDeclaration(declaration) && ["ParameterDeclaration", "BindingElement"].includes(ast.text(ast.name(declaration)))) {
+      const selected = phaseAccessData(node, declaration);
+      return selected !== false && ast.typeParameters(declaration).length === 1 &&
+        selected.parameter === ast.typeParameters(declaration)[0] && selected.key === "DefaultInitializer";
+    }
+    if (!ast.is.IsFunctionTypeNode(container) || ast.typeNode(container) !== node || ast.typeParameters(container).length !== 0 ||
+      !ast.is.IsTypeAliasDeclaration(declaration) || ast.text(ast.name(declaration)) !== "SyntaxInitializerImage") return false;
+    const formals = ast.typeParameters(declaration);
+    const input = ast.parameters(container);
+    const selected = phaseAccessData(node, declaration);
+    if (selected === false || formals.length !== 2 || selected.parameter !== formals[0] || selected.key !== "DefaultInitializer"
+      || input.length !== 3 || !input.every(requiredValueParameter)) return false;
+    const owner = ast.typeNode(input[0]);
+    if (!exactPhasePort(owner, "DefaultInitializerOwner", formals[0])) return false;
+    const ownerSymbol = symbol(ast.as.AsTypeReferenceNode(owner).TypeName);
+    const [family] = checker(owner).getSymbolDeclarations(ownerSymbol);
+    const union = ast.typeNode(family);
+    const parameters = ast.typeParameters(family);
+    if (parameters.length !== 1 || !ast.is.IsUnionTypeNode(union)) return false;
+    const arms = ast.children(union);
+    const exactOwners = arms.length === 2 && ["ParameterDeclaration", "BindingElement"].every(name =>
+      arms.some(arm => exactPhasePort(arm, name, parameters[0])));
+    return exactOwners &&
+      exactPhasePort(ast.typeNode(input[1]), "SyntaxExpressionImage", formals[0]) &&
+      selectsParameter(ast.typeNode(input[2]), formals[1]);
+  };
+  const phaseCallArgumentsSelection = node => {
+    const declaration = ast.parent(node);
+    if (!canonicalSyntax(node) || !ast.is.IsTypeAliasDeclaration(declaration) ||
+      ast.typeNode(declaration) !== node || ast.text(ast.name(declaration)) !== "SyntaxCallArguments") return false;
+    const parameters = ast.typeParameters(declaration);
+    const selected = phaseAccessData(node, declaration);
+    return selected !== false && parameters.length === 1 && selected.parameter === parameters[0] && selected.key === "CallArguments";
+  };
+  const ordinaryUnaryParameter = signature => {
+    const parameters = ast.parameters(signature);
+    if (ast.typeParameters(signature).length !== 0 || parameters.length !== 1) return undefined;
+    const formal = parameters[0];
+    const parameter = ast.as.AsParameterDeclaration(formal);
+    return parameter.QuestionToken !== undefined || parameter.DotDotDotToken !== undefined ||
+      parameter.Initializer !== undefined || !ast.is.IsIdentifier(ast.name(formal)) ? undefined : formal;
+  };
+  const preparedSyntaxSlot = slot => {
+    if (slot === undefined || !ast.is.IsTypeReferenceNode(slot) || ast.typeArguments(slot).length !== 2) return false;
+    const target = symbol(ast.as.AsTypeReferenceNode(slot).TypeName);
+    if (target === undefined) return false;
+    const declarations = checker(slot).getSymbolDeclarations(target);
+    const declaration = declarations.length === 1 ? declarations[0] : undefined;
+    if (declaration === undefined || !canonicalSyntax(declaration) || !ast.is.IsTypeAliasDeclaration(declaration) ||
+      ast.text(ast.name(declaration)) !== "PreparedSyntaxSlot") return false;
+    const formal = ast.typeParameters(declaration);
+    const signature = ast.typeNode(declaration);
+    if (formal.length !== 2 || signature === undefined || !ast.is.IsFunctionTypeNode(signature)) return false;
+    const image = ordinaryUnaryParameter(signature);
+    return image !== undefined && selectsParameter(ast.typeNode(image), formal[1]) &&
+      selectsParameter(ast.typeNode(signature), formal[0]);
+  };
+  const phaseCopyResult = result => {
+    if (result === undefined || !ast.is.IsTypeReferenceNode(result) || ast.typeArguments(result).length !== 2) return false;
+    const name = symbol(ast.as.AsTypeReferenceNode(result).TypeName);
+    if (name === undefined) return false;
+    const declarations = checker(result).getSymbolDeclarations(name);
+    const declaration = declarations.length === 1 ? declarations[0] : undefined;
+    if (declaration === undefined || !canonicalSyntax(declaration) || !ast.is.IsTypeAliasDeclaration(declaration) ||
+      ast.text(ast.name(declaration)) !== "SyntaxCopyResult") return false;
+    const parameters = ast.typeParameters(declaration);
+    const union = ast.typeNode(declaration);
+    if (parameters.length !== 2 || union === undefined || !ast.is.IsUnionTypeNode(union)) return false;
+    const arms = ast.children(union);
+    return arms.length === 2 && [["copied", "value"], ["refused", "stop"]].every(([expected, field], position) => {
+      const arm = arms[position];
+      if (!ast.is.IsTypeLiteralNode(arm)) return false;
+      const members = ast.members(arm);
+      if (members.length !== 2 || !members.every(member => ast.is.IsPropertySignatureDeclaration(member) &&
+        ast.hasModifierKind(member, "readonly") && ast.questionToken(member) === undefined)) return false;
+      const kind = members.find(member => memberName(ast.name(member)) === "kind");
+      const payload = members.find(member => memberName(ast.name(member)) === field);
+      const type = kind === undefined ? undefined : ast.typeNode(kind);
+      const literal = type !== undefined && ast.is.IsLiteralTypeNode(type) ? ast.as.AsLiteralTypeNode(type).Literal : undefined;
+      return literal !== undefined && ast.is.IsStringLiteral(literal) && ast.text(literal) === expected &&
+        payload !== undefined && selectsParameter(ast.typeNode(payload), parameters[position]);
+    });
+  };
+  const phaseCopySelection = node => {
+    const directParent = ast.parent(node);
+    const signature = ast.is.IsTypeReferenceNode(directParent) ? ast.parent(ast.parent(directParent)) : ast.parent(directParent);
+    const property = ast.parent(signature);
+    const record = ast.parent(property);
+    if (!canonicalSyntax(node) || !ast.is.IsFunctionTypeNode(signature) || ast.typeParameters(signature).length !== 0 ||
+      !ast.is.IsPropertySignatureDeclaration(property) || !ast.hasModifierKind(property, "readonly") ||
+      ast.questionToken(property) !== undefined || ast.typeNode(property) !== signature ||
+      !ast.is.IsInterfaceDeclaration(record) || ast.text(ast.name(record)) !== "SyntaxPhaseCopy") return false;
+    const parameter = ordinaryUnaryParameter(signature);
+    const formals = ast.typeParameters(record);
+    if (parameter === undefined || formals.length !== 3) return false;
+    const incoming = ast.typeNode(parameter);
+    const result = ast.typeNode(signature);
+    if (!phaseCopyResult(result)) return false;
+    const [prepared, failure] = ast.typeArguments(result);
+    if (!preparedSyntaxSlot(prepared)) return false;
+    const [success, image] = ast.typeArguments(prepared);
+    if (!selectsParameter(image, formals[2])) return false;
+    if ((node !== incoming && node !== success) || !selectsParameter(failure, formals[1])) return false;
+    const read = phaseAccessData(incoming, record);
+    const write = phaseAccessData(success, record);
+    return read !== false && write !== false && read.parameter === formals[0] && write.parameter === read.parameter &&
+      write.phase === read.phase && read.key === write.key && memberName(ast.name(property)) === read.key;
   };
   const phaseSlotSelection = node => {
     const selected = phaseSlotSelectionData(node);
     if (selected === false) return false;
     if (selected.key === ast.text(ast.name(selected.record))) return true;
     const file = ast.getSourceFile(selected.record);
+    const headerName = ast.text(ast.name(selected.record));
+    if ((selected.key === "SourceFile" && headerName === "SourceFileHeader") ||
+      (selected.key === "FunctionDeclaration" && headerName === "FunctionDeclarationHeader")) {
+      const kind = ast.members(selected.record).find(member => memberName(ast.name(member)) === "kind");
+      const kindType = kind === undefined ? undefined : ast.typeNode(kind);
+      const literal = kindType !== undefined && ast.is.IsLiteralTypeNode(kindType)
+        ? ast.as.AsLiteralTypeNode(kindType).Literal : undefined;
+      if (literal === undefined || !ast.is.IsStringLiteral(literal) || ast.text(literal) !== selected.key ||
+        ast.typeParameters(selected.record).length !== 1) return false;
+      const owner = ast.statements(file).find(statement => ast.is.IsInterfaceDeclaration(statement) &&
+        ast.hasModifierKind(statement, "export") && ast.text(ast.name(statement)) === selected.key);
+      if (owner === undefined || ast.typeParameters(owner).length !== 1) return false;
+      const [parameter] = ast.typeParameters(owner);
+      const constraint = ast.as.AsTypeParameterDeclaration(parameter).Constraint;
+      if (constraint === undefined || !ast.is.IsTypeReferenceNode(constraint) ||
+        symbol(ast.as.AsTypeReferenceNode(constraint).TypeName) !== symbol(ast.name(selected.phase))) return false;
+      const heritage = ast.heritageElements(owner, "extends");
+      if (heritage.length !== 1 || !ast.is.IsExpressionWithTypeArguments(heritage[0])) return false;
+      const header = ast.as.AsExpressionWithTypeArguments(heritage[0]).Expression;
+      const argumentsOf = ast.typeArguments(heritage[0]);
+      return symbol(header) === symbol(ast.name(selected.record)) && argumentsOf.length === 1 &&
+        selectsParameter(argumentsOf[0], parameter);
+    }
     const family = ast.statements(file).find(statement => ast.is.IsTypeAliasDeclaration(statement) &&
       ast.hasModifierKind(statement, "export") && ast.text(ast.name(statement)) === selected.key);
     const union = family === undefined ? undefined : ast.typeNode(family);
@@ -395,6 +576,22 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       argumentBearingType(node) && ast.typeArguments(node).some(argument => argument !== undefined && parameter(shape.getTypeFromTypeNode(argument)?.type))) return false;
     const active = new Set();
     const completed = new Map();
+    const mutableProperty = type => {
+      const structured = shape.getStructuredInventory(type, () => null);
+      if (structured.kind !== "complete") throw new TypeError("Mutable property inspection requires the actual owning checker.");
+      const inventory = structured.value.properties;
+      for (;;) {
+        const row = inventory.next();
+        if (row.kind !== "complete") throw new TypeError("An admitted inspection requires the actual effective property.");
+        const property = row.value;
+        if (property === null) break;
+        const declarations = property.rootSymbols.flatMap(root => queries.getSymbolDeclarations(root));
+        const method = declarations.length > 0 && declarations.every(declaration => declaration !== undefined &&
+          (ast.is.IsMethodSignatureDeclaration(declaration) || ast.is.IsMethodDeclaration(declaration)));
+        if (!method && (!property.readonly || visit(property.type))) return true;
+      }
+      return structured.value.indexes.some(index => !index.readonly || visit(index.valueType));
+    };
     const visit = type => {
       if (type === undefined || active.has(type) || parameter(type)) return false;
       const cached = completed.get(type);
@@ -404,12 +601,7 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       active.add(type);
       const mutable = shape.isUnion(type) || shape.isIntersection(type)
         ? shape.getUnionOrIntersectionTypes(type).some(visit)
-        : shape.getPropertyInfos(type).some(property => {
-          const declarations = property.rootSymbols.flatMap(root => queries.getSymbolDeclarations(root));
-          const method = declarations.length > 0 && declarations.every(declaration => declaration !== undefined &&
-            (ast.is.IsMethodSignatureDeclaration(declaration) || ast.is.IsMethodDeclaration(declaration)));
-          return !method && (!property.readonly || visit(property.type));
-        }) || shape.getIndexInfos(type).some(index => !index.readonly || visit(index.valueType));
+        : mutableProperty(type);
       active.delete(type);
       completed.set(type, mutable);
       return mutable;
@@ -461,6 +653,12 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     if (module === undefined && file.startsWith("packages/"))
       add("unknown-module", file);
     if (module === undefined) continue;
+    if (module.name === "front" && [module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(file)) {
+      for (const declaration of ast.statements(node)) {
+        if (ast.is.IsTypeAliasDeclaration(declaration) && ast.text(ast.name(declaration)) === "SourcePreparationReceipt"
+          && !opaqueAliases.has(declaration)) add("source-preparation-receipt", file, declaration);
+      }
+    }
     for (const finding of moduleLifetimeFindings(source, node)) add("module-state", file, finding.start);
     const collect = current => {
       if (current === undefined) return;
@@ -555,21 +753,6 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
     }
     return node;
   };
-  const providerRoles = member => {
-    const annotation = ast.typeNode(member);
-    if (annotation === undefined || !ast.is.IsTypeOperatorNode(annotation) || ast.operatorKindName(annotation) !== "KindReadonlyKeyword") return false;
-    const array = ast.as.AsTypeOperatorNode(annotation).Type;
-    if (!ast.is.IsArrayTypeNode(array)) return false;
-    const element = ast.as.AsArrayTypeNode(array).ElementType;
-    if (!ast.is.IsTypeReferenceNode(element) || ast.typeArguments(element).length !== 0) return false;
-    const declarations = checker(element).getSymbolDeclarations(symbol(ast.as.AsTypeReferenceNode(element).TypeName));
-    return declarations.length === 1 && declarations.every(declaration => {
-      const path = ast.getFileName(ast.getSourceFile(declaration)).slice("/host-gate/".length);
-      const module = owner(path);
-      return module?.name === "snapshot" && [module.contract, module.contract.replace(/\.ts$/u, ".d.ts")].includes(path) &&
-        ast.is.IsInterfaceDeclaration(declaration) && ast.text(ast.name(declaration)) === "LibraryRoleEntry";
-    });
-  };
   for (const declaration of aliases.values()) {
     const path = ast.getFileName(ast.getSourceFile(declaration)).slice("/host-gate/".length);
     const module = owner(path);
@@ -590,11 +773,8 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
       const name = payload !== undefined && ast.is.IsTypeReferenceNode(payload) ? ast.as.AsTypeReferenceNode(payload).TypeName : undefined;
       const imported = sdkSymbols.get(symbol(name));
       const literal = ast.typeNode(tag);
-      const provider = imported === "SourceDeclarationProvider";
-      const roles = members.find(member => memberName(ast.name(member)) === "roles");
-      if (members.length !== (provider ? 3 : 2) || !members.every(member => ast.is.IsPropertySignatureDeclaration(member) &&
+      if (members.length !== 2 || !members.every(member => ast.is.IsPropertySignatureDeclaration(member) &&
         ast.hasModifierKind(member, "readonly") && ast.questionToken(member) === undefined) || imported === undefined ||
-        provider && !providerRoles(roles) ||
         literal === undefined || !ast.is.IsLiteralTypeNode(literal) || ast.text(ast.children(literal)[0]) !== sdkPayloads[imported] || seen.has(imported)) break;
       seen.add(imported); admitted.push(name);
     }
@@ -706,7 +886,8 @@ export function sourceFindings(source, files, catalogue, graph, quarantineRoots)
         }
       }
       if (isContract && (ast.is.IsMappedTypeNode(current) || ast.is.IsConditionalTypeNode(current) ||
-        ast.is.IsIndexedAccessTypeNode(current) && !phaseSlotSelection(current)))
+        ast.is.IsIndexedAccessTypeNode(current) && !phaseSlotSelection(current) && !phaseCopySelection(current) &&
+        !phaseInitializerSelection(current) && !phaseCallArgumentsSelection(current)))
         add("contract-shape", file, current);
       if (isContract && ["KindUnknownKeyword", "KindObjectKeyword"].includes(kind)) {
         const parent = ast.parent(current);

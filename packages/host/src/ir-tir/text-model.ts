@@ -1,6 +1,7 @@
 import type { TirLayouts, TirTypedRecordWork, TirWireNode } from "./text-layouts.js";
 import { createTirTextKernel, finishTirLayouts, lazyRecord } from "./text-layouts.js";
 import { createBodyText } from "./text-body.js";
+import { createClassConstructionText } from "./text-class-construction.js";
 import { createPhaseValuesText } from "./text-phase-values.js";
 import { createPhaseDeclarationsText } from "./text-phase-declarations.js";
 import { createTypeValuesText } from "./text-type-values.js";
@@ -17,7 +18,17 @@ import { createSyntaxDocsText } from "./text-syntax-docs.js";
 
 export const createTirLayouts = (): TirLayouts => {
   const kernel = createTirTextKernel();
+  const construction = createClassConstructionText(kernel, {
+    item: lazyRecord(() => type_values.work_ItemNodeRef),
+    instance: lazyRecord(() => type_values.work_BodyInstance),
+    endpoint: lazyRecord(() => type_values.work_HirCallableEndpoint),
+    bindings: lazyRecord(() => type_values.work_BindingVector),
+    argument: lazyRecord(() => body.work_TirArgument),
+    mapping: lazyRecord(() => rule_decisions.work_ParameterMapping),
+  });
   const body = createBodyText(kernel, {
+    classReceiver: lazyRecord(() => construction.receiver),
+    work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_ApplicationDecision: lazyRecord(() => rule_decisions.work_ApplicationDecision),
     work_BodyCaptureRow: lazyRecord(() => rule_decisions.work_BodyCaptureRow),
     work_ArtifactBindings: lazyRecord(() => type_values.work_ArtifactBindings),
@@ -50,6 +61,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedStaticBlock: lazyRecord(() => phase_declarations.work_TypedStaticBlock)
   });
   const phase_values = createPhaseValuesText(kernel, {
+    classConstruction: lazyRecord(() => construction.plan),
     work_UnavailableCapture: lazyRecord(() => captures.work_C_BindingVector__unavailable),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
     work_ConstructionPartDecision: lazyRecord(() => rule_decisions.work_ConstructionPartDecision),
@@ -72,9 +84,11 @@ export const createTirLayouts = (): TirLayouts => {
     work_TargetAccess: lazyRecord(() => body.work_TargetAccess),
     work_TirDemand: lazyRecord(() => body.work_TirDemand),
     work_TirResolution: lazyRecord(() => body.work_TirResolution),
+    enumResolution: lazyRecord(() => body.enumResolution),
     work_TirSelection: lazyRecord(() => body.work_TirSelection)
   });
   const phase_declarations = createPhaseDeclarationsText(kernel, {
+    work_MemberSelection: lazyRecord(() => body.work_MemberSelection),
     work_ClosureDecision: lazyRecord(() => rule_decisions.work_ClosureDecision),
     work_DeferredDecision: lazyRecord(() => rule_inputs.work_DeferredDecision),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
@@ -108,7 +122,9 @@ export const createTirLayouts = (): TirLayouts => {
     work_MemberKey: lazyRecord(() => type_values.work_MemberKey),
     work_MemberOrigin: lazyRecord(() => type_values.work_MemberOrigin),
     work_NodeRef: lazyRecord(() => type_values.work_NodeRef),
+    work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_OperationIdentity: lazyRecord(() => rule_inputs.work_OperationIdentity),
+    exactArray: lazyRecord(() => rule_inputs.exactArray),
     work_OperationIdentity_conversion: lazyRecord(() => rule_inputs.work_OperationIdentity_conversion),
     work_OperationIdentity_library: lazyRecord(() => rule_inputs.work_OperationIdentity_library),
     work_OperationIdentity_core: lazyRecord(() => rule_inputs.work_OperationIdentity_core),
@@ -116,6 +132,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypeEvidence: lazyRecord(() => type_values.work_TypeEvidence)
   });
   const rule_inputs = createRuleInputsText(kernel, {
+    work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_LocalRef: lazyRecord(() => type_values.work_LocalRef),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
     work_ConstructionPartDecision: lazyRecord(() => rule_decisions.work_ConstructionPartDecision),
@@ -133,7 +150,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypeComponent: lazyRecord(() => type_values.work_TypeComponent),
     work_TypeEvidence: lazyRecord(() => type_values.work_TypeEvidence)
   });
-  const causes = createCausesText(kernel, lazyRecord(() => type_values.work_SourceNodeRef));
+  const causes = createCausesText(kernel, lazyRecord(() => type_values.work_SourceNodeRef), lazyRecord(() => type_values.work_NodeRef));
   const captures = createCapturesText(kernel, {
     work_Cause: causes,
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
@@ -149,11 +166,14 @@ export const createTirLayouts = (): TirLayouts => {
     work_SourceNodeRef: lazyRecord(() => type_values.work_SourceNodeRef)
   });
   const syntax_values = createSyntaxValuesText(kernel, {
+    work_NodeRef: lazyRecord(() => type_values.work_NodeRef),
     work_L_TypeNode_: lazyRecord(() => syntax_types.work_L_TypeNode_),
     work_ModifierList: lazyRecord(() => type_values.work_ModifierList),
     work_Origin: lazyRecord(() => type_values.work_Origin),
     work_TextRange: lazyRecord(() => type_values.work_TextRange),
     work_TypedApplication: lazyRecord(() => phase_values.work_TypedApplication),
+    work_TypedCall: lazyRecord(() => phase_values.work_TypedCall),
+    classConstruction: lazyRecord(() => phase_values.classConstruction),
     work_TypedBigInt: lazyRecord(() => phase_values.work_TypedBigInt),
     work_TypedBinary: lazyRecord(() => phase_values.work_TypedBinary),
     work_TypedConditional: lazyRecord(() => phase_values.work_TypedConditional),
@@ -162,11 +182,13 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedInstantiation: lazyRecord(() => phase_values.work_TypedInstantiation),
     work_TypedKeyword: lazyRecord(() => phase_values.work_TypedKeyword),
     work_TypedMember: lazyRecord(() => phase_values.work_TypedMember),
+    work_TypedElement: lazyRecord(() => phase_values.work_TypedElement),
     work_TypedModuleReference: lazyRecord(() => phase_declarations.work_TypedModuleReference),
     work_TypedName: lazyRecord(() => phase_values.work_TypedName),
     work_TypedNumber: lazyRecord(() => phase_values.work_TypedNumber),
     work_TypedObjectSpread: lazyRecord(() => phase_values.work_TypedObjectSpread),
     work_TypedOmission: lazyRecord(() => phase_values.work_TypedOmission),
+    work_TypedValueOccurrence: lazyRecord(() => phase_values.work_TypedValueOccurrence),
     work_TypedPrefix: lazyRecord(() => phase_values.work_TypedPrefix),
     work_TypedProperty: lazyRecord(() => phase_values.work_TypedProperty),
     work_TypedPropertyKey: lazyRecord(() => phase_values.work_TypedPropertyKey),
@@ -190,6 +212,7 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedBinding: lazyRecord(() => phase_declarations.work_TypedBinding),
     work_TypedBindingElement: lazyRecord(() => phase_declarations.work_TypedBindingElement),
     work_TypedBindingPattern: lazyRecord(() => phase_declarations.work_TypedBindingPattern),
+    work_TypedCase: lazyRecord(() => phase_values.work_TypedCase),
     work_TypedControlTransfer: lazyRecord(() => phase_values.work_TypedControlTransfer),
     work_TypedExport: lazyRecord(() => phase_declarations.work_TypedExport),
     work_TypedExportAssignment: lazyRecord(() => phase_declarations.work_TypedExportAssignment),
@@ -200,7 +223,8 @@ export const createTirLayouts = (): TirLayouts => {
     work_TypedIteration: lazyRecord(() => phase_values.work_TypedIteration),
     work_TypedNamespace: lazyRecord(() => phase_declarations.work_TypedNamespace),
     work_TypedParameter: lazyRecord(() => phase_declarations.work_TypedParameter),
-    work_TypedStorageDeclaration: lazyRecord(() => phase_declarations.work_TypedStorageDeclaration),
+    work_TirDefaultInitializer: lazyRecord(() => body.work_TirDefaultInitializer),
+    work_TypedClassField: lazyRecord(() => phase_declarations.work_TypedClassField),
     work_TypedVariableList: lazyRecord(() => phase_declarations.work_TypedVariableList)
   });
   const syntax_types = createSyntaxTypesText(kernel, {
@@ -229,6 +253,7 @@ export const createTirLayouts = (): TirLayouts => {
   });
   const nodeWork = (value: TirWireNode): TirTypedRecordWork => {
     switch (value.kind) {
+      case "ExcludedExpression": throw new TypeError("ir-tir: an excluded source expression has no Typed syntax definition");
       case "Unknown":
       case "EndOfFile":
       case "SingleLineCommentTrivia":
@@ -401,7 +426,6 @@ export const createTirLayouts = (): TirLayouts => {
       case "VariableDeclarationList": return syntax_statements.work_VariableDeclarationList(value);
       case "ObjectBindingPattern":
       case "ArrayBindingPattern": return syntax_statements.work_BindingPattern(value);
-      case "Parameter": return syntax_statements.work_ParameterDeclaration(value);
       case "BindingElement": return syntax_statements.work_BindingElement(value);
       case "MissingDeclaration": return syntax_statements.work_MissingDeclaration(value);
       case "FunctionDeclaration": return body.work_FunctionDeclaration(value);
@@ -581,5 +605,9 @@ export const createTirLayouts = (): TirLayouts => {
       case "JSDocPropertyTag": return syntax_docs.work_JSDocParameterOrPropertyTag(value);
     }
   };
-  return finishTirLayouts(kernel, body.work_TirBody, nodeWork);
+  return finishTirLayouts(kernel, body.work_TirBody, nodeWork, role => {
+    if (role.kind === "module-root") return body.work_TirModuleRoot(role.node);
+    if (role.kind === "ready-callable") return body.work_TirReadyCallable(role.node);
+    return syntax_statements.work_TirFormal(role.node);
+  });
 };

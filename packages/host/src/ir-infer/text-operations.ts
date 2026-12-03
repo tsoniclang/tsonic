@@ -9,16 +9,17 @@ import type { DefId, TyId } from "../ids/contract.js";
 import type { BindingVector } from "../ir-types/contract.js";
 import type { RecordSchema } from "./text-data.js";
 import type { Schema } from "./text-data.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "./contract.js";
 
 export interface NativeOperatorRecord {
   readonly kind: "native-operator";
-  readonly operator: "+" | "-" | "!" | "~" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
+  readonly operator: "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
   readonly carrier: "bool" | "char" | "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64" | "int128" | "uint128" | "native-int" | "native-uint" | "float16" | "float32" | "float64" | "decimal";
 }
 
 export interface BigintOperatorRecord {
   readonly kind: "bigint-operator";
-  readonly operator: "+" | "-" | "!" | "~" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
+  readonly operator: "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
 }
 
 export interface StringOperatorRecord {
@@ -152,6 +153,7 @@ export interface OperationsSchemas {
   readonly invocationExecutionSchema: RecordSchema<InvocationExecutionRecord>;
   readonly constructionPartDecisionSchema: RecordSchema<ConstructionPartDecision>;
   readonly operationDecisionSchema: RecordSchema<OperationDecision>;
+  readonly nativeArrayPlanSchema: RecordSchema<NativeArrayPlan>;
   readonly operationIdentitySchema: RecordSchema<OperationIdentity>;
   readonly nativeOperatorSchema: RecordSchema<NativeOperatorRecord>;
   readonly bigintOperatorSchema: RecordSchema<BigintOperatorRecord>;
@@ -186,7 +188,7 @@ export interface OperationsSchemas {
 
 export function createOperationsSchemas(constraints: ConstraintsSchemas, data: DataSchemas, decisionValues: DecisionValuesSchemas, evidence: EvidenceSchemas, invocations: InvocationsSchemas): OperationsSchemas {
   const { logicalCaptureSchema, operatorSchema, protocolKindSchema } = constraints;
-  const { bindingVectorSchema, booleanSchema, defSchema, localRefSchema, nodeRefSchema, numberSchema, tSchema } = data;
+  const { bindingVectorSchema, booleanSchema, defSchema, itemNodeRefSchema, localRefSchema, nodeRefSchema, numberSchema, tSchema } = data;
   const { applicationDecisionSchema, embeddingDecisionSchema, failureKindSchema, memberDecisionSchema } = decisionValues;
   const { typeComponentSchema } = evidence;
   const { deferredDecisionSchema } = invocations;
@@ -199,13 +201,19 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     return { fields: [part, source, destination, member, embedding], value: () => ({ part: part.value(), source: source.value(), destination: destination.value(), member: member.value(), embedding: embedding.value() }) };
   });
 
-  const operationDecisionSchema = recordSchema<OperationDecision>("OperationDecision", "selected", read => {
-    const operation = read("operation", () => operationIdentitySchema, value => value.operation);
+  function decisionSchema<Identity extends OperationIdentity, Execution extends OperationExecution>(
+    identity: () => RecordSchema<Identity>, executions: () => RecordSchema<Execution>,
+  ): RecordSchema<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {
+    return recordSchema("OperationDecision", "selected", read => {
+    const operation = read("operation", identity, value => value.operation);
     const operands = read("operands", () => arraySchema(tSchema), value => value.operands);
     const result = read("result", () => tSchema, value => value.result);
-    const execution = read("execution", () => operationExecutionSchema, value => value.execution);
+    const execution = read("execution", executions, value => value.execution);
     return { fields: [operation, operands, result, execution], value: () => ({ kind: "selected", operation: operation.value(), operands: operands.value(), result: result.value(), execution: execution.value() }) };
-  });
+    });
+  }
+  const operationDecisionSchema = decisionSchema(() => operationIdentitySchema, () => operationExecutionSchema);
+  const nativeArrayPlanSchema = decisionSchema(() => exactArrayConstructionSchema, () => arrayInitializationSchema);
 
   const captureRowSchema = recordSchema<CaptureRow>("CaptureRow", "CaptureRow", read => {
     const local = read("local", () => localRefSchema, value => value.local);
@@ -221,9 +229,10 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationExecutionSchema: RecordSchema<OperationExecution> = unionSchema<OperationExecution>("OperationExecution",
-    () => [pureExecutionSchema, invocationExecutionSchema], value => {
+    () => [pureExecutionSchema, arrayInitializationSchema, invocationExecutionSchema], value => {
     switch (value.kind) {
       case "pure": return pureExecutionSchema.stage(value);
+      case "array-initialization": return arrayInitializationSchema.stage(value);
       case "invocation": return invocationExecutionSchema.stage(value);
     }
   });
@@ -231,6 +240,8 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   const pureExecutionSchema = recordSchema<PureExecutionRecord>("PureExecution", "pure", () => {
     return { fields: [], value: () => ({ kind: "pure" }) };
   });
+  const arrayInitializationSchema = recordSchema<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("ArrayInitialization", "array-initialization", () =>
+    ({ fields: [], value: () => ({ kind: "array-initialization" }) }));
 
   const invocationExecutionSchema = recordSchema<InvocationExecutionRecord>("InvocationExecution", "invocation", read => {
     const writesStorage = read("writesStorage", () => booleanSchema, value => value.writesStorage);
@@ -239,15 +250,17 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const operationIdentitySchema: RecordSchema<OperationIdentity> = unionSchema<OperationIdentity>("OperationIdentity",
-    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, objectConstructionSchema, arrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
+    () => [nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, booleanOperatorSchema, absenceTestSchema, arrayExtentOperationSchema, objectConstructionSchema, arrayConstructionSchema, exactArrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema], value => {
     switch (value.kind) {
       case "native-operator": return nativeOperatorSchema.stage(value);
       case "bigint-operator": return bigintOperatorSchema.stage(value);
       case "string-operator": return stringOperatorSchema.stage(value);
       case "boolean-operator": return booleanOperatorSchema.stage(value);
       case "absence-test": return absenceTestSchema.stage(value);
+      case "array-extent": return arrayExtentOperationSchema.stage(value);
       case "object-construction": return objectConstructionSchema.stage(value);
       case "array-construction": return arrayConstructionSchema.stage(value);
+      case "exact-array-construction": return exactArrayConstructionSchema.stage(value);
       case "protocol": return protocolOperationSchema.stage(value);
       case "conversion": return conversionOperationSchema.stage(value);
       case "library": return libraryOperationSchema.stage(value);
@@ -291,6 +304,13 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
     return { fields: [negated], value: () => ({ kind: "absence-test", negated: negated.value() }) };
   });
 
+  const holdingSchema = enumSchema("ArrayExtentHolding", ["in-place", "by-reference"]);
+  const arrayExtentOperationSchema = recordSchema<Extract<OperationIdentity, { readonly kind: "array-extent" }>>("ArrayExtentOperation", "array-extent", read => {
+    const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
+    const holding = read("holding", () => holdingSchema, value => value.holding);
+    return { fields: [declaration, holding], value: () => ({ kind: "array-extent", declaration: declaration.value(), holding: holding.value() }) };
+  });
+
   const objectConstructionSchema = recordSchema<ObjectConstructionRecord>("ObjectConstruction", "object-construction", read => {
     const parts = read("parts", () => arraySchema(constructionPartDecisionSchema), value => value.parts);
     return { fields: [parts], value: () => ({ kind: "object-construction", parts: parts.value() }) };
@@ -299,6 +319,30 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   const arrayConstructionSchema = recordSchema<ArrayConstructionRecord>("ArrayConstruction", "array-construction", read => {
     const parts = read("parts", () => arraySchema(constructionPartDecisionSchema), value => value.parts);
     return { fields: [parts], value: () => ({ kind: "array-construction", parts: parts.value() }) };
+  });
+  const arrayElementSchema = recordSchema<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("NativeArrayElement", "element", read => {
+    const source = read("source", () => nodeRefSchema, value => value.source);
+    const component = read("component", () => nullableSchema(numberSchema), value => value.component);
+    const embedding = read("embedding", () => embeddingDecisionSchema, value => value.embedding);
+    return { fields: [source, component, embedding], value: () => ({ kind: "element", source: source.value(),
+      component: component.value(), embedding: embedding.value() }) };
+  });
+  const arraySpreadSchema = recordSchema<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("NativeArraySpread", "spread", read => {
+    const source = read("source", () => nodeRefSchema, value => value.source);
+    return { fields: [source], value: () => ({ kind: "spread", source: source.value() }) };
+  });
+  const nativeArrayPartSchema = unionSchema<NativeArrayConstructionPart>("NativeArrayConstructionPart", () => [arrayElementSchema, arraySpreadSchema],
+    value => value.kind === "element" ? arrayElementSchema.stage(value) : arraySpreadSchema.stage(value));
+  const nativeExtentSchema = enumSchema("NativeArrayExtentCarrier", ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]);
+  const arrayFailureSchema = enumSchema("ArrayConstructionFailure", ["unwind", "abort"]);
+  const exactArrayConstructionSchema = recordSchema<NativeArrayConstructionOperation>("ExactArrayConstruction", "exact-array-construction", read => {
+    const extent = read("extent", () => nativeExtentSchema, value => value.extent);
+    const holding = read("holding", () => holdingSchema, value => value.holding);
+    const extentFailure = read("extentFailure", () => arrayFailureSchema, value => value.extentFailure);
+    const allocationFailure = read("allocationFailure", () => arrayFailureSchema, value => value.allocationFailure);
+    const parts = read("parts", () => arraySchema(nativeArrayPartSchema), value => value.parts);
+    return { fields: [extent, holding, extentFailure, allocationFailure, parts], value: () => ({ kind: "exact-array-construction",
+      extent: extent.value(), holding: holding.value(), extentFailure: extentFailure.value(), allocationFailure: allocationFailure.value(), parts: parts.value() }) };
   });
 
   const protocolOperationSchema = recordSchema<ProtocolOperationRecord>("ProtocolOperation", "protocol", read => {
@@ -409,5 +453,5 @@ export function createOperationsSchemas(constraints: ConstraintsSchemas, data: D
   });
 
   const nativePrimitiveSchema = enumSchema("NativePrimitive", ["bool","char","int8","uint8","int16","uint16","int32","uint32","int64","uint64","int128","uint128","native-int","native-uint","float16","float32","float64","decimal"]);
-  return { closureDecisionSchema, captureRowSchema, operationExecutionSchema, pureExecutionSchema, invocationExecutionSchema, constructionPartDecisionSchema, operationDecisionSchema, operationIdentitySchema, nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, stringOperatorTokenSchema, booleanOperatorSchema, booleanOperatorTokenSchema, absenceTestSchema, objectConstructionSchema, arrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema, protocolStepDecisionSchema, protocolStepRoleSchema, protocolStepOperationSchema, protocolCallSchema, protocolCoreSchema, protocolCompletionSchema, operationOutcomeSchema, decidedOperationSchema, deferredOperationSchema, nativePrimitiveSchema };
+  return { closureDecisionSchema, captureRowSchema, operationExecutionSchema, pureExecutionSchema, invocationExecutionSchema, constructionPartDecisionSchema, operationDecisionSchema, nativeArrayPlanSchema, operationIdentitySchema, nativeOperatorSchema, bigintOperatorSchema, stringOperatorSchema, stringOperatorTokenSchema, booleanOperatorSchema, booleanOperatorTokenSchema, absenceTestSchema, objectConstructionSchema, arrayConstructionSchema, protocolOperationSchema, conversionOperationSchema, libraryOperationSchema, coreOperationSchema, pointerAddressSchema, pointerReadSchema, pointerWriteSchema, pointerOffsetSchema, typeQuerySchema, discardSchema, protocolStepDecisionSchema, protocolStepRoleSchema, protocolStepOperationSchema, protocolCallSchema, protocolCoreSchema, protocolCompletionSchema, operationOutcomeSchema, decidedOperationSchema, deferredOperationSchema, nativePrimitiveSchema };
 }

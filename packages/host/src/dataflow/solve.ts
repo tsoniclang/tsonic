@@ -1,7 +1,6 @@
 import type { InvariantFailure } from "../diag/contract.js";
-import type { BlockId } from "../ids/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { MirBlock, MirBody, MirStatement } from "../ir-mir/contract.js";
+import type { MirBlock, MirBody } from "../ir-mir/contract.js";
 import type {
   BackwardProblem, BlockState, DataflowAccount, DataflowResult, FlowSolution, ForwardProblem, Lattice, Problem,
 } from "./contract.js";
@@ -76,6 +75,44 @@ interface Context<State> {
   readonly start: number;
 }
 
+interface ProjectedStates<State> {
+  readonly entry: State[];
+  readonly exit: State[];
+  readonly reachable: boolean[];
+}
+
+type WrittenState<State, Position extends number> = { readonly [Index in Position]: State };
+
+interface WrittenPair<State, Position extends number> {
+  readonly entry: WrittenState<State, Position>;
+  readonly exit: WrittenState<State, Position>;
+}
+
+function projectCell<State, Position extends number>(states: ProjectedStates<State>, position: Position,
+  cell: Cell<State>, reaches: boolean, problem: Problem<State>, meter: DataflowAccount): DataflowStop | null {
+  function hasProjectedPair(projected: ProjectedStates<State>): projected is ProjectedStates<State> & WrittenPair<State, Position> {
+    return projected.reachable[position] === true;
+  }
+  const borrowed = states;
+  if (hasProjectedPair(borrowed)) {
+    if (!reaches) return null;
+    const previous: WrittenPair<State, Position> = borrowed;
+    const previousEntry = previous.entry[position];
+    const previousExit = previous.exit[position];
+    const entry = joined(problem.lattice, previousEntry, cell.entry, meter);
+    if (entry.kind !== "complete") return entry;
+    const exit = joined(problem.lattice, previousExit, cell.exit, meter);
+    if (exit.kind !== "complete") return exit;
+    states.entry[position] = entry.value;
+    states.exit[position] = exit.value;
+  } else {
+    states.entry[position] = cell.entry;
+    states.exit[position] = cell.exit;
+    states.reachable[position] = reaches;
+  }
+  return null;
+}
+
 function enqueue<State>(queue: Queue<State>, item: WorkItem<State>): void {
   if (queue.queued.has(item.cell.vertex.index)) return;
   queue.queued.add(item.cell.vertex.index);
@@ -147,11 +184,12 @@ function joined<State>(lattice: Lattice<State>, left: State, right: State, meter
   return { kind: "complete", value };
 }
 
-function transferred<State>(problem: Problem<State>, statement: MirStatement, state: State, meter: DataflowAccount,
-  block: BlockId, position: number): DataflowResult<State> {
+function transferred<State>(problem: Problem<State>, block: MirBlock, position: number, state: State,
+  meter: DataflowAccount): DataflowResult<State> {
   const workStop = takeWork(meter);
   if (workStop !== null) return workStop;
-  const value = problem.statement(statement, state, meter, block, position);
+  const statement = requireCallerValue(block.statements[position], `statement ${position}`);
+  const value = problem.statement(statement, state, meter, block.id, position);
   const stateStop = failureOf(meter) ?? checkState(problem.lattice, value, meter);
   if (stateStop !== null) return stateStop;
   return { kind: "complete", value };
@@ -207,7 +245,7 @@ function forwardEdges<State>(context: Context<State>): DataflowResult<ReadonlyMa
     for (const successor of row.item.cell.vertex.successors) {
       const edgeStop = takeWork(context.meter);
       if (edgeStop !== null) return edgeStop;
-      row.targets.set(successor.index, requirePresent(edges.get(successor.index), missingForwardTargetEdgeRow));
+      row.targets.set(successor.value.id, requirePresent(edges.get(successor.index), missingForwardTargetEdgeRow));
     }
   }
   return { kind: "complete", value: edges };
@@ -248,15 +286,17 @@ function forwardStep<State>(
   }
   cell.entry = state;
   for (let position = 0; position < cell.block.statements.length; position += 1) {
-    const statement = requireCallerValue(cell.block.statements[position], `statement ${position}`);
-    const result = transferred(problem, statement, state, context.meter, cell.block.id, position);
+    const result = transferred(problem, cell.block, position, state, context.meter);
     if (result.kind !== "complete") return result;
     state = result.value;
   }
   cell.exit = state;
   const terminatorWork = takeWork(context.meter);
   if (terminatorWork !== null) return terminatorWork;
-  const outputs = problem.terminator(cell.block.terminator, state, context.meter, cell.block.id);
+  const terminator = cell.block.terminator;
+  const resumed = terminator.kind === "cleanup-resume"
+    ? requireCallerValue(cell.vertex.successors[0], "actual cleanup continuation").value.id : null;
+  const outputs = problem.terminator(terminator, state, context.meter, cell.block.id, resumed);
   const callbackStop = failureOf(context.meter);
   if (callbackStop !== null) return callbackStop;
   const next = new Map<number, StateBox<State>>();
@@ -282,7 +322,7 @@ function forwardStep<State>(
     if (edgeStop !== null) return edgeStop;
     const inputs = target.inputs;
     const previous = inputs.get(cell.vertex.index);
-    const current = next.get(target.item.cell.vertex.index);
+    const current = next.get(target.item.cell.block.id);
     let previousState = problem.lattice.bottom;
     let currentState = problem.lattice.bottom;
     if (previous !== undefined) previousState = previous.value;
@@ -327,8 +367,7 @@ function backwardStep<State>(context: Context<State>, problem: BackwardProblem<S
   const terminatorStop = failureOf(context.meter) ?? checkState(problem.lattice, state, context.meter);
   if (terminatorStop !== null) return terminatorStop;
   for (let position = cell.block.statements.length - 1; position >= 0; position -= 1) {
-    const statement = requireCallerValue(cell.block.statements[position], `statement ${position}`);
-    const result = transferred(problem, statement, state, context.meter, cell.block.id, position);
+    const result = transferred(problem, cell.block, position, state, context.meter);
     if (result.kind !== "complete") return result;
     state = result.value;
   }
@@ -379,22 +418,53 @@ export function solveProblem<State>(
     if (stop !== null) return stop;
     if (Object.is(entry.provided, provided)) { selected = entry; break; }
   }
-  const start = requirePresent(selected, missingEntry).block;
+  const start = graph.value.startOf(requirePresent(selected, missingEntry).block);
   const traversal = walkGraph(graph.value, [start], meter, false);
   if (traversal.kind !== "complete") return traversal;
   const context = createContext(graph.value, traversal.value, start, problem, meter);
   if (context.kind !== "complete") return context;
   const stop = solveDirection(context.value, problem);
   if (stop !== null) return stop;
-  const entryStates: State[] = [];
-  const exitStates: State[] = [];
-  const reachable: boolean[] = [];
+  const states: ProjectedStates<State> = { entry: [], exit: [], reachable: [] };
+  let qualifiedSuccessors: (BlockState<State>[] | undefined)[] | undefined;
+  if (graph.value.qualified && problem.direction === "backward") {
+    const retained = takeEntries(meter, 1);
+    if (retained !== null) return retained;
+    qualifiedSuccessors = [];
+  }
   for (const cell of context.value.cells.values()) {
     const stop = takeWork(meter);
     if (stop !== null) return stop;
-    entryStates.push(cell.entry);
-    exitStates.push(cell.exit);
-    reachable.push(context.value.reachable.has(cell.vertex.index));
+    const position = graph.value.originalPositionOf(cell.vertex);
+    const reaches = context.value.reachable.has(cell.vertex.index);
+    if (reaches && qualifiedSuccessors !== undefined && cell.vertex.successors.length !== 0) {
+      let rows = qualifiedSuccessors[position];
+      if (rows === undefined) {
+        const room = takeEntries(meter, 2);
+        if (room !== null) return room;
+        rows = [];
+        qualifiedSuccessors[position] = rows;
+      }
+      for (let ordinal = 0; ordinal < cell.vertex.successors.length; ordinal += 1) {
+        const read = takeWork(meter);
+        if (read !== null) return read;
+        const next = requireCallerValue(cell.vertex.successors[ordinal], "the qualified successor");
+        const target = requireCallerValue(context.value.cells.get(next.index), "the qualified successor state");
+        const growth = takeEntries(meter, 2);
+        if (growth !== null) return growth;
+        rows.push({ target: target.block.id, state: target.entry });
+      }
+    }
+    const projected = projectCell(states, position, cell, reaches, problem, meter);
+    if (projected !== null) return projected;
   }
-  return { kind: "complete", value: { entry: entryStates, exit: exitStates, reachable } };
+  for (let position = 0; position < body.blocks.length; position += 1) {
+    if (states.reachable[position] !== undefined) continue;
+    const room = takeWork(meter);
+    if (room !== null) return room;
+    states.entry[position] = problem.lattice.bottom;
+    states.exit[position] = problem.lattice.bottom;
+    states.reachable[position] = false;
+  }
+  return { kind: "complete", value: qualifiedSuccessors === undefined ? states : { ...states, qualifiedSuccessors } };
 }

@@ -1,21 +1,30 @@
 import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
 import type { TyId } from "../ids/contract.js";
+import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
-  AtomicContribution, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, FinalVariable, InferenceGroup,
-  BodyTyping, CaptureRow, InferenceValue, InferredPartType, RecordedCheck, SolvedConstraint, VariableBound,
+  AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, SolvedConstraint,
 } from "../ir-infer/contract.js";
-import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, ResumeSolveGroup, SolveGroup, SolveRequest } from "./contract.js";
+import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
+  PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { internType } from "../ir-types/index.js";
-import type { BodyInstance } from "../ir-types/contract.js";
+import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import { checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
-import { ownSignatureRequest } from "./own-signature.js";
+import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
+import { issueMemberSolve, takeConstructionSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { selectAuthoredCall } from "./authored-call.js";
+import { selectConstructionTarget } from "./construction-target.js";
+import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
+import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
 const PORT = "SolveGroup";
 const RESUME = "ResumeSolveGroup";
+const noConstruction: ConstructionOf = () => null;
 
 export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
   validateInferenceLimits(PORT, deps.limits, deps.graph);
@@ -32,44 +41,49 @@ export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
 
 export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   validateInferenceLimits(RESUME, deps.limits, deps.graph);
+  if (paused.kind === "member") return resumeMember(deps, paused, answers);
+  if (paused.kind === "construction") {
+    const pending = takeConstructionSolve(deps, paused);
+    const answer = answers[0];
+    if (answers.length !== 1 || answer === undefined
+      || (answer.kind !== "construction-signature" && answer.kind !== "heritageOf") || answer.kind !== paused.requests[0].kind)
+      return callerDefect(RESUME, "construction must receive its actual next heritage or signature answer");
+    return pending.resume(answer);
+  }
+  if (paused.kind === "offer") {
+    const pending = takeOfferSolve(deps, paused);
+    const answer = answers[0];
+    if (paused.requests[0].kind !== "declaredSignatureOf" || answers.length !== 1 || answer?.kind !== "declaredSignatureOf")
+      return callerDefect(RESUME, "an authored offer must receive only its actual declaration answer");
+    return pending.resume(answer.value);
+  }
   if (answers.length !== paused.requests.length) return callerDefect(RESUME, `${answers.length} answers for ${paused.requests.length} requests`);
   if (paused.captures.length !== paused.group.bodies.length)
     return callerDefect(RESUME, "the retained capture rows must belong to every actual group body");
   const bodies: BodyTyping[] = [];
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
-    if (request.kind !== answer.kind) return callerDefect(RESUME, "the signature answer must retain its actual request arm");
+    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "heritageOf"
+      || answer.kind === "construction-signature" || request.kind !== answer.kind)
+      return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");
-    bodies.push({ body, captures, signature: answer.value.id,
-      completion: answer.value.result, yielded: null, sent: null });
+    const signature = answer.kind === "placeSignature" ? answer.value.signature : answer.value;
+    const completion = signature.kind === "construct" ? present(paused.constructorCompletion ?? undefined,
+      "the constructor's actual native void completion") : signature.result;
+    bodies.push({ body, captures, signature: signature.id, completion, yielded: null, sent: null });
   }
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
-    positions: paused.positions }, diagnostics: [] } };
+    positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories,
+    constructionOf: paused.constructionOf }, diagnostics: [] } };
 };
 
-type Reached =
-  | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>; readonly evidence: readonly InferenceValue[] }
-  | { readonly kind: "op"; readonly constraint: Extract<Constraint, { readonly kind: "op" }>; readonly evidence: readonly InferenceValue[] }
-  | { readonly kind: "call"; readonly constraint: Extract<Constraint, { readonly kind: "call" }>; readonly evidence: readonly InferenceValue[] }
-  | { readonly kind: "flow"; readonly constraint: Extract<Constraint, { readonly kind: "flow" }>; readonly evidence: readonly InferenceValue[] };
+type Frame<State> = SolveFrame<InferDeps<State>, GroupConstraints>;
+type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+type MemberStep<State> = MemberRuleStep<MemberRuleCompletion, State>;
 
-interface FiledBound {
-  readonly bound: VariableBound;
-  readonly flow: { readonly set: ConstraintSet; readonly index: number } | null;
-}
-
-interface Enumerated {
-  readonly contribution: AtomicContribution;
-  readonly index: number;
-  readonly reached: Reached;
-  readonly set: ConstraintSet;
-}
-
-type Step = InferStep<GroupSolution, SolveRequest, InferPaused>;
-
-function solve(deps: InferDeps, group: InferenceGroup, generated: GroupConstraints, unit: UnitRequest): Step {
+function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: GroupConstraints, unit: UnitRequest): Step<State> {
   const sets = generated.constraints;
   const limits = deps.limits;
   const owned = sets.flatMap(set => set.variables);
@@ -80,58 +94,86 @@ function solve(deps: InferDeps, group: InferenceGroup, generated: GroupConstrain
   const diagnostics: Diagnostic[] = [];
   const positions: UnitAnswerPosition[] = [];
   const enumerated: Enumerated[] = [];
+  let defaults: Map<number, DefaultConstraint> | null = null;
+  let selectionPosition = 0;
+  let hasStorageEquality = false;
   for (const set of sets) {
     let offset = 0;
     for (const [index, constraint] of set.constraints.entries()) {
-    const reached = reach(constraint, set.evidence, offset);
-    offset += reached.evidence.length;
-    const listed = enumerate(deps, group, set, reached, index, limits.maximumAtomicContributionsPerGroup - enumerated.length);
-    if (listed.kind === "refused") return refused(...listed.diagnostics);
-    diagnostics.push(...listed.diagnostics);
-    for (const contribution of listed.value) {
-      if (enumerated.length + 1 > limits.maximumAtomicContributionsPerGroup)
-        return refused(limitDiagnostic(group, "atomic contributions per group", limits.maximumAtomicContributionsPerGroup));
-      enumerated.push({ contribution, index, reached, set });
-    }
+      if (constraint.kind === "default") {
+        const variable = owned[constraint.variable];
+        if (variable === undefined || !Object.is(variable.id, constraint.variable)
+          || variable.occurrence.body !== set.body || constraint.occurrence.body !== set.body
+          || variable.occurrence.node !== constraint.occurrence.node || defaults?.has(variable.id))
+          return callerDefect(PORT, "a default must name its unique actual variable and occurrence");
+        if (owned.length + (defaults?.size ?? 0) >= deps.graph.maximumWork)
+          return refused(...diagnostics, limitDiagnostic(group, "inference dependency work", deps.graph.maximumWork));
+        (defaults ??= new Map()).set(variable.id, constraint);
+      }
+      const source = constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
+        || constraint.kind === "construct" || constraint.kind === "construct-literal"
+        ? generated.selectionContexts[selectionPosition++] : undefined;
+      const reached = reach(constraint, set.evidence, offset, source);
+      let originalCandidate: HirCandidate | null = null;
+      if (reached.kind === "construct") {
+        const stop = admitTypePublicationStep(deps.typeWork);
+        if (stop !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, stop, reached.origin, unit) };
+        const node = deps.checkedNodeOf({ kind: "body", value: reached.constraint.occurrence });
+        const captured = node?.kind === "NewExpression" || node?.kind === "CallExpression" && node.expression.kind === "SuperKeyword"
+          ? node.tsonic.application : null;
+        const actual = captured?.kind === "available" ? captured.value : null;
+        const mode = reached.action.kind === "allocation" ? "construct" : "base-initialization";
+        if (actual?.kind !== mode || actual.selection !== reached.selection
+          || actual.resolvedSignature.kind !== "available" || actual.resolvedSignature.value !== reached.appliedSignature
+          || actual.candidates.kind !== "available" || actual.candidates.value !== reached.constraint.application.candidates
+          || reached.action.kind === "base-initialization" && (node?.kind !== "CallExpression" || node.tsonic.views.read.kind !== "available"
+            || node.tsonic.views.read.value !== reached.action.completion))
+          return callerDefect(PORT, "construction requires its independent checked selection at the actual occurrence");
+        const candidateRead = admitTypePublicationStep(deps.typeWork, 2);
+        if (candidateRead !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, candidateRead, reached.origin, unit) };
+        const checkedBody = deps.hirBody(set.body);
+        const list = checkedBody.candidateLists[actual.candidates.value];
+        if (checkedBody.body !== set.body || list?.id !== actual.candidates.value || list.candidates.length !== 1)
+          return callerDefect(PORT, "construction requires its actual checked body and singleton candidate list");
+        originalCandidate = present(list.candidates[0], "the actual checked constructor candidate");
+      }
+      hasStorageEquality ||= reached.kind === "eq";
+      offset += reached.evidence.length;
+      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length, originalCandidate);
+      if (listed.kind === "refused") return refused(...listed.diagnostics);
+      diagnostics.push(...listed.diagnostics);
+      for (const contribution of listed.value) {
+        if (enumerated.length + 1 > limits.maximumAtomicContributionsPerGroup)
+          return refused(limitDiagnostic(group, "atomic contributions per group", limits.maximumAtomicContributionsPerGroup));
+        enumerated.push({ contribution, index, reached, set });
+      }
     }
   }
+  if (selectionPosition !== generated.selectionContexts.length)
+    return callerDefect(PORT, "the checked selection origins must name only the actual selection constraints");
   enumerated.sort((left, right) => compareContributionKeys(left.contribution.key, right.contribution.key));
 
-  const bounds: FiledBound[][] = owned.map(() => []);
-  const decisions = new Map<ConstraintSet["body"], Map<number, ConstraintDecision>>();
-  const sourceErrors = new Map<string, { readonly node: Constraint["occurrence"]; readonly errors: ErrorValue[] }>();
-  const decide = (set: ConstraintSet, index: number, decision: ConstraintDecision): boolean => {
-    if (decision.kind === "error") {
-      if (!take(1)) return false;
-      const node = present(set.constraints[index], "the decided constraint").occurrence;
-      const key = encodeKey([node.body, node.node]);
-      const source = sourceErrors.get(key);
-      if (source === undefined) sourceErrors.set(key, { node, errors: [decision.error] });
-      else source.errors.push(decision.error);
-    }
-    const entries = decisions.get(set.body) ?? new Map<number, ConstraintDecision>();
-    entries.set(index, decision);
-    decisions.set(set.body, entries);
-    return true;
-  };
-  let work = 0;
-  const take = (count: number): boolean => {
-    if (count > deps.graph.maximumWork - work) return false;
-    work += count;
-    return true;
-  };
-  const exhausted = (): Step => refused(limitDiagnostic(group, "inference dependency work", deps.graph.maximumWork));
-  if (!take(owned.length + enumerated.length)) return exhausted();
-  const remainingBounds = owned.map(() => 0);
-  const readers: number[][] = owned.map(() => []);
-  const remainingReads: number[] = [];
-  const contributionBounds: ReadonlySet<number>[] = [];
-  const ready: { readonly kind: "contribution" | "variable"; readonly index: number }[] = [];
+  let work = owned.length + enumerated.length + (defaults?.size ?? 0);
+  if (work > deps.graph.maximumWork)
+    return refused(...diagnostics, limitDiagnostic(group, "inference dependency work", deps.graph.maximumWork));
+  let storage: StorageDependencies | null = null;
+  if (hasStorageEquality) {
+    const oriented = planStorageDependencies(enumerated, owned.length, work, deps.graph);
+    if (oriented.kind !== "complete") return refused(...diagnostics, limitDiagnostic(group,
+      oriented.kind === "resource-limit" && oriented.dimension === "result-entries" ? "inference dependency result entries" : "inference dependency work",
+      oriented.kind === "resource-limit" && oriented.dimension === "result-entries" ? deps.graph.maximumResultEntries : deps.graph.maximumWork));
+    ({ storage, work } = oriented.value);
+  }
+  const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
+    bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
+    readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null };
+  const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
     if (index > 0 && compareContributionKeys(present(enumerated[index - 1], "a preceding contribution").contribution.key, contribution.key) === 0)
       return ruleDefect("a group's atomic contributions have duplicate qualified identities");
-    if (!take(contribution.reads.length + contribution.bounds.length)) return exhausted();
+    if (!take(frame, contribution.reads.length + contribution.bounds.length)) return exhausted(frame);
     const seenReads = new Set<number>();
     for (const variable of contribution.reads) {
       if (seenReads.has(variable)) return ruleDefect("a contribution reads a variable twice");
@@ -142,87 +184,273 @@ function solve(deps: InferDeps, group: InferenceGroup, generated: GroupConstrain
     for (const variable of contribution.bounds) {
       if (seenBounds.has(variable)) return ruleDefect("a contribution bounds a variable twice");
       seenBounds.add(variable);
-      remainingBounds[variable] = present(remainingBounds[variable], "a contribution's actual bounded variable") + 1;
+      if (storage?.conditional.has(index) !== true)
+        remainingBounds[variable] = present(remainingBounds[variable], "a contribution's actual bounded variable") + 1;
     }
     remainingReads.push(contribution.reads.length);
     contributionBounds.push(seenBounds);
     if (contribution.reads.length === 0) ready.push({ kind: "contribution", index });
   }
   for (const variable of owned) if (remainingBounds[variable.id] === 0) ready.push({ kind: "variable", index: variable.id });
-  const variables: (FinalVariable | undefined)[] = owned.map(() => undefined);
-  const checks: RecordedCheck[] = [];
-  let completed = 0;
-  for (let position = 0; position < ready.length; position += 1) {
+  return continueSolve(frame, 0);
+}
+
+function take<State>(frame: Frame<State>, count: number): boolean {
+  if (count > frame.deps.graph.maximumWork - frame.work) return false;
+  frame.work += count;
+  return true;
+}
+
+function exhausted<State>(frame: Frame<State>): Step<State> {
+  return refused(...frame.diagnostics, limitDiagnostic(frame.group, "inference dependency work", frame.deps.graph.maximumWork));
+}
+
+function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, decision: ConstraintDecision): boolean {
+  const { sourceErrors, decisions } = frame;
+  if (decision.kind === "error") {
+    if (!take(frame, 1)) return false;
+    const node = present(set.constraints[index], "the decided constraint").occurrence;
+    const key = encodeKey([node.body, node.node]);
+    const source = sourceErrors.get(key);
+    if (source === undefined) sourceErrors.set(key, { node, errors: [decision.error] });
+    else source.errors.push(decision.error);
+  }
+  const entries = decisions.get(set.body) ?? new Map<number, ConstraintDecision>();
+  entries.set(index, decision);
+  decisions.set(set.body, entries);
+  return true;
+}
+
+function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
+  inventory: MemberInventory | null, target: ConstructionTarget | null = null): Step<State> | null {
+  const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
+  if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
+  diagnostics.push(...evaluated.diagnostics);
+  const outcome = evaluated.value;
+  if ("emission" in outcome) frame.emissions.push(outcome.emission);
+  const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
+  if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
+    || outcome.decision.application.candidate !== outcome.selectedCandidate
+    || item.reached.authored === null && !item.set.candidates.some(list => list.id === application?.candidates
+      && list.candidates.some(candidate => candidate.ordinal === outcome.selectedCandidate))))
+    return ruleDefect("a selected candidate must retain its actual call constraint, decision and captured candidate identity");
+  const undecidedFlow = outcome.decision === null && item.reached.kind === "flow" && outcome.bounds.length === 1
+    ? { set: item.set, index: item.index } : null;
+  for (const bound of outcome.bounds) {
+    if (!present(contributionBounds[index], "the contribution's bound inventory").has(bound.variable))
+      return ruleDefect(`the ${item.reached.kind} scheme bounded variable ${bound.variable} outside its contribution`);
+    present(bounds[bound.variable], `the bound list of variable ${bound.variable}`).push({ bound, flow: undecidedFlow });
+  }
+  if (outcome.decision !== null) {
+    if (outcome.decision.kind === "member") {
+      if (inventory === null || item.reached.kind !== "member")
+        return ruleDefect("a selected member must retain its completed receiver inventory");
+      if (!take(frame, 1)) return exhausted(frame);
+      memberInventories.push({ occurrence: item.reached.constraint.occurrence, inventory });
+    }
+    if (outcome.decision.kind === "construct") {
+      if (target === null || item.reached.kind !== "construct")
+        return ruleDefect("a construction plan must retain its independently completed target");
+      const { selection, appliedSignature, action, origin, constraint: { occurrence } } = item.reached;
+      const { typeWork } = frame.deps;
+      const stopped = (stop: NonNullable<ReturnType<typeof admitTypePublicationStep>>): Step<State> => {
+        const failure = refuseTypeConstruction(typeWork, stop, origin, frame.unit);
+        return diagnostics.length === 0 ? { kind: "done", value: failure } : refused(...diagnostics, ...failure.diagnostics);
+      };
+      const record = admitTypePublicationStep(typeWork);
+      if (record !== null) return stopped(record);
+      const { body: identity, node } = occurrence;
+      let existing;
+      if (frame.constructionEvidence !== null) {
+        const lookup = admitTypePublicationStep(typeWork, identity.length);
+        if (lookup !== null) return stopped(lookup);
+        existing = frame.constructionEvidence.get(identity);
+      }
+      const retained = admitTypePublicationStep(typeWork, 1 + (existing === undefined ? identity.length : 0),
+        2 + (existing === undefined ? 2 : 0) + (frame.constructionEvidence === null ? 2 : 0));
+      if (retained !== null) return stopped(retained);
+      if (frame.constructionEvidence === null) frame.constructionEvidence = new Map();
+      const body = existing ?? new Map();
+      if (existing === undefined) frame.constructionEvidence.set(identity, body);
+      if (body.has(node)) return ruleDefect("a construction occurrence has one actual completed target");
+      body.set(node, { selection, appliedSignature, action, target });
+    }
+    if (!decide(frame, item.set, item.index, outcome.decision)) return exhausted(frame);
+  }
+  for (const variable of item.contribution.bounds) {
+    if (frame.storage?.conditional.has(index) === true) {
+      if (outcome.bounds.length !== 0 && remainingBounds[variable] === 0 && updateStorageWait(frame.storage, variable, false))
+        ready.push({ kind: "variable", index: variable });
+      continue;
+    }
+    remainingBounds[variable] = present(remainingBounds[variable], "the remaining variable contributors") - 1;
+    if (remainingBounds[variable] === 0) ready.push({ kind: "variable", index: variable });
+  }
+  return frame.storage !== null && !retireStorageVertex(frame.storage, frame.owned.length + index, work => take(frame, work))
+    ? exhausted(frame) : null;
+}
+
+function finishVariable<State>(frame: Frame<State>, index: number): Step<State> | null {
+  const { owned, bounds, deps, diagnostics, variables, positions, checks, group, readers, remainingReads, ready } = frame;
+  const variable = present(owned[index], "the actual inference variable");
+  const own = present(bounds[variable.id], `the bound list of variable ${variable.id}`)
+    .sort((left, right) => compareContributionKeys(left.bound.contribution, right.bound.contribution));
+  const rule = deps.rules.variables[variable.kind];
+  const fallback = frame.defaults?.get(variable.id) ?? null;
+  let inferredTypeBound: Parameters<typeof rule.finalize>[0]["inferredTypeBound"] = null;
+  if (fallback?.rule === "signature-producers") {
+    const body = deps.hirBody(variable.occurrence.body);
+    if (variable.kind !== "signature" || variable.signature.part.kind !== "return" || body.owner !== variable.signature.definition
+      || body.root.id !== variable.occurrence.node || body.body !== variable.occurrence.body)
+      return callerDefect(PORT, "a no-value default must name its actual checked function result");
+    const type = checkedVoidCompletion(deps, body);
+    if (type === null || type !== fallback.type)
+      return callerDefect(PORT, "a no-value default must retain its actual checked void bound");
+    inferredTypeBound = { kind: "available", value: type };
+  } else if (variable.kind === "signature" && variable.signature.part.kind === "variable") {
+    const declaration = deps.itemOf(variable.signature.definition);
+    if (declaration.kind !== "VariableDeclaration" || !("initializer" in declaration.tsonic) || declaration.type !== null
+      || declaration.initializer?.id !== variable.occurrence.node || declaration.tsonic.initializer !== variable.occurrence.body
+      || declaration.tsonic.inferredTypeBound === null)
+      return callerDefect(PORT, "an inferred variable requires the bound at its actual checked initializer");
+    const bound = declaration.tsonic.inferredTypeBound;
+    inferredTypeBound = bound.kind === "unavailable" ? bound
+      : { kind: "available", value: typeof bound.value === "number" ? bound.value : bound.value.type };
+  }
+  const finalized = rule.finalize({ variable, producers: own.filter(filed => filed.bound.kind === "producer").map(filed => filed.bound),
+    demands: own.filter(filed => filed.bound.kind === "demand").map(filed => filed.bound), inferredTypeBound,
+    default: fallback, declaredConstraint: null, declaredDefault: null });
+  if (finalized.kind === "refused") return refused(...finalized.diagnostics);
+  diagnostics.push(...finalized.diagnostics);
+  variables[variable.id] = { variable: variable.id, ...finalized.value };
+  positions.push({ position: { kind: "inference-variable", group: group.id, variable: variable.id }, error: finalized.value.error });
+  for (const { bound, flow } of own) {
+    const source = present(deps.checkedNodeOf({ kind: "body", value: bound.contribution.node }) ?? undefined, "the actual bound source");
+    const checked = rule.check({ origin: source.origin, variable, final: finalized.value, bound }, { typeWork: deps.typeWork, unit: frame.unit });
+    if (checked.kind === "refused") return refused(...checked.diagnostics);
+    diagnostics.push(...checked.diagnostics);
+    checks.push({ variable: variable.id, contribution: bound.contribution, bound, outcome: checked.value });
+    if (flow !== null) {
+      if (checked.value.kind === "satisfied"
+        && !decide(frame, flow.set, flow.index, { kind: "flow", embedding: checked.value.embedding })) return exhausted(frame);
+      if (checked.value.kind === "error"
+        && !decide(frame, flow.set, flow.index, { kind: "error", error: checked.value.error })) return exhausted(frame);
+    }
+  }
+  for (const reader of present(readers[variable.id], "the actual variable's readers")) {
+    remainingReads[reader] = present(remainingReads[reader], "a reader's remaining final variables") - 1;
+    if (remainingReads[reader] === 0) ready.push({ kind: "contribution", index: reader });
+  }
+  return null;
+}
+
+function pauseMember<State>(frame: Frame<State>, step: Extract<MemberStep<State>, { readonly kind: "paused" }>,
+  position: number, index: number, item: Enumerated, inventory: MemberInventory | null): Step<State> {
+  const earned = [...frame.diagnostics, ...step.earned];
+  frame.diagnostics = [];
+  const pending = { position, index, requests: step.requests, rule: step.paused, inventory };
+  return { kind: "paused", earned, requests: step.requests,
+    paused: issueMemberSolve(frame, pending, item.reached.constraint.occurrence) };
+}
+
+function resumeMember<State>(deps: InferDeps<State>, paused: Extract<InferPaused<State>, { readonly kind: "member" }>,
+  answers: readonly SolveAnswer[]): Step<State> {
+  const { frame, pending } = takeMemberSolve(deps, paused);
+  if (answers.length !== pending.requests.length)
+    return callerDefect(RESUME, `${answers.length} answers for ${pending.requests.length} requests`);
+  const actual = answers.map(answer => answer.kind === "membersOf" || answer.kind === "memberTypeOf" ? answer
+    : callerDefect(RESUME, "a member contribution requires its actual member answers"));
+  const next = deps.rules.resumeMember(pending.rule, actual, { typeWork: deps.typeWork, unit: frame.unit });
+  const held = actual.find(answer => answer.kind === "membersOf")?.value ?? pending.inventory;
+  const item = present(frame.enumerated[pending.index], "the paused atomic contribution");
+  if (next.kind === "paused") return pauseMember(frame, next, pending.position, pending.index, item, held);
+  return finishContribution(frame, pending.index, item, contributionOf(next.value), held) ?? continueSolve(frame, pending.position + 1);
+}
+
+function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
+  const { ready, enumerated, variables, unit, group, storage } = frame;
+  for (let position = start; position < ready.length || (storage?.defaultable.size ?? 0) !== 0; position += 1) {
+    if (position === ready.length && storage !== null) {
+      for (const component of storage.defaultable) {
+        const waiting = present(storage.waiting.get(component), "the actual waiting storage literals");
+        if (!take(frame, 1 + waiting.size)) return exhausted(frame);
+        for (const index of waiting) ready.push({ kind: "storage-default", index });
+        waiting.clear();
+      }
+      storage.defaultable.clear();
+    }
     const task = present(ready[position], "the next inference dependency task");
-    if (!take(1)) return exhausted();
-    completed += 1;
-    if (task.kind === "contribution") {
-    const item = present(enumerated[task.index], "the actual atomic contribution");
+    if (!take(frame, 1)) return exhausted(frame);
+    if (task.kind === "variable" && storage?.targets.has(task.index) === true
+      && present(frame.bounds[task.index], "the potential storage carrier's actual bounds").length === 0) {
+      updateStorageWait(storage, task.index, true);
+      continue;
+    }
+    frame.completed += 1;
+    if (task.kind !== "contribution") {
+      const stop = finishVariable(frame, task.index);
+      if (stop !== null) return stop;
+      if (storage !== null && !retireStorageVertex(storage, task.index, work => take(frame, work))) return exhausted(frame);
+      continue;
+    }
+    let item = present(enumerated[task.index], "the actual atomic contribution");
+    const target = storage?.conditional.get(task.index);
+    if (target !== undefined && variables[target] !== undefined) {
+      if (!take(frame, 1)) return exhausted(frame);
+      const source = item.contribution.reads[0];
+      if (storage?.reserve(source === target ? 4 : 5) !== true)
+        return refused(...frame.diagnostics, limitDiagnostic(group, "inference dependency result entries", frame.deps.graph.maximumResultEntries));
+      const reads = source === undefined || source === target ? [target] : source < target ? [source, target] : [target, source];
+      item = { ...item, contribution: { ...item.contribution, reads, bounds: [] } };
+      enumerated[task.index] = item;
+    }
     const reads = item.contribution.reads.map(variable => {
       const final = present(variables[variable], "a completed variable read");
       return final.error === null ? final : { ...final, error: absorbed(unit, group.id, variable) };
     });
-    const evaluated = evaluate(deps, item.set, item, reads);
-    if (evaluated.kind === "refused") return refused(...evaluated.diagnostics);
-    diagnostics.push(...evaluated.diagnostics);
-    const outcome: ContributionOutcome = evaluated.value;
-    const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
-    if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
-      || outcome.decision.application.candidate !== outcome.selectedCandidate
-      || !item.set.candidates.some(list => list.id === application?.candidates
-        && list.candidates.some(candidate => candidate.ordinal === outcome.selectedCandidate))))
-      return ruleDefect("a selected candidate must retain its actual call constraint, decision and captured candidate identity");
-    const undecidedFlow = outcome.decision === null && item.reached.kind === "flow" && outcome.bounds.length === 1
-      ? { set: item.set, index: item.index } : null;
-    for (const bound of outcome.bounds) {
-      if (!present(contributionBounds[task.index], "the contribution's bound inventory").has(bound.variable))
-        return ruleDefect(`the ${item.reached.kind} scheme bounded variable ${bound.variable} outside its contribution`);
-      present(bounds[bound.variable], `the bound list of variable ${bound.variable}`).push({ bound, flow: undecidedFlow });
+    const evaluated = evaluate(frame, item, reads);
+    if (evaluated.kind === "construction-target-pressure") {
+      const reached = item.reached;
+      if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
+      const owned = item;
+      return selectConstructionTarget(frame.deps, reached.constraint.occurrence, reached.origin, unit, reached, reached.bindings,
+        () => {
+          const earned = frame.diagnostics;
+          frame.diagnostics = [];
+          return earned;
+        }, target => finishContribution(frame, task.index, owned, evaluated.complete(target), null, target) ?? continueSolve(frame, position + 1));
     }
-    if (outcome.decision !== null) {
-      if (!decide(item.set, item.index, outcome.decision)) return exhausted();
+    if (evaluated.kind === "call-offer-pressure") {
+      const reached = item.reached;
+      if (reached.kind !== "call" || reached.authored === null)
+        return ruleDefect("authored offer pressure must belong to its actual direct call");
+      const owned = item;
+      return selectAuthoredCall(frame.deps, reached.authored, evaluated, reached.constraint.occurrence, reached.origin, unit,
+        () => {
+          const earned = frame.diagnostics;
+          frame.diagnostics = [];
+          return earned;
+        }, result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
     }
-    for (const variable of item.contribution.bounds) {
-      remainingBounds[variable] = present(remainingBounds[variable], "the remaining variable contributors") - 1;
-      if (remainingBounds[variable] === 0) ready.push({ kind: "variable", index: variable });
-    }
-    } else {
-    const variable = present(owned[task.index], "the actual inference variable");
-    const own = present(bounds[variable.id], `the bound list of variable ${variable.id}`)
-      .sort((left, right) => compareContributionKeys(left.bound.contribution, right.bound.contribution));
-    const rule = deps.rules.variables[variable.kind];
-    const finalized = rule.finalize({ variable, producers: own.filter(filed => filed.bound.kind === "producer").map(filed => filed.bound),
-      demands: own.filter(filed => filed.bound.kind === "demand").map(filed => filed.bound), default: null, declaredConstraint: null, declaredDefault: null });
-    if (finalized.kind === "refused") return refused(...finalized.diagnostics);
-    diagnostics.push(...finalized.diagnostics);
-    variables[variable.id] = { variable: variable.id, ...finalized.value };
-    positions.push({ position: { kind: "inference-variable", group: group.id, variable: variable.id }, error: finalized.value.error });
-    for (const { bound, flow } of own) {
-      const checked = rule.check({ variable, final: finalized.value, bound });
-      if (checked.kind === "refused") return refused(...checked.diagnostics);
-      diagnostics.push(...checked.diagnostics);
-      checks.push({ variable: variable.id, contribution: bound.contribution, bound, outcome: checked.value });
-      if (flow !== null) {
-        if (checked.value.kind === "satisfied"
-          && !decide(flow.set, flow.index, { kind: "flow", embedding: checked.value.embedding })) return exhausted();
-        if (checked.value.kind === "error"
-          && !decide(flow.set, flow.index, { kind: "error", error: checked.value.error })) return exhausted();
-      }
-    }
-    for (const reader of present(readers[variable.id], "the actual variable's readers")) {
-      remainingReads[reader] = present(remainingReads[reader], "a reader's remaining final variables") - 1;
-      if (remainingReads[reader] === 0) ready.push({ kind: "contribution", index: reader });
-    }
-    }
+    if (evaluated.kind === "paused") return pauseMember(frame, evaluated, position, task.index, item, null);
+    const result = evaluated.kind === "done" ? contributionOf(evaluated.value) : evaluated;
+    const stop = finishContribution(frame, task.index, item, result, null);
+    if (stop !== null) return stop;
   }
-  if (completed !== owned.length + enumerated.length) return notInferredYet(PORT, "a seeded or unseeded cyclic contribution component", null);
+  return finishSolve(frame);
+}
+
+function finishSolve<State>(frame: Frame<State>): Step<State> {
+  const { deps, group, generated, unit, owned, enumerated, positions, emissions, sourceErrors, decisions, variables, checks, diagnostics, memberInventories } = frame;
+  const sets = generated.constraints;
+  if (frame.completed !== owned.length + enumerated.length) return notInferredYet(PORT, "a seeded or unseeded cyclic contribution component", null);
   for (const source of sourceErrors.values()) {
     const [first, ...rest] = source.errors;
     const actual = present(first, "the source operation's actual error");
     let error = actual;
     if (rest.length !== 0) {
       const length = source.errors.reduce((count, error) => count + error.causes.length, 0);
-      if (!take(length)) return exhausted();
+      if (!take(frame, length)) return exhausted(frame);
       const causes = source.errors.flatMap(error => error.causes);
       error = { kind: "error", causes: [present(causes[0], "the source operation's original cause"), ...causes.slice(1)] };
     }
@@ -249,41 +477,55 @@ function solve(deps: InferDeps, group: InferenceGroup, generated: GroupConstrain
       origin: { request: unit, position: { kind: "inference-variable", group: group.id, variable: variable.id } } };
     parts.set(key, part);
     if (variable.signature.part.kind === "parameter-initializer" || variable.signature.part.kind === "variable"
-      || variable.signature.part.kind === "field") completions.set(variable.occurrence.body,
+      || variable.signature.part.kind === "field" || variable.signature.part.kind === "enum-member-value") completions.set(variable.occurrence.body,
       { type: part.type, error: part.error === null ? null : { kind: "error", causes: [{ kind: "unit", unit: part.origin }] } });
   }
   const captures: (readonly CaptureRow[])[] = [];
   for (const reference of group.bodies) {
-    const selected = bodyCaptureModes(deps, deps.hirBody(reference), take);
-    if (selected === null) return exhausted();
+    const selected = bodyCaptureModes(deps, deps.hirBody(reference), count => take(frame, count));
+    if (selected === null) return exhausted(frame);
     if (selected.kind === "refused") return { kind: "done", value: selected };
     diagnostics.push(...selected.diagnostics);
     captures.push(selected.value);
   }
-  const requests: SolveRequest[] = group.bodies.map((reference, position) => {
-    const body = deps.hirBody(reference);
-    const owner = deps.itemOf(body.owner);
+  const placementRequest = (body: HirBody, owner: HirNode, position: number): PlacementPaused["requests"][number] => {
+    const reference = body.body;
     if (body.asynchronous || body.generator) return notInferredYet(PORT, "the solved execution channels of an async or generator body", body.root.origin);
     const instance: BodyInstance = { body: reference, bindings: { kind: "parametric" } };
-    if (owner.kind === "SourceFile") return { kind: "placeSignature", placement: { kind: "execution-body", instance,
-      completion: internType(deps.types, { kind: "intrinsic", intrinsic: "void" }), error: null } };
-    if (owner.kind === "Parameter" || owner.kind === "VariableDeclaration" || owner.kind === "PropertyDeclaration") {
+    const layout = isLayoutOperand(body);
+    if ((owner.kind === "SourceFile" && !layout) || isClassStaticInitializer(body, owner, PORT))
+      return { kind: "placeSignature", placement: { kind: "execution-body", instance,
+        completion: internType(deps.types, { kind: "intrinsic", intrinsic: "void" }), error: null } };
+    const initializer = (owner.kind === "Parameter" || owner.kind === "VariableDeclaration" ||
+      owner.kind === "PropertyDeclaration" || owner.kind === "EnumMember") && "initializer" in owner.tsonic ? owner.tsonic : null;
+    const binding = bindingDefaultOf(body, owner);
+    if (layout || initializer !== null || binding !== null) {
       let completion = completions.get(reference);
       if (completion === undefined) {
-        if (owner.tsonic.initializer !== reference || owner.tsonic.declaredType.kind !== "available" || owner.tsonic.declaredType.value === null)
-          return callerDefect(PORT, "an annotated initializer completion requires its actual checked declaration type");
+        if (!layout && owner.kind === "EnumMember")
+          return callerDefect(PORT, "an authored enum initializer retains its solved inferred result");
         const set = present(sets[position], "the actual initializer constraint system");
         const index = set.constraints.findIndex(constraint => constraint.kind === "flow" && constraint.role === "initialization"
           && constraint.occurrence.body === reference && constraint.occurrence.node === body.root.id);
         const constraint = set.constraints[index];
         const decision = decisions.get(reference)?.get(index);
-        if (constraint?.kind !== "flow" || constraint.to !== owner.tsonic.declaredType.value
-          || decision === undefined || decision.kind !== "flow" && decision.kind !== "error")
+        if (constraint?.kind !== "flow" || decision === undefined || decision.kind !== "flow" && decision.kind !== "error")
           return callerDefect(PORT, "the annotated initializer requires its actual completed initialization flow");
+        const declared = binding?.declaredType ?? (initializer?.initializer === reference ? initializer.declaredType : null);
+        const target = layout ? layoutOperandCompletion(deps.types, body.root, constraint.from) :
+          declared?.kind === "available" ? declared.value : null;
+        if (target === null || constraint.to !== target)
+          return callerDefect(PORT, layout ? "a layout operand completion requires its actual solved operand flow"
+            : "an annotated initializer completion requires its actual checked declaration type");
         if (decision.kind === "flow" && decision.embedding.kind === "refused")
           return notInferredYet(PORT, "the actual incompatible initializer diagnostic", body.root.origin);
-        completion = decision.kind === "flow" ? { type: constraint.to, error: null }
-          : { type: internType(deps.types, { kind: "error" }), error: { kind: "error", causes: [{ kind: "unit",
+        if (decision.kind === "flow") {
+          const term = layout ? readType(deps.types, target) : null;
+          if (term?.kind === "open" && term.group !== group.id)
+            return callerDefect(PORT, "a layout operand completion must retain its own finalized result variable");
+          const type = term?.kind === "open" ? present(finalized[term.variable], "the solved layout operand").value.type : target;
+          completion = { type, error: null };
+        } else completion = { type: internType(deps.types, { kind: "error" }), error: { kind: "error", causes: [{ kind: "unit",
             unit: { request: unit, position: { kind: "source-node", node: { kind: "body", value: constraint.occurrence } } } }] } };
       }
       return { kind: "placeSignature", placement: { kind: "execution-body", instance, completion: completion.type,
@@ -298,26 +540,70 @@ function solve(deps: InferDeps, group: InferenceGroup, generated: GroupConstrain
     }
     return { kind: "placeSignature", placement: { kind: "callable-body", instance,
       parts: ready.map(part => present(part, "the actual solved signature part")) } };
-  });
+  };
+  const requests: PlacementPaused["requests"][number][] = [];
+  let constructorCompletion: TyId | null = null;
+  for (const [position, reference] of group.bodies.entries()) {
+    const body = deps.hirBody(reference);
+    const owner = deps.itemOf(body.owner);
+    if (owner.kind === "Constructor" && constructorCompletion === null) {
+      const admit = admitTypePublicationStep(deps.typeWork, 1, 3);
+      if (admit !== null) return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, admit, body.root.origin, unit).diagnostics);
+      const table = viewTypes(deps.types);
+      const completion = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
+        typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "intrinsic", intrinsic: "void" }], signatures: [],
+      });
+      if (completion.kind !== "complete")
+        return refused(...diagnostics, ...refuseTypeConstruction(deps.typeWork, completion, body.root.origin, unit).diagnostics);
+      constructorCompletion = present(completion.value.types[0], "the actual native void type");
+    }
+    requests.push(placementRequest(body, owner, position));
+  }
   const [first, ...rest] = requests;
   if (first === undefined) return callerDefect(PORT, "a solve requires actual execution bodies");
-  const pending: readonly [SolveRequest, ...SolveRequest[]] = [first, ...rest];
+  const pending: PlacementPaused["requests"] = [first, ...rest];
   const causes: Cause[] = positions.filter(position => position.error !== null)
     .map(position => ({ kind: "unit", unit: { request: unit, position: position.position } }));
   const [firstCause, ...restCauses] = causes;
   positions.push({ position: { kind: "result" }, error: firstCause === undefined ? null : { kind: "error", causes: [firstCause, ...restCauses] } });
-  const paused: InferPaused = { unit, positions, group, constraints: generated, contributions: enumerated.map(item => item.contribution), variables: finalized,
-    solved, checks, captures, requests: pending };
+  const evidence = frame.constructionEvidence;
+  const constructionOf: ConstructionOf = evidence === null ? noConstruction
+    : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
+  const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
+    contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, constructorCompletion, requests: pending,
+    memberInventories, constructionOf };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }
 
-function reach(constraint: Constraint, evidence: readonly InferenceValue[], offset: number): Reached {
-  if (constraint.kind === "member") return { kind: "member", constraint, evidence: evidence.slice(offset, offset + 2) };
+function reach(constraint: Constraint, evidence: readonly InferenceValue[], offset: number, source: SelectionConstraintContext | undefined): Reached {
+  if (constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
+    || constraint.kind === "construct" || constraint.kind === "construct-literal") {
+    if (source?.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node)
+      return callerDefect(PORT, "a selection constraint requires its actual checked occurrence origin in constraint order");
+    if (constraint.kind === "member" && source.kind === "member")
+      return { kind: "member", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2), method: source.method };
+    if (constraint.kind === "index" && source.kind === "index")
+      return { kind: "index", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 3) };
+    if (constraint.kind === "call" || constraint.kind === "construct") {
+      const { receiver, typeArguments, arguments: args } = constraint.application;
+      const end = offset + 2 + (receiver === null ? 0 : 1) + typeArguments.length
+        + args.reduce((length, argument) => length + 1 + (argument.tuple?.length ?? 0), 0);
+      if (constraint.kind === "call" && source.kind === "call")
+        return { kind: "call", constraint, origin: source.origin, scope: source.scope, authored: source.authored, evidence: evidence.slice(offset, end) };
+      if (constraint.kind === "construct" && source.kind === "construct")
+        return { kind: "construct", constraint, origin: source.origin, selection: source.selection, appliedSignature: source.appliedSignature,
+          action: source.action, bindings: source.bindings, evidence: evidence.slice(offset, end) };
+    }
+    if (constraint.kind === "construct-literal" && source.kind === "construction")
+      return { kind: "construct-literal", constraint, origin: source.origin, bindings: source.bindings,
+        evidence: evidence.slice(offset, offset + constraint.parts.length + (constraint.destination === null ? 1 : 2)) };
+    return callerDefect(PORT, "a selection context must have the same role as its constraint");
+  }
   if (constraint.kind === "op") return { kind: "op", constraint, evidence: evidence.slice(offset, offset + constraint.operands.length + 1) };
+  if (constraint.kind === "eq") return { kind: "eq", constraint, evidence: evidence.slice(offset, offset + 2) };
   if (constraint.kind === "flow") return { kind: "flow", constraint, evidence: evidence.slice(offset, offset + 2) };
-  if (constraint.kind === "call") return { kind: "call", constraint, evidence: evidence.slice(offset,
-    offset + 2 + (constraint.application.receiver === null ? 0 : 1) + constraint.application.typeArguments.length
-    + constraint.application.arguments.reduce((length, argument) => length + 1 + (argument.tuple?.length ?? 0), 0)) };
+  if (constraint.kind === "literal") return { kind: "literal", constraint, evidence: evidence.slice(offset, offset + 1) };
+  if (constraint.kind === "default") return { kind: "default", constraint, evidence: [] };
   return notInferredYet(PORT, `a constraint of kind ${constraint.kind}`, null);
 }
 
@@ -325,29 +611,213 @@ function absorbed(unit: UnitRequest, group: InferenceGroup["id"], variable: numb
   return { kind: "error", causes: [{ kind: "unit", unit: { request: unit, position: { kind: "inference-variable", group, variable } } }] };
 }
 
-function enumerate(deps: InferDeps, group: InferenceGroup, set: ConstraintSet, reached: Reached, index: number,
-  remainingContributions: number): Result<readonly AtomicContribution[]> {
-  const common = { group: group.id, remainingContributions, reference: { body: set.body, index }, variables: set.variables,
+function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: ConstraintSet, reached: Reached, index: number,
+  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null): Result<readonly AtomicContribution[]> {
+  const common = { group: group.id, remainingContributions, reference: { body: set.body, index }, variables,
     candidates: set.candidates, evidence: reached.evidence };
   switch (reached.kind) {
-    case "member": return deps.rules.constraints.member.enumerate({ ...common, constraint: reached.constraint });
+    case "member": return remainingContributions === 0
+      ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
+      : deps.rules.constraints.member.enumerate({ ...common, constraint: reached.constraint });
+    case "construct-literal": return remainingContributions === 0
+      ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
+      : deps.rules.constraints.constructLiteral.enumerate({ ...common, constraint: reached.constraint });
+    case "index": return deps.rules.constraints.index.enumerate({ ...common, constraint: reached.constraint });
     case "op": return deps.rules.constraints.op.enumerate({ ...common, constraint: reached.constraint });
+    case "eq": return deps.rules.constraints.eq.enumerate({ ...common, constraint: reached.constraint });
     case "flow": return deps.rules.constraints.flow.enumerate({ ...common, constraint: reached.constraint });
-    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint });
+    case "literal": return deps.rules.constraints.literal.enumerate({ ...common, constraint: reached.constraint });
+    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint, authored: reached.authored !== null });
+    case "construct": return deps.rules.constraints.construct.enumerate({ ...common, constraint: reached.constraint,
+      selection: reached.selection, appliedSignature: reached.appliedSignature, action: reached.action, origin: reached.origin,
+      originalCandidate: present(originalCandidate ?? undefined, "the qualified checked constructor candidate") });
+    case "default": return deps.rules.constraints.default.enumerate({ ...common, constraint: reached.constraint });
   }
 }
 
-function evaluate(deps: InferDeps, set: ConstraintSet, item: Enumerated, reads: readonly FinalVariable[]): Result<ContributionOutcome> {
-  const common = { contribution: item.contribution, candidates: set.candidates, evidence: item.reached.evidence, reads };
+function evaluate<State>(frame: Frame<State>, item: Enumerated,
+  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure | ConstructionTargetPressure {
+  const { deps, unit } = frame;
+  const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
+  const resolved = (type: TyId) => {
+    const term = readType(deps.types, type);
+    const final = term.kind === "open" ? reads.find(variable => variable.variable === term.variable) : undefined;
+    return final === undefined ? term : readType(deps.types, final.value.type);
+  };
   switch (item.reached.kind) {
-    case "member": return deps.rules.constraints.member.evaluate({ ...common, constraint: item.reached.constraint });
-    case "op": return deps.rules.constraints.op.evaluate({ ...common, constraint: item.reached.constraint });
-    case "flow": return deps.rules.constraints.flow.evaluate({ ...common, constraint: item.reached.constraint });
-    case "call": return deps.rules.constraints.call.evaluate({ ...common, constraint: item.reached.constraint });
+    case "member": {
+      const { constraint, origin, method } = item.reached;
+      if (method !== null)
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
+          { typeWork: deps.typeWork, unit });
+      const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
+      const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
+      const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
+      const receiver = node?.kind === "PropertyAccessExpression" && original?.kind === "declared"
+        ? resolved(constraint.receiver) : null;
+      const staticField = receiver?.kind === "declared" && receiver.facet === "value" ? deps.staticField(constraint.occurrence) : null;
+      const storage = staticField === null && node?.kind === "PropertyAccessExpression"
+        ? deps.sourceFields(item.set.body)?.field(node) ?? null
+        : node?.kind === "BindingElement" && original?.kind === "declared" && constraint.access === "read"
+          ? checkedSourceBindingFieldOf(deps.hirBody(item.set.body), node, constraint.key, original.declaration, {
+            bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
+            typeOf: type => readType(deps.types, type), admit,
+          })
+          : null;
+      const stop = admitTypePublicationStep(deps.typeWork, 0);
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
+      let boundStorage: BoundMemberStorage | null = null;
+      if (staticField !== null) {
+        const definition = staticField.field.owner;
+        const paid = admitTypePublicationStep(deps.typeWork, 1 + definition.length, 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        const scoped = projectBindingScope(constraint.bindings, deps.bindingScopeOf(definition),
+          (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+        if (scoped.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, scoped.stop, origin, unit);
+        if (scoped.value === null) return callerDefect(PORT, "a static field needs its actual declaring scope");
+        boundStorage = { staticField, bindings: scoped.value };
+      } else if (storage !== null) {
+        const declaration = storage.field;
+        const paid = admitTypePublicationStep(deps.typeWork, 1 + declaration.length, 1);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+        const scope = deps.bindingScopeOf(declaration);
+        let supplied: BindingVector = constraint.bindings;
+        if (storage.parent === null) {
+          const receiver = readType(deps.types, storage.receiver);
+          if (receiver.kind === "declared" && storage.declaration === receiver.definition) {
+            const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
+            if (setup !== null) return refuseTypeConstruction(deps.typeWork, setup, origin, unit);
+            const actual = deps.bindingScopeOf(receiver.definition);
+            if (actual.classParameters.length !== receiver.arguments.length
+              || actual.selfOwners.length !== 1 || actual.selfOwners[0] !== receiver.definition)
+              return callerDefect(PORT, "a nominal field requires its actual receiver class and self scope");
+            const classBindings: TypeBinding[] = [];
+            for (let position = 0; position < actual.classParameters.length; position += 1) {
+              const row = admitTypePublicationStep(deps.typeWork, 1, 1);
+              if (row !== null) return refuseTypeConstruction(deps.typeWork, row, origin, unit);
+              const parameter = actual.classParameters[position];
+              const type = receiver.arguments[position];
+              if (parameter === undefined || type === undefined)
+                return callerDefect(PORT, "a nominal field needs every actual receiver binding");
+              classBindings.push({ kind: "bound", parameter, type });
+            }
+            supplied = { ...supplied, classBindings,
+              selfBindings: [{ kind: "bound", owner: receiver.definition, type: storage.receiver }] };
+          }
+        }
+        const scoped = projectBindingScope(supplied, scope,
+          (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+        if (scoped.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, scoped.stop, origin, unit);
+        if (scoped.value === null) return callerDefect(PORT, "a native field needs its actual selected declaration scope");
+        boundStorage = { field: storage, bindings: scoped.value };
+      }
+      let checkedRead: TyId | null = null;
+      if ((storage !== null || staticField !== null) && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
+        const stopped = admitTypePublicationStep(deps.typeWork);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+        const read = node.tsonic.value.views.read;
+        if (read.kind === "available") checkedRead = read.value;
+      }
+      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead, method: null },
+        { typeWork: deps.typeWork, unit });
+    }
+    case "index": return deps.rules.constraints.index.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin });
+    case "eq": return deps.rules.constraints.eq.evaluate({ ...common, constraint: item.reached.constraint });
+    case "op": {
+      const { constraint } = item.reached;
+      const { operator } = constraint;
+      const [first, second] = constraint.operands;
+      let reference: QualifiedOperatorPresence | null = null;
+      if ((operator === "==" || operator === "!=" || operator === "===" || operator === "!==") && first !== undefined && second !== undefined) {
+        const left = resolved(first);
+        const right = resolved(second);
+        const operand = left.kind === "optional" && right.kind === "intrinsic" && right.intrinsic === "absence" ? 0
+          : right.kind === "optional" && left.kind === "intrinsic" && left.intrinsic === "absence" ? 1 : null;
+        const optional = operand === 0 ? left : operand === 1 ? right : null;
+        if (operand !== null && optional?.kind === "optional" && readType(deps.types, optional.value).kind === "shape") {
+          const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
+          const before = admitTypePublicationStep(deps.typeWork);
+          if (node?.kind === "BinaryExpression" && node.tsonic.role === "comparison") {
+            if (before !== null) return refuseTypeConstruction(deps.typeWork, before, node.origin, unit);
+            const reached = operand === 0 ? node.left : node.right;
+            const selected = item.reached.evidence[operand]?.value.component;
+            if (selected?.kind !== "body" || selected.value.body !== item.set.body || selected.value.node !== reached.id)
+              return callerDefect(PORT, "a comparison must retain its actual authored operand");
+            let field = reached;
+            while (field.kind === "ParenthesizedExpression") {
+              const cut = admitTypePublicationStep(deps.typeWork);
+              if (cut !== null) return refuseTypeConstruction(deps.typeWork, cut, node.origin, unit);
+              field = field.expression;
+            }
+            if ((field.kind === "PropertyAccessExpression" || field.kind === "Identifier") && field.tsonic.role === "value"
+              && (field.kind === "PropertyAccessExpression" || field.tsonic.resolution.kind === "local")) {
+              const presence = deps.sourceFields(item.set.body)?.presence(field, "read");
+              const stop = admitTypePublicationStep(deps.typeWork, 0);
+              if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
+              if (presence != null) reference = { operand, at: selected.value, presence };
+            }
+          }
+        }
+      }
+      return deps.rules.constraints.op.evaluate({ ...common, constraint, reference });
+    }
+    case "flow": case "literal": {
+      const reached = item.reached;
+      const source = present(deps.checkedNodeOf({ kind: "body", value: reached.constraint.occurrence }) ?? undefined, "the actual selected operand source");
+      const input = { ...common, origin: source.origin };
+      const work = { typeWork: deps.typeWork, unit };
+      if (reached.kind === "literal") return deps.rules.constraints.literal.evaluate({ ...input, constraint: reached.constraint }, work);
+      const constraint = reached.constraint;
+      const destination = reached.evidence[1]?.value.component;
+      let optionalTarget = null;
+      if ((constraint.role === "assignment" || constraint.role === "member-write") && destination?.kind === "body"
+        && destination.value.body === item.set.body) {
+        const stopped = admitTypePublicationStep(deps.typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, source.origin, unit);
+        const incoming = resolved(constraint.from);
+        if (incoming.kind === "intrinsic" && incoming.intrinsic === "absence" && resolved(constraint.to).kind === "optional") {
+          const before = admitTypePublicationStep(deps.typeWork);
+          if (before !== null) return refuseTypeConstruction(deps.typeWork, before, source.origin, unit);
+          const target = deps.checkedNodeOf(destination);
+          if ((target?.kind === "PropertyAccessExpression" || target?.kind === "Identifier") && target.tsonic.role === "assignment-target") {
+            const presence = deps.sourceFields(item.set.body)?.presence(target, "write");
+            if (presence != null) optionalTarget = { at: destination.value, presence };
+          }
+          const stop = admitTypePublicationStep(deps.typeWork, 0);
+          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
+        }
+      }
+      return deps.rules.constraints.flow.evaluate({ ...input, constraint, optionalTarget,
+        scopeOf: () => deps.bindingScopeOf(deps.hirBody(item.set.body).owner) }, work);
+    }
+    case "call": case "construct": {
+      const reached = item.reached;
+      const referenceArgument: ReadReferenceArgument = request => {
+        if (admitTypePublicationStep(deps.typeWork) !== null) return null;
+        return checkedReferenceArgumentViewOf({ ...request, body: deps.hirBody(item.set.body) }, {
+          bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: type => readType(deps.types, type),
+          admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+        });
+      };
+      const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument };
+      return reached.kind === "call"
+        ? deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored, scope: reached.scope })
+        : deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
+          appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });
+    }
+    case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
+      origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
+    case "default": return deps.rules.constraints.default.evaluate({ ...common, constraint: item.reached.constraint });
   }
 }
 
-function refused(...diagnostics: Diagnostic[]): Step {
+function contributionOf(result: Result<MemberRuleCompletion>): Result<ContributionOutcome> {
+  if (result.kind === "refused") return result;
+  if (result.value.kind !== "contribution") return ruleDefect("A paused inference contribution must complete as that contribution.");
+  return { ...result, value: result.value.value };
+}
+
+function refused(...diagnostics: Diagnostic[]): Extract<Step<never>, { readonly kind: "done" }> {
   const [first, ...rest] = diagnostics;
   return { kind: "done", value: { kind: "refused", diagnostics: [present(first, "the refusal's diagnostic"), ...rest] } };
 }

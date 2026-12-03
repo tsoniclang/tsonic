@@ -1,3 +1,7 @@
+import { admitNativeChecker, markNativeCheckerProvisional } from "../resource-admission.js";
+import { readCallInterfaceApplications } from "./symbols.js";
+import { IsElementAccessExpression } from "../../ast/generated/predicates.js";
+import { selectedMethodOccurrence } from "./interface-call-application.js";
 import { hasExactProviderConstructorDeclarations } from "../../../extensions/provider-materialization-integration.js";
 import { beginSelectedCallEvidenceFrame, bindSelectedCallDefaultOwner, bindSelectedCallDefaultContext, bindSelectedCallInferenceContext, commitSelectedCallEvidenceFrame, journalSelectedCallEvidence, rollbackSelectedCallEvidenceFrame, retainSelectedCallDefault, selectedCallDefaultNode, selectedCallInferenceJournal, selectedCallFrameInferenceJournal, } from "./selected-call-evidence-transaction.js";
 import { retainContextualArgumentOwners, selectedCallInferenceEvidence, withSelectedCallInferenceOrigin, withSelectedCallInferenceProjection } from "./selected-call-inference-evidence.js";
@@ -21,7 +25,7 @@ import { AccessFlagsContextual, ContextFlagsNone, ContextFlagsNoConstraints, Con
 import { ContextFlagsSkipBindingPatterns } from "../types.js";
 import { TypeFlagsESSymbolLike } from "../types.js";
 import { CheckModeInferential, CheckModeNormal, CheckModeSkipContextSensitive, CheckModeSkipGenericFunctions, InferenceFlagsAnyDefault, InferenceFlagsNone, InferenceFlagsNoDefault, InferenceFlagsSkippedGenericFunction, InferencePriorityNone, InferencePriorityReturnType, hasRestParameter, isInstancePropertyWithInitializerOrPrivateIdentifierProperty, isRestParameter, isSpreadArgument, isTupleType, signatureHasRestParameter, signatureHasLiteralTypes, acceptsVoid, thisAssignmentDeclarationNone, thisAssignmentDeclarationTyped, thisAssignmentDeclarationConstructor, thisAssignmentDeclarationMethod, isIdentifierThatStartsWithUnderscore, getStringLiteralValue, isUnitType, hasTypeParameterByName, getUniqueTypeParameterName, SignatureKeyErased, SignatureKeyCanonical, SignatureKeyBase, SignatureKeyInner, SignatureKeyOuter, getTypeListKey, isLateBindableAST, nodeImmediatelyReferencesSuperOrThis, superCallIsRootLevelInConstructor, TypeSystemPropertyNameType, TypeSystemPropertyNameResolvedReturnType, TypeSystemPropertyNameResolvedTypeArguments, UnionReductionLiteral, UnionReductionSubtype, IterationTypeKindYield, IterationTypeKindNext, IterationUseSpread, IterationUseGeneratorReturnType, IterationUseAsyncGeneratorReturnType, UnusedKindParameter, CachedTypeKindRestrictiveTypeParameter, getThisParameterFromNodeContext, getTargetType, someType, importClauseFromImported, WideningKindFunctionReturn, WideningKindGeneratorNext, WideningKindGeneratorYield } from "./state.js";
-import { CheckModeIsForSignatureHelp } from "./state.js";
+import { CheckModeContextual, CheckModeIsForSignatureHelp } from "./state.js";
 import { getBaseTypeNodeOfClass, TypeSystemPropertyNameResolvedBaseConstructorType } from "./state.js";
 import { GetThisParameter, GetNameOfDeclaration, GetSourceFileOfNode, GetClassLikeDeclarationOfSymbol, IsFunctionExpressionOrArrowFunction, IsFunctionLikeDeclaration, IsObjectLiteralMethod, IsInJSFile, IsJsonSourceFile, NodeKindIs, IsAccessExpression, IsAccessor, IsFunctionLike, IsOptionalChain, IsOptionalChainRoot, FindAncestorOrQuit, FindAncestorTrue, FindAncestorQuit, FindAncestorFalse, IsCallOrNewExpression, GetThisContainer, GetContainingClass, GetContainingFunction, GetExtendsHeritageClauseElement, IsThisParameter, HasAccessorModifier, HasSyntacticModifier, HasModifier, IsBindingPattern, SkipOuterExpressions, OEKAll, GetAssignmentDeclarationKind, JSDeclarationKindThisProperty, IsStringOrNumericLiteralLike, IsMethodOrAccessor, GetDeclarationOfKind, IsClassLike, IsStatic, GetRestParameterElementType, HasStaticModifier, IsPartOfTypeNode, WalkUpBindingElementsAndPatterns, SkipParentheses, IsEntityNameExpression, GetImmediatelyInvokedFunctionExpression, IsImportCall, IsAssignmentTarget, IsJsxOpeningLikeElement, IsJsxCallLike, IsSuperProperty, IsUnterminatedLiteral, NodeIsMissing, NodeIsPresent, GetReparsedNodeForNode, IsPropertyNameLiteral, GetRootDeclaration, IsAmbientModule, WalkUpParenthesizedExpressions, IsAssignmentExpression, GetFirstIdentifier, IsThisIdentifier } from "../../ast/utilities.js";
 import { IsDottedName, IsOutermostOptionalChain } from "../../ast/utilities.js";
@@ -38,7 +42,8 @@ import { NewElementAccessExpression, NewFunctionTypeNode, NewKeywordExpression, 
 import { AsSourceFile, IsTypeOrJSTypeAliasDeclaration, Node_ArgumentList, Node_Arguments, Node_Attributes, Node_Body, Node_Children, Node_Elements, Node_Expression, Node_Initializer, Node_Locals, Node_Members, Node_Parameters, Node_Properties, Node_QuestionToken, Node_Statements, Node_Symbol, Node_Text, Node_Type, Node_TypeArguments, Node_TypeParameterList, Node_TypeParameters } from "../../ast/ast.js";
 import { Node_QuestionDotToken, Node_TypeArgumentList, SourceFile_Text } from "../../ast/ast.js";
 import { CheckFlagsIndexSymbol, CheckFlagsLate, CheckFlagsNone, CheckFlagsOptionalParameter, CheckFlagsRestParameter, CheckFlagsDeferredType } from "../../ast/checkflags.js";
-import { LinkStore_Get } from "../../core/linkstore.js";
+import { LinkStore_Get, LinkStore_TryGet } from "../../core/linkstore.js";
+import { retainDirectErrorSource, retainErrorOperandSource, retainHeritageFailure, sourceTypeAnswer } from "./source-type-answers.js";
 import { Tristate_IsTrue } from "../../core/tristate.js";
 import { Checker_checkComputedPropertyName, Checker_checkDeclarationInitializer, Checker_checkPropertyDeclaration, Checker_checkTypeNameIsReserved, Checker_checkVariableLikeDeclaration, Checker_classDeclarationExtendsNull, Checker_cloneSymbol, Checker_createCombinedSymbolFromTypes, Checker_createSymbolWithType, Checker_getAliasForTypeNode, Checker_getAwaitedTypeNoAlias, Checker_getClassElementPropertyKeyType, Checker_getClassOrInterfaceDeclarationsOfSymbol, Checker_getDeclarationOfAliasSymbol, Checker_getDeclaredTypeOfSymbol, Checker_getEffectiveDeclarationFlags, Checker_getIndexInfoOfType, Checker_getIndexInfosOfType, Checker_getIndexSymbol, Checker_getIndexTypeOfType, Checker_getLiteralTypeFromProperty, Checker_getLiteralTypeFromPropertyName, Checker_getMembersOfSymbol, Checker_getMergedSymbol, Checker_getParentOfSymbol, Checker_getPropertyOfObjectType, Checker_getPropertyOfType, Checker_getResolvedSymbol, Checker_getResolvedSymbolOrNil, Checker_getSymbolFromTypeReference, Checker_getSymbolOfDeclaration, Checker_getSymbolOfNode, Checker_getTypeOfPrototypeProperty, Checker_getTypeOfPropertyOfType, Checker_getTypeOfSymbol, Checker_getTypeOfEnumMember, Checker_getTypeWithSyntheticDefaultImportType, Checker_getUniqAssociatedNamesFromTupleType, Checker_getWidenedTypeForVariableLikeDeclaration, Checker_widenTypeForVariableLikeDeclaration, Checker_hasBindableName, Checker_instantiateSymbol, Checker_instantiateSymbols, Checker_isArrayOrTupleSymbol, Checker_isAutoTypedProperty, Checker_isGenericIndexType, Checker_isReadonlyArraySymbol, Checker_isSpreadableProperty, Checker_getSpreadSymbol, Checker_newIndexInfo, Checker_newSymbol, Checker_newSymbolEx, Checker_newClassMemberDecoratorContextTypeForNode, Checker_newTypedPropertyDescriptorType, Checker_registerForUnusedIdentifiersCheck, Checker_reportUnusedImports, Checker_reportUnusedLocal, Checker_reportUnusedVariableDeclarations, Checker_resolveEntityName, Checker_resolveExternalModuleName, Checker_resolveExternalModuleSymbol, Checker_resolveStructuredTypeMembers, Checker_getIndexedAccessTypeEx, Checker_setStructuredTypeMembers } from "./symbols.js";
 import { Checker_getESSymbolLikeTypeForNode } from "./symbols.js";
@@ -57,7 +62,7 @@ import { FlowFlagsFalseCondition, FlowFlagsStart, FlowFlagsTrueCondition } from 
 import { Checker_getBaseConstraintOfType, Checker_getConstraintDeclaration, Checker_getTypeAliasInstantiation, Checker_hasNonCircularBaseConstraint, Checker_getInferenceContext, Checker_getInstantiationExpressionType, Checker_widenTypeInferredFromInitializer } from "./inference.js";
 import { Checker_applyToParameterTypes, Checker_applyToReturnTypes, Checker_cloneInferenceContext, Checker_cloneInferredPartOfContext, Checker_createOuterReturnMapper, Checker_getInferredTypes, Checker_inferTypes, Checker_newInferenceContext, Checker_getMapperFromContext, newInferenceInfo, hasInferenceCandidates, hasOverlappingInferences, Checker_mergeInferences } from "../inference.js";
 import { Checker_checkSourceElement, Checker_checkSourceElements, Checker_error, Checker_reportUnused, Checker_shouldCheckErasableSyntax } from "./support.js";
-import { Checker_checkDeprecatedSignature, Checker_checkNonNullTypeWithReporter, Checker_invocationError, Checker_isErrorType, Checker_reportCannotInvokePossiblyNullOrUndefinedError, Checker_reportCircularityError, Checker_reportErrorsFromWidening, Checker_resolveErrorCall } from "./diagnostics.js";
+import { checkInvocationCallee, Checker_checkDeprecatedSignature, Checker_invocationError, Checker_isErrorType, Checker_reportCircularityError, Checker_reportErrorsFromWidening, Checker_resolveErrorCall } from "./diagnostics.js";
 import { Checker_reportCallResolutionErrors } from "./diagnostics.js";
 import { instantiateList, IterationTypeKindReturn } from "./state.js";
 import { getDeclarationModifierFlagsFromSymbol, getSelectedModifierFlags, isOptionalDeclaration } from "../utilities.js";
@@ -2211,7 +2216,7 @@ export function Checker_checkImportCallExpression(receiver, node) {
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.checkCallExpression","kind":"method","status":"implemented","sigHash":"c7077a9359a5dabbb7b33b07409cf7ae319dc8d4ee9862f71076afb9296c19cc","bodyHash":"8d143d4d304de3843b2932373cebb5a3e5a974a05b6bbf1f1e0ea960bebc8d4e"}
- * @tsgo-override {"category":"extension-host","allow":["signature"],"reason":"R5-23 retains the explicit native result-construction publication owner without changing native checking or caching decisions.","goSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/spine.ts::Node>,packages/tsts/src/internal/checker/checker/state.ts::CheckMode)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/spine.ts::Node>,packages/tsts/src/internal/checker/checker/state.ts::CheckMode,?packages/tsts/src/internal/checker/checker/literal-creation.ts::LiteralConstructionOwner)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>"}
+ * @tsgo-override {"category":"extension-host","allow":["body","signature"],"reason":"Preserve the native result-construction owner and its exact circular return receipt without changing native checking or result caching.","goSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/spine.ts::Node>,packages/tsts/src/internal/checker/checker/state.ts::CheckMode)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/ast/spine.ts::Node>,packages/tsts/src/internal/checker/checker/state.ts::CheckMode,?packages/tsts/src/internal/checker/checker/literal-creation.ts::LiteralConstructionOwner)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>"}
  *
  * Go source:
  * func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type {
@@ -2279,6 +2284,11 @@ export function Checker_checkCallExpression(receiver, node, checkMode, construct
         return Checker_resolveExternalModuleTypeByLiteral(receiver, (Node_Arguments(node) ?? [])[0]);
     }
     const returnType = Checker_getReturnTypeOfSignature(receiver, signature);
+    if (receiver !== undefined && node !== undefined && signature !== undefined && returnType === receiver.errorType
+        && signature.resolvedReturnType === undefined && receiver.flowLoopStack.length === 0
+        && (checkMode === CheckModeNormal || checkMode === CheckModeContextual)) {
+        recordCircularCallResult(receiver, node, signature);
+    }
     if ((returnType.flags & TypeFlagsESSymbolLike) !== 0 && Checker_isSymbolOrSymbolForCall(receiver, node)) {
         return Checker_getESSymbolLikeTypeForNode(receiver, WalkUpParenthesizedExpressions(node.Parent));
     }
@@ -2484,9 +2494,6 @@ export function Checker_finalizeResolvedCallEvidence(receiver, node, sourceResul
     if (receiver === undefined || node === undefined || sourceResultType === undefined || !IsCallOrNewExpression(node)) {
         return undefined;
     }
-    const resultType = Checker_getRegularTypeOfLiteralType(receiver, sourceResultType);
-    if (resultType === undefined)
-        throw new Error("A checked call result lost its regular literal type.");
     const links = LinkStore_Get(receiver.signatureLinks, node);
     const selection = links?.resolvedCallSelectionEvidence;
     if (selection === undefined || links === undefined) {
@@ -2496,13 +2503,25 @@ export function Checker_finalizeResolvedCallEvidence(receiver, node, sourceResul
         selection.kind === "applicable" && selection.selection.application.instantiatedSignature !== links.resolvedSignature) {
         throw new Error("Final resolved-call evidence does not match the cached call and selected signature.");
     }
+    if (selection.kind === "applicable") {
+        const initializesBase = IsCallExpression(node) && Node_Expression(node)?.Kind === KindSuperKeyword;
+        if (initializesBase ? sourceResultType !== receiver.voidType
+            : selection.selection.application.instantiatedSignature.resolvedReturnType === undefined)
+            return undefined;
+    }
+    const resultType = Checker_getRegularTypeOfLiteralType(receiver, sourceResultType);
+    if (resultType === undefined)
+        throw new Error("A checked call result lost its regular literal type.");
     const evidence = links.resolvedCallEvidence;
     if (evidence?.kind === "applicable" && evidence.resultType !== resultType) {
         throw new Error("A checked call produced conflicting final instantiated source result types.");
     }
-    if (evidence !== undefined) {
+    if (evidence !== undefined && evidence.kind !== "circular-result") {
         return evidence;
     }
+    return publishCallEvidence(receiver, links, selection, resultType);
+}
+function publishCallEvidence(receiver, links, selection, resultType) {
     const finalized = selection.kind === "applicable"
         ? Object.freeze({ ...selection, resultType }) : selection;
     journalSelectedCallEvidence(receiver, links);
@@ -2510,22 +2529,102 @@ export function Checker_finalizeResolvedCallEvidence(receiver, node, sourceResul
     return finalized;
 }
 export function Checker_getResolvedCallSelectionEvidence(receiver, node) {
+    const links = completedCallLinks(receiver, node);
+    const selection = links?.resolvedCallSelectionEvidence;
+    return selection?.kind === "conditional-candidates" && receiver !== undefined
+        ? callSelectionWithBacking(receiver, selection) : selection;
+}
+function completedCallLinks(receiver, node) {
     if (receiver === undefined || node === undefined || !IsCallOrNewExpression(node))
         return undefined;
-    const links = LinkStore_Get(receiver.signatureLinks, node);
+    admitNativeChecker(receiver, "work");
+    const links = LinkStore_TryGet(receiver.signatureLinks, node);
+    if (links === undefined)
+        return undefined;
     const selection = links.resolvedCallSelectionEvidence;
     if (selection !== undefined && (selection.call !== node || links.resolvedCallEvidenceSignature !== links.resolvedSignature)) {
         throw new Error("Checked call selection lost its exact completed resolver cache owner.");
     }
-    if (selection?.kind === "conditional-candidates") {
-        return Object.freeze({ ...selection, candidates: Object.freeze(selection.candidates.map(candidate => {
-                const constraints = checkerBackingConstraints(receiver, candidate.application);
-                const diagnostics = Object.freeze([...new Set(constraints.map(constraint => constraint.diagnostic.root))]);
-                return Object.freeze({ ...candidate, constraints, diagnostics,
-                    diagnosticCoverage: Object.freeze(diagnostics.map(root => checkerDiagnosticCoverage(receiver, root))) });
-            })) });
+    return links;
+}
+function recordCircularCallResult(receiver, node, signature) {
+    const links = completedCallLinks(receiver, node);
+    const selection = links?.resolvedCallSelectionEvidence;
+    if (links === undefined || links.resolvedCallEvidence !== undefined || selection?.kind !== "applicable"
+        || selection.selection.application.instantiatedSignature !== signature)
+        return;
+    for (let index = receiver.typeResolutions.length - 1; index >= 0; index -= 1) {
+        admitNativeChecker(receiver, "work");
+        const resolution = receiver.typeResolutions[index];
+        if (resolution?.target !== signature || resolution.propertyName !== TypeSystemPropertyNameResolvedReturnType)
+            continue;
+        if (!resolution.result) {
+            admitNativeChecker(receiver, "retained");
+            journalSelectedCallEvidence(receiver, links);
+            links.resolvedCallEvidence = { kind: "circular-result" };
+        }
+        return;
     }
-    return selection;
+}
+function callSelectionWithBacking(receiver, selection) {
+    admitNativeChecker(receiver, "retained", 2);
+    const candidates = [];
+    for (let position = 0; position < selection.candidates.length; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const candidate = selection.candidates[position];
+        if (candidate === undefined)
+            throw new Error("A completed call selection requires its dense candidate inventory.");
+        const constraints = checkerBackingConstraints(receiver, candidate.application);
+        admitNativeChecker(receiver, "retained", 3);
+        const diagnosticRoots = new Set();
+        const diagnostics = [];
+        const diagnosticCoverage = [];
+        for (let index = 0; index < constraints.length; index += 1) {
+            admitNativeChecker(receiver, "work");
+            const constraint = constraints[index];
+            if (constraint === undefined)
+                throw new Error("A completed call requires dense backing constraints.");
+            const root = constraint.diagnostic.root;
+            if (diagnosticRoots.has(root))
+                continue;
+            admitNativeChecker(receiver, "retained", 3);
+            diagnosticRoots.add(root);
+            diagnostics.push(root);
+            diagnosticCoverage.push(constraint.diagnostic.rootCoverage);
+        }
+        admitNativeChecker(receiver, "retained", 2);
+        candidates.push(Object.freeze({ ...candidate, constraints, diagnostics: Object.freeze(diagnostics),
+            diagnosticCoverage: Object.freeze(diagnosticCoverage) }));
+    }
+    return Object.freeze({ ...selection, candidates: Object.freeze(candidates) });
+}
+export function Checker_getCompletedCallEvidence(receiver, node, complete) {
+    const links = completedCallLinks(receiver, node);
+    if (links === undefined)
+        return undefined;
+    const selection = links.resolvedCallSelectionEvidence;
+    if (selection?.kind !== "applicable")
+        return selection?.kind === "conditional-candidates" ? callSelectionWithBacking(receiver, selection) : selection;
+    const recorded = links.resolvedCallEvidence;
+    if (recorded?.kind === "circular-result") {
+        const signature = selection.selection.application.instantiatedSignature;
+        if (signature !== links.resolvedSignature)
+            throw new Error("A circular call result retains its actual selected signature.");
+        admitNativeChecker(receiver, "work");
+        const resultType = signature.resolvedReturnType;
+        if (resultType === undefined)
+            return undefined;
+        if (resultType !== receiver.anyType)
+            throw new Error("A circular call result requires the actual settled native recovery.");
+        admitNativeChecker(receiver, "retained");
+        return publishCallEvidence(receiver, links, selection, resultType);
+    }
+    const final = recorded ?? (complete === null ? undefined : Checker_finalizeResolvedCallEvidence(receiver, node, complete()));
+    if (final === undefined)
+        return undefined;
+    if (final.kind !== "applicable" || final.selection !== selection.selection || final.call !== node)
+        throw new Error("A completed call retains its actual settled applicable selection and result.");
+    return final;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveSignature","kind":"method","status":"implemented","sigHash":"3f5f24d8b322f3d2262569dc0fad3eb979984d3500a3322bee3b45508bd47345","bodyHash":"03f051b64a78b179daad017cbd3815451b58a183c849bc42a6a4be0c48e8d1fc"}
@@ -2714,7 +2813,9 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
         return Checker_resolveUntypedCall(receiver, node, constructionOwner);
     }
     let callChainFlags;
-    let funcType = Checker_checkExpression(receiver, Node_Expression(node), constructionOwner);
+    const callee = Node_Expression(node);
+    const calleeType = Checker_checkExpression(receiver, callee, constructionOwner);
+    let funcType = calleeType;
     const selectedOutput = output;
     if (IsOptionalChain(node)) {
         const nonOptionalType = Checker_getOptionalExpressionType(receiver, funcType, Node_Expression(node));
@@ -2734,15 +2835,25 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
     else {
         callChainFlags = SignatureFlagsNone;
     }
-    funcType = Checker_checkNonNullTypeWithReporter(receiver, funcType, Node_Expression(node), Checker_reportCannotInvokePossiblyNullOrUndefinedError);
+    const checkedCallee = checkInvocationCallee(receiver, funcType, callee);
+    const calleeFailed = checkedCallee !== undefined && "code" in checkedCallee;
+    funcType = calleeFailed ? receiver.errorType : checkedCallee;
     if (funcType === receiver.silentNeverType) {
         return receiver.silentNeverSignature;
     }
     const apparentType = Checker_getApparentType(receiver, funcType);
     if (Checker_isErrorType(receiver, apparentType)) {
-        return Checker_resolveErrorCall(receiver, node, constructionOwner);
+        const recovery = Checker_resolveErrorCall(receiver, node, constructionOwner);
+        if (!IsOptionalChain(node)) {
+            if (calleeFailed && checkMode === CheckModeNormal && receiver.flowLoopStack.length === 0)
+                retainDirectErrorSource(receiver, node, checkedCallee);
+            else if (calleeType === receiver.errorType)
+                retainErrorOperandSource(receiver, node, checkMode, callee);
+        }
+        return recovery;
     }
-    const callSignatures = Checker_getSignaturesOfType(receiver, apparentType, SignatureKindCall);
+    const callOwner = Checker_getReducedApparentType(receiver, apparentType);
+    const callSignatures = Checker_getSignaturesOfStructuredType(receiver, callOwner, SignatureKindCall);
     const numConstructSignatures = Checker_getSignaturesOfType(receiver, apparentType, SignatureKindConstruct).length;
     if (Checker_isUntypedFunctionCall(receiver, funcType, apparentType, callSignatures.length, numConstructSignatures)) {
         if (!Checker_isErrorType(receiver, funcType) && Node_TypeArguments(node) !== undefined) {
@@ -2753,6 +2864,7 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
             : Checker_resolveUntypedCallWithEvidence(receiver, node, funcType, selectedOutput, constructionOwner);
     }
     if (callSignatures.length === 0) {
+        let original;
         if (numConstructSignatures !== 0) {
             Checker_error(receiver, node, Value_of_type_0_is_not_callable_Did_you_mean_to_include_new, Checker_TypeToString(receiver, funcType));
         }
@@ -2765,9 +2877,14 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
                     relatedInformation = NewDiagnosticForNode(Node_Expression(node), Are_you_missing_a_semicolon);
                 }
             }
-            Checker_invocationError(receiver, Node_Expression(node), apparentType, SignatureKindCall, relatedInformation);
+            original = Checker_invocationError(receiver, Node_Expression(node), apparentType, SignatureKindCall, relatedInformation);
         }
-        return Checker_resolveErrorCall(receiver, node, constructionOwner);
+        const recovery = Checker_resolveErrorCall(receiver, node, constructionOwner);
+        if (original !== undefined && recovery === receiver.unknownSignature && !IsOptionalChain(node)
+            && checkMode === CheckModeNormal && receiver.flowLoopStack.length === 0) {
+            retainDirectErrorSource(receiver, node, original);
+        }
+        return recovery;
     }
     if ((checkMode & CheckModeSkipGenericFunctions) !== 0 && (Node_TypeArguments(node) ?? []).length === 0 && core.Some(callSignatures, (signature) => Checker_isGenericFunctionReturningFunction(receiver, signature))) {
         Checker_skippedGenericFunction(receiver, node, checkMode);
@@ -2776,7 +2893,16 @@ function Checker_resolveCallExpressionWithEvidence(receiver, node, candidatesOut
     if (selectedOutput === undefined) {
         return Checker_resolveCall(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, constructionOwner);
     }
-    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner);
+    const sourceCallee = SkipParentheses(callee);
+    let namedMethodApplication;
+    if (IsPropertyAccessExpression(sourceCallee) || IsElementAccessExpression(sourceCallee)) {
+        admitNativeChecker(receiver, "work");
+        const seed = LinkStore_TryGet(receiver.signatureLinks, node)?.checkedCallSelectionSeed;
+        if (seed?.calleeAccess?.expression === sourceCallee && seed?.calleeAccess?.resultType === calleeType) {
+            namedMethodApplication = seed?.namedMethodApplication;
+        }
+    }
+    const resolved = Checker_resolveCallWithEvidence(receiver, node, callSignatures, candidatesOutArray, checkMode, callChainFlags, undefined, funcType, constructionOwner, namedMethodApplication ?? readCallInterfaceApplications(receiver, callOwner));
     if (resolved.evidence !== undefined) {
         selectedOutput.evidence = resolved.evidence;
     }
@@ -2969,8 +3095,8 @@ export function Checker_isConstructorAccessible(receiver, node, signature) {
 export function Checker_resolveCall(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, constructionOwner) {
     return Checker_resolveCallWithSelectedArguments(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, undefined, constructionOwner);
 }
-export function Checker_resolveCallWithEvidence(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, sourceCalleeType, constructionOwner) {
-    const selectionOutput = { sourceCalleeType };
+export function Checker_resolveCallWithEvidence(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, sourceCalleeType, constructionOwner, interfaceApplications) {
+    const selectionOutput = { sourceCalleeType, interfaceApplications };
     const signature = Checker_resolveCallWithSelectedArguments(receiver, node, signatures, candidatesOutArray, checkMode, callChainFlags, headMessage, selectionOutput, constructionOwner);
     const evidence = selectionOutput.selection !== undefined
         ? buildApplicableResolvedCallEvidence(receiver, node, sourceCalleeType, selectionOutput.selection, selectionOutput.declarationOrder)
@@ -3060,6 +3186,7 @@ function buildApplicableResolvedCallEvidence(receiver, node, sourceCalleeType, s
         optionalChain: IsOptionalChain(node),
         selection: Object.freeze({
             application,
+            interfaceApplication: selection.applicability.interfaceApplication,
             parameters,
             inferenceContributions: selection.applicability.inferenceContributions,
             constraints: checkerBackingConstraints(receiver, application),
@@ -3200,7 +3327,28 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
         Checker_checkSourceElements(receiver, typeArguments);
     }
     const originalCandidates = output === undefined ? undefined : new Map();
-    const candidates = Checker_reorderCandidates(receiver, signatures, callChainFlags, originalCandidates);
+    const interfaceApplications = output?.interfaceApplications;
+    if (interfaceApplications !== undefined)
+        admitNativeChecker(receiver, "retained");
+    const positions = interfaceApplications === undefined ? undefined : [];
+    const candidates = positions === undefined
+        ? Checker_reorderCandidates(receiver, signatures, callChainFlags, originalCandidates)
+        : reorderCallCandidates(receiver, signatures, callChainFlags, originalCandidates, (original, position) => {
+            admitNativeChecker(receiver, "work", 1 + positions.length - position);
+            admitNativeChecker(receiver, "retained");
+            for (let index = positions.length; index > position; index--)
+                positions[index] = positions[index - 1];
+            positions[position] = original;
+        });
+    const occurrenceAt = positions === undefined || interfaceApplications === undefined ? undefined : (index) => {
+        const original = positions[index];
+        if (original === undefined)
+            return undefined;
+        if (!("parameters" in interfaceApplications))
+            return interfaceApplications[original];
+        const memberSignature = signatures[original];
+        return memberSignature === undefined ? undefined : selectedMethodOccurrence(receiver, interfaceApplications, memberSignature);
+    };
     if (output !== undefined)
         output.declarationOrder = callDeclarationOrder(signatures, originalCandidates, declaration => Checker_getSymbolOfDeclaration(receiver, declaration));
     if (candidatesOutArray !== undefined) {
@@ -3232,14 +3380,14 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
     if (candidates.length > 1) {
         const subtypeSelection = output === undefined ? undefined
             : { sourceCalleeType: output.sourceCalleeType, origins: originOutput?.origins,
-                emptySpreadArguments: originOutput?.emptySpreadArguments, rejected: [] };
+                emptySpreadArguments: originOutput?.emptySpreadArguments, occurrenceAt, rejected: [] };
         result = Checker_chooseOverloadWithSelectedArguments(receiver, callState, receiver.subtypeRelation, subtypeSelection, constructionOwner);
         applicableSelection = subtypeSelection?.selection;
     }
     if (result === undefined) {
         const assignableSelection = output === undefined ? undefined
             : { sourceCalleeType: output.sourceCalleeType, origins: originOutput?.origins,
-                emptySpreadArguments: originOutput?.emptySpreadArguments, rejected: [] };
+                emptySpreadArguments: originOutput?.emptySpreadArguments, occurrenceAt, rejected: [] };
         result = Checker_chooseOverloadWithSelectedArguments(receiver, callState, receiver.assignableRelation, assignableSelection, constructionOwner);
         applicableSelection = assignableSelection?.selection;
         if (output !== undefined)
@@ -3336,6 +3484,9 @@ function Checker_resolveCallWithSelectedArguments(receiver, node, signatures, ca
  * }
  */
 export function Checker_reorderCandidates(receiver, signatures, callChainFlags, originals) {
+    return reorderCallCandidates(receiver, signatures, callChainFlags, originals);
+}
+function reorderCallCandidates(receiver, signatures, callChainFlags, originals, moveOccurrence) {
     let lastParent;
     let lastSymbol;
     let index = 0;
@@ -3343,7 +3494,8 @@ export function Checker_reorderCandidates(receiver, signatures, callChainFlags, 
     let spliceIndex = 0;
     let specializedIndex = -1;
     let result = [];
-    for (let signature of signatures) {
+    for (let originalIndex = 0; originalIndex < signatures.length; originalIndex++) {
+        let signature = signatures[originalIndex];
         const original = signature;
         let symbol;
         let parent;
@@ -3379,6 +3531,7 @@ export function Checker_reorderCandidates(receiver, signatures, callChainFlags, 
         }
         if (original !== undefined && signature !== undefined)
             originals?.set(original, signature);
+        moveOccurrence?.(originalIndex, spliceIndex);
         result = slices.Insert(result, spliceIndex, signature);
     }
     return result;
@@ -3580,7 +3733,7 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
                 retainRejectedCallSelection(receiver, evidenceDecision, output, application, selectedArguments, undefined);
                 return undefined;
             }
-            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, candidate, selectedArguments, application);
+            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, candidate, selectedArguments, application, 0);
             evidenceAccepted = true;
             return candidate;
         }
@@ -3681,7 +3834,7 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
                 }
             }
             s.candidates[candidateIndex] = checkCandidate;
-            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, checkCandidate, selectedArguments, application, inferenceContext);
+            retainApplicableCallSelection(receiver, evidenceDecision, s.node, output, checkCandidate, selectedArguments, application, candidateIndex, inferenceContext);
             evidenceAccepted = true;
             return checkCandidate;
         }
@@ -3696,7 +3849,9 @@ function Checker_chooseOverloadWithSelectedArguments(receiver, s, relation, outp
     }
     return undefined;
 }
-function retainApplicableCallSelection(receiver, frame, node, output, signature, selectedArguments, application, inferenceContext) {
+const notInterfaceCall = { kind: "not-interface" };
+const unavailableInterfaceCall = { kind: "unavailable" };
+function retainApplicableCallSelection(receiver, frame, node, output, signature, selectedArguments, application, candidateIndex, inferenceContext) {
     if (output === undefined) {
         return;
     }
@@ -3706,9 +3861,15 @@ function retainApplicableCallSelection(receiver, frame, node, output, signature,
     if (application === undefined || !hasInstantiatedCallApplication(application, signature)) {
         throw new Error("Selected call facts lost their actual instantiated original application.");
     }
+    admitNativeChecker(receiver, "work");
+    const occurrence = output.occurrenceAt?.(candidateIndex);
+    const declaration = occurrence === undefined ? application.signatureShape.declaration : undefined;
+    const interfaceApplication = occurrence ?? ((declaration?.Kind === KindCallSignature || declaration?.Kind === KindMethodSignature) &&
+        declaration.Parent?.Kind === KindInterfaceDeclaration ? unavailableInterfaceCall : notInterfaceCall);
     output.selection = Object.freeze({
         signature,
         application,
+        interfaceApplication,
         selectedArguments: Object.freeze(selectedArguments.slice()),
         inferenceContributions: selectedCallInferenceEvidence(selectedCallFrameInferenceJournal(receiver, frame), inferenceContext),
         parameters: buildResolvedCallSelectedSignatureParameters(receiver, signature),
@@ -4943,6 +5104,7 @@ export function Checker_getContextualSignature(receiver, node) {
  * }
  */
 export function Checker_createUnionSignature(receiver, sig, unionSignatures) {
+    admitNativeChecker(receiver, "retained");
     const result = Checker_cloneSignature(receiver, sig, undefined);
     result.composite = { isUnion: true, signatures: unionSignatures };
     result.target = undefined;
@@ -6015,7 +6177,8 @@ export function Checker_getBaseConstructorTypeOfClass(receiver, t) {
     if (!Checker_pushTypeResolution(receiver, t, TypeSystemPropertyNameResolvedBaseConstructorType)) {
         return receiver.errorType;
     }
-    const baseConstructorType = Checker_checkExpression(receiver, Node_Expression(baseTypeNode));
+    const expression = Node_Expression(baseTypeNode);
+    const baseConstructorType = Checker_checkExpression(receiver, expression);
     if ((baseConstructorType.flags & (TypeFlagsObject | TypeFlagsIntersection)) !== 0) {
         Checker_resolveStructuredTypeMembers(receiver, baseConstructorType);
     }
@@ -6026,8 +6189,13 @@ export function Checker_getBaseConstructorTypeOfClass(receiver, t) {
         }
         return data.resolvedBaseConstructorType;
     }
+    if (baseConstructorType === receiver.errorType) {
+        const source = sourceTypeAnswer(receiver, expression, baseConstructorType);
+        retainHeritageFailure(receiver, baseTypeNode, source?.causes[0]);
+    }
     if ((baseConstructorType.flags & TypeFlagsAny) === 0 && baseConstructorType !== receiver.nullWideningType && !Checker_isConstructorType(receiver, baseConstructorType)) {
-        const err = Checker_error(receiver, Node_Expression(baseTypeNode), Type_0_is_not_a_constructor_function_type, Checker_TypeToString(receiver, baseConstructorType));
+        const err = Checker_error(receiver, expression, Type_0_is_not_a_constructor_function_type, Checker_TypeToString(receiver, baseConstructorType));
+        retainHeritageFailure(receiver, baseTypeNode, err);
         if ((baseConstructorType.flags & TypeFlagsTypeParameter) !== 0) {
             const constraint = Checker_getConstraintFromTypeParameter(receiver, baseConstructorType);
             let ctorReturn = receiver.unknownType;
@@ -6675,6 +6843,9 @@ export function Checker_getSignaturesOfStructuredType(receiver, t, kind) {
         return [];
     }
     const resolved = Checker_resolveStructuredTypeMembers(receiver, t);
+    const count = kind === SignatureKindCall ? resolved.callSignatureCount : resolved.signatures.length - resolved.callSignatureCount;
+    admitNativeChecker(receiver, "work", count);
+    admitNativeChecker(receiver, "retained", 1 + count);
     if (kind === SignatureKindCall) {
         return resolved.signatures.slice(0, resolved.callSignatureCount);
     }
@@ -7721,9 +7892,11 @@ export function Checker_isTypeUsableAsIndexSignatureDeclaration(receiver, t) {
  * }
  */
 export function Checker_getReturnTypeOfSignature(receiver, sig) {
-    if (sig.resolvedReturnType !== undefined) {
-        return sig.resolvedReturnType;
-    }
+    admitNativeChecker(receiver, "work");
+    const ready = sig.resolvedReturnType;
+    if (ready !== undefined)
+        return ready;
+    markNativeCheckerProvisional(receiver);
     if (!Checker_pushTypeResolution(receiver, sig, TypeSystemPropertyNameResolvedReturnType)) {
         return receiver.errorType;
     }
@@ -7732,7 +7905,16 @@ export function Checker_getReturnTypeOfSignature(receiver, sig) {
         t = Checker_instantiateType(receiver, Checker_getReturnTypeOfSignature(receiver, sig.target), sig.mapper);
     }
     else if (sig.composite !== undefined) {
-        t = Checker_instantiateType(receiver, Checker_getUnionOrIntersectionType(receiver, core.Map(sig.composite.signatures, (signature) => Checker_getReturnTypeOfSignature(receiver, signature)), sig.composite.isUnion, UnionReductionSubtype), sig.mapper);
+        const composite = sig.composite;
+        const rows = composite.signatures;
+        const count = rows.length;
+        admitNativeChecker(receiver, "retained", count + 1);
+        const results = [];
+        for (let position = 0; position < count; position += 1) {
+            admitNativeChecker(receiver, "work");
+            results.push(Checker_getReturnTypeOfSignature(receiver, rows[position]));
+        }
+        t = Checker_instantiateType(receiver, Checker_getUnionOrIntersectionType(receiver, results, composite.isUnion, UnionReductionSubtype), sig.mapper);
     }
     else {
         t = Checker_getReturnTypeFromAnnotation(receiver, sig.declaration);
@@ -7769,10 +7951,13 @@ export function Checker_getReturnTypeOfSignature(receiver, sig) {
         }
         t = receiver.anyType;
     }
-    if (sig.resolvedReturnType === undefined) {
-        sig.resolvedReturnType = t;
-    }
-    return sig.resolvedReturnType;
+    admitNativeChecker(receiver, "work");
+    const alreadyCompleted = sig.resolvedReturnType;
+    if (alreadyCompleted !== undefined)
+        return alreadyCompleted;
+    admitNativeChecker(receiver, "retained");
+    sig.resolvedReturnType = t;
+    return t;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getNonCircularReturnTypeOfSignature","kind":"method","status":"implemented","sigHash":"d0801936cd6491f24fcb7580847fd22c4177dc24ab088d45828e2fd19cfc8ffe","bodyHash":"af76c2327b22408270ff0ac74c48ddc3edb8209e6d8764300082981a49b141ce"}
@@ -8510,7 +8695,9 @@ export function Checker_getDefaultConstructSignatures(receiver, classType) {
 export function Checker_getArrayMemberCallSignatures(receiver, t) {
     let memberName = "";
     const types = Type_Types(t);
+    let readonlyArray = false;
     for (let i = 0; i < types.length; i++) {
+        admitNativeChecker(receiver, "work");
         const type_ = types[i];
         if ((type_.objectFlags & ObjectFlagsInstantiated) === 0 || type_.symbol === undefined || type_.symbol.Parent === undefined || !Checker_isArrayOrTupleSymbol(receiver, type_.symbol.Parent)) {
             return undefined;
@@ -8521,12 +8708,14 @@ export function Checker_getArrayMemberCallSignatures(receiver, t) {
         else if (memberName !== type_.symbol.Name) {
             return undefined;
         }
+        readonlyArray ||= Checker_isReadonlyArraySymbol(receiver, type_.symbol.Parent);
     }
     const arrayArg = Checker_mapType(receiver, t, (type_) => {
+        admitNativeChecker(receiver, "work");
         const arrayTarget = Checker_isReadonlyArraySymbol(receiver, type_.symbol.Parent) ? receiver.globalReadonlyArrayType : receiver.globalArrayType;
         return TypeMapper_Map(Type_Mapper(type_), InterfaceType_TypeParameters(Type_AsInterfaceType(arrayTarget))[0]);
     });
-    const arrayType = Checker_createArrayTypeEx(receiver, arrayArg, someType(t, (type_) => Checker_isReadonlyArraySymbol(receiver, type_.symbol.Parent)));
+    const arrayType = Checker_createArrayTypeEx(receiver, arrayArg, readonlyArray);
     return Checker_getSignaturesOfType(receiver, Checker_getTypeOfPropertyOfType(receiver, arrayType, memberName), SignatureKindCall);
 }
 /**
@@ -8605,75 +8794,101 @@ export function Checker_getArrayMemberCallSignatures(receiver, t) {
  * }
  */
 export function Checker_getUnionSignatures(receiver, signatureLists) {
-    let result = [];
+    admitNativeChecker(receiver, "retained");
+    const result = [];
     let indexWithLengthOverOne = 0;
     let countLengthOverOne = 0;
-    for (let i = 0; i < signatureLists.length; i++) {
-        if (signatureLists[i].length === 0) {
-            return [];
+    for (let listIndex = 0; listIndex < signatureLists.length; listIndex++) {
+        admitNativeChecker(receiver, "work");
+        const signatures = signatureLists[listIndex];
+        if (signatures.length === 0) {
+            result.length = 0;
+            return result;
         }
-        if (signatureLists[i].length > 1) {
-            indexWithLengthOverOne = i;
+        if (signatures.length > 1) {
+            indexWithLengthOverOne = listIndex;
             countLengthOverOne++;
         }
-        for (const signature of signatureLists[i]) {
+        for (let signatureIndex = 0; signatureIndex < signatures.length; signatureIndex++) {
+            admitNativeChecker(receiver, "work");
+            const signature = signatures[signatureIndex];
             // Only process signatures with parameter lists that aren't already in the result list
             if (result.length === 0 || Checker_findMatchingSignature(receiver, result, signature, false, false, true) === undefined) {
-                const unionSignatures = Checker_findMatchingSignatures(receiver, signatureLists, signature, i);
+                const unionSignatures = Checker_findMatchingSignatures(receiver, signatureLists, signature, listIndex);
                 if (unionSignatures !== undefined && unionSignatures.length !== 0) {
                     let s = signature;
                     // Union the result types when more than one signature matches
                     if (unionSignatures.length > 1) {
                         let thisParameter = signature.thisParameter;
-                        const firstThisParameterOfUnionSignatures = core.FirstNonNil(unionSignatures, (sig) => {
-                            return sig.thisParameter;
-                        });
+                        let firstThisParameterOfUnionSignatures;
+                        for (let matchIndex = 0; matchIndex < unionSignatures.length; matchIndex++) {
+                            admitNativeChecker(receiver, "work");
+                            firstThisParameterOfUnionSignatures = unionSignatures[matchIndex].thisParameter;
+                            if (firstThisParameterOfUnionSignatures !== undefined)
+                                break;
+                        }
                         if (firstThisParameterOfUnionSignatures !== undefined) {
-                            const thisType = Checker_getIntersectionType(receiver, core.MapNonNil(unionSignatures, (sig) => {
-                                if (sig.thisParameter !== undefined) {
-                                    return Checker_getTypeOfSymbol(receiver, sig.thisParameter);
+                            admitNativeChecker(receiver, "retained");
+                            const thisTypes = [];
+                            for (let matchIndex = 0; matchIndex < unionSignatures.length; matchIndex++) {
+                                admitNativeChecker(receiver, "work");
+                                const parameter = unionSignatures[matchIndex].thisParameter;
+                                if (parameter !== undefined) {
+                                    const type = Checker_getTypeOfSymbol(receiver, parameter);
+                                    if (type !== undefined) {
+                                        admitNativeChecker(receiver, "retained");
+                                        thisTypes.push(type);
+                                    }
                                 }
-                                return undefined;
-                            }));
+                            }
+                            const thisType = Checker_getIntersectionType(receiver, thisTypes);
                             thisParameter = Checker_createSymbolWithType(receiver, firstThisParameterOfUnionSignatures, thisType);
                         }
                         s = Checker_createUnionSignature(receiver, signature, unionSignatures);
                         s.thisParameter = thisParameter;
                     }
-                    result = [...result, s];
+                    admitNativeChecker(receiver, "retained");
+                    result.push(s);
                 }
             }
         }
     }
-    if (result.length === 0 && countLengthOverOne <= 1) {
+    if (result.length === 0 && signatureLists.length !== 0 && countLengthOverOne <= 1) {
         // No sufficiently similar signature existed to subsume all the other signatures in the union - time to see if we can make a single
         // signature that handles all of them. We only do this when there are overloads in only one constituent. (Overloads are conditional in
         // nature and having overloads in multiple constituents would necessitate making a power set of signatures from the type, whose
         // ordering would be non-obvious)
+        admitNativeChecker(receiver, "work");
         const masterList = signatureLists[indexWithLengthOverOne];
-        let results = slices.Clone(masterList) ?? [];
-        for (const signatures of signatureLists) {
+        admitNativeChecker(receiver, "work", masterList.length);
+        admitNativeChecker(receiver, "retained", masterList.length);
+        for (let masterIndex = 0; masterIndex < masterList.length; masterIndex++)
+            result.push(masterList[masterIndex]);
+        for (let listIndex = 0; listIndex < signatureLists.length; listIndex++) {
+            admitNativeChecker(receiver, "work");
+            const signatures = signatureLists[listIndex];
             if (!core.Same(signatures, masterList)) {
+                admitNativeChecker(receiver, "work");
                 const signature = signatures[0];
                 if (signature === undefined) {
                     throw new globalThis.Error("getUnionSignatures bails early on empty signature lists and should not have empty lists on second pass");
                 }
-                if (signature.typeParameters.length !== 0 && core.Some(results, (s) => {
-                    return s.typeParameters.length !== 0 && !Checker_compareTypeParametersIdentical(receiver, signature.typeParameters, s.typeParameters);
-                })) {
-                    results = [];
+                if (signature.typeParameters.length !== 0) {
+                    for (let resultIndex = 0; resultIndex < result.length; resultIndex++) {
+                        admitNativeChecker(receiver, "work");
+                        const parameters = result[resultIndex].typeParameters;
+                        if (parameters.length !== 0 && !Checker_compareTypeParametersIdentical(receiver, signature.typeParameters, parameters)) {
+                            result.length = 0;
+                            return result;
+                        }
+                    }
                 }
-                else {
-                    results = core.Map(results, (sig) => {
-                        return Checker_combineUnionOrIntersectionMemberSignatures(receiver, sig, signature, true);
-                    });
-                }
-                if (results.length === 0) {
-                    break;
+                for (let resultIndex = 0; resultIndex < result.length; resultIndex++) {
+                    admitNativeChecker(receiver, "work");
+                    result[resultIndex] = Checker_combineUnionOrIntersectionMemberSignatures(receiver, result[resultIndex], signature, true);
                 }
             }
         }
-        result = results;
     }
     return result;
 }
@@ -8747,6 +8962,8 @@ export function Checker_combineUnionOrIntersectionMemberSignatures(receiver, lef
     else {
         leftSignatures = [left];
     }
+    admitNativeChecker(receiver, "work", leftSignatures.length);
+    admitNativeChecker(receiver, "retained", leftSignatures.length + 2);
     result.composite = { isUnion, signatures: [...leftSignatures, right] };
     if (paramMapper !== undefined) {
         if (left.composite !== undefined && left.composite.isUnion === isUnion && left.mapper !== undefined) {
@@ -8849,8 +9066,10 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
     }
     const eitherHasEffectiveRest = Checker_hasEffectiveRestParameter(receiver, left) || Checker_hasEffectiveRestParameter(receiver, right);
     const needsExtraRestElement = eitherHasEffectiveRest && !Checker_hasEffectiveRestParameter(receiver, longest);
+    admitNativeChecker(receiver, "retained", 1 + longestCount + Number(needsExtraRestElement));
     const params = new Array(longestCount + core.IfElse(needsExtraRestElement, 1, 0));
     for (let i = 0; i < longestCount; i++) {
+        admitNativeChecker(receiver, "work");
         let longestParamType = Checker_tryGetTypeAtPosition(receiver, longest, i);
         if (longest === right) {
             longestParamType = Checker_instantiateType(receiver, longestParamType, mapper);
@@ -8896,6 +9115,7 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
         params[i] = paramSymbol;
     }
     if (needsExtraRestElement) {
+        admitNativeChecker(receiver, "work");
         const restParamSymbol = Checker_newSymbolEx(receiver, SymbolFlagsFunctionScopedVariable, "args", CheckFlagsRestParameter);
         const links = LinkStore_Get(receiver.valueSymbolLinks, restParamSymbol);
         links.resolvedType = Checker_createArrayType(receiver, Checker_getTypeAtPosition(receiver, shorter, longestCount));
@@ -8908,6 +9128,7 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.appendSignatures","kind":"method","status":"implemented","sigHash":"5c3fa0c2ecdf16edcebf284c72274319cdda4a79a191179ae327b923d4a4b8ed","bodyHash":"96792b8ff2bfc0529611434531cbc32a79e38f9f8376c2972e6636091a2bdaa8"}
+ * @tsgo-override {"category":"extension-host","allow":["body"],"reason":"The actual append may carry its winning native call occurrence at the same ordinal without changing signature comparison or order."}
  *
  * Go source:
  * func (c *Checker) appendSignatures(signatures []*Signature, newSignatures []*Signature) []*Signature {
@@ -8922,9 +9143,15 @@ export function Checker_combineUnionOrIntersectionParameters(receiver, left, rig
  * }
  */
 export function Checker_appendSignatures(receiver, signatures, newSignatures) {
+    return appendSignaturesWithOccurrences(receiver, signatures, newSignatures);
+}
+export function appendSignaturesWithOccurrences(receiver, signatures, newSignatures, appendOccurrence) {
     let result = signatures ?? [];
-    for (const sig of (newSignatures ?? [])) {
+    const offered = newSignatures ?? [];
+    for (let original = 0; original < offered.length; original++) {
+        const sig = offered[original];
         if (result.length === 0 || core.Every(result, (s) => Checker_compareSignaturesIdentical(receiver, s, sig, false, false, false, (source, target) => Checker_compareTypesIdentical(receiver, source, target)) === TernaryFalse)) {
+            appendOccurrence?.(original, result.length);
             result = [...result, sig];
         }
     }
@@ -9438,14 +9665,20 @@ export function Checker_getTypeParameterFromMappedType(receiver, t) {
  * }
  */
 export function Checker_forEachMappedTypePropertyKeyTypeAndIndexSignatureKeyType(receiver, t, include, stringsOnly, cb) {
-    for (const prop of Checker_getPropertiesOfType(receiver, t)) {
+    const properties = Checker_getPropertiesOfType(receiver, t);
+    for (let position = 0; position < properties.length; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const prop = properties[position];
         cb(Checker_getLiteralTypeFromProperty(receiver, prop, include, false));
     }
     if ((t.flags & TypeFlagsAny) !== 0) {
         cb(receiver.stringType);
     }
     else {
-        for (const info of Checker_getIndexInfosOfType(receiver, t)) {
+        const indices = Checker_getIndexInfosOfType(receiver, t);
+        for (let position = 0; position < indices.length; position += 1) {
+            admitNativeChecker(receiver, "work");
+            const info = indices[position];
             if (!stringsOnly || (info.keyType.flags & (TypeFlagsString | TypeFlagsTemplateLiteral)) !== 0) {
                 cb(info.keyType);
             }
@@ -9974,6 +10207,7 @@ export function Checker_newTypeParameter(receiver, symbol_) {
  * }
  */
 export function Checker_newSignature(receiver, flags, declaration, typeParameters, thisParameter, parameters, resolvedReturnType, resolvedTypePredicate, minArgumentCount, constructorClass) {
+    admitNativeChecker(receiver, "retained");
     const sig = { checkerId: receiver.id, constructorClass };
     sig.flags = flags;
     sig.declaration = declaration;

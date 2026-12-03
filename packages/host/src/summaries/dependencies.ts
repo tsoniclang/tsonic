@@ -2,11 +2,11 @@ import type { DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { BodyId, DefId, NodeRef } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
-import type { ResolvedCallee, TirApplication, TirNode, TirProtocol, TypedOperation } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TypedOperation } from "../ir-tir/contract.js";
+import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { DependenciesOf } from "./contract.js";
 
@@ -15,12 +15,12 @@ function selected<Value>(outcome: RuleOutcome<Value>): Value {
   return outcome.decision;
 }
 
-function callableBody(node: TirNode): TirNode | null {
+function callableSyntax(node: TirNode): boolean {
   switch (node.kind) {
     case "FunctionDeclaration": case "FunctionExpression": case "ArrowFunction":
     case "MethodDeclaration": case "Constructor": case "GetAccessor": case "SetAccessor":
-      return node.body;
-    default: return null;
+      return true;
+    default: return false;
   }
 }
 
@@ -100,6 +100,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return add(at, "initializer", target);
   };
   const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"]): DataflowStop | null => {
+    if ("kind" in value) throw new TypeError("A virtual application requires its actual receiver-specific invocation and effects.");
     const stop = callee(at, value.callee, reason);
     if (stop !== null) return stop;
     for (let position = 0; position < value.arguments.length; position += 1) {
@@ -110,13 +111,27 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       if (argument.kind !== "omitted" || argument.value.kind !== "initializer") continue;
       const lookup = chargeWork(account, 1);
       if (lookup !== null) return lookup;
-      const target = deps.initializerAt(at, argument.value.instance);
+      const target = deps.initializerAt(at, { instance: argument.value.instance, parameter: argument.parameter, callee: value.callee });
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
       if (target === null || target.kind !== "body" || !sameInstance(target.execution.instance, argument.value.instance))
         throw new TypeError("An omitted default retains its actual selected initializer instance and entry.");
       const added = add(at, "initializer", target);
       if (added !== null) return added;
+    }
+    return null;
+  };
+  const construction = (at: NodeRef, value: TirClassConstruction): DataflowStop | null => {
+    for (let position = 0; position < value.steps.length; position += 1) {
+      const row = chargeWork(account, 1);
+      if (row !== null) return row;
+      const step = value.steps[position];
+      if (step === undefined) throw new TypeError("A selected construction plan has dense ordered placements.");
+      const room = chargeResultEntries(account, step.kind === "initialize-field" ? 2 : 1);
+      if (room !== null) return room;
+      const stop = step.kind === "initialize-field" ? add(at, "initializer", { kind: "body", execution: { instance: step.initializer, provided: 0 } })
+        : add(at, "constructor", { kind: "body", execution: step.execution });
+      if (stop !== null) return stop;
     }
     return null;
   };
@@ -137,16 +152,15 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     }
     return null;
   };
-  const visit = (node: TirNode): DataflowStop | null => {
+  let selectedTarget = false;
+  const visit = (node: TirNode, accountedTarget: boolean): DataflowStop | null => {
     const at: NodeRef = { body: input.tir.body, node: node.id };
     switch (node.kind) {
-      case "FunctionDeclaration": case "MethodDeclaration": case "Constructor":
-      case "GetAccessor": case "SetAccessor":
-        return node.body === null ? null : callable(at, node.tsonic.definition);
       case "ArrowFunction": case "FunctionExpression": return callable(at, node.tsonic.callable.definition);
       case "Identifier": case "PrivateIdentifier": case "QualifiedName": {
         const name = node.tsonic;
         if ((name.role === "value" || name.role === "shorthand-value") && name.resolution.kind === "definition") {
+          if (accountedTarget) return null;
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;
           const values = deps.callableEntriesAt(at, name.resolution.definition);
@@ -155,30 +169,38 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         return null;
       }
       case "CallExpression": case "TaggedTemplateExpression": case "NewExpression": {
-        const stop = application(at, selected(node.tsonic.application), node.kind === "NewExpression" ? "constructor" : "call");
-        if (stop !== null) return stop;
-        if (node.kind === "NewExpression") {
-          const lookup = chargeWork(account, 1);
-          if (lookup !== null) return lookup;
-          return entries(at, "dispatch", deps.dispatchEntriesAt(at));
+        const phase = node.tsonic;
+        if ("classConstruction" in phase) {
+          selectedTarget = true;
+          return construction(at, phase.classConstruction);
         }
+        if (!("application" in phase)) return null;
+        const applied = selected(phase.application);
+        const stop = application(at, applied, "call");
+        if (stop !== null) return stop;
+        selectedTarget = true;
         return null;
       }
       case "Decorator": return application(at, selected(node.tsonic.application), "call");
       case "PropertyAccessExpression": case "ElementAccessExpression": {
         const value = node.tsonic;
-        if (value.role === "declaration-name-expression") return null;
+        if ("index" in value || value.role !== "value" && value.role !== "assignment-target") return null;
         const member = selected(value.selection);
         const read = value.role === "value" || value.access.kind === "read-write";
         const getter = read && member.getter !== null ? callee(at, member.getter, "getter") : null;
         if (getter !== null) return getter;
         return value.role === "assignment-target" && member.setter !== null ? callee(at, member.setter, "setter") : null;
       }
-      case "VariableDeclaration": case "Parameter":
-        return node.tsonic.initializer === null ? null : initializer(at, node.tsonic.initializer);
-      case "PropertyDeclaration": case "EnumMember":
-        return node.tsonic.initializer === null ? null : initializer(at, node.tsonic.initializer);
-      case "YieldExpression": case "AwaitExpression": case "SpreadElement":
+      case "VariableDeclaration":
+        return !("initializer" in node.tsonic) || node.tsonic.initializer === null || layoutBindingOf(node.initializer) !== null ? null : initializer(at, node.tsonic.initializer);
+      case "PropertyDeclaration":
+        return node.tsonic.placement !== "static" || node.tsonic.initializer === null ? null : initializer(at, node.tsonic.initializer);
+      case "ClassStaticBlockDeclaration": return initializer(at, node.tsonic.template.body);
+      case "BindingElement":
+        return node.tsonic.role !== "field-binding" || node.tsonic.present === null || node.tsonic.initializer === null
+          ? null : initializer(at, node.tsonic.initializer);
+      case "SpreadElement": return "role" in node.tsonic ? null : protocol(at, selected(node.tsonic.protocol));
+      case "YieldExpression": case "AwaitExpression":
       case "ForInStatement": case "ForOfStatement": return protocol(at, selected(node.tsonic.protocol));
       case "BinaryExpression": {
         const binary = node.tsonic;
@@ -228,17 +250,31 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     if (parameterIndex !== signature.parameters.length)
       throw new TypeError("Execution headers retain every actual selected ordinary formal.");
   }
-  const stack: { readonly children: Generator<TirNode, void, undefined>; readonly skip: TirNode | null; readonly callable: boolean }[] = [];
-  let currentNode: TirNode | null = input.tir.root;
-  while (currentNode !== null || stack.length !== 0) {
-    if (currentNode !== null) {
-      const admission = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
+  const stack: { readonly children: Iterator<TirChapterSyntaxSlot>; readonly callable: boolean; readonly placed: boolean;
+    readonly target: boolean; readonly targetField: string }[] = [];
+  let subject: TirTypedSyntax | null = tirBodySyntaxOf(input.tir.root);
+  let accountedTarget = false;
+  while (subject !== null || stack.length !== 0) {
+    if (subject !== null) {
+      const admission = chargeWork(account, 1);
       if (admission !== null) return admission;
-      const stop = visit(currentNode);
+      selectedTarget = false;
+      const node: TirNode | null = subject.kind === "ordinary" ? subject.node : null;
+      if (node?.kind === "EnumDeclaration" || node?.kind === "CallExpression" && "layout" in node.tsonic) {
+        subject = null;
+        continue;
+      }
+      const growth = chargeResultEntries(account, 4);
+      if (growth !== null) return growth;
+      const stop = node === null ? null : visit(node, accountedTarget);
       if (stop !== null) return stop;
-      const skip = callableBody(currentNode);
-      stack.push({ children: iterateChildrenOfSyntax(currentNode), skip, callable: skip !== null });
-      currentNode = null;
+      const placed = subject.kind === "formal" || (node?.kind === "VariableDeclaration" || node?.kind === "PropertyDeclaration" || node?.kind === "BindingElement")
+        && "initializer" in node.tsonic && node.tsonic.initializer !== null;
+      stack.push({ children: chapterSyntaxSlots(subject)[Symbol.iterator](),
+        callable: node !== null && (node.kind === "ClassStaticBlockDeclaration" || callableSyntax(node)),
+        placed, target: node?.kind === "ParenthesizedExpression" ? accountedTarget : selectedTarget,
+        targetField: node?.kind === "TaggedTemplateExpression" ? "tag" : "expression" });
+      subject = null;
     }
     const frame = stack[stack.length - 1];
     if (frame === undefined) throw new TypeError("Dependency traversal retains an actual charged frame.");
@@ -246,7 +282,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     if (read !== null) return read;
     const child = frame.children.next();
     if (child.done) stack.pop();
-    else if (child.value !== frame.skip && !(frame.callable && child.value.kind === "Parameter")) currentNode = child.value;
+    else {
+      const field = child.value.fields[0];
+      if (frame.placed && field === "initializer" || frame.callable && (field === "parameters" || field === "body")) continue;
+      const next = readChapterSyntaxSlot(child.value);
+      if (next === null || next.kind === "checked" || next.kind === "ready-callable") continue;
+      accountedTarget = field === frame.targetField && frame.target;
+      subject = next;
+    }
   }
   return { kind: "complete", value: { operations, dependencies } };
 };

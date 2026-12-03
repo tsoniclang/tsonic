@@ -4,6 +4,7 @@ import type { HirFieldBindingCapture, HirMemoryFieldCapture, HirMemoryLayoutCapt
 import type { HirBindingRequest, HirSourceNode } from "./verify-bindings.js";
 import type { HirChoiceShape, HirField, HirInventory, HirNodeEntry, HirRecordShape, HirReport, HirSchema, HirShape } from "./verify-syntax.js";
 import { hirCoreData } from "./text-data.js";
+import { unparenthesizedExpression } from "./walk.js";
 import { hirArray, hirChoice, hirDiscriminant, hirNumericIdentity, hirStringIdentity, hirLiteral, hirNullable, hirRecord, hirVariant,
   createSyntaxSchema, hirRecordChoices, walkHirData } from "./verify-syntax.js";
 
@@ -34,8 +35,10 @@ export function createHirSchema(): HirSchema {
     ["memory", captured(hirNullable(hirChoice("HirMemoryLayoutCapture", "HirMemoryFieldCapture")))],
   ]);
   const declaration: readonly HirField[] = ([...declarationFacts, ["definition", "DefId"]]);
+  const variableFields: readonly HirField[] = [...declarationFacts, ["declaration", "DeclarationTarget"], ["declaredType", captured(hirNullable("TyId"))],
+    ["inferredTypeBound", hirNullable(captured(hirChoice("TyId", "InferredStorageBound")))], ["initializer", hirNullable("BodyId")]];
   const classMetadata: readonly HirField[] = ([
-    ...declaration, ["parameters", hirArray("TypeParameterData")], ["heritage", hirArray("HirHeritage")], ["members", hirArray("DefId")],
+    ...declaration, ["parameters", hirArray("TypeParameterData")], ["members", hirArray("DefId")],
   ]);
   const pointerArguments: readonly HirField[] = ([
     ["exportName", "string"], ["arguments", hirArray(sourceReference)], ["typeArguments", hirArray(sourceReference)],
@@ -57,6 +60,8 @@ export function createHirSchema(): HirSchema {
     UnitRequest: hirRecord("UnitRequest", [["query", "string"], ["key", "KeyData"]]),
     UnitPosition: hirChoice(hirVariant("result", []), hirVariant("module-node", [["module", "ModuleId"], ["node", "NodeId"]]),
       hirVariant("source-node", [["node", "SourceNodeRef"]]), hirVariant("component", [["path", hirArray("KeyData")]]),
+      hirVariant("execution-result", [["execution", "string"]]),
+      hirVariant("execution-source-node", [["execution", "string"], ["node", "NodeRef"]]),
       hirVariant("inference-variable", [["group", "string"], ["variable", "number"]])),
     UnitRef: hirRecord("UnitRef", [["request", "UnitRequest"], ["position", "UnitPosition"]]),
     DiagnosticIdentity: hirChoice(hirVariant("checker", [["module", "ModuleId"], ["index", "number"]]),
@@ -67,7 +72,7 @@ export function createHirSchema(): HirSchema {
     HirBindingTarget: hirChoice("HirExportTarget", hirVariant("module", [["module", "ModuleId"]]),
       hirVariant("member", [["through", "HirExportTarget"], ["key", captured("MemberKey")], ["origins", captured(hirArray("MemberOrigin"))]]),
       hirVariant("unresolved", [["diagnostics", hirArray("CheckerDiagnosticRef")]])),
-    HirModuleExport: hirRecord("HirModuleExport", [["name", "string"], ["target", "HirExportTarget"]]),
+    HirModuleExport: hirRecord("HirModuleExport", [["name", "string"], ["target", "HirExportTarget"], ["typeOnlyStar", hirNullable(sourceReference)]]),
     HirModuleBinding: hirRecord("HirModuleBinding", [["occurrence", sourceReference], ["target", captured("HirBindingTarget")]]),
     CheckerDiagnosticRef: hirRecord("CheckerDiagnosticRef", [["module", "ModuleId"], ["index", "number"]]),
     ModuleId: hirStringIdentity("mod"),
@@ -103,6 +108,8 @@ export function createHirSchema(): HirSchema {
     MemberKey: hirChoice(hirVariant("text", [["value", "string"]]), hirVariant("number", [["value", "ExactRational"]]),
       hirVariant("symbol", [["declaration", "DefId"]])),
     MemberOrigin: hirChoice(hirVariant("declared", [["declaration", "DefId"]]), hirVariant("class-prototype", [["owner", "DefId"]]),
+      hirVariant("intrinsic", [["symbol", hirLiteral("global-this", "undefined")]]),
+      hirVariant("source-member", [["occurrence", "NodeRef"]]),
       hirVariant("mapped", [["owner", sourceReference], ["key", "MemberKey"]])),
     PassingMode: hirLiteral("by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"),
     ConstructionDefinition: hirRecord("ConstructionDefinition", [["occurrence", "NodeRef"], ["captures", hirArray("LocalRef")]]),
@@ -144,6 +151,7 @@ export function createHirSchema(): HirSchema {
     HirCheckerViews: hirRecord("HirCheckerViews", [["read", captured("TyId")], ["declared", captured(hirNullable("TyId"))], ["contextual", captured(hirNullable("TyId"))]]),
     ImportTarget: variants("ImportTarget", "target", [["project", [["module", "ModuleId"]]], ["library", [["module", "LibraryModuleIdentity"]]]]),
     HirResolution: hirChoice(hirVariant("local", [["local", "LocalRef"]]), "HirBindingTarget",
+      hirVariant("intrinsic-value", [["intrinsic", hirLiteral("undefined")]]),
       hirVariant("unavailable", [["reason", hirLiteral("checker-error", "parameter-dependent", "not-provided", "missing-original-component", "incomplete-association", "unsupported-checked-structure")], ["causes", hirArray("Cause")]])),
     HirAttribute: hirRecord("HirAttribute", [["declaration", "DefId"], ["occurrence", sourceReference], ["arguments", hirArray(sourceReference)]]),
     HirArgument: hirChoice(hirVariant("value", [["expression", "NodeId"]]), hirVariant("spread", [["expression", "NodeId"], ["tuple", captured(hirNullable(hirArray("TyId")))]])),
@@ -153,9 +161,14 @@ export function createHirSchema(): HirSchema {
     HirCallableEndpoint: hirRecord("HirCallableEndpoint", [["declaration", "DefId"], ["role", hirLiteral("advertised", "api-signature", "api-body")], ["signature", "SigId"], ["body", hirNullable("BodyId")]]),
     HirCandidate: hirRecord("HirCandidate", [["ordinal", "number"], ["declaration", "DefId"], ["appliedSignature", captured("SigId")],
       ["bindings", captured("BindingVector")], ["conditionalFailure", captured(hirNullable("Diagnostic"))], ["contributions", hirArray("HirInferenceContribution")]]),
-    HirApplication: variants("HirApplication", "kind", ["call", "construct", "accessor-get", "accessor-set"].map(kind => [kind, [
+    HirDeclaredOffer: hirRecord("HirDeclaredOffer", [["declaration", "DefId"], ["signature", "SigId"]]),
+    HirAuthoredOffers: hirRecord("HirAuthoredOffers", [["declarations", hirArray("HirDeclaredOffer")], ["selected", "number"]]),
+    HirConstructSelection: hirRecord("HirConstructSelection", [["targetClass", "ItemNodeRef"], ["instance", "TyId"],
+      ["offer", "SigId"], ["originalSignature", "SigId"], ["originalOwner", "ItemNodeRef"]]),
+    HirApplication: variants("HirApplication", "kind", ["call", "construct", "base-initialization", "accessor-get", "accessor-set"].map(kind => [kind, [
       ["receiver", hirNullable("NodeId")], ["arguments", hirArray("HirArgument")], ["typeArguments", hirArray("TyId")],
       ["candidates", captured("CandidateListId")], ["resolvedSignature", captured(hirNullable("SigId"))],
+      kind === "construct" || kind === "base-initialization" ? ["selection", hirNullable("HirConstructSelection")] : ["authoredOffers", hirNullable("HirAuthoredOffers")],
     ]])),
     HirCandidateList: hirRecord("HirCandidateList", [["id", "CandidateListId"], ["candidates", hirArray("HirCandidate")]]),
     HirProtocolFact: variants("HirProtocolFact", "kind", [
@@ -168,7 +181,7 @@ export function createHirSchema(): HirSchema {
       ["dispose", [["subject", "NodeId"], ["asynchronous", "boolean"], ["signature", "SigId"]]],
     ]),
     HirStoragePlace: hirRecord("HirStoragePlace", [["base", hirChoice(hirVariant("root", [["resolution", "HirResolution"]]),
-      hirVariant("place", [["node", "NodeId"]]))], ["step", hirNullable(hirChoice(hirVariant("member", [["key", "MemberKey"],
+      hirVariant("place", [["node", "NodeId"]]), hirVariant("receiver", [["node", "NodeId"]]))], ["step", hirNullable(hirChoice(hirVariant("member", [["key", "MemberKey"],
         ["origins", hirArray("MemberOrigin")]]), hirVariant("index", [["expression", "NodeId"]]), hirVariant("deref", [])))],
       ["read", captured("TyId")], ["write", captured(hirNullable("TyId"))]]),
     HirMemoryGeometryCapture: hirRecord("HirMemoryGeometryCapture", [["source", captured("TyId")],
@@ -179,13 +192,12 @@ export function createHirSchema(): HirSchema {
     HirMemoryLayoutCapture: variants("HirMemoryLayoutCapture", "kind", [
       ["data-layout", [["declaration", captured("DefId")], ["fingerprint", captured("string")],
         ["byteOrder", captured(hirLiteral("little", "big"))], ["addressWidth", captured(hirLiteral(32, 64))]]],
-      ["value", [["geometry", "HirMemoryGeometryCapture"], ["fieldsExpression", hirNullable(sourceReference)], ["fields", captured(hirArray(sourceReference))]]],
+      ["value", [["geometry", "HirMemoryGeometryCapture"], ["fieldExpressions", hirArray(sourceReference)], ["fields", captured(hirArray(sourceReference))]]],
       ["array", [["geometry", "HirMemoryGeometryCapture"], ["extentExpression", hirNullable(sourceReference)], ["length", captured("bigint")],
         ["runtimeBase", captured(hirLiteral("number", "bigint"))], ["elementExpression", hirNullable(sourceReference)], ["element", captured(sourceReference)]]],
     ], layoutCommon),
     HirMemoryFieldCapture: hirVariant("field", [["occurrence", sourceReference], ["bindings", captured("BindingVector")],
-      ["source", captured("TyId")], ["selector", sourceReference], ["selection", captured(sourceReference)], ["key", captured("MemberKey")],
-      ["origins", captured(hirArray("MemberOrigin"))], ["selectedDeclarations", captured(hirArray("DefId"))], ["primary", captured(hirNullable("DefId"))],
+      ["source", captured("TyId")], ["selector", sourceReference],
       ["value", captured("TyId")], ["fieldLayoutExpression", hirNullable(sourceReference)], ["fieldLayout", captured(sourceReference)],
       ["byteOffsetExpression", hirNullable(sourceReference)], ["byteOffset", captured("bigint")],
       ["byteAlignmentExpression", hirNullable(sourceReference)], ["byteAlignment", captured("bigint")]]),
@@ -195,7 +207,8 @@ export function createHirSchema(): HirSchema {
     HirCapturedType: hirRecord("HirCapturedType", [["type", captured("TyId")], ["component", "TypeComponent"]]),
     HirFieldMarkerCapture: hirRecord("HirFieldMarkerCapture", [["name", "string"], ["typeNode", sourceReference], ["type", captured("TyId")], ["readonly", "boolean"]]),
     HirMarkersCapture: hirRecord("HirMarkersCapture", [["struct", hirNullable(hirRecord("Record", [["valueType", "boolean"], ["fields", captured(hirArray("HirFieldMarkerCapture"))]]))],
-      ["field", hirNullable("HirFieldMarkerCapture")], ["defaultValue", hirNullable(hirRecord("Record", [["typeNode", sourceReference], ["type", captured("TyId")]]))], ["jsString", "boolean"]]),
+      ["field", hirNullable("HirFieldMarkerCapture")], ["defaultValue", hirNullable(hirRecord("Record", [["typeNode", sourceReference], ["type", captured("TyId")]]))], ["jsString", "boolean"],
+      ["application", captured(hirNullable(hirRecord("HirMarkerApplication", [["role", hirLiteral("struct", "field")], ["occurrence", "NodeRef"], ["declaration", "DefId"]])))]]),
     HirPointerTypeCapture: hirChoice(hirVariant("raw-address", []), hirVariant("typed-location", [["pointee", "HirCapturedType"],
       ["mutability", hirLiteral("readonly", "readwrite", "unspecified")]]), hirVariant("native-pointer", [["declaration", "DefId"]]),
       hirVariant("function-pointer", [["declaration", "DefId"], ["parameters", hirArray("HirCapturedType")], ["result", "HirCapturedType"], ["abi", hirArray("string")]])),
@@ -270,6 +283,7 @@ export function createHirSchema(): HirSchema {
       ["value", [["value", "CheckedValue"], ["resolution", "HirResolution"]]],
       ["assignment-target", [["resolution", "HirResolution"], ["views", "HirCheckerViews"], ["place", captured("HirStoragePlace")], ["access", hirLiteral("write", "read-write")]]],
       ["declaration-name", [["declaration", "DeclarationTarget"]]],
+      ["enum-qualifier", [["resolution", "HirResolution"], ["nominal", "DefId"]]],
       ["property-name", [["key", captured("MemberKey")], ["origins", captured(hirArray("MemberOrigin"))]]],
       ["type-name", [["resolution", "HirResolution"]]], ["binding-name", [["binding", sourceReference]]], ["label", [["target", hirNullable("NodeRef")]]],
       ["private-name", [["declaration", "DefId"]]], ["shorthand-value", [["value", "CheckedValue"], ["resolution", "HirResolution"], ["key", captured("MemberKey")]]],
@@ -283,24 +297,35 @@ export function createHirSchema(): HirSchema {
     CheckedKeyword: variants("CheckedKeyword", "role", [["value", [["value", "CheckedValue"]]],
       ["type-literal", [["type", captured("TyId")], ["literal", "LiteralTypeValue"]]]], core),
     CheckedInstantiation: variants("CheckedInstantiation", "role", [["value", [["value", "CheckedValue"]]],
-      ["heritage", [["type", captured("TyId")], ["definition", captured("DefId")]]]], core),
-    CheckedAggregate: variants("CheckedAggregate", "role", [["value", [["value", "CheckedValue"]]], ["assignment-pattern", [["views", "HirCheckerViews"]]]], core),
+      ["heritage", [["type", captured("TyId")], ["declarations", captured(hirArray("DefId"))]]]], core),
+    CheckedAggregate: variants("CheckedAggregate", "role", [["value", [["value", "CheckedValue"]]], ["assignment-pattern", [["views", "HirCheckerViews"]]],
+      ["layout-quote", [["call", "NodeRef"], ["views", "HirCheckerViews"]]]], core),
     CheckedApplication: hirRecord("CheckedApplication", [...checkedValue, ...core, ["application", captured("HirApplication")]]),
     CheckedMember: variants("CheckedMember", "role", [["value", [["value", "CheckedValue"], ["origins", captured(hirArray("MemberOrigin"))], ["accessor", captured(hirNullable("HirApplication"))]]],
+      ["enum-member", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
+      ["array-extent", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
       ["assignment-target", [["views", "HirCheckerViews"], ["place", captured("HirStoragePlace")], ["access", hirLiteral("write", "read-write")],
         ["origins", captured(hirArray("MemberOrigin"))], ["accessor", captured(hirNullable("HirApplication"))]]]], core),
     CheckedProtocol: hirRecord("CheckedProtocol", [...checkedValue, ...core, ["protocol", captured("HirProtocolFact")]]),
     CheckedClosure: hirRecord("CheckedClosure", [...checkedValue, ...core, ["body", "BodyId"], ["captures", hirArray("LocalRef")]]),
     CheckedType: hirRecord("CheckedType", [...core, ["type", captured("TyId")], ["referencedDefinitions", hirArray("DefId")]]),
+    CheckedCallableType: hirRecord("CheckedCallableType", [...declaration, ["type", captured("TyId")], ["referencedDefinitions", hirArray("DefId")]]),
+    CheckedFieldSelector: hirRecord("CheckedFieldSelector", [...declaration, ["role", hirLiteral("layout-selector")], ["call", "NodeRef"], ["views", "HirCheckerViews"],
+      ["formal", "ItemNodeRef"], ["selection", "NodeRef"], ["ownerType", "TyId"], ["valueType", "TyId"], ["member", "MemberStorageSelection"]]),
+    MemberStorageSelection: hirRecord("MemberStorageSelection", [["key", "MemberKey"], ["origins", hirArray("MemberOrigin")],
+      ["selectedDeclarations", hirArray("DefId")], ["primary", hirNullable("DefId")], ["bindings", "BindingVector"]]),
     DeclarationTarget: hirChoice(hirVariant("local", [["local", "LocalRef"]]), hirVariant("definition", [["definition", "DefId"]])),
     CheckedCallable: hirRecord("CheckedCallable", [...declaration, ["parameters", hirArray("TypeParameterData")], ["signatures", hirArray("HirCallableEndpoint")], ["body", hirNullable("BodyId")]]),
     CheckedClass: hirRecord("CheckedClass", classMetadata),
     CheckedClassExpression: hirRecord("CheckedClassExpression", [...checkedValue, ...core, ...declarationFacts.filter(([field]) => field !== "core" && field !== "memory"),
-      ["definition", "DefId"], ["parameters", hirArray("TypeParameterData")], ["heritage", hirArray("HirHeritage")], ["members", hirArray("DefId")]]),
-    HirHeritage: hirRecord("HirHeritage", [["role", hirLiteral("extends", "implements")], ["type", "TyId"]]),
+      ["definition", "DefId"], ["parameters", hirArray("TypeParameterData")], ["members", hirArray("DefId")]]),
     CheckedTypeAlias: hirRecord("CheckedTypeAlias", [...declaration, ["parameters", hirArray("TypeParameterData")], ["type", captured("TyId")]]),
-    CheckedVariable: hirRecord("CheckedVariable", [...declarationFacts, ["declaration", "DeclarationTarget"], ["declaredType", captured(hirNullable("TyId"))], ["initializer", hirNullable("BodyId")]]),
-    CheckedEnum: hirRecord("CheckedEnum", [...declaration, ["members", hirArray("DefId")]]),
+    CheckedVariable: hirRecord("CheckedVariable", variableFields),
+    CheckedPatternVariable: hirRecord("CheckedPatternVariable", [...core, ["parent", "DefId"], ["declaredType", captured(hirNullable("TyId"))]]),
+    InferredStorageBound: hirRecord("InferredStorageBound", [["type", "TyId"], ["alias", "DefId"], ["sources", hirNullable(hirArray("LocalId"))]]),
+    CheckedEnumMember: hirRecord("CheckedEnumMember", [...variableFields, ["valueSource", hirNullable("EnumValueSource")]]),
+    EnumValueSource: hirRecord("EnumValueSource", [["definition", "DefId"], ["body", "BodyId"]]),
+    CheckedEnum: hirRecord("CheckedEnum", [...declaration, ["nominal", "DefId"], ["members", hirArray("DefId")]]),
     CheckedNamespace: hirRecord("CheckedNamespace", [...declaration, ["members", hirArray("DefId")]]),
     CheckedImport: hirRecord("CheckedImport", [...core, ["target", captured("ImportTarget")], ["bindings", hirArray(sourceReference)]]),
     CheckedExport: hirRecord("CheckedExport", [...core, ["target", captured(hirNullable("ImportTarget"))]]),
@@ -323,14 +348,17 @@ export function createHirSchema(): HirSchema {
       ["root", "BodyRoot"], ["captures", hirArray("LocalRef")], ["scopes", hirArray("HirLexicalScope")], ["asynchronous", "boolean"],
       ["generator", "boolean"], ["candidateLists", hirArray("HirCandidateList")], ["nestedBodies", hirArray("BodyId")]]),
     HirDeclarationEntry: hirRecord("HirDeclarationEntry", [["definition", "DefId"], ["node", "NodeId"]]),
-    HirUnaryOperator: hirLiteral("+", "-", "!", "~", "typeof", "void", "delete"),
+    HirUnaryOperator: hirLiteral("+", "-", "!", "~", "++", "--", "typeof", "void", "delete"),
     HirBinaryOperator: hirLiteral("+", "-", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "in", "instanceof"),
     ProofObligation: hirChoice(hirVariant("write-fit", [["ordinal", "number"], ["occurrence", "NodeRef"], ["value", "NodeRef"], ["destination", sourceReference], ["destinationType", "TyId"]]),
       hirVariant("operator", [["ordinal", "number"], ["occurrence", "NodeRef"], ["operator", hirChoice("HirUnaryOperator", "HirBinaryOperator")], ["operands", hirArray("NodeRef")]]),
       hirVariant("index", [["ordinal", "number"], ["occurrence", "NodeRef"], ["receiver", "NodeRef"], ["key", "NodeRef"]])),
     HirDiagnosticRoot: hirRecord("HirDiagnosticRoot", [["diagnostic", "number"], ["owner", sourceReference], ["obligations", hirArray("ProofObligation")]]),
+    HirModuleLink: hirRecord("HirModuleLink", [["declaration", "NodeId"], ["evaluation", hirLiteral("eager", "erased", "deferred")]]),
+    HirCallableFamily: hirRecord("HirCallableFamily", [["implementation", "DefId"], ["headers", hirArray("DefId")]]),
     HirModule: hirRecord("HirModule", [["module", "ModuleId"], ["tree", "SourceFile"], ["items", hirArray("HirDeclarationEntry")],
       ["bodies", hirArray("HirBody")], ["exports", hirArray("HirModuleExport")], ["bindings", hirArray("HirModuleBinding")],
+      ["moduleLinks", hirArray("HirModuleLink")], ["callableFamilies", hirArray("HirCallableFamily")],
       ["checkerDiagnostics", hirArray("Diagnostic")], ["obligations", hirArray("HirDiagnosticRoot")]]),
   });
 }
@@ -372,9 +400,9 @@ export function verifyHirPlaces(inventory: HirInventory, report: HirReport): voi
     const place = "place" in value ? value.place : null;
     if (place !== null && place.kind === "available" && place.value !== null) add(node, place.value);
     if (node.kind === "BinaryExpression" && node.tsonic.role === "assignment" && node.tsonic.target.kind === "available")
-      add(node.left, node.tsonic.target.value);
+      add(unparenthesizedExpression(node.left), node.tsonic.target.value);
     if ((node.kind === "PrefixUnaryExpression" || node.kind === "PostfixUnaryExpression") &&
-      node.tsonic.role === "update" && node.tsonic.target.kind === "available") add(node.operand, node.tsonic.target.value);
+      node.tsonic.role === "update" && node.tsonic.target.kind === "available") add(unparenthesizedExpression(node.operand), node.tsonic.target.value);
   }
   const known = new Map<HirNode, PlaceVertex>();
   for (const entry of inventory.entries) {
@@ -389,7 +417,7 @@ export function verifyHirPlaces(inventory: HirInventory, report: HirReport): voi
     }
   }
   for (const receiver of inventory.receivers) for (const entry of known.get(receiver.access.node)?.places ?? []) {
-    if (entry.place.base.kind === "root") continue;
+    if (entry.place.base.kind !== "place") continue;
     const target = inventory.entriesById.get(entry.place.base.node);
     if (target === undefined || target.ordinal < receiver.expression.ordinal || target.ordinal >= receiver.expression.end)
       entry.receiverViolation = true;
@@ -398,8 +426,22 @@ export function verifyHirPlaces(inventory: HirInventory, report: HirReport): voi
     const node = entry.owner.entry.node;
     const site: HirSite = { kind: "node", node: entry.owner.entry.source };
     if (entry.place.base.kind === "root") {
+      if (entry.place.base.resolution.kind === "intrinsic-value")
+        report("intrinsic-value-use", site, "an intrinsic value is not a storage root");
       if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
         report("place-access-base-in-receiver", site, "access base place must lie inside its actual receiver subtree");
+      continue;
+    }
+    if (entry.place.base.kind === "receiver") {
+      const actual = inventory.entriesById.get(entry.place.base.node);
+      const step = entry.place.step;
+      const index = step?.kind === "index" ? inventory.entriesById.get(step.expression) : undefined;
+      const matchingStep = node.kind === "PropertyAccessExpression" && step?.kind === "member"
+        || node.kind === "ElementAccessExpression" && step?.kind === "index" && step.expression === node.argumentExpression.id
+        && index?.node === node.argumentExpression && index.body === entry.owner.entry.body;
+      if (entry.owner.entry.body === null || node.kind !== "PropertyAccessExpression" && node.kind !== "ElementAccessExpression"
+        || actual?.node !== node.expression || actual.body !== entry.owner.entry.body || !matchingStep)
+        report("place-access-base-in-receiver", site, "member receiver must be the actual expression in the same body");
       continue;
     }
     const target = inventory.nodesById.get(entry.place.base.node);
@@ -625,6 +667,9 @@ export function verifyHirCaptures(nodes: readonly HirNodeEntry[], readers: HirCa
     const metadata = node.tsonic;
     if (metadata === null) continue;
     const site: HirSite = { kind: "node", node: entry.source };
+    if ("resolution" in metadata && metadata.resolution.kind === "intrinsic-value" &&
+      (node.kind !== "Identifier" || node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available"))
+      report("intrinsic-value-use", site, "an intrinsic value resolution belongs to an identifier read with its actual checked type");
     const value = "value" in metadata ? metadata.value : metadata;
     const memory = "memory" in value ? value.memory : null;
     if (memory !== null && memory.kind === "available" && memory.value !== null) {
@@ -636,9 +681,11 @@ export function verifyHirCaptures(nodes: readonly HirNodeEntry[], readers: HirCa
       const occurrence = readers.nodeOf(capture.occurrence);
       if (occurrence === null)
         report("memory-capture-owner", site, "capture occurrence must exist in the canonical checked-node inventory");
-      if (capture.kind === "field" && capture.primary.kind === "available" && capture.primary.value !== null &&
-        capture.selectedDeclarations.kind === "available" && !capture.selectedDeclarations.value.includes(capture.primary.value))
-        report("memory-capture-reference", site, "primary field declaration must belong to its selected declaration group");
+      if (capture.kind === "data-layout" && (occurrence?.kind !== "local" || occurrence.node !== node ||
+        capture.occurrence.kind !== "item" || capture.declaration.kind !== "available" ||
+        capture.occurrence.value.owner !== capture.declaration.value || metadata.core.provider.kind !== "available" ||
+        metadata.core.provider.value !== capture.declaration.value))
+        report("memory-capture-owner", site, "a platform layout must retain its own canonical provider declaration");
     }
     const observation = "observation" in value ? value.observation : null;
     if (observation !== null && observation.kind === "available" && observation.value !== null) {

@@ -1,6 +1,6 @@
-import type { CheckFailure, HandleActivation, ReceiverAccess } from "../ir-types/contract.js";
+import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
 import type {
-  BlockId, BodyId, ConstId, DefId, Derivation, ExpansionId, LocalId, LocalRef,
+  BlockId, BodyId, ConstId, DefId, Derivation, ExpansionId, ItemNodeRef, LocalId, LocalRef,
   ModuleId, NodeId, NodeRef, Origin, PlaceId, SigId, SourceNodeRef, TyId,
 } from "../ids/contract.js";
 import {
@@ -15,8 +15,10 @@ import type {
 } from "../ir-types/contract.js";
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TypedOperation } from "../ir-tir/contract.js";
-import { choice, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
+import type { MemberSelection, ResolvedCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { ArgumentConversion } from "../ir-infer/contract.js";
+import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
 import type { ScalarWires } from "./text.js";
 import type { Wire } from "./text.js";
 
@@ -37,6 +39,7 @@ export interface DecisionWires {
   readonly moduleWire: Wire<ModuleId>;
   readonly originWire: Wire<Origin>;
   readonly nodeRefWire: Wire<NodeRef>;
+  readonly itemRef: Wire<ItemNodeRef>;
   readonly localRefWire: Wire<LocalRef>;
   readonly bindingsWire: Wire<BindingVector>;
   readonly artifactWire: Wire<ArtifactBindings>;
@@ -46,8 +49,10 @@ export interface DecisionWires {
   readonly literalWire: Wire<LiteralValue>;
   readonly passingWire: Wire<PassingMode>;
   readonly calleeWire: Wire<ResolvedCallee>;
+  readonly virtualCalleeWire: Wire<TirVirtualCallee>;
   readonly selectionWire: Wire<MemberSelection>;
   readonly operationWire: Wire<TypedOperation>;
+  readonly restArrayPlan: Wire<NativeArrayPlan>;
 }
 
 export function createDecisionWires(scalars: ScalarWires): DecisionWires {
@@ -104,7 +109,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("body", () => bodyWire, value => value.body, body =>
       field("local", () => localWire, value => value.local, local => finish(() => ({ body, local })))));
 
-  const itemRef = record<{ readonly owner: DefId; readonly node: NodeId }>("ItemNodeRef", () =>
+  const itemRef = record<ItemNodeRef>("ItemNodeRef", () =>
     field("owner", () => definitionWire, value => value.owner, owner =>
       field("node", () => nodeWire, value => value.node, node => finish(() => ({ owner, node })))));
 
@@ -156,10 +161,19 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("body", () => bodyWire, value => value.body, body =>
       field("bindings", () => artifactWire, value => value.bindings, bindings => finish(() => ({ body, bindings })))));
 
-  const referenceWire = record<ConstantReference>("ConstantReference", () =>
+  const initializerReference = record<Exclude<ConstantReference, { readonly context: "enum-member" }>>("ConstantReference", () =>
     field("initializer", () => instanceWire, value => value.initializer, initializer =>
-      field("context", () => literals(["enum-member", "fixed-array-extent", "compile-time"]), value => value.context,
+      field("context", () => literals(["fixed-array-extent", "compile-time"]), value => value.context,
         context => finish(() => ({ initializer, context })))));
+
+  const enumReference = record<Extract<ConstantReference, { readonly context: "enum-member" }>>("EnumConstantReference", () =>
+    field("member", () => definitionWire, value => value.member, member =>
+      field("bindings", () => artifactWire, value => value.bindings, bindings =>
+        finish(() => ({ context: "enum-member", member, bindings })))));
+
+  const referenceWire: Wire<ConstantReference> = variants([
+    choice("ConstantReference", () => initializerReference), choice("EnumConstantReference", () => enumReference),
+  ], (value, path, next) => value.context === "enum-member" ? enumReference.write(value, path, next) : initializerReference.write(value, path, next));
 
   const rationalWire = record<ExactRational>("ExactRational", () =>
     field("numerator", () => bigintWire, value => value.numerator, numerator =>
@@ -223,16 +237,25 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const prototypeOrigin = record<MemberOrigin & { readonly kind: "class-prototype" }>("class-prototype", () =>
     field("owner", () => definitionWire, value => value.owner, owner => finish(() => ({ kind: "class-prototype", owner }))));
 
+  const intrinsicOrigin = record<Extract<MemberOrigin, { readonly kind: "intrinsic" }>>("intrinsic", () =>
+    field("symbol", () => literals(["global-this", "undefined"]), value => value.symbol, symbol => finish(() => ({ kind: "intrinsic", symbol }))));
+
+  const sourceMemberOrigin = record<Extract<MemberOrigin, { readonly kind: "source-member" }>>("source-member", () =>
+    field("occurrence", () => nodeRefWire, value => value.occurrence, occurrence => finish(() => ({ kind: "source-member", occurrence }))));
+
   const mappedOrigin = record<MemberOrigin & { readonly kind: "mapped" }>("mapped", () =>
     field("owner", () => sourceWire, value => value.owner, owner =>
       field("key", () => memberKeyWire, value => value.key, key => finish(() => ({ kind: "mapped", owner, key })))));
 
   const memberOriginWire: Wire<MemberOrigin> = variants([
-    choice("declared", () => declaredOrigin), choice("class-prototype", () => prototypeOrigin), choice("mapped", () => mappedOrigin),
+    choice("declared", () => declaredOrigin), choice("class-prototype", () => prototypeOrigin),
+    choice("intrinsic", () => intrinsicOrigin), choice("source-member", () => sourceMemberOrigin), choice("mapped", () => mappedOrigin),
   ], (value, path, next) => {
     switch (value.kind) {
       case "declared": return declaredOrigin.write(value, path, next);
       case "class-prototype": return prototypeOrigin.write(value, path, next);
+      case "intrinsic": return intrinsicOrigin.write(value, path, next);
+      case "source-member": return sourceMemberOrigin.write(value, path, next);
       case "mapped": return mappedOrigin.write(value, path, next);
     }
   });
@@ -383,17 +406,28 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("receiver", () => literals<ReceiverAccess>(["in-place", "by-reference"]), value => value.receiver, receiver => finish(() => ({ kind: "data", check, receiver })))));
 
   const accessorLocation = record<AccessLocation & { readonly kind: "accessor" }>("accessor", () => finish(() => ({ kind: "accessor" })));
+  const methodLocation = record<AccessLocation & { readonly kind: "method" }>("method", () =>
+    field("call", () => nodeRefWire, value => value.call, call => finish(() => ({ kind: "method", call }))));
+  const staticLocation = record<AccessLocation & { readonly kind: "static" }>("static", () =>
+    field("field", () => itemRef, value => value.field, item =>
+      field("qualifier", () => literals<"name" | "evaluate">(["name", "evaluate"]), value => value.qualifier,
+        qualifier => finish(() => ({ kind: "static", field: item, qualifier })))));
 
   const locationWire: Wire<AccessLocation> = variants([
-    choice("data", () => dataLocation), choice("accessor", () => accessorLocation),
+    choice("data", () => dataLocation), choice("static", () => staticLocation), choice("method", () => methodLocation),
+    choice("accessor", () => accessorLocation),
   ], (value, path, next) => {
     switch (value.kind) {
       case "data": return dataLocation.write(value, path, next);
+      case "static": return staticLocation.write(value, path, next);
+      case "method": return methodLocation.write(value, path, next);
       case "accessor": return accessorLocation.write(value, path, next);
     }
   });
 
   const pureExecution = record<OperationExecution & { readonly kind: "pure" }>("pure", () => finish(() => ({ kind: "pure" })));
+  const arrayInitialization = record<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("array-initialization",
+    () => finish(() => ({ kind: "array-initialization" })));
 
   const invocationExecution = record<OperationExecution & { readonly kind: "invocation" }>("invocation", () =>
     field("writesStorage", () => booleanWire, value => value.writesStorage, writesStorage =>
@@ -401,10 +435,11 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         finish(() => ({ kind: "invocation", writesStorage, failure })))));
 
   const executionWire: Wire<OperationExecution> = variants([
-    choice("pure", () => pureExecution), choice("invocation", () => invocationExecution),
+    choice("pure", () => pureExecution), choice("array-initialization", () => arrayInitialization), choice("invocation", () => invocationExecution),
   ], (value, path, next) => {
     switch (value.kind) {
       case "pure": return pureExecution.write(value, path, next);
+      case "array-initialization": return arrayInitialization.write(value, path, next);
       case "invocation": return invocationExecution.write(value, path, next);
     }
   });
@@ -459,6 +494,31 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         field("component", () => nullable(() => numberWire), value => value.component, component =>
           field("passing", () => passingWire, value => value.passing, passing => finish(() => ({ kind: "argument", parameter, argument, component, passing })))))));
 
+  const convertedArgument = record<Extract<ParameterMapping, { readonly kind: "converted-argument" }>>("converted-argument", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("argument", () => numberWire, value => value.argument, argument =>
+        field("component", () => nullable(() => numberWire), value => value.component, component =>
+          field("from", () => typeWire, value => value.conversion.from, from =>
+            field("to", () => typeWire, value => value.conversion.to, to =>
+              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection"]),
+                value => value.conversion.kind, kind => finish(() => ({
+                  kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
+                })))))))));
+  const referenceField = record<ReferenceArgumentField>("ReferenceArgumentField", () =>
+    field("parent", () => nullable(() => numberWire), value => value.parent, parent =>
+      field("caller", () => definitionWire, value => value.caller, caller =>
+        field("formal", () => definitionWire, value => value.formal, formal =>
+          field("callerType", () => typeWire, value => value.callerType, callerType =>
+            field("formalType", () => typeWire, value => value.formalType, formalType =>
+              finish(() => ({ parent, caller, formal, callerType, formalType }))))))));
+  const referenceArgument = record<Extract<ParameterMapping, { readonly kind: "reference-argument" }>>("reference-argument", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("argument", () => numberWire, value => value.argument, argument =>
+        field("caller", () => typeWire, value => value.view.caller, caller =>
+          field("formal", () => typeWire, value => value.view.formal, formal =>
+            field("fields", () => vector(() => referenceField), value => value.view.fields, fields =>
+              finish(() => ({ kind: "reference-argument", parameter, argument, component: null, passing: "by-value",
+                view: { caller, formal, fields } }))))))));
   const defaultMapping = record<ParameterMapping & { readonly kind: "default" }>("default", () =>
     field("parameter", () => numberWire, value => value.parameter, parameter =>
       field("initializer", () => bodyWire, value => value.initializer, initializer => finish(() => ({ kind: "default", parameter, initializer })))));
@@ -470,17 +530,28 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const restMapping = record<ParameterMapping & { readonly kind: "rest" }>("rest", () =>
     field("parameter", () => numberWire, value => value.parameter, parameter =>
       field("arguments", () => vector(() => numberWire), value => value.arguments, argumentsValue =>
-        field("passing", () => passingWire, value => value.passing, passing => finish(() => ({ kind: "rest", parameter, arguments: argumentsValue, passing }))))));
+        field("passing", () => passingWire, value => value.passing, passing =>
+          finish(() => ({ kind: "rest", parameter, arguments: argumentsValue, passing }))))));
+  const arrayRestMapping = record<Extract<ParameterMapping, { readonly kind: "array-rest" }>>("array-rest", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("arguments", () => vector(() => numberWire), value => value.arguments, argumentsValue =>
+        field("passing", () => passingWire, value => value.passing, passing =>
+          field("plan", () => restArrayPlan, value => value.plan, plan =>
+            finish(() => ({ kind: "array-rest", parameter, arguments: argumentsValue, passing, plan })))))));
 
   const mappingWire: Wire<ParameterMapping> = variants([
-    choice("argument", () => argumentMapping), choice("default", () => defaultMapping),
-    choice("omitted", () => omittedMapping), choice("rest", () => restMapping),
+    choice("argument", () => argumentMapping), choice("converted-argument", () => convertedArgument),
+    choice("reference-argument", () => referenceArgument), choice("default", () => defaultMapping),
+    choice("omitted", () => omittedMapping), choice("rest", () => restMapping), choice("array-rest", () => arrayRestMapping),
   ], (value, path, next) => {
     switch (value.kind) {
       case "argument": return argumentMapping.write(value, path, next);
+      case "converted-argument": return convertedArgument.write(value, path, next);
+      case "reference-argument": return referenceArgument.write(value, path, next);
       case "default": return defaultMapping.write(value, path, next);
       case "omitted": return omittedMapping.write(value, path, next);
       case "rest": return restMapping.write(value, path, next);
+      case "array-rest": return arrayRestMapping.write(value, path, next);
     }
   });
 
@@ -506,6 +577,10 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("decision", () => applicationWire, value => value.decision, decision =>
       field("activation", () => nullable(() => instanceWire), value => value.activation, activation =>
         finish(() => ({ decision, activation })))));
+  const virtualCalleeWire = record<TirVirtualCallee>("TirVirtualCallee", () =>
+    field("decision", () => applicationWire, value => value.decision, decision =>
+      field("receiver", () => nodeWire, value => value.receiver, receiver =>
+        field("carrier", () => typeWire, value => value.carrier, carrier => finish(() => ({ decision, receiver, carrier }))))));
 
   const selectionWire = record<MemberSelection>("MemberSelection", () =>
     field("decision", () => memberDecision, value => value.decision, decision =>
@@ -548,7 +623,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     "int64", "uint64", "int128", "uint128", "native-int", "native-uint", "float16", "float32", "float64", "decimal"]);
 
   const operatorWire: Wire<HirUnaryOperator | HirBinaryOperator> = literals([
-    "+", "-", "!", "~", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>",
+    "+", "-", "!", "~", "++", "--", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>",
     "<", "<=", ">", ">=", "==", "!=", "===", "!==", "in", "instanceof",
   ]);
 
@@ -569,11 +644,31 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
 
   const absenceOperation = record<OperationIdentity & { readonly kind: "absence-test" }>("absence-test", () =>
     field("negated", () => booleanWire, value => value.negated, negated => finish(() => ({ kind: "absence-test", negated }))));
+  const arrayExtentOperation = record<Extract<OperationIdentity, { readonly kind: "array-extent" }>>("array-extent", () =>
+    field("declaration", () => itemRef, value => value.declaration, declaration =>
+      field("holding", () => literals(["in-place", "by-reference"]), value => value.holding, holding =>
+        finish(() => ({ kind: "array-extent", declaration, holding })))));
 
   function constructionOperation<Kind extends "object-construction" | "array-construction">(kind: Kind) {
     return record<{ readonly kind: Kind; readonly parts: readonly ConstructionPartDecision[] }>(kind, () =>
       field("parts", () => vector(() => constructionPart), value => value.parts, parts => finish(() => ({ kind, parts }))));
   }
+  const nativeElement = record<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("element", () =>
+    field("source", () => nodeRefWire, value => value.source, source =>
+      field("component", () => nullable(() => numberWire), value => value.component, component =>
+        field("embedding", () => embeddingWire, value => value.embedding, embedding =>
+          finish(() => ({ kind: "element", source, component, embedding }))))));
+  const nativeSpread = record<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("spread", () =>
+    field("source", () => nodeRefWire, value => value.source, source => finish(() => ({ kind: "spread", source }))));
+  const nativePart: Wire<NativeArrayConstructionPart> = variants([choice("element", () => nativeElement), choice("spread", () => nativeSpread)],
+    (value, path, next) => value.kind === "element" ? nativeElement.write(value, path, next) : nativeSpread.write(value, path, next));
+  const exactArrayConstruction = record<NativeArrayConstructionOperation>("exact-array-construction", () =>
+    field("extent", () => literals(["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]), value => value.extent, extent =>
+      field("holding", () => literals(["in-place", "by-reference"]), value => value.holding, holding =>
+        field("extentFailure", () => literals(["unwind", "abort"]), value => value.extentFailure, extentFailure =>
+          field("allocationFailure", () => literals(["unwind", "abort"]), value => value.allocationFailure, allocationFailure =>
+            field("parts", () => vector(() => nativePart), value => value.parts, parts =>
+              finish(() => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts }))))))));
 
   const protocolKind: Wire<ProtocolKind> = literals(["iterate", "await", "yield", "delegate", "dispose", "spread", "argument-passing", "pointer"]);
 
@@ -614,8 +709,8 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationIdentity: Wire<OperationIdentity> = variants([
     choice("native-operator", () => nativeOperation), choice("bigint-operator", () => bigintOperation),
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
-    choice("absence-test", () => absenceOperation), choice("object-construction", () => constructionOperation("object-construction")),
-    choice("array-construction", () => constructionOperation("array-construction")), choice("protocol", () => protocol),
+    choice("absence-test", () => absenceOperation), choice("array-extent", () => arrayExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
+    choice("array-construction", () => constructionOperation("array-construction")), choice("exact-array-construction", () => exactArrayConstruction), choice("protocol", () => protocol),
     choice("conversion", () => conversionOperation), choice("library", () => declaredOperation("library")), choice("core", () => declaredOperation("core")),
     choice("pointer-address", () => pointerAddress), choice("pointer-read", () => pointerRead), choice("pointer-write", () => pointerWrite),
     choice("pointer-offset", () => pointerOffset), choice("type-query", () => typeQuery), choice("discard", () => discard),
@@ -626,7 +721,9 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       case "string-operator": return stringOperation.write(value, path, next);
       case "boolean-operator": return booleanOperation.write(value, path, next);
       case "absence-test": return absenceOperation.write(value, path, next);
+      case "array-extent": return arrayExtentOperation.write(value, path, next);
       case "object-construction": case "array-construction": return constructionOperation(value.kind).write(value, path, next);
+      case "exact-array-construction": return exactArrayConstruction.write(value, path, next);
       case "protocol": return protocol.write(value, path, next);
       case "conversion": return conversionOperation.write(value, path, next);
       case "library": case "core": return declaredOperation(value.kind).write(value, path, next);
@@ -639,14 +736,24 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     }
   });
 
-  const operationDecision = record<OperationDecision>("selected", () =>
-    field("operation", () => operationIdentity, value => value.operation, operation =>
+  function decisionWire<Identity extends OperationIdentity, Execution extends OperationExecution>(
+    identities: () => Wire<Identity>, executions: () => Wire<Execution>,
+  ): Wire<OperationDecision & { readonly operation: Identity; readonly execution: Execution }> {
+    return record("selected", () =>
+    field("operation", identities, value => value.operation, operation =>
       field("operands", () => vector(() => typeWire), value => value.operands, operands =>
         field("result", () => typeWire, value => value.result, result =>
-          field("execution", () => executionWire, value => value.execution, execution => finish(() => ({ kind: "selected", operation, operands, result, execution })))))));
+          field("execution", executions, value => value.execution, execution => finish(() => ({ kind: "selected", operation, operands, result, execution })))))));
+  }
+  const operationDecision = decisionWire(() => operationIdentity, () => executionWire);
+  const restArrayPlan = decisionWire(() => exactArrayConstruction, () => arrayInitialization);
 
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire };
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, virtualCalleeWire, selectionWire, operationWire, restArrayPlan };
+}
+
+export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {
+  return createDecisionWires(createScalarWires()).restArrayPlan;
 }

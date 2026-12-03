@@ -1,5 +1,5 @@
-import { encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, HasOverloadEndpoints, HirCallableEndpoint, SelectedEndpointRoleFaults } from "./contract.js";
+import { decodeBodyId, encodeKey } from "../ids/index.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
@@ -9,6 +9,62 @@ export const hasOverloadEndpoints: HasOverloadEndpoints = endpoints => {
     if (endpoints[position]?.role === "advertised") return true;
   }
   return false;
+};
+
+export const checkedCallableBodyOf: CheckedCallableBodyOf = (owner, body) => {
+  switch (owner.kind) {
+    case "FunctionDeclaration": case "Constructor": case "MethodDeclaration": case "GetAccessor": case "SetAccessor":
+      break;
+    default: return "not-callable";
+  }
+  const identity = decodeBodyId(body.body);
+  const callable = owner.tsonic;
+  if (callable.definition !== body.owner || callable.body !== body.body || owner.body !== body.root
+    || identity.kind !== "decoded" || identity.value.owner !== body.owner || identity.value.role !== "function"
+    || identity.value.ordinal !== 0) return "wrong-body";
+  return "signatures" in callable ? callable : "not-callable";
+};
+
+export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = (owner, body) => {
+  let ordinal = 0;
+  let selected: number | null = null;
+  for (const endpoint of owner.signatures) {
+    if (endpoint.body === body) {
+      if (selected !== null) return "duplicate-endpoint";
+      if (endpoint.role !== "api-body" || endpoint.declaration !== owner.definition) return "wrong-endpoint";
+      selected = ordinal;
+    }
+    if (endpoint.role === "api-body") ordinal += 1;
+  }
+  return selected ?? "missing-endpoint";
+};
+
+export const checkedParameterHeadersOf: CheckedParameterHeadersOf = (callable, body, definitionAt) => {
+  switch (callable.kind) {
+    case "FunctionDeclaration": case "FunctionExpression": case "ArrowFunction": case "MethodDeclaration":
+    case "Constructor": case "GetAccessor": case "SetAccessor":
+      break;
+    default: return null;
+  }
+  const headers = callable.parameters.nodes;
+  if (!("body" in callable.tsonic) || definitionAt(callable.id) !== body.owner
+    || "definition" in callable.tsonic && callable.tsonic.definition !== body.owner
+    || callable.tsonic.body !== body.body || callable !== body.root && callable.body !== body.root
+    || headers.length !== body.params.length) return null;
+  for (let position = 0; position < headers.length; position += 1) {
+    const parameter = body.params[position];
+    if (parameter === undefined || !Number.isSafeInteger(parameter.local) || parameter.local < 0 || Object.is(parameter.local, -0)) return null;
+    const local = body.locals[parameter.local];
+    const declaration = local?.declaration;
+    const header = headers[position];
+    if (local === undefined || !Object.is(local.id, parameter.local) || local.role !== "parameter"
+      || declaration?.kind !== "item" || declaration.value.owner !== parameter.declaration
+      || header === undefined || header.id !== declaration.value.node || header.parent !== callable.id
+      || header.tsonic.parent !== body.owner || definitionAt(header.id) !== parameter.declaration) return null;
+    const selected = header.tsonic.declaration;
+    if (selected.kind !== "local" || selected.local.body !== body.body || !Object.is(selected.local.local, parameter.local)) return null;
+  }
+  return headers;
 };
 
 const sameEndpoint = (advertised: HirCallableEndpoint, api: HirCallableEndpoint): boolean =>
@@ -21,3 +77,9 @@ export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = (overloade
     api.role === "api-signature" && api.body !== null;
   return advertisedFault ? apiFault ? 3 : 1 : apiFault ? 2 : 0;
 };
+
+export const isCallableFamilyPair: IsCallableFamilyPair = (advertised, header, api, implementation) =>
+  advertised.role === "advertised" && advertised.body === null && api.role === "api-body" && api.body !== null
+  && header?.kind === "header" && implementation?.kind === "implementation" && header.family === implementation.family
+  && Number.isSafeInteger(header.ordinal) && header.ordinal >= 0 && !Object.is(header.ordinal, -0)
+  && header.family.headers[header.ordinal] === advertised.declaration && header.family.implementation === api.declaration;

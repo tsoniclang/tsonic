@@ -4,9 +4,14 @@ import type { Context } from "../go/context.js";
 import type { Node, SourceFile } from "../internal/ast/ast.js";
 import type { Symbol } from "../internal/ast/symbol.js";
 import type { Diagnostic } from "../internal/ast/diagnostic.js";
-import type { ResolvedSourceTypeInfo } from "../internal/checker/checker/source-type-answers.js";
+import type { ResolvedSourceModuleLink } from "./source-module-link.js";
+export type { ResolvedSourceModuleLink } from "./source-module-link.js";
+import type { SourceTypeRequest } from "./source-type-answer.js";
+export type { SourceTypeRequest } from "./source-type-answer.js";
+import { type NativeCheckerAdmission, type NativeCheckerResult } from "../internal/checker/resource-admission.js";
+import type { CheckerDiagnosticMembership, ResolvedSourceTypeInfo } from "../internal/checker/checker/source-type-answers.js";
 export type { ResolvedSourceTypeInfo } from "../internal/checker/checker/source-type-answers.js";
-import type { TypeIndexInfo } from "./type-shape.js";
+import type { NativeArrayTypeInfo, TypeIndexInfo, TypePropertyHeader } from "./type-shape.js";
 import type { Program } from "../internal/compiler/program.js";
 import type { ResolvedSourceElementAccessInfo as CheckerResolvedSourceElementAccessInfo, ResolvedSourcePropertyAccessInfo as CheckerResolvedSourcePropertyAccessInfo } from "../internal/checker/checker/symbols.js";
 import type { ExtensionCheckedIterationSelection } from "../internal/checker/checker/iteration-evidence.js";
@@ -18,8 +23,13 @@ import type { ResolvedSourceCallableCompletionInfo, ResolvedSourceGeneratorInfo,
 export interface CreateTypeCheckerQueriesOptions {
     readonly sourceFile: GoPtr<SourceFile>;
     readonly context?: Context;
+    readonly admitsCheckerDiagnostic?: CheckerDiagnosticMembership;
 }
 export type ResolvedSourceCallInfo = ResolvedCallEvidence;
+export interface ResolvedSourceIntrinsicValueInfo {
+    readonly kind: "undefined";
+    readonly symbol: Symbol;
+}
 export interface ResolvedSourcePropertyNameInfo {
     readonly kind: "string" | "numeric" | "unique-symbol";
     readonly name: string;
@@ -53,12 +63,14 @@ type PublicSelectedPropertyAccess<Selection> = Selection extends CheckerResolved
 export type ResolvedSourcePropertyAccessInfo = (PublicSelectedPropertyAccess<CheckerResolvedSourcePropertyAccessInfo> & {
     readonly kind: "member";
     readonly receiver: CheckerResolvedSourcePropertyAccessInfo["receiver"] & ResolvedSourceReceiverValueEvidence;
+    readonly property: TypePropertyHeader | null;
 }) | {
     readonly kind: "module-exported-value";
     readonly target: Symbol | undefined;
 };
 export type ResolvedSourceElementAccessInfo = CheckerResolvedSourceElementAccessInfo & {
     readonly receiver: CheckerResolvedSourceElementAccessInfo["receiver"] & ResolvedSourceReceiverValueEvidence;
+    readonly nativeArray: NativeArrayTypeInfo | null;
 };
 export type ResolvedSourceIterationInfo = ExtensionCheckedIterationSelection;
 export type ResolvedSourceObjectLiteralElementKind = "property" | "shorthand" | "method" | "get" | "set";
@@ -111,6 +123,11 @@ export type ResolvedAliasStep = ResolvedAliasTarget | {
     readonly exportAssignment: Symbol;
     readonly member: ResolvedAliasTarget | undefined;
 };
+export interface ResolvedModuleExport {
+    readonly name: string;
+    readonly symbol: Symbol;
+    readonly typeOnlyStar: Node | null;
+}
 export interface ResolvedSourceStorageInfo {
     readonly expression: Node;
     readonly storageExpression: Node;
@@ -124,6 +141,7 @@ export interface TypeCheckerQueries {
     readonly getGlobalValueSymbol: (name: string) => GoPtr<Symbol>;
     readonly isDefaultLibraryDeclaration: (node: GoPtr<Node>) => boolean;
     readonly getAwaitedType: (type: GoPtr<Type>) => GoPtr<Type>;
+    readonly acquireSourceType: <Stop extends object>(request: SourceTypeRequest, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceTypeInfo, Stop>;
     readonly getTypeAtLocation: (node: GoPtr<Node>) => GoPtr<ResolvedSourceTypeInfo>;
     readonly getTypeFromTypeNode: (node: GoPtr<Node>) => GoPtr<ResolvedSourceTypeInfo>;
     readonly getContextualType: (node: GoPtr<Node>, contextFlags?: ContextFlags) => GoPtr<ResolvedSourceTypeInfo>;
@@ -132,6 +150,7 @@ export interface TypeCheckerQueries {
     readonly getLexicallyResolvedSymbol: (identifier: GoPtr<Node>) => GoPtr<Symbol>;
     readonly getResolvedSymbol: (node: GoPtr<Node>) => GoPtr<Symbol>;
     readonly getResolvedSymbolOrNil: (node: GoPtr<Node>) => GoPtr<Symbol>;
+    readonly getResolvedIntrinsicValueInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceIntrinsicValueInfo>;
     readonly getAliasedSymbol: (symbol: GoPtr<Symbol>) => GoPtr<Symbol>;
     /**
      * One step of an alias chain (see ResolvedAliasStep). Nothing, and no throw, for a symbol that is not
@@ -155,18 +174,20 @@ export interface TypeCheckerQueries {
     readonly getResolvedSignature: (node: GoPtr<Node>) => GoPtr<Signature>;
     readonly getSignatureFromDeclaration: (declaration: GoPtr<Node>) => GoPtr<Signature>;
     readonly getResolvedCallInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceCallInfo>;
-    readonly getResolvedPropertyAccessInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourcePropertyAccessInfo>;
-    readonly getResolvedElementAccessInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceElementAccessInfo>;
+    readonly acquireResolvedCall: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceCallInfo, Stop>;
+    readonly acquireResolvedPropertyAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourcePropertyAccessInfo, Stop>;
+    readonly acquireResolvedElementAccess: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceElementAccessInfo, Stop>;
     readonly getResolvedIterationInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceIterationInfo>;
     readonly getResolvedObjectLiteralElementInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceObjectLiteralElementInfo>;
     readonly getResolvedStorageInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceStorageInfo>;
+    readonly acquireResolvedStorage: <Stop extends object>(node: GoPtr<Node>, admit: NativeCheckerAdmission<Stop>) => NativeCheckerResult<ResolvedSourceStorageInfo, Stop>;
     readonly getResolvedCallableCompletionInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceCallableCompletionInfo>;
     readonly getResolvedFlowConditionInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceFlowConditionInfo>;
     readonly getResolvedGeneratorInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceGeneratorInfo>;
     readonly getResolvedYieldInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceYieldInfo>;
     readonly getResolvedWellKnownSymbolInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceWellKnownSymbolInfo>;
     readonly getResolvedResourceManagementInfo: (node: GoPtr<Node>) => GoPtr<ResolvedSourceResourceManagementInfo>;
-    readonly getReturnTypeOfSignature: (signature: GoPtr<Signature>) => GoPtr<Type>;
+    readonly getReturnTypeOfSignature: (signature: GoPtr<Signature>) => GoPtr<ResolvedSourceTypeInfo>;
     readonly getInvocationReturnTypeOfSignature: (signature: GoPtr<Signature>) => GoPtr<Type>;
     readonly getCallSignaturesOfType: (type: GoPtr<Type>) => readonly GoPtr<Signature>[];
     readonly getConstructSignaturesOfType: (type: GoPtr<Type>) => readonly GoPtr<Signature>[];
@@ -175,8 +196,9 @@ export interface TypeCheckerQueries {
     readonly getConstantValue: (node: GoPtr<Node>) => unknown;
     readonly typeToString: (type: GoPtr<Type>) => string;
     readonly getModuleSymbolFromSpecifier: (moduleSpecifier: GoPtr<Node>) => GoPtr<Symbol>;
+    readonly getResolvedSourceModuleLink: (specifier: GoPtr<Node>) => GoPtr<ResolvedSourceModuleLink>;
     readonly getResolvedExternalModuleSymbol: (moduleSymbol: GoPtr<Symbol>, dontResolveAlias?: boolean) => GoPtr<Symbol>;
-    readonly getExportsOfModule: (moduleSymbol: GoPtr<Symbol>) => readonly GoPtr<Symbol>[];
+    readonly getExportsOfModule: (moduleSymbol: GoPtr<Symbol>) => readonly ResolvedModuleExport[];
     readonly getSymbolName: (symbol: GoPtr<Symbol>) => string;
     readonly getSymbolDeclarations: (symbol: GoPtr<Symbol>) => readonly GoPtr<Node>[];
     readonly getRootSymbols: (symbol: GoPtr<Symbol>) => readonly GoPtr<Symbol>[];

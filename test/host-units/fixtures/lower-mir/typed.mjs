@@ -29,8 +29,11 @@ const signatures = [];
 export const T = {};
 export const SIG = {};
 const term = (name, value) => { T[name] = terms.length; terms.push(value); return T[name]; };
-const member = (key, type, optional = false) => ({ key: { kind: "text", value: key }, origins: [], readOrigins: [], writeOrigins: [],
-  kind: "property", read: type, write: type, optional, readonly: false });
+const member = (owner, key, type, optional = false) => {
+  const origin = { kind: "declared", declaration: def(`${owner}.${key}`) };
+  return { key: { kind: "text", value: key }, origins: [origin], readOrigins: [origin], writeOrigins: [origin],
+    kind: "property", read: type, write: type, optional, readonly: false };
+};
 term("void", { kind: "intrinsic", intrinsic: "void" });
 term("bool", { kind: "primitive", primitive: "bool" });
 term("string", { kind: "string" });
@@ -45,14 +48,14 @@ term("int32Fixed4Rows", { kind: "array", element: T.int32Fixed4, readonly: false
 term("int32Fixed4Grid", { kind: "fixed-array", element: T.int32Fixed4, extent: { length: 4n, runtimeBase: "number" } });
 term("int32Pair", { kind: "tuple", elements: [{ kind: "required", type: T.int32, declaration: null }, { kind: "required", type: T.int32, declaration: null }], readonly: false });
 term("optInt32", { kind: "optional", value: T.int32 });
-term("inner", { kind: "shape", members: [member("x", T.int32)], indexes: [], calls: [], constructs: [] });
-term("outer", { kind: "shape", members: [member("inner", T.inner)], indexes: [], calls: [], constructs: [] });
-term("counter", { kind: "shape", members: [member("count", T.int32)], indexes: [], calls: [], constructs: [] });
+term("inner", { kind: "shape", members: [member("Inner", "x", T.int32)], indexes: [], calls: [], constructs: [] });
+term("outer", { kind: "shape", members: [member("Outer", "inner", T.inner)], indexes: [], calls: [], constructs: [] });
+term("counter", { kind: "shape", members: [member("Counter", "count", T.int32)], indexes: [], calls: [], constructs: [] });
 term("optCounter", { kind: "optional", value: T.counter });
-term("boxV", { kind: "shape", members: [member("v", T.int32)], indexes: [], calls: [], constructs: [] });
+term("boxV", { kind: "shape", members: [member("Box", "v", T.int32)], indexes: [], calls: [], constructs: [] });
 term("optBoxV", { kind: "optional", value: T.boxV });
-term("holder", { kind: "shape", members: [member("x", T.optBoxV)], indexes: [], calls: [], constructs: [] });
-term("abRecord", { kind: "shape", members: [member("a", T.int32), member("b", T.int32, true)], indexes: [], calls: [], constructs: [] });
+term("holder", { kind: "shape", members: [member("Holder", "x", T.optBoxV)], indexes: [], calls: [], constructs: [] });
+term("abRecord", { kind: "shape", members: [member("AB", "a", T.int32), member("AB", "b", T.int32, true)], indexes: [], calls: [], constructs: [] });
 export const signature = (name, parameters, result, receiver = null, kind = "call") => {
   if (name in SIG) throw new Error(`Signature ${name} is declared twice; declare signatures at module level.`);
   SIG[name] = signatures.length;
@@ -83,15 +86,26 @@ export const operation = decision => decided(typedOperation(decision));
 export const direct = receiver => ({ kind: "data", check: { kind: "none" }, receiver });
 export const checked = (failure, receiver) =>
   ({ kind: "data", check: { kind: "required", failure }, receiver });
-// The key of an index decision whose key is not a compile-time value is undecided (NEEDS-W4 A8 note).
-export const DYNAMIC_KEY = null;
 export const memberDecision = (key, read, write, location) => ({
-  key: key === DYNAMIC_KEY ? DYNAMIC_KEY : { kind: "text", value: key }, origins: [], selectedDeclarations: [], primary: null,
+  key: { kind: "text", value: key }, origins: [], selectedDeclarations: [], primary: null,
   read, write, getter: null, setter: null, bindings: EMPTY_BINDINGS, location });
 export const selection = (key, read, write, location) =>
   decided({ decision: memberDecision(key, read, write, location), getter: null, setter: null });
 export const narrowed = (source, result, failure) =>
   ({ kind: "narrowed", source, result, proof: { kind: "identity" }, failure });
+
+export function nativeIndex(receiver, key, access, failure, facts = selectedNativeFacts) {
+  const term = TABLE.terms[receiver];
+  if (term.kind !== "array" && term.kind !== "fixed-array") throw new Error("An index fixture requires its actual array carrier.");
+  const holding = facts.carrierHolding.find(row => row.carrier === term.kind)?.holding;
+  if (holding === undefined) throw new Error("An index fixture requires the selected holding of its carrier.");
+  const storage = term.element;
+  const index = { carrier: term.kind, holding, receiver, key, failure, read: access === "write" ? null : storage,
+    write: access === "read" ? null : storage, writeCheck: access === "read" ? null : facts.destinationCheck };
+  if (access === "read") return { ...value(storage), role: "value", index };
+  return { role: "assignment-target", index, access: access === "write" ? { kind: "write", storage }
+    : { kind: "read-write", storage, read: storage, narrowing: null, evidenceIndex: null } };
+}
 
 export const endpoint = (name, role, signatureId, withBody = true) => {
   const made = { declaration: def(name), role, signature: signatureId, body: withBody ? bodyId(name) : null };
@@ -101,9 +115,16 @@ export const endpoint = (name, role, signatureId, withBody = true) => {
   return made;
 };
 const NO_SCOPE = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
+export function offeredEntries(signature) {
+  const fixed = signature.parameters.filter(parameter => parameter.kind !== "rest");
+  const entries = [fixed.length];
+  for (let position = fixed.length - 1; position >= 0 && fixed[position].acceptsOmission; position -= 1) entries.push(position);
+  return entries;
+}
 /** The context `verifyMir` needs for a graph lowered from `program`: its typed body, the type table, and the declarations and body owners the programs name. */
 export const verificationContext = program => ({
-  selectedNativeFacts,
+  selectedNativeFacts: program.nativeFacts ?? selectedNativeFacts,
+  requiredEntries: offeredEntries(TABLE.signatures[program.tir.signature]),
   limits: { maximumWork: 1000000 }, source: program.tir, bodyOf: program.bodyOf ?? (() => null), types: TABLE,
   declarationOf: definition => KNOWN.has(definition) ? { scope: NO_SCOPE, parameterCount: 0, endpoints: ENDPOINTS.get(definition) ?? [] } : null,
   bodyOwner: body => OWNERS.get(body) ?? null,
@@ -138,6 +159,8 @@ export function builders(name, role = "function") {
       tsonic: { role: "assignment-target", resolution: { kind: "local", local: localRef(local) }, access } }),
     global: (text, definition, type) => ({ kind: "Identifier", text,
       tsonic: { ...value(type), role: "value", resolution: { kind: "definition", definition: def(definition), aliases: [] } } }),
+    undefined: () => ({ kind: "Identifier", text: "undefined",
+      tsonic: { ...value(T.absence), role: "value", resolution: { kind: "intrinsic-value", intrinsic: "undefined" } } }),
     declName: (text, local) => ({ kind: "Identifier", text,
       tsonic: { role: "declaration-name", declaration: { kind: "local", local: localRef(local) }, storage: null } }),
     propertyName: text => ({ kind: "Identifier", text, tsonic: { role: "property-name", key: { kind: "text", value: text } } }),
@@ -194,7 +217,7 @@ export function builders(name, role = "function") {
     catchClause: (variableDeclaration, block) => ({ kind: "CatchClause", variableDeclaration, block, tsonic: null }),
     switchStatement: (expression, clauses) => ({ kind: "SwitchStatement", expression,
       caseBlock: { kind: "CaseBlock", clauses: list(...clauses), tsonic: null }, tsonic: null }),
-    caseClause: (expression, ...statements) => ({ kind: "CaseClause", expression, statements: list(...statements), tsonic: null }),
+    caseClause: (expression, equality, ...statements) => ({ kind: "CaseClause", expression, statements: list(...statements), tsonic: { operation: operation(equality) } }),
     defaultClause: (...statements) => ({ kind: "DefaultClause", expression: null, statements: list(...statements), tsonic: null }),
     breaks: (target, labelNode = null) => ({ kind: "BreakStatement", label: labelNode,
       tsonic: at => ({ target: nodeRef(at(target)), initializer: null }) }),
@@ -260,7 +283,7 @@ export function typedBody(name, { signature: signatureId, completion, params = [
     const syntax = seal(name, { kind: "Parameter", modifiers: null,
       dotDotDotToken: parameterRole === "rest" ? token("DotDotDotToken") : null,
       name: b.declName(locals[local][0], local), questionToken: parameterRole === "optional" ? token("QuestionToken") : null,
-      type: null, initializer: null,
+      type: null, initializer: { kind: "none" },
       tsonic: { declaration: def(`${name}.${locals[local][0]}`), local: { body, local }, storage, passing, initializer, role: parameterRole },
     }, role, count);
     count = syntax.count;

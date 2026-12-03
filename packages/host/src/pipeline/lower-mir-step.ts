@@ -32,16 +32,17 @@ export interface LowerMirRun {
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly bodyOwner: (body: BodyId) => DefId | null;
   readonly bodyOf: MirVerificationContext["bodyOf"];
+  readonly fieldInitializerOf: LowerMirDeps["fieldInitializerOf"];
 }
 
 /** The deps of `lowerToMir` for one query unit: the run's type and signature views, the canonical types and the size limit. */
 export function lowerMirDeps(run: LowerMirRun, unit: UnitRef): LowerMirDeps {
   return { defs: run.defs, typeOf: type => readType(run.interner, type), signatureOf: signature => readSignature(run.interner, signature),
-    limits: run.lowering, unit };
+    fieldInitializerOf: run.fieldInitializerOf, limits: run.lowering, unit };
 }
 
 /** The context in which the graph of `body` is verified at the lowered-body barrier. */
-export function mirVerificationContext(run: LowerMirRun, body: TirBody): MirVerificationContext {
+export function mirVerificationContext(run: LowerMirRun, body: TirBody, requiredEntries: readonly number[]): MirVerificationContext {
   return { selectedNativeFacts: run.selectedNativeFacts, limits: run.verification,
-    source: body, bodyOf: run.bodyOf, types: run.table, declarationOf: run.declarationOf, bodyOwner: run.bodyOwner };
+    source: body, bodyOf: run.bodyOf, types: run.table, declarationOf: run.declarationOf, bodyOwner: run.bodyOwner, requiredEntries };
 }

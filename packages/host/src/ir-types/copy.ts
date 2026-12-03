@@ -8,7 +8,8 @@ const copyKey = (value: MemberKey): MemberKey => value.kind === "number"
   ? { ...value, value: { ...value.value } } : { ...value };
 
 const copyOrigin = (value: MemberOrigin): MemberOrigin => value.kind === "mapped"
-  ? { ...value, owner: copySource(value.owner), key: copyKey(value.key) } : { ...value };
+  ? { ...value, owner: copySource(value.owner), key: copyKey(value.key) }
+  : value.kind === "source-member" ? { ...value, occurrence: { ...value.occurrence } } : { ...value };
 
 const copyConstruction = (value: ConstructionDefinition): ConstructionDefinition =>
   ({ occurrence: { ...value.occurrence }, captures: value.captures.map(capture => ({ ...capture })) });
@@ -51,6 +52,7 @@ export function copyType(value: TypeTerm): TypeTerm {
     case "enum": case "self": case "open": case "error": return { ...value };
     case "literal": return { ...value, value: value.value.kind === "number"
       ? { ...value.value, value: { ...value.value.value } } : { ...value.value } };
+    case "template-literal": return { ...value, spans: value.spans.map(span => ({ ...span })) };
     case "union": case "intersection": return { ...value, members: [...value.members] };
     case "tuple": return { ...value, elements: value.elements.map(element => ({ ...element })) };
     case "fixed-array": return { ...value, extent: { ...value.extent } };
@@ -59,11 +61,19 @@ export function copyType(value: TypeTerm): TypeTerm {
       writeOrigins: member.writeOrigins.map(copyOrigin) })), indexes: value.indexes.map(index => ({ ...index, origin: copySource(index.origin) })),
       calls: [...value.calls], constructs: [...value.constructs] };
     case "callable": return { ...value, calls: [...value.calls], constructs: [...value.constructs] };
+    case "source-environment": return { ...value, members: value.members.map(member => ({ ...member, key: copyKey(member.key),
+      origins: member.origins.map(copyOrigin), readOrigins: member.readOrigins.map(copyOrigin),
+      writeOrigins: member.writeOrigins.map(copyOrigin) })) };
     case "declared": return { ...value, arguments: [...value.arguments], extent: value.extent === null ? null : { ...value.extent } };
+    case "merged-interface": return { ...value, definitions: [...value.definitions], arguments: [...value.arguments] };
+    case "alias-application": return { ...value, arguments: [...value.arguments] };
     case "construction-reference": return { ...value, definition: copyConstruction(value.definition), arguments: [...value.arguments] };
     case "param": return { ...value };
-    case "projection": return { ...value, projection: value.projection.kind === "awaited"
-      ? { ...value.projection } : { ...value.projection, component: copyComponent(value.projection.component) } };
+  case "merged-parameter": return { ...value, parameters: [...value.parameters] };
+    case "projection": return { ...value, projection: value.projection.kind === "component"
+      ? { ...value.projection, component: copyComponent(value.projection.component) }
+      : value.projection.kind === "conditional" ? { ...value.projection, inferParameters: [...value.projection.inferParameters] }
+      : { ...value.projection } };
   }
 }
 

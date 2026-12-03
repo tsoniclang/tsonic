@@ -8,6 +8,7 @@ export interface HirNodeEntry {
   readonly ordinal: number;
   readonly parent: HirNodeEntry | null;
   readonly body: HirBody | null;
+  readonly sourceBody: HirBody | null;
   readonly item: DefId;
   readonly source: SourceNodeRef;
   readonly required: [number, number, number];
@@ -73,7 +74,7 @@ export type HirSyntaxName = PlainTokenKind
   | "NamespaceExportDeclaration" | "NamespaceExport" | "NamedExports" | "ExportSpecifier" | "CallSignature"
   | "ConstructSignature" | "Constructor" | "GetAccessor" | "SetAccessor" | "IndexSignature" | "MethodSignature"
   | "MethodDeclaration" | "PropertySignature" | "PropertyDeclaration" | "SemicolonClassElement"
-  | "ClassStaticBlockDeclaration" | "OmittedExpression" | "StringLiteral" | "NumericLiteral" | "BigIntLiteral"
+  | "ClassStaticBlockDeclaration" | "OmittedExpression" | "ExcludedExpression" | "StringLiteral" | "NumericLiteral" | "BigIntLiteral"
   | "RegularExpressionLiteral" | "NoSubstitutionTemplateLiteral" | "BinaryExpression" | "PrefixUnaryExpression"
   | "PostfixUnaryExpression" | "YieldExpression" | "ArrowFunction" | "FunctionExpression" | "AsExpression"
   | "SatisfiesExpression" | "ConditionalExpression" | "PropertyAccessExpression" | "ElementAccessExpression"
@@ -118,7 +119,8 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "DiagnosticCode" | "DiagnosticSite" | "MessageArgument" | "RelatedDiagnostic" | "TextEdit" | "DiagnosticFix"
   | "Diagnostic" | "CommentDirective" | "CommentRange" | "PragmaArgument" | "PragmaArguments" | "Pragma"
   | "CheckJsDirective" | "HirCheckerViews" | "ImportTarget" | "HirResolution" | "HirAttribute" | "HirArgument"
-  | "HirInferenceContribution" | "HirCallableEndpoint" | "HirCandidate" | "HirApplication" | "HirCandidateList"
+  | "HirInferenceContribution" | "HirCallableEndpoint" | "HirCandidate" | "HirApplication" | "HirCandidateList" | "HirAuthoredOffers" | "HirDeclaredOffer"
+  | "HirConstructSelection"
   | "HirProtocolFact" | "HirStoragePlace" | "HirMemoryGeometryCapture" | "HirMemoryLayoutCapture"
   | "HirMemoryFieldCapture" | "HirObservationCapture" | "HirCapturedType" | "HirFieldMarkerCapture"
   | "HirMarkersCapture" | "HirPointerTypeCapture" | "HirIntegerOperandCapture" | "HirAddressIntegerCapture"
@@ -126,13 +128,13 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "HirArgumentPassingCapture" | "HirCoreCapture" | "CheckedValue" | "CheckedExpression" | "CheckedLiteral"
   | "CheckedName" | "CheckedBinary" | "CheckedUnary" | "CheckedKeyword" | "CheckedInstantiation"
   | "CheckedAggregate" | "CheckedApplication" | "CheckedMember" | "CheckedProtocol" | "CheckedClosure"
-  | "CheckedType" | "DeclarationTarget" | "CheckedCallable" | "CheckedClass" | "CheckedClassExpression"
-  | "HirHeritage" | "CheckedTypeAlias" | "CheckedVariable" | "CheckedEnum" | "CheckedNamespace"
+  | "CheckedType" | "CheckedCallableType" | "CheckedFieldSelector" | "MemberStorageSelection" | "DeclarationTarget" | "CheckedCallable" | "CheckedClass" | "CheckedClassExpression"
+  | "CheckedTypeAlias" | "CheckedVariable" | "CheckedPatternVariable" | "InferredStorageBound" | "CheckedEnumMember" | "EnumValueSource" | "CheckedEnum" | "CheckedNamespace"
   | "CheckedImport" | "CheckedExport" | "CheckedExportBinding" | "CheckedNamespaceExport" | "CheckedExportAssignment" | "CheckedStaticBlock"
   | "CheckedProperty" | "CheckedBinding" | "CheckedBindingList" | "CheckedIteration" | "CheckedModule"
   | "CheckedTypeParameter" | "HirLocal" | "HirParam" | "HirLexicalScope" | "HirBody" | "HirDeclarationEntry"
   | "HirUnaryOperator" | "HirBinaryOperator" | "ProofObligation" | "HirDiagnosticRoot" | "HirModule"
-  | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "CheckerDiagnosticRef"
+  | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "HirModuleLink" | "HirCallableFamily" | "CheckerDiagnosticRef"
   | "Cause" | "DiagnosticIdentity" | "UnitRef" | "UnitRequest" | "UnitPosition" | "KeyData" | "KeyRecord" | "KeyField";
 type HirShapeBody = HirIdentityShape | HirHostCodeShape | HirLiteralShape | HirArrayShape | HirChoiceShape | HirRecordShape | HirDictionaryShape;
 export type HirShape = "string" | "number" | "bigint" | "boolean" | "null" | "SyntaxNode" | HirSchemaName | HirShapeBody;
@@ -346,6 +348,7 @@ interface HirSyntaxSchema {
   readonly SemicolonClassElement: HirShapeBody;
   readonly ClassStaticBlockDeclaration: HirShapeBody;
   readonly OmittedExpression: HirShapeBody;
+  readonly ExcludedExpression: HirShapeBody;
   readonly StringLiteral: HirShapeBody;
   readonly NumericLiteral: HirShapeBody;
   readonly BigIntLiteral: HirShapeBody;
@@ -544,6 +547,8 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly HirBindingTarget: HirShapeBody;
   readonly HirModuleExport: HirShapeBody;
   readonly HirModuleBinding: HirShapeBody;
+  readonly HirModuleLink: HirShapeBody;
+  readonly HirCallableFamily: HirShapeBody;
   readonly CheckerDiagnosticRef: HirShapeBody;
   readonly HostDiagnosticCode: HirHostCodeShape;
   readonly DefId: HirShapeBody;
@@ -595,6 +600,9 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly HirCallableEndpoint: HirShapeBody;
   readonly HirCandidate: HirShapeBody;
   readonly HirApplication: HirShapeBody;
+  readonly HirAuthoredOffers: HirShapeBody;
+  readonly HirConstructSelection: HirShapeBody;
+  readonly HirDeclaredOffer: HirShapeBody;
   readonly HirCandidateList: HirShapeBody;
   readonly HirProtocolFact: HirShapeBody;
   readonly HirStoragePlace: HirShapeBody;
@@ -631,13 +639,19 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly CheckedProtocol: HirShapeBody;
   readonly CheckedClosure: HirShapeBody;
   readonly CheckedType: HirShapeBody;
+  readonly CheckedCallableType: HirShapeBody;
+  readonly CheckedFieldSelector: HirShapeBody;
+  readonly MemberStorageSelection: HirShapeBody;
   readonly DeclarationTarget: HirShapeBody;
   readonly CheckedCallable: HirShapeBody;
   readonly CheckedClass: HirShapeBody;
   readonly CheckedClassExpression: HirShapeBody;
-  readonly HirHeritage: HirShapeBody;
   readonly CheckedTypeAlias: HirShapeBody;
   readonly CheckedVariable: HirShapeBody;
+  readonly CheckedPatternVariable: HirShapeBody;
+  readonly InferredStorageBound: HirShapeBody;
+  readonly CheckedEnumMember: HirShapeBody;
+  readonly EnumValueSource: HirShapeBody;
   readonly CheckedEnum: HirShapeBody;
   readonly CheckedNamespace: HirShapeBody;
   readonly CheckedImport: HirShapeBody;
@@ -783,7 +797,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     ExpressionStatement: node("ExpressionStatement", "null", [["expression", "Expression"]]),
     Block: node("Block", "null", [["statements", list("Statement")], ["multiLine", "boolean"]]),
     VariableStatement: node("VariableStatement", "null", [["modifiers", modifiers], ["declarationList", "VariableDeclarationList"]]),
-    VariableDeclaration: node("VariableDeclaration", "CheckedVariable", [["name", "BindingName"], ["exclamationToken", hirNullable("ExclamationToken")], ["type", annotation], ["initializer", initializer]]),
+    VariableDeclaration: node("VariableDeclaration", hirChoice("CheckedVariable", "CheckedPatternVariable"), [["name", "BindingName"], ["exclamationToken", hirNullable("ExclamationToken")], ["type", annotation], ["initializer", initializer]]),
     VariableDeclarationList: node("VariableDeclarationList", "CheckedBindingList", [["declarations", list("VariableDeclaration")]]),
     ObjectBindingPattern: node("ObjectBindingPattern", "CheckedBinding", [["elements", list("BindingElement")]]),
     ArrayBindingPattern: node("ArrayBindingPattern", "CheckedBinding", [["elements", list("BindingElement")]]),
@@ -797,7 +811,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     InterfaceDeclaration: node("InterfaceDeclaration", "CheckedClass", [["modifiers", modifiers], ["name", "Identifier"], ["typeParameters", typeParameters], ["heritageClauses", hirNullable(list("HeritageClause"))], ["members", list("TypeElement")]]),
     TypeAliasDeclaration: node("TypeAliasDeclaration", "CheckedTypeAlias", [["modifiers", modifiers], ["name", "Identifier"], ["typeParameters", typeParameters], ["type", "TypeNode"]]),
     JSTypeAliasDeclaration: node("JSTypeAliasDeclaration", "CheckedTypeAlias", [["modifiers", modifiers], ["name", "Identifier"], ["typeParameters", typeParameters], ["type", "TypeNode"]]),
-    EnumMember: node("EnumMember", "CheckedVariable", [["modifiers", modifiers], ["name", "PropertyName"], ["postfixToken", postfix], ["initializer", initializer]]),
+    EnumMember: node("EnumMember", "CheckedEnumMember", [["modifiers", modifiers], ["name", "PropertyName"], ["postfixToken", postfix], ["initializer", initializer]]),
     EnumDeclaration: node("EnumDeclaration", "CheckedEnum", [["modifiers", modifiers], ["name", "Identifier"], ["members", list("EnumMember")]]),
     ModuleBlock: node("ModuleBlock", "null", [["statements", list("Statement")]]),
     NotEmittedStatement: node("NotEmittedStatement", "null"),
@@ -825,6 +839,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     SemicolonClassElement: node("SemicolonClassElement", "null"),
     ClassStaticBlockDeclaration: node("ClassStaticBlockDeclaration", "CheckedStaticBlock", [["modifiers", modifiers], ["body", "Block"]]),
     OmittedExpression: node("OmittedExpression", "CheckedExpression"),
+    ExcludedExpression: node("ExcludedExpression", "null", [["form", hirLiteral("JsxElement", "JsxSelfClosingElement", "JsxFragment", "DynamicImport")]]),
     StringLiteral: node("StringLiteral", "CheckedLiteral", literal),
     NumericLiteral: node("NumericLiteral", "CheckedLiteral", literal),
     BigIntLiteral: node("BigIntLiteral", "CheckedLiteral", literal),
@@ -834,7 +849,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     PrefixUnaryExpression: node("PrefixUnaryExpression", "CheckedUnary", [["operator", hirLiteral("PlusToken", "MinusToken", "TildeToken", "ExclamationToken", "PlusPlusToken", "MinusMinusToken")], ["operand", "Expression"]]),
     PostfixUnaryExpression: node("PostfixUnaryExpression", "CheckedUnary", [["operand", "Expression"], ["operator", hirLiteral("PlusPlusToken", "MinusMinusToken")]]),
     YieldExpression: node("YieldExpression", "CheckedProtocol", [["asteriskToken", hirNullable("AsteriskToken")], ["expression", initializer]]),
-    ArrowFunction: node("ArrowFunction", "CheckedClosure", [["modifiers", modifiers], ...callable, ["asteriskToken", hirNullable("AsteriskToken")], ["body", hirNullable("BlockOrExpression")], ["equalsGreaterThanToken", "EqualsGreaterThanToken"]]),
+    ArrowFunction: node("ArrowFunction", hirChoice("CheckedClosure", "CheckedFieldSelector"), [["modifiers", modifiers], ...callable, ["asteriskToken", hirNullable("AsteriskToken")], ["body", hirNullable("BlockOrExpression")], ["equalsGreaterThanToken", "EqualsGreaterThanToken"]]),
     FunctionExpression: node("FunctionExpression", "CheckedClosure", functionFields),
     AsExpression: node("AsExpression", "CheckedExpression", [["expression", "Expression"], ["type", "TypeNode"]]),
     SatisfiesExpression: node("SatisfiesExpression", "CheckedExpression", [["expression", "Expression"], ["type", "TypeNode"]]),
@@ -882,8 +897,8 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     OptionalType: node("OptionalType", "CheckedType", [["type", "TypeNode"]]),
     RestType: node("RestType", "CheckedType", [["type", "TypeNode"]]),
     ParenthesizedType: node("ParenthesizedType", "CheckedType", [["type", "TypeNode"]]),
-    FunctionType: node("FunctionType", "CheckedType", [["modifiers", modifiers], ...callable]),
-    ConstructorType: node("ConstructorType", "CheckedType", [["modifiers", modifiers], ...callable]),
+    FunctionType: node("FunctionType", "CheckedCallableType", [["modifiers", modifiers], ...callable]),
+    ConstructorType: node("ConstructorType", "CheckedCallableType", [["modifiers", modifiers], ...callable]),
     TemplateHead: node("TemplateHead", "null", template),
     TemplateMiddle: node("TemplateMiddle", "null", template),
     TemplateTail: node("TemplateTail", "null", template),
@@ -990,7 +1005,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     ...punctuation, ...tokenKeywords,
   ]);
   const expressions: readonly HirShape[] = ([
-    "Identifier", "PrivateIdentifier", "ClassExpression", "OmittedExpression", "KeywordExpression", "StringLiteral",
+    "Identifier", "PrivateIdentifier", "ClassExpression", "OmittedExpression", "ExcludedExpression", "KeywordExpression", "StringLiteral",
     "NumericLiteral", "BigIntLiteral", "RegularExpressionLiteral", "NoSubstitutionTemplateLiteral", "BinaryExpression",
     "PrefixUnaryExpression", "PostfixUnaryExpression", "YieldExpression", "ArrowFunction", "FunctionExpression",
     "AsExpression", "SatisfiesExpression", "ConditionalExpression", "PropertyAccessExpression", "ElementAccessExpression",
@@ -1206,7 +1221,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
       "BigIntLiteral", "RegularExpressionLiteral", "FunctionExpression", "PropertyAccessExpression", "ElementAccessExpression",
       "CallExpression", "NewExpression", "MetaProperty", "NonNullExpression", "TemplateExpression", "TaggedTemplateExpression",
       "ParenthesizedExpression", "ArrayLiteralExpression", "ObjectLiteralExpression", "ExpressionWithTypeArguments",
-      "PartiallyEmittedExpression", "JsxElement", "JsxAttributes", "JsxSelfClosingElement", "JsxFragment"),
+      "PartiallyEmittedExpression", "JsxElement", "JsxAttributes", "JsxSelfClosingElement", "JsxFragment", "ExcludedExpression"),
     LiteralTypeChild: hirChoice("StringLiteral", "NumericLiteral", "BigIntLiteral", "NoSubstitutionTemplateLiteral",
       "TrueKeyword", "FalseKeyword", "NullKeyword", "PrefixUnaryExpression"),
     BinaryOperatorToken: hirChoice("QuestionQuestionToken", "AsteriskAsteriskToken", "AsteriskToken", "SlashToken",
@@ -1514,6 +1529,7 @@ function isHirSyntaxKind(name: string): name is HirSyntaxName {
     case "ObjectLiteralExpression":
     case "OfKeyword":
     case "OmittedExpression":
+    case "ExcludedExpression":
     case "OpenBraceToken":
     case "OpenBracketToken":
     case "OpenParenToken":

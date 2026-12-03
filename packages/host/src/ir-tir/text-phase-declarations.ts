@@ -2,8 +2,10 @@ import { constructTypeAliasDeclaration } from "./text-syntax-construction.js";
 import { lazyReader, literalReader, nullableReader, sequenceReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec } from "./text-layouts.js";
+import type { TypedClassField } from "./contract.js";
+import type { ClassFieldPlacement } from "../ir-hir/contract.js";
 import type {
-  ConversionDecision, TirDemand, TirProtocol, TypedAlias, TypedBinding, TypedBindingElement, TypedBindingPattern, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassValue, TypedClosure, TypedEnum, TypedExport, TypedExportAssignment, TypedExportBinding, TypedNamespaceExport, TypedHeritage, TypedImport, TypedImportBinding, TypedIndexDeclaration, TypedInterface, TypedModuleReference, TypedNamespace, TypedParameter, TypedPhase, TypedPredicate, TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedType, TypedTypeParameter, TypedVariableList
+  ConversionDecision, MemberSelection, TirDemand, TirProtocol, TypedAlias, TypedBinding, TypedBindingElement, TypedBindingPattern, TypedBodyTemplate, TypedCallable, TypedClass, TypedClassValue, TypedClosure, TypedEnum, TypedExport, TypedExportAssignment, TypedExportBinding, TypedNamespaceExport, TypedHeritage, TypedImport, TypedImportBinding, TypedIndexDeclaration, TypedInterface, TypedModuleReference, TypedNamespace, TypedParameter, TypedPhase, TypedPredicate, TypedSourceFile, TypedStaticBlock, TypedStorageDeclaration, TypedType, TypedTypeParameter, TypedVariableList
 } from "./contract.js";
 import type {
   BindingVector, TypeParameter
@@ -18,13 +20,14 @@ import type {
   ClosureDecision, DeferredDecision, RefinementDecision, RuleOutcome
 } from "../ir-infer/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
-import { scalarWork, referenceWork, syntaxReference, nullableWork, sequenceWork } from "./text-layouts.js";
+import { scalarWork, referenceWork, syntaxReference, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
 export interface PhaseDeclarationsTextReads {
   readonly work_BindingVector: TirRecordCodec<BindingVector>;
   readonly work_ClosureDecision: TirRecordCodec<ClosureDecision>;
   readonly work_DeferredDecision: TirRecordCodec<DeferredDecision>;
   readonly work_ConversionDecision: TirRecordCodec<ConversionDecision>;
+  readonly work_MemberSelection: TirRecordCodec<MemberSelection>;
   readonly work_DeclarationTarget: TirRecordCodec<DeclarationTarget>;
   readonly work_HirAttribute: TirRecordCodec<HirAttribute>;
   readonly work_HirCallableEndpoint: TirRecordCodec<HirCallableEndpoint>;
@@ -47,7 +50,7 @@ export interface PhaseDeclarationsTextReads {
 }
 
 export interface PhaseDeclarationsTextModel {
-  readonly work_TypedBinding: TirRecordCodec<TypedBinding>;
+  readonly work_TypedBinding: TirRecordCodec<TypedPhase["VariableDeclaration"]>;
   readonly work_TypedBindingElement: TirRecordCodec<TypedBindingElement>;
   readonly work_TypedBindingPattern: TirRecordCodec<TypedBindingPattern>;
   readonly work_TypedParameter: TirRecordCodec<TypedParameter>;
@@ -63,6 +66,7 @@ export interface PhaseDeclarationsTextModel {
   readonly work_TypedAlias: TirRecordCodec<TypedAlias>;
   readonly work_TypedEnum: TirRecordCodec<TypedEnum>;
   readonly work_TypedStorageDeclaration: TirRecordCodec<TypedStorageDeclaration>;
+  readonly work_TypedClassField: TirRecordCodec<TypedClassField>;
   readonly work_TypedStaticBlock: TirRecordCodec<TypedStaticBlock>;
   readonly work_TypedIndexDeclaration: TirRecordCodec<TypedIndexDeclaration>;
   readonly work_TypedType: TirRecordCodec<TypedType>;
@@ -89,26 +93,45 @@ export interface PhaseDeclarationsTextModel {
 
 export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDeclarationsTextReads): PhaseDeclarationsTextModel => {
   const { defineRecord, defineSyntaxRecord, syntaxReads, bodyReader, booleanReader, definitionReader, moduleReader, numberReader, typeReader } = kernel;
-  const work_TypedBinding: TirRecordCodec<TypedBinding> = defineRecord<TypedBinding>("TypedBinding", "TypedBinding", null, "TypedBinding", null, null, fields => fields
+  const namedBinding = defineRecord<TypedBinding>("TypedBinding", "TypedBinding", null, "TypedBinding", null, null, fields => fields
     .field("declaration", "DeclarationTarget", value => read.work_DeclarationTarget.write(value.declaration), lazyReader(() => read.work_DeclarationTarget.reader))
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .field("initializer", "?body", value => nullableWork(value.initializer, actual => scalarWork("body", actual)), nullableReader(bodyReader))
     .finish((field_declaration, field_storage, field_initializer) => ({ declaration: field_declaration, storage: field_storage, initializer: field_initializer })));
+  const patternVariable = defineRecord<Extract<TypedPhase["VariableDeclaration"], { readonly role: "destructuring" }>>(
+    "TypedPatternVariable", "TypedPatternVariable", null, "TypedPatternVariable", null, null, fields => fields.finish(() => ({ role: "destructuring" })));
+  const work_TypedBinding = unionRecord<TypedPhase["VariableDeclaration"]>("TypedBinding", value =>
+    "role" in value ? patternVariable.write(value) : namedBinding.write(value), () => [namedBinding.reader, patternVariable.reader]);
   const bindingElement: TirRecordCodec<TypedBindingElement & { readonly role: "binding" }> = defineRecord<TypedBindingElement & { readonly role: "binding" }>("TypedBindingElement@binding", "TypedBindingElement", { field: "role", value: "binding" }, "TypedBindingElement", null, null, fields => fields
     .field("declaration", "DeclarationTarget", value => read.work_DeclarationTarget.write(value.declaration), lazyReader(() => read.work_DeclarationTarget.reader))
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .field("initializer", "?body", value => nullableWork(value.initializer, actual => scalarWork("body", actual)), nullableReader(bodyReader))
     .field("role", "'binding", value => scalarWork("'binding", value.role), literalReader<(TypedBindingElement & { readonly role: "binding" })["role"]>("'binding", ["binding"]))
     .finish((field_declaration, field_storage, field_initializer, field_role) => ({ declaration: field_declaration, storage: field_storage, initializer: field_initializer, role: field_role })));
-  const holeElement: TirRecordCodec<TypedBindingElement & { readonly role: "hole" }> = defineRecord<TypedBindingElement & { readonly role: "hole" }>("TypedBindingElement@hole", "TypedBindingElement", { field: "role", value: "hole" }, "TypedBindingElement", null, null, fields => fields
-    .field("role", "'hole", value => scalarWork("'hole", value.role), literalReader<(TypedBindingElement & { readonly role: "hole" })["role"]>("'hole", ["hole"]))
-    .finish((field_role) => ({ role: field_role })));
+  type FieldBinding = Extract<TypedBindingElement, { readonly role: "field-binding" }>;
+  const fieldElement = defineRecord<FieldBinding>("TypedBindingElement@field-binding", "TypedBindingElement",
+    { field: "role", value: "field-binding" }, "TypedBindingElement", null, null, fields => fields
+      .field("declaration", "DeclarationTarget", value => read.work_DeclarationTarget.write(value.declaration), lazyReader(() => read.work_DeclarationTarget.reader))
+      .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
+      .field("initializer", "?body", value => nullableWork(value.initializer, actual => scalarWork("body", actual)), nullableReader(bodyReader))
+      .field("role", "'field-binding", value => scalarWork("'field-binding", value.role), literalReader<"field-binding">("'field-binding", ["field-binding"]))
+      .field("field", "MemberSelection", value => read.work_MemberSelection.write(value.field), lazyReader(() => read.work_MemberSelection.reader))
+      .field("present", "?t", value => nullableWork(value.present, actual => referenceWork("t", actual)), nullableReader(typeReader))
+      .finish((declaration, storage, initializer, role, field, present) => ({ declaration, storage, initializer, role, field, present })));
+  const emptyElement = <Role extends "hole" | "pattern">(role: Role) => defineRecord<{ readonly role: Role }>(
+    `TypedBindingElement@${role}`, "TypedBindingElement", { field: "role", value: role }, "TypedBindingElement", null, null, fields => fields
+      .field("role", `'${role}`, value => scalarWork(`'${role}`, value.role), literalReader<Role>(`'${role}`, [role]))
+      .finish(field_role => ({ role: field_role })));
+  const holeElement = emptyElement("hole");
+  const nestedElement = emptyElement("pattern");
   const work_TypedBindingElement: TirRecordCodec<TypedBindingElement> = unionRecord<TypedBindingElement>("TypedBindingElement", (value: TypedBindingElement): TirTypedRecordWork => {
     switch (value.role) {
       case "binding": return bindingElement.write(value);
+      case "field-binding": return fieldElement.write(value);
       case "hole": return holeElement.write(value);
+      case "pattern": return nestedElement.write(value);
     }
-  }, () => [bindingElement.reader, holeElement.reader]);
+  }, () => [bindingElement.reader, fieldElement.reader, holeElement.reader, nestedElement.reader]);
   const work_TypedBindingPattern: TirRecordCodec<TypedBindingPattern> = defineRecord<TypedBindingPattern>("TypedBindingPattern", "TypedBindingPattern", null, "TypedBindingPattern", null, null, fields => fields
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .finish((field_storage) => ({ storage: field_storage })));
@@ -140,7 +163,8 @@ export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDe
     .field("definition", "def", value => referenceWork("def", value.definition), definitionReader)
     .field("parameters", "[TypeParameter]", value => sequenceWork("[TypeParameter]", value.parameters, actual => read.work_TypeParameter.write(actual)), sequenceReader("[TypeParameter]", lazyReader(() => read.work_TypeParameter.reader)))
     .field("signatures", "[HirCallableEndpoint]", value => sequenceWork("[HirCallableEndpoint]", value.signatures, actual => read.work_HirCallableEndpoint.write(actual)), sequenceReader("[HirCallableEndpoint]", lazyReader(() => read.work_HirCallableEndpoint.reader)))
-    .field("template", "?TypedBodyTemplate", value => nullableWork(value.template, actual => work_TypedBodyTemplate.write(actual)), nullableReader(lazyReader(() => work_TypedBodyTemplate.reader)))
+    .field("template", "?TypedBodyTemplate", value => nullableWork(value.template,
+      actual => withBindingOwner(work_TypedBodyTemplate.write(actual), value.definition)), nullableReader(lazyReader(() => work_TypedBodyTemplate.reader)))
     .field("attributes", "[HirAttribute]", value => sequenceWork("[HirAttribute]", value.attributes, actual => read.work_HirAttribute.write(actual)), sequenceReader("[HirAttribute]", lazyReader(() => read.work_HirAttribute.reader)))
     .finish((field_definition, field_parameters, field_signatures, field_template, field_attributes) => ({
       definition: field_definition, parameters: field_parameters, signatures: field_signatures, template: field_template,
@@ -219,6 +243,14 @@ export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDe
     .field("initializer", "?body", value => nullableWork(value.initializer, actual => scalarWork("body", actual)), nullableReader(bodyReader))
     .field("attributes", "[HirAttribute]", value => sequenceWork("[HirAttribute]", value.attributes, actual => read.work_HirAttribute.write(actual)), sequenceReader("[HirAttribute]", lazyReader(() => read.work_HirAttribute.reader)))
     .finish((field_definition, field_storage, field_initializer, field_attributes) => ({ definition: field_definition, storage: field_storage, initializer: field_initializer, attributes: field_attributes })));
+  const work_TypedClassField: TirRecordCodec<TypedClassField> = defineRecord<TypedClassField>("TypedClassField", "TypedClassField", null, "TypedClassField", null, null, fields => fields
+    .field("definition", "def", value => referenceWork("def", value.definition), definitionReader)
+    .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
+    .field("initializer", "?body", value => nullableWork(value.initializer, actual => scalarWork("body", actual)), nullableReader(bodyReader))
+    .field("attributes", "[HirAttribute]", value => sequenceWork("[HirAttribute]", value.attributes, actual => read.work_HirAttribute.write(actual)), sequenceReader("[HirAttribute]", lazyReader(() => read.work_HirAttribute.reader)))
+    .field("placement", "ClassFieldPlacement", value => scalarWork("ClassFieldPlacement", value.placement),
+      literalReader<ClassFieldPlacement>("ClassFieldPlacement", ["static", "instance", "nonexecuting"]))
+    .finish((definition, storage, initializer, attributes, placement) => ({ definition, storage, initializer, attributes, placement })));
   const work_TypedStaticBlock: TirRecordCodec<TypedStaticBlock> = defineRecord<TypedStaticBlock>("TypedStaticBlock", "TypedStaticBlock", null, "TypedStaticBlock", null, null, fields => fields
     .field("template", "TypedBodyTemplate", value => work_TypedBodyTemplate.write(value.template), lazyReader(() => work_TypedBodyTemplate.reader))
     .finish((field_template) => ({ template: field_template })));
@@ -362,5 +394,5 @@ export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDe
       case "using": return work_TypedVariableList_using.write(value);
     }
   }, () => [work_TypedVariableList_ordinary.reader, work_TypedVariableList_using.reader]);
-  return { work_TypedBindingElement, work_TypedBinding, work_TypedBindingPattern, work_TypedParameter, work_TypedVariableList_ordinary, work_TypedVariableList_using, work_TypedBodyTemplate, work_TypedCallable, work_TypedClosure, work_TypedClass, work_TypedClassValue, work_TypedHeritage, work_TypedInterface, work_TypedAlias, work_TypedEnum, work_TypedStorageDeclaration, work_TypedStaticBlock, work_TypedIndexDeclaration, work_TypedType, work_TypedPredicate, work_TypedTypeParameter, work_TypedImport, work_TypedImportBinding, work_TypedModuleReference, work_TypedExport, work_TypedExportBinding, work_TypedNamespaceExport, work_TypedExportAssignment, work_TypedNamespace, work_TypedSourceFile, work_ClassDeclaration, work_ClassExpression, work_HeritageClause, work_InterfaceDeclaration, work_TypeAliasDeclaration, work_EnumMember, work_EnumDeclaration, work_TypedVariableList };
+  return { work_TypedBindingElement, work_TypedBinding, work_TypedBindingPattern, work_TypedParameter, work_TypedVariableList_ordinary, work_TypedVariableList_using, work_TypedBodyTemplate, work_TypedCallable, work_TypedClosure, work_TypedClass, work_TypedClassValue, work_TypedHeritage, work_TypedInterface, work_TypedAlias, work_TypedEnum, work_TypedStorageDeclaration, work_TypedClassField, work_TypedStaticBlock, work_TypedIndexDeclaration, work_TypedType, work_TypedPredicate, work_TypedTypeParameter, work_TypedImport, work_TypedImportBinding, work_TypedModuleReference, work_TypedExport, work_TypedExportBinding, work_TypedNamespaceExport, work_TypedExportAssignment, work_TypedNamespace, work_TypedSourceFile, work_ClassDeclaration, work_ClassExpression, work_HeritageClause, work_InterfaceDeclaration, work_TypeAliasDeclaration, work_EnumMember, work_EnumDeclaration, work_TypedVariableList };
 };

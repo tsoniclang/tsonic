@@ -10,13 +10,16 @@ import { deserialize, serialize } from "node:v8";
 import test from "node:test";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
-import { parseSources, readImportGraph } from "../architecture/host/import-graph.mjs";
+import { parseSources } from "../architecture/host/import-graph.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { runCase } from "../host-cases/case.mjs";
 import { signatureRequestKey } from "../../packages/host/dist/ir-types/index.js";
+import { checkCapturedFieldRefinement, checkCopiedFieldSampleTiming, checkDisjunctiveFieldProofs, checkFieldStoreAcrossCall,
+  checkNativeCountedLoopProofs, checkNativeFieldRefinement, checkOrderedRefinementProofs, checkParenthesizedCountedProofs,
+  checkRefinementClaimRoles, checkSavedExtentReceivers, checkSavedLocalRefinementGuard } from "./fixtures/native-refinement-proofs.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-initialization", "verify-liveness", "verify-position"];
+const sourceNames = ["index", "print", "parse", "summary-key", "escape-key", "summary-equals", "conditions", "apply-summary", "apply-values", "apply-initialization", "verify-observations", "verify-facts", "verify-relations", "verify-cells", "verify-summary", "verify-metadata", "verify-dependencies", "execution-entry", "binding-inputs", "mir-point", "verification", "verify-bindings", "verify-body-nodes", "verify-initialization", "verify-liveness", "verify-position", "counted-guard", "counted-loops", "field-refinements"];
 const sourceFiles = ["contract", "conditions-data", "initialization-data", "cells-data", "relations-data", "arena-data", "summary-data", "application-data", "dependency-data", ...sourceNames].map(name => `packages/host/src/ir-facts/${name}.ts`);
 const hash = text => createHash("sha256").update(text).digest("hex");
 const sourceHashes = sourceFiles.map(path => [path, hash(readFileSync(resolve(repository, path)))]);
@@ -54,6 +57,308 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await post("Profiler.startPreciseCoverage", { callCount: true, detailed: true });
   suite.after(async () => { await post("Profiler.stopPreciseCoverage"); inspector.disconnect(); });
   const product = await import("../../packages/host/dist/ir-facts/index.js");
+
+  await suite.test("whole fresh strict declaration isolation and genuine readonly consumers", verifyFreshDeclarations);
+  await suite.test("counted-loop facts bind the actual placed initializer, counter and checked array receiver", checkNativeCountedLoopProofs);
+  await suite.test("counted-loop facts use the actual saved array, not the source slot or a previous iteration", checkSavedExtentReceivers);
+  await suite.test("a selected field proof survives a read-only call and records the actual interfering write call", checkNativeFieldRefinement);
+  await suite.test("a placed captured field write preserves only the independently guarded cell", checkCapturedFieldRefinement);
+  await suite.test("an actual sibling guard cannot prove presence of the saved nullable local", checkSavedLocalRefinementGuard);
+  await suite.test("copied receivers distinguish older field samples from later field invalidations", checkCopiedFieldSampleTiming);
+  await suite.test("an ordered field store uses its saved receiver across the actual call effect", checkFieldStoreAcrossCall);
+  await suite.test("Facts and Summary transport the actual captured value of a placed string field default", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const { executionKey } = await import("../../packages/host/dist/ir-types/index.js");
+    const fixture = await loadFrontFixture();
+    for (const optional of [true, false]) {
+      const input = analysisInput(fixture, "sdk-minimal", `
+        export function read(input: { seed: string; value${optional ? "?" : ""}: string }): string {
+          const { seed, value = seed } = input;
+          return value;
+        }
+      `, ["read"]);
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+      const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+      const body = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
+      const [facts] = body.facts;
+      const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+        && executionKey(row.key.execution) === executionKey(facts.execution));
+      const [activation] = facts.origins.activations;
+      const calls = body.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call");
+      assert.equal(calls.length, optional ? 1 : 0);
+      assert.equal(facts.origins.activations.length, optional ? 1 : 0);
+      const transports = [
+        [facts, product.printFacts, product.parseFacts, optional ? "parameter" : null],
+        [summary, product.printSummary, product.parseSummary, null],
+      ];
+      if (optional) {
+        const [call] = calls;
+        assert.equal(call.callee.kind, "body");
+        assert.equal(call.callee.captures[0].capture, "captured-value");
+        assert.equal(body.mir.blocks[activation.point.block].terminator === call, true);
+        const child = result.value.index.summaries.find(row => row.key.kind === "body"
+          && executionKey(row.key.execution) === executionKey({ instance: call.callee.instance, provided: 0 }));
+        assert.ok(child);
+        transports.push([child, product.printSummary, product.parseSummary, "capture"]);
+      }
+      for (const [value, print, parse, role] of transports) {
+        const contexts = value.arena.contexts.filter(row => row.captures.length !== 0);
+        assert.equal(contexts.length, role === null ? 0 : 1);
+        const printed = print(value);
+        if (role !== null) {
+          const [context] = contexts;
+          if (value === facts) assert.equal(context.id, activation.context);
+          assert.equal(context.captures.length, 1);
+          const [capture] = context.captures;
+          assert.deepEqual(Object.keys(capture).sort(), ["index", "origins"]);
+          assert.equal(capture.index, 0);
+          const origins = value.arena.origins[capture.origins];
+          assert.deepEqual([origins.kind, origins.includesAbsence, origins.producers.length], ["complete", false, 1]);
+          const producer = value.arena.producers[value.arena.boundProducers[origins.producers[0]].producer];
+          assert.deepEqual([producer.kind, producer.index], [role, 0]);
+          if (role === "parameter") {
+            const path = value.arena.projections[producer.path];
+            assert.deepEqual([path.parent, path.projection.kind, path.projection.member.decision.key],
+              [null, "field", { kind: "text", value: "seed" }]);
+          } else assert.equal(producer.path, null);
+          assert.equal(printed.includes(`CapturedValue(index=0, origins=origins:${capture.origins})`), true);
+        } else assert.equal(printed.includes("CapturedValue("), false);
+        const parsed = parse(printed);
+        assert.equal(parsed.kind, "parsed");
+        equal(parsed.value, value, "produced capture context roundtrips in its own exact arena");
+      }
+    }
+  });
+  await suite.test("logical cells reject copied captures and absent declared capture slots", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+    const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+    const input = analysisInput(await loadFrontFixture(), "es5", `
+      export function run(left: boolean): boolean {
+        let current: boolean = left;
+        const saved = left;
+        const output = saved === current;
+        return output && isNaN(0);
+      }
+    `, ["run"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const account = createAccount(input.limits.dataflow);
+    const typed = typeSourceBarrier(input, captured.value, account);
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const analyzed = analyzeTypedSource(input, typed.value, account);
+    assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+    const { facts, verification } = analyzed.value;
+    const nested = [...facts.values()].find(row => verification.tirBody(row.execution.instance).root.kind === "BinaryExpression");
+    assert.ok(nested);
+    const { execution } = nested;
+    const tir = verification.tirBody(execution.instance);
+    const mir = verification.mirBody(execution.instance);
+    assert.deepEqual(tir.captures.map(row => row.capture), ["captured-value", "captured-location"]);
+    assert.equal(nested.arena.cells.length, 1);
+    const [cell] = nested.arena.cells;
+    assert.deepEqual(cell.role, { kind: "capture", index: 1 });
+    assert.equal(cell.occurrence.kind, "entry");
+    assert.equal(mir.locals[cell.occurrence.local].mode, "captured-location");
+    const verifyFacts = value => completeVerification(product.verifyFacts(value, mir, verification, verificationAccount()));
+    assert.deepEqual(verifyFacts(nested), []);
+    const copied = { ...nested, arena: { ...nested.arena, cells: [{ ...cell, role: { kind: "capture", index: 0 } }] } };
+    assert.deepEqual(verifyFacts(copied), [violation("cell-role-resolves",
+      { kind: "cell", owner: { kind: "body", execution }, cell: cell.id }, "A copied capture has no incoming caller cell.")]);
+
+    assert.equal(typed.value.required.declared.size, 1);
+    const [ready] = typed.value.required.declared.values();
+    const summary = verification.summaryOf({ kind: "declared", execution: ready.execution });
+    assert.ok(summary);
+    assert.equal(summary.key.kind === "declared" && summary.key.execution === ready.execution, true);
+    const source = verification.declarationSourceOf(ready.execution.request.definition);
+    assert.equal(source?.kind, "item");
+    assert.equal(captured.value.checked.nodeOf(source)?.name.text, "isNaN");
+    assert.equal(verification.captureCount(summary.key), 0);
+    assert.deepEqual(summary.arena.cells, []);
+    const verifySummary = value => completeVerification(product.verifySummary(value, verification,
+      { account: verificationAccount(), conditionRefusal }));
+    assert.deepEqual(verifySummary(summary), []);
+    const absent = { ...summary, arena: { ...summary.arena, cells: [
+      { id: 0, role: { kind: "capture", index: 0 }, occurrence: { kind: "declared", at: { kind: "node", node: source } }, lifetimes: [] },
+    ] } };
+    assert.deepEqual(verifySummary(absent), [violation("summary-finite",
+      { kind: "cell", owner: { kind: "summary", key: summary.key }, cell: 0 },
+      "A formal cell retains the actual receiver, parameter or capture inventory.")]);
+  });
+  await suite.test("multiple native refinement proofs keep each loop, reaching guard and invalidation in canonical order", checkOrderedRefinementProofs);
+  await suite.test("disjunctive native field proof retains each actual guard and the reached invalidation", checkDisjunctiveFieldProofs);
+  await suite.test("parenthesized counted operands preserve the actual range and require the same array extent", checkParenthesizedCountedProofs);
+  await suite.test("a refinement claim needs an actual selected narrowing or index proof role", checkRefinementClaimRoles);
+
+  await suite.test("a reached nested field effect uses only the exact selected caller correspondence", async () => {
+    const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+      function write(formal: { other: boolean; child: { flag: boolean } | null }): void {
+        if (formal.child !== null) formal.child.flag = false;
+      }
+      export function read(caller: { child: null | { flag: boolean }; other: boolean }): boolean {
+        if (caller.child !== null) { write(caller); return caller.child.flag; }
+        return false;
+      }
+    `, ["read"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const published = chapter.bodies.find(row => row.kind === "selected" && row.instance.body.includes(";read];function;0]"));
+    const call = published.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+    const [mapping] = call.callee.resolution.decision.parameters;
+    assert.equal(mapping.kind, "reference-argument");
+    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+      && row.key.execution.instance.body === call.callee.resolution.activation.body);
+    const [leaf] = summary.parameters[0].writes.paths;
+    const paths = summary.arena.projections;
+    const ancestor = paths[leaf].parent;
+    const [callerParent, callerLeaf] = mapping.view.fields;
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const bindings = { lexical: published.tir.lexicalBindings,
+      scopeOf: definition => captured.value.descriptions.get(definition)?.generics ?? null };
+    const shape = selection => [selection.decision.primary, selection.decision.read, selection.decision.write];
+    const limits = { maximumWork: 1000, maximumResultEntries: 1000 };
+    const account = createAccount(limits);
+    const seen = [];
+    assert.deepEqual(product.projectCallFields(account, paths, leaf, mapping.view, bindings, row => { seen.push(shape(row)); return null; }),
+      { kind: "complete", value: true });
+    assert.deepEqual(seen, [[callerParent.caller, callerParent.callerType, null], [callerLeaf.caller, null, callerLeaf.callerType]]);
+    const used = limits.maximumWork - remainingWork(account);
+    for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+      let completed = false;
+      for (let cap = 0; cap <= used; cap += 1) {
+        const guarded = createAccount({ ...limits, [dimension]: cap });
+        const read = [];
+        const checkedPaths = [...paths];
+        for (const key of [leaf, ancestor]) Object.defineProperty(checkedPaths, key, {
+          get() { assert.equal(accountFailure(guarded), null); read.push(key); return paths[key]; },
+        });
+        const emitted = [];
+        const next = product.projectCallFields(guarded, checkedPaths, leaf, mapping.view, bindings, row => {
+          assert.equal(accountFailure(guarded), null);
+          emitted.push(shape(row));
+          return null;
+        });
+        assert.deepEqual(read, [leaf, ancestor].slice(0, read.length));
+        assert.deepEqual(emitted, seen.slice(0, emitted.length));
+        if (next.kind === "complete") {
+          assert.deepEqual(next, { kind: "complete", value: true });
+          assert.deepEqual(emitted, seen);
+          completed = true;
+          break;
+        }
+        assert.equal(next, accountFailure(guarded));
+      }
+      assert.equal(completed, true, dimension);
+    }
+    const crossed = { ...mapping.view, fields: mapping.view.fields.map((row, position) => position === 1 ? { ...row, parent: null } : row) };
+    assert.deepEqual(product.projectCallFields(createAccount(limits), paths, leaf, crossed, bindings, () => null),
+      { kind: "complete", value: false });
+    const missingScope = { ...bindings, scopeOf: definition => {
+      assert.equal(definition, callerParent.caller);
+      return null;
+    } };
+    assert.deepEqual(product.projectCallFields(createAccount(limits), paths, leaf, mapping.view, missingScope,
+      () => assert.fail("A caller field without its scope must not be offered.")), { kind: "complete", value: false });
+    const scopeAccount = createAccount(limits);
+    const scopeCut = { ...bindings, scopeOf: definition => {
+      assert.equal(definition, callerParent.caller);
+      assert.notEqual(chargeWork(scopeAccount, limits.maximumWork), null);
+      return bindings.scopeOf(definition);
+    } };
+    assert.equal(product.projectCallFields(scopeAccount, paths, leaf, mapping.view, scopeCut,
+      () => assert.fail("A stopped scope read must not offer a field.")), accountFailure(scopeAccount));
+    const stopped = createAccount(limits);
+    const returned = product.projectCallFields(stopped, paths, leaf, mapping.view, bindings, () => chargeWork(stopped, limits.maximumWork));
+    assert.equal(returned, accountFailure(stopped));
+    const text = product.printFacts(published.facts[0]);
+    const decoded = product.parseFacts(text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(product.printFacts(decoded.value), text);
+  });
+
+  await suite.test("paid formal transport preserves the original first stop before its actual result key", async () => {
+    const { argumentTransportKey } = product;
+    const { accountFailure, createAccount, refuseAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+    const { publicationFixture } = await import("./fixtures/program-publication.mjs");
+    const { instance, definition } = publicationFixture();
+    const owner = { kind: "body", execution: { instance, provided: 0 } };
+    const actual = { kind: "omitted", parameter: definition, parameterIndex: 0, formal: { owner, producer: 0 } };
+    const limits = { maximumWork: 10000, maximumResultEntries: 10000 };
+    const full = createAccount(limits);
+    const eligible = argumentTransportKey(actual, full);
+    assert.equal(eligible.kind, "complete");
+    assert.notEqual(eligible.value, "");
+    assert.deepEqual(argumentTransportKey(null, createAccount({ maximumWork: 0, maximumResultEntries: 0 })), { kind: "complete", value: "" });
+    const needed = limits.maximumWork - remainingWork(full);
+    const exact = createAccount({ ...limits, maximumWork: needed });
+    assert.deepEqual(argumentTransportKey(actual, exact), eligible);
+    for (let maximum = 0; maximum < needed; maximum += 1) {
+      const account = createAccount({ ...limits, maximumWork: maximum });
+      const stopped = argumentTransportKey({ ...actual, get parameter() { assert.fail("A refused formal never reaches the encoder"); } }, account);
+      assert.equal(stopped, accountFailure(account));
+    }
+    const refused = createAccount(limits);
+    const original = refuseAccount(refused, conditionRefusal);
+    assert.equal(argumentTransportKey(actual, refused), original);
+    assert.equal(argumentTransportKey(null, refused), original);
+  });
+  await suite.test("binding identity admits the actual indexed row and does not open later families on refusal", async () => {
+    const { accountFailure, createAccount, refuseAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+    const { definition } = (await import("./fixtures/program-publication.mjs")).publicationFixture();
+    const binding = { kind: "rigid", parameter: definition };
+    const needed = 2 + definition.length;
+    const limits = { maximumWork: needed, maximumResultEntries: 6 };
+    function traced() {
+      const reads = [];
+      const rows = [];
+      Object.defineProperty(rows, 0, { get() { reads.push("class row"); return binding; } });
+      const vector = {
+        get classBindings() { reads.push("class"); return rows; },
+        get methodBindings() { reads.push("method"); return []; },
+        get capturedBindings() { reads.push("captured"); return []; },
+        get selfBindings() { reads.push("self"); return []; },
+      };
+      return { reads, vector };
+    }
+    for (const field of ["maximumWork", "maximumResultEntries"]) {
+      for (let maximum = 0; maximum < limits[field]; maximum += 1) {
+        const account = createAccount({ ...limits, [field]: maximum });
+        const { reads, vector } = traced();
+        const stop = product.admitBindingIdentity(vector, account);
+        assert.equal(stop, accountFailure(account));
+        assert.notEqual(stop, null);
+        const expected = field === "maximumWork" ? maximum === 0 ? [] : maximum === 1 ? ["class"] : ["class", "class row"]
+          : maximum < 5 ? [] : ["class", "class row"];
+        assert.deepEqual(reads, expected);
+        assert.equal(product.admitBindingIdentity(vector, account), stop);
+        assert.deepEqual(reads, expected);
+      }
+    }
+    const exact = createAccount(limits);
+    const successful = traced();
+    assert.equal(product.admitBindingIdentity(successful.vector, exact), null);
+    assert.equal(remainingWork(exact), 0);
+    assert.deepEqual(successful.reads, ["class", "class row", "method", "captured", "self"]);
+    const refused = createAccount(limits);
+    const original = refuseAccount(refused, conditionRefusal);
+    const untouched = traced();
+    assert.equal(product.admitBindingIdentity(untouched.vector, refused), original);
+    assert.deepEqual(untouched.reads, []);
+  });
   const { summaryPositionCases } = await import("./fixtures/facts-summary-position.mjs");
   await summaryPositionCases(suite);
   const { escapeKeyCases } = await import("./fixtures/facts-escape-key.mjs");
@@ -134,7 +439,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const id = 32 + local * 2;
     const reference = { body: selected.body, local };
     return { ...header(id), kind: "Parameter", modifiers: null, dotDotDotToken: null, questionToken: null,
-      type: null, initializer: null, name: { ...header(id + 1, id), kind: "Identifier", text: `parameter${local}`,
+      type: null, initializer: { kind: "none" }, name: { ...header(id + 1, id), kind: "Identifier", text: `parameter${local}`,
         tsonic: { role: "declaration-name", declaration: { kind: "local", local: reference }, storage: formal.type } },
       tsonic: { declaration: formal.declaration, local: reference, storage: formal.type, passing: formal.passing,
         initializer: formal.initializer, role: formal.kind } };
@@ -215,11 +520,11 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   };
 
   const arrayText = records => records.length === 0 ? "[]" : `[\n  ${records.join(",\n  ")}\n]`;
+  const bindingsText = "BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[])";
   const executionText = `Execution(instance=BodyInstance(body=body:"${body}", bindings=parametric()), provided=0)`;
   const bodySummaryText = `body(execution=${executionText})`;
-  const calleeSummaryText = `declared(execution=DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.callee}", endpoint="api-signature", ordinal=0, bindings=parametric()), provided=2))`;
+  const calleeSummaryText = `declared(execution=DeclaredExecution(request=SignatureRequest(definition=def:"${definitions.callee}", endpoint="api-signature", ordinal=0, bindings=instantiated(bindings=${bindingsText})), provided=2))`;
   const instanceText = `BodyInstance(body=body:"${body}", bindings=parametric())`;
-  const bindingsText = "BindingVector(classBindings=[], methodBindings=[], capturedBindings=[], selfBindings=[])";
   const nodeText = id => `NodeRef(body=body:"${body}", node=n:${id})`;
   const keyText = name => `MetadataKey(definition=def:"${definitions[name]}", bindings=parametric())`;
   const emptyFactsText = `BodyFacts(execution=Execution(instance=${instanceText}, provided=0), arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=[], boundaries=[]), liveness=LivenessFacts(stores=[], locals=[], bindings=[], captures=[]), initialization=InitializationFacts(reads=[]), refinements=RefinementFacts(refinements=[], integers=[], countedLoops=[]), origins=OriginFacts(points=[], reads=[], subjects=[], writes=[], escapes=[], invocations=[], callbacks=[], activations=[], frontiers=[], constructions=[], instanceRegions=[], exitContents=ExitContents(onReturn=[], onUnwind=[])), suspension=SuspensionFacts(suspensions=[]), errorStorage=ErrorStorageFacts(errors=[]), pointerBacking=PointerBackingFacts(pointers=[]), rawLocations=[], fieldBindings=[], recordBindings=[], memoryBindings=[], selectedMemoryDeclarations=[], closedArrays=[])\n`;
@@ -248,8 +553,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       abiText(64).replace(`item(value=ItemNodeRef(owner=def:"${definitions.abi64}", node=n:0))`, `body(value=${nodeText(1)})`), product.printMetadata, product.parseMetadata);
   }
   await textCase("one real call component", graph(), graphText, product.printDependencyInventory, product.parseDependencyInventory);
-  await suite.test("every exported value is exactly the current twenty-six own-contract ports", () => {
-    assert.deepEqual(Object.keys(product).sort(), ["admitSummaryIdentity", "applySummary", "conditionAnd", "conditionEquals", "conditionOr", "conditionSubstitute", "escapeTargetKey", "parseDependencyInventory", "parseFacts", "parseMetadata", "parseObservations", "parseSummary", "printDependencyInventory", "printFacts", "printMetadata", "printObservations", "printSummary", "summaryEquals", "summaryKey", "summaryPositionKey", "verifyDependencyInventory", "verifyFacts", "verifyLiveness", "verifyMetadata", "verifyObservations", "verifySummary"]);
+  await suite.test("every exported value is an exact current own-contract port", () => {
+    assert.deepEqual(Object.keys(product).sort(), ["admitArtifactIdentity", "admitBindingIdentity", "admitSelectionIdentity", "admitStorageIdentity", "admitSummaryIdentity", "applySummary", "argumentTransportKey", "bindInitialization", "compareBoundActivations", "compareConstructionAlternatives", "conditionAnd", "conditionEquals", "conditionOr", "conditionSubstitute", "countedLoopsOf", "escapeTargetKey", "fieldProjectionIdentityData", "fieldRefinementsOf", "parseDependencyInventory", "parseFacts", "parseMetadata", "parseObservations", "parseSummary", "printDependencyInventory", "printFacts", "printMetadata", "printObservations", "printSummary", "projectCallFields", "staticDeclarationKey", "staticInitializationCellOf", "staticInitializationOf", "summaryEquals", "summaryKey", "summaryPositionKey", "verifyDependencyInventory", "verifyFacts", "verifyLiveness", "verifyMetadata", "verifyObservations", "verifySummary"]);
   });
   await suite.test("required verifier accounts retain exact measured path budgets and the original first stop", async () => {
     const flow = await import("../../packages/host/dist/dataflow/index.js");
@@ -741,8 +1046,19 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   for (const [projection, expected] of [[{ kind: "element" }, "element()"], [{ kind: "deref" }, "deref()"], [{ kind: "index", constant: 9007199254740993n }, "index(constant=9007199254740993n)"]]) {
     await arenaTextCase(`projection transport ${projection.kind}`, "projections", [{ id: 0, parent: null, projection }], [`ProjectionPath(id=path:0, parent=null, projection=${expected})`]);
   }
-  await arenaTextCase("full correlated value-context transport", "contexts", [{ id: 0, receiver: 1, arguments: [1, 0], captures: [{ index: 0, location: 1, cell: 0 }] }],
-    [`ValueContext(id=context:0, receiver=origins:1, arguments=${arrayText(["origins:1", "origins:0"])}, captures=${arrayText(["CaptureLocation(index=0, location=bound:1, cell=cell:0)"])})`]);
+  await arenaTextCase("full correlated value-context transport", "contexts", [{ id: 0, receiver: 1, arguments: [{ kind: "provided", origins: 1 }, { kind: "provided", origins: 0 }], captures: [{ index: 0, location: 1, cell: 0 }] }],
+    [`ValueContext(id=context:0, receiver=origins:1, arguments=${arrayText(["provided(origins=origins:1)", "provided(origins=origins:0)"])}, captures=${arrayText(["CaptureLocation(index=0, location=bound:1, cell=cell:0)"])})`]);
+  await suite.test("omitted and provided origins have distinct closed wire arms", () => {
+    const input = emptyFacts();
+    input.arena.contexts = [{ id: 0, receiver: null, arguments: [{ kind: "omitted" }, { kind: "provided", origins: 0 }], captures: [] }];
+    input.arena.origins = [{ id: 0, kind: "complete", producers: [], includesAbsence: true }];
+    const printed = product.printFacts(input);
+    assert.equal(printed.includes("omitted()"), true);
+    assert.equal(printed.includes("provided(origins=origins:0)"), true);
+    equal(product.parseFacts(printed), { kind: "parsed", value: input }, "provided absence is not omission");
+    assert.equal(product.parseFacts(printed.replace("omitted()", "omitted(origins=origins:0)")).kind, "invalid-text");
+    assert.equal(product.parseFacts(printed.replace("provided(origins=origins:0)", "origins:0")).kind, "invalid-text");
+  });
   for (const kind of ["complete", "open"]) {
     const row = { kind, id: 0, producers: [0, 1], includesAbsence: true };
     if (kind === "open") row.boundaries = [1, 0];
@@ -797,8 +1113,10 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         alternative.summary = { kind: "body", execution: { instance: clone(alternative.resolution.activation), provided } };
       } else {
         assert.equal(alternative.summary.kind, "declared", "a bodyless fixture supplies its actual complete declaration request");
+        alternative.summary.execution.request.bindings = { kind: "instantiated", bindings: clone(alternative.resolution.decision.implementationBindings) };
         alternative.summary.execution.provided = provided;
-        supplied.signatureRequests.set(signatureRequestKey(alternative.summary.execution.request), alternative.resolution.decision.api.signature);
+        const completion = alternative.resolution.decision.completion.signature;
+        if (supplied.types.signatures[completion]?.id === completion) supplied.signatureRequests.set(signatureRequestKey(alternative.summary.execution.request), completion);
       }
       const after = summaryOwner(alternative.summary);
       if (arena !== undefined) supplied.canonicalArenas.set(ownerKey(after), arena);
@@ -827,6 +1145,259 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input => { input.arena.cells[0].id = 9; },
     [violation("cell-id-dense", { kind: "cell", owner: owner(), cell: 0 },
       "Logical cell IDs equal their dense positions in this exact arena.")]);
+  await suite.test("relational index paths admit the actual signed integer key before the next path", async () => {
+    const { verifyRelationalArena } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
+    const { admitOwnerIdentity } = await import("../../packages/host/dist/ir-facts/verification.js");
+    const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+    const input = bodyFacts();
+    const ordinal = input.arena.projections.length;
+    const reads = [];
+    for (const value of [128n, -128n]) input.arena.projections.push({ id: input.arena.projections.length, parent: null,
+      projection: { kind: "index", get constant() { reads.push(value); return value; } } });
+    const supplied = setup(input);
+    const identity = owner();
+    const limits = { maximumWork: 10000, maximumResultEntries: 10000 };
+    const ownership = createAccount(limits);
+    assert.equal(admitOwnerIdentity(identity, ownership), null);
+    const prefix = 1 + limits.maximumWork - remainingWork(ownership) + ordinal + 1;
+    const firstKey = 1 + 8 + 16 + 16 + 8;
+    for (let maximumWork = prefix - 1; maximumWork <= prefix + firstKey; maximumWork += 1) {
+      reads.length = 0;
+      const account = createAccount({ ...limits, maximumWork });
+      const stopped = verifyRelationalArena(input.arena, identity, supplied.context, account);
+      assert.equal(stopped, accountFailure(account));
+      assert.deepEqual(reads, maximumWork <= prefix ? [] : [128n]);
+    }
+    reads.length = 0;
+    assert.deepEqual(completeVerification(verifyRelationalArena(input.arena, identity, supplied.context, createAccount(limits))), []);
+    assert.deepEqual(reads, [128n, -128n]);
+    const sparse = { ...input.arena, projections: input.arena.projections.slice() };
+    delete sparse.projections[ordinal];
+    assert.deepEqual(completeVerification(verifyRelationalArena(sparse, identity, supplied.context, createAccount(limits))),
+      [violation("projection-id-dense", arenaSite("projection", "projection", ordinal), "Projection IDs must equal their dense arena positions.")]);
+  });
+  await suite.test("relational arenas pay for each qualified producer, context and binding before opening it", async group => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+    const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+    const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+    const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+    const { admitBindingIdentity, admitOwnerIdentity } = await import("../../packages/host/dist/ir-facts/verification.js");
+    const { verifyRelationalArena } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
+    const fixture = await loadFrontFixture();
+    const analyze = input => {
+      const captured = captureSourceBarrier(input);
+      assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+      const account = createAccount(input.limits.dataflow);
+      const typed = typeSourceBarrier(input, captured.value, account);
+      assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+      const analyzed = analyzeTypedSource(input, typed.value, account);
+      assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+      return analyzed.value;
+    };
+    const qualified = facts => ({ kind: "body", execution: facts.execution });
+    const prefix = owner => {
+      const account = verificationAccount();
+      assert.equal(admitOwnerIdentity(owner, account), null);
+      const { work, entries } = InvocationAccount.stateOf(account);
+      return [1 + work, 6 + entries];
+    };
+    const verify = (facts, context) =>
+      completeVerification(product.verifyFacts(facts, context.mirBody(facts.execution.instance), context, verificationAccount()));
+    const readSlot = (rows, position, read) => Object.defineProperty(rows.slice(), position, { get: () => {
+      read();
+      return rows[position];
+    } });
+    const verifyFrontiers = (invoke, expected) => {
+      const observed = account => {
+        const reads = new Map();
+        const result = invoke(account, name => {
+          const { work, entries } = InvocationAccount.stateOf(account);
+          if (!reads.has(name)) reads.set(name, [work, entries]);
+        });
+        return { result, reads };
+      };
+      const full = verificationAccount();
+      const completed = observed(full);
+      assert.deepEqual(completeVerification(completed.result), []);
+      assert.deepEqual([...completed.reads], expected, "each actual input is first read at its funded position");
+      const final = InvocationAccount.stateOf(full);
+      for (const [label, [work, entries]] of expected) {
+        for (const [dimension, maximumWork, maximumResultEntries] of [
+          ["work", work - 1, final.entries], ["result-entries", final.work, entries - 1],
+        ]) {
+          const account = createAccount({ maximumWork, maximumResultEntries });
+          const stopped = observed(account);
+          assert.equal(stopped.result, accountFailure(account), label);
+          assert.equal(stopped.result.kind, "resource-limit", label);
+          assert.equal(stopped.result.dimension, dimension, label);
+          assert.equal("violations" in stopped.result, false, label);
+          assert.deepEqual([...stopped.reads.keys()], expected.filter(([, [needWork, needEntries]]) =>
+            needWork <= maximumWork && needEntries <= maximumResultEntries).map(([name]) => name), `${label}: funded prefix`);
+          assert.equal(invoke(account, () => assert.fail("A sticky stop must not open any relational input.")), stopped.result);
+        }
+      }
+      return [final.work, final.entries];
+    };
+
+    const { facts, verification } = analyze(analysisInput(fixture, "sdk-minimal", `
+      function choose<T>(input: string): string { return input; }
+      export function first(input: string): string { return choose<boolean>(input); }
+      export function second(input: string): string { return choose<string>(input); }
+      export function capture(left: boolean): boolean {
+        let current: boolean = left;
+        const saved = left;
+        const output = saved === current;
+        return output;
+      }
+    `, ["first", "second", "capture"]));
+    await group.test("same body and row ordinals cannot borrow another selected binding", () => {
+      const variants = [...facts.values()].filter(row => row.arena.boundProducers.some(bound => bound.bindings.methodBindings.length === 1));
+      assert.equal(variants.length, 2);
+      const [bodyFacts, other] = variants;
+      const owner = qualified(bodyFacts);
+      const { arena } = bodyFacts;
+      const [expectedContext] = arena.contexts;
+      const [bound] = arena.boundProducers;
+      const [otherBound] = other.arena.boundProducers;
+      const [empty, populated] = arena.origins;
+      assert.equal(bodyFacts.execution.instance.body, other.execution.instance.body);
+      assert.equal(bodyFacts.execution.provided, other.execution.provided);
+      assert.deepEqual([bound.id, bound.context, bound.producer], [otherBound.id, otherBound.context, otherBound.producer]);
+      assert.notEqual(bound.bindings.methodBindings[0].type, otherBound.bindings.methodBindings[0].type);
+      assert.equal(verification.arenaOf(owner) === arena, true);
+      assert.equal(verification.arenaOf(qualified(other)) === other.arena, true);
+      assert.deepEqual(verify(bodyFacts, verification), []);
+      assert.deepEqual(verify(other, verification), []);
+      const crossed = { ...arena, boundProducers: [{ ...bound, bindings: otherBound.bindings }] };
+      assert.deepEqual(completeVerification(verifyRelationalArena(crossed, owner, verification, verificationAccount())),
+        [violation("origin-alternatives-correlated", { kind: "bound-producer", owner, producer: bound.id },
+          "Producer, complete type bindings and value context remain one canonical correlated alternative.")]);
+
+      const [work, entries] = prefix(owner);
+      const bindingAccount = verificationAccount();
+      assert.equal(admitBindingIdentity(bound.bindings, bindingAccount), null);
+      const bindingPrice = InvocationAccount.stateOf(bindingAccount);
+      assert.equal(empty.producers.length, 0);
+      assert.deepEqual(populated.producers, [bound.id]);
+      assert.equal(arena.boundaries.length, 0);
+      const emptyOriginsWork = work + 7 + 2 * bindingPrice.work;
+      const emptyOriginsEntries = entries + 5 + 2 * bindingPrice.entries;
+      const completePrice = verifyFrontiers((account, read) => {
+        let vectorReads = 0;
+        let bindingReads = 0;
+        const alternatives = readSlot(populated.producers, 0, () => read("origin alternative"));
+        const populatedOrigins = { ...populated, get producers() {
+          read("origin vector");
+          assert.equal(++vectorReads, 1, "checks and payload encoding share the admitted vector");
+          return alternatives;
+        } };
+        const boundProducer = { ...bound, get bindings() {
+          read("binding vector");
+          assert.equal(++bindingReads, 1, "admission and key encoding share the same complete binding");
+          return bound.bindings;
+        } };
+        return verifyRelationalArena({
+          ...arena,
+          producers: readSlot(arena.producers, 0, () => read("producer")),
+          contexts: readSlot([{ ...expectedContext,
+            arguments: readSlot(expectedContext.arguments, 0, () => read("argument")),
+          }], 0, () => read("context")),
+          boundProducers: readSlot([boundProducer], 0, () => read("bound")),
+          origins: readSlot([empty, populatedOrigins], 0, () => read("origins")),
+        }, owner, { ...verification, arenaOf: selected => {
+          assert.equal(selected === owner, true);
+          read("ready owner");
+          return verification.arenaOf(selected);
+        } }, account);
+      }, [
+        ["producer", [work + 1, entries + 1]], ["ready owner", [work + 2, entries + 1]],
+        ["context", [work + 3, entries + 2]], ["argument", [work + 4, entries + 3]], ["bound", [work + 6, entries + 4]],
+        ["binding vector", [work + 6, entries + 4]],
+        ["origins", [emptyOriginsWork, emptyOriginsEntries]],
+        ["origin vector", [emptyOriginsWork + 4, emptyOriginsEntries + 1]],
+        ["origin alternative", [emptyOriginsWork + 5, emptyOriginsEntries + 2]],
+      ]);
+      assert.deepEqual(completePrice, [emptyOriginsWork + 10, emptyOriginsEntries + 2]);
+    });
+    await group.test("actual value and location captures retain independent ordinal order", () => {
+      const selected = [...facts.values()].find(row => verification.tirBody(row.execution.instance).root.kind === "BinaryExpression");
+      assert.ok(selected);
+      const owner = qualified(selected);
+      const { arena } = selected;
+      const [context] = arena.contexts;
+      const [copied, location] = context.captures;
+      assert.deepEqual(context.captures.map(row => [row.index, "origins" in row]), [[0, true], [1, false]]);
+      assert.deepEqual(verify(selected, verification), []);
+      const [work, entries] = prefix(owner);
+      const invokePaid = (account, read) => {
+        const captures = readSlot(context.captures, 0, () => read("value capture"));
+        Object.defineProperty(captures, 1, { get: () => { read("location capture"); return location; } });
+        return verifyRelationalArena({ ...arena, contexts: [{ ...context, captures }] }, owner, verification, account);
+      };
+      verifyFrontiers(invokePaid, [
+        ["value capture", [work + 5, entries + 4]], ["location capture", [work + 6, entries + 5]],
+      ]);
+      const reversed = { ...arena, contexts: [{ ...context, captures: [location, copied] }] };
+      const site = { kind: "context", owner, context: context.id };
+      const invoke = account => verifyRelationalArena(reversed, owner, verification, account);
+      assert.deepEqual(completeVerification(invoke(verificationAccount())), [
+        violation("capture-locations-exact", site, "Captures retain distinct ordered indices, bound value subjects and their actual separately supplied logical cells."),
+        violation("capture-locations-exact", site, "A capture vector retains actual storage locations rather than creation-time values."),
+      ]);
+      verificationStops(invoke);
+    });
+    await group.test("an admitted allocation reads one actual site and rejects a foreign qualified site", async () => {
+      const source = name => `export function ${name}(values: Native[], value: Native): Native {
+        try { return [...values, value].length; } catch (error) { throw error; }
+      }`;
+      const input = await nativeInt32Input(fixture, source("firstArray") + source("secondArray"), true, ["firstArray", "secondArray"]);
+      const native = input.snapshot.nativeFacts;
+      const nativeFacts = { ...native, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+        arrayExtents: native.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+      const analysis = analyze({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+      const variants = [...analysis.facts.values()].filter(row => row.arena.producers.some(producer => producer.kind === "allocation"));
+      assert.equal(variants.length, 2);
+      const [selected, foreign] = variants;
+      const owner = qualified(selected);
+      const { arena } = selected;
+      const allocation = arena.producers.find(row => row.kind === "allocation");
+      const foreignAllocation = foreign.arena.producers.find(row => row.kind === "allocation");
+      assert.equal(allocation.at.node.value.body, selected.execution.instance.body);
+      assert.equal(foreignAllocation.at.node.value.body, foreign.execution.instance.body);
+      assert.notEqual(foreignAllocation.at.node.value.body, allocation.at.node.value.body);
+      assert.equal(analysis.verification.nodeExists(foreignAllocation.at.node), true);
+      const start = analysis.verification.mirBody(selected.execution.instance).blocks.find(row => row.terminator.kind === "array-start");
+      assert.ok(start);
+      assert.deepEqual(start.terminator.tir, allocation.at.node.value);
+      assert.deepEqual(verify(selected, analysis.verification), []);
+      assert.deepEqual(verify(foreign, analysis.verification), []);
+      const replace = row => ({ ...arena, producers: arena.producers.map(producer => producer.id === allocation.id ? row : producer) });
+      assert.deepEqual(verify({ ...selected, arena: replace({ ...allocation, at: foreignAllocation.at }) }, analysis.verification),
+        [violation("cross-owner-qualified", { kind: "node", at: foreignAllocation.at.node },
+          "A relational occurrence must belong to the same actual body or summary owner.")]);
+      const [work, entries] = prefix(owner);
+      verifyFrontiers((account, read) => {
+        let reads = 0; let nodeReads = 0;
+        const retained = { ...allocation.at, get node() {
+          read("qualified node");
+          assert.equal(++nodeReads, 1, "the qualified node is retained before checking or encoding");
+          return allocation.at.node;
+        } };
+        return verifyRelationalArena(replace({ ...allocation, get at() {
+          read("site");
+          assert.equal(++reads, 1, "verification and canonical key share the admitted source occurrence");
+          return retained;
+        } }), owner, analysis.verification, account);
+      }, [
+        ["site", [work + allocation.id + 2, entries + allocation.id + 1]],
+        ["qualified node", [work + allocation.id + 2, entries + allocation.id + 1]],
+      ]);
+    });
+  });
   const basicCases = [
     ["body-instance-exact", (value, supplied) => { supplied.mir.bindings = { kind: "instantiated", bindings: emptyBindings() }; }, bodySite(),
       "Facts, TIR and MIR retain one exact body and complete binding environment."],
@@ -851,7 +1422,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       "Producer, complete type bindings and value context remain one canonical correlated alternative."],
     ["capture-locations-exact", value => { value.arena.cells = [cell(0)]; value.arena.contexts[0].captures = [{ index: 0, location: 0, cell: 0 }]; }, arenaSite("context", "context", 0),
       "A capture vector retains actual storage locations rather than creation-time values."],
-    ["context-arguments-total", value => { value.arena.contexts[0].arguments = [0]; }, arenaSite("context", "context", 0),
+    ["context-arguments-total", value => { value.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }]; }, arenaSite("context", "context", 0),
       "A value context retains every actual parameter and the actual receiver slot."],
     ["node-resolves", value => { value.initialization.reads = [{ node: 99, place: 0, assigned: true }]; }, nodeSite(99), "Every fact retains an actual source occurrence in its declared body domain."],
     ["place-resolves", value => { value.initialization.reads = [{ node: 1, place: 99, assigned: true }]; }, nodeSite(1), "A place reference resolves in this exact MIR body."],
@@ -895,8 +1466,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       violation("context-arguments-total", arenaSite("context", "context", 0), "A value context retains every actual parameter and the actual receiver slot."),
     ]);
   await factOpposite("a value context retains its actual parameter origins", unchanged,
-    input => { input.arena.contexts[0].arguments = [99]; }, [
+    input => { input.arena.contexts[0].arguments = [{ kind: "provided", origins: 99 }]; }, [
       violation("origins-resolves", arenaSite("context", "context", 0), "Every parameter-ordered argument must reference origins in its own arena."),
+      violation("context-arguments-total", arenaSite("context", "context", 0), "A value context retains every actual parameter and the actual receiver slot."),
+    ]);
+  for (const invalid of [0, { kind: "omitted", origins: 0 }]) await factOpposite("a value context rejects an old or mixed slot arm", unchanged,
+    input => { input.arena.contexts[0].arguments = [invalid]; }, [
+      violation("context-arguments-total", arenaSite("context", "context", 0), "A parameter slot is either explicitly omitted or provided with actual origins."),
       violation("context-arguments-total", arenaSite("context", "context", 0), "A value context retains every actual parameter and the actual receiver slot."),
     ]);
   for (const field of ["subject", "owner"]) await factOpposite(`a boundary retains its actual ${field} producer`, unchanged,
@@ -964,14 +1540,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const simpleOrders = [
     ["stores-order", ["liveness", "stores"], node => ({ node, point: { block: 0, statement: null }, edge: null, observed: true })],
     ["initialization-order", ["initialization", "reads"], node => ({ node, place: 0, assigned: true })],
-    ["refinements-order", ["refinements", "refinements"], node => ({ node, guards: [], kind: "proven" })],
     ["reads-order", ["origins", "reads"], node => ({ node, place: 0, origins: 0 })],
     ["subjects-order", ["origins", "subjects"], node => ({ node, role: "value", path: null, origins: 0 })],
     ["writes-order", ["origins", "writes"], node => ({ node, point: { block: 0, statement: null }, operation: "initialization", destination: "binding", targets: [], owner: null, values: [], boundaries: [] })],
     ["escapes-order", ["origins", "escapes"], node => ({ node, point: { block: 0, statement: null }, producer: 0, target: { kind: "return" } })],
-    ["callbacks-order", ["origins", "callbacks"], node => ({ node, argument: { authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0,
+    ["callbacks-order", ["origins", "callbacks"], node => ({ node, argument: { kind: "provided", authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0,
       repeated: false, passing: "by-value", actual: 0, formal: { owner: summaryOwner(calleeSummaryKey()), producer: 0 }, projection: null }, timing: "synchronous", rejection: null, inputs: [] })],
-    ["activations-order", ["origins", "activations"], node => ({ node, point: { block: 0, statement: null }, activation: instance(), context: 0, caller: null, entry: { authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0,
+    ["activations-order", ["origins", "activations"], node => ({ node, point: { block: 0, statement: null }, activation: instance(), context: 0, caller: null, entry: { kind: "provided", authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0,
       repeated: false, passing: "by-value", actual: 0, formal: { owner: summaryOwner(calleeSummaryKey()), producer: 0 }, projection: null } })],
     ["frontiers-order", ["origins", "frontiers"], node => ({ node, kind: "origin", subject: 0, context: 0 })],
     ["constructions-order", ["origins", "constructions"], node => ({ node, root: nodeRef(node), allocation: nodeRef(node), implementation: null, body: null, regions: [] })],
@@ -1005,6 +1580,63 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const placeMessage = "A place reference resolves in this exact MIR body.";
   const segmentMessage = "A live interval contains ordered actual statement or terminator positions in its own block.";
   const storeEdgeMessage = "A store edge names a role of the terminator at its point: continue, resume, return or a handler unwind.";
+  await suite.test("a staged array records the actual observed handler store on its unwind edge", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+    const input = await nativeInt32Input(await loadFrontFixture(), `
+      export function read(values: Native[], value: Native): Native {
+        try { return [...values, value].length; }
+        catch (error) { throw error; }
+      }
+    `, true, ["read"]);
+    const original = input.snapshot.nativeFacts;
+    const nativeFacts = { ...original, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+      arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+    const result = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+    assert.ok(selected);
+    const start = selected.mir.blocks.find(block => block.terminator.kind === "array-start");
+    const { terminator } = start;
+    const [attempt] = selected.tir.root.statements.nodes;
+    assert.equal(attempt.kind, "TryStatement");
+    const array = attempt.tryBlock.statements.nodes[0].expression.expression;
+    assert.equal(array.kind, "ArrayLiteralExpression");
+    assert.deepEqual(terminator.tir, { body: selected.instance.body, node: array.id });
+    assert.equal(terminator.extentFailure.kind, "abort");
+    assert.equal(terminator.allocationFailure.kind, "handler");
+    const { exception, target } = terminator.allocationFailure;
+    assert.notEqual(exception, null);
+    assert.notEqual(target, terminator.next);
+    assert.ok(selected.mir.blocks[target]);
+    const caught = selected.mir.places[exception];
+    assert.equal(caught.base.kind, "local");
+    const local = selected.mir.locals[caught.base.local];
+    const declaration = attempt.catchClause.variableDeclaration.tsonic.declaration;
+    assert.equal(declaration.kind, "local");
+    assert.equal(local.role.kind, "exception");
+    assert.deepEqual(local.source, declaration.local);
+
+    assert.equal(selected.facts.length, 1);
+    const [facts] = selected.facts;
+    const point = { block: start.id, statement: null };
+    const stores = facts.liveness.stores.filter(row => row.point.block === start.id && row.point.statement === null);
+    assert.deepEqual(stores, [{ node: array.id, point, edge: "unwind", observed: true }]);
+    const [store] = stores;
+    const context = {
+      tirBody: instance => {
+        assert.equal(instance === facts.execution.instance, true);
+        return selected.tir;
+      },
+      nodeExists: source => source.kind === "body" && source.value.body === selected.tir.body && source.value.node === array.id,
+    };
+    const verifies = edge => completeVerification(product.verifyLiveness({ stores: [{ ...store, edge }], locals: [], bindings: [], captures: [] },
+      facts.execution.instance, selected.mir, context, verificationAccount()));
+    assert.deepEqual(verifies("unwind"), []);
+    assert.deepEqual(verifies("resume"), [violation("mir-point-resolves", { kind: "node", at: { kind: "body", value: terminator.tir } }, storeEdgeMessage)]);
+  });
   const edgeOperand = { kind: "copy", place: 0 };
   const edgeEndpoint = role => ({ declaration: definitions.f, role, signature: 0, body: null });
   const edgeResolution = { decision: { candidate: 0, advertised: edgeEndpoint("advertised"), api: edgeEndpoint("api-signature"),
@@ -1319,13 +1951,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factOpposite("integer-facts-order", (input, supplied) => checkedValues(input, supplied, 2), input => { input.refinements.integers.reverse(); },
     [violation("integer-facts-order", nodeSite(2), orderMessage)]);
   await factOpposite("integer-range-valid", (input, supplied) => {
-    checkedValues(input, supplied); input.refinements.integers[0].range = { minimum: -9007199254740993n, maximum: 9007199254740993n };
+    checkedValues(input, supplied);
   }, input => { input.refinements.integers[0].range = { minimum: -1n, maximum: -2n }; },
     [violation("integer-range-valid", nodeSite(2), "An exact integer interval has ordered bigint endpoints.")]);
   await factOpposite("integer-proofs-consistent", (input, supplied) => {
-    checkedValues(input, supplied); input.refinements.integers[0].range = { minimum: -5n, maximum: 4n };
-    input.refinements.integers[0].nonnegative = true;
-  }, input => { input.refinements.integers[0].range = { minimum: -5n, maximum: -1n }; }, [violation("integer-proofs-consistent", nodeSite(2),
+    checkedValues(input, supplied);
+  }, input => { input.refinements.integers[0].range = { minimum: -5n, maximum: -1n };
+    input.refinements.integers[0].nonnegative = true; }, [violation("integer-proofs-consistent", nodeSite(2),
     "A published interval and nonnegative proof cannot contradict one another.")]);
   for (const [name, range, nonnegative] of [
     ["zero without an independent guard", { minimum: 0n, maximum: 0n }, false],
@@ -1335,19 +1967,23 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     ["negative interval without a guard", { minimum: -5n, maximum: -1n }, false],
     ["zero with a guard", { minimum: 0n, maximum: 0n }, true],
     ["guard without an interval", null, true],
-  ]) await suite.test(`independent integer proofs retain ${name}`, () => {
+  ]) await suite.test(`integer claims without a reached MIR witness refuse ${name}`, () => {
     const input = bodyFacts(); const supplied = setup(input); checkedValues(input, supplied);
     input.refinements.integers[0] = { node: 2, range, nonnegative };
-    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete independently valid proof vector");
+    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())),
+      [violation("integer-proof-exact", nodeSite(2), "A claimed integer interval or nonnegative index must be proved at its reached MIR value occurrence.")],
+      "well-formed claims do not supply their own authority");
   });
-  await suite.test("the approved occurrence96 zero interval does not manufacture an independent guard proof", () => {
+  await suite.test("a qualified literal occurrence without a reached MIR read does not certify an interval", () => {
     const input = bodyFacts(); const supplied = setup(input);
     supplied.tir.root.statements.nodes = [{ ...header(1), kind: "ExpressionStatement", tsonic: null,
       expression: { ...header(96, 1), kind: "NumericLiteral", text: "0", tokenFlags: [], tsonic: { ...typedValue(), role: "value",
         value: { numerator: 0n, denominator: 1n, negativeZero: false } } } }];
     supplied.context.nodeExists = selected => selected.kind === "body" && selected.value.body === body && [0, 1, 96].includes(selected.value.node);
     input.refinements.integers = [{ node: 96, range: { minimum: 0n, maximum: 0n }, nonnegative: false }];
-    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete literal retained zero/false proof vector");
+    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())),
+      [violation("integer-proof-exact", nodeSite(96), "A claimed integer interval or nonnegative index must be proved at its reached MIR value occurrence.")],
+      "a typed literal alone is not a reaching proof");
   });
   await factOpposite("nested callable and default initializer values belong only to their actual bodies", (input, supplied) => {
     const callableBody = ids.encodeBodyId({ owner: definitions.callee, role: "function", ordinal: 0 });
@@ -1361,7 +1997,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       ...header(2, 1), kind: "ArrowFunction", modifiers: null, typeParameters: null, type: null, fullSignature: null, asteriskToken: null,
       parameters: { loc: { pos: 3, end: 6 }, nodes: [{ ...header(3, 2), kind: "Parameter", modifiers: null, dotDotDotToken: null, questionToken: null, type: null,
         name: { ...header(4, 3), kind: "Identifier", text: "argument", tsonic: { role: "declaration-name", declaration: { kind: "definition", definition: definitions.parameter }, storage: 0 } },
-        initializer: value(5, 3), tsonic: { declaration: definitions.parameter, local: { body: callableBody, local: 0 }, storage: 0, passing: "by-value", initializer: defaultBody } }] },
+        initializer: { kind: "ready-default", root: value(5, 3) }, tsonic: { declaration: definitions.parameter, local: { body: callableBody, local: 0 }, storage: 0, passing: "by-value", initializer: defaultBody } }] },
       equalsGreaterThanToken: { ...header(6, 2), kind: "EqualsGreaterThanToken", tsonic: null }, body: value(7, 2),
       tsonic: { ...typedValue(3), callable: { definition: definitions.callee, parameters: [], signatures: [
         { declaration: definitions.callee, role: "api-signature", signature: 1, body: callableBody },
@@ -1397,12 +2033,55 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     supplied.tir.locals = Array.from({ length: count }, (_, id) => ({ id, declaration: { kind: "body", value: nodeRef(id * 13 + 3) }, name: "counter", role: "binding", capturedFrom: null, mutable: true, storage: 0 }));
     for (const local of supplied.tir.locals.slice(1)) supplied.mir.locals.push({ id: local.id, storage: 0, role: { kind: "user" }, mode: "local",
       source: { body, local: local.id }, origin: sourceOrigin(local.declaration.value.node) });
+    supplied.mir.places = supplied.mir.locals.map(local => ({ id: local.id, base: { kind: "local", local: local.id },
+      storage: local.storage, origin: local.origin }));
+    const integer = value => ({ kind: "number", token: String(value),
+      value: { numerator: BigInt(value), denominator: 1n, negativeZero: false } });
+    supplied.mir.constants = [
+      { id: 0, type: 0, value: { kind: "literal", value: integer(0) } },
+      { id: 1, type: 0, value: { kind: "literal", value: integer(10) } },
+      { id: 2, type: 3, value: { kind: "literal", value: { kind: "boolean", value: true } } },
+    ];
+    const temp = storage => {
+      const id = supplied.mir.locals.length;
+      supplied.mir.locals.push({ id, storage, role: { kind: "temporary" }, mode: "local", source: null, origin: sourceOrigin() });
+      supplied.mir.places.push({ id, storage, base: { kind: "local", local: id }, origin: sourceOrigin() });
+      return id;
+    };
+    const instruction = (node, value) => ({ ...value, origin: sourceOrigin(node), tir: nodeRef(node) });
+    const place = local => ({ kind: "place", place: local });
+    const constant = id => ({ kind: "constant", constant: id });
+    const assign = (node, target, value) => instruction(node, { kind: "assign", place: target, value, step: null });
+    const mirOperation = ({ operation: decision, permissionScope }) => ({ decision, permissionScope });
+    supplied.mir.blocks = supplied.tir.root.statements.nodes.flatMap((statement, local) => {
+      const variable = statement.initializer.declarations.nodes[0];
+      const comparison = statement.condition;
+      const increment = statement.incrementor;
+      const guardPlace = temp(3);
+      const stepped = temp(0);
+      const begin = local * 3;
+      return [
+        instruction(statement.id, { id: begin,
+          statements: [assign(variable.id, local, { kind: "use", operand: constant(0) })],
+          terminator: instruction(statement.id, { kind: "goto", target: begin + 1 }) }),
+        instruction(statement.id, { id: begin + 1,
+          statements: [assign(comparison.id, guardPlace, { kind: "binary", operation: mirOperation(comparison.tsonic.operation.decision),
+            left: place(local), right: constant(1) })],
+          terminator: instruction(statement.id, { kind: "switch", operand: place(guardPlace), targets: [{ constant: 2, target: begin + 2 }],
+            otherwise: begin + 3, step: null }) }),
+        instruction(statement.id, { id: begin + 2,
+          statements: [assign(increment.id, stepped, { kind: "unary", operation: mirOperation(increment.tsonic.operation.decision), operand: place(local) }),
+            assign(increment.id, local, { kind: "use", operand: place(stepped) })],
+          terminator: instruction(statement.id, { kind: "goto", target: begin + 1 }) }),
+      ];
+    });
+    supplied.mir.blocks.push(instruction(0, { id: count * 3, statements: [], terminator: instruction(0, { kind: "return", value: null }) }));
     supplied.context.localExists = selected => selected.body === body
       ? supplied.tir.locals.some(local => Object.is(local.id, selected.local)) : selected.body === otherBody && selected.local === 0;
     input.refinements.integers = Array.from({ length: count }, (_, local) => [5, 6, 7, 9, 10, 11].map(node =>
       ({ node: local * 13 + node, range: null, nonnegative: false }))).flat();
     input.refinements.countedLoops = Array.from({ length: count }, (_, local) => ({ statement: local * 13 + 1, counterDeclaration: local * 13 + 3,
-      start: local * 13 + 5, bound: local * 13 + 9, body: local * 13 + 12, direction: "ascending", comparison: "exclusive-upper-bound", step: 1 }));
+      start: nodeRef(local * 13 + 5), bound: local * 13 + 9, body: local * 13 + 12, direction: "ascending", comparison: "exclusive-upper-bound", step: 1 }));
   };
   const loopMessage = "A counted loop retains its actual initialized counter, exclusive upper comparison and unit increment.";
   for (const [name, statements, later, absentCount] of [
@@ -1415,7 +2094,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [
       ...(later === null ? [] : [violation("counted-loops-order", nodeSite(later), orderMessage)]),
       ...Array.from({ length: absentCount }, () => [
-        violation("counted-loop-endpoints-resolve", nodeSite(NaN), "All five counted-loop endpoints retain actual occurrences in this body."),
+        violation("counted-loop-endpoints-resolve", nodeSite(NaN), "A counted-loop anchor must retain an actual occurrence in its qualified body."),
         violation("counted-loop-conditions-exact", nodeSite(NaN), loopMessage),
       ]).flat(),
     ], "whole statement order and actual five-endpoint/condition findings");
@@ -1428,8 +2107,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input => { input.refinements.countedLoops.push(clone(input.refinements.countedLoops[1])); },
     [violation("counted-loops-order", nodeSite(14), orderMessage)]);
   for (const endpoint of ["statement", "counterDeclaration", "start", "bound", "body"]) await factOpposite(`counted-loop-endpoints-resolve ${endpoint}`, countedLoop,
-    input => { input.refinements.countedLoops[0][endpoint] = 99; }, [
-      violation("counted-loop-endpoints-resolve", nodeSite(endpoint === "statement" ? 99 : 1), "All five counted-loop endpoints retain actual occurrences in this body."),
+    input => { input.refinements.countedLoops[0][endpoint] = endpoint === "start" ? nodeRef(99) : 99; }, [
+      violation("counted-loop-endpoints-resolve", nodeSite(endpoint === "statement" ? 99 : 1), "A counted-loop anchor must retain an actual occurrence in its qualified body."),
       violation("counted-loop-conditions-exact", nodeSite(endpoint === "statement" ? 99 : 1), loopMessage),
     ]);
   await factOpposite("counted-loop-conditions-exact actual comparison counter", countedLoop, (input, supplied) => {
@@ -1438,9 +2117,15 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factOpposite("counted-loop-conditions-exact actual increment counter", countedLoop, (input, supplied) => {
     supplied.tir.root.statements.nodes[0].incrementor.operand.tsonic.resolution.local = { body: otherBody, local: 0 };
   }, [violation("counted-loop-conditions-exact", nodeSite(1), loopMessage)]);
+  await factOpposite("counted-loop start does not borrow an equal numeric node from another body", countedLoop, input => {
+    input.refinements.countedLoops[0].start = { body: otherBody, node: 5 };
+  }, [
+    violation("counted-loop-endpoints-resolve", nodeSite(1), "A counted-loop anchor must retain an actual occurrence in its qualified body."),
+    violation("counted-loop-conditions-exact", nodeSite(1), loopMessage),
+  ]);
   for (const [endpoint, actual] of [["statement", 12], ["counterDeclaration", 4], ["start", 9], ["bound", 5], ["body", 13]]) {
     await factOpposite(`a resolving ${endpoint} still has its exact counted-loop role`, countedLoop,
-      input => { input.refinements.countedLoops[0][endpoint] = actual; },
+      input => { input.refinements.countedLoops[0][endpoint] = endpoint === "start" ? nodeRef(actual) : actual; },
       [violation("counted-loop-conditions-exact", nodeSite(endpoint === "statement" ? actual : 1), loopMessage)]);
   }
   for (const [name, amend] of [
@@ -1464,13 +2149,45 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     ["a decrement instead of a unit increment", (input, supplied) => { supplied.tir.root.statements.nodes[0].incrementor.operator = "MinusMinusToken"; }],
   ]) await factOpposite(`typed counted-loop evidence rejects ${name}`, countedLoop, amend,
     [violation("counted-loop-conditions-exact", nodeSite(1), loopMessage)]);
-  await factOpposite("a definition-bound counted loop preserves the actual definition identity", (input, supplied) => {
-    countedLoop(input, supplied); const loop = supplied.tir.root.statements.nodes[0];
+  await suite.test("counted-loop syntax names a definition but does not prove an owned counter", () => {
+    const input = bodyFacts();
+    const supplied = setup(input);
+    countedLoop(input, supplied);
+    const loop = supplied.tir.root.statements.nodes[0];
     loop.initializer.declarations.nodes[0].tsonic.declaration = { kind: "definition", definition: definitions.f };
     loop.initializer.declarations.nodes[0].name.tsonic.declaration = { kind: "definition", definition: definitions.f };
     for (const reference of [loop.condition.left, loop.incrementor.operand]) reference.tsonic.resolution = { kind: "definition", definition: definitions.f, aliases: [] };
-  }, (input, supplied) => { supplied.tir.root.statements.nodes[0].incrementor.operand.tsonic.resolution.definition = definitions.other; },
-  [violation("counted-loop-conditions-exact", nodeSite(1), loopMessage)]);
+    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [
+      violation("counted-loop-conditions-exact", nodeSite(1), "A counted loop must be proved by its entry's MIR control flow and owned counter storage."),
+    ], "definition identity without a proved local");
+    loop.incrementor.operand.tsonic.resolution.definition = definitions.other;
+    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [
+      violation("counted-loop-conditions-exact", nodeSite(1), loopMessage),
+    ], "a changed definition does not even resolve to the same counter");
+  });
+  for (const [name, amend] of [
+    ["another counter assignment", supplied => {
+      const [preheader, , latch] = supplied.mir.blocks;
+      latch.statements.unshift(clone(preheader.statements[0]));
+    }],
+    ["same storage through a refined place", supplied => {
+      const [preheader, , latch] = supplied.mir.blocks;
+      const alias = supplied.mir.places.length;
+      supplied.mir.places.push({ ...supplied.mir.places[0], id: alias,
+        base: { kind: "place", place: 0, projection: { kind: "refined" }, tir: nodeRef(3) } });
+      latch.statements.unshift({ ...preheader.statements[0], place: alias });
+    }],
+    ["a taken address even when candidate escape flags are absent", supplied => {
+      const [preheader, , latch] = supplied.mir.blocks;
+      latch.statements.unshift({ ...preheader.statements[0], place: latch.statements[0].place,
+        value: { kind: "address-of", place: 0, type: 0 } });
+    }],
+    ["a bypassed increment", supplied => {
+      supplied.mir.blocks[2].statements = [];
+    }],
+  ]) await factOpposite(`counted-loop claim does not survive ${name}`, countedLoop, (_input, supplied) => amend(supplied), [
+    violation("counted-loop-conditions-exact", nodeSite(1), "A counted loop must be proved by its entry's MIR control flow and owned counter storage."),
+  ]);
 
   const completePaths = () => ({ kind: "complete", paths: [] });
   const parameter = (declaration = definitions.parameter, type = 0) => ({ declaration, kind: "required", type, passing: "by-value", initializer: null, acceptsOmission: false });
@@ -1561,8 +2278,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     supplied.types.signatures.push(signature(1, [parameter(definitions.capture)], null, definitions.callee));
     supplied.callbackSignatures.set(callbackKey(input.key, 0), [1]);
     input.arena.producers[0] = { id: 0, kind: "parameter", index: 0, path: null };
-    input.arena.contexts[0].arguments = [0];
-    input.arena.contexts.push({ id: 1, receiver: null, arguments: [1], captures: [] });
+    input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }];
+    input.arena.contexts.push({ id: 1, receiver: null, arguments: [{ kind: "provided", origins: 1 }], captures: [] });
     const template = clone(supplied.mir.blocks[0]);
     supplied.mir.blocks = [0, 1].map(id => ({ ...clone(template), id,
       terminator: { kind: "call", callee: { kind: "body", instance: { body: otherBody, bindings: parametric() }, captures: [] },
@@ -1587,6 +2304,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     ["position", input => { input.callbacks[0].at = { ...input.callbacks[0].at, point: { block: 99, statement: null } }; }, "relational-site-resolves", "A known callback retains its actual selected execution position."],
   ]) await summaryOpposite(`known exchange actual ${name} opposite`, knownCallbacks, amend,
     [violation(rule, summarySite(), message)]);
+  await summaryOpposite("known callback derives its entry from the actual omitted slot", (input, supplied) => {
+    knownCallbacks(input, supplied);
+    supplied.types.signatures[1].parameters[0].kind = "optional";
+    supplied.types.signatures[1].parameters[0].acceptsOmission = true;
+    input.callbacks[1].provided = 0;
+    input.arena.contexts[1].arguments[0] = { kind: "omitted" };
+  }, input => { input.callbacks[1].provided = 1; },
+  [violation("callback-input-resolves", summarySite(), "A callback retains its actual provided entry, receiver and parameter transport.")]);
   await summaryOpposite("unknown exchange retains its actual boundary rather than a fabricated invocation", oneDeclaredCallback,
     input => { input.callbacks[0].boundary.boundary = 99; },
     [violation("known-negative-distinct", summarySite(), "An ordinary unknown exchange retains its real qualified boundary.")]);
@@ -1702,8 +2427,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       const value = initializedSummary();
       const input = value.input;
       value.supplied.types.signatures[1].parameters.push({ ...parameter(), kind: "rest" });
-      input.arena.contexts[0].arguments.push(0);
-      input.arena.contexts[1].arguments.push(0);
+      input.arena.contexts[0].arguments.push({ kind: "provided", origins: 0 });
+      input.arena.contexts[1].arguments.push({ kind: "provided", origins: 0 });
       value.supplied.canonicalArenas.set(ownerKey(summaryOwner(input.key)), clone(input.arena));
       input.callbacks[0].shared = [{ target: 0, value: 1 }];
       input.concurrentWrites = [{ target: 0, value: 0 }, { target: 0, value: 1 }, { target: 1, value: 1 }];
@@ -1968,6 +2693,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const resolution = { decision: { candidate: 0, advertised: endpoint("advertised"), api: endpoint("api-signature"), bindings: emptyBindings(), implementationBindings: emptyBindings(),
       parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }, { kind: "argument", parameter: 1, argument: 1, component: null, passing: "by-value" }],
       completion: { signature: 1, completion: 1, yielded: null, sent: null }, result: 1, activation: null }, activation: null };
+    const callee = calleeSummaryKey();
+    callee.execution.request.bindings = { kind: "instantiated", bindings: clone(resolution.decision.bindings) };
     supplied.tir.root = { ...header(1), kind: "CallExpression", questionDotToken: null, typeArguments: null,
       expression: { ...header(2, 1), kind: "Identifier", text: "callee", tsonic: { ...typedValue(3), role: "value",
         resolution: { kind: "definition", definition: definitions.callee, aliases: [] } } },
@@ -1978,14 +2705,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         arguments: [{ kind: "provided", parameter: 0, expression: 3 }, { kind: "provided", parameter: 1, expression: 4 }] } }, operation: null } };
     input.refinements.integers = [1, 2, 3, 4].map(node => ({ node, range: null, nonnegative: false }));
     supplied.mir.blocks[0].tir = nodeRef(1); supplied.mir.blocks[0].terminator.tir = nodeRef(1);
-    supplied.signatureRequests.set(signatureRequestKey(calleeSummaryKey().execution.request), 1);
-    const selectedOwner = summaryOwner(calleeSummaryKey());
-    const transports = [definitions.parameter, definitions.capture].map((parameter, index) => ({ authoredIndex: index, parameter, parameterIndex: index,
+    supplied.signatureRequests.set(signatureRequestKey(callee.execution.request), 1);
+    const selectedOwner = summaryOwner(callee);
+    const transports = [definitions.parameter, definitions.capture].map((parameter, index) => ({ kind: "provided", authoredIndex: index, parameter, parameterIndex: index,
       repeated: false, passing: "by-value", actual: 0, formal: { owner: clone(selectedOwner), producer: index }, projection: null }));
     supplied.canonicalArenas.set(ownerKey(selectedOwner), { projections: [], producers: transports.map((value, index) => ({ id: index, path: null, kind: "parameter", index })), contexts: [], boundProducers: [], origins: [], boundaries: [] });
-    input.arena.contexts[0].arguments = [0, 0];
+    input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }];
     input.origins.invocations = [{ node: 1, point: { block: 0, statement: null }, kind: "call", alternatives: [{ resolution, context: 0, arguments: transports, result: 0, thrown: 0,
-      summary: calleeSummaryKey() }], boundaries: [] }];
+      summary: callee }], boundaries: [] }];
     supplied.mir.constants = [1n, 2n].map((value, id) => ({ id, type: 0, value: { kind: "literal",
       value: { kind: "number", token: String(value), value: { numerator: value, denominator: 1n, negativeZero: false } } } }));
     const block = supplied.mir.blocks[0];
@@ -2039,8 +2766,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const selectedOwner = summaryOwner(alternative.summary);
     supplied.canonicalArenas.set(ownerKey(selectedOwner), { projections: [], producers: supplied.types.signatures[1].parameters.map((formal, index) =>
       ({ id: index, path: null, kind: "parameter", index })), contexts: [], boundProducers: [], origins: [], boundaries: [] });
-    input.arena.contexts[0].arguments = mode === "head" ? [0, 0] : [0];
-    const transport = (parameterIndex, projection, repeated = false) => ({ authoredIndex: 0,
+    input.arena.contexts[0].arguments = mode === "head" ? [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }] : [{ kind: "provided", origins: 0 }];
+    const transport = (parameterIndex, projection, repeated = false) => ({ kind: "provided", authoredIndex: 0,
       parameter: supplied.types.signatures[1].parameters[parameterIndex].declaration, parameterIndex, repeated, passing: "by-value", actual: 0,
       formal: { owner: clone(selectedOwner), producer: parameterIndex }, projection });
     if (mode === "empty") alternative.arguments = [];
@@ -2063,23 +2790,16 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.origins.invocations[0].kind = "native-callback";
   }, input => { input.origins.invocations[0].alternatives[0].arguments.pop(); },
   [violation("argument-transports-total", nodeSite(1), "Every non-rest selected formal has its complete actual or explicit omitted transport.")]);
-  for (const kind of ["NewExpression", "TaggedTemplateExpression"]) await factOpposite(`the actual ${kind} application arm retains its own typed shape`, (input, supplied) => {
+  await factOpposite("the actual tagged-template application arm retains its own typed shape", (input, supplied) => {
     invocationFixture(input, supplied); const call = supplied.tir.root;
     const alternative = input.origins.invocations[0].alternatives[0];
     supplied.types.signatures[1].parameters = []; alternative.resolution.decision.parameters = [];
     alternative.arguments = []; input.arena.contexts[0].arguments = []; call.tsonic.application.decision.arguments = [];
-    if (kind === "NewExpression") {
-      supplied.types.signatures[1].kind = "construct"; supplied.types.terms[3] = { kind: "callable", calls: [], constructs: [1] };
-      supplied.tir.root = { ...header(1), kind, expression: call.expression, typeArguments: null, arguments: null, tsonic: call.tsonic };
-      input.origins.invocations[0].kind = "construct";
-      input.refinements.integers = [1, 2].map(node => ({ node, range: null, nonnegative: false }));
-    } else {
-      supplied.types.terms.push({ kind: "string" });
-      supplied.tir.root = { ...header(1), kind, tag: call.expression, questionDotToken: null, typeArguments: null,
-        template: { ...header(3, 1), kind: "NoSubstitutionTemplateLiteral", text: "", rawText: "", tokenFlags: [], templateFlags: [],
-          tsonic: { ...typedValue(4), role: "value", value: "" } }, tsonic: call.tsonic };
-      input.refinements.integers = [1, 2, 3].map(node => ({ node, range: null, nonnegative: false }));
-    }
+    supplied.types.terms.push({ kind: "string" });
+    supplied.tir.root = { ...header(1), kind: "TaggedTemplateExpression", tag: call.expression, questionDotToken: null, typeArguments: null,
+      template: { ...header(3, 1), kind: "NoSubstitutionTemplateLiteral", text: "", rawText: "", tokenFlags: [], templateFlags: [],
+        tsonic: { ...typedValue(4), role: "value", value: "" } }, tsonic: call.tsonic };
+    input.refinements.integers = [1, 2, 3].map(node => ({ node, range: null, nonnegative: false }));
   }, input => { input.origins.invocations[0].alternatives[0].resolution.decision.completion.signature = 99; },
   [violation("signature-resolves", nodeSite(1), "A fact signature resolves in the actual supplied signature table.")]);
   await factOpposite("a supplied deferred application outcome is not re-executed by the facts verifier", (input, supplied) => {
@@ -2094,7 +2814,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   for (const mode of ["empty", "finite", "dynamic", "value", "head"]) await factOpposite(`actual selected rest ${mode}`, (input, supplied) => restFixture(mode, input, supplied),
     input => {
       const alternative = input.origins.invocations[0].alternatives[0];
-      if (mode === "empty") alternative.arguments = [{ authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0, repeated: false,
+      if (mode === "empty") alternative.arguments = [{ kind: "provided", authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0, repeated: false,
         passing: "by-value", actual: 0, formal: { owner: summaryOwner(alternative.summary), producer: 0 }, projection: null }];
       else if (mode === "value") alternative.arguments[0].repeated = true;
       else if (mode === "head") alternative.arguments[1].projection = 2;
@@ -2108,7 +2828,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.refinements.integers = [1, 2].map(node => ({ node, range: null, nonnegative: false }));
   }, input => {
     const alternative = input.origins.invocations[0].alternatives[0];
-    alternative.arguments = [{ authoredIndex: null, parameter: definitions.parameter, parameterIndex: 0, repeated: false,
+    alternative.arguments = [{ kind: "provided", authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0, repeated: false,
       passing: "by-value", actual: 0, formal: { owner: summaryOwner(alternative.summary), producer: 0 }, projection: null }];
   }, [violation("argument-transports-total", nodeSite(1), "A transport retains its actual selected argument, default, omission or rest mapping and correlated origins."),
     violation("argument-transports-total", nodeSite(1), restMessage)]);
@@ -2120,15 +2840,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     formal.acceptsOmission = true;
     formal.initializer = kind === "default" ? initializer : null;
     alternative.resolution.decision.parameters[1] = kind === "default" ? { kind, parameter: 1, initializer } : { kind, parameter: 1, type: 1 };
-    alternative.arguments[1].authoredIndex = null;
+    const { parameter, parameterIndex, formal: formalProducer } = alternative.arguments[1];
+    alternative.arguments[1] = { kind: "omitted", parameter, parameterIndex, formal: formalProducer };
+    input.arena.contexts[0].arguments[1] = { kind: "omitted" };
     supplied.tir.root.arguments.nodes.pop();
     supplied.tir.root.tsonic.application.decision.arguments[1] = { kind: "omitted", parameter: 1,
       value: kind === "default" ? { kind: "initializer", instance: { body: initializer, bindings: parametric() } } : { kind: "absence" } };
     input.refinements.integers.pop();
-    if (kind === "omitted") {
-      input.arena.origins.push({ id: 2, kind: "complete", producers: [], includesAbsence: true });
-      input.arena.contexts[0].arguments[1] = 2; alternative.arguments[1].actual = 2;
-    }
+    supplied.mir.blocks[0].terminator.arguments[1] = { kind: "omitted" };
     if (overload) {
       const advertisedId = supplied.types.signatures.length;
       supplied.types.signatures.push(signature(advertisedId, [supplied.types.signatures[1].parameters[0]], null, definitions.callee));
@@ -2136,7 +2855,22 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       supplied.types.terms[3].calls = [advertisedId];
     }
   }, input => { input.origins.invocations[0].alternatives[0].arguments[1].authoredIndex = 1; },
-    [violation("argument-transports-total", nodeSite(1), "A transport retains its actual selected argument, default, omission or rest mapping and correlated origins.")]);
+    [violation("argument-transports-total", nodeSite(1), "An omitted formal carries no authored operand, passing mode, origins or projection.")]);
+  await factOpposite("a supplied absence is provided, not an omitted formal", (input, supplied) => {
+    invocationFixture(input, supplied);
+    const origins = input.arena.origins.length;
+    input.arena.origins.push({ id: origins, kind: "complete", producers: [], includesAbsence: true });
+    input.arena.contexts[0].arguments[1] = { kind: "provided", origins };
+    input.origins.invocations[0].alternatives[0].arguments[1].actual = origins;
+  }, input => {
+    const args = input.origins.invocations[0].alternatives[0].arguments;
+    const { parameter, parameterIndex, formal } = args[1];
+    args[1] = { kind: "omitted", parameter, parameterIndex, formal };
+  }, [
+    violation("argument-transports-total", nodeSite(1), "Transports retain complete selected formals, passing modes and effective actual components exactly once."),
+    violation("argument-transports-total", nodeSite(1), "A transport retains its actual MIR provided or omitted disposition."),
+    violation("argument-transports-total", nodeSite(1), "An omitted transport must match its selected omission and omitted context slot."),
+  ]);
   const invocationCases = [
     ["signature-resolves", (input, supplied) => { input.origins.invocations[0].alternatives[0].resolution.decision.completion.signature = 99; },
       "A fact signature resolves in the actual supplied signature table."],
@@ -2144,7 +2878,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       "Every non-rest selected formal has its complete actual or explicit omitted transport."],
     ["argument-transports-authored-order", input => { input.origins.invocations[0].alternatives[0].arguments.reverse(); },
       "Transports retain authored actual evaluation order without inventing a flattened runtime slot."],
-    ["summary-reference-exact", input => { input.origins.invocations[0].alternatives[0].summary.execution.request.bindings = { kind: "instantiated", bindings: emptyBindings() }; },
+    ["summary-reference-exact", input => { input.origins.invocations[0].alternatives[0].summary.execution.request.bindings = parametric(); },
       "An invocation names the actual selected declaration and exact instantiated summary environment."],
   ];
   for (const [rule, amend, message] of invocationCases) {
@@ -2165,8 +2899,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factOpposite("missing lexical scope is not an empty environment", (input, supplied) => {
     invocationFixture(input, supplied);
   }, (input, supplied) => { supplied.context.bindingScopeOf = selected => selected === definitions.callee ? null : emptyScope(); },
-    [violation("bindings-complete", nodeSite(1), "The complete lexical binding scope must resolve in the supplied declaration inventory."),
-      violation("bindings-complete", nodeSite(1), "The complete lexical binding scope must resolve in the supplied declaration inventory.")]);
+    Array.from({ length: 5 }, () => violation("bindings-complete", nodeSite(1), "The complete lexical binding scope must resolve in the supplied declaration inventory.")));
   for (const field of ["authoredIndex", "parameterIndex"]) {
     for (const invalid of [-1, -0, 0.5, NaN, Infinity, -Infinity]) await factOpposite(`transport ${field} retains its actual index domain ${String(invalid)}/${Object.is(invalid, -0)}`,
       invocationFixture, input => { input.origins.invocations[0].alternatives[0].arguments[0][field] = invalid; },
@@ -2178,7 +2911,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
           "Transports retain authored actual evaluation order without inventing a flattened runtime slot.")] : [])]);
   }
   await factOpposite("actual context origins cannot be independently permuted", (input, supplied) => { invocationFixture(input, supplied);
-    input.arena.contexts[0].arguments = [0, 1]; input.origins.invocations[0].alternatives[0].arguments[1].actual = 1; },
+    input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 1 }]; input.origins.invocations[0].alternatives[0].arguments[1].actual = 1; },
     input => { input.arena.contexts[0].arguments.reverse(); }, [violation("origin-alternatives-correlated", arenaSite("context", "context", 0),
       "A value context retains its actual receiver and parameter origins without mixing alternatives."),
       ...[0, 1].map(() => violation("argument-transports-total", nodeSite(1), "A transport retains its actual selected argument, default, omission or rest mapping and correlated origins."))]);
@@ -2205,9 +2938,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factOpposite("bodyless API environment never borrows the advertised namespace", bodylessDependentInvocation,
     input => { input.origins.invocations[0].alternatives[0].resolution.decision.implementationBindings.methodBindings[0].type = 1; },
     [violation("summary-reference-exact", nodeSite(1), "An invocation names the actual selected declaration and exact instantiated summary environment.")]);
-  await factOpposite("unknown actual API dependence is not parametric", invocationFixture,
-    (input, supplied) => { supplied.context.bindingDependentOf = definition => definition === definitions.callee ? null : false; },
-    [violation("summary-reference-exact", nodeSite(1), "An invocation names the actual selected declaration and exact instantiated summary environment.")]);
+  await factOpposite("a selected declared environment does not depend on an effect classifier", invocationFixture,
+    (input, supplied) => { supplied.context.bindingDependentOf = () => assert.fail("The actual selected request already owns its environment."); }, []);
   const actualDependentActivation = (input, supplied) => {
     bodylessDependentInvocation(input, supplied);
     const alternative = input.origins.invocations[0].alternatives[0];
@@ -2248,7 +2980,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       supplied.types.signatures[0].parameters = [parameter()];
       supplied.tir.params = [parameterSyntax(supplied.tir, 0, parameter())];
       supplied.tir.locals = [{ id: 0, declaration: itemRef(definitions.parameter), name: "argument", role: "parameter", capturedFrom: null, mutable: true, storage: 0 }];
-      input.arena.contexts[0].arguments = [1];
+      input.arena.contexts[0].arguments = [{ kind: "provided", origins: 1 }];
     } else if (kind === "capture") {
       supplied.tir.captures = [{ local: { body: otherBody, local: 0 }, capture: "captured-location" }];
       supplied.tir.locals = [{ id: 0, declaration: { kind: "body", value: { body: otherBody, node: 1 } }, name: "captured", role: "capture",
@@ -2274,6 +3006,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     }, input => { if (kind === "receiver") input.arena.producers[0] = { id: 0, path: null, kind: "parameter", index: 0 }; else input.arena.producers[0].index = 1; },
     [violation("summary-finite", summarySite(), "A summary producer retains its actual formal, receiver or captured-location slot.")]);
   }
+  await factOpposite("no bound incoming producer can inhabit an omitted formal", (input, supplied) => {
+    formalInventory("parameter", input, supplied);
+    input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }];
+  }, input => { input.arena.contexts[0].arguments[0] = { kind: "omitted" }; }, [
+    violation("origin-alternatives-correlated", arenaSite("context", "context", 0),
+      "A value context retains its actual receiver and parameter origins without mixing alternatives."),
+    violation("context-arguments-total", arenaSite("bound-producer", "producer", 0), "An omitted formal has no incoming caller value to bind."),
+  ]);
   for (const kind of ["parameter", "capture"]) for (const index of [-0, -1, 0.5, NaN, Infinity]) {
     await factOpposite(`typed ${kind} index ${Object.is(index, -0) ? "negative zero" : String(index)}`,
       (input, supplied) => formalInventory(kind, input, supplied), input => { input.arena.producers[0].index = index; }, [
@@ -2763,6 +3503,21 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
 
   const member = (primary = definitions.field) => ({ decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: primary }],
     selectedDeclarations: [primary], primary, read: 0, write: 0, getter: null, setter: null, bindings: emptyBindings(), location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null });
+  await factOpposite("physical field path uniqueness is independent of the selected access arms", (input, supplied) => {
+    const read = member();
+    read.decision.location.receiver = "by-reference";
+    read.decision.write = null;
+    const write = member(definitions.other);
+    write.decision.location.receiver = "by-reference";
+    write.decision.read = null;
+    input.arena.projections.push({ id: 2, parent: null, projection: { kind: "field", member: read } },
+      { id: 3, parent: null, projection: { kind: "field", member: write } });
+    supplied.scopeRows.body = [emptyScope(), emptyScope()];
+  }, input => {
+    const read = input.arena.projections[2].projection.member;
+    const write = input.arena.projections[3].projection.member;
+    write.decision = { ...read.decision, read: null, write: write.decision.write };
+  }, [violation("projection-unique", arenaSite("projection", "projection", 3), "A parent and selected projection must identify exactly one arena row.")]);
   const memoryField = (id = 0, primary = definitions.field) => ({ id, occurrence: itemRef(primary), owner: 3,
     selector: itemRef(primary), selection: itemRef(primary), member: { key: { kind: "text", value: "value" },
       origins: [{ kind: "declared", declaration: primary }], selectedDeclarations: [primary], primary, bindings: emptyBindings() },
@@ -2822,6 +3577,9 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     ["mapped body", selected => { selected.origins = [{ kind: "mapped", owner: { kind: "body", value: { body: otherBody, node: ids.nodeId(0) } }, key: { kind: "number", value: { numerator: 1n, denominator: 1n, negativeZero: false } } }]; },
       selected => { selected.origins[0].owner.value.node = ids.nodeId(99); }, "node-resolves",
       "A selected member origin retains its actual qualified source occurrence."],
+    ["source data property", selected => { selected.origins = [{ kind: "source-member", occurrence: { body: otherBody, node: ids.nodeId(0) } }]; },
+      selected => { selected.origins[0].occurrence.node = ids.nodeId(99); }, "node-resolves",
+      "A selected data-property member origin retains its actual qualified source occurrence."],
     ["declared origin", selected => { selected.origins = [{ kind: "declared", declaration: definitions.other }]; },
       selected => { selected.origins[0].declaration = definitions.missing; }, "producer-resolves",
       "A selected member origin retains its actual declaration."],
@@ -3115,6 +3873,10 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await metadataOpposite("self-consistent field data cannot replace the finalized captured selection", withField,
     input => { input.fields[0].member.origins = [{ kind: "class-prototype", owner: definitions.other }]; },
     [violation("member-correspondence-exact", metadataSite(), "A field retains its complete selected member group, primary and value correspondence.")]);
+  for (const symbol of ["global-this", "undefined"])
+    await metadataOpposite(`intrinsic ${symbol} provenance does not authorize a different physical field`, withField,
+      input => { input.fields[0].member.origins = [{ kind: "intrinsic", symbol }]; },
+      [violation("member-correspondence-exact", metadataSite(), "A field retains its complete selected member group, primary and value correspondence.")]);
   for (const key of [{ kind: "text", value: "other" },
     { kind: "number", value: { numerator: 1n, denominator: 1n, negativeZero: false } },
     { kind: "symbol", declaration: definitions.other }])
@@ -3286,9 +4048,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   for (const [row, authored] of refinementRows) await factTransport(`refinement transport ${row.kind} ${row.reason?.kind ?? "complete"}`, ["refinements", "refinements"], "refinements=[]", row, authored);
   await factTransport("exact interval transport beyond the JS integer cap", ["refinements", "integers"], "integers=[]", { node: 1, range: { minimum: -9007199254740993n, maximum: 9007199254740993n }, nonnegative: false },
     "IntegerFact(node=n:1, range=IntegerRange(minimum=-9007199254740993n, maximum=9007199254740993n), nonnegative=false)");
-  const loopRecord = { statement: 1, counterDeclaration: 3, start: 5, bound: 9, body: 12, direction: "ascending", comparison: "exclusive-upper-bound", step: 1 };
-  const loopText = 'CountedLoopFact(statement=n:1, counterDeclaration=n:3, start=n:5, bound=n:9, body=n:12, direction="ascending", comparison="exclusive-upper-bound", step=1)';
+  const loopRecord = { statement: 1, counterDeclaration: 3, start: nodeRef(5), bound: 9, body: 12, direction: "ascending", comparison: "exclusive-upper-bound", step: 1 };
+  const loopText = `CountedLoopFact(statement=n:1, counterDeclaration=n:3, start=${nodeText(5)}, bound=n:9, body=n:12, direction="ascending", comparison="exclusive-upper-bound", step=1)`;
   await factTransport("all five counted-loop endpoints transport", ["refinements", "countedLoops"], "countedLoops=[]", loopRecord, loopText);
+  await suite.test("a counted-loop start cannot decode without its owning body", () => {
+    const bareStart = loopText.replace(nodeText(5), "n:5");
+    const text = emptyFactsText.replace("countedLoops=[]", `countedLoops=${arrayText([bareStart])}`);
+    assert.equal(product.parseFacts(text).kind, "invalid-text");
+  });
   await suite.test("literal numeric unions reject other well-formed numbers at their own field", () => {
     const text = emptyFactsText.replace("countedLoops=[]", `countedLoops=${arrayText([loopText.replace("step=1", "step=0")])}`);
     const offset = text.indexOf("step=0") + 5; const before = text.slice(0, offset).split("\n");
@@ -3323,7 +4090,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     `EscapeFact(point=MirPoint(block=b:0, statement=null), node=n:1, producer=producer:0, target=${authored})`);
 
   const endpointText = role => `HirCallableEndpoint(declaration=def:"${definitions.callee}", role="${role}", signature=sig:1, body=null)`;
-  const argumentText = (index, parameter) => `ArgumentTransport(authoredIndex=${index}, parameter=def:"${parameter}", parameterIndex=${index}, repeated=false, passing="by-value", actual=origins:0, formal=ProducerRef(owner=summary(key=${calleeSummaryText}), producer=producer:${index}), projection=null)`;
+  const argumentText = (index, parameter) => `provided(parameter=def:"${parameter}", parameterIndex=${index}, formal=ProducerRef(owner=summary(key=${calleeSummaryText}), producer=producer:${index}), authoredIndex=${index}, repeated=false, passing="by-value", actual=origins:0, projection=null)`;
   const applicationText = `ApplicationDecision(candidate=0, advertised=${endpointText("advertised")}, api=${endpointText("api-signature")}, bindings=${bindingsText}, implementationBindings=${bindingsText}, parameters=${arrayText([
     'argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")',
   ])}, completion=CompletionEndpoint(signature=sig:1, completion=t:1, yielded=null, sent=null), result=t:1, activation=null)`;
@@ -3341,13 +4108,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   for (const kind of ["default", "omitted"]) {
     const input = bodyFacts(); invocationFixture(input, setup());
     const row = input.origins.invocations[0]; const alternative = row.alternatives[0];
-    alternative.arguments[1].authoredIndex = null;
+    const { parameter, parameterIndex, formal } = alternative.arguments[1];
+    alternative.arguments[1] = { kind: "omitted", parameter, parameterIndex, formal };
     alternative.resolution.decision.parameters[1] = kind === "default" ? { kind, parameter: 1, initializer: body } : { kind, parameter: 1, type: 1 };
     const authoredMapping = kind === "default" ? `default(parameter=1, initializer=body:"${body}")` : "omitted(parameter=1, type=t:1)";
     const callee = resolvedText.replace('argument(parameter=1, argument=1, component=null, passing="by-value")', authoredMapping);
-    await factTransport(`nullable authored index retains ${kind} disposition in the actual mapping only`, ["origins", "invocations"], "invocations=[]", row,
+    await factTransport(`omitted transport retains ${kind} disposition without any authored operand`, ["origins", "invocations"], "invocations=[]", row,
       `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${callee}, context=context:0, arguments=${arrayText([
-        argumentText(0, definitions.parameter), argumentText(1, definitions.capture).replace("authoredIndex=1", "authoredIndex=null"),
+        argumentText(0, definitions.parameter), `omitted(parameter=def:"${definitions.capture}", parameterIndex=1, formal=ProducerRef(owner=summary(key=${calleeSummaryText}), producer=producer:1))`,
       ])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
   }
   {
@@ -3387,7 +4155,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       malformed(product.parseFacts, changed, offset, expected, found, label, before.length, before.at(-1).length + 1);
     };
     for (const [slot, unknown, values, found] of [
-      ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "accessor"], "proved"],
+      ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"], "proved"],
       ['activation="when-first-driven"', '"proved"', ['"at-creation"', '"when-first-driven"'], '"proved"'],
     ]) {
       const start = text.indexOf(slot);
@@ -3541,13 +4309,24 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
 
   const selectionText = (key, origins, primary = `def:"${definitions.field}"`, getter = "null", setter = "null") =>
     `MemberSelection(decision=MemberDecision(key=${key}, origins=${arrayText(origins)}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=${primary}, read=t:0, write=t:0, getter=${getter}, setter=${setter}, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=null, setter=null)`;
+  await suite.test("member origin text rejects an unrecognized native symbol at its containing occurrence", () => {
+    const member = selectionText('text(value="value")', ['intrinsic(symbol="invented")']);
+    const row = `ProjectionPath(id=path:0, parent=null, projection=field(member=${member}))`;
+    const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([row])}`);
+    const offset = text.indexOf("intrinsic(symbol=");
+    const lines = text.slice(0, offset).split("\n");
+    malformed(product.parseFacts, text, offset, ["global-this", "undefined"], "intrinsic",
+      "a native symbol has only the two genuine members of the transport domain", lines.length, lines.at(-1).length + 1);
+  });
   for (const [key, authored] of [[{ kind: "text", value: "value" }, 'text(value="value")'], [{ kind: "number", value: { numerator: 0n, denominator: 1n, negativeZero: true } }, "number(value=ExactRational(numerator=0n, denominator=1n, negativeZero=true))"],
     [{ kind: "symbol", declaration: definitions.field }, `symbol(declaration=def:"${definitions.field}")`]]) {
     const selected = member(); selected.decision.key = key;
     selected.decision.origins = [{ kind: "declared", declaration: definitions.field }, { kind: "class-prototype", owner: definitions.layout },
-      { kind: "mapped", owner: { kind: "body", value: nodeRef(1) }, key: { kind: "text", value: "value" } }];
+      { kind: "mapped", owner: { kind: "body", value: nodeRef(1) }, key: { kind: "text", value: "value" } },
+      { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" }, { kind: "source-member", occurrence: nodeRef(1) }];
     const expected = selectionText(authored, [`declared(declaration=def:"${definitions.field}")`, `class-prototype(owner=def:"${definitions.layout}")`,
-      `mapped(owner=body(value=${nodeText(1)}), key=text(value="value"))`]);
+      `mapped(owner=body(value=${nodeText(1)}), key=text(value="value"))`, 'intrinsic(symbol="global-this")', 'intrinsic(symbol="undefined")',
+      `source-member(occurrence=${nodeText(1)})`]);
     await arenaTextCase(`full field member key transport ${key.kind}`, "projections", [{ id: 0, parent: null, projection: { kind: "field", member: selected } }],
       [`ProjectionPath(id=path:0, parent=null, projection=field(member=${expected}))`]);
     await factTransport(`closed array complete selected member ${key.kind}`, ["closedArrays"], "closedArrays=[]", { node: 1, kind: "closed", declarations: [{ kind: "local", local: { body, local: 0 } }, { kind: "definition", definition: definitions.field }], references: [nodeRef(2)], literals: [nodeRef(3)], elements: [selected] },
@@ -3767,7 +4546,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   }, (input, supplied) => { delete supplied.types.terms[3]; },
   [violation("type-resolves", arenaSite("projection", "projection", 2), "Every bound type resolves in the actual supplied canonical type table.")]);
   for (const mode of ["missing", "wrong-id"]) await factOpposite(`an invocation completion requires an actual ${mode} signature row`, (input, supplied) => {
-    invocationFixture(input, supplied); supplied.types.signatures.push(signature(2, [], null, definitions.callee));
+    invocationFixture(input, supplied);
+    supplied.types.signatures.push(signature(2, supplied.types.signatures[1].parameters, null, definitions.callee));
     input.origins.invocations[0].alternatives[0].resolution.decision.completion.signature = 2;
   }, (input, supplied) => {
     if (mode === "missing") delete supplied.types.signatures[2]; else supplied.types.signatures[2].id = 3;
@@ -3832,7 +4612,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await factOpposite("an actually selected added context cannot invent canonical arity or captures", input => {
     input.origins.frontiers = [{ node: 1, kind: "origin", subject: 0, context: 0 }];
   }, input => {
-    input.arena.contexts.push({ id: 1, receiver: null, arguments: [1], captures: [] });
+    input.arena.contexts.push({ id: 1, receiver: null, arguments: [{ kind: "provided", origins: 1 }], captures: [] });
     input.origins.frontiers[0].context = 1;
   }, [violation("context-resolves", arenaSite("context", "context", 1), contextIdentityMessage)]);
   for (const mode of ["missing", "wrong-id", "negative-zero"]) {
@@ -3934,7 +4714,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.arena.producers.push({ id: 1, path: null, kind: "shared", definition: definitions.other });
     input.arena.boundProducers.push({ id: 1, producer: 1, bindings: emptyBindings(), context: 0 });
     input.arena.cells = [cell(0)]; input.arena.contexts[0].captures = [{ index: 0, location: 0, cell: 0 }, { index: 1, location: 1, cell: 0 }];
-    input.arena.contexts.push({ id: 1, receiver: null, arguments: [0, 0], captures: [{ index: 0, location: 1, cell: 0 }] });
+    input.arena.contexts.push({ id: 1, receiver: null, arguments: [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }], captures: [{ index: 0, location: 1, cell: 0 }] });
     first.resolution.activation = { body: selectedBody, bindings: { kind: "instantiated",
       bindings: clone(first.resolution.decision.implementationBindings) } }; first.resolution.decision.api.body = selectedBody;
     const second = clone(first); second.context = 1; second.summary.execution.request.definition = definitions.other;
@@ -4145,19 +4925,17 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     supplied.tir.root.statements.nodes = [child, { ...header(2), kind: "EmptyStatement", tsonic: null }];
     equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete distinct actual node identity control");
   });
-  await factOpposite("original raw refinement guards retain their own actual sites", input => {
-    input.refinements.refinements = [{ node: 1, kind: "proven", guards: [2] }];
-  }, input => { input.refinements.refinements[0].guards = [99]; },
-  [violation("node-resolves", nodeSite(99), "Every fact retains an actual source occurrence in its declared body domain.")]);
-  await factOpposite("original raw invalidated refinement retains every qualified site", input => {
-    input.refinements.refinements = [{ node: 1, kind: "unproven", guards: [2], reason: { kind: "invalidated", sites: [{ kind: "write", at: nodeRef(3) }] } }];
-  }, input => { input.refinements.refinements[0].reason.sites[0].at.node = 99; },
-  [violation("node-resolves", nodeSite(1), "Every fact retains an actual source occurrence in its declared body domain.")]);
-  await suite.test("original raw unproven refinement has its distinct non-invalidation reason", () => {
-    const input = bodyFacts(); const supplied = setup(input);
-    input.refinements.refinements = [{ node: 1, guards: [2], kind: "unproven", reason: { kind: "guard-not-proven", detail: "unknown" } }];
-    equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())), [], "complete genuine unproven guard result");
-  });
+  const unsupportedRefinement = violation("refinement-role-exact", nodeSite(1),
+    "A refinement must describe a selected field narrowing or an independently provable index check.");
+  for (const [name, row, expected] of [
+    ["unresolved guard", { node: 1, kind: "proven", guards: [99] },
+      [violation("node-resolves", nodeSite(99), "Every fact retains an actual source occurrence in its declared body domain."), unsupportedRefinement]],
+    ["unresolved invalidation", { node: 1, kind: "unproven", guards: [2], reason: { kind: "invalidated", sites: [{ kind: "write", at: nodeRef(99) }] } },
+      [unsupportedRefinement, violation("node-resolves", nodeSite(1), "Every fact retains an actual source occurrence in its declared body domain.")]],
+    ["valid guard identity with no refinement role", { node: 1, guards: [2], kind: "unproven", reason: { kind: "guard-not-proven", detail: "unknown" } },
+      [unsupportedRefinement]],
+  ]) await factOpposite(`raw refinement claims retain their exact findings: ${name}`, unchanged,
+    input => { input.refinements.refinements = [row]; }, expected);
   await suite.test("original raw genuine prefix unit increment remains a counted loop", () => {
     const input = bodyFacts(); const supplied = setup(input); countedLoop(input, supplied);
     supplied.tir.root.statements.nodes[0].incrementor.kind = "PrefixUnaryExpression";
@@ -4226,12 +5004,19 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
 
   const callbackFixture = (input, supplied) => {
     const foreign = summaryOwner(calleeSummaryKey());
-    const argument = { authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0, repeated: false, passing: "by-value", actual: 0,
+    const argument = { kind: "provided", authoredIndex: 0, parameter: definitions.parameter, parameterIndex: 0, repeated: false, passing: "by-value", actual: 0,
       formal: { owner: foreign, producer: 0 }, projection: null };
     input.origins.callbacks = [{ node: 1, argument, timing: "synchronous", rejection: null, inputs: [] }];
     supplied.canonicalArenas.set(ownerKey(foreign), { projections: [], producers: [{ id: 0, path: null, kind: "parameter", index: 0 }],
       contexts: [], boundProducers: [], origins: [], boundaries: [] });
   };
+  await factOpposite("a callback entry cannot turn an omitted formal into an authored callable", callbackFixture,
+    input => {
+      const row = input.origins.callbacks[0];
+      const { parameter, parameterIndex, formal } = row.argument;
+      row.argument = { kind: "omitted", parameter, parameterIndex, formal };
+      assert.equal(product.parseFacts(product.printFacts(input)).kind, "invalid-text");
+    }, [violation("argument-transports-total", nodeSite(1), "A callback argument requires an actual provided transport.")]);
   for (const [name, input, badField] of [
     ["argument formal", { kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 0 }, "parameterIndex"],
     ["argument source", { kind: "argument-element", parameterIndex: 0, sourceParameterIndex: 0 }, "sourceParameterIndex"],
@@ -4317,7 +5102,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     [violation("cross-owner-qualified", nodeSite(2), activationOccurrenceMessage)]);
   await factOpposite("a direct activation under another value context is not the selected instance", (input, supplied) => {
     directActivation(input, supplied);
-    input.arena.contexts.push({ id: input.arena.contexts.length, receiver: null, arguments: [0, 0], captures: [] });
+    input.arena.contexts.push({ id: input.arena.contexts.length, receiver: null, arguments: [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }], captures: [] });
   }, input => { input.origins.activations[0].context = input.arena.contexts.length - 1; },
     [violation("cross-owner-qualified", nodeSite(1), activationContextMessage)]);
   await factOpposite("a direct activation is not selected by a bodyless alternative", (input, supplied) => {
@@ -4397,12 +5182,20 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   // AC3, AC8: same node and instance; contexts, callers and entries order the rows.
   await factOpposite("AC3/AC8 contexts, callers and entries complete the activation order", (input, supplied) => {
     invocationFixture(input, supplied);
-    input.arena.contexts.push({ id: input.arena.contexts.length, receiver: null, arguments: [0, 0], captures: [] });
+    input.arena.contexts.push({ id: input.arena.contexts.length, receiver: null, arguments: [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }], captures: [] });
     const entries = input.origins.invocations[0].alternatives[0].arguments.map(clone);
     const row = (context, caller, entry) => ({ node: 2, point: { block: 0, statement: null }, activation: { body: otherBody, bindings: parametric() }, context, caller, entry });
     input.origins.activations = [row(0, null, entries[0]), row(0, null, entries[1]), row(0, 0, entries[0]), row(0, 1, entries[0]), row(1, null, entries[0])];
   }, input => { const rows = input.origins.activations; input.origins.activations = [rows[1], rows[0], rows[3], rows[2], rows[4]]; },
     [violation("activations-order", nodeSite(2), orderMessage), violation("activations-order", nodeSite(2), orderMessage)]);
+  await factOpposite("an argument-sourced activation cannot borrow an omitted formal", (input, supplied) => {
+    invocationFixture(input, supplied);
+    input.origins.activations = [{ node: 2, point: { block: 0, statement: null }, activation: { body: otherBody, bindings: parametric() },
+      context: 0, caller: null, entry: clone(input.origins.invocations[0].alternatives[0].arguments[0]) }];
+  }, input => {
+    const { parameter, parameterIndex, formal } = input.origins.activations[0].entry;
+    input.origins.activations[0].entry = { kind: "omitted", parameter, parameterIndex, formal };
+  }, [violation("argument-transports-total", nodeSite(2), "An argument-sourced activation retains an actual provided transport.")]);
   await factOpposite("AC10 two bodies of one definition are two activations", (input, supplied) => {
     invocationFixture(input, supplied);
     const initializer = ids.encodeBodyId({ owner: definitions.other, role: "initializer", ordinal: 0 });
@@ -4455,7 +5248,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     alternative.resolution.decision.parameters = [0, 1].map(index => ({ kind: "argument", parameter: index, argument: 0, component: index, passing: "by-value" }));
     alternative.arguments[1].parameter = definitions.capture; alternative.arguments[1].parameterIndex = 1; alternative.arguments[1].formal.producer = 1;
     supplied.tir.root.tsonic.application.decision.arguments = [0, 1].map(parameter => ({ kind: "provided", parameter, expression: 4 }));
-    input.arena.contexts[0].arguments = [0, 0];
+    input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }, { kind: "provided", origins: 0 }];
     supplied.canonicalArenas.set(ownerKey(alternative.arguments[0].formal.owner), { projections: [],
       producers: [0, 1].map(index => ({ id: index, path: null, kind: "parameter", index })), contexts: [], boundProducers: [], origins: [], boundaries: [] });
   }, input => { input.origins.invocations[0].alternatives[0].resolution.decision.parameters[1].component = 99; },
@@ -4719,13 +5512,13 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     assert.equal(completeVerification(product.verifyFacts(input, supplied.mir, supplied.context, verificationAccount())).some(row => row.rule === "cross-owner-qualified"), true);
   });
 
-  await suite.test("whole fresh strict declaration isolation and genuine readonly consumers", async () => {
+  async function verifyFreshDeclarations() {
     const module = hostCatalogue.find(row => row.name === "ir-facts");
     const tooling = process.env.TSONIC_TOOLING_ROOT === undefined ? repository : realpathSync(process.env.TSONIC_TOOLING_ROOT);
     const areas = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"));
     const deps = isolationDeps(tooling, areas.areas.map(area => area.directory));
-    const interfaces = ["ids/contract", "ids/index", "diag/contract", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index",
-      "ir-infer/contract", "ir-tir/contract", "ir-tir/index", "ir-mir/contract", "snapshot/contract", "dataflow/contract", "dataflow/index"].map(name => `packages/host/src/${name}.ts`);
+    const interfaces = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index",
+      "ir-infer/contract", "ir-tir/contract", "ir-tir/index", "ir-mir/contract", "ir-mir/index", "snapshot/contract", "dataflow/contract", "dataflow/index"].map(name => `packages/host/src/${name}.ts`);
     const files = new Map();
     const visit = directory => {
       for (const entry of readdirSync(resolve(repository, directory), { withFileTypes: true })) {
@@ -4735,8 +5528,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) files.set(path, readFileSync(resolve(repository, path), "utf8"));
       }
     };
-    for (const name of ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "ir-mir", "snapshot", "dataflow"]) visit(`packages/host/src/${name}`);
-    const graph = readImportGraph(parseSources(files), files);
+    for (const name of ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "ir-mir", "snapshot", "dataflow", "step"]) visit(`packages/host/src/${name}`);
+    const graph = await deps.graph(files);
     const production = new Set(interfaces);
     for (const path of production) for (const edge of graph) if (edge.source === path && edge.target !== null) {
       assert.equal(files.has(edge.target), true, "the actual public dependency closure stays in the admitted original owners");
@@ -4805,9 +5598,9 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         ["facts-retired-scope-reader", 'context.bindingScopesOf({ kind: "body", instance: facts.execution.instance });', [2551]],
         ["facts-retired-instance-scope-root", 'context.sourceBindingScopesOf({ kind: "body", instance: facts.execution.instance });', [2353]],
         ["tir-current-instance-scope-root", [
-          'import type { TirVerifierInput } from "./packages/host/src/ir-tir/contract.js";',
-          'declare const typed: TirVerifierInput;',
-          'typed.bindingScopesOf({ kind: "body", instance: facts.execution.instance });',
+          'import type { TirBody, TirVerifierInput } from "./packages/host/src/ir-tir/contract.js";',
+          'declare const typed: TirVerifierInput; declare const actualTir: TirBody;',
+          'typed.bindingScopesOf({ kind: "body", instance: facts.execution.instance }, actualTir, null);',
         ].join("\n"), []],
         ["summary-readonly", "summary.result = summary.result;", [2540]], ["metadata-readonly", "metadata.key.definition = metadata.key.definition;", [2540]],
         ["inventory-readonly", "graph.dependencies = [];", [2540]], ["producer-vector-readonly", "facts.arena.producers.push(facts.arena.producers[0]);", [2339]],
@@ -4835,7 +5628,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       }
       writeFileSync(resolve(evidence, "strict-consumers.json"), JSON.stringify(results, null, 2));
     } finally { if (stage !== undefined) deps.discard(stage); }
-  });
+  }
 
   await suite.test("all current actual emitted runtime product files have nonempty source-identified 100 percent coverage", async () => {
     const productPaths = sourceNames.map(name => resolve(repository, `packages/host/dist/ir-facts/${name}.js`));

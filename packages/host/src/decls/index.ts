@@ -1,7 +1,12 @@
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, PlaceSignature, ResumeDeclaredSignatureOf } from "./contract.js";
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ResumeDeclaredSignatureOf } from "./contract.js";
 import { classifyCycle as classify } from "./cycles.js";
+import { membersOf as inventoryOf, memberTypeOf as typeOfMember } from "./members.js";
+import { heritageOf as classHeritage } from "./heritage.js";
 import { placeSignature as place } from "./placement.js";
 import { describeDefinitions as describe } from "./definitions.js";
+import type { EnumOf, HeritageOf, ProduceType, ResumeEnumOf, ResumeProduceType } from "./contract.js";
+import { enumOf as enumeration, resumeEnumOf as resumeEnumeration } from "./enums.js";
+import { produceType as produce, resumeProduceType as resumeProduction } from "./type-production.js";
 import { declaredSignatureOf as signatureOf, errorSignature as erroneousSignature, resumeDeclaredSignatureOf as resumeSignatureOf } from "./signatures.js";
 
 export const describeDefinitions: DescribeDefinitions = describe;
@@ -10,3 +15,10 @@ export const resumeDeclaredSignatureOf: ResumeDeclaredSignatureOf = resumeSignat
 export const errorSignature: ErrorSignature = erroneousSignature;
 export const placeSignature: PlaceSignature = place;
 export const classifyCycle: ClassifyCycle = classify;
+export const membersOf: MembersOf = inventoryOf;
+export const memberTypeOf: MemberTypeOf = typeOfMember;
+export const heritageOf: HeritageOf = classHeritage;
+export const produceType: ProduceType = produce;
+export const resumeProduceType: ResumeProduceType = resumeProduction;
+export const enumOf: EnumOf = enumeration;
+export const resumeEnumOf: ResumeEnumOf = resumeEnumeration;

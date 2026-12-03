@@ -1,4 +1,5 @@
 import type { TyId, SigId, SourceNodeRef } from "../ids/contract.js";
+import { decodeDefId, encodeDefId } from "../ids/index.js";
 import type { MessageArgument, Violation } from "../diag/contract.js";
 import type { VerifyTypes, TypeRule, TypeSite, ExactRational, TypeTerm,
   MemberOrigin, TypeEvidence, TypeVerificationInput, TypeComponent, ConstructionDefinition, Signature,
@@ -14,6 +15,7 @@ function validReference(value: number, length: number): boolean {
 }
 
 function rationalNormalized(value: ExactRational): boolean {
+  if (typeof value.numerator !== "bigint" || typeof value.denominator !== "bigint" || typeof value.negativeZero !== "boolean") return false;
   if (value.denominator <= 0n || value.negativeZero && value.numerator !== 0n) return false;
   let numerator = value.numerator < 0n ? -value.numerator : value.numerator;
   let denominator = value.denominator;
@@ -22,7 +24,7 @@ function rationalNormalized(value: ExactRational): boolean {
 }
 
 interface Checks {
-  readonly input: TypeVerificationInput;
+  readonly input: TypeVerificationInput | null;
   readonly add: Add;
   readonly type: (value: TyId, site: TypeSite) => void;
   readonly signature: (value: SigId, site: TypeSite) => void;
@@ -37,10 +39,12 @@ function vector<Value>(values: readonly Value[], rule: TypeRule, site: TypeSite,
 }
 
 function qualified(value: SourceNodeRef, rule: TypeRule, site: TypeSite, field: string, checks: Checks): void {
-  if (!checks.input.nodeExists(value)) checks.add(rule, site, field);
+  if (checks.input !== null && !checks.input.nodeExists(value)) checks.add(rule, site, field);
 }
 
 function memberOrigin(value: MemberOrigin, site: TypeSite, checks: Checks): void {
+  if (value.kind === "source-member")
+    return qualified({ kind: "body", value: value.occurrence }, "cross-owner-qualified", site, "origin.occurrence", checks);
   if (value.kind !== "mapped") return;
   qualified(value.owner, "cross-owner-qualified", site, "origin.owner", checks);
   if (value.key.kind === "number" && !rationalNormalized(value.key.value)) checks.add("rational-normalized", site, "origin.key");
@@ -49,7 +53,7 @@ function memberOrigin(value: MemberOrigin, site: TypeSite, checks: Checks): void
 function construction(value: ConstructionDefinition, site: TypeSite, checks: Checks): void {
   qualified({ kind: "body", value: value.occurrence }, "construction-captures-qualified", site, "definition.occurrence", checks);
   for (const [position, capture] of value.captures.entries()) {
-    if (capture === undefined || capture.body !== value.occurrence.body || !checks.input.localExists(capture))
+    if (capture === undefined || capture.body !== value.occurrence.body || checks.input !== null && !checks.input.localExists(capture))
       checks.add("construction-captures-qualified", site, "definition.captures", position);
   }
 }
@@ -143,12 +147,28 @@ function termReferences(value: TypeTerm, site: TypeSite, checks: Checks, path: I
   const types = (values: readonly TyId[], field: string): void => vector(values, "type-reference", site, field, checks, type => checks.type(type, site));
   const signatures = (values: readonly SigId[], field: string): void => vector(values, "signature-reference", site, field, checks, signature => checks.signature(signature, site));
   switch (value.kind) {
+    case "primitive": case "string": case "intrinsic": case "enum": case "param": case "merged-parameter":
+    case "self": case "open": case "error": break;
     case "literal": checks.type(value.base, site); break;
     case "union": case "intersection": types(value.members, "members"); break;
     case "optional": checks.type(value.value, site); break;
+    case "template-literal":
+      if (typeof value.head !== "string" || !Array.isArray(value.spans) || value.spans.length === 0) {
+        checks.add("type-reference", site, typeof value.head !== "string" ? "head" : "spans"); break;
+      }
+      vector(value.spans, "type-reference", site, "spans", checks, span => {
+        if (typeof span.tail !== "string") checks.add("type-reference", site, "spans.tail");
+        checks.type(span.type, site);
+      });
+      break;
     case "array": case "fixed-array": checks.type(value.element, site); break;
     case "tuple":
       for (const element of value.elements) if (element !== undefined) checks.type(element.type, site);
+      break;
+    case "source-environment":
+      for (const member of value.members) if (member !== undefined)
+        for (const origins of [member.origins, member.readOrigins, member.writeOrigins])
+          vector(origins, "member-origins", site, "members.origins", checks, origin => memberOrigin(origin, site, checks));
       break;
     case "shape":
       for (const member of value.members) if (member !== undefined) {
@@ -164,13 +184,40 @@ function termReferences(value: TypeTerm, site: TypeSite, checks: Checks, path: I
       }
       signatures(value.calls, "calls"); signatures(value.constructs, "constructs"); break;
     case "callable": signatures(value.calls, "calls"); signatures(value.constructs, "constructs"); break;
-    case "declared": types(value.arguments, "arguments"); break;
+    case "declared": case "merged-interface": case "alias-application": types(value.arguments, "arguments"); break;
     case "construction-reference": types(value.arguments, "arguments"); construction(value.definition, site, checks); break;
     case "projection":
       checks.type(value.source, site);
       if (value.projection.kind === "component") component(value.projection.component, site, checks,
         { parent: path, part: ".projection.component" });
+      else if (value.projection.kind === "indexed") checks.type(value.projection.index, site);
+      else if (value.projection.kind === "substitution") checks.type(value.projection.constraint, site);
+      else if (value.projection.kind === "mapped") {
+        const selected = value.projection;
+        if (typeof selected.parameter !== "string" || decodeDefId(selected.parameter).kind !== "decoded")
+          checks.add("projection-owner", site, "projection.parameter");
+        if (selected.remap !== null) checks.type(selected.remap, site);
+        checks.type(selected.value, site);
+        const fields: readonly ("readonly" | "optional")[] = ["readonly", "optional"];
+        for (const field of fields) {
+          const mode = selected[field];
+          if (mode !== "preserve" && mode !== "add" && mode !== "remove") checks.add("projection-owner", site, "projection." + field);
+        }
+      }
+      else if (value.projection.kind === "conditional") {
+        checks.type(value.projection.extends, site);
+        checks.type(value.projection.whenTrue, site);
+        checks.type(value.projection.whenFalse, site);
+        const binders = value.projection.inferParameters;
+        if (!Array.isArray(binders) || new Set(binders).size !== binders.length)
+          checks.add("projection-owner", site, "projection.inferParameters");
+        else vector(binders, "projection-owner", site, "projection.inferParameters", checks, binder => {
+          if (typeof binder !== "string" || decodeDefId(binder).kind !== "decoded")
+            checks.add("projection-owner", site, "projection.inferParameters");
+        });
+      }
       break;
+    default: throw new TypeError("Types verification requires an actual canonical type term");
   }
 }
 
@@ -257,14 +304,14 @@ function verifyEvidence(evidence: readonly TypeEvidence[], terms: readonly TypeT
   }
 }
 
-export const verifyTypes: VerifyTypes = input => {
+export function verifyTypeRows(table: TypeVerificationInput["table"], input: TypeVerificationInput | null):
+  readonly Violation<TypeRule, TypeSite>[] {
   const violations: Violation<TypeRule, TypeSite>[] = [];
   const add: Add = (rule, site, field, value) => {
     const detail: MessageArgument[] = [{ kind: "text", value: field }];
     if (value !== undefined) detail.push({ kind: "number", value });
     violations.push(({ rule, site: (site), detail: (detail.map(argument => (argument))) }));
   };
-  const { table } = input;
   const typeOf = (value: TyId, site: TypeSite): TyId => {
     if (!validReference(value, table.terms.length)) add("type-reference", site, "reference", value);
     return value;
@@ -278,13 +325,74 @@ export const verifyTypes: VerifyTypes = input => {
     const site: TypeSite = { kind: "type", type: typeIdentifier(position) };
     if (value === undefined) { add("type-reference", site, "terms", position); continue; }
     termReferences(value, site, checks, { parent: null, part: `.table.terms[${position}]` });
-    if (value.kind === "declared" || value.kind === "enum") {
+    if (input !== null && (value.kind === "declared" || value.kind === "enum")) {
       const nominal = input.nominalOf(value.definition);
       if (nominal === null || nominal.kind !== value.kind || value.kind === "declared" && !nominal.facets.includes(value.facet))
         add("nominal-definition", site, "definition");
     }
+    if (value.kind === "alias-application") {
+      if (typeof value.declaration !== "string" || decodeDefId(value.declaration).kind !== "decoded")
+        add("nominal-definition", site, "declaration");
+      else if (input !== null) {
+        const declaration = input.nominalOf(value.declaration);
+        if (declaration?.kind !== "alias") add("nominal-definition", site, "declaration");
+        else if (declaration.parameterCount !== value.arguments.length) add("nominal-definition", site, "arguments");
+      }
+    }
+    if (value.kind === "merged-interface") {
+      const { definitions, arguments: arguments_ } = value;
+      if (definitions.length < 2 || new Set(definitions).size !== definitions.length
+        || definitions.some(definition => typeof definition !== "string"))
+        add("nominal-definition", site, "definitions");
+      else if (input !== null) {
+        let group: ReturnType<typeof input.nominalOf> = null;
+        for (const [index, definition] of definitions.entries()) {
+          const nominal = input.nominalOf(definition);
+          if (nominal?.kind !== "merged-interface" || (group === null
+            ? nominal.definitions.length !== definitions.length
+              || nominal.definitions.some((fragment, position) => fragment !== definitions[position])
+            : nominal !== group)) {
+            add("nominal-definition", site, "definitions", index);
+            break;
+          }
+          if (group !== null) continue;
+          if (nominal.slots.length !== arguments_.length) {
+            add("nominal-definition", site, "arguments");
+            break;
+          }
+          group = nominal;
+        }
+      }
+    }
     if (value.kind === "param" && typeof value.parameter !== "string")
       add("parameter-identity", site, "parameter");
+    if (value.kind === "merged-parameter") {
+      if (!Array.isArray(value.parameters) || value.parameters.length < 2
+        || new Set(value.parameters).size !== value.parameters.length)
+        add("parameter-identity", site, "parameters");
+      else {
+        let group: ReturnType<TypeVerificationInput["nominalOf"]> = null;
+        for (let index = 0; index < value.parameters.length; ++index) {
+          const parameter = value.parameters[index];
+          const path = typeof parameter === "string" ? decodeDefId(parameter) : null;
+          if (path?.kind !== "decoded" || path.value.segments.length < 2) {
+            add("parameter-identity", site, "parameters", index);
+            break;
+          }
+          if (input === null) continue;
+          const owner = encodeDefId({ module: path.value.module, segments: path.value.segments.slice(0, -1) });
+          const nominal = input.nominalOf(owner);
+          if (nominal?.kind !== "merged-interface" || (group === null
+            ? !nominal.slots.some(slot => slot.scope === "local" && slot.parameters.length === value.parameters.length
+              && slot.parameters.every((member, position) => member === value.parameters[position]))
+            : nominal !== group)) {
+            add("parameter-identity", site, "parameters", index);
+            break;
+          }
+          group = nominal;
+        }
+      }
+    }
     if (value.kind === "union" || value.kind === "intersection") {
       if (value.members.length < 2 || !increasing(value.members)
         || value.members.some(member => table.terms[member]?.kind === value.kind))
@@ -300,7 +408,7 @@ export const verifyTypes: VerifyTypes = input => {
       }
     } else if (value.kind === "literal") {
       if (value.value.kind === "number" && !rationalNormalized(value.value.value)) add("rational-normalized", site, "value");
-    } else if (value.kind === "shape") {
+    } else if (value.kind === "shape" || value.kind === "source-environment") {
       let previous: string | null = null;
       for (const [index, member] of value.members.entries()) {
         if (member === undefined) { add("member-order", site, "members", index); continue; }
@@ -308,8 +416,15 @@ export const verifyTypes: VerifyTypes = input => {
         if (previous !== null && compareText(previous, key) >= 0) add("member-order", site, "members", index);
         previous = key;
         if (!originsValid(member.origins, member.readOrigins, member.writeOrigins)) add("member-origins", site, "members.origins", index);
+        if (value.kind === "source-environment" && (member.key.kind !== "text" || member.kind !== "property"
+          || member.readOrigins.length === 0 || member.readonly !== (member.writeOrigins.length === 0)
+          || member.origins.some(origin => origin.kind !== "declared" && origin.kind !== "intrinsic")
+          || member.origins.some(origin => origin.kind === "intrinsic" && (member.origins.length !== 1
+            || member.key.kind !== "text" || member.key.value !== (origin.symbol === "global-this" ? "globalThis" : "undefined")))))
+          add("member-origins", site, "members.origins", index);
         if (member.key.kind === "number" && !rationalNormalized(member.key.value)) add("rational-normalized", site, "members.key", index);
       }
+      if (value.kind === "source-environment") continue;
       let previousIndex: typeof value.indexes[number] | null = null;
       for (const [index, entry] of value.indexes.entries()) {
         if (entry === undefined) { add("index-order", site, "indexes", index); continue; }
@@ -351,9 +466,13 @@ export const verifyTypes: VerifyTypes = input => {
       if (parameter.kind === "optional") optional = true;
     }
   }
-  for (const step of bindingChecks(input.bindings, table.terms.length)) {
-    if (step.kind === "violation") violations.push(step.violation);
+  if (input !== null) {
+    for (const step of bindingChecks(input.bindings, table.terms.length)) {
+      if (step.kind === "violation") violations.push(step.violation);
+    }
+    verifyEvidence(input.evidence, table.terms, checks);
   }
-  verifyEvidence(input.evidence, table.terms, checks);
   return (violations);
-};
+}
+
+export const verifyTypes: VerifyTypes = input => verifyTypeRows(input.table, input);

@@ -20,7 +20,8 @@ export interface OpenBoundaryRef {
 }
 
 export type Projection =
-  | { readonly kind: "field" | "method-value"; readonly member: MemberSelection }
+  | { readonly kind: "field"; readonly member: MemberSelection }
+  | { readonly kind: "method-value"; readonly member: MemberSelection }
   | { readonly kind: "element" }
   | { readonly kind: "index"; readonly constant: bigint }
   | { readonly kind: "deref" };
@@ -50,11 +51,20 @@ export interface CaptureLocation {
   readonly cell: number;
 }
 
+export interface CapturedValue {
+  readonly index: number;
+  readonly origins: OriginsId;
+}
+
+export type CaptureBinding = CaptureLocation | CapturedValue;
+
+export type ValueArgument = { readonly kind: "provided"; readonly origins: OriginsId } | { readonly kind: "omitted" };
+
 export interface ValueContext {
   readonly id: ValueContextId;
   readonly receiver: OriginsId | null;
-  readonly arguments: readonly OriginsId[];
-  readonly captures: readonly CaptureLocation[];
+  readonly arguments: readonly ValueArgument[];
+  readonly captures: readonly CaptureBinding[];
 }
 
 export interface BoundProducer {

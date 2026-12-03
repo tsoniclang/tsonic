@@ -1,9 +1,10 @@
-import type { TextParseResult, Violation } from "../diag/contract.js";
+import type { InvariantFailure, TextParseResult, Violation } from "../diag/contract.js";
 import type {
   BlockId,
   BodyId,
   ConstId,
   DefId,
+  ItemNodeRef,
   LocalId,
   LocalRef,
   NodeRef,
@@ -12,10 +13,10 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BodyInstance, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
-import type { InferenceDeclaration, LogicalCapture } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
+import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { MemberSelection, ResolvedCallee, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 
 export interface MirSite {
   readonly origin: Origin;
@@ -28,11 +29,9 @@ export type MirLocalRole =
   | { readonly kind: "capture"; readonly index: number }
   | { readonly kind: "user" | "temporary" | "return" | "exception" | "completion" };
 
-// A local of role `receiver` or `parameter` is the storage of a parameter row of the typed body and names that row's
-// source local: the receiver names the local of the row of role `this`; parameter i names the local of the i-th of
-// the other rows. For these two roles `source` is never null. Whether such a local is the body's own slot or the
-// caller's storage is read from its selected storage mode (graph laws 3 and 8), verified against that row even when
-// another local role names the same source binding. Null is only an undecided capture of a parametric template.
+// A formal-backed receiver or parameter names the source local of its actual formal. A class receiver is an
+// incoming object reference, qualified by the body's classReceiver and not by an invented source local or formal.
+// Whether a local is the body's own slot or the caller's storage is read from its selected mode (graph laws 3 and 8).
 export type MirLocalStorageMode = "local" | PassingMode | LogicalCapture | null;
 export interface MirLocal {
   readonly id: LocalId;
@@ -62,6 +61,7 @@ export type MirOperand =
 
 export type MirProjection =
   | { readonly kind: "field"; readonly member: MemberSelection }
+  | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number }
   | { readonly kind: "index"; readonly operand: MirOperand }
   | { readonly kind: "element"; readonly index: number }
   | { readonly kind: "deref" }
@@ -89,10 +89,12 @@ export type MirProjection =
 //   - A checked place is stable when it is the `refined` view of a local's own cell, that cell is written once (never,
 //     for a local present on entry) and the local is not handed out (no address taken, no hand-over by place in a
 //     writing mode, no capture). The local of a parameter or of the receiver that is not passed by value or moved is the
-//     caller's storage, used with no dereference: it is handed out from entry and written by other code, so no view of it is
-//     stable and it is not an index; an index held in such a parameter is first copied into a local written once.
-//     Bounds of an index into a selected `fixed-array` or `declared` type with an extent are also stable when the
-//     receiver and index depend only on body-owned, unexposed cells and no enclosing check is mutable.
+//     caller's storage, used with no dereference: it is handed out from entry and written by other code, so a
+//     refinement of its contents is not stable and it is not an index; an index held in such a parameter is first
+//     copied into a local written once. A direct local of `fixed-array` type names its fixed storage even when the
+//     caller lends that storage: writing its contents cannot resize it or replace its address. An index checked at
+//     that direct location is stable when the index is a constant or a private saved value. For other selected
+//     fixed-extent views, stability requires body-owned, unexposed receiver and index cells and no enclosing mutable check.
 //     The actual parent place's type supplies the extent; there is no second extent decision. Every other checked place is mutable.
 //   - Mutable availability ends at a `call`, `await`, `yield` or `delegate`, and at an `invoke` whose decision says
 //     it writes existing storage; at a value written into a
@@ -197,6 +199,9 @@ export interface MirStepRef {
 // operand's set is enumerated.
 export type MirStatement = MirSite & (
   | { readonly kind: "assign"; readonly place: PlaceId; readonly value: MirRvalue; readonly step: MirStepRef | null }
+  | { readonly kind: "array-element"; readonly start: BlockId; readonly part: number; readonly operand: MirOperand }
+  | { readonly kind: "array-range"; readonly start: BlockId; readonly part: number }
+  | { readonly kind: "array-finish"; readonly start: BlockId }
   | { readonly kind: "storage-live"; readonly local: LocalId }
   | { readonly kind: "storage-dead"; readonly local: LocalId }
 );
@@ -206,7 +211,8 @@ export type MirStatement = MirSite & (
 // decision of its checked place says, with `abort` or with `handler` or `escape`, and never with `none`. A `call`,
 // `await`, `yield`, `delegate` and `throw` unwind.
 export type MirUnwind =
-  | { readonly kind: "handler"; readonly exception: PlaceId; readonly target: BlockId }
+  | { readonly kind: "handler"; readonly exception: PlaceId | null; readonly target: BlockId }
+  | { readonly kind: "carry"; readonly target: BlockId }
   | { readonly kind: "escape" }
   | { readonly kind: "abort" }
   | { readonly kind: "none" };
@@ -215,6 +221,8 @@ export interface MirSuspensionReturn {
   readonly destination: PlaceId;
   readonly target: BlockId;
 }
+
+export type MirCleanupTransfer = "control" | "unwind";
 
 export interface MirSwitchTarget {
   readonly constant: ConstId;
@@ -229,6 +237,8 @@ export type MirCallArgument =
 export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
+  | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
+  | { readonly kind: "construction"; readonly placement: number; readonly execution: Execution }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge
@@ -260,6 +270,9 @@ export type MirTerminator = MirSite & (
       readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "invoke"; readonly operation: TypedOperation; readonly operands: readonly MirOperand[];
       readonly destination: PlaceId | null; readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
+  | { readonly kind: "class-allocate"; readonly destination: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
+  | { readonly kind: "array-start"; readonly place: PlaceId; readonly range: MirOperand | null;
+      readonly next: BlockId; readonly extentFailure: MirUnwind; readonly allocationFailure: MirUnwind }
   | { readonly kind: "await"; readonly operand: MirOperand; readonly destination: PlaceId;
       readonly resume: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "yield"; readonly operand: MirOperand | null; readonly destination: PlaceId;
@@ -267,9 +280,75 @@ export type MirTerminator = MirSite & (
   | { readonly kind: "delegate"; readonly iterator: MirOperand; readonly destination: PlaceId;
       readonly resume: BlockId; readonly return: MirSuspensionReturn; readonly unwind: MirUnwind; readonly step: MirStepRef | null }
   | { readonly kind: "throw"; readonly operand: MirOperand; readonly unwind: MirUnwind }
+  | { readonly kind: "cleanup-enter"; readonly entry: BlockId; readonly continuation: BlockId; readonly transfer: MirCleanupTransfer }
+  | { readonly kind: "cleanup-resume"; readonly entry: BlockId }
+  | { readonly kind: "cleanup-discard"; readonly entry: BlockId; readonly target: BlockId }
+  | { readonly kind: "unwind-propagate"; readonly unwind: MirUnwind }
   | { readonly kind: "return"; readonly value: MirOperand | null }
   | { readonly kind: "unreachable" }
 );
+
+export type MirControlEdgeKind = "normal" | "unwind" | "carry" | "resume" | "suspension-return";
+
+export type MirCleanupTerminator = Extract<MirTerminator, {
+  readonly kind: "cleanup-enter" | "cleanup-resume" | "cleanup-discard";
+}>;
+
+export interface MirPendingCompletion<Signal> {
+  readonly entry: BlockId;
+  readonly continuation: BlockId;
+  readonly failure: Signal | null;
+  readonly outer: MirPendingCompletion<Signal> | null;
+}
+
+export interface MirCompletionState<Signal> {
+  readonly active: MirPendingCompletion<Signal> | null;
+  readonly carried: Signal | null;
+}
+
+export type TransferMirCompletion = <Signal>(terminator: MirCleanupTerminator, state: MirCompletionState<Signal>) =>
+  | { readonly kind: "next"; readonly target: BlockId; readonly state: MirCompletionState<Signal> }
+  | { readonly kind: "failure"; readonly reason: "entry-transfer" | "active-entry" | "carried-on-resume" };
+
+export interface MirFixedControlEdge {
+  readonly kind: MirControlEdgeKind;
+  readonly target: BlockId;
+  readonly destination: PlaceId | null;
+}
+
+export interface MirExecutionEdge extends MirFixedControlEdge {
+  readonly point: number;
+}
+
+export interface MirExecutionPoint {
+  readonly id: number;
+  readonly block: MirBlock;
+  readonly edges: readonly MirExecutionEdge[];
+}
+
+export type MirCompletionFault = "entry-transfer" | "active-entry" | "carried-on-resume" | "duplicate-active-entry"
+  | "carried-propagation" | "pending-exit" | "ambiguous-successor" | "position-resolves";
+
+export type PrepareMirExecutionGraph = <Stop>(body: MirBody, roots: readonly BlockId[],
+  controls: (block: BlockId) => readonly MirFixedControlEdge[], admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "complete"; readonly points: readonly MirExecutionPoint[]; readonly roots: readonly number[] }
+  | { readonly kind: "invalid"; readonly block: BlockId; readonly reason: MirCompletionFault }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type MirControlProjection<Stop> = { readonly admit: (kind: MirControlEdgeKind) => Stop | null } & (
+  | { readonly kind: "targets"; readonly visit: (target: BlockId) => void }
+  | { readonly kind: "topology"; readonly visit: (kind: MirControlEdgeKind, target: BlockId) => void }
+  | { readonly kind: "edges"; readonly visit: (kind: MirControlEdgeKind, target: BlockId, destination: PlaceId | null) => void }
+);
+
+export type VisitMirControlEdges = <Stop>(terminator: MirTerminator, projection: MirControlProjection<Stop>) => Stop | null;
+export interface MirStorageExposureVisitor<Stop> {
+  readonly admit: () => Stop | null;
+  readonly address: (place: PlaceId) => Stop | null;
+  readonly capture: (capture: MirClosureCapture, block: MirBlock, placed: Extract<MirTerminator, { readonly kind: "call" }> | null) => Stop | null;
+}
+export type VisitMirStorageExposures = <Stop>(body: MirBody, visitor: MirStorageExposureVisitor<Stop>) => Stop | null;
+export type IsMirCompletionControl = (terminator: MirTerminator) => boolean;
 
 export interface MirBlock extends MirSite {
   readonly id: BlockId;
@@ -307,6 +386,7 @@ export type MirRule =
   | "bindings-complete"
   | "origin-valid"
   | "tir-node-resolves"
+  | "observation-source-exact"
   | "place-root-resolves"
   | "place-parent-precedes"
   | "definition-resolves"
@@ -316,8 +396,11 @@ export type MirRule =
   | "constant-type"
   | "metadata-constant-not-materialised"
   | "assignment-type"
+  | "array-initialization-exact"
+  | "static-read-exact" | "static-write-exact"
   | "operation-selected"
   | "edge-target-resolves"
+  | "cleanup-control-exact"
   | "switch-target-unique"
   | "call-receiver-exact"
   | "body-receiver-exact"
@@ -361,14 +444,89 @@ export type MirViolationSite =
 // emits constants in the order the verifier requires by using this one function. Null when the constant's bindings
 // are not complete.
 export type ConstantKeyOfMir = (type: TyId, value: MirConstantValue) => string | null;
+export interface MirCopyRefusal<Stop extends object> {
+  readonly kind: "refused";
+  readonly stop: Stop;
+}
+export type MirCopyResult<Value, Failure> =
+  { readonly kind: "copied"; readonly value: Value } | Failure;
+export type MirCopyRecord<Stop extends object, Failure extends MirCopyRefusal<Stop>> =
+  <Value>(fields: number, build: () => MirCopyResult<Value, Failure>) => MirCopyResult<Value, Failure>;
+export interface MirConstantKeyWork<Stop extends object, Failure extends MirCopyRefusal<Stop>> {
+  readonly work: (count: number) => Failure | null;
+  readonly record: MirCopyRecord<Stop, Failure>;
+  readonly bindings: (bindings: BindingVector) => MirCopyResult<BindingVector, Failure>;
+  readonly artifact: (bindings: ArtifactBindings) => Failure | null;
+}
+export interface MirConstantKeyImage {
+  readonly type: TyId;
+  readonly value: MirConstantValue;
+  readonly key: string | null;
+}
+export type ProjectMirConstantKey = <Stop extends object, Failure extends MirCopyRefusal<Stop>>(
+  type: () => TyId, read: () => MirConstantValue, admission: MirConstantKeyWork<Stop, Failure>,
+) => MirCopyResult<MirConstantKeyImage, Failure>;
+export interface MirKeyedConstant extends MirConstant {
+  readonly key: string;
+}
+export interface MirCopyOps<Stop extends object, Failure extends MirCopyRefusal<Stop>> {
+  readonly read: <Value>(build: () => MirCopyResult<Value, Failure>) => MirCopyResult<Value, Failure>;
+  readonly record: MirCopyRecord<Stop, Failure>;
+  readonly rows: <Source, Value>(source: readonly Source[], row: (read: () => Source, position: number) => MirCopyResult<Value, Failure>) =>
+    MirCopyResult<readonly Value[], Failure>;
+  readonly orderedRows: <Source, Value>(source: readonly Source[],
+    row: (read: () => Source, position: number) => MirCopyResult<Value, Failure>,
+    compare: (left: Value, right: Value) => MirCopyResult<number, Failure>,
+  ) => MirCopyResult<readonly Value[], Failure>;
+  readonly work: (count: number) => Failure | null;
+  readonly type: (type: TyId) => TyId;
+  readonly member: (value: MemberSelection) => MirCopyResult<MemberSelection, Failure>;
+  readonly instance: (value: BodyInstance) => MirCopyResult<BodyInstance, Failure>;
+  readonly operation: (value: TypedOperation, at: string) => MirCopyResult<TypedOperation, Failure>;
+  readonly callee: (value: ResolvedCallee) => MirCopyResult<ResolvedCallee, Failure>;
+  readonly virtualCallee: (value: TirVirtualCallee) => MirCopyResult<TirVirtualCallee, Failure>;
+}
+export type MirConstantOf = (prior: ConstId) => ConstId;
+export interface MirConstantImage {
+  readonly constants: readonly MirConstant[];
+  readonly constantOf: MirConstantOf;
+}
+export type ProjectMirConstantOrdinals = <Stop extends object, Failure extends MirCopyRefusal<Stop>>(
+  order: (compare: (left: MirKeyedConstant, right: MirKeyedConstant) => MirCopyResult<number, Failure>) =>
+    MirCopyResult<readonly MirKeyedConstant[], Failure>,
+  ops: MirCopyOps<Stop, Failure>,
+  missing: () => InvariantFailure,
+) => MirCopyResult<MirConstantImage, Failure>;
+export interface MirValueProjection<Stop extends object, Failure extends MirCopyRefusal<Stop>> {
+  readonly placeBase: (read: () => MirPlaceBase) => MirCopyResult<MirPlaceBase, Failure>;
+  readonly statement: (read: () => MirStatement, at: string) => MirCopyResult<MirStatement, Failure>;
+  readonly terminator: (read: () => MirTerminator, at: string) => MirCopyResult<MirTerminator, Failure>;
+}
+export type ProjectMirValues = <Stop extends object, Failure extends MirCopyRefusal<Stop>>(
+  ops: MirCopyOps<Stop, Failure>, constantOf: MirConstantOf,
+) => MirValueProjection<Stop, Failure>;
 export type MirLocalOwnership = "body" | "external" | "undecided";
 export type LocalOwnershipOfMir = (mode: MirLocalStorageMode) => MirLocalOwnership;
 export type PrintMir = (body: MirBody) => string;
 export type ParseMir = (text: string) => TextParseResult<MirBody>;
-// The limit of one body's verification. Verification has one account for each body: every pass that does work
-// beyond a constant amount for each record charges it; literal validation charges each rational remainder and decimal
-// factor attempt. Other passes use the units their law text states, and the account starts at zero for
-// each body. `maximumWork` is the most that account may reach. The caller sets it; there is no default.
+export type ParseMirArrayPlan = (text: string, offset: number) => TextParseResult<MirArrayPlanText>;
+export type WriteMirArrayPlan = (plan: NativeArrayPlan, write: (text: string) => void) => void;
+export type CreateMirArrayPlanCodec = () => MirArrayPlanCodec;
+
+export interface MirArrayPlanCodec {
+  readonly parse: ParseMirArrayPlan;
+  readonly write: WriteMirArrayPlan;
+}
+
+export interface MirArrayPlanText {
+  readonly value: NativeArrayPlan;
+  readonly end: number;
+}
+// The limit of one body's verification. Preparation and verification share the same account.
+// Source root and child slots, occurrence records, candidate inventory rows and control-edge walks
+// are admitted before their corresponding reads. Literal validation charges each rational remainder
+// and decimal factor attempt. Other passes use the units their law text states. The account starts
+// at zero for each body. `maximumWork` is the most it may reach. The caller sets it; there is no default.
 export interface MirVerificationLimits {
   readonly maximumWork: number;
 }
@@ -381,6 +539,7 @@ export type MirVerification =
   | { readonly kind: "resource-limit"; readonly body: BodyId; readonly dimension: "work"; readonly maximum: number };
 
 export interface MirVerificationContext {
+  readonly requiredEntries: readonly number[];
   readonly selectedNativeFacts: SelectedNativeFacts;
   readonly limits: MirVerificationLimits;
   readonly source: TirBody;

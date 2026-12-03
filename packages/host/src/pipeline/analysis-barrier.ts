@@ -1,38 +1,38 @@
 import type { CallerRefusal, DataflowAccount, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, NodeRef } from "../ids/contract.js";
-import type { BodyFacts, BodyObservations, DependencyInventory, ExecutionDependency, FactsVerificationContext,
-  SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
-import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
-import type { MirBody, MirTerminator } from "../ir-mir/contract.js";
+import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
+import { checkedClassMemberTemplateOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, Summary,
+  MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
+import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
+import type { MirBody } from "../ir-mir/contract.js";
+import type { TirBody } from "../ir-tir/contract.js";
 import { verifyMir } from "../ir-mir/index.js";
-import type { BodyInstance, Execution } from "../ir-types/contract.js";
-import { executionKey, instanceKey, internType, readSignature, readType, viewTypes } from "../ir-types/index.js";
+import type { BindingScope, BodyInstance, Execution } from "../ir-types/contract.js";
+import { executionKey, instanceKey, internType, nativeCarrierHoldingOf, readSignature, readType, viewTypes } from "../ir-types/index.js";
 import type { Query } from "../query/contract.js";
-import type { BodyRoundValue } from "../analyses/body/contract.js";
+import type { ConvergenceMember, DeclaredSummaryInput } from "../summaries/contract.js";
+import type { ConstantRecord, ProgramInitialization } from "../ir-program/contract.js";
 import type { ErrorValue } from "../diag/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
 import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { InternalBodyInput } from "../lower-mir/contract.js";
-import type { NodeId } from "../ids/contract.js";
-import type { ParameterDeclaration } from "../ir-hir/contract.js";
-import type { TypedPhase } from "../ir-tir/contract.js";
+import type { CheckedBodyNodeRange } from "./checked-inputs.js";
+import { analysisStop } from "./analysis-stop.js";
 import { checkedSourceViews } from "./checked-inputs.js";
+import { produceStaticValues } from "./static-values.js";
+import type { ObservationDemand } from "./layout-queries.js";
+import { layoutIdentity } from "./layout-queries.js";
+import { bindExternalStorage } from "./external-entries.js";
 import { lowerMirDeps, mirVerificationContext } from "./lower-mir-step.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
-}
-
-export function analysisStop(stop: DataflowStop, unit: UnitRequest): Extract<Result<never>, { readonly kind: "refused" }> {
-  if (stop.kind === "refused") return stop;
-  return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: stop.dimension,
-    maximum: stop.maximum, site: { kind: "none" }, unit: { request: unit, position: { kind: "result" } } })] };
 }
 
 export interface AnalysisBarrier {
@@ -41,27 +41,32 @@ export interface AnalysisBarrier {
   readonly observations: ReadonlyMap<string, BodyObservations>;
   readonly facts: ReadonlyMap<string, BodyFacts>;
   readonly summaries: ReadonlyMap<string, SummaryAnswer>;
+  readonly constants: readonly ConstantRecord[];
+  readonly metadata: readonly MetadataRecord[];
   readonly verification: FactsVerificationContext;
+  readonly initialization: ProgramInitialization;
 }
 
 export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, account: DataflowAccount): Result<AnalysisBarrier> {
-  const unit: UnitRequest = { query: "AnalyzeHostProgram", key: inputs.snapshot.packages.fingerprint };
-  const callIndexGrowth = chargeResultEntries(account, 1);
-  if (callIndexGrowth !== null) return analysisStop(callIndexGrowth, unit);
+  const unit: UnitRequest = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
+  const setup = chargeResultEntries(account, 4);
+  if (setup !== null) return analysisStop(setup, unit);
   const { source } = typed;
-  const sources = checkedSourceViews(source.modules);
+  const observationRanges = new Map<BodyId, CheckedBodyNodeRange[]>();
+  const sources = checkedSourceViews(source.modules, (body, range) => {
+    const existing = observationRanges.get(body);
+    if (existing === undefined) observationRanges.set(body, [range]);
+    else existing.push(range);
+  });
   const table = viewTypes(source.types);
   const mir = new Map<string, MirBody>();
-  const callSites = new Map<MirBody, ReadonlyMap<NodeId, readonly Extract<MirTerminator, { readonly kind: "call" }>[]>>();
-  const observations = new Map<string, BodyObservations>();
-  const parameterHeaders = new Map<string, ReadonlyMap<NodeId, ParameterDeclaration<TypedPhase>>>();
+  const observations = new Map<string, { readonly instance: BodyInstance; readonly rows: ObservationFact[] }>();
+  let observationDemands: ObservationDemand[] | null = null;
   const facts = new Map<string, BodyFacts>();
   const summaries = new Map<string, SummaryAnswer>();
-  const operations: SummaryKey[] = [];
-  const known = new Set<string>();
-  const dependencies: ExecutionDependency[] = [];
-  const moduleExecutions: Execution[] = [];
-  const entries: Execution[] = [];
+  const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
+  const bindingDependence = new Map<DefId, boolean>();
+  const exposedBodies = typed.exposure.bodies;
   const safety: Query<SourceSemanticInputs, BodyInstance, ErrorValue | null, SourceSemanticWitness, DeclaredSignatureErrorData> = {
     name: "safetyDiagnostics", keyData: instanceKey, answerPolicy: { kind: "refusal-only" },
     compute: (context, instance) => {
@@ -72,51 +77,59 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         { query: context.fact.query, key: context.fact.key });
     },
   };
-  const readyBody = (instance: BodyInstance) => typed.bodies.get(instanceKey(instance))
+  const readyBodyByKey = (identity: string) => typed.bodies.get(identity)
     ?? fail("The selected dependency needs its actual verified typed body instance.");
-  const add = (key: SummaryKey): DataflowStop | null => {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    const identityWork = admitSummaryIdentity(key, account);
-    if (identityWork !== null) return identityWork;
-    const identity = summaryKey(key);
-    if (known.has(identity)) return null;
-    const growth = chargeResultEntries(account, 2);
-    if (growth !== null) return growth;
-    known.add(identity);
-    operations.push(key);
-    return null;
-  };
-  for (const body of typed.bodies.values()) {
-    if (body.bindings.kind !== "instantiated") continue;
-    const instance: BodyInstance = { body: body.body, bindings: body.bindings };
-    const identity = instanceKey(instance);
-    const safe = typed.database.run(safety, instance);
-    if (safe.kind === "refused") return safe;
-    if (safe.value !== null) {
-      const first = safe.diagnostics[0];
-      if (first === undefined) return fail("A safety error requires its actual original diagnostic.");
-      return { kind: "refused", diagnostics: [first, ...safe.diagnostics.slice(1)] };
-    }
+  const readyBody = (instance: BodyInstance) => readyBodyByKey(instanceKey(instance));
+  const lower = (body: TirBody, identity: string, requiredEntries: readonly number[]): Result<MirBody> => {
     const run = { selectedNativeFacts: inputs.snapshot.nativeFacts, interner: source.types, table,
       defs: { completionSelector: internType(source.types, { kind: "primitive", primitive: "int32" }),
         exceptionStorage: internType(source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
       lowering: inputs.limits.lowering, verification: inputs.limits.mirVerification,
       declarationOf: typed.declarationOf, bodyOwner: (body: BodyId) => sources.bodies.get(body)?.owner ?? null,
-      bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null };
+      bodyOf: (instance: BodyInstance) => typed.bodies.get(instanceKey(instance)) ?? null,
+      fieldInitializerOf: (instance: BodyInstance): Result<TirBody> => {
+        const work = chargeWork(account, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, account)
+          ?? chargeResultEntries(account, 1);
+        if (work !== null) return analysisStop(work, unit);
+        return { kind: "ok", value: readyBody(instance), diagnostics: [] };
+      } };
     const internal: InternalBodyInput[] = [];
     const included = new Set<BodyId>();
-    const headers = new Map<NodeId, ParameterDeclaration<TypedPhase>>();
+    const originalRoot = body.root.kind === "SourceFile" ? sources.bodies.get(body.body)?.root : undefined;
+    const itemOf = (definition: DefId) => {
+      const reference = sources.declarationSourceOf(definition);
+      return reference === null ? null : sources.nodeOf(reference);
+    };
     const include = (child: BodyId): DataflowStop | null => {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
       if (included.has(child)) return null;
+      if (originalRoot?.kind === "SourceFile") {
+        const checked = sources.bodies.get(child);
+        const member = checked === undefined ? null : itemOf(checked.owner);
+        if (checked !== undefined && member !== null) {
+          let stopped: DataflowStop | null = null;
+          const template = checkedClassMemberTemplateOf(originalRoot, member, checked, itemOf,
+            work => (stopped = chargeWork(account, work)) === null);
+          if (stopped !== null || template === true) return stopped;
+        }
+      }
+      const instance: BodyInstance = { body: child, bindings: body.bindings };
+      const selected = typed.bodies.get(instanceKey(instance));
+      if (selected === undefined) {
+        const nested = sources.bodies.get(child);
+        const reference = nested === undefined ? null : sources.declarationSourceOf(nested.owner);
+        const original = reference === null ? null : sources.nodeOf(reference);
+        if (body.root.kind === "SourceFile" && original?.kind === "FunctionDeclaration" && original.tsonic.body === child && original.body === nested?.root
+          || original?.kind === "Parameter" && original.tsonic.initializer === child && original.initializer === nested?.root
+          || original?.kind === "BindingElement" && original.initializer === nested?.root) return null;
+      }
+      if (selected === undefined) return fail("A required lowered initializer needs its actual verified typed body.");
       const growth = chargeResultEntries(account, 3);
       if (growth !== null) return growth;
-      const instance: BodyInstance = { body: child, bindings: body.bindings };
-      const selected = readyBody(instance);
       included.add(child);
-      internal.push({ instance, signature: selected.signature, captures: selected.captures });
+      internal.push({ instance, signature: selected.signature, captures: selected.captures,
+        ...(selected.classReceiver === undefined ? {} : { classReceiver: selected.classReceiver }) });
       return null;
     };
     for (const child of body.nestedBodies) {
@@ -126,204 +139,162 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     for (const header of body.params) {
       const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
-      headers.set(header.id, header);
-      if (header.tsonic.initializer !== null) {
+      if (header.initializer.kind === "ready-default" && header.tsonic.initializer !== null) {
         const stop = include(header.tsonic.initializer);
         if (stop !== null) return analysisStop(stop, unit);
       }
     }
     const lowered = pipelineWiring.lowerMir.lowerToMir(lowerMirDeps(run,
-      { request: { query: "mirBody", key: identity }, position: { kind: "result" } }), body, internal);
+      { request: { query: "mirBody", key: identity }, position: { kind: "result" } }), body, internal, requiredEntries);
     if (lowered.kind === "refused") return lowered;
-    const verified = verifyMir(lowered.value, mirVerificationContext(run, body));
+    const verified = verifyMir(lowered.value, mirVerificationContext(run, body, requiredEntries));
     if (verified.kind === "resource-limit") return analysisStop(verified, unit);
     if (verified.violations.length !== 0) return fail(`The actual LowerMir result violates ${verified.violations[0]?.rule}.`);
-    const callGrowth = chargeResultEntries(account, 2);
-    if (callGrowth !== null) return analysisStop(callGrowth, unit);
-    const calls = new Map<NodeId, Extract<MirTerminator, { readonly kind: "call" }>[]>();
-    for (let index = 0; index < lowered.value.blocks.length; index += 1) {
-      const read = chargeWork(account, 1);
-      if (read !== null) return analysisStop(read, unit);
-      const block = lowered.value.blocks[index];
-      if (block === undefined) return fail("The actual verified graph block inventory is dense.");
-      const terminator = block.terminator;
-      if (terminator.kind !== "call" || terminator.callee.kind === "body") continue;
-      const rows = calls.get(terminator.tir.node);
-      const growth = chargeResultEntries(account, rows === undefined ? 3 : 1);
-      if (growth !== null) return analysisStop(growth, unit);
-      if (rows === undefined) calls.set(terminator.tir.node, [terminator]);
-      else rows.push(terminator);
-    }
-    callSites.set(lowered.value, calls);
-    const growth = chargeResultEntries(account, 3);
+    return lowered;
+  };
+  const lowerAdmittedRuntime = (identity: string): Result<MirBody> => {
+    const previous = mir.get(identity);
+    if (previous !== undefined) return { kind: "ok", diagnostics: [], value: previous };
+    const entries = typed.required.provided.get(identity);
+    if (entries === undefined)
+      return fail("A runtime MIR demand needs the actual independently required execution entries.");
+    const lowered = lower(readyBodyByKey(identity), identity, entries);
+    if (lowered.kind === "refused") return lowered;
+    const growth = chargeResultEntries(account, 1);
     if (growth !== null) return analysisStop(growth, unit);
     mir.set(identity, lowered.value);
-    parameterHeaders.set(identity, headers);
-    const checked = sources.bodies.get(body.body);
-    if (checked === undefined) return fail("An observation inventory requires its actual checked execution.");
-    const original = source.modules.find(module => module.module.module === body.root.origin.module);
-    if (original === undefined) return fail("A selected execution has no original module.");
-    for (const node of original.nodes) {
-      if (sources.nodeOf({ kind: "body", value: { body: checked.body, node: node.id } }) !== node) continue;
-      const captured = node.tsonic;
-      if (captured !== null && "observation" in captured && (captured.observation.kind !== "available" || captured.observation.value !== null))
-        return fail("The actual observation capture requires its checked descriptor-to-MetadataKey Layout producer.");
+    return lowered;
+  };
+  for (const body of typed.bodies.values()) {
+    const declarationWork = chargeWork(account, 1);
+    if (declarationWork !== null) return analysisStop(declarationWork, unit);
+    const previous = bindingDependence.get(body.owner);
+    const dependent = body.dependence === "binding-dependent";
+    if (previous === undefined) {
+      const declarationGrowth = chargeResultEntries(account, 1);
+      if (declarationGrowth !== null) return analysisStop(declarationGrowth, unit);
+      bindingDependence.set(body.owner, dependent);
+    } else if (!previous && dependent) bindingDependence.set(body.owner, true);
+    if (body.bindings.kind !== "instantiated" || typed.layoutOnly(body)) continue;
+    const instance: BodyInstance = { body: body.body, bindings: body.bindings };
+    const identity = instanceKey(instance);
+    const safe = typed.database.run(safety, instance);
+    if (safe.kind === "refused") return safe;
+    if (safe.value !== null) {
+      const first = safe.diagnostics[0];
+      if (first === undefined) return fail("A safety error requires its actual original diagnostic.");
+      return { kind: "refused", diagnostics: [first, ...safe.diagnostics.slice(1)] };
+    }
+    if (typed.constantEntriesOf(body) !== null) continue;
+    const growth = chargeResultEntries(account, 2);
+    if (growth !== null) return analysisStop(growth, unit);
+    if (sources.bodies.get(body.body)?.owner !== body.owner)
+      return fail("A selected execution requires its actual checked body and declaration.");
+    for (const range of observationRanges.get(body.body) ?? []) for (let position = range.start; position < range.end; position += 1) {
+      const node = range.nodes[position];
+      if (node === undefined) return fail("The actual checked body node inventory is dense.");
+      const metadata = node.tsonic;
+      const value = metadata !== null && "value" in metadata ? metadata.value : metadata;
+      if (value === null || !("observation" in value)) continue;
+      const observation = value.observation;
+      if (observation.kind === "unavailable") return fail("A selected execution cannot borrow unavailable observation capture.");
+      if (observation.value !== null) {
+        const stop = chargeWork(account, 1) ?? chargeResultEntries(account, observationDemands === null ? 4 : 3);
+        if (stop !== null) return analysisStop(stop, unit);
+        (observationDemands ??= []).push({ instance, at: observation.value.occurrence });
+      }
     }
     observations.set(identity, { instance, rows: [] });
-    for (const entry of lowered.value.entries) {
-      const execution: Execution = { instance, provided: entry.provided };
-      const stopped = add({ kind: "body", execution });
-      if (stopped !== null) return analysisStop(stopped, unit);
-      if (body.root.kind === "SourceFile") moduleExecutions.push(execution);
-      else if ((source.descriptions.get(body.owner)?.exports.length ?? 0) !== 0) entries.push(execution);
-    }
   }
-  const callableEntriesAt = (at: NodeRef, definition: DefId): readonly SummaryKey[] | null => {
-    const current = sources.bodies.get(at.body);
-    const sourceNode = current === undefined ? null : sources.nodeOf({ kind: "body", value: at });
-    if (sourceNode === null) return null;
-    const itemSource = sources.declarationSourceOf(definition);
-    const declaration = itemSource === null ? null : sources.nodeOf(itemSource);
-    if (declaration === null || declaration.kind !== "FunctionDeclaration") return null;
-    if (declaration.tsonic.body === null) return null;
-    const result: SummaryKey[] = [];
-    for (const key of operations) if (key.kind === "body" && key.execution.instance.body === declaration.tsonic.body) {
-      const currentBody = readyBody(key.execution.instance);
-      if (currentBody.owner !== definition || !declaration.tsonic.signatures.some(endpoint => endpoint.role === "api-body"
-        && endpoint.body === currentBody.body && endpoint.signature === currentBody.signature)) continue;
-      result.push(key);
+  const staticValues = produceStaticValues(inputs, typed, table, {
+    runtime: identity => {
+      const read = chargeWork(account, 1);
+      if (read !== null) return analysisStop(read, unit);
+      if (!observations.has(identity))
+        return fail("Constant evaluation demands only an independently required, Safety-checked runtime body.");
+      return lowerAdmittedRuntime(identity);
+    },
+    enumeration: identity => {
+      const body = readyBodyByKey(identity);
+      const entries = typed.constantEntriesOf(body);
+      if (entries === null) return fail("Enum evaluation requires its actual verified initializer entries.");
+      return lower(body, identity, entries);
+    },
+    layout: identity => {
+      const body = readyBodyByKey(identity);
+      const signature = readSignature(source.types, body.signature);
+      if (body.params.length !== 0 || body.captures.length !== 0 || signature.parameters.length !== 0)
+        return fail("A Layout operand requires the actual argumentless capture-free prepared execution.");
+      return lower(body, identity, [0]);
+    },
+    named: (body, identity) => lower(body, identity, [0]),
+  }, observationDemands, account, unit);
+  if (staticValues.kind === "refused") return staticValues;
+  for (const identity of observations.keys()) {
+    const lowered = lowerAdmittedRuntime(identity);
+    if (lowered.kind === "refused") return lowered;
+  }
+  let observationProofs: Map<string, { readonly values: Map<NodeId, ObservationSourceEvidence>; readonly scopes: BindingScope[] }> | null = null;
+  for (const row of staticValues.value.rows) {
+    const paid = chargeWork(account, 1 + row.instance.body.length) ?? admitArtifactIdentity(row.instance.bindings, account);
+    if (paid !== null) return analysisStop(paid, unit);
+    const identity = instanceKey(row.instance);
+    const actual = observations.get(identity);
+    if (actual === undefined) return fail("A completed observation belongs to its actual selected MIR body.");
+    const offered = observationProofs?.get(identity);
+    if (offered?.values.has(row.observation.node) === true) return fail("An observation evidence row must be qualified once.");
+    const scope = source.descriptions.get(sources.bodies.get(row.instance.body)?.owner
+      ?? fail("An observation source scope retains its actual checked body."))?.generics;
+    if (scope === undefined) return fail("An observation source scope requires its actual enclosing declaration.");
+    const retained = chargeResultEntries(account, observationProofs === null ? 7 : offered === undefined ? 6 : 2);
+    if (retained !== null) return analysisStop(retained, unit);
+    if (offered === undefined) (observationProofs ??= new Map()).set(identity, { values: new Map([[row.observation.node, row.evidence]]), scopes: [scope] });
+    else {
+      offered.values.set(row.observation.node, row.evidence);
+      offered.scopes.push(scope);
     }
-    return result.length === 0 ? null : result;
-  };
-  for (let index = 0; index < operations.length; index += 1) {
-    const operation = operations[index];
-    if (operation === undefined || operation.kind !== "body")
-      return fail("A declared required operation needs its actual selected native guarantee association and binder.");
-    const body = readyBody(operation.execution.instance);
-    const headers = parameterHeaders.get(instanceKey(operation.execution.instance));
-    if (headers === undefined) return fail("A selected execution retains its actual verified parameter-header inventory.");
-    const initializerAt = (at: NodeRef, initializer: BodyId | BodyInstance): SummaryKey | null => {
-      if (at.body !== body.body) return fail("An initializer occurrence must belong to the requesting actual selected execution.");
-      const header = headers.get(at.node);
-      const occurrence = header ?? sources.nodeOf({ kind: "body", value: at });
-      if (occurrence === null || occurrence.kind !== "Parameter" && occurrence.kind !== "VariableDeclaration"
-        && occurrence.kind !== "PropertyDeclaration" && occurrence.kind !== "EnumMember") return null;
-      if (occurrence.tsonic.initializer === null) return null;
-      const instance: BodyInstance = typeof initializer === "string"
-        ? { body: initializer, bindings: operation.execution.instance.bindings } : initializer;
-      if (instance.body !== occurrence.tsonic.initializer || instanceKey(instance) !== instanceKey({
-        body: occurrence.tsonic.initializer, bindings: operation.execution.instance.bindings })) return null;
-      const selected = readyBody(instance);
-      const graph = mir.get(instanceKey(instance));
-      const signature = readSignature(source.types, selected.signature);
-      const entry = graph?.entries[0];
-      if (graph === undefined || entry === undefined || graph.entries.length !== 1 || signature.receiver !== null
-        || signature.parameters.length !== 0 || entry.provided !== 0)
-        return fail("A placed initializer requires its actual selected parameterless entry and verified graph.");
-      return { kind: "body", execution: { instance, provided: entry.provided } };
-    };
-    const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee) => {
-      if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
-      const original = sources.nodeOf({ kind: "body", value: at });
-      if (original?.kind !== "CallExpression" || original.tsonic.application.kind !== "available") return null;
-      const captured = original.tsonic.application.value;
-      const decision = callee.decision;
-      const currentGraph = mir.get(instanceKey(operation.execution.instance));
-      const calls = currentGraph === undefined ? undefined : callSites.get(currentGraph)?.get(at.node);
-      let selectedCall: Extract<MirTerminator, { readonly kind: "call" }> | null = null;
-      for (let position = 0; position < (calls?.length ?? 0); position += 1) {
-        const read = chargeWork(account, 1);
-        if (read !== null) return null;
-        const call = calls?.[position];
-        if (call === undefined) return fail("The actual selected call-site projection is dense.");
-        if (call.callee.kind !== "body" && call.callee.resolution === callee) {
-          if (selectedCall !== null) return fail("A selected call must name one actual verified MIR occurrence.");
-          selectedCall = call;
-        }
-      }
-      if (selectedCall === null || selectedCall.callee.kind !== "direct") return null;
-      if (captured.kind !== "call" || captured.receiver !== null || captured.arguments.length !== decision.parameters.length
-        || decision.api.body === null || callee.activation === null
-        || callee.activation.body !== decision.api.body) return null;
-      if (selectedCall.arguments.length !== decision.parameters.length)
-        return fail("The actual selected call retains its complete MIR argument dispositions.");
-      const execution: Execution = { instance: callee.activation, provided: selectedCall.arguments.length };
-      const stop = admitSummaryIdentity({ kind: "body", execution }, account);
-      if (stop !== null) return null;
-      const selected = readyBody(execution.instance);
-      const graph = mir.get(instanceKey(execution.instance));
-      const signatureRead = chargeWork(account, 1);
-      if (signatureRead !== null) return null;
-      const signature = readSignature(source.types, decision.api.signature);
-      if (selected.owner !== decision.api.declaration || selected.signature !== signature.id
-        || signature.parameters.length !== decision.parameters.length || signature.receiver !== null || graph === undefined)
-        return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
-      for (let parameter = 0; parameter < decision.parameters.length; parameter += 1) {
-        const read = chargeWork(account, 1);
-        if (read !== null) return null;
-        const mapping = decision.parameters[parameter];
-        const argument = selectedCall.arguments[parameter];
-        const original = captured.arguments[parameter];
-        if (mapping?.kind !== "argument" || mapping.parameter !== parameter || mapping.argument !== parameter
-          || mapping.component !== null || mapping.passing !== "by-value" || original?.kind !== "value"
-          || argument?.kind !== "value" || argument.passing !== mapping.passing)
-          return null;
-      }
-      let found = false;
-      for (let position = 0; position < graph.entries.length; position += 1) {
-        const read = chargeWork(account, 1);
-        if (read !== null) return null;
-        const entry = graph.entries[position];
-        if (entry === undefined) return fail("The actual offered entry inventory is dense.");
-        if (entry.provided === execution.provided) {
-          if (found) return fail("A selected provided count names one actual offered entry.");
-          found = true;
-        }
-      }
-      if (!found) return fail("A selected call requires its actual offered provided-count entry.");
-      return { kind: "body", execution };
-    };
-    const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
-      signatureOf: signature => readSignature(source.types, signature), calleeAt, initializerAt,
-      operationEntriesAt: () => null, dispatchEntriesAt: () => null },
-    { execution: operation.execution, tir: body });
-    if (discovered.kind !== "complete") return analysisStop(discovered, unit);
-    for (const key of discovered.value.operations) {
-      const stop = add(key);
-      if (stop !== null) return analysisStop(stop, unit);
-    }
-    for (const edge of discovered.value.dependencies) {
-      const stop = chargeResultEntries(account, 1);
-      if (stop !== null) return analysisStop(stop, unit);
-      dependencies.push(edge);
-    }
+    actual.rows.push(row.observation);
+  }
+  let metadata: Map<string, MetadataRecord> | null = null;
+  for (const record of staticValues.value.metadata) {
+    const read = chargeWork(account, 1) ?? chargeWork(account, record.key.definition.length) ?? admitArtifactIdentity(record.key.bindings, account)
+      ?? chargeResultEntries(account, metadata === null ? 2 : 1);
+    if (read !== null) return analysisStop(read, unit);
+    const identity = layoutIdentity(record.key);
+    if (metadata?.has(identity) === true) return fail("One actual metadata identity cannot publish two distinct descriptor records.");
+    (metadata ??= new Map()).set(identity, record);
   }
   const conditionRefusal: CallerRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline",
     limit: "condition alternatives", maximum: inputs.limits.analyses.maximumConditionAlternatives,
+    site: { kind: "none" }, unit: { request: unit, position: { kind: "result" } } })] };
+  const iterationRefusal: CallerRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline",
+    limit: "component iterations", maximum: inputs.limits.summaries.maximumIterationsPerComponent,
     site: { kind: "none" }, unit: { request: unit, position: { kind: "result" } } })] };
   const components = pipelineWiring.summaries.componentsOf({ account, maximumComponentSize: inputs.limits.summaries.maximumComponentSize,
     componentRefusal: { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: "component members",
       maximum: inputs.limits.summaries.maximumComponentSize, site: { kind: "none" }, unit: { request: unit, position: { kind: "result" } } })] } },
   { operations, dependencies });
   if (components.kind !== "complete") return analysisStop(components, unit);
-  const verification: FactsVerificationContext = { types: table, limits: inputs.limits.analyses,
+  const verification: FactsVerificationContext = { types: table, nativeFacts: inputs.snapshot.nativeFacts, limits: inputs.limits.analyses,
     bindingScopeOf: definition => source.descriptions.get(definition)?.generics ?? null,
-    sourceBindingScopesOf: () => null,
+    sourceBindingScopesOf: target => target.kind === "observations" ? observationProofs?.get(instanceKey(target.instance))?.scopes ?? null : null,
     nominalOf: source.nominalOf, nodeExists: node => sources.nodeOf(node) !== null, localExists: sources.localExists,
-    definitionExists: definition => source.descriptions.has(definition), metadataOf: () => null,
+    definitionExists: definition => source.descriptions.has(definition),
+    metadataOf: key => metadata?.get(layoutIdentity(key)) ?? null,
+    observationSourceOf: (meter, instance, node) => {
+      const admitted = chargeWork(meter, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, meter);
+      return admitted ?? { kind: "complete", value: observationProofs?.get(instanceKey(instance))?.values.get(node) ?? null };
+    },
     bodyOwner: body => sources.bodies.get(body)?.owner ?? null, tirBody: readyBody,
     mirBody: instance => mir.get(instanceKey(instance)) ?? null,
-    signatureIdOf: request => {
-      const description = typed.declarationOf(request.definition);
-      const endpoint = description?.endpoints.filter(endpoint => endpoint.role === request.endpoint)[request.ordinal];
-      return endpoint?.signature ?? null;
-    }, declarationSourceOf: sources.declarationSourceOf,
+    signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
     diagnostics: source.modules.flatMap(module => module.module.checkerDiagnostics),
-    bindingDependentOf: definition => {
-      const candidates = [...typed.bodies.values()].filter(body => body.owner === definition);
-      return candidates.length === 0 ? null : candidates.some(body => body.dependence === "binding-dependent");
+    bindingDependentOf: definition => bindingDependence.get(definition) ?? null,
+    captureCount: key => {
+      if (key.kind === "body") return readyBody(key.execution.instance).captures.length;
+      const ready = declared?.get(summaryKey(key));
+      return ready === undefined ? null : ready.guarantee?.statement.captures.length ?? 0;
     },
-    captureCount: key => key.kind === "body" ? readyBody(key.execution.instance).captures.length : null,
     callbackSignaturesOf: () => null,
     arenaOf: owner => {
       if (owner.kind === "body") return facts.get(executionKey(owner.execution))?.arena ?? null;
@@ -335,32 +306,62 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       return answer !== undefined && !("kind" in answer.value) ? answer.value : null;
     },
     libraryExportExists: () => false, declaredSiteCount: () => null };
+  const componentSetup = chargeResultEntries(account, 3);
+  if (componentSetup !== null) return analysisStop(componentSetup, unit);
   const componentOf = new Map<string, number>();
-  for (const [index, component] of components.value.components.entries()) if (component.kind === "body")
-    for (const member of component.members) {
-      const operation = operations[member];
-      if (operation === undefined) return fail("The canonical component inventory is dense.");
-      componentOf.set(summaryKey(operation), index);
+  const componentIndices = new Map<string, number>();
+  const componentKeys = [];
+  for (let index = 0; index < components.value.components.length; index += 1) {
+    const row = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+    if (row !== null) return analysisStop(row, unit);
+    const component = components.value.components[index];
+    if (component === undefined) return fail("The canonical component inventory is dense.");
+    let first: string | null = null;
+    if (component.kind === "body") for (let position = 0; position < component.members.length; position += 1) {
+      const read = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (read !== null) return analysisStop(read, unit);
+      const member = component.members[position];
+      const operation = member === undefined ? undefined : operations[member];
+      if (operation?.kind !== "body") return fail("The canonical body component inventory is dense.");
+      const identity = member === undefined ? undefined : operationIdentities[member];
+      if (identity === undefined) return fail("A component member borrows the actual admitted operation identity.");
+      componentOf.set(identity, index);
+      if (first === null) {
+        const key = admitSummaryIdentity(operation, account) ?? chargeResultEntries(account, 1);
+        if (key !== null) return analysisStop(key, unit);
+        first = executionKey(operation.execution);
+        componentIndices.set(first, index);
+      }
     }
-  const bodyFactsOf: Query<SourceSemanticInputs, Execution, BodyRoundValue | ErrorValue, SourceSemanticWitness, DeclaredSignatureErrorData> = {
-    name: "bodyFactsOf", keyData: executionKey, answerPolicy: { kind: "refusal-only" },
-    compute: (context, execution) => {
-      const index = componentOf.get(summaryKey({ kind: "body", execution }));
+    componentKeys.push(first);
+  }
+  interface PublishedBody {
+    readonly key: string;
+    readonly summaryKey: string;
+    readonly facts: BodyFacts | null;
+    readonly answer: SummaryAnswer;
+  }
+  const bodyFactsOf: Query<SourceSemanticInputs, string, readonly PublishedBody[], SourceSemanticWitness, DeclaredSignatureErrorData> = {
+    name: "bodyFactsOf", keyData: key => key, answerPolicy: { kind: "refusal-only" },
+    compute: (context, key) => {
+      const index = componentIndices.get(key);
       const component = index === undefined ? undefined : components.value.components[index];
-      if (component === undefined || component.kind !== "body" || component.members.length !== 1)
-        return fail("The actual multi-member convergence requires its genuine stable-batch producer and per-member unit positions.");
-      const outsideGrowth = chargeResultEntries(account, 2);
+      if (component === undefined || component.kind !== "body" || index === undefined)
+        return fail("A convergence request needs its actual closed body component.");
+      const outsideGrowth = chargeResultEntries(account, 4);
       if (outsideGrowth !== null) return analysisStop(outsideGrowth, unit);
       const outside: { readonly key: SummaryKey; readonly answer: SummaryAnswer }[] = [];
       const outsideKeys = new Set<string>();
-      for (const row of component.rows) {
+      for (let position = 0; position < component.rows.length; position += 1) {
         const read = chargeWork(account, 1);
         if (read !== null) return analysisStop(read, unit);
-        const dependency = dependencies[row];
+        const row = component.rows[position];
+        const dependency = row === undefined ? undefined : dependencies[row];
         if (dependency === undefined) return fail("A component dependency row must retain its actual closed inventory index.");
         const admission = admitSummaryIdentity(dependency.target, account);
         if (admission !== null) return analysisStop(admission, unit);
         const key = summaryKey(dependency.target);
+        if (componentOf.get(key) === index) continue;
         if (outsideKeys.has(key)) continue;
         const answer = summaries.get(key);
         if (answer === undefined) return fail("The selected component requires its already completed exact outside answer.");
@@ -369,46 +370,355 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         outsideKeys.add(key);
         outside.push({ key: dependency.target, answer });
       }
-      const graph = mir.get(instanceKey(execution.instance));
-      if (graph === undefined || index === undefined) return fail("A body round requires its actual verified graph and component.");
+      const requested: UnitRequest = { query: context.fact.query, key: context.fact.key };
+      const members: ConvergenceMember[] = [];
+      for (let position = 0; position < component.members.length; position += 1) {
+        const read = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+        if (read !== null) return analysisStop(read, unit);
+        const member = component.members[position];
+        const selected = member === undefined ? undefined : operations[member];
+        if (selected?.kind !== "body") return fail("A body component requires its exact selected executions.");
+        const paid = admitSummaryIdentity(selected, account);
+        if (paid !== null) return analysisStop(paid, unit);
+        const graph = mir.get(instanceKey(selected.execution.instance));
+        if (graph === undefined) return fail("A body round requires its actual verified graph.");
+        members.push({ execution: selected.execution, mir: graph, tir: readyBody(selected.execution.instance), unit: requested });
+      }
       const result = pipelineWiring.summaries.convergeComponent({
         analyzeStorageUse: pipelineWiring.liveness.analyzeStorageUse, analyzeBodyRound: pipelineWiring.bodyAnalysis.analyzeBodyRound,
-        environment: { types: table, typeOf: type => readType(source.types, type),
-          signatureOf: signature => readSignature(source.types, signature), limits: inputs.limits.analyses },
+        environment: { types: table, nativeFacts: inputs.snapshot.nativeFacts, bindingScopeOf: verification.bindingScopeOf,
+          typeOf: type => readType(source.types, type), mirBody: instance => mir.get(instanceKey(instance)) ?? null,
+          signatureOf: signature => readSignature(source.types, signature),
+          staticModuleBindingsOf: module => moduleExecutions.get(module)?.instance.bindings ?? null,
+          staticTypeOf: reference => reference.kind === "item" ? typed.staticStorageOf(reference.value) : null,
+          carrierHoldingOf: (meter, carrier) => {
+            const setup = chargeWork(meter, 1);
+            if (setup !== null) return setup;
+            const rows = inputs.snapshot.nativeFacts.carrierHolding;
+            const read = chargeWork(meter, rows.length);
+            return read ?? { kind: "complete", value: nativeCarrierHoldingOf(rows, carrier) };
+          },
+          enumValueOf: staticValues.value.enumValueOf,
+          observationOf: (meter, instance, at) => {
+            const paid = chargeWork(meter, 1 + instance.body.length) ?? admitArtifactIdentity(instance.bindings, meter);
+            if (paid !== null) return paid;
+            const selected = observations.get(instanceKey(instance));
+            if (selected === undefined || at.body !== instance.body) return { kind: "complete", value: null };
+            for (let index = 0; index < selected.rows.length; index += 1) {
+              const read = chargeWork(meter, 1);
+              if (read !== null) return read;
+              const row = selected.rows[index];
+              if (row === undefined) return fail("A completed observation inventory is dense.");
+              if (row.node === at.node) return { kind: "complete", value: row };
+            }
+            return { kind: "complete", value: null };
+          },
+          sourceObjectHolding: (account, local, storage) => {
+            const admitted = chargeWork(account, 1 + local.body.length);
+            if (admitted !== null) return admitted;
+            const body = sources.bodies.get(local.body);
+            if (body === undefined) return fail("An executable source local belongs to its actual checked body.");
+            const localRead = chargeWork(account, 5);
+            if (localRead !== null) return localRead;
+            const holding = checkedSourceObjectHoldingOf(body, local, storage, {
+              bodyOf: id => sources.bodies.get(id) ?? null,
+              bindingOf: source.bindingOf,
+              typeOf: type => readType(source.types, type),
+              nodeOf: reference => {
+                const owner = reference.kind === "item" ? reference.value.owner : reference.value.body;
+                return chargeWork(account, 18 + owner.length) === null ? sources.nodeOf(reference) : null;
+              }, itemOf: definition => {
+                if (chargeWork(account, 12 + definition.length) !== null) return null;
+                const reference = sources.declarationSourceOf(definition);
+                return reference === null ? null : sources.nodeOf(reference);
+              }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
+            });
+            return accountFailure(account) ?? { kind: "complete", value: holding };
+          },
+          sourceResultHolding: (meter, callee) => {
+            const setup = chargeWork(meter, 1);
+            if (setup !== null) return setup;
+            const { activation, decision } = callee;
+            const { api, advertised, completion, result } = decision;
+            if (activation === null || api.role !== "api-body" || api.body !== activation.body
+              || selectedEndpointRoleFaults(false, advertised, api) !== 0
+              || completion.completion !== result || completion.yielded !== null || completion.sent !== null)
+              return { kind: "complete", value: null };
+            const admission = chargeWork(meter, 2 + activation.body.length + api.declaration.length)
+              ?? admitArtifactIdentity(activation.bindings, meter);
+            if (admission !== null) return admission;
+            const placed = typed.placedSignatureOf(activation);
+            if (placed?.request?.definition !== api.declaration || placed.request.endpoint !== api.role || placed.request.ordinal !== 0
+              || placed.signature.id !== completion.signature || placed.signature.result !== result)
+              return { kind: "complete", value: null };
+            const itemOf = (definition: DefId) => {
+              if (chargeWork(meter, 12 + definition.length) !== null) return null;
+              const reference = sources.declarationSourceOf(definition);
+              return reference === null ? null : sources.nodeOf(reference);
+            };
+            const declaration = itemOf(api.declaration);
+            const holding = declaration === null ? null : checkedSourceResultHoldingOf(declaration, api, result, {
+              bodyOf: id => sources.bodies.get(id) ?? null, nodeOf: sources.nodeOf, itemOf, bindingOf: source.bindingOf,
+              typeOf: type => readType(source.types, type),
+              admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+            });
+            return accountFailure(meter) ?? { kind: "complete", value: holding };
+          },
+          sourceObjectFields: (meter, identity) => {
+            const admitted = chargeWork(meter, 1 + identity.length) ?? chargeResultEntries(meter, 4);
+            if (admitted !== null) return admitted;
+            const body = sources.bodies.get(identity);
+            if (body === undefined) return fail("An executable field belongs to its actual checked body.");
+            const nodeOf = (reference: Parameters<typeof sources.nodeOf>[0]) => {
+              const owner = reference.kind === "item" ? reference.value.owner : reference.value.body;
+              return chargeWork(meter, 18 + owner.length) === null ? sources.nodeOf(reference) : null;
+            };
+            const fields = checkedSourceObjectFieldsOf(body, {
+              bodyOf: id => sources.bodies.get(id) ?? null, nodeOf, bindingOf: source.bindingOf,
+              itemOf: definition => {
+                if (chargeWork(meter, 12 + definition.length) !== null) return null;
+                const reference = sources.declarationSourceOf(definition);
+                return reference === null ? null : nodeOf(reference);
+              }, typeOf: type => readType(source.types, type),
+              admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+            });
+            return { kind: "complete", value: node => {
+              const paid = chargeWork(meter, 1);
+              if (paid !== null) return paid;
+              const access = nodeOf({ kind: "body", value: { body: identity, node } });
+              const field = access?.kind === "PropertyAccessExpression" ? fields.field(access) : null;
+              return accountFailure(meter) ?? { kind: "complete", value: field };
+            } };
+          },
+          limits: inputs.limits.analyses },
         verification, resources: { account, conditionRefusal },
-      }, { inventory: components.value, component: index,
-        members: [{ execution, mir: graph, tir: readyBody(execution.instance), unit: { query: context.fact.query, key: context.fact.key } }],
-        outside, maximumIterations: inputs.limits.summaries.maximumIterationsPerComponent, iterationRefusal: conditionRefusal });
+      }, { inventory: components.value, component: index, members,
+        outside, maximumIterations: inputs.limits.summaries.maximumIterationsPerComponent, iterationRefusal });
       if (result.kind !== "complete") return analysisStop(result, unit);
-      const actual = result.value[0];
-      if (actual === undefined) return fail("A singleton component returns its one actual round result.");
-      return actual.result;
+      const setup = chargeResultEntries(account, 5);
+      if (setup !== null) return analysisStop(setup, unit);
+      const positions: UnitAnswerPosition[] = [];
+      const endings: UnitAnswerPosition[] = [];
+      const diagnostics: Diagnostic[] = [];
+      const emissions: UnitDiagnostic[] = [];
+      const published: PublishedBody[] = [];
+      for (let position = 0; position < result.value.length; position += 1) {
+        const read = chargeWork(account, 1) ?? chargeResultEntries(account, 7);
+        if (read !== null) return analysisStop(read, unit);
+        const row = result.value[position];
+        if (row?.result.kind !== "ok") return fail("The actual component returns only final round results.");
+        for (const items of [row.result.positions, row.result.diagnostics, row.result.emissions]) {
+          const admitted = chargeWork(account, items.length) ?? chargeResultEntries(account, items.length);
+          if (admitted !== null) return analysisStop(admitted, unit);
+        }
+        for (const entry of row.result.positions) if (entry.position.kind === "execution-source-node") positions.push(entry);
+        for (const entry of row.result.diagnostics) diagnostics.push(entry);
+        for (const entry of row.result.emissions) emissions.push(entry);
+        const value = row.result.value;
+        const answerPosition: UnitAnswerPosition = {
+          position: { kind: "execution-result", execution: row.key }, error: "facts" in value ? null : value,
+        };
+        endings.push(answerPosition);
+        published.push({ key: row.key, summaryKey: row.identity, facts: "facts" in value ? value.facts : null,
+          answer: { value: "facts" in value ? value.summary : value, unit: { request: requested, position: answerPosition.position } } });
+      }
+      for (const ending of endings) positions.push(ending);
+      return { kind: "ok", value: published, diagnostics, emissions, positions };
     },
   };
-  const diagnostics: Diagnostic[] = [];
-  for (const component of components.value.components) {
-    if (component.kind !== "body") return fail("A declared component needs its genuine admitted selected native association.");
-    for (const member of component.members) {
-      const operation = operations[member];
-      if (operation?.kind !== "body") return fail("The selected body component retains actual body operations.");
-      const result = typed.database.run(bodyFactsOf, operation.execution);
-      if (result.kind === "refused") return result;
-      diagnostics.push(...result.diagnostics);
-      const answer: SummaryAnswer = { value: "facts" in result.value ? result.value.summary : result.value,
-        unit: { request: { query: bodyFactsOf.name, key: executionKey(operation.execution) }, position: { kind: "result" } } };
-      summaries.set(summaryKey(operation), answer);
-      if (!("facts" in result.value)) {
-        const first = result.diagnostics[0];
-        if (first === undefined) return fail("An error-valued body requires its original grounded diagnostic.");
-        return { kind: "refused", diagnostics: [first, ...result.diagnostics.slice(1)] };
+  const declaredSummaryOf: Query<SourceSemanticInputs, string, Summary, SourceSemanticWitness, DeclaredSignatureErrorData> = {
+    name: "declaredSummaryOf", keyData: key => key, answerPolicy: { kind: "refusal-only" },
+    compute: (_context, key) => {
+      const selectedRead = chargeWork(account, 1);
+      if (selectedRead !== null) return analysisStop(selectedRead, unit);
+      const selected = declared?.get(key);
+      if (selected === undefined) return fail("A declared Summary requires its actual selected ready declaration.");
+      const { execution, placement, parameters, scope, guarantee } = selected;
+      const { signature } = placement;
+      const setup = chargeResultEntries(account, 1);
+      if (setup !== null) return analysisStop(setup, unit);
+      const callables: { readonly slot: ParameterSlot; readonly signatures: readonly [SigId, ...SigId[]] }[] = [];
+      const given = (type: TyId, parameter: number | null): DataflowStop | null => {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const term = readType(source.types, type);
+        if (term.kind !== "callable" && term.kind !== "shape") return null;
+        if (term.calls.length === 0) return null;
+        const retained = chargeWork(account, term.calls.length) ?? chargeResultEntries(account, 4 + term.calls.length);
+        if (retained !== null) return retained;
+        const first = term.calls[0];
+        if (first === undefined) return fail("A callable retains its actual dense signature inventory.");
+        const signatures: [SigId, ...SigId[]] = [first];
+        for (let index = 1; index < term.calls.length; index += 1) {
+          const signature = term.calls[index];
+          if (signature === undefined) return fail("A callable retains its actual dense signature inventory.");
+          signatures.push(signature);
+        }
+        callables.push({ slot: parameter === null ? { kind: "receiver" } : { kind: "parameter", index: parameter }, signatures });
+        return null;
+      };
+      if (signature.receiver !== null) {
+        const stop = given(signature.receiver, null);
+        if (stop !== null) return analysisStop(stop, unit);
       }
-      facts.set(executionKey(operation.execution), result.value.facts);
+      for (let index = 0; index < parameters.length; index += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return analysisStop(read, unit);
+        const mapping = parameters[index];
+        if (mapping === undefined) return fail("A selected declared call retains ordered actual parameter mappings.");
+        if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "rest") continue;
+        const formal = signature.parameters[index];
+        if (formal === undefined) return fail("A selected declared call requires its corresponding formal.");
+        const stop = given(formal.type, index);
+        if (stop !== null) return analysisStop(stop, unit);
+      }
+      const bindingRead = chargeWork(account, 4);
+      if (bindingRead !== null) return analysisStop(bindingRead, unit);
+      const dependent = guarantee === null
+        ? scope.classParameters.length + scope.methodParameters.length + scope.capturedParameters.length + scope.selfOwners.length !== 0
+        : guarantee.statement.bindingDependent;
+      let binding: DeclaredSummaryInput;
+      if (guarantee === null) binding = { kind: "unknown", execution, scope, bindingDependent: dependent, suspends: false };
+      else {
+        const admission = chargeWork(account, 4);
+        if (admission !== null) return analysisStop(admission, unit);
+        const { statement } = guarantee;
+        const { identity } = statement;
+        if (identity.memberId !== null || statement.writes.length !== 0 || statement.captures.length !== 0 || statement.callbacks.length !== 0)
+          return fail("The selected native guarantee requires its actual member, declared cell and callback relations.");
+        const output = chargeResultEntries(account, 28);
+        if (output !== null) return analysisStop(output, unit);
+        binding = { kind: "native", guarantee, execution, associations: [{ kind: "callable", identity, request: placement.request,
+          signature, scope, member: null, guarantee: identity }], cells: { execution, origin: identity, cells: [], producers: [], captures: [] },
+          relations: { callbacks: [], resultCells: [], backing: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
+            returns: true, unwinds: true, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
+              points: [{ kind: "return" }, { kind: "unwind" }], rows: [{ point: 0, cell: null, condition: 0 }, { point: 1, cell: null, condition: 0 }] } } };
+      }
+      const built = pipelineWiring.summaries.bindDeclaredSummary({ account, signature, parameters, source: selected.source, callables }, binding);
+      if (built.kind !== "complete") return analysisStop(built, unit);
+      if (built.value.kind === "refused") return built.value;
+      const summary = built.value.value;
+      const checked = verifySummary(summary, { ...verification,
+        bindingDependentOf: definition => definition === placement.request.definition ? dependent : verification.bindingDependentOf(definition),
+        arenaOf: owner => owner.kind === "summary" && owner.key.kind === "declared" && owner.key.execution === execution
+          ? summary.arena : verification.arenaOf(owner),
+        callbackSignaturesOf: (requested, subject) => {
+          if (requested !== summary.key) return verification.callbackSignaturesOf(requested, subject);
+          const bound = summary.arena.boundProducers[subject];
+          const producer = bound === undefined ? undefined : summary.arena.producers[bound.producer];
+          if (producer?.kind !== "receiver" && producer?.kind !== "parameter") return null;
+          return callables.find(row => row.slot.kind === "receiver" ? producer.kind === "receiver"
+            : producer.kind === "parameter" && row.slot.index === producer.index)?.signatures ?? null;
+        },
+      }, { account, conditionRefusal });
+      const stopped = accountFailure(account);
+      if (stopped !== null) return analysisStop(stopped, unit);
+      if (checked.kind !== "complete") return analysisStop(checked, unit);
+      if (checked.violations.length !== 0) return fail(`The actual declared Summary violates ${checked.violations[0]?.rule}.`);
+      const retained = chargeResultEntries(account, 11);
+      if (retained !== null) return analysisStop(retained, unit);
+      return { kind: "ok", value: summary, diagnostics: [], emissions: [], positions: [{ position: { kind: "result" }, error: null }] };
+    },
+  };
+  const refusedAfterConvergence = (refusal?: Extract<Result<never>, { readonly kind: "refused" }>): Result<AnalysisBarrier> => {
+    const diagnostics = typed.database.diagnostics();
+    if (refusal !== undefined && diagnostics.length === refusal.diagnostics.length
+      && diagnostics.every((diagnostic, index) => diagnostic === refusal.diagnostics[index])) return refusal;
+    const [first, ...rest] = diagnostics;
+    if (first === undefined) return fail("An unsuccessful convergence retains its actual diagnostic.");
+    return { kind: "refused", diagnostics: [first, ...rest] };
+  };
+  let errorValued = false;
+  for (let index = 0; index < components.value.components.length; index += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return analysisStop(read, unit);
+    const component = components.value.components[index];
+    if (component === undefined) return fail("The canonical component inventory is dense.");
+    if (component.kind === "declared") {
+      const operationRead = chargeWork(account, 1);
+      if (operationRead !== null) return analysisStop(operationRead, unit);
+      const selected = operations[component.operation];
+      const key = operationIdentities[component.operation];
+      if (selected?.kind !== "declared" || key === undefined) return fail("A declared component retains its actual admitted execution.");
+      const result = typed.database.run(declaredSummaryOf, key);
+      if (result.kind === "refused") return refusedAfterConvergence(result);
+      const previous = bindingDependence.get(selected.execution.request.definition);
+      if (previous !== undefined && previous !== result.value.bindingDependent)
+        return fail("All selected entries retain the same authored declaration dependence.");
+      bindingDependence.set(selected.execution.request.definition, result.value.bindingDependent);
+      summaries.set(key, { value: result.value, unit: { request: { query: declaredSummaryOf.name, key }, position: { kind: "result" } } });
+      continue;
+    }
+    const key = componentKeys[index];
+    if (key === null || key === undefined) return fail("A component requires its actual first complete execution key.");
+    const result = typed.database.run(bodyFactsOf, key);
+    if (result.kind === "refused") return refusedAfterConvergence(result);
+    for (const row of result.value) {
+      summaries.set(row.summaryKey, row.answer);
+      if (row.facts !== null) facts.set(row.key, row.facts);
+      else errorValued = true;
     }
   }
-  const initialized = pipelineWiring.bodyAnalysis.proveInitialization({ account, unit, summaryOf: key => summaries.get(summaryKey(key))
-    ?? fail("Initialization proof requires each actual completed stable summary.") }, { modules: moduleExecutions, entries, storage: [] });
+  if (errorValued) return refusedAfterConvergence();
+  const diagnostics = typed.database.diagnostics();
+  const entries: Execution[] = [];
+  for (const [body, mode] of exposedBodies) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return analysisStop(read, unit);
+    if (mode === "parametric") {
+      const template = typed.bodies.get(instanceKey({ body, bindings: { kind: "parametric" } }));
+      if (template === undefined) return fail("An external generic entry requires its actual completed template.");
+      continue;
+    }
+    const actual = operationsByBody.get(body);
+    if (actual === undefined) return fail("An external executable entry requires its actual completed execution.");
+    const growth = chargeWork(account, actual.length) ?? chargeResultEntries(account, actual.length);
+    if (growth !== null) return analysisStop(growth, unit);
+    for (const operation of actual) entries.push(operation.execution);
+  }
+  const plan: Execution[] = [];
+  for (let index = 0; index < typed.initializationRoots.length; index += 1) {
+    const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+    if (stop !== null) return analysisStop(stop, unit);
+    const root = typed.initializationRoots[index];
+    const execution = root === undefined ? undefined : moduleExecutions.get(root.origin.module);
+    if (execution === undefined || execution.instance.body !== root?.tsonic.body || execution.provided !== 0)
+      return fail("A reachable source module requires its actual selected initializer execution.");
+    plan.push(execution);
+  }
+  const summaryOf = (key: SummaryKey): SummaryAnswer => summaries.get(summaryKey(key))
+    ?? fail("Initialization proof requires each actual completed stable summary.");
+  const exposed = bindExternalStorage(typed.exposure.selections, plan, sources, summaryOf, account);
+  if (exposed.kind !== "complete") return analysisStop(exposed, unit);
+  const initialized = pipelineWiring.bodyAnalysis.proveInitialization({
+    account, unit, conditionRefusal, maximumConditionAlternatives: inputs.limits.analyses.maximumConditionAlternatives,
+    summaryOf,
+    originOf: reference => sources.nodeOf(reference)?.origin ?? null,
+    declarationOriginOf: definition => {
+      const reference = sources.declarationSourceOf(definition);
+      return reference === null ? null : sources.nodeOf(reference)?.origin ?? null;
+    },
+    originAt: position => {
+      if (position.kind === "declared") return sources.nodeOf(position.source)?.origin ?? null;
+      const block = mir.get(instanceKey(position.execution.instance))?.blocks[position.point.block];
+      const operation = position.point.statement === null ? block?.terminator : block?.statements[position.point.statement];
+      return operation?.origin ?? null;
+    },
+  }, { modules: plan, entries, storage: exposed.value.storage });
   if (initialized.kind !== "complete") return analysisStop(initialized, unit);
   if (initialized.value.kind === "refused") return initialized.value;
-  if ("kind" in initialized.value.value) return fail("The original initialization error requires its actual source diagnostics.");
-  return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries, verification } };
+  if ("kind" in initialized.value.value) {
+    const reported = initialized.value.diagnostics;
+    const first = reported[0];
+    if (first === undefined) return fail("The original initialization error requires its actual source diagnostics.");
+    const growth = chargeWork(account, diagnostics.length + reported.length)
+      ?? chargeResultEntries(account, diagnostics.length + reported.length + 1);
+    return growth === null ? { kind: "refused", diagnostics: [first, ...reported.slice(1), ...diagnostics] } : analysisStop(growth, unit);
+  }
+  const planGrowth = chargeResultEntries(account, 1);
+  if (planGrowth !== null) return analysisStop(planGrowth, unit);
+  const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
+    modules: plan, entries };
+  return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries,
+    constants: staticValues.value.constants, metadata: staticValues.value.metadata, verification, initialization } };
 }

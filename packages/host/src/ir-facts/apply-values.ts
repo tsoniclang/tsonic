@@ -65,10 +65,24 @@ export function applyValueOrigins(input: ValueApplicationInput, limits: ValueApp
     const producer = input.summary.arena.producers[bound.producer];
     if (!validIndex(bound.producer, input.summary.arena.producers.length) || producer === undefined || producer.id !== bound.producer)
       throw new TypeError("The summary's bound producer retains its actual producer");
+    if (producer.kind === "parameter" && (context.arguments[producer.index]?.kind === "omitted"
+      || input.summary.arena.contexts[bound.context]?.arguments[producer.index]?.kind === "omitted"))
+      throw new TypeError("An omitted formal has no incoming caller value to bind");
     const entry = producer.kind === "receiver" || producer.kind === "parameter" || producer.kind === "capture"
       || producer.kind === "shared" || producer.kind === "cell-content";
     if (entry !== bindings.has(bound.id)) throw new TypeError("Summary application binds every actual entry producer and no created producer");
     const actual = bindings.get(bound.id);
+    if (producer.kind === "capture") {
+      const read = chargeWork(limits.account, 2);
+      if (read !== null) return read;
+      const original = input.summary.arena.contexts[bound.context]?.captures[producer.index];
+      const selected = context.captures[producer.index];
+      const copied = original !== undefined && "origins" in original;
+      if (copied ? original.index !== producer.index || selected === undefined || !("origins" in selected)
+        || selected.index !== producer.index || producer.path === null && selected.origins !== actual?.id
+        : selected !== undefined && "origins" in selected)
+        throw new TypeError("A copied capture binds its actual caller value, not a storage location");
+    }
     subjects.push(actual === undefined ? { kind: "callee", value: { at: input.at, context: input.context,
       producer: { owner: summaryOwner, producer: bound.id } } } : { kind: "caller", value: { owner: callerOwner, origins: actual.id } });
   }

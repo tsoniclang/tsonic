@@ -12,6 +12,7 @@ import { compileIsolated, isolationDeps } from "../architecture/host/isolation.m
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
 import { runCase } from "../host-cases/case.mjs";
+import { identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { syntaxConstructorInputs } from "./fixtures/hir-syntax.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
@@ -19,7 +20,10 @@ const moduleIdentity = "M[P[%002Fproject];main.ts]";
 const definitionIdentity = `D[${moduleIdentity}]`;
 const bodyIdentity = `B[${definitionIdentity};module;0]`;
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
-const runtimeNames = ["index","bindings","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
+const runtimeNames = ["index","bindings","declaration-scopes","storage","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
+runtimeNames.push("copy-auxiliary", "copy-expressions", "copy-node", "copy-statements", "copy-syntax", "copy-types", "checked-phase-copy", "grouping-frontier");
+runtimeNames.push("child-slot-storage", "control-slots", "declaration-slots", "documentation-slots", "expression-slots", "header-slots", "jsx-slots", "module-slots", "type-slots");
+runtimeNames.push("static-storage", "storage-inputs", "layout");
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-hir/${name}.js`));
 const ownedSources = ["contract", "capture-data", "binding-data", "text-read-model", ...runtimeNames].map(name => `packages/host/src/ir-hir/${name}.ts`);
 const inspector = new Session();
@@ -45,6 +49,886 @@ before(async () => {
   product = await import(pathToFileURL(resolve(repository, "packages/host/dist/ir-hir/index.js")).href);
   ids = await import(pathToFileURL(resolve(repository, "packages/host/dist/ids/index.js")).href);
   ({ childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } = product);
+});
+
+test("a checked static field requires its actual receiver and declaring storage", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base { static flag:boolean=false; value:boolean=false; }
+    class Derived extends Base {}
+    export function named():boolean { return (Derived).flag; }
+    export function held(receiver:typeof Derived):boolean { return receiver.flag; }
+    export function instance(receiver:Derived):boolean { return receiver.value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [base, , named, held, instance] = module.tree.statements.nodes;
+  const reference = declaration => {
+    const body = checked.bodies.get(declaration.tsonic.body);
+    return { body: body.body, node: body.root.statements.nodes[0].expression.id };
+  };
+  const readers = {
+    bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, bindingOf,
+    itemOf: definition => {
+      const node = checked.declarationSourceOf(definition);
+      return node === null ? null : checked.nodeOf(node);
+    },
+    typeOf: type => fixture.types.readType(types, type),
+  };
+  const namedRef = reference(named);
+  const heldRef = reference(held);
+  const attempts = [];
+  const metered = (workCap, recordCap) => {
+    let work = 0;
+    let records = 0;
+    let stopped = false;
+    return product.checkedClassStaticFieldOf(namedRef, {
+      ...readers,
+      admit: (units, entries) => {
+        assert.equal(stopped, false);
+        if (work + units > workCap || records + entries > recordCap) {
+          stopped = true;
+          return false;
+        }
+        work += units;
+        records += entries;
+        attempts.push([work, records]);
+        return true;
+      },
+    });
+  };
+  const direct = metered(Infinity, Infinity);
+  assert.equal(direct.qualifier, "name");
+  const property = base.members.nodes[0];
+  assert.deepEqual(direct.field, { owner: property.tsonic.declaration.definition, node: property.id });
+  const alternate = product.checkedClassStaticFieldOf(heldRef, { ...readers, admit: () => true });
+  assert.equal(alternate.qualifier, "evaluate");
+  assert.deepEqual(alternate.field, direct.field);
+  assert.equal(alternate.carrier, direct.carrier);
+  assert.equal(product.checkedClassStaticFieldOf(reference(instance), { ...readers, admit: () => true }), null);
+  assert.equal(product.checkedClassStaticFieldOf(namedRef, {
+    ...readers, admit: () => true, nodeOf: node => node.value.node === direct.receiver.node
+      ? checked.nodeOf({ kind: "body", value: alternate.receiver }) : checked.nodeOf(node),
+    typeOf: () => assert.fail("The crossed receiver cannot open its carrier."),
+  }), null);
+  for (const [work, records] of attempts.slice()) {
+    assert.equal(metered(work - 1, Infinity), null);
+    if (records !== 0) assert.equal(metered(Infinity, records - 1), null);
+  }
+});
+
+test("a mutable reference holds only its actual closed source declarations and selected field", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  for (const [sourceType, byValueCall] of [["Box", false], ["Twin", false], ["Box", true]]) {
+    const source = `type Box = { flag:boolean }; type Twin = { flag:boolean };
+      export function read(first:Box, second:${sourceType}, value:boolean):boolean {
+        let alias = first; alias = second; ${byValueCall ? "observe(alias);" : ""} alias.flag = value; return alias.flag;
+      }
+      ${byValueCall ? "function observe(box: Box): boolean { return box.flag; }" : ""}`;
+    const input = analysisInput(fixture, "sdk-minimal", source);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { checked, modules } = captured.value;
+    const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [box, twin, callable] = module.tree.statements.nodes;
+    const body = checked.bodies.get(callable.tsonic.body);
+    const statements = body.root.statements.nodes;
+    const reassignment = statements[1];
+    const write = statements.at(-2);
+    const returned = statements.at(-1);
+    const place = write.expression.left;
+    const read = returned.expression;
+    const local = read.expression.tsonic.resolution.local;
+    const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+    const slot = body.locals[local.local];
+    const bound = checked.nodeOf(slot.declaration).tsonic.inferredTypeBound;
+    const sources = body.params.slice(0, 2).map(formal => formal.local);
+    assert.equal(reassignment.expression.right.tsonic.resolution.local.local, sources[1]);
+    if (byValueCall) {
+      const call = statements[2].expression;
+      assert.equal(call.kind, "CallExpression");
+      assert.equal(call.arguments.nodes[0].tsonic.resolution.local.local, local.local);
+    }
+    assert.equal(box.tsonic.definition === twin.tsonic.definition, false);
+    const scalar = () => assert.fail("A scalar field annotation has no object value to open.");
+    const storage = { bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, itemOf,
+      bindingOf: captured.value.bindingOf, typeOf: scalar, admit: () => true };
+    if (sourceType === "Twin") {
+      assert.equal(product.checkedSourceObjectFieldsOf(body, storage).field(read), null);
+      continue;
+    }
+    assert.equal(bound.kind, "available");
+    assert.deepEqual(bound.value.sources, sources);
+    const expectedField = { kind: "local", local, declaration: box.tsonic.definition, receiver: slot.checkerSlot.value,
+      occurrence: { body: body.body, node: place.id }, field: place.tsonic.origins.value[0].declaration, parent: null,
+      requiredReference: null, presence: null };
+    const access = bodySource(place.id, body.body);
+    const first = body.locals[sources[0]].declaration;
+    const second = body.locals[sources[1]].declaration;
+    for (const [cap, expected] of [[0, []], [1, [access]], [2, [access, slot.declaration]], [4, [access, slot.declaration]],
+      [5, [access, slot.declaration, second]], [6, [access, slot.declaration, second, first]],
+      [8, [access, slot.declaration, second, first]], [9, [access, slot.declaration, second, first]]]) {
+      let remaining = cap;
+      const reads = [];
+      const proof = product.checkedSourceObjectFieldsOf(body, {
+        ...storage, nodeOf: reference => { reads.push(reference); return checked.nodeOf(reference); }, admit: work => {
+          if (work > remaining) return false;
+          remaining -= work;
+          return true;
+        },
+      }).field(place);
+      assert.deepEqual(reads, expected, `prefix at ${cap}`);
+      assert.deepEqual(proof, cap === 9 ? expectedField : null);
+    }
+    assert.deepEqual(product.checkedSourceObjectFieldsOf(body, storage).field(read),
+      { ...expectedField, occurrence: { body: body.body, node: read.id } });
+  }
+});
+
+test("a checked return holding borrows the actual authored endpoint and annotation before opening its type", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Box = { flag: boolean };
+    export function reference(value: Box): Box { return value; }
+    export function twin(value: Box): Box { return value; }
+    export function optional(value: Box | undefined): Box | undefined { return value; }
+    export function scalar(value: boolean): boolean { return value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [, reference, twin, optional, scalar] = module.tree.statements.nodes;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const storage = { bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf, bindingOf,
+    typeOf: type => readType(types, type) };
+  for (const [declaration, expected] of [[reference, "reference"], [optional, "reference-optional"], [scalar, null]]) {
+    const [endpoint] = declaration.tsonic.signatures;
+    const { result } = readSignature(types, endpoint.signature);
+    let work = 0;
+    const full = product.checkedSourceResultHoldingOf(declaration, endpoint, result, { ...storage,
+      admit: amount => { work += amount; return true; } });
+    assert.equal(full, expected);
+    if (expected === null) continue;
+    let remaining = work - 1;
+    let stopped = false;
+    assert.equal(product.checkedSourceResultHoldingOf(declaration, endpoint, result, { ...storage,
+      admit: amount => {
+        if (stopped || amount > remaining) { stopped = true; return false; }
+        remaining -= amount;
+        return true;
+      },
+    }), null);
+    assert.equal(stopped, true);
+    const [other] = twin.tsonic.signatures;
+    assert.equal(product.checkedSourceResultHoldingOf(declaration, other, result, {
+      ...storage, admit: () => true, typeOf: () => assert.fail("a crossed endpoint must not open its type"),
+    }), null);
+  }
+});
+
+test("an unannotated receiving local borrows the exact authored call result's native object holding", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    function make():Box { return new Box(); }
+    function other():Box { return new Box(); }
+    export function use(choice:boolean):boolean {
+      const item = (make());
+      item.flag = choice;
+      return item.flag;
+    }
+  `, ["use"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [box, make, other, use] = module.tree.statements.nodes;
+  const body = checked.bodies.get(use.tsonic.body);
+  const field = body.root.statements.nodes[2].expression;
+  const local = field.expression.tsonic.resolution.local;
+  const declaration = checked.nodeOf(body.locals[local.local].declaration);
+  assert.equal(declaration.type, null);
+  const initializer = checked.bodies.get(declaration.tsonic.initializer);
+  assert.equal(initializer.root === declaration.initializer, true);
+  assert.equal(initializer.root.kind, "ParenthesizedExpression");
+  const call = initializer.root.expression;
+  const { authoredOffers } = call.tsonic.application.value;
+  assert.equal(authoredOffers.declarations[authoredOffers.selected].declaration, make.tsonic.definition);
+  assert.equal(make.type.tsonic.type.value, other.type.tsonic.type.value);
+  const calledBody = make.tsonic.body;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const read = { bindingOf, nodeOf: checked.nodeOf, itemOf,
+    typeOf: type => readType(types, type), bodyOf: identity => {
+      assert.notEqual(identity, calledBody, "holding does not execute or inspect the called body");
+      return checked.bodies.get(identity) ?? null;
+    } };
+  const inspect = (admit, extra = {}) =>
+    product.checkedSourceObjectFieldsOf(body, { ...read, ...extra, admit }).field(field);
+  let work = 0;
+  let entries = 0;
+  const complete = inspect((units, records) => { work += units; entries += records; return true; });
+  assert.equal(complete.declaration, box.tsonic.definition);
+  assert.equal(complete.field, field.tsonic.origins.value[0].declaration);
+  assert.equal(complete.occurrence.body, body.body);
+  assert.equal(complete.occurrence.node, field.id);
+  const offer = authoredOffers.declarations[authoredOffers.selected];
+  const watches = [[offer, "declaration"], [offer, "signature"], [make.tsonic, "body"]];
+  const originals = watches.map(([row, key]) => Object.getOwnPropertyDescriptor(row, key));
+  const seen = watches.map(() => 0);
+  for (const [index, [row, key]] of watches.entries()) Object.defineProperty(row, key, { configurable: true, get: () => {
+    seen[index] += 1;
+    return originals[index].value;
+  } });
+  try {
+    assert.deepEqual(inspect(() => true), complete);
+    assert.deepEqual(seen, [1, 1, 1]);
+  } finally {
+    for (const [index, [row, key]] of watches.entries()) Object.defineProperty(row, key, originals[index]);
+  }
+  const crossed = new Proxy(other, { get(target, key, receiver) {
+    assert.notEqual(key, "type", "an equally typed foreign endpoint must not open its result annotation");
+    return Reflect.get(target, key, receiver);
+  } });
+  assert.equal(inspect(() => true, { itemOf: definition => definition === make.tsonic.definition ? crossed : itemOf(definition) }), null);
+  for (const dimension of [0, 1]) {
+    const maximum = dimension === 0 ? work : entries;
+    for (let cap = 0; cap <= maximum; cap += 1) {
+      const spent = [0, 0];
+      let stopped = false;
+      const proof = inspect((units, records) => {
+        const next = [spent[0] + units, spent[1] + records];
+        if (next[dimension] > cap || stopped) { stopped = true; return false; }
+        spent[0] = next[0]; spent[1] = next[1];
+        return true;
+      });
+      assert.equal(stopped, cap !== maximum);
+      assert.deepEqual(proof, cap === maximum ? complete : null);
+    }
+  }
+  const verified = analyzeHostProgram(input);
+  assert.equal(verified.kind, "ok", JSON.stringify(verified.diagnostics));
+
+  const imported = fixture.projectSnapshot({
+    sourceFiles: {
+      "main.ts": `import { make as create } from "./factory";
+        export function use(choice:boolean):boolean { const item = create(); item.flag = choice; return item.flag; }`,
+      "factory.ts": `export class Box { flag:boolean; } export function make():Box { return new Box(); }`,
+    },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+  });
+  const exported = { ...imported, contributions: { ...imported.contributions, externalEntries: [{ module: imported.entryPoint, name: "use" }] } };
+  const linked = analyzeHostProgram({ ...input, snapshot: exported });
+  assert.equal(linked.kind, "ok", JSON.stringify(linked.diagnostics));
+});
+
+test("a named field receiver preserves its own alias and the field that supplied it", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  for (const optional of [false, true]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      type Child = { flag: boolean };
+      type Twin = { flag: boolean };
+      type Box = { part: Child${optional ? " | undefined" : ""} };
+      export function read(box: Box): boolean {
+        ${optional ? "if (box.part === undefined) return false;" : ""}
+        return box.part.flag;
+      }
+    `, ["read"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { checked, modules, types } = captured.value;
+    const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [child, twin, box, callable] = module.tree.statements.nodes;
+    const body = checked.bodies.get(callable.tsonic.body);
+    const access = body.root.statements.nodes.at(-1).expression;
+    const [part] = box.type.members.nodes;
+    const [flag] = child.type.members.nodes;
+    const declared = property => property.tsonic.declaration.definition;
+    const childType = child.tsonic.type.value;
+    const childIdentity = child.tsonic.definition;
+    const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+    const reader = { bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, bindingOf: captured.value.bindingOf,
+      itemOf, typeOf: type => readType(types, type), admit: () => true };
+    const proof = product.checkedSourceObjectFieldsOf(body, reader).field(access);
+    assert.ok(proof);
+    assert.equal(proof.receiver, childType);
+    assert.equal(proof.field, declared(flag));
+    assert.equal(proof.declaration, declared(part));
+    assert.equal(proof.parent.field, declared(part));
+    assert.equal(proof.parent.declaration, box.tsonic.definition);
+    assert.equal(proof.parent.requiredReference, optional ? null : childType);
+    assert.deepEqual(proof.parent.presence, optional ? { storage: part.tsonic.declaredType.value, present: childType } : null);
+    let childReadAt = null;
+    let work = 0;
+    let records = 0;
+    let childReadRecords = null;
+    assert.ok(product.checkedSourceObjectFieldsOf(body, { ...reader, admit: (units, retained) => {
+      work += units; records += retained; return true;
+    }, itemOf: definition => {
+      if (definition === childIdentity) { childReadAt = work; childReadRecords = records; }
+      return itemOf(definition);
+    } }).field(access));
+    assert.ok(childReadAt > 0 && childReadRecords > 0);
+    for (const [workCap, recordCap] of [[childReadAt - 1, records], [work, childReadRecords - 1]]) {
+      let remainingWork = workCap;
+      let remainingRecords = recordCap;
+      const stopped = product.checkedSourceObjectFieldsOf(body, { ...reader, admit: (units, retained) => {
+        if (units > remainingWork || retained > remainingRecords) return false;
+        remainingWork -= units; remainingRecords -= retained; return true;
+      }, itemOf: definition => {
+        assert.notEqual(definition, declared(flag));
+        if (workCap !== work) assert.notEqual(definition, childIdentity);
+        return itemOf(definition);
+      } }).field(access);
+      assert.equal(stopped, null);
+    }
+    const crossed = product.checkedSourceObjectFieldsOf(body, { ...reader, itemOf: definition => {
+      assert.notEqual(definition, declared(flag));
+      return definition === childIdentity ? twin : itemOf(definition);
+    } }).field(access);
+    assert.equal(crossed, null);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === body.body);
+    assert.deepEqual(selected.mir.blocks.filter(row => row.terminator.kind === "check")
+      .map(row => selected.mir.places[row.terminator.place].base.projection.kind), optional ? ["refined"] : []);
+    if (optional) assert.equal(selected.facts[0].refinements.refinements[0].kind, "proven");
+  }
+});
+
+test("named by-value views revisit siblings but do not unroll a recursive ancestor", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  for (const recursive of [false, true]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      type Caller = { flag: boolean${recursive ? "; next: Caller | undefined" : ""} };
+      type Formal = { flag: boolean${recursive ? "; next: Formal | undefined" : ""} };
+      function touch(formal: { x: Formal | undefined; z: Formal }): boolean { return formal.z.flag; }
+      export function entry(caller: { x: undefined | Caller; z: Caller }): boolean {
+        ${recursive ? "caller; return true;" : "return touch(caller);"}
+      }
+    `);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { checked, modules, types } = captured.value;
+    const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [callerAlias, formalAlias, touch, entry] = module.tree.statements.nodes;
+    const body = checked.bodies.get(entry.tsonic.body);
+    const expression = body.root.statements.nodes[0].expression;
+    const argument = recursive ? expression : expression.arguments.nodes[0];
+    const caller = argument.tsonic.value.views.read.value;
+    const endpoint = touch.tsonic.signatures.find(row => row.role === "api-body");
+    const [formal] = readSignature(types, endpoint.signature).parameters;
+    const member = (alias, ordinal) => alias.type.members.nodes[ordinal].tsonic.declaration.definition;
+    const reached = [];
+    const view = product.checkedReferenceArgumentViewOf({ body, argument: { body: body.body, node: argument.id },
+      caller, endpoint, ordinal: 0, formal }, {
+      bodyOf: id => checked.bodies.get(id) ?? null, nodeOf: checked.nodeOf, typeOf: type => readType(types, type),
+      bindingOf: captured.value.bindingOf,
+      itemOf: key => { reached.push(key); return checked.nodeOf(checked.declarationSourceOf(key)); }, admit: () => true,
+    });
+    const callerFlag = member(callerAlias, 0);
+    const formalFlag = member(formalAlias, 0);
+    if (recursive) {
+      assert.equal(view, null);
+      assert.equal(reached.filter(key => key === callerFlag).length, 1);
+      assert.deepEqual(reached.slice(-4), [member(callerAlias, 1), callerAlias.tsonic.definition,
+        member(formalAlias, 1), formalAlias.tsonic.definition]);
+    } else {
+      assert.deepEqual(view.fields.map(row => row.parent), [null, 0, null, 2]);
+      assert.deepEqual(view.fields.filter(row => row.parent !== null).map(row => [row.caller, row.formal]),
+        [[callerFlag, formalFlag], [callerFlag, formalFlag]]);
+      const result = analyzeHostProgram(input);
+      assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    }
+  }
+});
+
+test("checked by-value reference views pair actual field declarations and native present arms", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  for (const other of ["boolean", "string", "readonly"]) {
+    const same = other === "boolean";
+    const input = analysisInput(fixture, "sdk-minimal", `
+      function touch(formal: { ${other === "readonly" ? "readonly " : ""}y: ${other === "string" ? "string" : "boolean"}; x: { flag: boolean } | undefined }): boolean { return true; }
+      export function entry(caller: { x: undefined | { flag: boolean }; y: boolean }): boolean {
+        ${same ? "return touch(caller);" : "caller; return true;"}
+      }
+    `);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { checked, modules, types } = captured.value;
+    const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const [touch, entry] = module.tree.statements.nodes;
+    const body = checked.bodies.get(entry.tsonic.body);
+    const expression = body.root.statements.nodes[0].expression;
+    const argument = expression.kind === "CallExpression" ? expression.arguments.nodes[0] : expression;
+    const endpoint = touch.tsonic.signatures.find(row => row.role === "api-body");
+    const [formal] = readSignature(types, endpoint.signature).parameters;
+    const caller = argument.tsonic.value.views.read.value;
+    const site = { body, argument: { body: body.body, node: argument.id }, caller, endpoint, ordinal: 0, formal };
+    const admissions = [];
+    const reads = [];
+    const reader = (admit, collect) => ({
+      bodyOf: id => checked.bodies.get(id) ?? null,
+      bindingOf: captured.value.bindingOf,
+      nodeOf: reference => { collect("node", reference.value.node); return checked.nodeOf(reference); },
+      itemOf: definition => { collect("item", definition); const actual = checked.declarationSourceOf(definition); return actual === null ? null : checked.nodeOf(actual); },
+      typeOf: type => { collect("type", type); return readType(types, type); },
+      admit,
+    });
+    let work = 0;
+    let records = 0;
+    const output = product.checkedReferenceArgumentViewOf(site, reader((units, retained) => {
+      admissions.push([units, retained]); work += units; records += retained; return true;
+    }, (role, value) => reads.push([admissions.length, role, value])));
+    if (!same) {
+      assert.equal(output, null);
+      continue;
+    }
+    assert.ok(output);
+    const callerShape = readType(types, caller);
+    const formalShape = readType(types, formal.type);
+    const [sourceX, sourceY] = callerShape.members;
+    const [targetX, targetY] = formalShape.members;
+    const [sourceFlag] = readType(types, readType(types, sourceX.read).value).members;
+    const [targetFlag] = readType(types, readType(types, targetX.read).value).members;
+    const expected = (parent, source, target) => ({ parent, caller: source.origins[0].declaration, callerType: source.read,
+      formal: target.origins[0].declaration, formalType: target.read });
+    assert.notEqual(caller, formal.type);
+    assert.deepEqual(output, { caller, formal: formal.type,
+      fields: [expected(null, sourceX, targetX), expected(0, sourceFlag, targetFlag), expected(null, sourceY, targetY)] });
+    assert.ok(output.fields.every(row => row.caller !== row.formal));
+    for (const [dimension, total] of [["work", work], ["records", records]]) {
+      for (let cap = 0; cap < total; cap += 1) {
+        let spent = 0;
+        let admitted = 0;
+        let stopped = false;
+        const prefix = [];
+        assert.equal(product.checkedReferenceArgumentViewOf(site, reader((units, retained) => {
+          assert.equal(stopped, false);
+          const cost = dimension === "work" ? units : retained;
+          if (cost > cap - spent) { stopped = true; return false; }
+          spent += cost;
+          admitted += 1;
+          return true;
+        }, (role, value) => { assert.equal(stopped, false); prefix.push([admitted, role, value]); })), null);
+        assert.deepEqual(prefix, reads.filter(([index]) => index <= admitted), `${dimension} at ${cap}`);
+      }
+    }
+    const completeRead = reader(() => true, () => {});
+    for (const crossed of [
+      { ...site, ordinal: 1 },
+      { ...site, argument: { ...site.argument, body: endpoint.body } },
+      { ...site, endpoint: { ...endpoint, signature: entry.tsonic.signatures[0].signature } },
+      { ...site, formal: { ...formal, declaration: readSignature(types, entry.tsonic.signatures[0].signature).parameters[0].declaration } },
+    ]) assert.equal(product.checkedReferenceArgumentViewOf(crossed, completeRead), null);
+  }
+});
+
+test("checked reference correspondence qualifies both actual declarations of a quoted key", async () => {
+  const { checkLiteralFieldCall } = await import("./fixtures/literal-field-call.mjs");
+  await checkLiteralFieldCall();
+});
+
+test("checked numeric binding distinguishes the declared member from an equal-typed sibling", async () => {
+  const { checkLiteralFieldCall } = await import("./fixtures/literal-field-call.mjs");
+  await checkLiteralFieldCall("number");
+});
+
+test("checked object alias chains preserve the actual terminal declaration and paid lookup order", async () => {
+  const { checkObjectAliasHolding } = await import("./fixtures/object-alias-holding.mjs");
+  await checkObjectAliasHolding();
+});
+
+test("a binding field retains its actual required or guarded enclosing object place", async () => {
+  const { checkHeldFieldBinding } = await import("./fixtures/held-field-binding.mjs");
+  await checkHeldFieldBinding();
+});
+
+test("a held field argument qualifies both actual reference declarations before projection", async () => {
+  const { checkHeldReferenceArgument } = await import("./fixtures/held-reference-argument.mjs");
+  await checkHeldReferenceArgument();
+});
+
+test("an imported object holding borrows each actual qualified binding hop before field selection", async () => {
+  const { checkImportedObjectHolding } = await import("./fixtures/imported-object-holding.mjs");
+  await checkImportedObjectHolding();
+});
+
+test("qualified type names and type-only import annotations retain each actual checked name", async () => {
+  const { checkQualifiedTypeHolding } = await import("./fixtures/qualified-type-holding.mjs");
+  await checkQualifiedTypeHolding();
+});
+
+test("each holding wrapper admits its actual operand before reading it", async () => {
+  const { checkReceiverWrapperCuts } = await import("./fixtures/receiver-wrapper-cuts.mjs");
+  await checkReceiverWrapperCuts();
+});
+
+test("a native scalar field does not need its imported annotation binding as object evidence", async () => {
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = await nativeInt32Input(await loadFrontFixture(),
+    "export function read(input: { value: Native }): Native { return input.value; }", true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types } = captured.value;
+  const callable = modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes
+    .find(row => row.kind === "FunctionDeclaration");
+  const body = checked.bodies.get(callable.tsonic.body);
+  const access = body.root.statements.nodes[0].expression;
+  const property = callable.parameters.nodes[0].type.members.nodes[0];
+  assert.equal(property.type.typeName.tsonic.resolution.kind, "binding");
+  assert.deepEqual(readType(types, property.tsonic.declaredType.value), { kind: "primitive", primitive: "int32" });
+  const proof = product.checkedSourceObjectFieldsOf(body, {
+    bodyOf: id => checked.bodies.get(id) ?? null,
+    nodeOf: checked.nodeOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)),
+    bindingOf: () => assert.fail("a scalar cannot demand an imported object representation"),
+    typeOf: id => readType(types, id),
+    admit: () => true,
+  }).field(access);
+  assert.equal(proof?.field, property.tsonic.declaration.definition);
+  assert.equal(proof.requiredReference, null);
+  assert.equal(proof.presence, null);
+});
+
+test("a placed field write authenticates the receiver's actual outer storage", async () => {
+  const { checkCapturedFieldRefinement } = await import("./fixtures/native-refinement-proofs.mjs");
+  await checkCapturedFieldRefinement();
+});
+
+test("a saved nullable field read qualifies the actual bound local and preserves original proof cuts", async () => {
+  const { checkSavedReferenceQualification } = await import("./fixtures/saved-reference-presence.mjs");
+  await checkSavedReferenceQualification();
+});
+
+test("a grouped nullable alias requires its actual declaration before opening the annotation", async () => {
+  const { checkNullableReferenceAliasQualification } = await import("./fixtures/nullable-reference-alias.mjs");
+  await checkNullableReferenceAliasQualification();
+});
+
+test("a static text binding selector retains its original qualified field", async () => {
+  const { checkNamedBindingSelectors } = await import("./fixtures/named-binding-selector.mjs");
+  await checkNamedBindingSelectors();
+});
+
+test("a field binding authenticates its selected field in an actual placed array execution", async () => {
+  const { checkPlacedArrayReturn } = await import("./fixtures/native-array-initialization.mjs");
+  await checkPlacedArrayReturn();
+});
+
+test("inferred reference storage closes only its actual local cell inputs", async () => {
+  const { readSignature } = await import("../../packages/host/dist/ir-types/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Box = { flag: boolean };
+    declare function keep(...values: Box[]): void;
+    function other(value: Box): Box { return value; }
+    export function local(left: Box, right: Box): boolean {
+      let held = (left);
+      (held) = (right);
+      keep(left, (held));
+      held.flag = true;
+      return held.flag;
+    }
+    export function spread(left: Box, values: Box[]): boolean {
+      let held = left;
+      keep(...values, held);
+      return held.flag;
+    }
+    export function produced(left: Box, right: Box): boolean {
+      let held = left;
+      held = other(right);
+      keep(held);
+      return held.flag;
+    }
+    export function captured(left: Box, right: Box, input: { value?: boolean }): boolean {
+      let held = left;
+      const { value = (held = right, held.flag) } = input;
+      return value;
+    }
+    export function unresolved(left: Box): boolean {
+      let held = left;
+      missing(held);
+      keep(held);
+      return held.flag;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { modules, types: interner } = captured.value;
+  const checked = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const bodies = checked.tree.statements.nodes.slice(3);
+  const declarations = bodies.map(body => body.body.statements.nodes[0].declarationList.declarations.nodes[0]);
+  const expected = [[0, 1], null, null, null, null];
+  const unresolved = bodies[4].body.statements.nodes[1].expression.tsonic.application;
+  assert.equal(unresolved.kind, "unavailable");
+  assert.equal(unresolved.reason, "checker-error");
+  assert.deepEqual(unresolved.causes.map(({ diagnostic }) => {
+    assert.equal(diagnostic.kind, "checker");
+    const { module, index } = diagnostic.diagnostic;
+    return [module, checked.checkerDiagnostics[index].code.rendered];
+  }), [[checked.module, "TS2304"]]);
+  assert.deepEqual(declarations.map(node => node.tsonic.inferredTypeBound.value.sources), expected);
+  const candidates = declarations.map(node => ({ local: node.tsonic.declaration.local,
+    type: node.tsonic.inferredTypeBound.value.type, initializer: node.initializer }));
+  assert.equal(checked.bodies.some(body => body.captures.some(local => local.body === candidates[3].local.body
+    && local.local === candidates[3].local.local)), true);
+  const nodes = product.indexSyntaxTree(checked.tree);
+  const cuts = [];
+  const run = (maximum, saveCut = () => {}) => {
+    let work = 0;
+    let stopped = false;
+    function* input() {
+      for (const node of nodes) {
+        assert.equal(stopped, false, "the next authored node is unread after refusal");
+        yield node;
+      }
+    }
+    return product.collectInferredStorageSources(candidates, input(), nodes.length, checked.bodies, id => {
+      assert.equal(stopped, false, "the selected signature is unread after refusal");
+      return readSignature(interner, id);
+    }, units => {
+      assert.equal(stopped, false);
+      if (units > maximum - work) { stopped = true; return false; }
+      work += units;
+      saveCut(work);
+      return true;
+    });
+  };
+  assert.deepEqual(run(100000, cut => cuts.push(cut)), expected);
+  assert.deepEqual(run(cuts.at(-1)), expected);
+  for (const cut of cuts) assert.equal(run(cut - 1), null, `inferred storage work ${cut - 1}`);
+
+  const writeOf = module => module.tree.statements.nodes[3].body.statements.nodes[3].expression.left;
+  const written = writeOf(checked);
+  const actualPlace = written.tsonic.place;
+  assert.equal(actualPlace.kind, "available");
+  assert.deepEqual(actualPlace.value.base, { kind: "receiver", node: written.expression.id });
+  const roots = [checked.tree, ...checked.bodies.map(body => body.root)];
+  const forest = product.walkSyntaxForest(roots.map(node => ({ path: "checked storage roots", read: () => node })), {
+    root: () => null, edge: () => null, node: () => null, initializer: () => null, structure: () => null, list: () => null,
+  });
+  assert.equal(forest.kind, "complete");
+  const hold = value => ({ kind: "copied", value });
+  const image = product.copyCheckedModule(checked, forest.value, { admit: () => null, syntaxNode: () => null,
+    type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+  assert.equal(image.kind, "copied");
+  const projected = image.value.module;
+  assert.equal(image.value.syntax.nodeOf(written.expression) === writeOf(projected).expression, true);
+  const copiedBounds = declarations.map(node => image.value.syntax.nodeOf(node).tsonic.inferredTypeBound.value);
+  assert.deepEqual(copiedBounds.map(bound => bound.sources), expected);
+  assert.notEqual(copiedBounds[0].sources, declarations[0].tsonic.inferredTypeBound.value.sources);
+  const restored = roundtrip(projected, "inferred reference and qualified field storage").value;
+  assert.deepEqual(writeOf(restored).tsonic.place, actualPlace);
+  assert.equal(writeOf(restored).expression.id, actualPlace.value.base.node);
+});
+
+test("an authored excluded expression stays checked through its copied image and HIR wire", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal",
+    'export function checkedOnly(): boolean { import("./main.js"); return true; }');
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const expression = module => module.tree.statements.nodes[0].body.statements.nodes[0].expression;
+  const original = expression(checked);
+  assert.equal(original.kind, "ExcludedExpression");
+  assert.equal(original.form, "DynamicImport");
+  const forest = () => {
+    const walked = product.walkSyntaxForest([{ path: "checked chapter", read: () => checked.tree }], {
+      root: () => null, edge: () => null, node: () => null, initializer: () => null, structure: () => null, list: () => null,
+    });
+    assert.equal(walked.kind, "complete");
+    return walked.value;
+  };
+  const hold = value => ({ kind: "copied", value });
+  const copy = syntaxNode => product.copyCheckedModule(checked, forest(), { admit: () => null,
+    syntaxNode, type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+  const stop = { kind: "resource-limit", dimension: "work", maximum: 0 };
+  const refused = copy(node => node === original ? stop : null);
+  assert.deepEqual(Object.keys(refused), ["kind", "stop"]);
+  assert.equal(refused.kind === "refused" && refused.stop === stop, true);
+  const image = copy(() => null);
+  assert.equal(image.kind, "copied");
+  const projected = expression(image.value.module);
+  assert.equal(projected === image.value.syntax.nodeOf(original), true);
+  assert.notEqual(projected, original);
+  const decoded = roundtrip(image.value.module, "actual checked exclusion").value;
+  assert.deepEqual(expression(decoded), projected);
+  assert.equal(image.value.syntax.nodeOf(expression(decoded)), null);
+  assert.equal(product.parseHir(product.printHir(image.value.module).replace('form="DynamicImport"', 'form="CallExpression"')).kind,
+    "invalid-text");
+});
+
+test("checked layout copying preserves the authored selector and every geometry operand", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
+  const { create } = layoutInput(await loadFrontFixture());
+  const input = create(`interface Header { payload: boolean }
+    const word = make<boolean>({ stride: 8, fields: [], bytesize: 8, bytealignment: 8, datalayout: Abi });
+    export const fieldInfo = field<Header, boolean>({ bytealignment: 8,
+      select: (record: Header) => record.payload, fieldlayout: word, byteoffset: 8 });
+    const row = makeArray<boolean, 2>({ length: 2, datalayout: Abi, elementlayout: word,
+      bytesize: 16, bytealignment: 8, stride: 16 });
+    export const width = measure(row);`);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const readInitializer = (module, name) => module.tree.statements.nodes
+    .find(statement => statement.kind === "VariableStatement" && statement.declarationList.declarations.nodes[0].name.text === name)
+    .declarationList.declarations.nodes[0].initializer;
+  const roles = [["word", "value", ["stride", "bytesize", "bytealignment"]],
+    ["fieldInfo", "field", ["bytealignment", "byteoffset"]],
+    ["row", "array", ["length", "bytesize", "bytealignment", "stride"]]];
+  const roots = [checked.tree, ...checked.bodies.map(body => body.root)];
+  const walk = product.walkSyntaxForest(roots.map(node => ({ path: "checked layout roots", read: () => node })), {
+    root: () => null, edge: () => null, node: () => null, initializer: () => null, structure: () => null, list: () => null,
+  });
+  assert.equal(walk.kind, "complete");
+  const hold = value => ({ kind: "copied", value });
+  const projected = product.copyCheckedModule(checked, walk.value, { admit: () => null, syntaxNode: () => null,
+    type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+  assert.equal(projected.kind, "copied");
+  const decoded = roundtrip(projected.value.module, "authored layout geometry and selector").value;
+  for (const [name, kind, expectedNames] of roles) {
+    const original = readInitializer(checked, name);
+    const mapped = readInitializer(projected.value.module, name);
+    assert.equal(projected.value.syntax.nodeOf(original) === mapped, true, name);
+    const layout = product.checkedLayoutConstructionOf(mapped);
+    assert.equal(layout?.kind, kind, name);
+    assert.notEqual(layout, product.checkedLayoutConstructionOf(original), name);
+    const originalProperties = new Map(original.arguments.nodes[0].properties.nodes.map(property => [property.name.text, property.initializer]));
+    const mappedProperties = new Map(mapped.arguments.nodes[0].properties.nodes.map(property => [property.name.text, property.initializer]));
+    const references = product.checkedLayoutGeometryOperands(layout);
+    assert.equal(references.length, expectedNames.length, name);
+    for (const [index, property] of expectedNames.entries()) {
+      const source = captured.value.checked.nodeOf(references[index]);
+      assert.equal(source === originalProperties.get(property), true, property);
+      assert.equal(projected.value.syntax.nodeOf(source) === mappedProperties.get(property), true, property);
+    }
+    assert.deepEqual(product.checkedLayoutConstructionOf(readInitializer(decoded, name)), layout, name);
+    if (layout.kind === "field") {
+      const selector = originalProperties.get("select");
+      assert.equal(selector.tsonic.role, "layout-selector");
+      assert.equal(captured.value.checked.nodeOf(layout.selector) === selector, true);
+      assert.equal(projected.value.syntax.nodeOf(selector.body) === mappedProperties.get("select").body, true);
+    }
+  }
+  const originalQuery = readInitializer(checked, "width");
+  const mappedQuery = readInitializer(projected.value.module, "width");
+  const observation = mappedQuery.tsonic.observation.value;
+  assert.equal(observation.operation, "size");
+  assert.notEqual(observation, originalQuery.tsonic.observation.value);
+  assert.equal(observation.operand.node, originalQuery.arguments.nodes[0].id);
+  assert.equal(projected.value.syntax.nodeOf(originalQuery.arguments.nodes[0]) === mappedQuery.arguments.nodes[0], true);
+  assert.deepEqual(readInitializer(decoded, "width").tsonic.observation.value, observation);
+});
+
+test("layout descriptors retain actual authored operands and admit each field before reading it", async () => {
+  const fixture = await loadFrontFixture();
+  const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
+  const source = async (initializer) => {
+    const tree = await fixture.captureSyntaxOf(`const datalayout = true; export const descriptor = ${initializer};`, module);
+    return tree.statements.nodes[1].declarationList.declarations.nodes[0].initializer;
+  };
+  const descriptor = await source('{ fields: [true, false], "stride": 16, datalayout, bytealignment: 8, bytesize: 12 }');
+  const rows = descriptor.properties.nodes;
+  const [fields, stride, abi, alignment, size] = rows;
+  const fieldOperands = [];
+  const result = product.readLayoutDescriptor(descriptor, "value", () => null, operand => { fieldOperands.push(operand); return null; });
+  assert.equal(result.kind, "complete");
+  assert.equal(result.value.descriptor === descriptor, true);
+  assert.equal(result.value.fields === fields.initializer && result.value.stride === stride.initializer, true);
+  assert.equal(result.value.datalayout === abi.name && result.value.bytealignment === alignment.initializer
+    && result.value.bytesize === size.initializer, true);
+  assert.deepEqual(result.value.fields.elements.nodes.map(node => node.kind), ["TrueKeyword", "FalseKeyword"]);
+  assert.equal(fieldOperands.every((operand, index) => operand === fields.initializer.elements.nodes[index]), true);
+  let reached = 0;
+  Object.defineProperty(rows, "0", { configurable: true, get() { reached += 1; return fields; } });
+  const original = { reason: "layout admission" };
+  for (const allowance of [0, 1, 2]) {
+    let paid = 0;
+    const stopped = product.readLayoutDescriptor(descriptor, "value", work => {
+      if (paid + work > allowance) return original;
+      paid += work;
+      return null;
+    }, () => assert.fail("a stopped descriptor cannot yield a field"));
+    assert.equal(stopped.kind === "resource-stop" && stopped.stop === original, true);
+    assert.equal(reached, 0);
+  }
+  const invalid = await source('{ fields: [], unexpected: 1, bytesize: 2 }');
+  assert.deepEqual(product.readLayoutDescriptor(invalid, "value", () => null, () => null), { kind: "invalid", fault: {
+    kind: "unknown-property", name: "unexpected", at: invalid.properties.nodes[1].name.id,
+  } });
+});
+
+test("field selector syntax qualifies one formal and never opens the next raw occurrence before admission", async () => {
+  const fixture = await loadFrontFixture();
+  const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
+  const source = async expression => {
+    const tree = await fixture.captureSyntaxOf(`export const selection = ${expression};`, module);
+    return tree.statements.nodes[0].declarationList.declarations.nodes[0].initializer;
+  };
+  const arrow = await source("(record: Header) => record.payload");
+  const [formal] = arrow.parameters.nodes;
+  const access = arrow.body;
+  const receiver = access.expression;
+  const trace = [];
+  Object.defineProperty(arrow.parameters.nodes, 0, { configurable: true, get() { trace.push("formal"); return formal; } });
+  Object.defineProperty(arrow, "body", { configurable: true, get() { trace.push("access"); return access; } });
+  Object.defineProperty(access, "expression", { configurable: true, get() { trace.push("receiver"); return receiver; } });
+  const stop = { selector: "admission" };
+  for (const [maximum, records, expected] of [[0, 1, []], [11, 1, []], [12, 1, ["formal"]],
+    [13, 1, ["formal", "access"]], [15, 1, ["formal", "access"]], [16, 0, ["formal", "access"]],
+    [16, 1, ["formal", "access", "receiver"]]]) {
+    trace.length = 0;
+    let work = 0;
+    let created = 0;
+    const actual = product.readLayoutSelector(arrow, (cost, count) => {
+      work += cost;
+      created += count;
+      return work <= maximum && created <= records ? null : stop;
+    });
+    assert.deepEqual(trace, expected);
+    if (maximum === 16 && records === 1) {
+      assert.equal(actual.kind, "complete");
+      assert.equal(actual.value.arrow === arrow && actual.value.formal === formal && actual.value.access === access
+        && actual.value.receiver === receiver, true);
+    } else assert.equal(actual.kind === "resource-stop" && actual.stop === stop, true);
+  }
+  const nested = await source("(record: Header) => record.owner.payload");
+  assert.deepEqual(product.readLayoutSelector(nested, () => null),
+    { kind: "invalid", fault: { kind: "invalid-selector", at: nested.body.expression.id } });
 });
 
 after(async () => {
@@ -171,9 +1055,252 @@ test("HIR pure walkers handle a genuine 100000-level declared syntax chain itera
   assert.equal(actual.length, depth + 1);
   assert.equal(actual.every((node, ordinal) => node.id === ordinal), true, "complete dense deep preorder");
   assert.equal(actual[0] === expression && actual[depth] === leaf, true, "original root and deepest leaf survive");
+  assert.equal(product.unparenthesizedExpression(expression) === leaf, true);
+  assert.equal(product.unparenthesizedExpression(leaf) === leaf, true);
+  const assertion = syntax("AsExpression", 0, { expression });
+  assert.equal(product.unparenthesizedExpression(assertion) === assertion, true);
 });
 
 const constructorInputs = (count, nullOptionals, reversed) => syntaxConstructorInputs(syntax, nodeList, count, nullOptionals, reversed);
+
+test("HIR contextual tuple assertion borrows only the authored literal, context and admitted source edges", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function selected(flag: boolean): readonly [boolean, true] { return <const>(([flag, true])); }
+    export function direct(flag: boolean): readonly [boolean, true] { return [flag, true] as readonly [boolean, true]; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [selected, direct] = module.tree.statements.nodes.map(node => node.body.statements.nodes[0].expression);
+  const expected = selected.tsonic.views.contextual.value;
+  const outer = selected.expression;
+  const inner = outer.expression;
+  const literal = inner.expression;
+  const output = { kind: "complete", value: { product: expected, literal: literal.id } };
+  const isTuple = type => readType(captured.value.types, type).kind === "tuple";
+  const read = node => product.checkedContextualTupleAssertionOf(node, isTuple, () => null);
+  assert.equal(selected.kind, "TypeAssertionExpression");
+  assert.equal(outer.kind, "ParenthesizedExpression");
+  assert.equal(inner.kind, "ParenthesizedExpression");
+  assert.equal(literal.kind, "ArrayLiteralExpression");
+  assert.deepEqual(read(selected), output);
+  assert.deepEqual(read(direct), { kind: "complete", value: null });
+  assert.deepEqual(read({ ...selected, expression: { ...selected.expression, parent: literal.id } }), { kind: "complete", value: null });
+  const reads = [];
+  const retainedInner = { ...inner, get expression() { reads.push("inner operand"); return literal; } };
+  const retainedOuter = { ...outer, get expression() { reads.push("outer operand"); return retainedInner; } };
+  const retainedAssertion = { ...selected, get expression() { reads.push("assertion operand"); return retainedOuter; } };
+  const events = ["assertion operand", "outer operand", "inner operand", "original tuple", "contextual tuple"];
+  const finalWork = 6;
+  for (let maximumWork = 0; maximumWork <= finalWork; maximumWork += 1) {
+    reads.length = 0;
+    const account = createAccount({ maximumWork, maximumResultEntries: 0 });
+    const inspect = () => product.checkedContextualTupleAssertionOf(retainedAssertion, type => {
+      reads.push(type === expected ? "contextual tuple" : "original tuple");
+      return isTuple(type);
+    }, () => chargeWork(account, 1));
+    const result = inspect();
+    if (maximumWork === finalWork) {
+      assert.deepEqual(result, output);
+      assert.equal(remainingWork(account), 0);
+    } else {
+      assert.equal(result.kind === "resource-stop" && result.stop === accountFailure(account)
+        && result.stop.dimension === "work" && result.stop.maximum === maximumWork, true, `work ${maximumWork}`);
+      const retry = inspect();
+      assert.equal(retry.kind === "resource-stop" && retry.stop === result.stop, true, `sticky work ${maximumWork}`);
+    }
+    assert.deepEqual(reads, events.slice(0, Math.max(0, maximumWork - 1)), `work ${maximumWork}`);
+  }
+});
+
+test("HIR tuple product proof follows admitted binding ordinals, not arbitrary initializer descendants", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { accountFailure, chargeResultEntries, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function hole(flag: boolean): null { const [, [absent, other]] = <const>([flag, <const>[null, flag]]); return absent; }
+    export function typed(flag: boolean): null { const [[absent, other]]: readonly [readonly [null, boolean]] = [[null, flag]]; return absent; }
+    export function asserted(flag: boolean): null { const [[absent, other]] = [[null, flag]] as readonly [readonly [null, boolean]]; return absent; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const source = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [hole, typed, asserted] = source.tree.statements.nodes.map(node => node.body.statements.nodes[0].declarationList.declarations.nodes[0]);
+  const assertion = hole.initializer;
+  const grouping = assertion.expression;
+  const outer = grouping.expression;
+  const nested = outer.elements.nodes[1];
+  const inner = nested.expression;
+  assert.equal(assertion.kind, "TypeAssertionExpression");
+  assert.equal(grouping.kind, "ParenthesizedExpression");
+  assert.equal(nested.kind, "TypeAssertionExpression");
+  assert.equal(inner.kind, "ArrayLiteralExpression");
+  const values = [outer.elements.nodes[0], outer.elements.nodes[1]];
+  const reads = [];
+  const nestedValues = [...inner.elements.nodes];
+  Object.defineProperties(nestedValues, {
+    0: { get() { reads.push("first inner element"); return inner.elements.nodes[0]; } },
+    1: { get() { reads.push("second inner element"); return inner.elements.nodes[1]; } },
+  });
+  const retainedInner = { ...inner, elements: { ...inner.elements, nodes: nestedValues } };
+  const retainedNested = { ...nested, get expression() { reads.push("nested assertion operand"); return retainedInner; } };
+  Object.defineProperties(values, {
+    0: { get() { assert.fail("a hole must not pull an operand for a nested pattern"); } },
+    1: { get() { reads.push("nested operand"); return retainedNested; } },
+  });
+  const retainedOuter = { ...outer, elements: { ...outer.elements, nodes: values } };
+  const retainedGrouping = { ...grouping, get expression() { reads.push("grouping operand"); return retainedOuter; } };
+  const retainedAssertion = { ...assertion, get expression() { reads.push("assertion operand"); return retainedGrouping; } };
+  const owned = { ...hole, get initializer() { reads.push("initializer"); return retainedAssertion; } };
+  const invoke = (node, admit) => {
+    const visited = [];
+    const stop = product.visitCheckedInferredTupleProducts(node, admit, literal => { visited.push(literal.id); return null; });
+    return { stop, visited };
+  };
+  let work = 0;
+  let entries = 0;
+  assert.deepEqual(invoke(owned, (units, records) => { work += units; entries += records; return null; }),
+    { stop: null, visited: [outer.id, inner.id] });
+  assert.deepEqual([work, entries], [17, 2]);
+  const getterSteps = [[1, "initializer"], [3, "assertion operand"], [4, "grouping operand"], [8, "nested operand"],
+    [10, "nested assertion operand"], [13, "first inner element"], [16, "second inner element"]];
+  assert.deepEqual(reads, getterSteps.map(([, event]) => event));
+  for (const [limits, lastStep, dimension] of [
+    ...Array.from({ length: work }, (_, cap) => [{ maximumWork: cap, maximumResultEntries: entries }, cap, "work"]),
+    [{ maximumWork: work, maximumResultEntries: 0 }, 4, "result-entries"],
+    [{ maximumWork: work, maximumResultEntries: 1 }, 10, "result-entries"],
+    [{ maximumWork: work, maximumResultEntries: entries }, work, null],
+  ]) {
+    reads.length = 0;
+    const account = createAccount(limits);
+    const admit = (units, records) => chargeWork(account, units) ?? chargeResultEntries(account, records);
+    const result = invoke(owned, admit);
+    const label = JSON.stringify(limits);
+    if (dimension === null) {
+      assert.equal(result.stop, null, label);
+      assert.equal(remainingWork(account), 0);
+    } else {
+      assert.equal(result.stop === accountFailure(account) && result.stop?.dimension === dimension, true, label);
+      const retry = invoke(owned, admit);
+      assert.equal(retry.stop === result.stop, true, label);
+      assert.deepEqual(retry.visited, [], label);
+    }
+    assert.deepEqual(result.visited, [[4, outer.id], [10, inner.id]].filter(([step]) => step <= lastStep).map(([, id]) => id), label);
+    assert.deepEqual(reads, getterSteps.filter(([step]) => step <= lastStep).map(([, event]) => event), label);
+  }
+  reads.length = 0;
+  const absent = createAccount({ maximumWork: 1, maximumResultEntries: 0 });
+  assert.deepEqual(invoke({ ...hole, get initializer() { reads.push("initializer"); return null; } },
+    (units, records) => chargeWork(absent, units) ?? chargeResultEntries(absent, records)), { stop: null, visited: [] });
+  assert.deepEqual(reads, ["initializer"]);
+  assert.equal(remainingWork(absent), 0);
+  assert.deepEqual(invoke({ ...typed, get initializer() { assert.fail("an annotated binding does not select the inferred product"); } }, () => null),
+    { stop: null, visited: [] });
+  assert.deepEqual(invoke({ ...asserted, initializer: { ...asserted.initializer,
+    get expression() { assert.fail("a written assertion owns its operand context"); },
+  } }, () => null), { stop: null, visited: [] });
+});
+
+test("HIR structural walk pays before checked roots, required children and ordered list elements", async () => {
+  const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf("export function sum(): number { 1 + 2; return 3; }");
+  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
+  const block = checked.bodies.find(body => body.root.kind === "Block").root;
+  const first = block.statements.nodes[0];
+  assert.equal(first.kind, "ExpressionStatement");
+  const original = first.expression;
+  assert.equal(original.kind, "BinaryExpression");
+  const reads = [];
+  const binary = { ...original,
+    get modifiers() { reads.push("modifiers"); return original.modifiers; },
+    get left() { reads.push("left"); return original.left; },
+    get type() { reads.push("nullable type"); return original.type; },
+    get operatorToken() { reads.push("operator"); return original.operatorToken; },
+    get right() { reads.push("right"); return original.right; },
+  };
+  const invoke = (maximum, roots) => {
+    const account = createAccount({ maximumWork: maximum, maximumResultEntries: 0 });
+    const step = () => chargeWork(account, 1);
+    const result = product.walkSyntaxForest(roots, { root: step, edge: step, node: step, initializer: step,
+      structure: () => null, list: () => null });
+    if (result.kind === "resource-limit") assert.equal(result === accountFailure(account), true);
+    assert.equal(remainingWork(account), 0);
+    return result;
+  };
+  const prefix = [
+    [], ["root"], ["root", "modifiers"], ["root", "modifiers", "left"],
+    ["root", "modifiers", "left", "nullable type"],
+    ["root", "modifiers", "left", "nullable type", "operator"],
+    ["root", "modifiers", "left", "nullable type", "operator"],
+    ["root", "modifiers", "left", "nullable type", "operator", "right"],
+    ["root", "modifiers", "left", "nullable type", "operator", "right"],
+  ];
+  const binarySlot = { path: "real.binary", read: () => { reads.push("root"); return binary; } };
+  for (const [maximum, expected] of prefix.entries()) {
+    reads.length = 0;
+    const result = invoke(maximum, [binarySlot]);
+    assert.deepEqual(reads, expected, `paid prefix at ${maximum}`);
+    assert.equal(result.kind, maximum < 8 ? "resource-limit" : "complete");
+    if (result.kind === "complete") {
+      assertNodes([...result.value.nodes()], [binary, original.left, original.operatorToken, original.right], "one admitted preorder");
+      const hold = value => ({ kind: "copied", value: () => value });
+      const copied = product.copySyntaxForest(result.value, { BinaryExpression: hold, NumericLiteral: hold }, () => null, null);
+      const image = copied.value.nodeOf(binary);
+      assert.equal(image.left === copied.value.nodeOf(original.left) && image.right === copied.value.nodeOf(original.right)
+        && image.operatorToken === copied.value.nodeOf(original.operatorToken), true, "all exact child images materialize before their parent");
+      assert.equal(result.value.firstRootSize, 4);
+    }
+  }
+
+  const expression = { ...first, get expression() { reads.push("required expression"); return first.expression; } };
+  reads.length = 0;
+  assert.equal(invoke(2, [{ path: "required", read: () => expression }]).kind, "resource-limit");
+  assert.deepEqual(reads, [], "an expression statement's child is not a nullable presence test");
+  reads.length = 0;
+  assert.equal(invoke(3, [{ path: "required", read: () => expression }]).kind, "resource-limit");
+  assert.deepEqual(reads, ["required expression"], "the one paid edge may now pull its required child");
+  const returned = block.statements.nodes[1];
+  assert.equal(returned.kind, "ReturnStatement");
+  const returning = { ...returned, get expression() { reads.push("nullable expression"); return returned.expression; } };
+  reads.length = 0;
+  assert.equal(invoke(2, [{ path: "nullable", read: () => returning }]).kind, "resource-limit");
+  assert.deepEqual(reads, ["nullable expression"], "the paid parent may test a genuinely nullable reference");
+  const noValue = { ...returned, get expression() { reads.push("null expression"); return null; } };
+  reads.length = 0;
+  assert.equal(invoke(2, [{ path: "null", read: () => noValue }]).kind, "complete");
+  assert.deepEqual(reads, ["null expression"], "absence adds no invented edge charge");
+
+  const siblings = block.statements.nodes.map((node, index) => ({ node, index }));
+  const nodes = new Array(siblings.length);
+  for (const { node, index } of siblings) Object.defineProperty(nodes, index, { get() { reads.push(`row ${index}`); return node; } });
+  const root = { ...block, get statements() { reads.push("list header"); return { ...block.statements, nodes }; } };
+  const slot = { path: "real.body", read: () => root };
+  for (const [maximum, expected] of [[1, []], [2, ["list header"]], [3, ["list header", "row 0"]]]) {
+    reads.length = 0;
+    assert.equal(invoke(maximum, [slot]).kind, "resource-limit");
+    assert.deepEqual(reads, expected);
+  }
+  const leaf = original.left;
+  const ordinary = { root: () => null, edge: () => null, node: () => null, initializer: () => null,
+    structure: () => null, list: () => null };
+  assert.equal(invoke(0, []).kind, "complete", "empty root inventory does not invent a paid edge");
+  const shared = { ...binary, left: leaf, right: leaf };
+  const owned = product.walkSyntaxForest([{ path: "first", read: () => shared }, { path: "same", read: () => leaf }], ordinary);
+  assert.equal(owned.kind, "complete");
+  assertNodes([...owned.value.nodes()], [shared, leaf, original.operatorToken], "shared child and root stay the same actual record");
+  assert.equal(owned.value.wireOf(leaf), 1);
+  const cyclic = { ...block, statements: { ...block.statements, nodes: [] } };
+  cyclic.statements.nodes.push(cyclic);
+  assert.throws(() => product.walkSyntaxForest([{ path: "cycle", read: () => cyclic }], ordinary),
+    { name: "TypeError", message: "Syntax object cycle at cycle.statements.nodes[0]" });
+});
 
 test("HIR closed syntax constructors preserve authored direct children across null, empty, one and ordered several", () => {
   for (const [count, nullOptionals, reversed] of [[0, true, false], [0, false, false], [1, false, false], [3, false, false], [3, false, true]]) {
@@ -184,6 +1311,163 @@ test("HIR closed syntax constructors preserve authored direct children across nu
         `lazy ${row.node.kind}/${count}/${nullOptionals}/${reversed}`);
     }
   }
+});
+
+test("HIR checked image preserves qualified nodes and stops before the next actual syntax payload", async () => {
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+  const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
+  const { createProjectionInventory, finishProjection, prepareBindingsProjection, prepareComponentProjection, prepareParameterProjection } =
+    await import("../../packages/host/dist/ir-program/program-values.js");
+  const { prepareCoreProjection } = await import("../../packages/host/dist/ir-program/instantiate-phase.js");
+  const { checkedSourceViews } = await import("../../packages/host/dist/pipeline/checked-inputs.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    export function z(value: string): string { return value; }
+    export function a(value: string, flag: boolean): string { return z(value); }
+    function pair<T>(value: T): [T, boolean] { return [value, true]; }
+    export function numeric(value: number): [number, boolean] { return pair(value); }
+    export function flag(value: boolean): [boolean, boolean] { return pair(value); }
+    class Original<T> { constructor(value: T) {} }
+    class Allocated<U> extends Original<U> {}
+    class Child extends Allocated<boolean> { constructor(value: boolean) { super(value); } }
+    export function construct(value: boolean) { return new Allocated<boolean>(value); }
+  `);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", JSON.stringify(source.diagnostics));
+  const interner = source.value.types;
+  const checked = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const publication = fixture.types.exportTypes(interner, { maximumWork: 1000000, maximumCreatedRecords: 1000000 });
+  assert.equal(publication.kind, "complete");
+  const rewrite = publicationRewrite(publication.value);
+  const nodes = product.indexSyntaxTree(checked.tree);
+  const [first, second] = nodes.filter(node => node.kind === "Identifier");
+  assert.ok(first && second);
+  const firstCore = first.tsonic.core;
+  const forest = () => product.walkSyntaxForest([{ path: "first", read: () => first }, { path: "second", read: () => second },
+    { path: "module", read: () => checked.tree },
+    ...checked.bodies.map(body => ({ path: body.body, read: () => body.root }))],
+  { root: () => null, node: () => null, edge: () => null, initializer: () => null,
+    structure: () => null, list: () => null }).value;
+  const callable = checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration"
+    && node.tsonic.signatures.some(row => row.signature !== rewrite.signature(row.signature)));
+  const ordinaryCall = checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration" && node.name?.text === "a");
+  const run = checked.bodies.find(row => row.root === ordinaryCall?.body);
+  assert.ok(callable && run && run.locals.length > 0);
+  const reads = [];
+  for (const [index, node] of [first, second].entries()) {
+    const captured = node.tsonic;
+    Object.defineProperty(node, "tsonic", { configurable: true, get() { reads.push(index); return captured; } });
+  }
+  const success = value => ({ kind: "copied", value });
+  const original = { kind: "resource-limit", dimension: "work", maximum: 167 };
+  const copy = (maximumWork, maximumCreatedRecords, stopAt = null) => {
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+      typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+    const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const result = product.copyCheckedModule(checked, forest(), {
+      admit, syntaxNode: () => admit(1, 2),
+      type: value => success(rewrite.type(value)), signature: value => success(rewrite.signature(value)),
+      bindings: value => value === stopAt ? { kind: "refused", stop: original } : finishProjection(scan, prepareBindingsProjection(scan, value), rewrite),
+      parameter: value => finishProjection(scan, prepareParameterProjection(scan, () => value), rewrite),
+      component: value => finishProjection(scan, prepareComponentProjection(scan, value, "test.actualComponent", path => assert.fail(path)), rewrite),
+      core: value => value === stopAt ? { kind: "refused", stop: original }
+        : finishProjection(scan, prepareCoreProjection(scan, value, "test.actualCore", path => assert.fail(path)), rewrite),
+    });
+    return { result, meter };
+  };
+  for (const [work, entries] of [[0, 1000000], [1, 1000000], [1000000, 0], [1000000, 1]]) {
+    const { result, meter } = copy(work, entries);
+    assert.equal(result.kind, "refused");
+    assert.equal(result.stop === (meter.failure ?? accountFailure(meter.account)), true);
+    assert.deepEqual(Object.keys(result), ["kind", "stop"]);
+    assert.deepEqual(reads, []);
+  }
+  const inside = copy(1000000, 1000000, firstCore).result;
+  assert.equal(inside.kind === "refused" && inside.stop === original, true);
+  assert.deepEqual(Object.keys(inside), ["kind", "stop"]);
+  assert.deepEqual(reads, [0], "an actual first payload refusal leaves the next original payload unread");
+  reads.length = 0;
+  const firstCopy = copy(1000000, 1000000).result;
+  assert.equal(firstCopy.kind, "copied");
+  assert.deepEqual(reads, [0, 1]);
+  const { module, syntax } = firstCopy.value;
+  assert.equal(module.tree === syntax.sourceFileOf(checked.tree), true);
+  assert.equal(module.bodies.find(body => body.body === run.body).root === syntax.bodyRootOf(run.root), true);
+  assert.equal(module.tree.statements.nodes.find(node => node.id === callable.id) === syntax.nodeOf(callable), true);
+  assert.equal(syntax.nodeOf({ ...callable }), null, "equal checked values have no pointer-image authority");
+  const realLocal = run.locals.find(local => local.checkerSlot.kind === "available"
+    && rewrite.type(local.checkerSlot.value) !== local.checkerSlot.value);
+  assert.ok(realLocal, "the actual local carries a nonidentity type remap");
+  const copiedLocal = module.bodies.find(body => body.body === run.body).locals[realLocal.id];
+  assert.equal(copiedLocal.checkerSlot.value, rewrite.type(realLocal.checkerSlot.value));
+  const candidate = run.candidateLists[0].candidates.find(row => row.bindings.kind === "available");
+  assert.ok(candidate);
+  const copiedCandidate = module.bodies.find(body => body.body === run.body).candidateLists[0].candidates
+    .find(row => row.ordinal === candidate.ordinal);
+  const remap = values => values.map(value => value.kind === "rigid" ? value : { ...value, type: rewrite.type(value.type) });
+  const bindings = candidate.bindings.value;
+  assert.deepEqual(copiedCandidate.bindings.value, {
+    classBindings: remap(bindings.classBindings), methodBindings: remap(bindings.methodBindings),
+    capturedBindings: remap(bindings.capturedBindings), selfBindings: remap(bindings.selfBindings),
+  });
+  assert.equal(copiedCandidate.conditionalFailure === candidate.conditionalFailure, true);
+  const genericBodies = checked.bodies.filter(body => body.candidateLists.some(list =>
+    list.candidates.some(row => row.contributions.length > 0)));
+  assert.equal(genericBodies.length, 2);
+  let movedContribution = false;
+  for (const body of genericBodies) {
+    const before = body.candidateLists[0].candidates[0].contributions;
+    const after = module.bodies.find(row => row.body === body.body).candidateLists[0].candidates[0].contributions;
+    assert.deepEqual(before.map(row => row.role), ["argument", "context"]);
+    assert.deepEqual(after.map(row => row.component.path.map(step => step.kind)), [["parameter"], ["result", "tuple-element"]]);
+    for (const [position, original] of before.entries()) {
+      assert.equal(original.type.kind, "available");
+      if (rewrite.type(original.type.value) !== original.type.value || original.component.path.some(step =>
+        "signature" in step && rewrite.signature(step.signature) !== step.signature)) movedContribution = true;
+      assert.deepEqual(after[position], { ...original, component: { ...original.component,
+        path: original.component.path.map(step => "signature" in step ? { ...step, signature: rewrite.signature(step.signature) } : step) },
+        type: { kind: "available", value: rewrite.type(original.type.value) } });
+    }
+  }
+  assert.equal(movedContribution, true, "actual generic evidence crosses a nonidentity type or signature mapping");
+  assert.deepEqual(syntax.nodeOf(callable).tsonic.signatures.map(row => row.signature),
+    callable.tsonic.signatures.map(row => rewrite.signature(row.signature)));
+  const constructions = nodes.filter(node => node.kind === "NewExpression"
+    || node.kind === "CallExpression" && node.expression.kind === "SuperKeyword");
+  assert.equal(constructions.length, 2);
+  for (const construction of constructions) {
+    const application = construction.tsonic.application.value;
+    const target = syntax.nodeOf(construction);
+    const mapped = target.tsonic.application.value;
+    const { selection } = application;
+    assert.notEqual(selection.offer, selection.originalSignature);
+    assert.equal(mapped.kind, application.kind);
+    assert.equal(target.tsonic.views.read.value, rewrite.type(construction.tsonic.views.read.value));
+    assert.equal(mapped.resolvedSignature.value, rewrite.signature(application.resolvedSignature.value));
+    assert.deepEqual(mapped.selection, {
+      targetClass: selection.targetClass, instance: rewrite.type(selection.instance),
+      offer: rewrite.signature(selection.offer), originalSignature: rewrite.signature(selection.originalSignature),
+      originalOwner: selection.originalOwner,
+    });
+    assert.equal(mapped.selection.instance !== selection.instance || mapped.selection.offer !== selection.offer
+      || mapped.selection.originalSignature !== selection.originalSignature, true);
+  }
+  const view = checkedSourceViews([{ module: checked, nodes }]);
+  const qualified = { kind: "body", value: { body: run.body, node: run.root.id } };
+  const crossed = { kind: "body", value: { body: checked.bodies.find(body => body !== run).body, node: run.root.id } };
+  assert.equal(view.nodeOf(qualified) === run.root, true);
+  assert.equal(view.nodeOf(crossed), null);
+  const contributions = candidate.contributions;
+  let contributionRead = false;
+  Object.defineProperty(candidate, "contributions", { configurable: true, get() { contributionRead = true; return contributions; } });
+  const nested = copy(1000000, 1000000, candidate.bindings.value).result;
+  assert.deepEqual(Object.keys(nested), ["kind", "stop"]);
+  assert.equal(nested.kind === "refused" && nested.stop === original, true);
+  assert.equal(contributionRead, false, "the next real nested vector is not read after a candidate binding refusal");
 });
 
 test("HIR lazy child pulls never expand or read beyond an admitted NodeList prefix", () => {
@@ -219,12 +1503,18 @@ const unavailable = (reason = "not-provided") => ({ kind: "unavailable", reason,
 
 test("generic captured facts preserve the complete original diagnostic and dependency cause relation", () => {
   const value = moduleWith();
-  const causes = capturedCauses(moduleIdentity, definitionIdentity, bodyIdentity);
+  const causes = [...capturedCauses(moduleIdentity, definitionIdentity, bodyIdentity), ...[
+    { kind: "execution-result", execution: "opaque provided count 1" },
+    { kind: "execution-source-node", execution: "opaque provided count 2", node: { body: bodyIdentity, node: 0 } },
+  ].map(position => ({ kind: "unit", unit: { request: { query: "bodyFactsOf", key: "first" }, position } }))];
   value.tree.tsonic.core.provider = { kind: "unavailable", reason: "checker-error", causes };
   const actual = roundtrip(value, "original captured causes");
   assert.deepEqual(actual.value.tree.tsonic.core.provider.causes, causes);
   assert.equal(actual.text.includes("causes=[diagnostic("), true);
   assert.equal(product.parseHir(actual.text.replace(/, causes=\[[^\n]*?\]\)/u, ")")).kind, "invalid-text");
+  assert.equal(product.parseHir(actual.text.replace("execution-source-node(execution=", "execution-source-node(removed=")).kind, "invalid-text");
+  assert.equal(product.parseHir(actual.text.replace('execution-source-node(execution="opaque provided count 2", node=NodeRef(',
+    'execution-source-node(execution="opaque provided count 2", node=ItemNodeRef(')).kind, "invalid-text");
   const group = causes.find(cause => cause.kind === "unit" && cause.unit.position.kind === "inference-variable").unit.position.group;
   assert.equal(actual.text.includes(`group=${JSON.stringify(group)}`), true,
     actual.text.slice(actual.text.indexOf("inference-variable"), actual.text.indexOf("inference-variable") + 200));
@@ -233,7 +1523,7 @@ test("generic captured facts preserve the complete original diagnostic and depen
 });
 const emptyBindings = () => ({ classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] });
 const emptyScope = () => ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] });
-const absentCore = () => ({ provider: available(null), markers: available({ struct: null, field: null, defaultValue: null, jsString: false }),
+const absentCore = () => ({ provider: available(null), markers: available({ struct: null, field: null, defaultValue: null, jsString: false, application: available(null) }),
   pointerType: available(null), pointerOperation: available(null), fieldBinding: available(null), recordBinding: available(null),
   attribute: available(null), safety: available(null), argumentPassing: available(null), flowState: available(null) });
 const emptyViews = () => ({ read: unavailable(), declared: available(null), contextual: available(null) });
@@ -247,13 +1537,14 @@ const violation = (rule, site, value) => ({ rule, site, detail: [{ kind: "text",
 
 function constructorMetadata(node) {
   const declaration = () => ({ ...declarationFacts(), definition: definitionIdentity });
-  const variable = () => ({ ...declarationFacts(), declaration: { kind: "definition", definition: definitionIdentity }, declaredType: available(null), initializer: null });
-  const checkedClass = () => ({ ...declaration(), parameters: [], heritage: [], members: [] });
+  const variable = () => ({ ...declarationFacts(), declaration: { kind: "definition", definition: definitionIdentity }, declaredType: available(null), inferredTypeBound: null, initializer: null });
+  const checkedClass = () => ({ ...declaration(), parameters: [], members: [] });
   switch (node.kind) {
     case "Identifier": case "PrivateIdentifier": case "QualifiedName": return nameMetadata();
     case "ComputedPropertyName": case "ImportAttribute": case "PropertyAssignment": case "ShorthandPropertyAssignment":
       return { core: absentCore(), key: unavailable(), origins: unavailable() };
-    case "VariableDeclaration": case "Parameter": case "PropertySignature": case "PropertyDeclaration": case "EnumMember": return variable();
+    case "VariableDeclaration": case "Parameter": case "PropertySignature": case "PropertyDeclaration": return variable();
+    case "EnumMember": return { ...variable(), valueSource: null };
     case "VariableDeclarationList": return { core: absentCore(), disposal: [] };
     case "ObjectBindingPattern": case "ArrayBindingPattern": case "BindingElement":
       return { core: absentCore(), declaration: null, declaredType: available(null) };
@@ -263,7 +1554,8 @@ function constructorMetadata(node) {
     case "ClassDeclaration": case "InterfaceDeclaration": return checkedClass();
     case "ClassExpression": return { ...expressionMetadata(), ...checkedClass() };
     case "TypeAliasDeclaration": case "JSTypeAliasDeclaration": return { ...declaration(), parameters: [], type: unavailable() };
-    case "EnumDeclaration": case "ModuleDeclaration": return { ...declaration(), members: [] };
+    case "EnumDeclaration": return { ...declaration(), nominal: definitionIdentity, members: [] };
+    case "ModuleDeclaration": return { ...declaration(), members: [] };
     case "ImportDeclaration": case "JSImportDeclaration": case "NamespaceImport": case "ImportEqualsDeclaration": case "ImportClause": case "ImportSpecifier":
       return { core: absentCore(), target: unavailable(), bindings: [] };
     case "ExportAssignment": return declaration();
@@ -281,7 +1573,7 @@ function constructorMetadata(node) {
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": return { core: absentCore(), role: "value", value: emptyValue() };
     case "NullKeyword": case "TrueKeyword": case "FalseKeyword": case "ThisKeyword": case "SuperKeyword": case "ImportKeyword":
       return { core: absentCore(), role: "value", value: emptyValue() };
-    case "ExpressionWithTypeArguments": return { core: absentCore(), role: "heritage", type: unavailable(), definition: unavailable() };
+    case "ExpressionWithTypeArguments": return { core: absentCore(), role: "heritage", type: unavailable(), declarations: unavailable() };
     case "ArrayLiteralExpression": case "ObjectLiteralExpression": return { core: absentCore(), role: "assignment-pattern", views: emptyViews() };
     case "CallExpression": case "NewExpression": case "TaggedTemplateExpression": return { ...expressionMetadata(), application: unavailable() };
     case "PropertyAccessExpression": case "ElementAccessExpression":
@@ -293,13 +1585,14 @@ function constructorMetadata(node) {
     case "TypeParameter": return { ...declaration(), parameter: {
       declaration: definitionIdentity, constraint: null, default: null,
     } };
+    case "FunctionType": case "ConstructorType": return { ...typeMetadata(), ...declaration() };
     case "AnyKeyword": case "BigIntKeyword": case "BooleanKeyword": case "IntrinsicKeyword": case "NeverKeyword":
     case "NumberKeyword": case "ObjectKeyword": case "StringKeyword": case "SymbolKeyword": case "UndefinedKeyword":
     case "UnknownKeyword": case "VoidKeyword": case "UnionType": case "IntersectionType": case "ConditionalType":
     case "TypeOperator": case "InferType": case "ArrayType": case "IndexedAccessType": case "TypeReference":
     case "LiteralType": case "ThisType": case "TypePredicate": case "TypeQuery": case "MappedType": case "TypeLiteral":
     case "TupleType": case "NamedTupleMember": case "OptionalType": case "RestType": case "ParenthesizedType":
-    case "FunctionType": case "ConstructorType": case "TemplateLiteralType": case "TemplateLiteralTypeSpan":
+    case "TemplateLiteralType": case "TemplateLiteralTypeSpan":
     case "JSDocTypeExpression": case "JSDocNonNullableType": case "JSDocNullableType": case "JSDocAllType":
     case "JSDocVariadicType": case "JSDocOptionalType": case "JSDocSignature": case "JSDocNameReference": case "ImportType": case "JSDocTypeLiteral":
       return typeMetadata();
@@ -349,6 +1642,276 @@ test("HIR every genuinely checked syntax arm has a complete text roundtrip in it
       roundtrip((constructorModule(node)), `checked text/${node.kind}/${count}/${nullOptionals}/${reversed}`);
 });
 
+test("HIR copies the complete Checked constructor inventory through one paid postorder image", async () => {
+  const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
+  const hold = value => ({ kind: "copied", value });
+  const project = source => {
+    const meter = createInstantiationMeter({ maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 1,
+      typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const read = () => admit(1, 0);
+    const forest = product.walkSyntaxForest([{ path: "candidate.tree", read: () => source.tree }], {
+      root: read, node: read, edge: read, initializer: () => admit(1, 1), structure: () => admit(1, 1), list: read,
+    });
+    assert.equal(forest.kind, "complete");
+    return product.copyCheckedModule(source, forest.value, {
+      admit, syntaxNode: () => admit(1, 1),
+      type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold,
+    });
+  };
+  for (const [count, nullOptionals, reversed] of [[0, true, false], [0, false, false], [1, false, false], [3, false, true]]) {
+    for (const node of checkedConstructorInputs(count, nullOptionals, reversed)) {
+      const label = `${node.kind}/${count}/${nullOptionals}/${reversed}`;
+      const text = product.printHir(constructorModule(node));
+      const original = product.parseHir(text);
+      assert.equal(original.kind, "parsed", label);
+      const originals = product.indexSyntaxTree(original.value.tree);
+      const selected = originals.find(value => value.kind === node.kind);
+      const reads = [];
+      const watch = (value, field, display = field) => {
+        const raw = value[field];
+        Object.defineProperty(value, field, { get() {
+          reads.push(display);
+          return raw;
+        } });
+        return raw;
+      };
+      const expectedReads = [];
+      const expectFields = (...fields) => {
+        for (const field of fields) {
+          expectedReads.push(field);
+          watch(selected, field);
+        }
+      };
+      const expectList = (field, list) => {
+        if (list === null) return;
+        const rows = watch(list, "nodes", field + " vector");
+        watch(list, "loc", field + " range");
+        expectedReads.push(field + " vector", field + " range");
+        expectVector(field, rows);
+      };
+      const expectVector = (field, rows) => {
+        if (rows === null) return;
+        for (let position = 0; position < rows.length; position += 1) {
+          const label = field + " " + position;
+          watch(rows, position, label);
+          expectedReads.push(label);
+        }
+      };
+      if (selected.kind === "NamedTupleMember") {
+        expectFields("dotDotDotToken", "name", "questionToken", "type");
+      } else if (selected.kind === "TupleType" || selected.kind === "UnionType" || selected.kind === "IntersectionType") {
+        const field = selected.kind === "TupleType" ? "elements" : "types";
+        expectedReads.push(field);
+        expectList(field, watch(selected, field));
+      } else if (selected.kind === "MappedType") {
+        expectedReads.push("members");
+        const members = watch(selected, "members");
+        expectFields("readonlyToken", "typeParameter", "nameType", "questionToken", "type");
+        expectList("members", members);
+      } else if (selected.kind === "FunctionType" || selected.kind === "ConstructorType" || selected.kind === "ArrowFunction") {
+        expectedReads.push("modifiers", "typeParameters");
+        const modifiers = watch(selected, "modifiers");
+        const typeParameters = watch(selected, "typeParameters");
+        expectList("modifiers", modifiers);
+        expectList("typeParameters", typeParameters);
+        expectedReads.push("parameters");
+        expectList("parameters", watch(selected, "parameters"));
+        expectFields("type", "fullSignature");
+        if (selected.kind === "ArrowFunction") expectFields("asteriskToken", "equalsGreaterThanToken", "body");
+      } else if (["CallSignature", "ConstructSignature", "Constructor", "IndexSignature", "MethodSignature", "MethodDeclaration", "GetAccessor", "SetAccessor", "JSDocSignature"].includes(selected.kind)) {
+        const modified = selected.kind !== "CallSignature" && selected.kind !== "ConstructSignature" && selected.kind !== "JSDocSignature";
+        const method = selected.kind === "MethodDeclaration" || selected.kind === "GetAccessor" || selected.kind === "SetAccessor";
+        if (modified) expectedReads.push("modifiers");
+        expectedReads.push("typeParameters");
+        const modifiers = modified ? watch(selected, "modifiers") : null;
+        const typeParameters = watch(selected, "typeParameters");
+        expectList("modifiers", modifiers);
+        if (method) expectFields("asteriskToken");
+        if (method || selected.kind === "MethodSignature") expectFields("name", "postfixToken");
+        expectList("typeParameters", typeParameters);
+        expectedReads.push("parameters");
+        expectList("parameters", watch(selected, "parameters"));
+        expectFields("type", "fullSignature");
+        if (selected.kind === "Constructor") expectFields("asteriskToken");
+        if (method || selected.kind === "Constructor") expectFields("body");
+      } else if (selected.kind === "PropertyDeclaration" || selected.kind === "PropertySignature" || selected.kind === "ClassStaticBlockDeclaration") {
+        expectedReads.push("modifiers");
+        expectList("modifiers", watch(selected, "modifiers"));
+        if (selected.kind === "ClassStaticBlockDeclaration") expectFields("body");
+        else expectFields("name", "postfixToken", "type", "initializer");
+      } else if (["ImportDeclaration", "JSImportDeclaration", "ExportDeclaration", "ImportEqualsDeclaration", "ModuleDeclaration",
+        "ExportAssignment", "NamespaceExportDeclaration"].includes(selected.kind)) {
+        expectedReads.push("modifiers");
+        expectList("modifiers", watch(selected, "modifiers"));
+        switch (selected.kind) {
+          case "ImportDeclaration": case "JSImportDeclaration": expectFields("importClause", "moduleSpecifier", "attributes"); break;
+          case "ExportDeclaration": expectFields("exportClause", "moduleSpecifier", "attributes"); break;
+          case "ImportEqualsDeclaration": expectFields("name", "moduleReference"); break;
+          case "ModuleDeclaration": expectFields("asteriskToken", "name", "body"); break;
+          case "ExportAssignment": expectFields("type", "expression"); break;
+          case "NamespaceExportDeclaration": expectFields("name"); break;
+        }
+      } else if (selected.kind === "ImportType") {
+        expectedReads.push("typeArguments");
+        const argumentsList = watch(selected, "typeArguments");
+        expectFields("argument", "attributes", "qualifier");
+        expectList("typeArguments", argumentsList);
+      } else if (selected.kind === "ImportClause") {
+        expectFields("name", "namedBindings");
+      } else if (selected.kind === "ImportSpecifier" || selected.kind === "ExportSpecifier") {
+        expectFields("propertyName", "name");
+      } else if (selected.kind === "NamespaceImport" || selected.kind === "NamespaceExport") {
+        expectFields("name");
+      } else if (selected.kind === "NamedImports" || selected.kind === "NamedExports") {
+        expectedReads.push("elements");
+        expectList("elements", watch(selected, "elements"));
+      } else if (selected.kind === "JsxElement" || selected.kind === "JsxFragment") {
+        const element = selected.kind === "JsxElement";
+        expectFields(element ? "openingElement" : "openingFragment");
+        expectedReads.push("children");
+        expectList("children", watch(selected, "children"));
+        expectFields(element ? "closingElement" : "closingFragment");
+      } else if (selected.kind === "JsxAttributes") {
+        expectedReads.push("properties");
+        expectList("properties", watch(selected, "properties"));
+      } else if (selected.kind === "JsxOpeningElement" || selected.kind === "JsxSelfClosingElement") {
+        expectedReads.push("typeArguments");
+        const args = watch(selected, "typeArguments");
+        expectFields("tagName");
+        expectList("typeArguments", args);
+        expectFields("attributes");
+      } else if (selected.kind === "JsxNamespacedName") {
+        expectFields("namespace", "name");
+      } else if (selected.kind === "JsxClosingElement") {
+        expectFields("tagName");
+      } else if (selected.kind === "JsxAttribute") {
+        expectFields("name", "initializer");
+      } else if (selected.kind === "JsxExpression") {
+        expectFields("dotDotDotToken", "expression");
+      } else if (selected.kind === "JSDoc") {
+        expectedReads.push("tags", "comment");
+        const tags = watch(selected, "tags");
+        expectList("comment", watch(selected, "comment"));
+        expectList("tags", tags);
+      } else if (selected.kind === "SyntaxList" || selected.kind === "JSDocTypeLiteral") {
+        const field = selected.kind === "SyntaxList" ? "children" : "jsDocPropertyTags";
+        expectedReads.push(field);
+        expectVector(field, watch(selected, field));
+      } else if (selected.kind.startsWith("JSDoc") && selected.kind.endsWith("Tag")) {
+        expectedReads.push("comment");
+        const comment = watch(selected, "comment");
+        expectFields("tagName");
+        switch (selected.kind) {
+          case "JSDocTypeTag": case "JSDocReturnTag": case "JSDocSatisfiesTag": case "JSDocThrowsTag": case "JSDocThisTag": case "JSDocOverloadTag":
+            expectFields("typeExpression"); break;
+          case "JSDocTemplateTag":
+            expectFields("constraint");
+            expectedReads.push("typeParameters");
+            expectList("typeParameters", watch(selected, "typeParameters"));
+            break;
+          case "JSDocSeeTag": expectFields("nameExpression"); break;
+          case "JSDocImplementsTag": case "JSDocAugmentsTag": expectFields("className"); break;
+          case "JSDocImportTag": expectFields("importClause", "moduleSpecifier", "attributes"); break;
+          case "JSDocCallbackTag": case "JSDocTypedefTag": expectFields("typeExpression", "name"); break;
+          case "JSDocParameterTag": case "JSDocPropertyTag": expectFields("name", "typeExpression"); break;
+        }
+        expectList("comment", comment);
+      } else if (["JSDocNameReference", "JSDocLink", "JSDocLinkPlain", "JSDocLinkCode"].includes(selected.kind)) {
+        expectFields("name");
+      } else if (["JSDocTypeExpression", "JSDocNonNullableType", "JSDocNullableType", "JSDocVariadicType", "JSDocOptionalType"].includes(selected.kind)) {
+        expectFields("type");
+      } else if (selected.kind === "TypeParameter") {
+        expectedReads.push("modifiers");
+        expectList("modifiers", watch(selected, "modifiers"));
+        expectFields("name", "constraint", "expression", "defaultType");
+      } else if (selected.kind === "TypePredicate") {
+        expectFields("assertsModifier", "parameterName", "type");
+      } else if (selected.kind === "ImportAttribute") {
+        expectFields("name", "value");
+      } else if (selected.kind === "ImportAttributes" || selected.kind === "TemplateLiteralType" || selected.kind === "TemplateExpression") {
+        if (selected.kind !== "ImportAttributes") expectFields("head");
+        const field = selected.kind === "ImportAttributes" ? "attributes" : "templateSpans";
+        expectedReads.push(field);
+        expectList(field, watch(selected, field));
+      } else if (selected.kind === "TemplateLiteralTypeSpan") {
+        expectFields("type", "literal");
+      } else if (selected.kind === "TemplateSpan") {
+        expectFields("expression", "literal");
+      } else if (selected.kind === "QualifiedName") {
+        expectFields("left", "right");
+      } else if (selected.kind === "MetaProperty") {
+        expectFields("name");
+      } else if (selected.kind === "YieldExpression") {
+        expectFields("asteriskToken", "expression");
+      } else if (selected.kind === "SyntheticReferenceExpression") {
+        expectFields("expression", "thisArg");
+      } else if (selected.kind === "Decorator") {
+        expectFields("expression");
+      } else if (selected.kind === "TypeAssertionExpression") {
+        expectFields("type", "expression");
+      } else if (selected.kind === "TaggedTemplateExpression" || selected.kind === "ExpressionWithTypeArguments") {
+        expectedReads.push("typeArguments");
+        const args = watch(selected, "typeArguments");
+        if (selected.kind === "TaggedTemplateExpression") expectFields("tag", "questionDotToken");
+        else expectFields("expression");
+        expectList("typeArguments", args);
+        if (selected.kind === "TaggedTemplateExpression") expectFields("template");
+      } else if (selected.kind === "PropertyAssignment" || selected.kind === "ShorthandPropertyAssignment") {
+        expectedReads.push("modifiers");
+        expectList("modifiers", watch(selected, "modifiers"));
+        expectFields("name", "postfixToken", "type");
+        if (selected.kind === "PropertyAssignment") expectFields("initializer");
+        else expectFields("equalsToken", "objectAssignmentInitializer");
+      } else if (selected.kind === "PropertyAccessExpression" || selected.kind === "ElementAccessExpression") {
+        expectedReads.push("expression", "questionDotToken", selected.kind === "PropertyAccessExpression" ? "name" : "argumentExpression");
+        for (const field of expectedReads) watch(selected, field);
+      } else if (selected.kind === "VariableDeclaration" || selected.kind === "BindingElement") {
+        const fields = selected.kind === "VariableDeclaration" ? ["name", "exclamationToken", "type", "initializer"]
+          : ["dotDotDotToken", "propertyName", "name", "initializer"];
+        expectedReads.push(...fields);
+        for (const field of fields) watch(selected, field);
+      } else if (selected.kind === "ArrayLiteralExpression" || selected.kind === "ObjectLiteralExpression"
+        || selected.kind === "VariableDeclarationList" || selected.kind === "ArrayBindingPattern" || selected.kind === "ObjectBindingPattern") {
+        const field = selected.kind === "ObjectLiteralExpression" ? "properties"
+          : selected.kind === "VariableDeclarationList" ? "declarations" : "elements";
+        const list = watch(selected, field);
+        const rows = watch(list, "nodes");
+        watch(list, "loc");
+        expectedReads.push(field, "nodes", "loc");
+        for (let position = 0; position < rows.length; position += 1) {
+          const display = "element " + position;
+          watch(rows, position, display);
+          expectedReads.push(display);
+        }
+      } else if (selected.kind === "VariableStatement") {
+        const modifiers = watch(selected, "modifiers");
+        expectedReads.push("modifiers");
+        if (modifiers !== null) {
+          watch(modifiers, "nodes");
+          watch(modifiers, "loc");
+          expectedReads.push("nodes", "loc");
+        }
+        watch(selected, "declarationList");
+        expectedReads.push("declarationList");
+      }
+      const image = project(original.value);
+      assert.equal(image.kind, "copied", label);
+      assert.deepEqual(reads, expectedReads, label);
+      const { module, syntax } = image.value;
+      assert.equal(module.tree === module.bodies[0].root, true, label);
+      assert.equal(module.tree !== original.value.tree && syntax.sourceFileOf(original.value.tree) === module.tree, true, label);
+      assert.equal(product.printHir(module) === text, true, label);
+      const projected = product.indexSyntaxTree(module.tree);
+      assert.equal(projected.length, originals.length, label);
+      for (const [position, source] of originals.entries()) {
+        assert.equal(syntax.nodeOf(source) === projected[position], true, `${label}/${source.kind}`);
+        assert.equal(syntax.nodeOf({ ...source }) === null, true, `${label}/foreign/${source.kind}`);
+      }
+    }
+  }
+});
+
 for (const kind of ["WithStatement", "EnumMember", "FunctionDeclaration"])
   test(`HIR ${kind} retains its actual declared field order and named modifier-list shape`, () => {
     for (const [count, nullOptionals, reversed] of [[0, true, false], [0, false, false], [1, false, false], [3, false, false], [3, false, true]]) {
@@ -390,8 +1953,85 @@ function moduleWith(statements = []) {
   numberSyntaxFixture(tree);
   return { module: moduleIdentity, tree, items: [], bodies: [{ body: bodyIdentity, owner: definitionIdentity,
     params: [], locals: [], root: tree, captures: [], scopes: [], asynchronous: false, generator: false,
-    candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], checkerDiagnostics: [], obligations: [] };
+    candidateLists: [], nestedBodies: [] }], exports: [], bindings: [], moduleLinks: [], callableFamilies: [], checkerDiagnostics: [], obligations: [] };
 }
+
+test("checked declaration scopes retain lexical, static, explicit receiver and nominal ownership", () => {
+  const templates = new Map(checkedConstructorInputs(1, false, false).map(node => [node.kind, node]));
+  const node = (kind, fields = {}) => ({ ...structuredClone(templates.get(kind)), ...fields });
+  const identity = (...names) => ids.encodeDefId({ module: moduleIdentity, segments: names.map(name => ({ name, ordinal: 0 })) });
+  const parameter = (name, definition) => {
+    const source = node("TypeParameter");
+    return { ...source, name: nameExpression(name), tsonic: { ...source.tsonic, definition,
+      parameter: { declaration: definition, constraint: null, default: null } } };
+  };
+  const declaration = (kind, definition, fields) => {
+    const source = node(kind, fields);
+    return { ...source, tsonic: { ...source.tsonic, definition } };
+  };
+  const classOwner = identity("Outer");
+  const classParameter = identity("Outer", "Item");
+  const interfaceOwner = identity("Interface");
+  const interfaceParameter = identity("Interface", "Item");
+  const inner = identity("Outer", "method", "Inner");
+  const field = declaration("PropertyDeclaration", identity("Outer", "field"), { modifiers: nodeList([syntax("ReadonlyKeyword", 0)]) });
+  const staticField = declaration("PropertyDeclaration", identity("Outer", "method", "Inner", "field"), { modifiers: nodeList([syntax("StaticKeyword", 0)]) });
+  const innerClass = declaration("ClassDeclaration", inner, { typeParameters: null, members: nodeList([staticField]) });
+  const protectedMethod = declaration("MethodDeclaration", identity("Outer", "method"), { modifiers: null, typeParameters: null,
+    parameters: nodeList([node("Parameter", { name: nameExpression("value") })]), body: syntax("Block", 0, { statements: nodeList([innerClass]) }) });
+  const receiver = declaration("MethodDeclaration", identity("Outer", "receiver"), { modifiers: null, typeParameters: null,
+    parameters: nodeList([node("Parameter", { name: nameExpression("this") })]) });
+  const solo = declaration("Constructor", identity("Outer", "constructor"), { modifiers: null, typeParameters: null, parameters: nodeList([]) });
+  const staticBlock = declaration("ClassStaticBlockDeclaration", identity("Outer", "static"), {});
+  const rootClass = declaration("ClassDeclaration", classOwner, { typeParameters: nodeList([parameter("Item", classParameter)]),
+    members: nodeList([field, protectedMethod, receiver, solo, staticBlock]) });
+  const call = declaration("CallSignature", identity("Interface", "call"), { typeParameters: null, parameters: nodeList([]) });
+  const construct = declaration("ConstructSignature", identity("Interface", "construct"), { typeParameters: null, parameters: nodeList([]) });
+  const iface = declaration("InterfaceDeclaration", interfaceOwner, { typeParameters: nodeList([parameter("Item", interfaceParameter)]),
+    members: nodeList([call, construct]) });
+  const freeField = declaration("PropertySignature", identity("Alias", "field"), {});
+  const freeMethod = declaration("MethodSignature", identity("Alias", "method"), { typeParameters: null,
+    parameters: nodeList([node("Parameter", { name: node("ObjectBindingPattern") })]) });
+  const aliasOwner = identity("Alias");
+  const aliasParameter = identity("Alias", "Item");
+  const alias = declaration("TypeAliasDeclaration", aliasOwner, { typeParameters: nodeList([parameter("Item", aliasParameter)]),
+    type: node("TypeLiteral", { members: nodeList([freeField, freeMethod]) }) });
+  const closure = declaration("ArrowFunction", identity("closure"), { typeParameters: null });
+  const namedFunction = declaration("FunctionDeclaration", identity("named"), { typeParameters: null });
+  const functionValue = declaration("FunctionExpression", identity("functionValue"), { typeParameters: null });
+  const root = moduleWith();
+  root.tree.statements = nodeList([rootClass, iface, alias, namedFunction, syntax("ExpressionStatement", 0, { expression: closure }),
+    syntax("ExpressionStatement", 0, { expression: functionValue })]);
+  const nodes = indexSyntaxTree(root.tree);
+  for (const [index, syntaxNode] of nodes.entries()) syntaxNode.id = index;
+  for (const syntaxNode of nodes) for (const child of childrenOfSyntax(syntaxNode)) child.parent = syntaxNode.id;
+  for (const entry of [rootClass, innerClass, field, staticField, protectedMethod, receiver, solo, staticBlock, iface, call, construct,
+    alias, freeField, freeMethod, closure, namedFunction, functionValue]) root.items.push({ definition: entry.tsonic.definition, node: entry.id });
+  const absent = identity("absent");
+  const missingNode = identity("missingNode");
+  root.items.push({ definition: missingNode, node: nodes.length });
+  const crossedClass = identity("crossedClass");
+  root.items.push({ definition: crossedClass, node: rootClass.id });
+  const scopes = product.deriveDeclarationScopes(root, nodes);
+  const scope = entry => scopes.bindingScopeOf(entry.tsonic.definition);
+  assert.equal(scopes.module === root, true);
+  assert.deepEqual(scope(field), { ...emptyScope(), classParameters: [classParameter], selfOwners: [classOwner] });
+  assert.deepEqual(scope(receiver), { ...emptyScope(), classParameters: [classParameter] });
+  assert.deepEqual(scope(staticField), { ...emptyScope(), capturedParameters: [classParameter], selfOwners: [classOwner] });
+  assert.deepEqual(scope(staticBlock), emptyScope());
+  assert.deepEqual(scope(call), { ...emptyScope(), classParameters: [interfaceParameter], selfOwners: [interfaceOwner] });
+  assert.deepEqual(scope(construct), scope(call));
+  assert.deepEqual(scope(freeField), { ...emptyScope(), classParameters: [aliasParameter] });
+  assert.deepEqual(scope(freeMethod), { ...emptyScope(), capturedParameters: [aliasParameter] });
+  assert.deepEqual(scope(namedFunction), emptyScope());
+  assert.deepEqual(scope(functionValue), emptyScope());
+  assert.deepEqual(scopes.nominalOf(interfaceOwner), { kind: "declared", facets: ["instance"] });
+  for (const definition of [classOwner, inner])
+    assert.deepEqual(scopes.nominalOf(definition), { kind: "declared", facets: ["instance", "value"] });
+  for (const definition of [crossedClass, absent, missingNode]) assert.equal(scopes.nominalOf(definition), null);
+  for (const definition of [absent, missingNode]) assert.equal(scopes.bindingScopeOf(definition), null);
+  assert.throws(() => product.deriveDeclarationScopes(root, nodes.slice(1)), /not the module's own/u);
+});
 
 function fixtureChildren(node) {
   switch (node.kind) {
@@ -431,6 +2071,7 @@ function fixtureChildren(node) {
       ...(node.initializer === null ? [] : [node.initializer])];
     case "ExpressionStatement": case "AwaitExpression": case "SpreadElement": case "ParenthesizedExpression":
     case "DeleteExpression": case "TypeOfExpression": case "VoidExpression": return [node.expression];
+    case "ReturnStatement": return node.expression === null ? [] : [node.expression];
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": return [node.operand];
     case "YieldExpression": return [...(node.asteriskToken === null ? [] : [node.asteriskToken]), ...(node.expression === null ? [] : [node.expression])];
     case "ForInStatement": case "ForOfStatement": return [...(node.awaitModifier === null ? [] : [node.awaitModifier]), node.initializer, node.expression, node.statement];
@@ -532,6 +2173,7 @@ function contextFor(value, additions = {}, additionalModules = []) {
     bindingScopeOf: definition => declarations.has(definition) ? emptyScope() : null,
     bindingScopeAt: reference => lexicalScopes.get(JSON.stringify(reference)) ?? null,
     nominalOf: definition => { assert.fail(`unexpected nominal lookup: ${definition}`); },
+    nativeArrayAnnotationOf: () => null,
     nodeOf: reference => checkedNodes.get(JSON.stringify(reference)) ?? null,
     localExists: reference => declaredLocals.has(JSON.stringify(reference)), ...additions };
 }
@@ -679,12 +2321,826 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 });
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
-  assert.deepStrictEqual(Object.keys(product).sort(), ["callableEndpointKey", "childrenOfSyntax", "createModuleBindingViews", "hasOverloadEndpoints", "indexSyntaxTree", "isModuleBindingKind", "iterateChildrenOfSyntax", "iterateSyntaxChildEdges", "orderPragmaArguments", "parseHir", "printHir", "projectExportDeclarations", "resolveModuleBinding", "selectedEndpointRoleFaults", "verifyHir", "walkSyntaxTree"]);
+  assert.deepStrictEqual(Object.keys(product).sort(), [
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
+    "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
+    "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
+    "visitCheckedClassInitializers", "visitCheckedInferredTupleProducts", "walkSyntaxForest", "walkSyntaxTree", "writableRootStorageOf",
+  ]);
   assert.deepStrictEqual(readdirSync(resolve(repository, "packages/host/src/ir-hir")).filter(name => name.endsWith(".ts")).sort(),
     ownedSources.map(path => basename(path)).sort());
 });
 
-test("HIR canonical nearest-binding views preserve all targets, qualification, cycles and exact F1 joins", () => {
+test("one admitted Checked content image retains detached roots and independent evidence without merging equal inputs", async () => {
+  const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf("export function selected(flag: boolean = true): boolean { return flag; }");
+  const copiedInput = product.parseHir(product.printHir(checked));
+  assert.equal(copiedInput.kind, "parsed");
+  const expression = checked.tree.statements.nodes[0].parameters.nodes[0].initializer;
+  const foreign = copiedInput.value.tree.statements.nodes[0].parameters.nodes[0].initializer;
+  assert.equal(expression.id, foreign.id);
+  assert.equal(expression === foreign, false);
+  const forest = () => product.walkSyntaxForest([
+    { path: "candidate.checked-default", read: () => expression },
+    { path: "evidence.tree", read: () => checked.tree },
+    { path: "foreign.checked-default", read: () => foreign },
+  ], { root: () => null, node: () => null, edge: () => null, initializer: () => null,
+    structure: () => null, list: () => null }).value;
+  const seen = [];
+  const hold = value => ({ kind: "copied", value });
+  const copy = (maximumWork, maximumCreatedRecords) => {
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+      typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const result = product.copyCheckedContent(forest(), { admit, syntaxNode: node => {
+      const stop = admit(1, 1);
+      if (stop === null) seen.push(node);
+      return stop;
+    }, type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+    return { result, meter };
+  };
+  for (const [work, records] of [[1, 100000], [100000, 1]]) {
+    const { result, meter } = copy(work, records);
+    assert.equal(result.kind, "refused");
+    assert.equal(result.stop === (meter.failure ?? accountFailure(meter.account)), true);
+    assert.deepEqual(Object.keys(result), ["kind", "stop"]);
+    assert.equal(seen.length, 0);
+  }
+  const { result } = copy(100000, 100000);
+  assert.equal(result.kind, "copied");
+  const actual = result.value.projectModule(checked);
+  assert.equal(actual.kind, "copied");
+  const borrowedAgain = result.value.projectModule(checked);
+  assert.equal(borrowedAgain.kind === "copied" && borrowedAgain.value.module.tree === actual.value.module.tree, true);
+  const selected = actual.value.module.tree.statements.nodes[0].parameters.nodes[0].initializer;
+  assert.equal(selected === result.value.syntax.nodeOf(expression), true);
+  assert.equal(selected === result.value.syntax.nodeOf(foreign), false);
+  assert.equal(result.value.syntax.nodeOf(foreign) !== null, true);
+  assert.equal(seen.filter(node => node === expression).length, 1);
+  assert.equal(seen.filter(node => node === foreign).length, 1);
+});
+
+test("independent checked roots extend one image without changing the settled prefix", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf("export function selected(flag: boolean = true): boolean { return flag; }");
+  const expression = checked.tree.statements.nodes[0].parameters.nodes[0].initializer;
+  const independent = product.parseHir(product.printHir(checked));
+  assert.equal(independent.kind, "parsed");
+  const distinct = independent.value.tree.statements.nodes[0].parameters.nodes[0].initializer;
+  assert.equal(expression.id, distinct.id);
+  const entry = (path, value) => ({ path, read: () => value });
+  const hold = value => ({ kind: "copied", value });
+  const admitted = [];
+  const walk = { root: () => null, edge: () => null, initializer: () => null, structure: () => null, list: () => null,
+    node: value => { admitted.push(value); return null; } };
+  const project = { admit: () => null, syntaxNode: () => null, type: hold, signature: hold, bindings: hold,
+    parameter: hold, component: hold, core: hold };
+  let prefix = null;
+  const complete = product.projectCheckedContent([entry("candidate", expression)], walk, project, ready => {
+    prefix = ready;
+    assert.equal(admitted.length === 1 && admitted[0] === expression, true);
+    assert.equal(ready.nodeOf(expression)?.id, expression.id);
+    assert.equal(ready.nodeOf(distinct), null);
+    return hold([entry("evidence", checked.tree), entry("distinct", distinct)]);
+  });
+  assert.equal(complete.kind, "copied");
+  const final = complete.value.syntax;
+  assert.equal(prefix.nodeOf(distinct), null);
+  assert.equal(final.nodeOf(expression) === prefix.nodeOf(expression), true);
+  assert.equal(final.nodeOf(distinct) !== null && final.nodeOf(distinct) !== final.nodeOf(expression), true);
+  assert.equal(final.sourceFileOf(checked.tree).statements.nodes[0].parameters.nodes[0].initializer === final.nodeOf(expression), true);
+  assert.equal(admitted.filter(value => value === expression).length, 1);
+  const stop = { kind: "resource-limit", dimension: "work", maximum: 0 };
+  const refused = product.projectCheckedContent([entry("candidate", expression)], walk, { ...project, admit: () => stop },
+    () => assert.fail("candidate refusal does not open the evidence producer"));
+  assert.equal(refused.kind === "refused" && refused.stop === stop, true);
+});
+
+test("an authentic syntax forest has exactly one consuming materialization", async () => {
+  const { createInstantiationMeter, admitCheckedProjection } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const body = () => fixture.checkedModuleOf("export function use(): void { return; }").checked.tree.statements.nodes[0].body;
+  const capture = roots => {
+    const graph = product.walkSyntaxForest(roots.map(root => ({ path: "body", read: () => root })), {
+      root: () => null, edge: () => null, node: () => null, initializer: () => null,
+      structure: () => null, list: () => null,
+    });
+    assert.equal(graph.kind, "complete");
+    return graph.value;
+  };
+  const first = body();
+  const other = body();
+  const own = capture([first, first]);
+  const foreign = capture([other]);
+  for (const field of ["permission", "postorder", "blockOf", "binaryOf", "parameterInitializerOf"])
+    assert.equal(Object.hasOwn(own, field), false, field);
+  assert.equal(Array.isArray(own.nodes()), false);
+  const attempt = (forest, admission) => product.copySyntaxForest(forest, {}, admission, null);
+  const poison = () => assert.fail("a re-paired field must not run");
+  const once = attempt({ ...own, permission: poison, get postorder() { return poison(); }, blockOf: foreign.structureOf,
+    nodes: poison, wireOf: poison, structureOf: poison }, () => null);
+  const correct = once;
+  const otherImage = attempt(foreign, () => null);
+  assert.equal(correct.kind === "copied" && otherImage.kind === "copied", true);
+  assert.equal(correct.value.nodeOf(other) === null && otherImage.value.nodeOf(first) === null, true, "independent pointer namespaces");
+  const ready = correct.value.bodyRootOf(first);
+  const original = ready.statements.nodes[0];
+  assert.equal(ready.statements.nodes.length, 1);
+  assert.equal(correct.value.bodyRootOf(first) === ready, true);
+  assert.throws(() => attempt({ ...own, permission: () => undefined, get postorder() { return poison(); } }, poison), /one consuming materialization/u);
+  assert.throws(() => attempt({ ...foreign, copy: own.copy }, poison), /one consuming materialization/u);
+  assert.throws(() => product.copyCheckedContent(own, { get admit() { assert.fail("repeat opened the projection"); } }),
+    /one consuming materialization/u);
+  assert.equal(ready.statements.nodes[0] === original, true);
+  const empty = capture([]);
+  assert.equal(attempt(empty, poison).kind, "copied");
+  assert.throws(() => attempt(empty, poison), /one consuming materialization/u);
+
+  for (const [maximumWork, maximumCreatedRecords] of [[0, 100000], [100000, 0]]) {
+    const forest = capture([body()]);
+    const meter = createInstantiationMeter({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+      typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+    const stopped = product.copyCheckedContent(forest, { admit: (work, records) => admitCheckedProjection(meter, work, records),
+      get syntaxNode() { assert.fail("initial resource refusal cannot prepare a syntax node"); } });
+    assert.equal(stopped.kind === "refused" && stopped.stop === (meter.failure ?? accountFailure(meter.account)), true);
+    assert.throws(() => product.copyCheckedContent(forest, { get admit() { assert.fail("refused forest was opened again"); } }),
+      /one consuming materialization/u);
+  }
+});
+
+test("prepared syntax discovery cannot read another node after returning or refusing", () => {
+  const stored = { prepare: null };
+  const stop = { kind: "resource-limit", dimension: "work", maximum: 0 };
+  let work = 0;
+  const start = result => product.prepareSyntaxCopy({}, () => { work++; return stop; }, prepare => {
+    stored.prepare = prepare;
+    return result;
+  });
+  const poison = { get kind() { assert.fail("closed preparation opened a node"); } };
+  const ready = start({ kind: "copied", value: { postorder: [], wireOf: () => undefined } });
+  assert.throws(() => stored.prepare(poison), /one consuming materialization/u);
+  assert.equal(ready.value(null).kind, "copied");
+  assert.throws(() => ready.value(null), /one consuming materialization/u);
+  assert.equal(start({ kind: "refused", stop }).stop === stop, true);
+  assert.throws(() => stored.prepare(poison), /one consuming materialization/u);
+  assert.equal(work, 0);
+});
+
+test("Checked module, callable and formal receipts retain each acquired structural field once", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf("export function selected(flag: boolean = true): boolean { return flag; }");
+  const source = checked.tree;
+  const callable = source.statements.nodes[0];
+  const formalList = callable.parameters;
+  const parameter = formalList.nodes[0];
+  const body = callable.body;
+  const initializer = parameter.initializer;
+  const name = parameter.name;
+  const type = parameter.type;
+  const crossed = { ...parameter, get initializer() { assert.fail("foreign receipt must not read its original field"); } };
+  const reads = [];
+  const headers = [];
+  let sealed = false;
+  const watch = (owner, field, into, label = field) => {
+    const original = owner[field];
+    Object.defineProperty(owner, field, { get() {
+      assert.equal(sealed, false, label);
+      into.push(label);
+      return original;
+    } });
+  };
+  for (const field of ["modifiers", "dotDotDotToken", "name", "questionToken", "type", "initializer"]) watch(parameter, field, reads);
+  for (const field of ["languageVariant", "statements", "endOfFileToken"]) watch(source, field, headers);
+  for (const field of ["modifiers", "typeParameters", "name", "parameters", "type", "fullSignature", "body"]) watch(callable, field, headers);
+  watch(formalList, "loc", headers, "formal list range");
+  watch(formalList.nodes, 0, headers, "formal list row");
+  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+  const hold = value => ({ kind: "copied", value });
+  const invoke = (maximumRecords, finish) => {
+    const meter = createInstantiationMeter(limits(100000, maximumRecords));
+    const step = () => chargeInstantiationWork(meter);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const graph = product.walkSyntaxForest([{ path: "module", read: () => checked.tree }], {
+      root: step, edge: step, node: step, initializer: () => admit(1, 1),
+      structure: node => admit(node.kind === "Block" ? 9 : 7, 2), list: step,
+    });
+    if (graph.kind !== "complete") return { graph, stop: meter.failure ?? accountFailure(meter.account) };
+    if (!finish) return { graph };
+    sealed = true;
+    return { graph, image: product.copyCheckedContent(graph.value,
+      { admit, syntaxNode: () => admit(1, 1), type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold }) };
+  };
+  const denied = invoke(0, false);
+  assert.equal(denied.graph === denied.stop, true);
+  assert.deepEqual(reads, []);
+  assert.deepEqual(headers, []);
+  const success = invoke(100000, true);
+  assert.equal(success.graph.kind, "complete");
+  assert.equal(success.image.kind, "copied");
+  const actual = success.image.value.syntax.parameterOf(parameter);
+  const output = success.image.value.syntax.sourceFileOf(source).statements.nodes[0];
+  assert.equal(output === success.image.value.syntax.statementOf(callable), true);
+  assert.equal(output.parameters.nodes[0] === actual, true);
+  assert.equal(output.body === success.image.value.syntax.bodyRootOf(body), true);
+  assert.equal(success.image.value.syntax.parameterOf(crossed) === null, true);
+  assert.equal(actual.name === success.image.value.syntax.nodeOf(name), true);
+  assert.equal(actual.type === success.image.value.syntax.nodeOf(type), true);
+  assert.equal(actual.initializer === success.image.value.syntax.nodeOf(initializer), true);
+  assert.deepEqual(reads, ["modifiers", "dotDotDotToken", "name", "questionToken", "type", "initializer"]);
+  assert.deepEqual(headers, ["languageVariant", "statements", "modifiers", "typeParameters", "name", "parameters",
+    "formal list range", "formal list row", "type", "fullSignature", "body", "endOfFileToken"]);
+});
+
+test("Checked formal and binding defaults share their one admitted value and exact initializer body", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { inventoryRecord } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf(`
+    export function choose(source: { first: boolean; second?: boolean }, flag: boolean = !true): boolean {
+      const { first: left, second = !left } = source;
+      return flag && second;
+    }
+  `);
+  assert.deepEqual(fixture.verifyChecked(checked, interner), []);
+  const original = product.printHir(checked);
+  const parsed = product.parseHir(original);
+  assert.equal(parsed.kind, "parsed");
+  const callable = checked.tree.statements.nodes[0];
+  const [required, formal] = callable.parameters.nodes;
+  const [undecorated, binding] = callable.body.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes;
+  const formalDefault = formal.initializer;
+  const bindingDefault = binding.initializer;
+  const foreignDefault = parsed.value.tree.statements.nodes[0].parameters.nodes[1].initializer;
+  assert.equal(foreignDefault.id === formalDefault.id && foreignDefault !== formalDefault, true);
+  const phases = [formalDefault, formalDefault.operand, bindingDefault, bindingDefault.operand];
+  assert.deepEqual(phases.map(node => node.kind), ["PrefixUnaryExpression", "TrueKeyword", "PrefixUnaryExpression", "Identifier"]);
+  const opened = [];
+  const events = [];
+  let current;
+  let sealed = false;
+  const trace = label => {
+    assert.equal(sealed, false, label);
+    events.push({ label, work: InvocationAccount.stateOf(current.account).work, records: current.created });
+  };
+  const watch = (row, field, label) => {
+    const raw = row[field];
+    Object.defineProperty(row, field, { get() { trace(label); return raw; } });
+  };
+  for (const [node, label] of [[required, "required formal"], [formal, "defaulted formal"],
+    [undecorated, "direct binding"], [binding, "defaulted binding"]]) watch(node, "initializer", label);
+  for (const [position, node] of phases.entries()) {
+    const payload = node.tsonic;
+    assert.equal(payload.role, "value");
+    watch(node, "tsonic", `phase:${position}`);
+    for (const field of ["role", "core", "value"]) watch(payload, field, `${field}:${position}`);
+  }
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
+  const hold = value => ({ kind: "copied", value });
+  const run = bounds => {
+    opened.length = 0;
+    events.length = 0;
+    sealed = false;
+    const meter = createInstantiationMeter(bounds);
+    current = meter;
+    const scan = { meter };
+    const work = () => chargeInstantiationWork(meter);
+    const admit = (units, records) => admitCheckedProjection(meter, units, records);
+    const prepared = product.projectCheckedContent([{ path: "module", read: () => checked.tree }], {
+      root: work, edge: work, node: work,
+      initializer: node => {
+        const stop = admit(1, 1);
+        if (stop === null) opened.push(node);
+        return stop;
+      },
+      structure: node => inventoryRecord(scan, 5) ?? inventoryRecord(scan, node.kind === "Block" ? 2 : 0),
+      list: node => node.kind === "BinaryExpression" ? work() : inventoryRecord(scan, 2),
+    }, {
+      admit, syntaxNode: node => inventoryRecord(scan, node.kind === "ExcludedExpression" ? 6 : 5),
+      type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold,
+    }, prefix => {
+      assert.equal(prefix.nodeOf(formalDefault) !== null && prefix.nodeOf(bindingDefault) !== null, true);
+      trace("independent evidence");
+      sealed = true;
+      return hold(null);
+    });
+    const result = prepared.kind === "copied" ? prepared.value.projectModule(checked) : prepared;
+    return { result, prepared, stop: meter.failure ?? accountFailure(meter.account), work: InvocationAccount.stateOf(meter.account).work,
+      records: meter.created };
+  };
+  const earned = run(limits);
+  assert.equal(earned.result.kind, "copied");
+  assert.deepEqual(events.map(event => event.label), ["required formal", "defaulted formal", "direct binding", "defaulted binding",
+    ...phases.flatMap((unused, index) => ["phase", "role", "core", "value"].map(field => `${field}:${index}`)), "independent evidence"]);
+  assert.equal(opened.length === 4 && opened.every((row, position) => row === [required, formal, undecorated, binding][position]), true);
+  const expected = [...events];
+  const { module, syntax } = earned.result.value;
+  const selected = syntax.parameterOf(formal);
+  const copiedBinding = syntax.nodeOf(binding);
+  assert.equal(syntax.parameterOf(required).initializer, null);
+  assert.equal(syntax.nodeOf(undecorated).initializer, null);
+  for (const [slot, source, root] of [[selected, formal, formalDefault], [copiedBinding, binding, bindingDefault]]) {
+    const placement = checked.bodies.find(row => row.root === root);
+    const copied = module.bodies.find(row => row.body === placement.body);
+    assert.equal(copied.owner, placement.owner);
+    assert.equal(slot.initializer === copied.root && copied.root === syntax.bodyRootOf(root) && copied.root !== root, true);
+    assert.equal(slot.tsonic.declaration === source.tsonic.declaration, true);
+  }
+  assert.equal(product.printHir(module), original);
+  assert.deepEqual(fixture.verifyChecked(module, interner), []);
+  assert.equal(syntax.nodeOf(foreignDefault), null);
+  const crossed = { ...checked, bodies: checked.bodies.map(row => row.root === formalDefault ? { ...row, root: foreignDefault } : row) };
+  assert.throws(() => earned.prepared.value.projectModule(crossed), /use its actual admitted roots/u);
+  for (const [field, end, coordinate, dimension] of [
+    ["maximumWork", earned.work, "work", "work"], ["maximumCreatedRecords", earned.records, "records", "created-records"],
+  ]) {
+    for (let cap = 0; cap < end; cap += 1) {
+      const label = `${field}:${cap}`;
+      const attempt = run({ ...limits, [field]: cap });
+      assert.equal(attempt.result.kind === "refused" && attempt.result.stop === attempt.stop && attempt.stop.dimension === dimension, true, label);
+      assert.deepEqual(events, expected.filter(event => event[coordinate] <= cap), label);
+      assert.deepEqual(Object.keys(attempt.result), ["kind", "stop"], label);
+    }
+  }
+  assert.equal(run({ ...limits, maximumWork: earned.work, maximumCreatedRecords: earned.records }).result.kind, "copied");
+});
+
+test("Checked branch, operand and annotation slots are read once before the completed image", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(
+    "export function choose(flag: boolean): boolean { if (flag) return !flag; return (flag ? false : true) as boolean; }");
+  const block = checked.tree.statements.nodes[0].body;
+  const branch = block.statements.nodes[0];
+  const unary = branch.thenStatement.expression;
+  const annotated = block.statements.nodes[1].expression;
+  const conditional = annotated.expression.expression;
+  assert.deepEqual([branch.kind, unary.kind, annotated.kind, conditional.kind],
+    ["IfStatement", "PrefixUnaryExpression", "AsExpression", "ConditionalExpression"]);
+  const reads = [];
+  let sealed = false;
+  const watch = (node, field, label) => {
+    const original = node[field];
+    Object.defineProperty(node, field, { get() {
+      assert.equal(sealed, false, `${label} was read after discovery`);
+      reads.push(label);
+      return original;
+    } });
+    return original;
+  };
+  const condition = watch(branch, "expression", "if condition");
+  const then = watch(branch, "thenStatement", "then");
+  watch(unary, "operand", "unary operand");
+  watch(branch, "elseStatement", "else");
+  watch(annotated, "expression", "annotated expression");
+  const type = watch(annotated, "type", "annotation");
+  for (const field of ["condition", "questionToken", "whenTrue", "colonToken", "whenFalse"])
+    watch(conditional, field, field);
+  const defaults = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
+  const hold = value => ({ kind: "copied", value });
+  const run = limits => {
+    sealed = false;
+    reads.length = 0;
+    const meter = createInstantiationMeter(limits);
+    const unit = () => chargeInstantiationWork(meter);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const forest = product.walkSyntaxForest([{ path: "module", read: () => checked.tree }], {
+      root: unit, edge: unit, node: unit, list: unit,
+      initializer: () => admit(1, 1), structure: node => admit(node.kind === "Block" ? 9 : 7, 2),
+    });
+    if (forest.kind !== "complete") return { result: { kind: "refused", stop: forest }, stop: meter.failure ?? accountFailure(meter.account) };
+    sealed = true;
+    const result = product.copyCheckedContent(forest.value,
+      { admit, syntaxNode: () => admit(1, 1), type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+    return { result, stop: meter.failure ?? accountFailure(meter.account), work: limits.maximumWork - remainingWork(meter.account), records: meter.created };
+  };
+  const earned = run(defaults);
+  assert.equal(earned.result.kind, "copied");
+  const image = earned.result.value.syntax;
+  const copied = image.nodeOf(branch);
+  assert.equal(copied.expression === image.nodeOf(condition) && copied.thenStatement === image.nodeOf(then), true);
+  assert.equal(copied.elseStatement, null);
+  assert.equal(image.nodeOf(annotated).type === image.nodeOf(type), true);
+  const full = ["if condition", "then", "unary operand", "else", "annotated expression",
+    "condition", "questionToken", "whenTrue", "colonToken", "whenFalse", "annotation"];
+  assert.deepEqual(reads, full);
+  for (const [field, value] of [["maximumWork", earned.work], ["maximumCreatedRecords", earned.records]]) {
+    for (let maximum = 0; maximum < value; maximum += 1) {
+      const refused = run({ ...defaults, [field]: maximum });
+      assert.equal(refused.result.kind === "refused" && refused.result.stop === refused.stop, true, `${field}:${maximum}`);
+      assert.deepEqual(reads, full.slice(0, reads.length), `${field}:${maximum}`);
+    }
+  }
+});
+
+test("Checked control flow seals authored operands, clause lists and exception roles under their original cuts", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`
+    export function control(flag: boolean): boolean {
+      loop: for (let start: boolean = flag; start && flag; flag = false) { if (flag) break loop; continue; }
+      while (flag) { flag = false; }
+      do { flag = true; } while (false);
+      switch (flag) { case true: flag = false; break; default: flag = true; }
+      return flag;
+    }`);
+  const emptyBlock = () => syntax("Block", 0, { statements: nodeList([]), multiLine: false });
+  const exceptionModule = moduleWith([syntax("TryStatement", 0, { tryBlock: emptyBlock(),
+    catchClause: syntax("CatchClause", 0, { variableDeclaration: null, block: emptyBlock() }), finallyBlock: emptyBlock() })]);
+  const exceptions = roundtrip(exceptionModule, "prepared exception roles").value;
+  assert.deepEqual(product.verifyHir(exceptions, contextFor(exceptions)), []);
+  const statements = checked.tree.statements.nodes[0].body.statements.nodes;
+  const [labeled, whileStatement, doStatement, selection] = statements;
+  const guarded = exceptions.tree.statements.nodes[0];
+  const loop = labeled.statement;
+  const jump = loop.statement.statements.nodes[0].thenStatement;
+  const continued = loop.statement.statements.nodes[1];
+  const caseBlock = selection.caseBlock;
+  const clauses = caseBlock.clauses;
+  const [ordinary, fallback] = clauses.nodes;
+  const ordinaryStatements = ordinary.statements;
+  const fallbackStatements = fallback.statements;
+  const caught = guarded.catchClause;
+  const reads = [];
+  let sealed = false;
+  const expect = [];
+  const watch = (owner, field, label) => {
+    const original = owner[field];
+    expect.push(label);
+    Object.defineProperty(owner, field, { get() {
+      assert.equal(sealed, false, label);
+      reads.push(label);
+      return original;
+    } });
+    return original;
+  };
+  watch(labeled, "label", "label");
+  watch(labeled, "statement", "labeled body");
+  for (const field of ["initializer", "condition", "incrementor", "statement"]) watch(loop, field, "for " + field);
+  const target = watch(jump, "label", "break target");
+  watch(continued, "label", "continue target");
+  watch(whileStatement, "expression", "while test");
+  watch(whileStatement, "statement", "while body");
+  watch(doStatement, "statement", "do body");
+  watch(doStatement, "expression", "do test");
+  const subject = watch(selection, "expression", "switch subject");
+  watch(selection, "caseBlock", "switch clauses");
+  watch(caseBlock, "clauses", "clause list");
+  watch(clauses, "loc", "clause range");
+  watch(clauses.nodes, 0, "case row");
+  const expression = watch(ordinary, "expression", "case operand");
+  watch(ordinary, "statements", "case statements");
+  watch(ordinaryStatements, "loc", "case statement range");
+  watch(ordinaryStatements.nodes, 0, "case assignment");
+  watch(ordinaryStatements.nodes, 1, "case break");
+  watch(clauses.nodes, 1, "default row");
+  watch(fallback, "expression", "default has no operand");
+  watch(fallback, "statements", "default statements");
+  watch(fallbackStatements.nodes, 0, "default assignment");
+  watch(guarded, "tryBlock", "try block");
+  watch(guarded, "catchClause", "catch role");
+  watch(caught, "variableDeclaration", "catch variable");
+  watch(caught, "block", "catch block");
+  const finalizer = watch(guarded, "finallyBlock", "finally block");
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
+  const hold = value => ({ kind: "copied", value });
+  const run = bounds => {
+    sealed = false;
+    reads.length = 0;
+    const meter = createInstantiationMeter(bounds);
+    const unit = () => chargeInstantiationWork(meter);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const forest = product.walkSyntaxForest([{ path: "control", read: () => checked.tree }, { path: "exceptions", read: () => exceptions.tree }], {
+      root: unit, edge: unit, node: unit, initializer: () => admit(1, 1),
+      structure: () => admit(7, 2), list: () => admit(3, 1),
+    });
+    const stop = () => meter.failure ?? accountFailure(meter.account);
+    if (forest.kind !== "complete") return { result: { kind: "refused", stop: forest }, stop: stop() };
+    sealed = true;
+    const result = product.copyCheckedContent(forest.value,
+      { admit, syntaxNode: () => admit(1, 1), type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+    return { result, stop: stop(), work: bounds.maximumWork - remainingWork(meter.account), records: meter.created };
+  };
+  const earned = run(limits);
+  assert.equal(earned.result.kind, "copied");
+  assert.deepEqual(reads, expect);
+  const image = earned.result.value.syntax;
+  const projected = image.statementOf(selection);
+  const handlers = image.statementOf(guarded);
+  assert.equal(projected.expression === image.nodeOf(subject), true);
+  assert.equal(projected.caseBlock === image.nodeOf(caseBlock), true);
+  assert.equal(projected.caseBlock.clauses.nodes[0].expression === image.nodeOf(expression), true);
+  assert.equal(projected.caseBlock.clauses.nodes[1].expression, null);
+  assert.equal(handlers.catchClause === image.nodeOf(caught) && handlers.catchClause.variableDeclaration === null, true);
+  assert.equal(handlers.finallyBlock === image.nodeOf(finalizer), true);
+  assert.equal(image.statementOf(jump).label === image.nodeOf(target), true);
+  for (const [field, value] of [["maximumWork", earned.work], ["maximumCreatedRecords", earned.records]]) {
+    for (let maximum = 0; maximum < value; maximum += 1) {
+      const denied = run({ ...limits, [field]: maximum });
+      assert.equal(denied.result.kind === "refused" && denied.result.stop === denied.stop, true, `${field}:${maximum}`);
+      assert.deepEqual(reads, expect.slice(0, reads.length), `${field}:${maximum}`);
+    }
+  }
+});
+
+test("Checked declaration and type recipes retain the actual lists, named arguments and operands", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`
+    export interface Header<Flag> { value: Flag; }
+    export type Actual<Flag> = Header<Flag>;
+    export enum Steps { Zero, One = Zero + 1 }
+  `);
+  const [record, alias, enumeration] = checked.tree.statements.nodes;
+  const formals = record.typeParameters;
+  const recordMembers = record.members;
+  const members = enumeration.members;
+  const initialized = members.nodes[1];
+  const reads = [];
+  const expect = [];
+  let sealed = false;
+  const watch = (owner, field, label) => {
+    const original = owner[field];
+    expect.push(label);
+    Object.defineProperty(owner, field, { get() {
+      assert.equal(sealed, false, label);
+      reads.push(label);
+      return original;
+    } });
+    return original;
+  };
+  watch(record, "modifiers", "interface modifiers");
+  watch(record, "typeParameters", "interface formal presence");
+  watch(record, "heritageClauses", "interface heritage presence");
+  const recordName = watch(record, "name", "interface name");
+  watch(formals, "loc", "interface formal range");
+  const formal = watch(formals.nodes, 0, "interface formal row");
+  watch(record, "members", "interface member list");
+  const member = watch(recordMembers.nodes, 0, "interface member row");
+  watch(alias, "modifiers", "alias modifiers");
+  watch(alias, "typeParameters", "alias formal presence");
+  watch(alias, "name", "alias name");
+  const type = watch(alias, "type", "aliased type");
+  const argumentsList = watch(type, "typeArguments", "type argument presence");
+  const reference = watch(type, "typeName", "reference name");
+  watch(argumentsList, "loc", "type argument range");
+  const argument = watch(argumentsList.nodes, 0, "type argument row");
+  watch(enumeration, "modifiers", "enum modifiers");
+  watch(enumeration, "name", "enum name");
+  watch(enumeration, "members", "enum member list");
+  watch(members, "loc", "enum member range");
+  watch(members.nodes, 0, "implicit member");
+  watch(members.nodes, 1, "explicit member");
+  watch(initialized, "modifiers", "member modifiers");
+  watch(initialized, "name", "member name");
+  watch(initialized, "postfixToken", "member postfix");
+  const initializer = watch(initialized, "initializer", "member initializer");
+  const limits = { maximumWork: 10000, maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } };
+  const hold = value => ({ kind: "copied", value });
+  const run = bounds => {
+    sealed = false;
+    reads.length = 0;
+    const meter = createInstantiationMeter(bounds);
+    const unit = () => chargeInstantiationWork(meter);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const ready = product.walkSyntaxForest([{ path: "module", read: () => checked.tree }], {
+      root: unit, edge: unit, node: unit, initializer: () => admit(1, 1),
+      structure: () => admit(7, 2), list: () => admit(3, 1),
+    });
+    const stop = () => meter.failure ?? accountFailure(meter.account);
+    if (ready.kind !== "complete") return { result: { kind: "refused", stop: ready }, stop: stop() };
+    sealed = true;
+    const result = product.copyCheckedContent(ready.value,
+      { admit, syntaxNode: () => admit(1, 1), type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+    return { result, stop: stop(), work: bounds.maximumWork - remainingWork(meter.account), records: meter.created };
+  };
+  const earned = run(limits);
+  assert.equal(earned.result.kind, "copied");
+  assert.deepEqual(reads, expect);
+  const image = earned.result.value.syntax;
+  const copied = image.statementOf(record);
+  assert.equal(copied.name === image.nodeOf(recordName) && copied.typeParameters.nodes[0] === image.nodeOf(formal), true);
+  assert.equal(copied.members.nodes[0] === image.nodeOf(member) && copied.heritageClauses === null, true);
+  assert.equal(image.statementOf(alias).type === image.nodeOf(type), true);
+  assert.equal(image.nodeOf(type).typeName === image.nodeOf(reference) && image.nodeOf(type).typeArguments.nodes[0] === image.nodeOf(argument), true);
+  const memberImage = image.statementOf(enumeration).members.nodes[1];
+  assert.equal(memberImage === image.nodeOf(initialized) && memberImage.initializer === image.nodeOf(initializer), true);
+  for (const [field, value] of [["maximumWork", earned.work], ["maximumCreatedRecords", earned.records]]) {
+    for (let maximum = 0; maximum < value; maximum += 1) {
+      const denied = run({ ...limits, [field]: maximum });
+      assert.equal(denied.result.kind === "refused" && denied.result.stop === denied.stop, true, `${field}:${maximum}`);
+      assert.deepEqual(reads, expect.slice(0, reads.length), `${field}:${maximum}`);
+    }
+  }
+});
+
+test("Block and Binary materialize only actual paid fields, not post-admission getters", async () => {
+  const { createInstantiationMeter, admitCheckedProjection, chargeInstantiationWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { createProjectionInventory, inventoryRecord } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+  const { accountFailure, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const fixture = await loadFrontFixture();
+  const limits = (maximumWork, maximumCreatedRecords) => ({ maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 10, maximumVisits: 1000, maximumUnionMembers: 100, maximumIntersectionMembers: 100 } });
+  const hold = value => ({ kind: "copied", value });
+  function run(present, maximumWork, maximumRecords, hostile) {
+    const { checked, interner } = fixture.checkedModuleOf(
+      "export function combine(left: number, right: number): number { return left + right; }");
+    const authored = checked.tree.statements.nodes[0];
+    const block = authored.body;
+    const statements = block.statements;
+    const binary = statements.nodes[0].expression;
+    const left = binary.left;
+    const right = binary.right;
+    const operator = binary.operatorToken;
+    const type = present ? authored.type : binary.type;
+    const multiLine = block.multiLine;
+    const modifier = { ...authored.modifiers.nodes[0], id: product.indexSyntaxTree(checked.tree).length, parent: binary.id };
+    const modifiers = present ? { loc: binary.loc, nodes: [modifier] } : null;
+    const issued = fixture.types.exportTypes(interner, limits(100000, 100000));
+    assert.equal(issued.kind, "complete");
+    const meter = createInstantiationMeter(limits(maximumWork, maximumRecords));
+    const scan = createProjectionInventory(meter, publicationRewrite(issued.value), path => assert.fail(path), null);
+    const admit = (work, records) => admitCheckedProjection(meter, work, records);
+    const edge = () => chargeInstantiationWork(meter);
+    const seen = [];
+    let sealed = false;
+    const observe = (key, value, alternative = value) => {
+      seen.push({ key, work: maximumWork - remainingWork(meter.account), records: meter.created });
+      if (sealed && hostile && key !== "left") assert.fail(`post-admission ${key} was read`);
+      return sealed && hostile ? alternative : value;
+    };
+    const statementList = { get loc() { return observe("list loc", statements.loc); }, nodes: statements.nodes };
+    Object.defineProperties(block, {
+      statements: { get: () => observe("list", statementList) },
+      multiLine: { get: () => observe("scalar", multiLine) },
+    });
+    Object.defineProperties(binary, {
+      modifiers: { get: () => observe("modifiers", modifiers) },
+      left: { get: () => observe("left", left, right) },
+      type: { get: () => observe("type", type) },
+      operatorToken: { get: () => observe("operator", operator) },
+      right: { get: () => observe("right", right) },
+    });
+    const forest = product.walkSyntaxForest([{ path: "actual.body", read: () => block }], {
+      root: edge, node: edge, edge, initializer: () => admit(1, 1),
+      structure: node => inventoryRecord(scan, 5) ?? inventoryRecord(scan, node.kind === "Block" ? 2 : 0),
+      list: edge,
+    });
+    if (forest.kind !== "complete") return { result: forest, stop: meter.failure ?? accountFailure(meter.account), seen };
+    sealed = true;
+    const result = product.copyCheckedContent(forest.value, { admit, syntaxNode: node =>
+      node === block || node === binary ? null : inventoryRecord(scan, 5),
+    type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+    assert.equal(result.kind, "copied");
+    const mapped = result.value.syntax.bodyRootOf(block);
+    const branch = mapped.statements.nodes[0].expression;
+    assert.equal(branch.left === result.value.syntax.nodeOf(left), true);
+    assert.equal(branch.right === result.value.syntax.nodeOf(right), true);
+    assert.equal(branch.left === branch.right, false);
+    assert.equal(branch.operatorToken === operator, true);
+    assert.equal(branch.type === (type === null ? null : result.value.syntax.nodeOf(type)), true);
+    assert.equal(mapped.multiLine, multiLine);
+    assert.equal(mapped.statements.loc === statements.loc, true);
+    if (present) {
+      assert.equal(branch.modifiers.nodes[0] === result.value.syntax.nodeOf(modifier), true);
+      assert.equal(branch.modifiers.loc === modifiers.loc, true);
+    } else assert.equal(branch.modifiers, null);
+    return { result, seen };
+  }
+  for (const present of [false, true]) {
+    const full = run(present, 100000, 100000, true);
+    const order = ["scalar", "list", "list loc", "modifiers", "left", "type", "operator", "right"];
+    assert.deepEqual(full.seen.map(row => row.key), order);
+    const left = full.seen.find(row => row.key === "left");
+    const modifiers = full.seen.find(row => row.key === "modifiers");
+    const beforeLeft = run(present, left.work - 1, 100000, true);
+    const beforeModifiers = run(present, 100000, modifiers.records - 1, true);
+    for (const denied of [beforeLeft, beforeModifiers]) {
+      assert.equal(denied.result === denied.stop, true);
+      assert.equal("value" in denied.result, false);
+    }
+    assert.deepEqual(beforeLeft.seen.map(row => row.key), order.slice(0, 4));
+    assert.deepEqual(beforeModifiers.seen.map(row => row.key), order.slice(0, 3));
+  }
+});
+
+test("HIR checked declaration content uses actual requested roots and preserves shared phase pointers", () => {
+  const expression = nameExpression("detached");
+  const source = expressionModule(expression);
+  const standalone = product.printHir(source);
+  const printed = product.printCheckedDeclarations([source.tree, expression, expression]);
+  assert.equal(standalone.startsWith("HirModule("), true);
+  assert.match(printed.text, /^CheckedDeclarations\(\nc:0=SourceFile\(/u);
+  assert.equal(printed.wireOf(source.tree), 0);
+  assert.equal(printed.wireOf({ ...expression }), undefined);
+  const ordinal = printed.wireOf(expression);
+  const prefix = `Roots(source=c:0, expression=c:${ordinal})\n`;
+  const tail = "\nTypedDeclarations()";
+  const input = prefix + printed.text + tail;
+  const parsed = product.parseCheckedDeclarations(input, prefix.length);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(input.slice(parsed.value.end), tail);
+  const sourceOffset = input.indexOf("c:0");
+  const expressionOffset = prefix.indexOf(`c:${ordinal}`, sourceOffset + 3);
+  const requests = [{ role: "source-file", ordinal: 0, offset: sourceOffset },
+    { role: "expression", ordinal, offset: expressionOffset }];
+  const closed = parsed.value.finish(requests);
+  assert.equal(closed.kind, "parsed");
+  const image = closed.value.materialize();
+  assert.equal(image.sourceFileOf(0).statements.nodes[0].expression === image.expressionOf(ordinal), true);
+  assert.equal(image.expressionOf(ordinal) === expression, false);
+  assert.equal(image.declarationOf(ordinal), null);
+  assert.equal(product.printCheckedDeclarations([image.sourceFileOf(0), image.expressionOf(ordinal)]).text, printed.text);
+  const [checkedLabel, ...definitions] = printed.text.split("\n");
+  const checkedClose = definitions.pop();
+  const reversed = [checkedLabel, ...definitions.toReversed(), checkedClose].join("\n");
+  const reordered = product.parseCheckedDeclarations(prefix + reversed, prefix.length).value.finish(requests).value.materialize();
+  assert.equal(reordered.sourceFileOf(0).statements.nodes[0].expression === reordered.expressionOf(ordinal), true);
+  const endOrdinal = printed.wireOf(source.tree.endOfFileToken);
+  const sparse = printed.text.replace(`endOfFileToken=c:${endOrdinal}`, "endOfFileToken=c:701")
+    .replace(`c:${endOrdinal}=EndOfFile`, "c:701=EndOfFile");
+  const sparseResult = product.parseCheckedDeclarations(prefix + sparse, prefix.length).value.finish(requests);
+  assert.equal(sparseResult.kind, "invalid-text");
+  assert.deepEqual(sparseResult.expected, ["dense wire binding"]);
+  assert.equal(sparseResult.offset, prefix.length + sparse.indexOf("c:701=EndOfFile"));
+  assert.equal(product.printHir(product.parseHir(standalone).value), standalone);
+  for (const [rootRequests, expected, offset] of [
+    [[{ role: "source-file", ordinal, offset: expressionOffset }], ["SourceFile"], expressionOffset],
+    [[{ role: "expression", ordinal: 700, offset: expressionOffset }], ["declared syntax node"], expressionOffset],
+    [[], ["referenced syntax declaration"], input.indexOf("c:0=SourceFile")],
+  ]) {
+    const refused = product.parseCheckedDeclarations(input, prefix.length).value.finish(rootRequests);
+    assert.equal(refused.kind, "invalid-text");
+    assert.equal(refused.offset, offset);
+    assert.deepEqual(refused.expected, expected);
+  }
+  const empty = product.printCheckedDeclarations([]);
+  assert.equal(empty.text, "CheckedDeclarations()");
+  assert.equal(product.parseCheckedDeclarations(empty.text, 0).value.finish([]).kind, "parsed");
+});
+
+test("HIR only accepts exact qualified writable roots", () => {
+  const local = { kind: "local", local: { body: bodyIdentity, local: ids.localId(0) } };
+  const declared = { kind: "declarations", definitions: [definitionIdentity] };
+  const other = `D[${moduleIdentity};other]`;
+  const place = resolution => available({ base: { kind: "root", resolution }, step: null, write: available(ids.tyId(0)) });
+  for (const target of [local, declared])
+    assert.equal(product.writableRootStorageOf(place(structuredClone(target)), target), ids.tyId(0));
+  for (const [source, target] of [
+    [unavailable(), local],
+    [available({ ...place(local).value, step: { kind: "deref" } }), local],
+    [available({ ...place(local).value, base: { kind: "place" } }), local],
+    [available({ ...place(local).value, write: unavailable() }), local],
+    [available({ ...place(local).value, write: available(null) }), local],
+    [place(local), { ...local, local: { ...local.local, body: `B[${other};function;0]` } }],
+    [place(local), { ...local, local: { ...local.local, local: ids.localId(1) } }],
+    [place(local), declared],
+    [place(declared), { ...declared, definitions: [] }],
+    [place(declared), { ...declared, definitions: new Array(1) }],
+    [place({ ...declared, definitions: [definitionIdentity, other] }), declared],
+    [place(declared), { ...declared, definitions: [other] }],
+  ]) assert.equal(product.writableRootStorageOf(source, target), null);
+  const storage = ids.tyId(0);
+  const readWrite = read => available({ ...place(structuredClone(local)).value, read });
+  assert.equal(product.readWriteRootStorageOf(readWrite(available(storage)), local), storage);
+  for (const read of [unavailable(), available(null), available(ids.tyId(1))])
+    assert.equal(product.readWriteRootStorageOf(readWrite(read), local), null);
+  assert.equal(product.readWriteRootStorageOf(readWrite(available(storage)), declared), null);
+});
+
+test("checked variable storage reads the authored type or the actual unannotated checker bound", () => {
+  const explicit = ids.tyId(0);
+  const inferred = ids.tyId(1);
+  for (const [declaredType, inferredTypeBound, expected] of [
+    [available(explicit), available(inferred), explicit],
+    [available(null), available(inferred), inferred],
+    [available(null), unavailable(), null],
+    [available(null), null, null],
+    [unavailable(), available(inferred), null],
+  ]) assert.equal(product.checkedVariableStorageOf({ tsonic: { declaredType, inferredTypeBound } }), expected);
+});
+
+test("HIR canonical nearest-binding views preserve all targets, qualification, cycles and exact F1 joins", async () => {
+  const { resolveModuleBindingOn } = await import("../../packages/host/dist/ir-hir/bindings.js");
+  const { accountFailure, chargeWork, chargeResultEntries } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { checkReachedProofCuts } = await import("./fixtures/dataflow-cuts.mjs");
   const item = (node, owner = definitionIdentity) => ({ kind: "item", value: { owner, node } });
   const executing = (node, body = bodyIdentity) => ({ kind: "body", value: { body, node } });
   for (const kind of ["ImportClause", "ImportSpecifier", "NamespaceImport", "ImportEqualsDeclaration", "ExportSpecifier", "NamespaceExport", "NamespaceExportDeclaration"]) {
@@ -705,8 +3161,7 @@ test("HIR canonical nearest-binding views preserve all targets, qualification, c
       assert.equal(resolved.target.value === target, true);
       assert.deepEqual(resolved.aliases, [initial, next]);
       assert.equal(resolved.cycle, null);
-      const views = { ...relation, declarationSourceOf: () => null };
-      assert.equal(product.projectExportDeclarations(views, { name: "alias", target: { kind: "binding", occurrence: initial } }).target.value === target, true);
+      assert.deepEqual(product.resolveModuleExport(relation, { name: "alias", typeOnlyStar: null, target: { kind: "binding", occurrence: initial } }), resolved);
     }
     const missing = unavailable("incomplete-association");
     const unavailableViews = product.createModuleBindingViews([[{ occurrence: initial, target: missing }]]);
@@ -715,6 +3170,16 @@ test("HIR canonical nearest-binding views preserve all targets, qualification, c
     const cycle = product.createModuleBindingViews([[{ occurrence: initial, target: available({ kind: "binding", occurrence: next }) },
       { occurrence: next, target: available({ kind: "binding", occurrence: initial }) }]]);
     assert.deepEqual(product.resolveModuleBinding(cycle, initial).cycle, initial);
+    for (const [view, expected, name] of [
+      [unavailableViews, { target: missing, aliases: [initial], cycle: null }, "unavailable"],
+      [cycle, { target: missing, aliases: [initial, next], cycle: initial }, "cycle"],
+    ]) {
+      checkReachedProofCuts(InvocationAccount.stateOf, account => {
+        const value = resolveModuleBindingOn(view, initial, (work, records) =>
+          chargeWork(account, work) ?? chargeResultEntries(account, records));
+        return accountFailure(account) ?? { kind: "complete", value };
+      }, expected, `${initial.kind} binding ${name}`);
+    }
     assert.throws(() => product.resolveModuleBinding({ bindingOf: () => null }, initial));
     for (const wrong of [initial.kind === "item" ? executing(1) : item(1), initial.kind === "item"
       ? item(1, "D[M[P[%002Fproject];other.ts]]") : executing(1, "B[D[M[P[%002Fproject];other.ts]];module;0]"), item(7)]) {
@@ -728,13 +3193,11 @@ test("HIR canonical nearest-binding views preserve all targets, qualification, c
   }
   const occurrence = item(3);
   const relation = product.createModuleBindingViews([[{ occurrence, target: available({ kind: "module", module: moduleIdentity }) }]]);
-  const entry = { name: "namespace", target: { kind: "binding", occurrence } };
-  for (const source of [null, executing(3), item(2), item(3, "D[M[P[%002Fproject];other.ts]]"), occurrence]) {
-    const resolved = product.projectExportDeclarations({ ...relation, declarationSourceOf: () => source }, entry);
-    assert.equal(resolved.target.value.kind, source === occurrence ? "declarations" : "module");
-  }
-  const direct = { name: "direct", target: { kind: "declarations", definitions: [definitionIdentity] } };
-  assert.equal(product.projectExportDeclarations({ ...relation, declarationSourceOf: () => assert.fail("direct group does not read a declaration source") }, direct).target.value === direct.target, true);
+  const entry = { name: "namespace", typeOnlyStar: null, target: { kind: "binding", occurrence } };
+  assert.deepEqual(product.resolveModuleExport(relation, entry),
+    { target: available({ kind: "module", module: moduleIdentity }), aliases: [occurrence], cycle: null });
+  const direct = { name: "direct", typeOnlyStar: null, target: { kind: "declarations", definitions: [definitionIdentity] } };
+  assert.equal(product.resolveModuleExport({ bindingOf: () => assert.fail("direct group does not read a binding") }, direct).target.value === direct.target, true);
 });
 
 test("HIR minimal module roundtrips full data and verifies without querying absent providers", () => {
@@ -1164,7 +3627,7 @@ function genericCandidateFixture(parameterCount, declarationCount = 1) {
       declaration: { kind: "definition", definition } } });
     const node = syntax("ClassDeclaration", 0, { modifiers: null, name, typeParameters: nodeList(parameters), heritageClauses: null,
       members: nodeList([]), tsonic: { ...declarationFacts(foreign.tree.tsonic.definition), definition,
-        parameters: parameters.map(parameter => parameter.tsonic.parameter), heritage: [], members: [] } });
+        parameters: parameters.map(parameter => parameter.tsonic.parameter), members: [] } });
     for (const source of [node, name, ...parameters.flatMap(parameter => [parameter, parameter.name])]) source.origin.module = foreign.module;
     foreign.tree.statements.nodes.push(node);
     declared.push({ definition, node }, ...parameters.map(parameter => ({ definition: parameter.tsonic.definition, node: parameter })));
@@ -1306,14 +3769,18 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
         { kind: "spread", expression: holder.arguments.nodes[1].expression.id, tuple },
       ] : kind === "accessor-get" ? [] : [{ kind: "value", expression: expression.right.id }];
       const application = { kind, receiver: kind === "call" || kind === "construct" ? null : holder.expression.id,
-        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved };
+        arguments: args, typeArguments: [], candidates: available(0), resolvedSignature: resolved,
+        ...(kind === "construct" ? { selection: null } : { authoredOffers: null }) };
       if (kind === "call" || kind === "construct") holder.tsonic.application = available(application);
       else holder.tsonic.accessor = available(application);
       value.bodies[0].candidateLists = [{ id: 0, candidates: [] }];
       const decoded = roundtrip((value), `application/${kind}/${tuple.kind}/${resolved.kind}`);
+      const unproved = kind === "construct" && resolved.kind === "available" && resolved.value !== null
+        ? [violation("candidate-endpoints", nodeSite(holder.id), "a construction must retain its actual checked class result and selected signature")]
+        : [];
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value, { types: {
         terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: null, kind: kind === "construct" ? "construct" : "call" })],
-      } })), []);
+      } })), unproved);
       if (kind === "accessor-get") {
         application.arguments = [{ kind: "value", expression: holder.expression.id }];
         roundtrip(value, "getter format retains supplied argument data without validating application semantics");
@@ -1321,9 +3788,62 @@ for (const kind of ["call", "construct", "accessor-get", "accessor-set"])
     }
   });
 
+for (const kind of ["call", "construct"])
+  test(`HIR admits only the actual checked ${kind} argument slots, roles and order for checker evidence`, () => {
+    for (const change of ["none", "missing", "crossed", "reordered", "wrong-role", "wrong-kind"]) {
+      const invocation = kind === "call" ? callExpression()
+        : syntax("NewExpression", 0, { expression: nameExpression("Factory"), typeArguments: null,
+          arguments: null, tsonic: { ...expressionMetadata(), application: unavailable() } });
+      invocation.arguments = nodeList([nameExpression("first"), nameExpression("second")]);
+      const value = expressionModule(invocation);
+      const [first, second] = invocation.arguments.nodes;
+      const left = { kind: "value", expression: first.id };
+      const right = { kind: "value", expression: second.id };
+      invocation.tsonic.application = available({ kind, receiver: null, arguments: [left, right], typeArguments: [],
+        candidates: unavailable(), resolvedSignature: available(null),
+        ...(kind === "construct" ? { selection: null } : { authoredOffers: null }) });
+      const decoded = roundtrip(value, `${kind}/${change}`).value;
+      const decodedInvocation = decoded.tree.statements.nodes[0].expression;
+      const application = decodedInvocation.tsonic.application.value;
+      if (change === "missing") application.arguments.pop();
+      if (change === "crossed") application.arguments[1].expression = decodedInvocation.expression.id;
+      if (change === "reordered") application.arguments.reverse();
+      if (change === "wrong-role") application.arguments[0] = { ...left, kind: "spread", tuple: unavailable() };
+      if (change === "wrong-kind") {
+        if (kind === "call") {
+          delete application.authoredOffers;
+          application.kind = "construct";
+          application.selection = null;
+        } else {
+          delete application.selection;
+          application.kind = "call";
+          application.authoredOffers = null;
+        }
+      }
+      assert.deepEqual(product.verifyHir(decoded, contextFor(value)), change === "none" ? [] : [
+        violation("node-reference", nodeSite(invocation.id), "application arguments must retain their exact authored roles in this execution"),
+      ], change);
+    }
+  });
+
+test("HIR an authored construction without parentheses retains zero argument roles", () => {
+  const construction = syntax("NewExpression", 0, { expression: nameExpression("Factory"), typeArguments: null,
+    arguments: null, tsonic: { ...expressionMetadata(), application: available({ kind: "construct", receiver: null,
+      arguments: [], typeArguments: [], candidates: unavailable(), resolvedSignature: available(null), selection: null }) } });
+  const original = expressionModule(construction);
+  const decoded = roundtrip(original, "construction without parentheses").value;
+  const invocation = decoded.tree.statements.nodes[0].expression;
+  assert.equal(invocation.arguments, null);
+  assert.deepEqual(product.verifyHir(decoded, contextFor(original)), []);
+  invocation.tsonic.application.value.arguments.push({ kind: "value", expression: invocation.expression.id });
+  assert.deepEqual(product.verifyHir(decoded, contextFor(original)), [
+    violation("node-reference", nodeSite(construction.id), "application arguments must retain their exact authored roles in this execution"),
+  ]);
+});
+
 test("HIR candidate-list reference uses the containing body arena, not another scope or a bare global index", () => {
   const expression = callExpression(available({ kind: "call", receiver: null, arguments: [], typeArguments: [],
-    candidates: available(7), resolvedSignature: available(null) }));
+    candidates: available(7), resolvedSignature: available(null), authoredOffers: null }));
   const value = expressionModule(expression);
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), [
     violation("candidate-list-reference", nodeSite(2), "candidate list must exist in the containing body"),
@@ -1390,7 +3910,7 @@ test("HIR unknown canonical definition and body identities never invent a fallba
   const { module: value, call } = coreCarrier();
   call.tsonic.core.markers = available({ struct: null, field: { name: "field",
     typeNode: { kind: "item", value: { owner: unknown, node: 0 } }, type: unavailable(), readonly: true },
-  defaultValue: null, jsString: false });
+  defaultValue: null, jsString: false, application: available(null) });
   const decoded = roundtrip((value), "unknown qualified item owner");
   const base = contextFor(decoded.value);
   assert.deepStrictEqual(product.verifyHir(decoded.value, { ...base,
@@ -1557,7 +4077,7 @@ test("HIR complete source ownership compiles in fresh strict whole-module isolat
     "packages/host/src/diag/index.ts", "packages/host/src/ir-types/contract.ts", "packages/host/src/ir-types/index.ts"];
   const candidates = ["ids", "diag", "ir-types"].flatMap(owner => readdirSync(resolve(repository, `packages/host/src/${owner}`))
     .filter(name => name.endsWith(".ts")).map(name => `packages/host/src/${owner}/${name}`));
-  const graph = deps.graph(new Map(candidates.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
+  const graph = await deps.graph(new Map(candidates.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
   const closure = new Set(interfaceSources);
   for (const path of closure) for (const edge of graph) if (edge.source === path && edge.target !== null) {
     assert.equal(candidates.includes(edge.target), true, "declaration production cannot discover an unadmitted owner");
@@ -1584,20 +4104,27 @@ test("HIR fresh actual declarations retain generic phases, all seven ports and e
       writeFileSync(resolve(stage, owner, name), readFileSync(resolve(source, name)));
   }
   writeFileSync(resolve(stage, "package.json"), JSON.stringify({ type: "module", private: true }));
-  const positive = `import { callableEndpointKey, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree, iterateChildrenOfSyntax, orderPragmaArguments, parseHir, printHir, selectedEndpointRoleFaults, verifyHir, walkSyntaxTree } from "./ir-hir/index.js";
-import type { CallableEndpointKey, EndpointRoleFaults, HasOverloadEndpoints, HirCallableEndpoint, SelectedEndpointRoleFaults, HirModule, HirLocal, HirCandidateList, HirVerificationContext, Phase, SyntaxPhase, CheckedPhase, Block, Statement, SourceFile, SyntaxNode, ChildrenOfSyntax, IndexSyntaxTree, IterateChildrenOfSyntax, OrderPragmaArguments, ParseHir, PrintHir, VerifyHir, WalkSyntaxTree } from "./ir-hir/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId } from "./ids/contract.js";
+  const positive = `import { callableEndpointKey, checkedContextualTupleAssertionOf, checkedParameterHeadersOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree, iterateChildrenOfSyntax, orderPragmaArguments, parseHir, printHir, selectedEndpointRoleFaults, unparenthesizedExpression, verifyHir, walkSyntaxForest, walkSyntaxTree } from "./ir-hir/index.js";
+import type { AsExpression, CallableEndpointKey, CheckedContextualTupleAssertionOf, CheckedParameterHeadersOf, EndpointRoleFaults, Expression, HasOverloadEndpoints, HirBody, HirCallableEndpoint, HirNode, SelectedEndpointRoleFaults, HirModule, HirLocal, HirCandidateList, HirVerificationContext, Phase, SyntaxPhase, CheckedPhase, Block, Statement, SourceFile, SyntaxNode, ChildrenOfSyntax, IndexSyntaxTree, IterateChildrenOfSyntax, OrdinarySyntaxPhase, OrderPragmaArguments, ParseHir, PrintHir, UnparenthesizedExpression, VerifyHir, WalkSyntaxForest, WalkSyntaxTree } from "./ir-hir/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, TyId } from "./ids/contract.js";
 import type { SourceNodeRef } from "./ids/contract.js";
 import { nodeId as issueNode, localId as issueLocal, tyId as issueType, sigId as issueSignature, candidateListId as issueCandidates, expansionId as issueExpansion } from "./ids/index.js";
 import { hostDiagnosticCode } from "./diag/index.js";
 import type { HostDiagnosticCode } from "./diag/contract.js";
 import type { ComponentSelector, TypeComponent } from "./ir-types/contract.js";
-export function generic<P extends Phase>(root: SourceFile<P>, node: SyntaxNode<P>, stop: readonly NodeId[]) {
+export function generic<P extends OrdinarySyntaxPhase<P>>(root: SourceFile<P>, node: SyntaxNode<P>, stop: readonly NodeId[]) {
 const children: ChildrenOfSyntax = childrenOfSyntax; const index: IndexSyntaxTree = indexSyntaxTree; const walk: WalkSyntaxTree = walkSyntaxTree;
 const iterate: IterateChildrenOfSyntax = iterateChildrenOfSyntax;
 const cursor: Generator<SyntaxNode<P>, void, undefined> = iterate(node);
 const childResult: readonly SyntaxNode<P>[] = children(node); const indexResult: readonly SyntaxNode<P>[] = index(root); const walkResult: readonly SyntaxNode<P>[] = walk(node, stop);
-return { childResult, indexResult, walkResult, cursor }; }
+const forest: WalkSyntaxForest = walkSyntaxForest;
+const forestResult: Iterable<SyntaxNode<P>> = forest<P, never>([{ path: "module", read: () => root }],
+  { root: () => null, edge: () => null, node: () => null, initializer: () => null, structure: () => null, list: () => null }).value.nodes();
+return { childResult, indexResult, walkResult, cursor, forestResult }; }
+export function transparent<P extends Phase>(expression: Expression<P>): Expression<P> {
+const unwrap: UnparenthesizedExpression = unparenthesizedExpression; return unwrap(expression); }
+export function contextual<Stop extends object>(node: AsExpression<CheckedPhase>, isTuple: (type: TyId) => boolean, admit: () => Stop | null) {
+const read: CheckedContextualTupleAssertionOf = checkedContextualTupleAssertionOf; return read(node, isTuple, admit); }
 export function checked(module: HirModule, context: HirVerificationContext) {
 const parse: ParseHir = parseHir; const print: PrintHir = printHir; const verify: VerifyHir = verifyHir;
 const order: OrderPragmaArguments = orderPragmaArguments;
@@ -1608,6 +4135,8 @@ return faults(overloads(endpoints), advertised, api); }
 export function member(endpoints: readonly HirCallableEndpoint[], endpoint: HirCallableEndpoint): boolean {
 const key: CallableEndpointKey = callableEndpointKey;
 return new Set(endpoints.map(row => key(row))).has(key(endpoint)); }
+export function headers(callable: HirNode, body: HirBody, definitionAt: (node: NodeId) => DefId | undefined) {
+const read: CheckedParameterHeadersOf = checkedParameterHeadersOf; return read(callable, body, definitionAt); }
 export function ownedOutput(text:string) {
 const decoded=parseHir(text);
 if(decoded.kind==="invalid-text")return decoded;
@@ -1665,11 +4194,12 @@ nodes.push(block); return block; }
     ["mutable-capture.ts", 'import type { HirCoreCapture } from "./ir-hir/contract.js"; export function bad(value:HirCoreCapture){ value.flowState={kind:"available",value:null}; }', 2540],
     ["mutable-range.ts", 'import type { TextRange } from "./ir-hir/contract.js"; export function bad(value:TextRange){ value.pos=0; }', 2540],
     ["missing-context.ts", 'import { verifyHir } from "./ir-hir/index.js"; import type { HirModule } from "./ir-hir/contract.js"; export function bad(value:HirModule){ return verifyHir(value); }', 2554],
-    ["missing-occurrence-scope.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,nominalOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
-    ["missing-node-data.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,localExists:()=>false};', 2741],
-    ["retired-node-exists.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nodeExists:()=>false,localExists:()=>false};', 2353],
-    ["missing-body-path.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
-    ["missing-definition-path.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
+    ["missing-occurrence-scope.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,nominalOf:()=>null,nativeArrayAnnotationOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
+    ["missing-node-data.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nativeArrayAnnotationOf:()=>null,localExists:()=>false};', 2741],
+    ["retired-node-exists.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nativeArrayAnnotationOf:()=>null,nodeExists:()=>false,localExists:()=>false};', 2353],
+    ["missing-body-path.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nativeArrayAnnotationOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
+    ["missing-definition-path.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nativeArrayAnnotationOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
+    ["missing-native-array-authority.ts", 'import type { HirVerificationContext } from "./ir-hir/contract.js"; export const context:HirVerificationContext={moduleOf:()=>null,types:{terms:[],signatures:[]},bodyPathOf:()=>null,definitionPathOf:()=>null,bindingScopeOf:()=>null,bindingScopeAt:()=>null,nominalOf:()=>null,nodeOf:()=>null,localExists:()=>false};', 2741],
     ["foreign-node-brand.ts", 'import type { NodeId } from "./ids/contract.js"; export const forged:NodeId=0;', 2322],
     ["foreign-host-code-brand.ts", 'import type { HostDiagnosticCode } from "./diag/contract.js"; export const forged:HostDiagnosticCode="HOST_CODE";', 2322],
     ["retired-for-kind-parameter.ts", 'import type { ForInOrOfStatement, SyntaxPhase } from "./ir-hir/contract.js"; export type Bad=ForInOrOfStatement<SyntaxPhase,"ForInStatement">;', 2314],
@@ -1677,6 +4207,11 @@ nodes.push(block); return block; }
     ["missing-child.ts", 'import type { SyntaxList, SyntaxPhase } from "./ir-hir/contract.js"; export const incomplete:SyntaxList<SyntaxPhase>={kind:"SyntaxList"};', 2740],
     ["unknown-kind.ts", 'import type { HirNode } from "./ir-hir/contract.js"; export function bad(value:HirNode){ value.kind="InventedNode"; }', 2540],
     ["private-helper.ts", 'import { createHirSchema } from "./ir-hir/index.js"; export const helper=createHirSchema;', 2305],
+    ["retired-permission.ts", 'import { createSyntaxMaterializationPermission } from "./ir-hir/index.js"; export const factory=createSyntaxMaterializationPermission;', 2305],
+    ["retired-cursor.ts", 'import { beginSyntaxCopy } from "./ir-hir/index.js"; export const begin=beginSyntaxCopy;', 2305],
+    ["raw-postorder.ts", 'import type { CheckedPhase, SyntaxForest } from "./ir-hir/contract.js"; export const view=(forest:SyntaxForest<CheckedPhase>)=>forest.postorder;', 2339],
+    ["raw-receipt.ts", 'import type { CheckedPhase, SyntaxForest } from "./ir-hir/contract.js"; export const view=(forest:SyntaxForest<CheckedPhase>)=>forest.blockOf;', 2339],
+    ["rebound-copy.ts", 'import type { CheckedPhase, FinishSyntaxCopy } from "./ir-hir/contract.js"; export const replay=(materialize:FinishSyntaxCopy<CheckedPhase,never,null>)=>materialize(null, { postorder:[] });', 2554],
   ];
   for (const [name, text] of negatives) writeFileSync(resolve(stage, name), text);
   const refused = run("negative.json", negatives.map(([name]) => name));
@@ -1695,15 +4230,29 @@ function geometry() {
 function layoutCapture(kind, occurrence = bodySource(2)) {
   const common = { occurrence, bindings: unavailable() };
   switch (kind) {
-    case "data-layout": return { ...common, kind, declaration: available(definitionIdentity), fingerprint: available("abi1"), byteOrder: available("little"), addressWidth: available(64) };
-    case "value": return { ...common, kind, geometry: geometry(), fieldsExpression: null, fields: available([]) };
+    case "value": return { ...common, kind, geometry: geometry(), fieldExpressions: [], fields: available([]) };
     case "array": return { ...common, kind, geometry: geometry(), extentExpression: null, length: available(3n), runtimeBase: available("bigint"), elementExpression: null, element: unavailable() };
-    case "field": return { ...common, kind, source: available(0), selector: bodySource(3), selection: unavailable(), key: available({ kind: "text", value: "field" }),
-      origins: available([{ kind: "declared", declaration: definitionIdentity }]), selectedDeclarations: available([definitionIdentity]), primary: available(definitionIdentity),
+    case "field": return { ...common, kind, source: available(0), selector: bodySource(3),
       value: available(0), fieldLayoutExpression: null, fieldLayout: unavailable(), byteOffsetExpression: null, byteOffset: available(0n),
       byteAlignmentExpression: null, byteAlignment: available(4n) };
     default: assert.fail(`unknown authored capture ${kind}`);
   }
+}
+
+function declareLayoutItems(value, ...constructors) {
+  const definitions = constructors.map((node, ordinal) => ({
+    definition: ids.encodeDefId({ module: value.module, segments: [{ name: "", ordinal }] }),
+    node: node.id,
+  }));
+  value.items.push(...definitions);
+  value.items.sort((first, second) => first.definition < second.definition ? -1 : first.definition > second.definition ? 1 : 0);
+}
+
+function layoutReferenceIn(value, node, kind, constructor = node) {
+  if (kind === "body") return referenceIn(value, node, kind);
+  const item = value.items.find(entry => entry.node === constructor.id);
+  assert.equal(item !== undefined, true, "the actual layout occurrence has its own declaration item");
+  return { kind: "item", value: { owner: item.definition, node: node.id } };
 }
 
 function observationCapture(operation = "size") {
@@ -1712,12 +4261,43 @@ function observationCapture(operation = "size") {
     field: operation === "field-offset" ? unavailable() : available(null), result: available(0), value: available(4n) };
 }
 
-for (const kind of ["data-layout", "value", "array", "field"]) test(`HIR complete ${kind} capture record roundtrips factual data without native geometry inference`, () => {
+function platformLayoutModule() {
+  const { value, declaration } = variableModule();
+  const owner = declaration.tsonic.declaration.definition;
+  const occurrence = { kind: "item", value: { owner, node: declaration.id } };
+  const capture = { kind: "data-layout", occurrence, bindings: unavailable(), declaration: available(owner),
+    fingerprint: available("abi1"), byteOrder: available("little"), addressWidth: available(64) };
+  declaration.tsonic.core.provider = available(owner);
+  declaration.tsonic.memory = available(capture);
+  return { value, capture, occurrence };
+}
+
+test("HIR complete data-layout capture belongs to the actual canonical provider declaration", () => {
+  const { value, capture, occurrence } = platformLayoutModule();
+  const decoded = roundtrip(value, "provider data-layout");
+  assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+  capture.declaration = unavailable("not-provided");
+  assert.deepStrictEqual(product.verifyHir(value, contextFor(value)), [
+    violation("memory-capture-owner", nodeSite(occurrence.value.node), "a platform layout must retain its own canonical provider declaration"),
+  ]);
+});
+
+for (const kind of ["value", "array", "field"]) test(`HIR complete ${kind} capture record roundtrips factual data without native geometry inference`, () => {
   const expression = callExpression();
   const value = expressionModule(expression);
   expression.tsonic.memory = available(layoutCapture(kind));
+  declareLayoutItems(value, expression);
   const decoded = roundtrip((value), kind);
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+});
+
+test("HIR a layout construction cannot borrow the enclosing module's declaration item", () => {
+  const expression = callExpression();
+  const value = expressionModule(expression);
+  expression.tsonic.memory = available(layoutCapture("value"));
+  assert.deepStrictEqual(product.verifyHir(value, contextFor(value)), [
+    violation("definition-reference", nodeSite(expression.id), "each actual checked layout constructor has its own declaration item"),
+  ]);
 });
 
 for (const operation of ["size", "alignment", "stride", "field-offset"]) test(`HIR complete ${operation} observation retains its own occurrence and exact value`, () => {
@@ -1737,6 +4317,7 @@ test("HIR empty and exact large memory geometry remain factual data, not a dupli
     capture.geometry.stride = available(size);
     capture.geometry.byteAlignment = available(1n);
     expression.tsonic.memory = available(capture);
+    declareLayoutItems(value, expression);
     const decoded = roundtrip((value), `exact memory geometry/${size}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), []);
   }
@@ -1759,7 +4340,10 @@ test("HIR memory-capture-owner rejects one nonexistent original occurrence witho
   const expression = callExpression();
   expression.tsonic.memory = available(layoutCapture("value", bodySource(99)));
   const value = expressionModule(expression);
+  declareLayoutItems(value, expression);
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), [
+    violation("definition-reference", { kind: "definition", definition: value.items[0].definition },
+      "a layout definition must retain its actual checked constructor occurrence"),
     violation("cross-owner-qualified", nodeSite(2), "qualified body node must exist in its named owner"),
     violation("memory-capture-owner", nodeSite(2), "capture occurrence must exist in the canonical checked-node inventory"),
   ]);
@@ -1771,6 +4355,7 @@ test("HIR memory-capture-reference checks actual descriptor endpoints rather tha
   capture.fields = available([bodySource(3)]);
   expression.tsonic.memory = available(capture);
   const value = expressionModule(expression);
+  declareLayoutItems(value, expression);
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), [
     violation("memory-capture-reference", nodeSite(2), "layout edge must name the required captured descriptor kind"),
   ]);
@@ -1787,6 +4372,7 @@ test("HIR memory-layout-acyclic detects a type-correct value-to-field-to-value r
   field.fieldLayout = available(bodySource(2));
   first.tsonic.memory = available(layout);
   second.tsonic.memory = available(field);
+  declareLayoutItems(value, first, second);
   const decoded = roundtrip((value), "metadata reference cycle");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), [
     violation("memory-layout-acyclic", nodeSite(2), "captured layout graph must be acyclic"),
@@ -1796,13 +4382,14 @@ test("HIR memory-layout-acyclic detects a type-correct value-to-field-to-value r
 function foreignMemoryFixture(kind = "body") {
   const expressions = [callExpression(), callExpression(), callExpression()];
   const foreign = foreignModuleWith(expressions.map(expression => syntax("ExpressionStatement", 0, { expression })));
-  const references = expressions.map(expression => referenceIn(foreign, expression, kind));
-  const layout = layoutCapture("value", references[0]);
+  declareLayoutItems(foreign, ...expressions);
+  const references = expressions.map(expression => layoutReferenceIn(foreign, expression, kind));
+  const layout = layoutCapture("value", referenceIn(foreign, expressions[0]));
   layout.fields = available([references[1]]);
-  const field = layoutCapture("field", references[1]);
-  field.selector = referenceIn(foreign, expressions[1].expression, kind);
+  const field = layoutCapture("field", referenceIn(foreign, expressions[1]));
+  field.selector = layoutReferenceIn(foreign, expressions[1].expression, kind, expressions[1]);
   field.fieldLayout = available(references[2]);
-  const leaf = layoutCapture("value", references[2]);
+  const leaf = layoutCapture("value", referenceIn(foreign, expressions[2]));
   expressions[0].tsonic.memory = available(layout);
   expressions[1].tsonic.memory = available(field);
   expressions[2].tsonic.memory = available(leaf);
@@ -1811,6 +4398,7 @@ function foreignMemoryFixture(kind = "body") {
   const array = layoutCapture("array");
   array.element = available(references[0]);
   expression.tsonic.memory = available(array);
+  declareLayoutItems(value, expression);
   return { value, foreign, expressions, references, expression, array, layout, field, leaf };
 }
 
@@ -1838,8 +4426,8 @@ test("HIR a real foreign descriptor edge may close a cycle through the local des
 
 for (const kind of ["body", "item"]) for (const cycle of [false, true])
   test(`HIR fresh-equal foreign ${kind} snapshots retain ${cycle ? "cyclic" : "acyclic"} declared arena identity`, () => {
-    const { value, foreign, expressions, references, field } = foreignMemoryFixture(kind);
-    if (cycle) field.fieldLayout = available(referenceIn(foreign, expressions[0], kind === "body" ? "item" : "body"));
+    const { value, foreign, expressions, references, layout, field } = foreignMemoryFixture(kind);
+    if (cycle) field.fieldLayout = available(layoutReferenceIn(foreign, expressions[0], kind === "body" ? "item" : "body"));
 
     const decoded = roundtrip((value), `fresh foreign graph/${kind}/${cycle}`);
     const context = freshContextFor(decoded.value, [foreign]);
@@ -1848,7 +4436,7 @@ for (const kind of ["body", "item"]) for (const cycle of [false, true])
     assert.equal(first !== null && second !== null && first !== second, true, "this pure reader deliberately supplies distinct equal immutable snapshots");
     assertComplete(first, second, "the two allocations preserve the entire actual foreign node value");
     assert.deepStrictEqual(product.verifyHir(decoded.value, context), cycle ? [
-      violation("memory-layout-acyclic", { kind: "node", node: references[0] }, "captured layout graph must be acyclic"),
+      violation("memory-layout-acyclic", { kind: "node", node: layout.occurrence }, "captured layout graph must be acyclic"),
     ] : []);
   });
 
@@ -1859,11 +4447,12 @@ for (const kind of ["body", "item"])
     const field = callExpression();
     const other = foreignModuleWith([syntax("ExpressionStatement", 0, { expression: leaf }),
       syntax("ExpressionStatement", 0, { expression: field })], "other.ts");
-    const leafReference = referenceIn(other, leaf, kind);
-    const fieldReference = referenceIn(other, field, kind === "body" ? "item" : "body");
-    leaf.tsonic.memory = available(layoutCapture("value", leafReference));
-    const capture = layoutCapture("field", fieldReference);
-    capture.selector = referenceIn(other, field.expression, kind);
+    declareLayoutItems(other, leaf, field);
+    const leafReference = layoutReferenceIn(other, leaf, kind);
+    const fieldReference = layoutReferenceIn(other, field, kind === "body" ? "item" : "body");
+    leaf.tsonic.memory = available(layoutCapture("value", referenceIn(other, leaf)));
+    const capture = layoutCapture("field", referenceIn(other, field));
+    capture.selector = layoutReferenceIn(other, field.expression, kind, field);
     capture.fieldLayout = available(leafReference);
     field.tsonic.memory = available(capture);
     layout.fields = available([fieldReference]);
@@ -1874,16 +4463,17 @@ for (const kind of ["body", "item"])
 
 test("HIR shared inline descriptor records retain value semantics and complete lexical binding reads after parsing", () => {
   const first = callExpression();
-  const second = callExpression();
+  const second = nameExpression("alias");
   const value = moduleWith([syntax("ExpressionStatement", 0, { expression: first }), syntax("ExpressionStatement", 0, { expression: second })]);
   const shared = layoutCapture("value", bodySource(first.id));
   shared.bindings = available(emptyBindings());
   first.tsonic.memory = available(shared);
-  second.tsonic.memory = available(shared);
+  second.tsonic.value.memory = available(shared);
+  declareLayoutItems(value, first);
   const decoded = roundtrip((value), "shared inline memory record");
   const decodedFirst = decoded.value.tree.statements.nodes[0].expression;
   const decodedSecond = decoded.value.tree.statements.nodes[1].expression;
-  assert.equal(decodedFirst.tsonic.memory.value === decodedSecond.tsonic.memory.value, false,
+  assert.equal(decodedFirst.tsonic.memory.value === decodedSecond.tsonic.value.memory.value, false,
     "inline descriptor identity is not an arena identity");
   for (const input of [value, decoded.value]) {
     const reads = [];
@@ -1899,10 +4489,11 @@ test("HIR shared inline descriptor records retain value semantics and complete l
 test("HIR incompatible descriptor views of one actual occurrence retain the complete owner violation", () => {
   for (const reversed of [false, true]) {
     const first = callExpression();
-    const second = callExpression();
+    const second = nameExpression("alias");
     const value = moduleWith([syntax("ExpressionStatement", 0, { expression: first }), syntax("ExpressionStatement", 0, { expression: second })]);
     first.tsonic.memory = available(layoutCapture(reversed ? "array" : "value", bodySource(first.id)));
-    second.tsonic.memory = available(layoutCapture(reversed ? "value" : "array", bodySource(first.id)));
+    second.tsonic.value.memory = available(layoutCapture(reversed ? "value" : "array", bodySource(first.id)));
+    declareLayoutItems(value, first);
     const decoded = roundtrip((value), `incompatible descriptor views/${reversed}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), [
       violation("memory-capture-owner", nodeSite(second.id), "one occurrence cannot own incompatible descriptor kinds"),
@@ -1972,6 +4563,7 @@ test("HIR record binding accepts an array layout descriptor and a local descript
   const array = layoutCapture("array", bodySource(first.id));
   array.element = available(referenceIn(foreign, foreign.tree.statements.nodes[0].expression));
   first.tsonic.memory = available(array);
+  declareLayoutItems(value, first);
   second.tsonic.core.recordBinding.value.layout = available(bodySource(first.id));
   const decoded = roundtrip((value), "record binding over an array layout");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value, {}, [(foreign)])), []);
@@ -2193,12 +4785,21 @@ function variableModule() {
   const declaration = syntax("VariableDeclaration", 0, { name: syntax("Identifier", 0, { text: "value",
     tsonic: { core: absentCore(), role: "declaration-name", declaration: { kind: "definition", definition } } }),
   exclamationToken: null, type: null, initializer: null, tsonic: { core: absentCore(), parent: definitionIdentity, attributes: [],
-    memory: available(null), declaration: { kind: "definition", definition }, declaredType: available(0), initializer: null } });
+    memory: available(null), declaration: { kind: "definition", definition }, declaredType: available(0), inferredTypeBound: null, initializer: null } });
   const list = syntax("VariableDeclarationList", 0, { declarations: nodeList([declaration]), tsonic: { core: absentCore(), disposal: [] } });
   const value = moduleWith([syntax("VariableStatement", 0, { modifiers: null, declarationList: list })]);
   value.items = [{ definition, node: declaration.id }];
   return { value, list, declaration };
 }
+
+test("HIR rejects an inferred bound at a declaration with no initializer", () => {
+  const { value, declaration } = variableModule();
+  declaration.tsonic.inferredTypeBound = available(0);
+  const decoded = roundtrip(value, "declared-type-bound");
+  assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value, {
+    types: { terms: [{ kind: "primitive", primitive: "bool" }], signatures: [] },
+  })), [violation("inferred-type-bound", nodeSite(declaration.id), "an inferred declaration bound must belong to its unannotated variable initializer")]);
+});
 
 test("HIR resource disposal facts retain empty, one and several ordered sync/async protocols without inventing a producer", () => {
   for (const [count, reverse] of [[0, false], [1, false], [3, false], [3, true]]) {
@@ -2282,7 +4883,9 @@ test("HIR malformed typed fields retain exact independently selected record and 
     [original.replace("tree=n:0", "tree=n:999"), "tree=n:999", ["declared syntax node"], "tree=".length],
     [original.replace("nodes=[]", "nodes=[false]"), "nodes=[false]", ["Statement"], "nodes=[".length],
     [original.replace("n:1=EndOfFile", "n:0=EndOfFile"), "n:0=EndOfFile", ["distinct wire binding"]],
-    [original.replace("n:1=EndOfFile", "n:3=EndOfFile"), "n:3=EndOfFile", ["n:1"]],
+    [original.replace("n:1=EndOfFile", "n:3=EndOfFile"), "endOfFileToken=n:1", ["declared syntax node"], "endOfFileToken=".length],
+    [original.replace("endOfFileToken=n:1", "endOfFileToken=n:3").replace("n:1=EndOfFile", "n:3=EndOfFile"),
+      "n:3=EndOfFile", ["dense wire binding"]],
     [original.replace("n:0=SourceFile", "n:0=InventedNode"), "n:0=InventedNode", ["syntax node declaration"], "n:0=".length],
     [original.replace("n:0=SourceFile", "n:0=HirBody"), "n:0=HirBody", ["syntax node declaration"], "n:0=".length],
     [original.replace("n:0=SourceFile", "n:0=Token"), "n:0=Token", ["syntax node declaration"], "n:0=".length],
@@ -2453,7 +5056,7 @@ test("HIR field names retain their first decoded deviation while the same decode
 });
 
 test("HIR a completed record uses the empty required name with the same decoded and lexical priority", () => {
-  const prefix = `HirModule(module=mod:"${moduleIdentity}", tree=n:0, items=[], bodies=[], exports=[], bindings=[], checkerDiagnostics=[], obligations=[], `;
+  const prefix = `HirModule(module=mod:"${moduleIdentity}", tree=n:0, items=[], bodies=[], exports=[], bindings=[], moduleLinks=[], callableFamilies=[], checkerDiagnostics=[], obligations=[], `;
   for (const [name, offset, expected] of [
     ["extra=0)", 0, ["end of record"]],
     ["extra", 0, ["end of record"]],
@@ -2758,9 +5361,16 @@ test("HIR genuine binding producer outcomes preserve every family, position, det
 });
 
 for (const kind of ["data-layout", "value", "array", "field", "observation"]) test(`HIR ${kind} binding scope is the actual lexical occurrence scope including every environment family`, () => {
-  const expression = callExpression();
-  const value = expressionModule(expression);
-  const capture = kind === "observation" ? observationCapture() : layoutCapture(kind);
+  const carrier = () => {
+    if (kind === "data-layout") return platformLayoutModule();
+    const expression = callExpression();
+    const value = expressionModule(expression);
+    const capture = kind === "observation" ? observationCapture() : layoutCapture(kind);
+    expression.tsonic[kind === "observation" ? "observation" : "memory"] = available(capture);
+    if (kind !== "observation") declareLayoutItems(value, expression);
+    return { value, capture, occurrence: bodySource(expression.id) };
+  };
+  const { value, capture, occurrence } = carrier();
   const owners = ["Class", "method", "captured"].map(name => `D[${moduleIdentity};${name}]`);
   const identities = owners.map(owner => (parameterDef(owner, 0)));
   const scope = { classParameters: [identities[0]], methodParameters: [identities[1]], capturedParameters: [identities[2]], selfOwners: [owners[0]] };
@@ -2768,34 +5378,34 @@ for (const kind of ["data-layout", "value", "array", "field", "observation"]) te
     methodBindings: [{ kind: "rigid", parameter: identities[1] }], capturedBindings: [{ kind: "bound", parameter: identities[2], type: 0 }],
     selfBindings: [{ kind: "rigid", owner: owners[0] }] };
   capture.bindings = available(vector);
-  expression.tsonic[kind === "observation" ? "observation" : "memory"] = available(capture);
   const declarations = new Map([[definitionIdentity, emptyScope()], ...owners.map(owner => [owner, emptyScope()]),
-    ...identities.map(declaration => [declaration, emptyScope()])]);
+    ...identities.map(declaration => [declaration, emptyScope()]), ...value.items.map(item => [item.definition, emptyScope()])]);
   const context = contextFor(value, {
     bindingScopeOf: definition => declarations.get(definition) ?? null,
     bindingScopeAt: reference => {
-      assert.deepStrictEqual(reference, bodySource(2), "scope is requested at the actual occurrence, not a capture target or vector parameter");
+      assert.deepStrictEqual(reference, occurrence, "scope is requested at the actual occurrence, not a capture target or vector parameter");
       return scope;
     },
   });
   const decoded = roundtrip((value), `${kind}/lexical bindings`);
   assert.deepStrictEqual(product.verifyHir(decoded.value, context), []);
   const unknown = { ...context, bindingScopeAt: reference => {
-    assert.deepStrictEqual(reference, bodySource(2));
+    assert.deepStrictEqual(reference, occurrence);
     return null;
   } };
-  assert.deepStrictEqual(product.verifyHir(decoded.value, unknown), [{ rule: "binding-vector-complete", site: nodeSite(2),
-    detail: [{ kind: "text", value: "bindingScopeAt" }, { kind: "text", value: "body" },
-      { kind: "text", value: bodyIdentity }, { kind: "number", value: 2 }] }]);
+  const { kind: realm, value: endpoint } = occurrence;
+  assert.deepStrictEqual(product.verifyHir(decoded.value, unknown), [{ rule: "binding-vector-complete", site: nodeSite(endpoint.node),
+    detail: [{ kind: "text", value: "bindingScopeAt" }, { kind: "text", value: realm },
+      { kind: "text", value: realm === "item" ? endpoint.owner : endpoint.body }, { kind: "number", value: endpoint.node }] }]);
 });
 
 test("HIR item-qualified capture scope keeps its actual owner and unknown occurrence rather than a guessed body", () => {
-  const expression = callExpression();
+  const expression = nameExpression("layout");
   const value = expressionModule(expression);
-  const occurrence = { kind: "item", value: { owner: definitionIdentity, node: 2 } };
+  const occurrence = { kind: "item", value: { owner: definitionIdentity, node: expression.id } };
   const capture = layoutCapture("value", occurrence);
   capture.bindings = available(emptyBindings());
-  expression.tsonic.memory = available(capture);
+  expression.tsonic.value.memory = available(capture);
   const decoded = roundtrip((value), "item-qualified bindings");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value, { bindingScopeAt: reference => {
     assert.deepStrictEqual(reference, occurrence);
@@ -2803,7 +5413,7 @@ test("HIR item-qualified capture scope keeps its actual owner and unknown occurr
   } })), []);
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value, { bindingScopeAt: () => null })), [
     { rule: "binding-vector-complete", site: nodeSite(2), detail: [{ kind: "text", value: "bindingScopeAt" },
-      { kind: "text", value: "item" }, { kind: "text", value: definitionIdentity }, { kind: "number", value: 2 }] },
+      { kind: "text", value: "item" }, { kind: "text", value: occurrence.value.owner }, { kind: "number", value: 2 }] },
   ]);
 });
 
@@ -2876,6 +5486,7 @@ const binaryObligationInputs = [
 ];
 
 for (const [token, operator, role] of binaryObligationInputs) test(`HIR obligation-complete retains the entire actual binary ${operator} relationship`, () => {
+  assert.equal(product.compoundAssignmentOperatorOf(token), null);
   const expression = syntax("BinaryExpression", 0, { modifiers: null, left: nameExpression("left"), type: null, operatorToken: syntax(token, 0), right: nameExpression("right"),
     tsonic: { core: absentCore(), role, value: emptyValue() } });
   const value = expressionWithObligations(expression, () => [{ kind: "operator", ordinal: 0, occurrence: { body: bodyIdentity, node: 2 }, operator,
@@ -2927,9 +5538,21 @@ test("HIR short-circuit and sequence tokens do not invent arithmetic or assignme
     const decoded = roundtrip((value), `non-operator-obligation/${token}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
   }
+  for (const [ordinary, assignment, kind] of [
+    ["AmpersandAmpersandToken", "AmpersandAmpersandEqualsToken", "and"],
+    ["BarBarToken", "BarBarEqualsToken", "or"],
+    ["QuestionQuestionToken", "QuestionQuestionEqualsToken", "coalesce"],
+  ]) {
+    assert.equal(product.shortCircuitOperatorOf(ordinary, "short-circuit"), kind);
+    assert.equal(product.shortCircuitOperatorOf(assignment, "assignment"), kind);
+    assert.equal(product.shortCircuitOperatorOf(ordinary, "assignment"), null);
+    assert.equal(product.shortCircuitOperatorOf(assignment, "short-circuit"), null);
+  }
+  assert.equal(product.shortCircuitOperatorOf("PlusEqualsToken", "assignment"), null);
 });
 
 for (const [token, operator] of assignmentObligationInputs) test(`HIR obligation-complete checks actual ${token} value/destination and never trusts a partial set`, () => {
+  assert.equal(product.compoundAssignmentOperatorOf(token), operator);
   for (const reversed of [false, true]) {
     const expression = syntax("BinaryExpression", 0, { modifiers: null, left: nameExpression("destination"), type: null, operatorToken: syntax(token, 0), right: nameExpression("source"),
       tsonic: { core: absentCore(), role: "assignment", value: emptyValue(), target: unavailable() } });
@@ -2968,14 +5591,23 @@ for (const kind of ["PrefixUnaryExpression", "PostfixUnaryExpression"]) for (con
   test(`HIR obligation-complete retains actual ${kind}/${token} result and operand storage`, () => {
     const expression = syntax(kind, 0, { operator: token, operand: nameExpression("target"),
       tsonic: { core: absentCore(), role: "update", value: emptyValue(), target: unavailable() } });
-    const value = expressionWithObligations(expression, () => [{ kind: "write-fit", ordinal: 0, occurrence: { body: bodyIdentity, node: 2 },
-      value: { body: bodyIdentity, node: 2 }, destination: bodySource(3), destinationType: 0 }]);
+    const value = expressionWithObligations(expression, () => [
+      { kind: "write-fit", ordinal: 0, occurrence: { body: bodyIdentity, node: 2 },
+        value: { body: bodyIdentity, node: 2 }, destination: bodySource(3), destinationType: 0 },
+      { kind: "operator", ordinal: 1, occurrence: { body: bodyIdentity, node: 2 },
+        operator: token === "PlusPlusToken" ? "++" : "--", operands: [{ body: bodyIdentity, node: 3 }] },
+    ]);
     const decoded = roundtrip((value), `${kind}/${token}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), []);
     const wrong = structuredClone(value);
     wrong.obligations[0].obligations[0].value.node = 3;
     assert.deepStrictEqual(product.verifyHir((wrong), contextFor(wrong)), [
       violation("obligation-complete", nodeSite(2), "write-fit obligation must retain its actual value and destination"),
+      violation("obligation-complete", nodeSite(2), "root must retain each syntactically required obligation"),
+    ]);
+    const missing = structuredClone(value);
+    missing.obligations[0].obligations.pop();
+    assert.deepStrictEqual(product.verifyHir(missing, contextFor(missing)), [
       violation("obligation-complete", nodeSite(2), "root must retain each syntactically required obligation"),
     ]);
   });
@@ -3067,6 +5699,64 @@ function coreCarrier() {
   return { module: expressionModule(call), call };
 }
 
+function markerApplicationFixture(role) {
+  const { module, call } = coreCarrier();
+  const argument = call.arguments.nodes[0];
+  const field = { name: "flag", readonly: false, type: available(0), typeNode: bodySource(argument.type.id) };
+  const marker = { role, occurrence: { body: bodyIdentity, node: call.id }, declaration: definitionIdentity };
+  const markers = { struct: role === "struct" ? { valueType: true, fields: available([field]) } : null,
+    field: role === "field" ? field : null, defaultValue: null, jsString: false, application: available(marker) };
+  const application = { kind: "call", receiver: null, arguments: [{ kind: "value", expression: argument.id }],
+    typeArguments: [], candidates: available(0), resolvedSignature: available(0),
+    authoredOffers: { declarations: [{ declaration: definitionIdentity, signature: 0 }], selected: 0 } };
+  const selected = candidate(0, { appliedSignature: available(0) });
+  const list = { id: 0, candidates: [selected] };
+  const types = { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature(), signature({ id: 1 })] };
+  call.tsonic.core.markers = available(markers);
+  call.tsonic.application = available(application);
+  module.bodies[0].candidateLists = [list];
+  return { module, call, markers, marker, application, selected, list, types };
+}
+
+test("HIR marker codec retains the genuine scoped application, absence and unavailable proof distinctly", () => {
+  for (const role of ["struct", "field", "unavailable"]) {
+    const { module, markers, types } = markerApplicationFixture(role === "struct" ? "struct" : "field");
+    if (role === "unavailable") markers.application = unavailable("incomplete-association");
+    const decoded = roundtrip(module, `marker application ${role}`);
+    assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value, { types })), []);
+  }
+});
+
+for (const [scenario, change] of [
+  ["wrong body", ({ marker }) => { marker.occurrence.body = "B[D[M[P[%002Fproject];main.ts]];module;1]"; }],
+  ["wrong node", ({ marker, call }) => { marker.occurrence.node = call.expression.id; }],
+  ["payload crossed with another role", ({ marker }) => { marker.role = "struct"; }],
+  ["unavailable application", ({ call }) => { call.tsonic.application = unavailable(); }],
+  ["unavailable signature", ({ application }) => { application.resolvedSignature = unavailable(); }],
+  ["absent signature", ({ application }) => { application.resolvedSignature = available(null); }],
+  ["invalid signature index", ({ application }) => { application.resolvedSignature = available(-1); }],
+  ["foreign signature declaration", ({ types }) => { types.signatures[0].declaration = null; }],
+  ["unavailable candidates", ({ application }) => { application.candidates = unavailable(); }],
+  ["invalid candidate index", ({ application }) => { application.candidates = available(-1); }],
+  ["missing candidate list", ({ application }) => { application.candidates = available(1); }],
+  ["ambiguous candidate", ({ selected, list }) => { list.candidates.push({ ...selected, ordinal: 1 }); }],
+  ["unavailable candidate completion", ({ selected }) => { selected.appliedSignature = unavailable(); }],
+  ["different candidate completion for the same declaration", ({ selected }) => { selected.appliedSignature = available(1); }],
+  ["non-call occurrence", ({ call, marker }) => {
+    marker.occurrence.node = call.expression.id;
+    call.expression.tsonic.core.markers = call.tsonic.core.markers;
+    call.tsonic.core.markers = absentCore().markers;
+  }],
+]) test(`HIR marker application rejects ${scenario}`, () => {
+  const fixture = markerApplicationFixture("field");
+  change(fixture);
+  const { module, call, types } = fixture;
+  const node = scenario === "non-call occurrence" ? call.expression.id : call.id;
+  const markerViolations = product.verifyHir(module, contextFor(module, { types })).filter(row => row.rule === "core-capture-reference");
+  assert.deepStrictEqual(markerViolations, [violation("core-capture-reference", nodeSite(node),
+    "a marker application retains its exact checked call, marker payload and selected declaration")]);
+});
+
 for (const kind of ["body", "item"]) test(`HIR Core markers inspect the ${kind}-qualified foreign type kind rather than a Boolean`, () => {
   const type = syntax("AnyKeyword", 0, { tsonic: typeMetadata() });
   const assertion = syntax("TypeAssertionExpression", 0, { type, expression: nameExpression("argument"), tsonic: expressionMetadata() });
@@ -3077,7 +5767,7 @@ for (const kind of ["body", "item"]) test(`HIR Core markers inspect the ${kind}-
     const { module: value, call } = coreCarrier();
     call.tsonic.core.markers = available({ struct: null,
       field: { name: "field", typeNode: referenceIn(foreign, target, kind), type: available(0), readonly: true },
-      defaultValue: null, jsString: false });
+      defaultValue: null, jsString: false, application: available(null) });
     const decoded = roundtrip((value), `foreign marker/${kind}/${target.kind}`);
     const expected = target === type ? [] : [violation("core-capture-kind", nodeSite(2), "marker type reference must point to a type syntax node")];
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value, {}, [(foreign)])), expected);
@@ -3104,7 +5794,7 @@ for (const kind of ["body", "item"]) test(`HIR missing foreign ${kind} data has 
   const { module: value, call } = coreCarrier();
   const reference = referenceIn(foreign, { id: 99 }, kind);
   call.tsonic.core.markers = available({ struct: null, field: null,
-    defaultValue: { typeNode: reference, type: available(0) }, jsString: false });
+    defaultValue: { typeNode: reference, type: available(0) }, jsString: false, application: available(null) });
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value, {}, [(foreign)])), [
     violation("cross-owner-qualified", nodeSite(2), `qualified ${kind} node must exist in its named owner`),
     violation("core-capture-reference", nodeSite(2), "Core capture reference must retain an existing qualified source node"),
@@ -3150,10 +5840,10 @@ function coreArmInputs() {
   for (const [count, reverse] of [[0, false], [1, false], [3, false], [3, true]]) {
     const fields = Array.from({ length: count }, (_, ordinal) => markerField(`field${ordinal}`, ordinal % 2 === 0));
     add("markers", `struct/${count}/${reverse}`, { struct: { valueType: true, fields: available(reverse ? fields.reverse() : fields) },
-      field: markerField(), defaultValue: { typeNode: bodySource(5), type: available(0) }, jsString: true });
+      field: markerField(), defaultValue: { typeNode: bodySource(5), type: available(0) }, jsString: true, application: available(null) });
   }
   for (const reason of ["checker-error", "parameter-dependent", "not-provided", "missing-original-component", "incomplete-association", "unsupported-checked-structure"])
-    add("markers", `unavailable-fields/${reason}`, { struct: { valueType: false, fields: unavailable(reason) }, field: null, defaultValue: null, jsString: false });
+    add("markers", `unavailable-fields/${reason}`, { struct: { valueType: false, fields: unavailable(reason) }, field: null, defaultValue: null, jsString: false, application: available(null) });
   for (const kind of ["builder-state", "application"]) add("attribute", kind, { occurrence: bodySource(2), applicationTarget: bodySource(6),
     selectedMember: { selectedDeclaration: bodySource(3), declarations: [bodySource(3)] }, applicationMemberKind: "method", applicationPlacement: "constructor",
     applicationParameterName: "x", applicationTargetSpecifier: "target", kind, ...(kind === "application" ? { invocation: bodySource(2) } : {}) });
@@ -3205,7 +5895,9 @@ const projectTarget = () => ({ target: "project", module: moduleIdentity });
 const libraryTarget = () => ({ target: "library", module: { providerId: "authored-provider", providerVersion: "1", packageName: null,
   moduleSpecifier: "authored:module", providerModuleId: "module" } });
 const memberOrigins = () => [{ kind: "declared", declaration: definitionIdentity }, { kind: "class-prototype", owner: definitionIdentity },
-  { kind: "mapped", owner: bodySource(0), key: { kind: "text", value: "field" } }];
+  { kind: "mapped", owner: bodySource(0), key: { kind: "text", value: "field" } },
+  { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" },
+  { kind: "source-member", occurrence: bodySource(0).value }];
 
 function checkedRoleInputs() {
   const rows = [];
@@ -3246,7 +5938,7 @@ function checkedRoleInputs() {
   for (const kind of ["PrefixUnaryExpression", "PostfixUnaryExpression"]) add(`${kind}/update`, syntax(kind, 0, { operator: "PlusPlusToken", operand: nameExpression(),
     tsonic: { core: absentCore(), role: "update", value: emptyValue(), target: available(rootPlace()) } }));
   for (const role of ["value", "heritage"]) add(`instantiation/${role}`, syntax("ExpressionWithTypeArguments", 0, { expression: nameExpression(), typeArguments: null,
-    tsonic: { core: absentCore(), role, ...(role === "value" ? { value: emptyValue() } : { type: available(0), definition: available(definitionIdentity) }) } }));
+    tsonic: { core: absentCore(), role, ...(role === "value" ? { value: emptyValue() } : { type: available(0), declarations: available([definitionIdentity]) }) } }));
   for (const kind of ["ArrayLiteralExpression", "ObjectLiteralExpression"]) for (const role of ["value", "assignment-pattern"])
     add(`${kind}/${role}`, syntax(kind, 0, { ...(kind === "ArrayLiteralExpression" ? { elements: nodeList([]) } : { properties: nodeList([]) }), multiLine: false,
       tsonic: { core: absentCore(), role, ...(role === "value" ? { value: emptyValue() } : { views: emptyViews() }) } }));
@@ -3268,6 +5960,222 @@ test("HIR closed checked-name, literal, binary, unary, keyword, instantiation, a
     const decoded = roundtrip(value, row.name);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), row.expected, row.name);
   }
+});
+
+test("HIR return write-fit must retain the actual annotated completion, not another equal checked type", async () => {
+  const front = await loadFrontFixture();
+  const source = "export function first(input: string): boolean { return input; } "
+    + "export function second(input: boolean): boolean { return input; }";
+  const { raw, checked, interner } = front.checkedModuleOf(source);
+  const [first, second] = checked.tree.statements.nodes;
+  const statement = first.body.statements.nodes[0];
+  const execution = checked.bodies.find(row => row.root === first.body);
+  const coverage = raw.diagnosticCoverage[0];
+  assert.equal(coverage.kind, "complete");
+  assert.equal(coverage.obligations[0].kind, "write-fit");
+  const definitions = identifySingleModule(front.front, { module: raw,
+    componentRoots: [first.type, second.type].map(node => ({ module: raw.module, node: node.id })) });
+  assert.equal(definitions.kind, "ok");
+  const referenceOf = node => definitions.value.sourceOccurrences.find(row => row.node === node.id).occurrence;
+  const occurrence = { body: execution.body, node: statement.id };
+  const obligation = { kind: "write-fit", ordinal: 0, occurrence, value: { body: execution.body, node: statement.expression.id },
+    destination: referenceOf(first.type), destinationType: first.type.tsonic.type.value };
+  const withProof = (proof, module = checked) => ({ ...module, obligations: [{
+    diagnostic: coverage.root.index, owner: { kind: "body", value: occurrence }, obligations: [proof],
+  }] });
+  const verify = proof => front.verifyChecked(withProof(proof), interner);
+  assert.equal(first.type.tsonic.type.value, second.type.tsonic.type.value);
+  assert.deepEqual(verify(obligation), []);
+  for (const proof of [
+    { ...obligation, destination: referenceOf(second.type) },
+    { ...obligation, destinationType: first.parameters.nodes[0].type.tsonic.type.value },
+    { ...obligation, value: occurrence },
+  ]) assert.deepEqual(verify(proof).map(row => row.rule), ["obligation-complete"]);
+  const unbound = structuredClone(checked);
+  unbound.tree.statements.nodes[0].tsonic.body = null;
+  const context = contextFor(checked, { types: front.types.viewTypes(interner) });
+  for (const malformed of [unbound, { ...checked, bodies: [] }, { ...checked, bodies: checked.bodies.filter(row => row.root === checked.tree) }])
+    assert.equal(product.verifyHir(withProof(obligation, malformed), context).some(row => row.rule === "obligation-complete"), true);
+});
+
+test("HIR initializer write-fit retains its actual annotated destination and value body", async () => {
+  const front = await loadFrontFixture();
+  for (const placement of ["local", "module"]) {
+    const source = placement === "local"
+      ? "export function convert(input: string, other: boolean): boolean { const output: boolean = input; return output; }"
+      : 'export const input: string = "text", other: boolean = true, output: boolean = input;';
+    const { raw, checked, definitions, interner } = front.checkedModuleOf(source);
+    const declaration = checked.tree.statements.nodes[0];
+    const [input, other, variable] = placement === "local"
+      ? [...declaration.parameters.nodes, declaration.body.statements.nodes[0].declarationList.declarations.nodes[0]]
+      : declaration.declarationList.declarations.nodes;
+    const [coverage] = raw.diagnosticCoverage;
+    assert.equal(coverage.kind, "complete", placement);
+    const [captured] = coverage.obligations;
+    assert.equal(captured.kind, "write-fit", placement);
+    assert.equal(raw.types.components[captured.destination].root.node, variable.type.id, placement);
+    assert.equal(raw.types.components[captured.source].root.node, variable.initializer.id, placement);
+    const sourceOccurrence = node => definitions.sourceOccurrences.find(row => row.node === node.id).occurrence;
+    const occurrence = { body: placement === "local" ? declaration.tsonic.body : checked.tree.tsonic.body, node: variable.id };
+    const value = sourceOccurrence(variable.initializer);
+    assert.equal(value.kind, "body", placement);
+    assert.equal(value.value.body, variable.tsonic.initializer, placement);
+    assert.notEqual(value.value.body, occurrence.body, placement);
+    const obligation = { kind: "write-fit", ordinal: 0, occurrence, value: value.value,
+      destination: sourceOccurrence(variable.type), destinationType: variable.type.tsonic.type.value };
+    const verify = (proof, module = checked) => front.verifyChecked({ ...module, obligations: [{
+      diagnostic: coverage.root.index, owner: { kind: "body", value: occurrence }, obligations: [proof],
+    }] }, interner);
+    assert.equal(obligation.destinationType, other.type.tsonic.type.value, placement);
+    assert.deepEqual(verify(obligation), [], placement);
+    for (const crossed of [
+      { ...obligation, destination: { kind: "body", value: occurrence } },
+      { ...obligation, destination: sourceOccurrence(other.type) },
+      { ...obligation, destinationType: input.type.tsonic.type.value },
+      { ...obligation, value: { body: occurrence.body, node: value.value.node } },
+    ]) assert.equal(verify(crossed).some(row => row.rule === "obligation-complete"), true, placement);
+    const missing = structuredClone(checked);
+    front.hir.indexSyntaxTree(missing.tree)[variable.type.id].tsonic.type = unavailable();
+    assert.equal(verify(obligation, missing).some(row => row.rule === "obligation-complete"), true, placement);
+  }
+});
+
+test("HIR default write-fit uses the callable's checked header and the separate default execution", async () => {
+  const front = await loadFrontFixture();
+  const source = "export function convert(input: string, output: boolean = input): boolean { return output; }";
+  const { raw, checked, interner } = front.checkedModuleOf(source);
+  const [callable] = checked.tree.statements.nodes;
+  const [, parameter] = callable.parameters.nodes;
+  const definitions = identifySingleModule(front.front, { module: raw,
+    componentRoots: [parameter, parameter.type, parameter.initializer].map(node => ({ module: raw.module, node: node.id })) });
+  assert.equal(definitions.kind, "ok");
+  const sourceOf = node => definitions.value.sourceOccurrences.find(row => row.node === node.id).occurrence;
+  const owner = sourceOf(parameter);
+  const annotation = sourceOf(parameter.type);
+  const value = sourceOf(parameter.initializer);
+  assert.equal(owner.value.body, callable.tsonic.body);
+  assert.equal(annotation.value.body, callable.tsonic.body);
+  assert.equal(value.value.body, parameter.tsonic.initializer);
+  assert.notEqual(value.value.body, owner.value.body);
+  const [coverage] = raw.diagnosticCoverage;
+  assert.equal(coverage.kind, "complete");
+  const [captured] = coverage.obligations;
+  assert.equal(captured.kind, "write-fit");
+  assert.deepEqual([raw.types.components[captured.source].root.node, raw.types.components[captured.destination].root.node],
+    [parameter.initializer.id, parameter.type.id]);
+  const proof = { kind: "write-fit", ordinal: 0, occurrence: owner.value, value: value.value,
+    destination: annotation, destinationType: parameter.type.tsonic.type.value };
+  const withProof = (origin, obligation) => ({ ...checked, obligations: [{
+    diagnostic: coverage.root.index, owner: origin, obligations: [obligation],
+  }] });
+  const verified = roundtrip(withProof(owner, proof), "actual default write-fit");
+  assert.deepEqual(front.verifyChecked(verified.value, interner), []);
+  const lexicalBody = checked.tree.tsonic.body;
+  const lexicalOwner = bodySource(parameter.id, lexicalBody);
+  for (const candidate of [
+    withProof(lexicalOwner, { ...proof, occurrence: lexicalOwner.value }),
+    withProof(owner, { ...proof, destination: bodySource(parameter.type.id, lexicalBody) }),
+    withProof(owner, { ...proof, value: { body: owner.value.body, node: value.value.node } }),
+  ]) assert.equal(front.verifyChecked(candidate, interner).some(row => row.rule === "cross-owner-qualified"), true);
+
+  const execution = checked.bodies.find(body => body.root === callable.body);
+  const owned = product.checkedCallableBodyOf(callable, execution);
+  assert.equal(owned === callable.tsonic, true);
+  assert.equal(product.checkedCallableBodyOf(checked.tree, execution), "not-callable");
+  assert.equal(product.checkedCallableBodyOf(callable, { ...execution, root: { ...execution.root } }), "wrong-body");
+  const [endpoint] = owned.signatures;
+  const preceding = { ...endpoint, role: "advertised", body: null };
+  const ordinalOf = signatures => product.checkedApiBodyOrdinalOf({ ...owned, signatures }, execution.body);
+  assert.equal(ordinalOf([preceding, endpoint]), 0);
+  assert.equal(ordinalOf([preceding]), "missing-endpoint");
+  assert.equal(ordinalOf([endpoint, endpoint]), "duplicate-endpoint");
+  assert.equal(ordinalOf([{ ...preceding, body: execution.body }]), "wrong-endpoint");
+  assert.equal(ordinalOf([{ ...endpoint, declaration: checked.tree.tsonic.definition }]), "wrong-endpoint");
+  const issued = new Map(checked.items.map(item => [item.node, item.definition]));
+  const read = (node, body = execution) => product.checkedParameterHeadersOf(node, body, id => issued.get(id));
+  assert.equal(read(callable) === callable.parameters.nodes, true);
+  assert.equal(read(checked.tree) === null, true);
+  assert.equal(read(callable, { ...execution, params: [{ ...execution.params[0], local: -0 }, execution.params[1]] }) === null, true);
+  const crossedHeader = { ...parameter, tsonic: { ...parameter.tsonic,
+    declaration: { kind: "local", local: { body: lexicalBody, local: parameter.tsonic.declaration.local.local } } } };
+  const crossedCallable = { ...callable, parameters: { ...callable.parameters, nodes: [callable.parameters.nodes[0], crossedHeader] } };
+  assert.equal(read(crossedCallable) === null, true);
+});
+
+test("HIR retains a native intrinsic read and refuses to make it a storage root or an unchecked read", async () => {
+  const front = await loadFrontFixture();
+  const { checked, interner } = front.checkedModuleOf("export function read(): undefined { return undefined; }");
+  const occurrenceOf = module => module.tree.statements.nodes[0].body.statements.nodes[0].expression;
+  const decoded = roundtrip(checked, "native global undefined");
+  const occurrence = occurrenceOf(decoded.value);
+  assert.equal(occurrence.kind, "Identifier");
+  assert.deepStrictEqual(occurrence.tsonic.resolution, { kind: "intrinsic-value", intrinsic: "undefined" });
+  assert.deepStrictEqual(front.verifyChecked(decoded.value, interner), []);
+
+  const asPlace = structuredClone(decoded.value);
+  const place = occurrenceOf(asPlace).tsonic;
+  place.value.place = available({ base: { kind: "root", resolution: place.resolution },
+    step: null, read: place.value.views.read, write: available(null) });
+  assert.deepStrictEqual(front.verifyChecked(asPlace, interner).filter(row => row.rule === "intrinsic-value-use").map(row => row.detail),
+    [[{ kind: "text", value: "an intrinsic value is not a storage root" }]]);
+
+  const unchecked = structuredClone(decoded.value);
+  occurrenceOf(unchecked).tsonic.value.views.read = unavailable("not-provided");
+  assert.deepStrictEqual(front.verifyChecked(unchecked, interner).filter(row => row.rule === "intrinsic-value-use").map(row => row.detail),
+    [[{ kind: "text", value: "an intrinsic value resolution belongs to an identifier read with its actual checked type" }]]);
+});
+
+test("HIR export provenance must name the actual resolved type-only star, not a value star", async () => {
+  const front = await loadFrontFixture();
+  const { modules, interner } = front.checkedModulesOf({
+    "main.ts": "export * from './types.js';",
+    "types.ts": "export type * from './leaf.js';",
+    "values.ts": "export * from './leaf.js';",
+    "leaf.ts": "export function run(value: boolean): boolean { return value; }",
+  });
+  const moduleOf = name => front.moduleOf(front.packageOf("/project"), `src/${name}.ts`);
+  const original = modules.find(module => module.module === moduleOf("main"));
+  const valueStar = modules.find(module => module.module === moduleOf("values"));
+  const others = modules.filter(module => module !== original);
+  assert.notEqual(original.exports[0].typeOnlyStar, null);
+  const decoded = roundtrip(original, "transitive type-only star provenance");
+  assert.deepStrictEqual(front.verifyChecked(decoded.value, interner, others), []);
+  const statement = valueStar.tree.statements.nodes[0];
+  const valueBody = valueStar.bodies.find(body => body.root.kind === "SourceFile");
+  const forged = structuredClone(decoded.value);
+  forged.exports[0].typeOnlyStar = { kind: "body", value: { body: valueBody.body, node: statement.id } };
+  assert.deepStrictEqual(front.verifyChecked(forged, interner, others).filter(row => row.rule === "export-type-only-star"),
+    [violation("export-type-only-star", { kind: "module", module: original.module },
+      "a type-only star must name its actual authored export declaration")]);
+});
+
+test("checked module links retain actual runtime and erased declarations in authored order", async () => {
+  const front = await loadFrontFixture();
+  const { modules, interner } = front.checkedModulesOf({
+    "main.ts": "import './leaf.js'; import type { Flag } from './leaf.js'; export type * from './leaf.js'; export { run as published } from './leaf.js'; export * as group from './leaf.js'; export function read(value: Flag): boolean { return value; }",
+    "leaf.ts": "export type Flag = boolean; export function run(value: Flag): boolean { return value; }",
+  });
+  const original = modules.find(module => module.module === front.moduleOf(front.packageOf("/project"), "src/main.ts"));
+  const [eager, erasedImport, erasedExport, named, namespace] = original.tree.statements.nodes;
+  assert.deepEqual(original.moduleLinks, [
+    { declaration: eager.id, evaluation: "eager" },
+    { declaration: erasedImport.id, evaluation: "erased" },
+    { declaration: erasedExport.id, evaluation: "erased" },
+    { declaration: named.id, evaluation: "eager" },
+    { declaration: namespace.id, evaluation: "eager" },
+  ]);
+  const { value } = roundtrip(original, "runtime module link classification");
+  const others = modules.filter(module => module !== original);
+  assert.deepEqual(front.verifyChecked(value, interner, others), []);
+  const wrong = [
+    [{ declaration: eager.id, evaluation: "erased" }, ...value.moduleLinks.slice(1)],
+    [...value.moduleLinks].reverse(),
+    value.moduleLinks.slice(0, 2),
+    [...value.moduleLinks, value.moduleLinks[0]],
+    value.moduleLinks.map(link => link.declaration === named.id ? { ...link, evaluation: "deferred" } : link),
+  ];
+  for (const moduleLinks of wrong)
+    assert.equal(front.verifyChecked({ ...value, moduleLinks }, interner, others).some(row => row.rule === "module-link"), true);
 });
 
 function selectorInputs() {
@@ -3412,7 +6320,7 @@ test("HIR signed zero parent and implicit definition ordinals inside foreign bod
     const definition = ids.encodeDefId({ module, segments: [{ name: "owner", ordinal }] });
     const body = ids.encodeBodyId({ owner: definition, role: "function", ordinal: 0 });
     const declaration = syntax("VariableDeclaration", 0, { name: nameExpression("foreignLocal"), exclamationToken: null, type: null, initializer: null,
-      tsonic: { ...declarationFacts(definition), declaration: { kind: "local", local: { body, local: 0 } }, declaredType: available(0), initializer: null } });
+      tsonic: { ...declarationFacts(definition), declaration: { kind: "local", local: { body, local: 0 } }, declaredType: available(0), inferredTypeBound: null, initializer: null } });
     declaration.name.tsonic = { core: absentCore(), role: "declaration-name", declaration: { kind: "local", local: { body, local: 0 } } };
     const list = syntax("VariableDeclarationList", 0, { declarations: nodeList([declaration]), tsonic: { core: absentCore(), disposal: [] } });
     const foreign = foreignModuleWith([syntax("VariableStatement", 0, { modifiers: null, declarationList: list })]);
@@ -3442,14 +6350,14 @@ function declarationModule(kind) {
   switch (kind) {
     case "ClassDeclaration": case "ClassExpression": case "InterfaceDeclaration":
       node = syntax(kind, 0, { modifiers: null, name, typeParameters: null, heritageClauses: null, members: nodeList([]),
-        tsonic: { ...(kind === "ClassExpression" ? expressionMetadata() : {}), ...metadata, parameters: [], heritage: [], members: [] } });
+        tsonic: { ...(kind === "ClassExpression" ? expressionMetadata() : {}), ...metadata, parameters: [], members: [] } });
       break;
     case "TypeAliasDeclaration": case "JSTypeAliasDeclaration":
       node = syntax(kind, 0, { modifiers: null, name, typeParameters: null, type: syntax("AnyKeyword", 0, { tsonic: typeMetadata() }),
         tsonic: { ...metadata, parameters: [], type: available(0) } });
       break;
     case "EnumDeclaration":
-      node = syntax(kind, 0, { modifiers: null, name, members: nodeList([]), tsonic: { ...metadata, members: [] } });
+      node = syntax(kind, 0, { modifiers: null, name, members: nodeList([]), tsonic: { ...metadata, nominal: definition, members: [] } });
       break;
     case "ModuleDeclaration":
       node = syntax(kind, 0, { modifiers: null, asteriskToken: null, body: syntax("ModuleBlock", 0, { statements: nodeList([]) }),
@@ -3474,6 +6382,7 @@ function declarationModule(kind) {
   }
   const value = kind === "ClassExpression" ? expressionModule(node) : moduleWith([node]);
   value.items = ["ImportDeclaration", "JSImportDeclaration", "ExportDeclaration"].includes(kind) ? [] : [{ definition, node: node.id }];
+  if (kind === "ImportDeclaration" || kind === "JSImportDeclaration") value.moduleLinks = [{ declaration: node.id, evaluation: "eager" }];
   return { value, node, definition };
 }
 
@@ -3513,21 +6422,25 @@ test("HIR declared type parameters and class heritage retain complete ordered re
       if (kind !== "TypeAliasDeclaration") {
         const clauses = Array.from({ length: count }, (_, ordinal) => {
           const expression = nameExpression(`Base${ordinal}`);
-          expression.tsonic.resolution = { kind: "declarations", definitions: [definitionIdentity] };
+          expression.tsonic = { core: absentCore(), role: "type-name", resolution: { kind: "declarations", definitions: [definitionIdentity] } };
           return syntax("HeritageClause", 0, { token: ordinal % 2 === 0 ? "ExtendsKeyword" : "ImplementsKeyword", types: nodeList([
             syntax("ExpressionWithTypeArguments", 0, { expression, typeArguments: null, tsonic: { core: absentCore(), role: "heritage",
-              type: available(0), definition: available(definitionIdentity) } }),
+              type: available(0), declarations: available([definitionIdentity]) } }),
           ]) });
         });
         if (reversed) clauses.reverse();
         node.heritageClauses = nodeList(clauses);
-        node.tsonic.heritage = clauses.map(clause => ({ role: clause.token === "ExtendsKeyword" ? "extends" : "implements", type: 0 }));
       }
       numberSyntaxFixture(value.tree);
       value.items = [{ definition, node: node.id }, ...parameters.map(parameter => ({ definition: parameter.tsonic.definition, node: parameter.id }))]
         .sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
       const decoded = roundtrip((value), `declared parameters/${kind}/${count}/${reversed}`);
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), []);
+      if (kind !== "TypeAliasDeclaration") {
+        const old = decoded.text.replace(/(tsonic=(?:CheckedClass|CheckedClassExpression)\([^\n]*?)(, members=)/u, "$1, heritage=[]$2");
+        assert.notEqual(old, decoded.text);
+        assert.equal(product.parseHir(old).kind, "invalid-text");
+      }
     }
 });
 
@@ -3542,7 +6455,7 @@ test("HIR class/interface member declarations retain every supplied ordering ind
             key: available({ kind: "text", value: `field${ordinal}` }), origins: available([{ kind: "declared", declaration: member }]) } }),
           postfixToken: ordinal % 2 === 0 ? null : syntax("QuestionToken", 0), type: syntax("AnyKeyword", 0, { tsonic: typeMetadata() }),
           initializer: null, tsonic: { ...declarationFacts(definition), declaration: { kind: "definition", definition: member },
-            declaredType: available(0), initializer: null },
+            declaredType: available(0), inferredTypeBound: null, initializer: null },
         });
       });
       if (reversed) members.reverse();
@@ -3594,7 +6507,7 @@ function functionModule(roles = ["required"], nested = false) {
       name: syntax("Identifier", 0, { text: role === "this" ? "this" : `p${ordinal}`, tsonic: { core: absentCore(), role: "declaration-name",
         declaration: { kind: "definition", definition: parameterDefinition } } }), questionToken: role === "optional" ? syntax("QuestionToken", 0) : null,
       type: null, initializer, tsonic: { ...declarationFacts(definition), declaration: { kind: "definition", definition: parameterDefinition },
-        declaredType: available(0), initializer: initializerId } });
+        declaredType: available(0), inferredTypeBound: null, initializer: initializerId } });
   });
   const block = syntax("Block", 0, { statements: nodeList([]), multiLine: false });
   const declaration = syntax("FunctionDeclaration", 0, { modifiers: null, typeParameters: null, parameters: nodeList(parameters), type: null,
@@ -3692,7 +6605,7 @@ test("HIR initializer write-fit keeps the actual separate default-argument value
 test("HIR a genuine nested binding default captures earlier parameters in the callable lexical environment", () => {
   const { value, body, parameters } = functionModule(["required", "required"]);
   const declaration = `D[${moduleIdentity};fn/p1/second]`;
-  const initializerBody = `B[${declaration};default-argument;0]`;
+  const initializerBody = `B[${declaration};initializer;0]`;
   const initializer = nameExpression("first");
   initializer.tsonic.resolution = { kind: "local", local: { body: body.body, local: 0 } };
   const element = syntax("BindingElement", 0, { dotDotDotToken: null, propertyName: null,
@@ -3716,6 +6629,11 @@ test("HIR a genuine nested binding default captures earlier parameters in the ca
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   const decoded = roundtrip((value), "nested binding default lexical capture and SDK-style omission");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(value)), []);
+  const wrongRole = `B[${declaration};default-argument;0]`;
+  value.bodies.find(candidate => candidate.body === initializerBody).body = wrongRole;
+  value.bodies.find(candidate => candidate.body === bodyIdentity).nestedBodies = [wrongRole, body.body];
+  assert.equal(product.verifyHir(value, contextFor(value)).some(finding => finding.rule === "body-owner"
+    && finding.detail.some(detail => detail.kind === "text" && detail.value.includes("a binding default retains"))), true);
 });
 
 test("HIR complete diagnostic-root syntax coverage stops at genuine nested bodies and refuses substituted sibling obligations", () => {
@@ -3751,44 +6669,46 @@ test("HIR actual declaration passing captures preserve every closed mode on the 
   }
 });
 
-test("HIR callable endpoints retain advertised, API-signature and real API-body owners in both supplied orders", () => {
-  for (const reversed of [false, true]) for (const count of [0, 2, 3]) {
+test("HIR rejects same-item overload endpoints in both supplied orders", () => {
+  for (const reversed of [false, true]) for (const count of [2, 3]) {
     const { value, declaration, body } = functionModule([]);
     const roles = ["advertised", "api-signature", "api-body"].slice(0, count);
     if (reversed) roles.reverse();
     declaration.tsonic.signatures = roles.map(role => ({ declaration: body.owner, role, signature: 0, body: role === "api-body" ? body.body : null }));
     const decoded = roundtrip((value), `callable endpoints/${count}/${reversed}`);
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] } });
-    assert.deepStrictEqual(product.verifyHir(decoded.value, context), []);
+    assert.deepStrictEqual(product.verifyHir(decoded.value, context), [
+      violation("candidate-endpoints", { kind: "definition", definition: body.owner }, "a function retains only its own callable endpoint"),
+    ]);
   }
   const { value, declaration, body } = functionModule([]);
   declaration.tsonic.signatures = [{ declaration: body.owner, role: "api-body", signature: 0, body: null }];
   assert.deepStrictEqual(product.verifyHir((value), contextFor(value, {
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] },
-  })), [violation("candidate-endpoints", nodeSite(declaration.id), "callable endpoint declaration, signature and body must agree"),
-    violation("candidate-endpoints", nodeSite(declaration.id), roleLaw)]);
+  })), [
+    violation("candidate-endpoints", { kind: "definition", definition: body.owner }, "a function retains only its own callable endpoint"),
+    violation("candidate-endpoints", nodeSite(declaration.id), "callable endpoint declaration, signature and body must agree"),
+  ]);
 });
 
-// K-3312.1: the roles over a declaration's complete endpoint family, judged with hasOverloadEndpoints and
-// selectedEndpointRoleFaults. Expectations written before the run.
-const roleLaw = "callable endpoint roles must form one family: advertised rows only with an API endpoint, API bodies with their body";
-test("HIR endpoint roles over the whole family: a plain function's one API body, a bodiless API signature and a real overload family are accepted; an advertised row with no API endpoint and an API signature with a body are refused", () => {
-  const judge = (shape) => {
+test("HIR keeps the body role on the real function and the external signature on its bodyless declaration", () => {
+  const judge = (role, bodyless) => {
     const { value, declaration, body } = functionModule([]);
-    declaration.tsonic.signatures = shape.map(([role, hasBody]) => ({ declaration: body.owner, role, signature: 0, body: hasBody ? body.body : null }));
+    if (bodyless) {
+      declaration.body = null;
+      declaration.tsonic.body = null;
+      value.bodies = value.bodies.filter(row => row !== body);
+      value.bodies.find(row => row.root === value.tree).nestedBodies = [];
+      numberSyntaxFixture(value.tree);
+    }
+    declaration.tsonic.signatures = [{ declaration: body.owner, role, signature: 0, body: bodyless ? null : body.body }];
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: body.owner })] } });
-    return { violations: product.verifyHir(value, context), site: nodeSite(declaration.id) };
+    return product.verifyHir(value, context);
   };
-  for (const [label, shape] of [["plain function", [["api-body", true]]], ["bodiless declaration", [["api-signature", false]]],
-    ["overload family with an implementation", [["advertised", false], ["advertised", false], ["api-body", true]]],
-    ["overload family of a declaration", [["advertised", false], ["api-signature", false]]]]) assert.deepStrictEqual(judge(shape).violations, [], label);
-  for (const [label, shape] of [["the old misrole: one advertised row with the body", [["advertised", true]]],
-    ["advertised rows and no API endpoint", [["advertised", false], ["advertised", false]]],
-    ["an API signature with a body", [["api-signature", true]]],
-    ["an overload family whose API signature has a body", [["advertised", false], ["api-signature", true]]]]) {
-    const { violations, site } = judge(shape);
-    assert.deepStrictEqual(violations, [violation("candidate-endpoints", site, roleLaw)], label);
-  }
+  assert.deepStrictEqual(judge("api-body", false), []);
+  assert.deepStrictEqual(judge("api-signature", true), []);
+  for (const [role, bodyless] of [["advertised", false], ["advertised", true], ["api-signature", false]])
+    assert.deepStrictEqual(judge(role, bodyless).map(row => row.rule), ["candidate-endpoints"]);
 });
 
 test("HIR source-file scalar arms and ordered syntax/token flags roundtrip as exact captured data", () => {
@@ -3853,6 +6773,18 @@ test("HIR class static initializer is one real nested body owned by its own decl
   value.bodies.sort((left, right) => left.body < right.body ? -1 : left.body > right.body ? 1 : 0);
   const decoded = roundtrip((value), "class static initializer");
   assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+  node.tsonic.members = [definition];
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [
+    violation("definition-reference", { kind: "definition", definition }, "a class must retain exactly its own ordered checked members"),
+  ]);
+  node.tsonic.members = [owner];
+  const wrongRole = `B[${owner};initializer;0]`;
+  member.tsonic.body = wrongRole;
+  value.bodies = value.bodies.map(row => row.body === body ? { ...row, body: wrongRole }
+    : { ...row, nestedBodies: row.nestedBodies.map(nested => nested === body ? wrongRole : nested) });
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [
+    violation("body-owner", nodeSite(member.id), "a static block must retain its own qualified initializer body"),
+  ]);
 });
 
 test("HIR catch locals and lexical scopes retain actual declarations, outer owners and authored attribute order", () => {
@@ -3861,7 +6793,7 @@ test("HIR catch locals and lexical scopes retain actual declarations, outer owne
     const declaration = present ? syntax("VariableDeclaration", 0, { name: syntax("Identifier", 0, { text: "error",
       tsonic: { core: absentCore(), role: "declaration-name", declaration: { kind: "local", local } } }),
       exclamationToken: null, type: null, initializer: null,
-      tsonic: { ...declarationFacts(), declaration: { kind: "local", local }, declaredType: available(0), initializer: null } }) : null;
+      tsonic: { ...declarationFacts(), declaration: { kind: "local", local }, declaredType: available(0), inferredTypeBound: null, initializer: null } }) : null;
     const reference = nameExpression("error");
     if (present) reference.tsonic.resolution = { kind: "local", local };
     const block = syntax("Block", 0, { statements: nodeList([syntax("ExpressionStatement", 0, { expression: reference })]), multiLine: true });
@@ -3869,8 +6801,12 @@ test("HIR catch locals and lexical scopes retain actual declarations, outer owne
     const statement = syntax("TryStatement", 0, { tryBlock: syntax("Block", 0, { statements: nodeList([]), multiLine: false }),
       catchClause: clause, finallyBlock: syntax("Block", 0, { statements: nodeList([]), multiLine: false }) });
     const value = moduleWith([statement]);
-    if (present) value.bodies[0].locals = [{ id: 0, declaration: bodySource(declaration.id), name: "error", role: "catch",
-      checkerSlot: available(0), capturedFrom: null, mutable: true }];
+    if (declaration !== null) {
+      const owner = ids.encodeDefId({ module: moduleIdentity, segments: [{ name: "error", ordinal: 0 }] });
+      value.items = [{ definition: owner, node: declaration.id }];
+      value.bodies[0].locals = [{ id: 0, declaration: { kind: "item", value: { owner, node: declaration.id } }, name: "error", role: "catch",
+        checkerSlot: available(0), capturedFrom: null, mutable: true }];
+    }
     const nodes = [reference, block, clause].slice(0, count);
     if (reversed) nodes.reverse();
     const attributes = nodes.map(node => ({ declaration: definitionIdentity, occurrence: bodySource(node.id),
@@ -3879,6 +6815,12 @@ test("HIR catch locals and lexical scopes retain actual declarations, outer owne
       { node: block.id, parent: clause.id, attributes: [] }];
     const decoded = roundtrip((value), `catch/${present}/${reversed}/${count}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
+    if (declaration !== null && !reversed && count === 0) {
+      decoded.value.bodies[0].locals[0].declaration = bodySource(declaration.id);
+      assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), [
+        violation("local-reference", nodeSite(declaration.id), "a catch local must retain its actual owned declaration and no initializer"),
+      ]);
+    }
   }
 });
 
@@ -3915,6 +6857,7 @@ test("HIR imports retain qualified binding occurrences, actual targets and avail
       node.moduleSpecifier.tsonic.target = target;
       node.tsonic.target = target;
       numberSyntaxFixture(value.tree);
+      value.moduleLinks[0].evaluation = clause.phaseModifier === "TypeKeyword" ? "erased" : clause.phaseModifier === "DeferKeyword" ? "deferred" : "eager";
       specifiers.forEach((specifier, index) => {
         const occurrence = { kind: "item", value: { owner: definitionIdentity, node: specifier.id } };
         specifier.tsonic = { core: absentCore(), target, bindings: [occurrence] };
@@ -3941,7 +6884,7 @@ test("HIR binding transport retains every semantic target and rejects incomplete
     specifier.tsonic = { core: absentCore(), binding: occurrence };
     specifier.name.tsonic = { core: absentCore(), role: "binding-name", binding: occurrence };
     value.bindings = [{ occurrence, target: available({ kind: "module", module: moduleIdentity }) }];
-    value.exports = [{ name: "alias", target: { kind: "binding", occurrence } }];
+    value.exports = [{ name: "alias", typeOnlyStar: null, target: { kind: "binding", occurrence } }];
     value.checkerDiagnostics = [sourceDiagnostic()];
     return { value, occurrence, specifier };
   };
@@ -4039,7 +6982,7 @@ test("HIR exports retain complete groups and actual binding availability without
       specifier.name.tsonic = { core: absentCore(), role: "binding-name", binding: occurrence };
       value.bindings.push({ occurrence, target: entries[index].ordinal % 2 === 0
         ? available({ kind: "declarations", definitions: [entries[index].definition] }) : unavailable("parameter-dependent") });
-      value.exports.push({ name: entries[index].name, target: { kind: "binding", occurrence } });
+      value.exports.push({ name: entries[index].name, typeOnlyStar: null, target: { kind: "binding", occurrence } });
     });
     value.exports.sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
     const decoded = roundtrip(value, `exports/${count}/${reversed}`);
@@ -4060,6 +7003,8 @@ function initializerModule(kind) {
     definition = declaration.tsonic.declaration.definition;
     role = "initializer";
     declaration.initializer = initializer;
+    declaration.tsonic.declaredType = available(null);
+    declaration.tsonic.inferredTypeBound = available(0);
   } else {
     const container = declarationModule(kind === "PropertyDeclaration" ? "ClassDeclaration" : "EnumDeclaration");
     value = container.value;
@@ -4068,12 +7013,13 @@ function initializerModule(kind) {
     const name = syntax("Identifier", 0, { text: "member", tsonic: { core: absentCore(), role: "property-name",
       key: available({ kind: "text", value: "member" }), origins: available([{ kind: "declared", declaration: definition }]) } });
     declaration = syntax(kind, 0, { modifiers: null, name, postfixToken: null, ...(kind === "PropertyDeclaration" ? { type: null } : {}), initializer,
-      tsonic: { ...declarationFacts(container.definition), declaration: { kind: "definition", definition }, declaredType: available(0), initializer: null } });
+      tsonic: { ...declarationFacts(container.definition), declaration: { kind: "definition", definition }, declaredType: available(0), inferredTypeBound: null, initializer: null } });
     container.node.members = nodeList([declaration]);
     container.node.tsonic.members = [definition];
   }
   const body = `B[${definition};${role};0]`;
   declaration.tsonic.initializer = body;
+  if (kind === "EnumMember") declaration.tsonic.valueSource = { definition, body };
   numberSyntaxFixture(value.tree);
   value.items = value.items.filter(item => item.definition !== definition);
   value.items.push({ definition, node: declaration.id });
@@ -4095,6 +7041,40 @@ for (const kind of ["VariableDeclaration", "PropertyDeclaration", "EnumMember"])
     const decoded = roundtrip((value), `initializer/${kind}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
   });
+
+test("HIR a class field cannot lose its actual initializer association or borrow another body role", () => {
+  const { value, declaration, body, definition } = initializerModule("PropertyDeclaration");
+  const finding = violation("body-owner", nodeSite(declaration.id), "a field must retain its own initializer body or its authored absence");
+  declaration.tsonic.initializer = null;
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [finding]);
+  const wrongRole = `B[${definition};initializer;0]`;
+  declaration.tsonic.initializer = wrongRole;
+  value.bodies = value.bodies.map(row => row.body === body ? { ...row, body: wrongRole }
+    : { ...row, nestedBodies: row.nestedBodies.map(nested => nested === body ? wrongRole : nested) });
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [finding]);
+});
+
+test("an implicit enum member cannot erase its actual preceding type source", () => {
+  const { value, declaration, definition, body } = initializerModule("EnumMember");
+  const owner = value.tree.statements.nodes[0];
+  const implicitDefinition = `D[${moduleIdentity};item/next]`;
+  const implicit = syntax("EnumMember", 0, { modifiers: null, postfixToken: null, initializer: null,
+    name: syntax("Identifier", 0, { text: "next", tsonic: { core: absentCore(), role: "property-name",
+      key: available({ kind: "text", value: "next" }), origins: available([{ kind: "declared", declaration: implicitDefinition }]) } }),
+    tsonic: { ...declarationFacts(owner.tsonic.definition), declaration: { kind: "definition", definition: implicitDefinition },
+      declaredType: available(0), inferredTypeBound: null, initializer: null, valueSource: { definition, body } } });
+  owner.members.nodes.push(implicit);
+  owner.tsonic.members.push(implicitDefinition);
+  numberSyntaxFixture(value.tree);
+  value.items.push({ definition: implicitDefinition, node: implicit.id });
+  value.items.sort((left, right) => left.definition < right.definition ? -1 : left.definition > right.definition ? 1 : 0);
+  assert.equal(value.bodies.find(candidate => candidate.body === body).root === declaration.initializer, true);
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), []);
+  implicit.tsonic.valueSource = null;
+  assert.deepEqual(product.verifyHir(value, contextFor(value)), [
+    violation("body-owner", nodeSite(owner.id), "an enum value type source must retain the actual latest initializer in its declaring part"),
+  ]);
+});
 
 test("HIR namespace members preserve genuine nested declarations and ordered identities", () => {
   for (const [count, reversed] of [[0, false], [1, false], [3, false], [3, true]]) {
@@ -4120,14 +7100,10 @@ test("HIR namespace members preserve genuine nested declarations and ordered ide
 test("HIR data-layout facts retain both byte orders, address widths and unavailable captured inputs", () => {
   for (const byteOrder of ["little", "big"]) for (const addressWidth of [32, 64])
     for (const reason of [null, "checker-error", "parameter-dependent", "not-provided"]) {
-      const expression = callExpression();
-      const value = expressionModule(expression);
-      const capture = layoutCapture("data-layout");
+      const { value, capture } = platformLayoutModule();
       capture.byteOrder = reason === null ? available(byteOrder) : unavailable(reason);
       capture.addressWidth = reason === null ? available(addressWidth) : unavailable(reason);
       capture.fingerprint = reason === null ? available("supplied layout fingerprint") : unavailable(reason);
-      capture.declaration = reason === null ? available(definitionIdentity) : unavailable(reason);
-      expression.tsonic.memory = available(capture);
       const decoded = roundtrip((value), `data-layout/${byteOrder}/${addressWidth}/${reason}`);
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
     }
@@ -4148,23 +7124,10 @@ test("HIR raw geometry and array extents preserve each captured availability wit
       capture.extentExpression = bodySource(expression.expression.id);
       capture.elementExpression = bodySource(expression.expression.id);
       expression.tsonic.memory = available(capture);
+      declareLayoutItems(value, expression);
       const decoded = roundtrip((value), `array facts/${runtimeBase}/${length}/${reason}`);
       assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
     }
-});
-
-test("HIR field primary selection belongs to its genuine supplied declaration group", () => {
-  for (const missing of [false, true]) {
-    const expression = callExpression();
-    const value = expressionModule(expression);
-    const capture = layoutCapture("field");
-    capture.selectedDeclarations = available(missing ? [] : [definitionIdentity]);
-    expression.tsonic.memory = available(capture);
-    const decoded = roundtrip((value), `field primary/${missing}`);
-    assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), missing ? [
-      violation("memory-capture-reference", nodeSite(2), "primary field declaration must belong to its selected declaration group"),
-    ] : []);
-  }
 });
 
 test("HIR attribute selection compares actual qualified node identity across body and item reference arms", () => {
@@ -4444,11 +7407,10 @@ for (const invalid of [false, true])
   });
 
 for (const invalid of [false, true])
-  test(`HIR callable advertised signature ${invalid ? "invalid numeric data" : "actual row"} preserves all real endpoint fields`, () => {
-    const { value, declaration } = functionModule([]);
-    // K-3312.1: an advertised row belongs to an overload family with an API endpoint to dispatch to.
-    declaration.tsonic.signatures = [{ role: "advertised", declaration: declaration.tsonic.definition,
-      body: null, signature: ids.sigId(invalid ? NaN : 0) }, { role: "api-signature", declaration: declaration.tsonic.definition, body: null, signature: ids.sigId(0) }];
+  test(`HIR callable body signature ${invalid ? "invalid numeric data" : "actual row"} preserves all real endpoint fields`, () => {
+    const { value, declaration, body } = functionModule([]);
+    declaration.tsonic.signatures = [{ role: "api-body", declaration: declaration.tsonic.definition,
+      body: body.body, signature: ids.sigId(invalid ? NaN : 0) }];
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }],
       signatures: [signature({ declaration: declaration.tsonic.definition })] } });
     assert.deepStrictEqual(product.verifyHir((value), context), invalid ? [
@@ -4654,9 +7616,30 @@ for (const [index, present] of [[null, false], [0, true], [-1, false], [0.5, fal
     const value = expressionModule(expression);
     value.checkerDiagnostics = present ? [sourceDiagnostic()] : [];
     assert.deepStrictEqual(product.verifyHir((value), contextFor(value)), index === null || index === 0 && present ? [] : [
-      violation("diagnostic-reference", nodeSite(expression.id), "an unresolved target requires its actual qualified checker diagnostic root"),
+      violation("diagnostic-reference", nodeSite(expression.id), "a checker diagnostic reference must name its actual qualified published root"),
     ]);
   });
+
+test("an actual checked expression's checker cause must name its published diagnostic", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked, interner } = fixture.checkedModuleOf("export function read(): boolean { return missingName; }");
+  const decoded = roundtrip(checked, "checked source with the real missing-name cause").value;
+  assert.deepEqual(fixture.verifyChecked(decoded, interner), []);
+  const declaration = decoded.tree.statements.nodes[0];
+  const read = declaration.body.statements.nodes[0].expression;
+  const cause = read.tsonic.value.views.read.causes[0].diagnostic.diagnostic;
+  const { module, index } = cause;
+  assert.equal(module, decoded.module);
+  assert.equal(decoded.checkerDiagnostics[index].code.rendered, "TS2304");
+  const foreign = fixture.moduleOf(fixture.packageOf("/foreign"), "src/main.ts");
+  const expected = [violation("diagnostic-reference", nodeSite(read.id, declaration.tsonic.body),
+    "a checker diagnostic reference must name its actual qualified published root")];
+  for (const [suppliedModule, suppliedIndex] of [[module, decoded.checkerDiagnostics.length], [module, -0], [foreign, index]]) {
+    cause.module = suppliedModule;
+    cause.index = suppliedIndex;
+    assert.deepEqual(fixture.verifyChecked(decoded, interner), expected);
+  }
+});
 
 for (const cyclic of [false, true])
   test(`HIR actual place ${cyclic ? "active cycle" : "completed shared target"} keeps one complete graph result`, () => {
@@ -4717,6 +7700,7 @@ for (const reason of [null, "not-provided", "checker-error", "parameter-dependen
     const capture = layoutCapture("value");
     capture.fields = reason === null ? available([]) : unavailable(reason);
     expression.tsonic.memory = available(capture);
+    declareLayoutItems(value, expression);
     const decoded = roundtrip((value), `value-layout fields/${reason}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
   });
@@ -4747,6 +7731,7 @@ for (const cyclic of [false, true])
     second.fieldLayout = available(references[3]);
     const leaf = layoutCapture("value", references[3]);
     for (const [index, capture] of [root, first, second, leaf].entries()) expressions[index].tsonic.memory = available(capture);
+    declareLayoutItems(value, ...expressions);
     const decoded = roundtrip((value), `descriptor diamond/${cyclic}`);
     assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), cyclic ? [
       violation("memory-layout-acyclic", nodeSite(expressions[0].id), "captured layout graph must be acyclic"),
@@ -4792,7 +7777,8 @@ for (const kind of ["VariableDeclaration", "Parameter", "EnumMember", "PropertyS
         declaration = syntax(kind, 0, { modifiers: null, name, postfixToken: null,
           ...(kind === "EnumMember" ? {} : { type: null }), initializer: null,
           tsonic: { ...declarationFacts(fixture.definition), declaration: { kind: "definition", definition },
-            declaredType: available(ids.tyId(0)), initializer: null } });
+            declaredType: available(ids.tyId(0)), inferredTypeBound: null, initializer: null,
+            ...(kind === "EnumMember" ? { valueSource: null } : {}) } });
         fixture.node.members.nodes.push(declaration);
         fixture.node.tsonic.members = [definition];
         numberSyntaxFixture(value.tree);

@@ -1,8 +1,8 @@
 import { encodeKey } from "../ids/index.js";
 import type { KeyData } from "../ids/contract.js";
 import type { Violation } from "../diag/contract.js";
-import type { NativeIntegerGeometryOf } from "./contract.js";
-import type { NativePrimitive } from "./data.js";
+import type { IsNativeBinaryFloatPrimitive, IsNativeIntegerPrimitive, IsNativeSignedIntegerPrimitive, NativeArrayExtentOf, NativeCarrierHoldingOf, NativeIntegerGeometryOf } from "./contract.js";
+import type { NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive } from "./data.js";
 import type { CheckFailure, NativeArithmeticCarrier, NativeConversionResult, NativeFactsRule, NativeFactsSite,
   NativeFloatingFormat, NativeRounding, PlatformDeclaration, SelectedNativeFacts } from "./native-facts-data.js";
 
@@ -21,8 +21,9 @@ function conversionData(value: NativeConversionResult): KeyData {
 }
 
 export function nativeFactsKey(value: SelectedNativeFacts): string {
-  return encodeKey([
+  const data: KeyData[] = [
     value.carrierHolding.map(row => [row.carrier, row.holding]),
+    value.arrayExtents.map(row => [row.carrier, row.result]),
     value.nativeIntegerWidths.map(row => [row.carrier, row.bits]),
     value.floatingFormats.map(row => [row.carrier, row.interchange, row.nanSignObservable, row.nanPayloadObservable, row.signalingNaNObservable]),
     value.integerOverflow.map(row => [row.carrier, row.operation, row.result, row.law]),
@@ -39,10 +40,13 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
     value.destinationCheck, value.byPlaceArgumentCheck, value.cleanupFailure, value.derivedFieldInitialization,
     value.constructionIdentity,
     value.geometry.layouts.map(row => [declarationData(row.declaration), row.layout.fingerprint, row.layout.byteOrder, row.layout.addressWidth]),
-  ]);
+  ];
+  const construction = value.arrayConstruction;
+  if (construction !== null) data.push(["array-construction", construction.kind, construction.extentFailure, construction.rangeCopy]);
+  return encodeKey(data);
 }
 
-function nativeCarrier(value: NativePrimitive): boolean {
+export function isNativePrimitive(value: unknown): value is NativePrimitive {
   switch (value) {
     case "bool": case "char": case "int8": case "uint8": case "int16": case "uint16": case "int32": case "uint32":
     case "int64": case "uint64": case "int128": case "uint128": case "native-int": case "native-uint":
@@ -51,14 +55,21 @@ function nativeCarrier(value: NativePrimitive): boolean {
   }
 }
 
-function integerCarrier(value: NativePrimitive): boolean {
+export const isNativeSignedIntegerPrimitive: IsNativeSignedIntegerPrimitive = (value): value is NativeSignedIntegerPrimitive => {
   switch (value) {
-    case "int8": case "uint8": case "int16": case "uint16": case "int32": case "uint32":
-    case "int64": case "uint64": case "int128": case "uint128": case "native-int": case "native-uint": return true;
+    case "int8": case "int16": case "int32": case "int64": case "int128": case "native-int": return true;
     default: return false;
   }
-}
-function floatingCarrier(value: NativePrimitive | "bigint"): boolean { return value === "float16" || value === "float32" || value === "float64"; }
+};
+export const isNativeIntegerPrimitive: IsNativeIntegerPrimitive = (value): value is NativeIntegerPrimitive => {
+  switch (value) {
+    case "uint8": case "uint16": case "uint32": case "uint64": case "uint128": case "native-uint": return true;
+    case "boolean": case "string": return false;
+    default: return isNativeSignedIntegerPrimitive(value);
+  }
+};
+export const isNativeBinaryFloatPrimitive: IsNativeBinaryFloatPrimitive = (value): value is NativeBinaryFloatPrimitive =>
+  value === "float16" || value === "float32" || value === "float64";
 
 export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = (primitive, facts, admit) => {
   if (!admit(1, 0)) return { kind: "resource-stop" };
@@ -123,7 +134,7 @@ export function floatingBitsFit(bits: bigint, format: NativeFloatingFormat): boo
 }
 
 function arithmeticCarrier(value: NativeArithmeticCarrier): boolean {
-  return value === "bigint" || value === "decimal" || integerCarrier(value) || floatingCarrier(value);
+  return value === "bigint" || value === "decimal" || isNativeIntegerPrimitive(value) || isNativeBinaryFloatPrimitive(value);
 }
 function failure(value: CheckFailure): boolean { return value === "unwind" || value === "abort"; }
 function rounding(value: NativeRounding): boolean {
@@ -138,6 +149,32 @@ function conversion(value: NativeConversionResult): boolean {
     default: return false;
   }
 }
+
+const MAX_CARRIER_HOLDINGS = 21;
+
+export const nativeCarrierHoldingOf: NativeCarrierHoldingOf = (facts, carrier) => {
+  if (!Array.isArray(facts) || facts.length > MAX_CARRIER_HOLDINGS) return null;
+  let holding: "in-place" | "by-reference" | null = null;
+  for (const row of facts) {
+    if (row?.carrier !== carrier) continue;
+    const actual = row.holding;
+    if (holding !== null || (actual !== "in-place" && actual !== "by-reference")) return null;
+    holding = actual;
+  }
+  return holding;
+};
+
+export const nativeArrayExtentOf: NativeArrayExtentOf = (facts, carrier) => {
+  if (!Array.isArray(facts) || facts.length > 2) return null;
+  let result: NativeIntegerPrimitive | null = null;
+  for (const row of facts) {
+    if (row?.carrier !== carrier) continue;
+    const actual = row.result;
+    if (result !== null || !isNativeIntegerPrimitive(actual)) return null;
+    result = actual;
+  }
+  return result;
+};
 
 export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violation<NativeFactsRule, NativeFactsSite>[] {
   const findings: Violation<NativeFactsRule, NativeFactsSite>[] = [];
@@ -164,37 +201,42 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
       previous = current;
     }
   };
-  rows(value.carrierHolding, "carrierHolding", 18, row => row.carrier,
-    row => nativeCarrier(row.carrier) && (row.holding === "in-place" || row.holding === "by-reference"));
+  rows(value.carrierHolding, "carrierHolding", MAX_CARRIER_HOLDINGS, row => row.carrier,
+    row => (row.carrier === "array" || row.carrier === "fixed-array" || row.carrier === "tuple" || isNativePrimitive(row.carrier))
+      && (row.holding === "in-place" || row.holding === "by-reference"));
+  rows(value.arrayExtents, "arrayExtents", 2, row => row.carrier,
+    row => (row.carrier === "array" || row.carrier === "fixed-array") && isNativeIntegerPrimitive(row.result));
+  const construction = value.arrayConstruction;
+  scalar(construction === null || construction !== undefined && construction.kind === "exact-length"
+    && failure(construction.extentFailure) && construction.rangeCopy === "contiguous", "arrayConstruction");
   rows(value.nativeIntegerWidths, "nativeIntegerWidths", 2, row => row.carrier,
     row => (row.carrier === "native-int" || row.carrier === "native-uint") && Number.isSafeInteger(row.bits) && row.bits > 0);
   rows(value.floatingFormats, "floatingFormats", 3, row => row.carrier,
-    row => floatingCarrier(row.carrier)
+    row => isNativeBinaryFloatPrimitive(row.carrier)
       && (row.interchange === "ieee754-binary16" || row.interchange === "ieee754-binary32" || row.interchange === "ieee754-binary64")
       && typeof row.nanSignObservable === "boolean" && typeof row.nanPayloadObservable === "boolean"
       && typeof row.signalingNaNObservable === "boolean");
   rows(value.integerOverflow, "integerOverflow", 84, row => encodeKey([row.carrier, row.operation]), row => {
     const operation = row.operation;
-    return integerCarrier(row.carrier) && integerCarrier(row.result) && (row.law === "wrap" || failure(row.law))
+    return isNativeIntegerPrimitive(row.carrier) && isNativeIntegerPrimitive(row.result) && (row.law === "wrap" || failure(row.law))
       && (operation === "add" || operation === "subtract" || operation === "multiply" || operation === "negate"
         || operation === "increment" || operation === "decrement" || operation === "left-shift");
   });
   rows(value.divisionByZero, "divisionByZero", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? floatingCarrier(row.carrier) : failure(row.law)));
+    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? isNativeBinaryFloatPrimitive(row.carrier) : failure(row.law)));
   rows(value.remainderByZero, "remainderByZero", 17, row => row.carrier,
-    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? floatingCarrier(row.carrier) : failure(row.law)));
+    row => arithmeticCarrier(row.carrier) && (row.law === "ieee754" ? isNativeBinaryFloatPrimitive(row.carrier) : failure(row.law)));
   rows(value.signedQuotientOverflow, "signedQuotientOverflow", 6, row => row.carrier,
-    row => (row.carrier === "int8" || row.carrier === "int16" || row.carrier === "int32" || row.carrier === "int64"
-      || row.carrier === "int128" || row.carrier === "native-int") && (row.law === "wrap" || failure(row.law)));
+    row => isNativeSignedIntegerPrimitive(row.carrier) && (row.law === "wrap" || failure(row.law)));
   rows(value.divisionRounding, "divisionRounding", 17, row => row.carrier,
     row => arithmeticCarrier(row.carrier) && rounding(row.rounding));
   rows(value.remainderSign, "remainderSign", 17, row => row.carrier,
     row => arithmeticCarrier(row.carrier) && (row.sign === "dividend" || row.sign === "divisor" || row.sign === "nonnegative"));
   rows(value.invalidShiftCount, "invalidShiftCount", 12, row => row.carrier,
-    row => integerCarrier(row.carrier) && row.law !== null && row.law !== undefined
+    row => isNativeIntegerPrimitive(row.carrier) && row.law !== null && row.law !== undefined
       && (row.law.kind === "mask" ? typeof row.law.mask === "bigint" && row.law.mask >= 0n : row.law.kind === "fail" && failure(row.law.failure)));
   rows(value.conversions, "conversions", 221, row => encodeKey([row.from, row.to]),
-    row => arithmeticCarrier(row.from) && (row.to === "bigint" || integerCarrier(row.to)) && rounding(row.rounding) && conversion(row.outOfRange)
+    row => arithmeticCarrier(row.from) && (row.to === "bigint" || isNativeIntegerPrimitive(row.to)) && rounding(row.rounding) && conversion(row.outOfRange)
       && conversion(row.notANumber) && conversion(row.positiveInfinity) && conversion(row.negativeInfinity));
   scalar(failure(value.arrayIndexFailure), "arrayIndexFailure");
   scalar(failure(value.tupleIndexFailure), "tupleIndexFailure");

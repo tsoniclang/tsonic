@@ -1,8 +1,8 @@
 import type { BodyId, DefId, GroupId, ItemNodeRef, LocalId, LocalRef, NodeId, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, decodeDefId, decodeGroupId, encodeBodyId, encodeDefId, encodeGroupId, localId, nodeId, sigId, tyId } from "../ids/index.js";
-import type { ConstructionDefinition, ExactRational, FixedExtent, IndexSignature, Intrinsic, LiteralTypeValue, Member, MemberKey, MemberOrigin, NativePrimitive, PassingMode, Signature, SignatureParameter, TupleElement, TypeParameter } from "./contract.js";
+import type { ConstructionDefinition, ExactRational, FixedExtent, IndexSignature, Intrinsic, IntrinsicMemberOrigin, LiteralTypeValue, Member, MemberInventoryEntry, MemberKey, MemberOrigin, NativePrimitive, PassingMode, Signature, SignatureParameter, TupleElement, TypeParameter } from "./contract.js";
 import type { RecordReader, TextReader } from "./text-readers.js";
-import { arrayReader, bigintReader, booleanReader, enumReader, lazyReader, nullableReader, numberReader, recordReader, stringReader, unionReader } from "./text-readers.js";
+import { arrayReader, bigintReader, booleanReader, enumReader, lazyReader, nullableReader, numberReader, recordReader, stringReader, tupleElementKinds, unionReader } from "./text-readers.js";
 
 interface SignatureComposition { readonly kind: "union" | "intersection"; readonly signatures: readonly SigId[] }
 
@@ -24,7 +24,7 @@ export interface TypeTextValues {
   readonly "member-kind": TextReader<"property" | "method" | "accessor">;
   readonly "signature-kind": TextReader<"call" | "construct">;
   readonly "parameter-kind": TextReader<"required" | "optional" | "default" | "rest">;
-  readonly "tuple-kind": TextReader<"required" | "optional" | "rest">;
+  readonly "tuple-kind": TextReader<TupleElement["kind"]>;
   readonly "passing": TextReader<PassingMode>;
   readonly "runtime-base": TextReader<"number" | "bigint">;
   readonly "facet": TextReader<"instance" | "value">;
@@ -39,6 +39,7 @@ export interface TypeTextValues {
   readonly "tuple-element": RecordReader<TupleElement>;
   readonly "construction": RecordReader<ConstructionDefinition>;
   readonly "member": RecordReader<Member>;
+  readonly "member-header": RecordReader<MemberInventoryEntry>;
   readonly "index-signature": RecordReader<IndexSignature>;
   readonly "signature": RecordReader<Signature>;
   readonly "source": RecordReader<SourceNodeRef>;
@@ -71,11 +72,11 @@ export function createTypeTextValues(): TypeTextValues {
     return decoded.kind === "decoded" ? encodeGroupId([decoded.value]) : undefined;
   });
   const reader_native: TextReader<NativePrimitive> = enumReader<NativePrimitive>("native", ["bool", "char", "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint", "float16", "float32", "float64", "decimal"]);
-  const reader_intrinsic: TextReader<Intrinsic> = enumReader<Intrinsic>("intrinsic", ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol"]);
+  const reader_intrinsic: TextReader<Intrinsic> = enumReader<Intrinsic>("intrinsic", ["any", "unknown", "object", "void", "never", "absence", "bigint", "symbol", "alias-marker"]);
   const reader_member_kind: TextReader<"property" | "method" | "accessor"> = enumReader("member-kind", ["property", "method", "accessor"]);
   const reader_signature_kind: TextReader<"call" | "construct"> = enumReader("signature-kind", ["call", "construct"]);
   const reader_parameter_kind: TextReader<"required" | "optional" | "default" | "rest"> = enumReader("parameter-kind", ["required", "optional", "default", "rest"]);
-  const reader_tuple_kind: TextReader<"required" | "optional" | "rest"> = enumReader("tuple-kind", ["required", "optional", "rest"]);
+  const reader_tuple_kind: TextReader<TupleElement["kind"]> = enumReader("tuple-kind", tupleElementKinds());
   const reader_passing: TextReader<PassingMode> = enumReader<PassingMode>("passing", ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"]);
   const reader_runtime_base: TextReader<"number" | "bigint"> = enumReader("runtime-base", ["number", "bigint"]);
   const reader_facet: TextReader<"instance" | "value"> = enumReader("facet", ["instance", "value"]);
@@ -144,6 +145,16 @@ export function createTypeTextValues(): TypeTextValues {
       const field_readonly = read("readonly", lazyReader(() => reader_boolean));
       return { fields: [field_key, field_origins, field_readOrigins, field_writeOrigins, field_kind, field_read, field_write, field_optional, field_readonly], value: () => ({ key: field_key.value(), origins: field_origins.value(), readOrigins: field_readOrigins.value(), writeOrigins: field_writeOrigins.value(), kind: field_kind.value(), read: field_read.value(), write: field_write.value(), optional: field_optional.value(), readonly: field_readonly.value() }) };
     });
+  const reader_member_header = recordReader<MemberInventoryEntry>("MemberInventoryEntry", read => {
+      const field_key = read("key", lazyReader(() => reader_member_key));
+      const field_origins = read("origins", arrayReader(() => reader_origin));
+      const field_readOrigins = read("readOrigins", arrayReader(() => reader_origin));
+      const field_writeOrigins = read("writeOrigins", arrayReader(() => reader_origin));
+      const field_kind = read("kind", lazyReader(() => reader_member_kind));
+      const field_optional = read("optional", lazyReader(() => reader_boolean));
+      const field_readonly = read("readonly", lazyReader(() => reader_boolean));
+      return { fields: [field_key, field_origins, field_readOrigins, field_writeOrigins, field_kind, field_optional, field_readonly], value: () => ({ key: field_key.value(), origins: field_origins.value(), readOrigins: field_readOrigins.value(), writeOrigins: field_writeOrigins.value(), kind: field_kind.value(), optional: field_optional.value(), readonly: field_readonly.value() }) };
+    });
   const reader_index_signature = recordReader<IndexSignature>("IndexSignature", read => {
       const field_origin = read("origin", lazyReader(() => reader_source));
       const field_key = read("key", lazyReader(() => reader_type_id));
@@ -194,7 +205,7 @@ export function createTypeTextValues(): TypeTextValues {
     default: return null;
     }
   });
-  const reader_origin: RecordReader<MemberOrigin> = unionReader(["declared","class-prototype","mapped"], label => {
+  const reader_origin: RecordReader<MemberOrigin> = unionReader(["declared","class-prototype","intrinsic","source-member","mapped"], label => {
     switch (label) {
     case "declared": return recordReader<MemberOrigin>("declared", read => {
       const field_declaration = read("declaration", lazyReader(() => reader_definition_id));
@@ -203,6 +214,14 @@ export function createTypeTextValues(): TypeTextValues {
     case "class-prototype": return recordReader<MemberOrigin>("class-prototype", read => {
       const field_owner = read("owner", lazyReader(() => reader_definition_id));
       return { fields: [field_owner], value: () => ({ kind: "class-prototype", owner: field_owner.value() }) };
+    });
+    case "intrinsic": return recordReader<MemberOrigin>("intrinsic", read => {
+      const field_symbol = read("symbol", enumReader<IntrinsicMemberOrigin>("intrinsic-member-symbol", ["global-this", "undefined"]));
+      return { fields: [field_symbol], value: () => ({ kind: "intrinsic", symbol: field_symbol.value() }) };
+    });
+    case "source-member": return recordReader<MemberOrigin>("source-member", read => {
+      const occurrence = read("occurrence", lazyReader(() => reader_node));
+      return { fields: [occurrence], value: () => ({ kind: "source-member", occurrence: occurrence.value() }) };
     });
     case "mapped": return recordReader<MemberOrigin>("mapped", read => {
       const field_owner = read("owner", lazyReader(() => reader_source));
@@ -253,5 +272,5 @@ export function createTypeTextValues(): TypeTextValues {
     default: return null;
     }
   });
-  return { "number": reader_number, "bigint": reader_bigint, "string": reader_string, "boolean": reader_boolean, "type-id": reader_type_id, "signature-id": reader_signature_id, "own-signature-id": reader_own_signature_id, "node-id": reader_node_id, "local-id": reader_local_id, "definition-id": reader_definition_id, "body-id": reader_body_id, "group-id": reader_group_id, "native": reader_native, "intrinsic": reader_intrinsic, "member-kind": reader_member_kind, "signature-kind": reader_signature_kind, "parameter-kind": reader_parameter_kind, "tuple-kind": reader_tuple_kind, "passing": reader_passing, "runtime-base": reader_runtime_base, "facet": reader_facet, "sum-origin": reader_sum_origin, "rational": reader_rational, "extent": reader_extent, "node": reader_node, "item-node": reader_item_node, "local": reader_local, "type-parameter": reader_type_parameter, "signature-parameter": reader_signature_parameter, "tuple-element": reader_tuple_element, "construction": reader_construction, "member": reader_member, "index-signature": reader_index_signature, "signature": reader_signature, "source": reader_source, "member-key": reader_member_key, "origin": reader_origin, "composition": reader_composition, "literal": reader_literal };
+  return { "number": reader_number, "bigint": reader_bigint, "string": reader_string, "boolean": reader_boolean, "type-id": reader_type_id, "signature-id": reader_signature_id, "own-signature-id": reader_own_signature_id, "node-id": reader_node_id, "local-id": reader_local_id, "definition-id": reader_definition_id, "body-id": reader_body_id, "group-id": reader_group_id, "native": reader_native, "intrinsic": reader_intrinsic, "member-kind": reader_member_kind, "signature-kind": reader_signature_kind, "parameter-kind": reader_parameter_kind, "tuple-kind": reader_tuple_kind, "passing": reader_passing, "runtime-base": reader_runtime_base, "facet": reader_facet, "sum-origin": reader_sum_origin, "rational": reader_rational, "extent": reader_extent, "node": reader_node, "item-node": reader_item_node, "local": reader_local, "type-parameter": reader_type_parameter, "signature-parameter": reader_signature_parameter, "tuple-element": reader_tuple_element, "construction": reader_construction, "member": reader_member, "member-header": reader_member_header, "index-signature": reader_index_signature, "signature": reader_signature, "source": reader_source, "member-key": reader_member_key, "origin": reader_origin, "composition": reader_composition, "literal": reader_literal };
 }

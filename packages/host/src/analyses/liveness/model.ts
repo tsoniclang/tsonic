@@ -159,6 +159,7 @@ export function writeEffect(analysis: Analysis, state: Bits, place: number): boo
   return true;
 }
 export function statementReads(analysis: Analysis, statement: MirStatement, uses: Bits): boolean {
+  if (statement.kind === "array-element") return operandReads(analysis, uses, statement.operand);
   return statement.kind !== "assign"
     || readPlace(analysis, uses, statement.place, true) && rvalueReads(analysis, uses, statement.value);
 }
@@ -169,6 +170,12 @@ export function statementBefore(analysis: Analysis, statement: MirStatement, aft
     case "assign":
       if (!writeEffect(analysis, state, statement.place)) return after;
       break;
+    case "array-finish": {
+      const start = analysis.body.blocks[statement.start]?.terminator;
+      if (start?.kind !== "array-start") return defect("an array completion has no verified start");
+      if (!writeEffect(analysis, state, start.place)) return after;
+      break;
+    }
     case "storage-live": case "storage-dead":
       if (analysis.body.locals[statement.local] === undefined) return defect(`storage marker names missing local ${statement.local}`);
       if (!setBit(analysis, state, statement.local, false)) return after;
@@ -176,7 +183,8 @@ export function statementBefore(analysis: Analysis, statement: MirStatement, aft
   }
   return orInto(analysis, state, uses) && orInto(analysis, state, analysis.escaped) ? state : after;
 }
-export function terminatorShape(analysis: Analysis, terminator: MirTerminator, uses: Bits): readonly Edge[] {
+export function terminatorShape(analysis: Analysis, terminator: MirTerminator, uses: Bits,
+  resumed: readonly BlockId[] = []): readonly Edge[] {
   if (!work(analysis)) return [];
   const edges: Edge[] = [];
   const edge = (target: BlockId, writes: number | null, role: StoreEdge | null): boolean => {
@@ -185,9 +193,16 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
     edges.push({ target, writes, role });
     return true;
   };
-  const unwind = (value: MirUnwind): boolean => value.kind !== "handler" || edge(value.target, value.exception, "unwind");
+  const unwind = (value: MirUnwind): boolean => value.kind === "carry" ? edge(value.target, null, null)
+    : value.kind !== "handler" || edge(value.target, value.exception, "unwind");
   switch (terminator.kind) {
     case "goto": edge(terminator.target, null, null); break;
+    case "cleanup-enter": edge(terminator.entry, null, null); break;
+    case "cleanup-discard": edge(terminator.target, null, null); break;
+    case "cleanup-resume":
+      for (const target of resumed) if (!edge(target, null, null)) return [];
+      break;
+    case "unwind-propagate": unwind(terminator.unwind); break;
     case "switch":
       if (!operandReads(analysis, uses, terminator.operand)) return [];
       for (const row of terminator.targets) if (!edge(row.target, null, null)) return [];
@@ -196,6 +211,14 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
     case "check":
       if (!readPlace(analysis, uses, terminator.place) || !edge(terminator.next, null, null)) return [];
       unwind(terminator.unwind);
+      break;
+    case "class-allocate":
+      if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);
+      break;
+    case "array-start":
+      if (terminator.range !== null && !operandReads(analysis, uses, terminator.range)
+        || !edge(terminator.next, null, null) || !unwind(terminator.extentFailure)) return [];
+      unwind(terminator.allocationFailure);
       break;
     case "call":
       if (terminator.callee.kind === "indirect" && !operandReads(analysis, uses, terminator.callee.operand)) return [];
@@ -240,10 +263,11 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
   }
   return stopped(analysis) ? [] : edges;
 }
-export function terminatorBefore(analysis: Analysis, terminator: MirTerminator, entryOf: (target: BlockId) => Bits): Bits {
+export function terminatorBefore(analysis: Analysis, terminator: MirTerminator, entryOf: (target: BlockId) => Bits,
+  resumed: readonly BlockId[] = []): Bits {
   const uses = emptyBits(analysis);
   if (stopped(analysis)) return analysis.zero;
-  const edges = terminatorShape(analysis, terminator, uses);
+  const edges = terminatorShape(analysis, terminator, uses, resumed);
   if (stopped(analysis)) return analysis.zero;
   const state = emptyBits(analysis);
   if (stopped(analysis)) return analysis.zero;
@@ -254,6 +278,7 @@ export function terminatorBefore(analysis: Analysis, terminator: MirTerminator, 
     if (edge.writes !== null && !writeEffect(analysis, incoming, edge.writes)) return analysis.zero;
     if (!orInto(analysis, state, incoming)) return analysis.zero;
   }
+  if (terminator.kind === "array-start" && !writeEffect(analysis, state, terminator.place)) return analysis.zero;
   return orInto(analysis, state, uses) && orInto(analysis, state, analysis.escaped) ? state : analysis.zero;
 }
 export function lattice(analysis: Analysis): Lattice<Bits> {

@@ -1,14 +1,19 @@
-import type { InvariantFailure, Result } from "../diag/contract.js";
+import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js";
 import { requirePresent, throwInvariant } from "../diag/index.js";
-import type { BodyId, LocalId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { BinaryExpression, Block, CheckedPhase, Expression, HirBody, HirNode, Identifier, NodeHeader, ParameterDeclaration, Statement, VariableDeclaration } from "../ir-hir/contract.js";
-import { resolveModuleBinding, walkSyntaxTree } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, EmbeddingDecision, FlowRole, InferredSignaturePart, MemberDecision } from "../ir-infer/contract.js";
-import type { TirArgument, TirBody, TirLocal, TirResolution, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
-import { artifactBindingsKey } from "../ir-types/index.js";
-import type { ElaborateDeps, ElaborateInput } from "./contract.js";
-import { elaborateModuleBody, elaborateParameter, elaborateVariable } from "./module.js";
-import { declarationModifiers } from "./declarations.js";
+import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import { decodeBodyId, encodeBodyId } from "../ids/index.js";
+import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
+  TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { TirEnumResolution } from "../ir-tir/contract.js";
+import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
+import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
+import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
+import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
+import { prepareClassConstruction } from "./class-construction.js";
 
 const failure = (kind: string, what: string, origin: Origin | null): InvariantFailure =>
   ({ owner: "elaborate", query: null, origin, message: `${kind}: ${what}` });
@@ -17,8 +22,17 @@ const notElaboratedYet = (what: string, origin: Origin | null): never => throwIn
 const callerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("caller defect", what, origin));
 const compilerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("compiler defect", what, origin));
 
+function matchesNumericLiteral(node: HirNode | undefined, value: LiteralValue): boolean {
+  if (node?.kind !== "NumericLiteral" || node.tsonic.role !== "value" || value.kind !== "number") return false;
+  const actual = node.tsonic.literal;
+  return actual.kind === "number" && value.token === node.text && actual.token === node.text
+    && value.value.numerator === actual.value.numerator && value.value.denominator === actual.value.denominator
+    && value.value.negativeZero === actual.value.negativeZero;
+}
+
 interface Flow {
-  readonly embedding: EmbeddingDecision;
+  readonly embedding: EmbeddingDecision | Extract<RuleOutcome<EmbeddingDecision>, { readonly kind: "deferred" }>;
+  readonly source: TyId;
   readonly destination: TyId;
   readonly role: FlowRole;
 }
@@ -26,7 +40,115 @@ interface Flow {
 const header = (node: NodeHeader): NodeHeader =>
   ({ id: node.id, origin: node.origin, parent: node.parent, flags: node.flags, loc: node.loc });
 
-function signaturePartType(deps: ElaborateDeps, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
+export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types }, embedding, from, to, role, origin) => {
+  if (embedding.kind === "identity") {
+    if (from !== to) return callerDefect("an identity flow whose destination is not the value's type", origin);
+    return { kind: "identity" };
+  }
+  if (embedding.check.kind !== "none") return notElaboratedYet("a checked native conversion", origin);
+  const destination = readType(types, to);
+  const source = readType(types, from);
+  const absence = embedding.conversion === "absence" && destination.kind === "optional"
+    && source.kind === "intrinsic" && source.intrinsic === "absence";
+  const injection = embedding.conversion === "union-injection"
+    && optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value";
+  if (!absence && !injection && embedding.conversion !== "literal-fit")
+    return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
+  return { kind: "convert", role, operation: { permissionScope: null, decision: {
+    kind: "selected", operation: { kind: "conversion", from, to, embedding },
+    operands: [from], result: to, execution: { kind: "pure" },
+  } } };
+};
+
+function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () => SigId,
+  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: Pick<SelectedCallOperands, "argumentAt">,
+  origin: Origin, unit: UnitRequest): Result<readonly TirArgument[]> {
+  const { signatureOf, typeWork } = deps;
+  let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
+  const operands: TirArgument[] = [];
+  for (const [parameter, mapping] of mappings.entries()) {
+    if (mapping.parameter !== parameter) return callerDefect("a call must retain its actual selected parameter order", origin);
+    if (mapping.kind === "rest") return notElaboratedYet("unselected rest staging at an executable call", origin);
+    if (mapping.kind === "array-rest") {
+      formals ??= signatureOf(selectedSignature()).parameters;
+      const formal = formals[parameter];
+      if (formal?.kind !== "rest" || formal.type !== mapping.plan.result || mapping.passing !== "by-value")
+        return callerDefect("a rest transport must retain its selected array formal and parts", origin);
+      if (mapping.arguments.length === 0) {
+        operands.push({ kind: "omitted", parameter, value: { kind: "empty-rest" } });
+        continue;
+      }
+      const parts: TirRestPart[] = [];
+      for (const authored of mapping.arguments) {
+        const source = argumentAt(authored);
+        if (source === undefined)
+          return callerDefect("a rest transport must name its actual authored operand", origin);
+        if (source.kind === "value") { parts.push(source); continue; }
+        let tuple: TyId[] | null = null;
+        if (source.tuple !== null) {
+          const vector = admitTypePublicationStep(typeWork, 1, 1);
+          if (vector !== null) return refuseTypeConstruction(typeWork, vector, origin, unit);
+          tuple = [];
+          for (let position = 0; position < source.tuple.length; position += 1) {
+            const slot = admitTypePublicationStep(typeWork, 1, 1);
+            if (slot !== null) return refuseTypeConstruction(typeWork, slot, origin, unit);
+            const type = source.tuple.typeAt(position);
+            if (type === undefined) return callerDefect("a typed rest spread requires its complete actual tuple", origin);
+            tuple.push(type);
+          }
+        }
+        parts.push({ kind: "spread", expression: source.expression, tuple });
+      }
+      operands.push({ kind: "rest", parameter, parts });
+      continue;
+    }
+    if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") {
+      formals ??= signatureOf(selectedSignature()).parameters;
+      const formal = formals?.[parameter];
+      if (activationBindings === null || formal === undefined || !formal.acceptsOmission)
+        return callerDefect("an omitted argument retains its actual selected omission and callee activation", origin);
+      if (mapping.kind === "omitted" && formal.kind === "optional" && formal.initializer === null && mapping.type === formal.type) {
+        operands.push({ kind: "omitted", parameter, value: { kind: "absence" } });
+        continue;
+      }
+      if (mapping.kind !== "default" || formal.kind !== "default" || mapping.initializer !== formal.initializer)
+        return callerDefect("an omitted argument retains its actual selected default and callee activation", origin);
+      operands.push({ kind: "omitted", parameter, value: { kind: "initializer",
+        instance: { body: mapping.initializer, bindings: activationBindings } } });
+      continue;
+    }
+    const source = argumentAt(mapping.argument);
+    if (source === undefined || (source.kind === "spread") !== (mapping.component !== null) || mapping.passing !== "by-value")
+      return notElaboratedYet("the actual fixed by-value source argument mapping", origin);
+    operands.push({ kind: "provided", parameter, expression: source.expression });
+  }
+  return { kind: "ok", diagnostics: [], value: operands };
+}
+
+export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, bindings, operands, origin, unit) => {
+  const implementation = application.implementationBindings;
+  const target = operands.target;
+  if (target.kind === "virtual") {
+    const reserved = admitTypePublicationStep(deps.typeWork, 1, 2);
+    if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
+    const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
+      { kind: "instantiated", bindings: implementation }, operands, origin, unit);
+    if (prepared.kind === "refused") return prepared;
+    return { kind: "ok", diagnostics: [], value: { kind: "virtual", callee: { decision: application,
+      receiver: target.node, carrier: target.carrier }, arguments: prepared.value } };
+  }
+  const parametricSelection = bindings.kind === "parametric" && implementation.classBindings.length === 0
+    && implementation.methodBindings.length === 0 && implementation.capturedBindings.length === 0
+    && implementation.selfBindings.length === 0;
+  const activation: BodyInstance | null = application.api.body === null ? null : { body: application.api.body,
+    bindings: parametricSelection ? bindings : { kind: "instantiated", bindings: implementation } };
+  const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
+    activation?.bindings ?? null, operands, origin, unit);
+  if (prepared.kind === "refused") return prepared;
+  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: target.qualifier, arguments: prepared.value } };
+};
+
+function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
   const origin = body.root.origin;
   if (part.part.kind === "return" || part.part.kind === "yield") {
     if (part.definition !== body.owner)
@@ -44,9 +166,17 @@ function signaturePartType(deps: ElaborateDeps, body: HirBody, typing: BodyTypin
   if (root.kind === "Block" || root.kind === "SourceFile" || root.parent === null)
     return callerDefect("an inferred initializer part requires its actual checked expression execution", origin);
   const declaration = deps.nodeOf({ kind: "item", value: { owner: body.owner, node: root.parent } });
-  if (declaration === null || declaration.kind !== "Parameter" && declaration.kind !== "VariableDeclaration" && declaration.kind !== "PropertyDeclaration"
-    || declaration.initializer !== root || declaration.tsonic.initializer !== body.body)
+  if (declaration === null || declaration.kind !== "Parameter" && declaration.kind !== "VariableDeclaration" &&
+    declaration.kind !== "PropertyDeclaration" && declaration.kind !== "EnumMember"
+    || !("initializer" in declaration.tsonic) || declaration.initializer !== root || declaration.tsonic.initializer !== body.body)
     return callerDefect("an inferred initializer part is not its checked declaration's own expression execution", origin);
+  if (part.part.kind === "enum-member-value") {
+    if (declaration.kind !== "EnumMember" || part.definition !== body.owner || declaration.tsonic.declaration.kind !== "definition"
+      || declaration.tsonic.declaration.definition !== part.definition)
+      return callerDefect("an enum value part has no matching checked member and owner", origin);
+    return typing.completion;
+  }
+  if (declaration.kind === "EnumMember") return callerDefect("an enum initializer requires its actual enum value part", origin);
   if (part.part.kind === "parameter-initializer") {
     if (declaration.kind !== "Parameter" || declaration.type !== null || declaration.tsonic.parent !== part.definition)
       return callerDefect("an inferred formal part has no matching checked parameter and callable owner", origin);
@@ -67,20 +197,77 @@ function signaturePartType(deps: ElaborateDeps, body: HirBody, typing: BodyTypin
   return typing.completion;
 }
 
-export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Result<TirBody> {
-  const { instance, body, constraints, solution, template } = input;
+export function elaborateBody<State>(deps: ElaborateDeps<State>, input: ElaborateInput): ElaborationResult {
+  const { instance, body, typing } = input;
+  const cut = deps.cuts.body(body.body);
+  if (cut !== null) return { kind: "no-result", instance, causes: [{ kind: "form", cut }], diagnostics: [] };
+  const childStates = new Map<BodyId, ElaborationChild>();
+  const bindings = artifactBindingsKey(instance.bindings);
+  const normalize = (refusal: Extract<Result<never>, { readonly kind: "refused" }>): ElaborationNoResult =>
+    ({ kind: "no-result", instance, causes: [{ kind: "producer", refusal }], diagnostics: refusal.diagnostics });
+  for (const child of input.nestedBodies) {
+    const owner = "kind" in child ? child.instance : child;
+    if (childStates.has(owner.body))
+      return callerDefect("a nested initializer must be its unique completed body or exact no-result under the same actual bindings", body.root.origin);
+    if (artifactBindingsKey(owner.bindings) !== bindings) {
+      let shared = false;
+      if (instance.bindings.kind === "instantiated" && owner.bindings.kind === "parametric" && body.root.kind === "SourceFile"
+        && (!("kind" in child) || child.kind === "no-result")) {
+        const stopped = admitTypePublicationStep(deps.typeWork, 1 + owner.body.length);
+        if (stopped !== null)
+          return normalize(refuseTypeConstruction(deps.typeWork, stopped, body.root.origin, { query: "elaborateBody", key: body.body }));
+        const actual = deps.bodyOf(owner.body);
+        if (actual !== null) {
+          const declared = admitTypePublicationStep(deps.typeWork, 1 + actual.owner.length);
+          if (declared !== null)
+            return normalize(refuseTypeConstruction(deps.typeWork, declared, body.root.origin, { query: "elaborateBody", key: body.body }));
+          const selected = checkedClassMemberTemplateOf(body.root, deps.itemOf(actual.owner), actual, deps.itemOf,
+            work => admitTypePublicationStep(deps.typeWork, work) === null);
+          if (selected === null) {
+            const stop = admitTypePublicationStep(deps.typeWork, 0)
+              ?? compilerDefect("a class template read refused without its Types stop", body.root.origin);
+            return normalize(refuseTypeConstruction(deps.typeWork, stop, body.root.origin, { query: "elaborateBody", key: body.body }));
+          }
+          shared = selected;
+        }
+      }
+      if (!shared) return callerDefect("a nested execution must use the same actual bindings or its actual class declaration template", body.root.origin);
+    }
+    childStates.set(owner.body, child);
+  }
+  if (childStates.size !== body.nestedBodies.length || body.nestedBodies.some(nested => !childStates.has(nested)))
+    return callerDefect("the nested execution inputs must retain the actual direct body inventory", body.root.origin);
+  if (typing.kind === "no-result") {
+    if (typing.instance.body !== instance.body || artifactBindingsKey(typing.instance.bindings) !== bindings)
+      return callerDefect("an unavailable typing result must retain its actual body instance", body.root.origin);
+    if (body.root.kind !== "SourceFile") return typing;
+    const produced = elaborateModuleSyntax(deps, body.root, childStates, instance, typing);
+    if (produced.kind === "ok") return compilerDefect("a blocked module cannot produce a complete source tree", body.root.origin);
+    return produced.kind === "refused" ? normalize(produced) : produced;
+  }
+  const result = elaborateReady(deps, input, typing, childStates);
+  return result.kind === "refused" ? normalize(result) : result;
+}
+
+function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput,
+  ready: Extract<ElaborateInput["typing"], { readonly kind: "ready" }>, childStates: ReadonlyMap<BodyId, ElaborationChild>,
+): Result<TirBody> | ElaborationNoResult {
+  const { instance, body } = input;
+  const { constraints, solution, template } = ready;
   const root = body.root;
   const rootOrigin = root.origin;
   if (instance.body !== body.body) callerDefect("the instance names another body than the checked body", rootOrigin);
   const scope = input.scope;
-  if (scope.classParameters.length !== 0 || scope.methodParameters.length !== 0 || scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0)
-    notElaboratedYet("substitution and decision replay over a nonempty qualified binding scope", rootOrigin);
+  const scopeUsesBindings = scope.classParameters.length !== 0 || scope.methodParameters.length !== 0
+    || scope.capturedParameters.length !== 0 || scope.selfOwners.length !== 0;
   if (instance.bindings.kind === "instantiated") {
-    if (template === null) return callerDefect("a bound instance without its template", rootOrigin);
+    if (scopeUsesBindings) notElaboratedYet("substitution and decision replay over a nonempty qualified binding scope", rootOrigin);
+    if (template === null && input.constantExecution?.kind !== "initializer")
+      return callerDefect("a bound instance without its template", rootOrigin);
     const bindings = instance.bindings.bindings;
     if (bindings.classBindings.length !== 0 || bindings.methodBindings.length !== 0 || bindings.capturedBindings.length !== 0 || bindings.selfBindings.length !== 0)
       callerDefect("the selected bindings are not the complete vector of the actual empty scope", rootOrigin);
-    if (template.body !== body.body || template.owner !== body.owner || template.bindings.kind !== "parametric")
+    if (template !== null && (template.body !== body.body || template.owner !== body.owner || template.bindings.kind !== "parametric"))
       callerDefect("the selected instance does not retain its actual parametric body template", rootOrigin);
   }
   if (instance.bindings.kind === "parametric" && template !== null) callerDefect("a template instance given a template", rootOrigin);
@@ -95,38 +282,86 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
   if (template !== null && (template.signature !== typing.signature || template.completion !== typing.completion ||
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
-  if (root.kind === "SourceFile") {
-    if (input.initializers.length !== 0) return callerDefect("a module has no formal initializer inputs", rootOrigin);
-    return elaborateModuleBody(deps, input, root, typing);
+  let classReceiver: TirClassReceiver | undefined;
+  const lexicalClass = scope.selfOwners.at(-1);
+  if (lexicalClass !== undefined) {
+    const unit = { query: "elaborateBody", key: body.body };
+    let stop: TypePublicationStop | null = null;
+    const owner = checkedClassReceiverOwnerOf(body, deps.itemOf, work => (stop = admitTypePublicationStep(deps.typeWork, work)) === null);
+    if (owner === null) return refuseTypeConstruction(deps.typeWork,
+      stop ?? compilerDefect("a class receiver admission did not return its stop", rootOrigin), rootOrigin, unit);
+    if (owner !== false) {
+      if (owner.tsonic.definition !== lexicalClass || deps.signatureOf(typing.signature).receiver !== null)
+        return callerDefect("an implicit class receiver has its own checked lexical class and no authored signature receiver", rootOrigin);
+      const retained = admitTypePublicationStep(deps.typeWork, 1, 2);
+      if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, rootOrigin, unit);
+      const table = viewTypes(deps.types);
+      const selected = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
+        typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "self", owner: lexicalClass }], signatures: [],
+      });
+      if (selected.kind !== "complete") return refuseTypeConstruction(deps.typeWork, selected, rootOrigin, unit);
+      classReceiver = { declaration: { owner: lexicalClass, node: owner.id }, storage: requirePresent(selected.value.types[0],
+        failure("compiler defect", "the actual receiver type was not retained", rootOrigin)) };
+    }
   }
+  const moduleStatements = root.kind === "SourceFile" ? root.statements.nodes : null;
+  if (moduleStatements !== null && (input.initializers.length !== 0 || body.params.length !== 0
+    || body.captures.length !== 0))
+    return callerDefect("a module has no formal inputs or captures", rootOrigin);
   const children = new Map<BodyId, TirBody>();
-  for (const child of input.nestedBodies) {
-    if (children.has(child.body) || artifactBindingsKey(child.bindings) !== artifactBindingsKey(instance.bindings))
-      return callerDefect("a nested initializer must be its unique completed body under the same actual bindings", rootOrigin);
-    children.set(child.body, child);
-  }
-  if (children.size !== body.nestedBodies.length || body.nestedBodies.some(nested => !children.has(nested)))
-    return callerDefect("the nested execution inputs must retain the actual direct body inventory", rootOrigin);
+  for (const [id, child] of childStates) if (!("kind" in child)) children.set(id, child);
 
-  const nodes = walkSyntaxTree(root, []);
-  const first = root.id;
-  for (const [position, node] of nodes.entries()) {
-    if (node.id !== first + position) callerDefect("the body's node identities are not one preorder range", node.origin);
+  const skipped: NodeId[] = [];
+  if (moduleStatements !== null) {
+    for (const statement of moduleStatements) if (!isInlineModuleStatement(statement)) skipped.push(statement.id);
+    for (const child of children.values()) skipped.push(child.root.id);
+  } else {
+    for (const state of childStates.values()) {
+      if ("kind" in state && state.kind === "no-result") continue;
+      const child = "kind" in state ? state.body : state;
+      const path = decodeBodyId(child.body);
+      if (path.kind === "decoded" && (path.value.role === "layout-operand"
+        || path.value.role === "initializer" && child.root.parent !== null
+          && deps.nodeOf({ kind: "item", value: { owner: child.owner, node: child.root.parent } })?.kind === "BindingElement"))
+        skipped.push(child.root.id);
+    }
   }
+  const nodes = walkSyntaxTree(root, skipped);
+  const first = root.id;
+  const modulePositions = moduleStatements === null && skipped.length === 0 ? null : new Map<NodeId, number>();
+  let previous = -1;
+  for (const [position, node] of nodes.entries()) {
+    if (modulePositions === null) {
+      if (node.id !== first + position) callerDefect("the body's node identities are not one preorder range", node.origin);
+    } else {
+      if (node.id <= previous) return callerDefect(moduleStatements === null
+        ? "the body's executing identities must follow source preorder" : "the module's executing identities must follow source preorder", node.origin);
+      modulePositions.set(node.id, position);
+      previous = node.id;
+    }
+  }
+  const nodePosition = (id: NodeId): number => modulePositions === null ? id - first : modulePositions.get(id) ?? -1;
   const positionOf = (reference: NodeRef): number => {
     if (reference.body !== body.body) callerDefect("an occurrence of another body", rootOrigin);
-    const position = reference.node - first;
+    const position = nodePosition(reference.node);
     return position >= 0 && position < nodes.length ? position : callerDefect("an occurrence outside the body", rootOrigin);
   };
   const originAt = (position: number): Origin => requirePresent(nodes[position], failure("compiler defect", "a position without a node", rootOrigin)).origin;
 
   const operations: (TypedOperation | undefined)[] = [];
   const flows: (Flow | undefined)[] = [];
-  const variables: (TyId | undefined)[] = [];
-  const applications: (ApplicationDecision | undefined)[] = [];
-  const members: (MemberDecision | undefined)[] = [];
+  const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
+    | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
+  const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
+  let classQualifiers: Map<number, NonNullable<TirOrdinaryApplication["receiver"]>> | null = null;
+  let virtualCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
+  let classQualifierTypes: Map<number, TyId> | null = null;
+  let constructions: Map<number, ClassConstructionDecision> | null = null;
+  const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
+  const indexes: (IndexDecision | undefined)[] = [];
   const calleeTypes = new Map<NodeId, TyId>();
-  const read = { operations: new Set<number>(), flows: new Set<number>(), variables: new Set<number>(), applications: new Set<number>(), members: new Set<number>() };
+  const read = { operations: new Set<number>(), flows: new Set<number>(), variables: new Set<number>(), applications: new Set<number>(),
+    members: new Set<number>(), indexes: new Set<number>() };
   const finals: (TyId | undefined)[] = [];
   for (const final of solution.variables) finals[final.variable] = final.value.type;
   const finalType = (type: TyId, origin: Origin): TyId => {
@@ -146,27 +381,267 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
       if (operations[position] !== undefined) callerDefect("two operator decisions at one occurrence", origin);
       if (decision.kind === "deferred") notElaboratedYet("a retained (deferred) operator decision", origin);
       if (decision.kind !== "op") return callerDefect(`an operator constraint solved by a decision of kind ${decision.kind}`, origin);
+      const node = nodes[position];
+      if (node?.kind === "PrefixUnaryExpression" && prefixOperatorOf(node.operator) !== constraint.operator)
+        return callerDefect("the unary operator constraint must retain its authored operator", origin);
+      if (node?.kind === "VoidExpression" && constraint.operator !== "void")
+        return callerDefect("the void operator constraint must retain its authored operator", origin);
+      if (node?.kind === "CaseClause" && constraint.operator !== "===")
+        return callerDefect("a case comparison must retain strict equality", origin);
+      if (node?.kind === "BinaryExpression") {
+        const authored = compoundAssignmentOperatorOf(node.operatorToken.kind);
+        if (authored !== null && constraint.operator !== authored)
+          return callerDefect("the compound assignment must retain its authored operator", origin);
+      }
+      if (decision.operation.operation.kind === "native-operator" && decision.operation.operation.operator !== constraint.operator)
+        return callerDefect("the native operator decision must retain its selected operator", origin);
       const scope = constraint.permissionScope;
       if (scope !== null) positionOf(scope);
       operations[position] = { decision: decision.operation, permissionScope: scope === null ? null : scope.node };
+    } else if (constraint.kind === "construct-literal") {
+      const node = nodes[position];
+      if (decision.kind !== "construct-literal" || node?.kind !== "ArrayLiteralExpression" || operations[position] !== undefined
+        || decision.operation.result !== finalType(constraint.inferredResult ?? constraint.destination ?? constraint.result, origin))
+        return callerDefect("an array literal requires its one actual selected construction operation", origin);
+      const { operands, operation } = decision.operation;
+      if (operation.kind !== "exact-array-construction" && operation.kind !== "array-construction")
+        return callerDefect("an array literal requires its actual selected construction", origin);
+      const native = operation.kind === "exact-array-construction";
+      if (native ? decision.operation.execution.kind !== "array-initialization"
+        : decision.operation.execution.kind !== "pure")
+        return callerDefect("an array literal requires its actual fixed or native construction execution", origin);
+      if (operation.parts.length !== node.elements.nodes.length || operation.parts.length !== constraint.parts.length
+        || operands.length !== operation.parts.length)
+        return callerDefect("an array literal retains every authored operand in order", origin);
+      for (let index = 0; index < operation.parts.length; index += 1) {
+        const part = operation.parts[index];
+        const source = constraint.parts[index];
+        const element = node.elements.nodes[index];
+        const destination = operands[index];
+        const spread = element?.kind === "SpreadElement";
+        const operand = spread ? element.expression : element;
+        if (part === undefined || operand === undefined || destination === undefined
+          || (native ? !("kind" in part) || part.kind !== (spread ? "spread" : "element")
+            : !("part" in part) || part.part !== index || spread)
+          || source?.kind !== (spread ? "spread" : "element")
+          || part.source.body !== body.body || part.source.node !== operand.id
+          || source.occurrence.body !== body.body || source.occurrence.node !== operand.id)
+          return callerDefect("an array part binds its actual authored operand", origin);
+        const from = finalType(source.type, operand.origin);
+        if (!("embedding" in part)) {
+          if (!spread || from !== destination) return callerDefect("a native range must keep its actual array carrier", origin);
+          continue;
+        }
+        const slot = positionOf(part.source);
+        if (flows[slot] !== undefined || part.embedding.kind === "refused")
+          return callerDefect("an array element requires its one actual initialization fit", operand.origin);
+        flows[slot] = { embedding: part.embedding, source: from, destination, role: "initialization" };
+      }
+      operations[position] = { decision: decision.operation, permissionScope: null };
+    } else if (constraint.kind === "eq") {
+      const node = nodes[position];
+      if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || !decision.equivalent
+        || finalType(constraint.left, origin) !== finalType(constraint.right, origin))
+        return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
+      if (node.tsonic.role === "arithmetic") {
+        const unit = { query: "elaborateBody", key: body.body };
+        const admission = admitTypePublicationStep(deps.typeWork, 4);
+        if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
+        const operation = constraints.constraints[solved.constraint.index + 1];
+        let left = node.left;
+        let right = node.right;
+        while (left.kind === "ParenthesizedExpression") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+          left = left.expression;
+        }
+        while (right.kind === "ParenthesizedExpression") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+          right = right.expression;
+        }
+        const literal = left.kind === "NumericLiteral" && right.kind !== "NumericLiteral" ? left
+          : right.kind === "NumericLiteral" && left.kind !== "NumericLiteral" ? right : null;
+        const selected = literal === null ? undefined : variables[nodePosition(literal.id)];
+        const target = deps.typeOf(constraint.right);
+        if (literal === null || selected?.kind !== "literal-decision" || target.kind !== "open"
+          || target.group !== solution.group || selected.id !== target.variable || operation?.kind !== "op"
+          || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
+          || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
+          || operation.operands[literal === left ? 1 : 0] !== constraint.left)
+          return callerDefect("an arithmetic carrier equality must name its actual literal and peer operands", origin);
+      } else if (node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
+        return callerDefect("a storage carrier equality requires its actual compound assignment", origin);
+      }
     } else if (constraint.kind === "flow") {
       if (flows[position] !== undefined) callerDefect("two flow decisions at one occurrence", origin);
-      if (decision.kind === "deferred") notElaboratedYet("a deferred conversion", origin);
+      if (decision.kind === "deferred") {
+        const { deferred } = decision;
+        if (instance.bindings.kind !== "parametric" || deferred.invocation.rule !== "embed"
+          || deferred.invocation.input.from.type !== finalType(constraint.from, origin)
+          || deferred.result !== finalType(constraint.to, origin)
+          || deferred.invocation.input.to.type !== deferred.result || deferred.invocation.input.role !== constraint.role)
+          return callerDefect("a deferred conversion must retain its parametric flow and actual endpoints", origin);
+        flows[position] = { embedding: decision, source: deferred.invocation.input.from.type,
+          destination: deferred.result, role: constraint.role };
+        continue;
+      }
       if (decision.kind !== "flow") return callerDefect(`a flow constraint solved by a decision of kind ${decision.kind}`, origin);
-      flows[position] = { embedding: decision.embedding, destination: finalType(constraint.to, origin), role: constraint.role };
+      flows[position] = { embedding: decision.embedding, source: finalType(constraint.from, origin),
+        destination: finalType(constraint.to, origin), role: constraint.role };
     } else if (constraint.kind === "member") {
-      if (constraint.access !== "read" || decision.kind !== "member" || members[position] !== undefined)
-        return callerDefect("a member read retains its one actual selected member decision", origin);
-      if (decision.member.read === null || decision.member.read !== finalType(constraint.result, origin))
-        return callerDefect("a selected member read retains its actual finalized result type", origin);
-      members[position] = decision.member;
+      if (decision.kind !== "member" || members[position] !== undefined
+        || (constraint.access === "call") !== (decision.member.location.kind === "method"))
+        return callerDefect("a member access retains its one actual selected member decision", origin);
+      const result = decision.refinement === null
+        ? constraint.access === "write" ? decision.member.write : decision.member.read
+        : decision.refinement.result;
+      if (decision.refinement !== null && (constraint.access !== "read" || decision.refinement.source !== decision.member.read))
+        return callerDefect("a refined field value must retain its selected read storage", origin);
+      if (result === null || result !== finalType(constraint.result, origin))
+        return callerDefect("a selected member access retains its actual finalized result type", origin);
+      members[position] = decision;
+    } else if (constraint.kind === "index") {
+      if (decision.kind !== "index" || indexes[position] !== undefined || nodes[position]?.kind !== "ElementAccessExpression")
+        return callerDefect("an index must retain its one actual selected operand decision", origin);
+      const result = finalType(constraint.result, origin);
+      const selected = decision.index;
+      if (selected.receiver !== finalType(constraint.receiver, origin) || selected.key !== finalType(constraint.key, origin)
+        || selected.read !== (constraint.access === "write" ? null : result)
+        || selected.write !== (constraint.access === "read" ? null : result))
+        return callerDefect("an index must retain its finalized receiver, key and reached types", origin);
+      indexes[position] = selected;
     } else if (constraint.kind === "call") {
-      if (decision.kind !== "call" || decision.operation !== null || applications[position] !== undefined)
+      if (applications[position] !== undefined)
         return callerDefect("a call must retain its one selected application decision", origin);
       const node = nodes[position];
       if (node?.kind !== "CallExpression") return callerDefect("a call decision must name its actual call syntax", origin);
-      applications[position] = decision.application;
-      calleeTypes.set(node.expression.id, finalType(constraint.application.callee, origin));
+      if (decision.kind === "call" && decision.operation === null) {
+        applications[position] = { kind: "decided", decision: decision.application };
+        const rest = decision.application.parameters.at(-1);
+        if (rest?.kind === "array-rest") {
+          const fixed = decision.application.parameters[rest.parameter - 1];
+          let partIndex = 0;
+          for (let argumentIndex = 0; argumentIndex < rest.arguments.length; argumentIndex += 1) {
+            const paid = admitTypePublicationStep(deps.typeWork);
+            if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+            const authored = rest.arguments[argumentIndex];
+            const argument = authored === undefined ? undefined : constraint.application.arguments[authored];
+            const field = authored === undefined ? undefined : node.arguments.nodes[authored];
+            const operand = field?.kind === "SpreadElement" ? field.expression : field;
+            if (operand === undefined || argument === undefined || argument.occurrence.body !== body.body
+              || argument.occurrence.node !== operand.id || (argument.kind === "spread") !== (field?.kind === "SpreadElement"))
+              return callerDefect("a rest array fit must retain the actual authored argument occurrence", origin);
+            if (argument.kind === "spread" && argument.tuple !== null) {
+              const first = (fixed?.kind === "argument" || fixed?.kind === "converted-argument")
+                && fixed.argument === authored && fixed.component !== null ? fixed.component + 1 : 0;
+              for (let component = first; component < argument.tuple.length; component += 1, partIndex += 1) {
+                const slot = admitTypePublicationStep(deps.typeWork);
+                if (slot !== null) return refuseTypeConstruction(deps.typeWork, slot, origin, { query: "elaborateBody", key: body.body });
+                const part = rest.plan.operation.parts[partIndex];
+                if (part?.kind !== "element" || part.component !== component || part.source.body !== body.body || part.source.node !== operand.id
+                  || part.embedding.kind === "refused")
+                  return callerDefect("a tuple rest element requires its actual selected projection and fit", origin);
+              }
+              continue;
+            }
+            const part = rest.plan.operation.parts[partIndex];
+            const destination = rest.plan.operands[partIndex++];
+            if (part === undefined || destination === undefined || part.source.body !== body.body || part.source.node !== operand.id
+              || (part.kind === "spread") !== (argument.kind === "spread"))
+              return callerDefect("a rest array fit must retain the actual authored argument occurrence", origin);
+            const from = finalType(argument.type, operand.origin);
+            if (part.kind === "spread") {
+              if (from !== destination) return callerDefect("a rest range must keep its actual selected native array", operand.origin);
+              continue;
+            }
+            const slot = positionOf(part.source);
+            if (flows[slot] !== undefined || part.component !== null || part.embedding.kind === "refused")
+              return callerDefect("a rest element requires its one actual selected initialization fit", operand.origin);
+            const retained = admitTypePublicationStep(deps.typeWork, 0, 1);
+            if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, operand.origin, { query: "elaborateBody", key: body.body });
+            flows[slot] = { embedding: part.embedding, source: from, destination, role: "initialization" };
+          }
+          if (partIndex !== rest.plan.operation.parts.length)
+            return callerDefect("an array rest plan must cover exactly the actual reached slots", origin);
+        }
+      } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate"
+        || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
+      else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
+      if (constraint.application.receiver !== null) {
+        const unit = { query: "elaborateBody", key: body.body };
+        const price = admitTypePublicationStep(deps.typeWork, 1);
+        if (price !== null) return refuseTypeConstruction(deps.typeWork, price, origin, unit);
+        const receiver = constraint.application.receiver;
+        const carrier = finalType(receiver.type, origin);
+        const term = deps.typeOf(carrier);
+        if (term.kind === "self" || term.kind === "merged-interface"
+          || term.kind === "declared" && term.facet === "instance" && term.extent === null) {
+          const read = admitTypePublicationStep(deps.typeWork, 1, virtualCalls === null ? 3 : 2);
+          if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
+          const operand = nodes[nodePosition(receiver.occurrence.node)];
+          if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
+            return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
+          if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
+          (virtualCalls ??= new Map()).set(position, { kind: "virtual", node: operand.id, carrier });
+          calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+          continue;
+        }
+        const selected = decision.kind === "call" ? decision.application.api : decision.deferred.invocation.rule === "candidate"
+          ? decision.deferred.invocation.input.candidates[0]?.api : undefined;
+        if (selected === undefined) return callerDefect("a static call needs its actual selected method endpoint", origin);
+        let stopped: TypePublicationStop | null = null;
+        const qualifier = checkedClassCallQualifierOf(constraint.occurrence, selected.declaration,
+          { nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
+            admit: (work, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+        if (qualifier === null)
+          return notElaboratedYet("the exact dispatch and evaluation of a computed class-value qualifier", origin);
+        if (qualifier.node !== constraint.application.receiver.occurrence.node)
+          return callerDefect("a selected static call requires its actual checked class qualifier", origin);
+        const retain = admitTypePublicationStep(deps.typeWork, 1, classQualifiers === null ? 2 : 1);
+        if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, origin, unit);
+        (classQualifiers ??= new Map()).set(position, qualifier);
+        if (qualifier.sequenceTerminal !== null) {
+          const admission = admitTypePublicationStep(deps.typeWork, 1, classQualifierTypes === null ? 2 : 1);
+          if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
+          const terminal = nodePosition(qualifier.sequenceTerminal);
+          const name = nodes[terminal];
+          const type = finalType(constraint.application.receiver.type, origin);
+          if (name?.kind !== "Identifier" || name.tsonic.role !== "value" || name.tsonic.value.views.read.kind !== "available"
+            || name.tsonic.value.views.read.value !== type)
+            return callerDefect("a sequenced class qualifier must retain its actual class name and type", origin);
+          (classQualifierTypes ??= new Map()).set(terminal, type);
+        }
+      }
+      calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+    } else if (constraint.kind === "construct") {
+      const node = nodes[position];
+      if (decision.kind !== "construct" || constructions?.has(position) === true
+        || node?.kind !== "NewExpression" && (node?.kind !== "CallExpression" || node.expression.kind !== "SuperKeyword")
+        || (node.kind === "NewExpression") !== (decision.construction.execution.kind === "allocation"))
+        return callerDefect("a construction must retain its one actual solved allocation or base initialization", origin);
+      const paid = admitTypePublicationStep(deps.typeWork, 1, constructions === null ? 2 : 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, { query: "elaborateBody", key: body.body });
+      (constructions ??= new Map()).set(position, decision.construction);
+      if (node.kind === "NewExpression") calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+    } else if (constraint.kind === "default") {
+      if (constraint.rule === "signature-producers") {
+        if (position !== 0 || root.kind !== "Block" || decision.kind !== "default"
+          || decision.type !== constraint.type || decision.type !== finals[constraint.variable] || decision.type !== typing.completion)
+          return callerDefect("a no-value default must retain the actual checked body completion", origin);
+        continue;
+      }
+      if (constraint.rule !== "literal-native-default" || decision.kind !== "default" || constraint.type !== null
+        || decision.type !== finals[constraint.variable] || nodes[position]?.kind !== "NumericLiteral" || variables[position] !== undefined)
+        return callerDefect("a literal default must retain the selected type of its actual solved occurrence", origin);
+      variables[position] = { kind: "literal-decision", id: constraint.variable, type: decision.type };
+    } else if (constraint.kind === "literal") {
+      if (decision.kind !== "literal" || variables[position] !== undefined || !matchesNumericLiteral(nodes[position], constraint.value))
+        return callerDefect("a contextual literal requires its one actual decision and exact authored payload", origin);
+      if (decision.embedding.kind !== "identity")
+        return notElaboratedYet("an authored literal that does not fit its selected native destination", origin);
+      variables[position] = { kind: "contextual-literal", type: finalType(constraint.destination, origin), target: null };
     } else {
       notElaboratedYet(`a solved ${constraint.kind} constraint`, origin);
     }
@@ -181,29 +656,69 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
         return callerDefect("an inferred signature part and its solved body channel disagree", origin);
       continue;
     }
+    if (variable.kind === "literal") {
+      const node = nodes[position];
+      const selected = variables[position];
+      if (selected?.kind !== "literal-decision" || selected.id !== variable.id || !matchesNumericLiteral(node, variable.value))
+        return callerDefect("a native literal decision requires the actual variable, exact payload and syntax", origin);
+      variables[position] = { ...selected, kind: "literal" };
+      continue;
+    }
     if (variable.kind !== "local" || variable.local !== null) notElaboratedYet(`an inference variable of kind ${variable.kind}`, origin);
-    variables[position] = finals[variable.id] ?? compilerDefect(`open position: variable ${variable.id} has no final value`, origin);
+    if (variables[position] !== undefined) return callerDefect("two inferred values at the same occurrence", origin);
+    variables[position] = { kind: "local", id: variable.id,
+      type: finals[variable.id] ?? compilerDefect(`open position: variable ${variable.id} has no final value`, origin) };
   }
 
   const signature = deps.signatureOf(typing.signature);
-  if (signature.typeParameters.length !== 0) notElaboratedYet("a generic signature", rootOrigin);
+  if (signature.kind === "construct") {
+    const unit = { query: "elaborateBody", key: body.body };
+    const paid = admitTypePublicationStep(deps.typeWork, 1 + body.owner.length);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, rootOrigin, unit);
+    const checked = deps.itemOf(body.owner);
+    if (checked.kind !== "Constructor" || typeof checkedCallableBodyOf(checked, body) === "string"
+      || signature.declaration !== body.owner || signature.owner?.kind !== "item"
+      || signature.owner.value.owner !== body.owner || signature.owner.value.node !== checked.id
+      || checked.tsonic.parent === null || scope.methodParameters.length !== 0)
+      return callerDefect("a constructor signature must belong to its actual checked constructor endpoint", rootOrigin);
+    const classRead = admitTypePublicationStep(deps.typeWork, 1 + checked.tsonic.parent.length);
+    if (classRead !== null) return refuseTypeConstruction(deps.typeWork, classRead, rootOrigin, unit);
+    const owner = deps.itemOf(checked.tsonic.parent);
+    if (owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression" || checked.parent !== owner.id
+      || owner.tsonic.definition !== checked.tsonic.parent
+      || owner.tsonic.parameters.length !== scope.classParameters.length || signature.typeParameters.length !== scope.classParameters.length)
+      return callerDefect("a constructor signature must retain its actual class binders", rootOrigin);
+    for (let position = 0; position < scope.classParameters.length; position += 1) {
+      const row = admitTypePublicationStep(deps.typeWork);
+      if (row !== null) return refuseTypeConstruction(deps.typeWork, row, rootOrigin, unit);
+      const binder = scope.classParameters[position];
+      if (binder === undefined || owner.tsonic.parameters[position]?.declaration !== binder
+        || signature.typeParameters[position]?.declaration !== binder)
+        return callerDefect("a constructor signature must retain its actual ordered class binders", rootOrigin);
+    }
+  } else if (signature.typeParameters.length !== 0 && (instance.bindings.kind !== "parametric"
+    || signature.typeParameters.length !== scope.methodParameters.length
+    || signature.typeParameters.some((parameter, ordinal) => parameter.declaration !== scope.methodParameters[ordinal])))
+    callerDefect("the signature must retain the actual ordered callable binders", rootOrigin);
   if (signature.parameters.length !== body.params.length) callerDefect("the signature and the body differ in their parameter count", rootOrigin);
   const storageOf: (TyId | undefined)[] = [];
   const params: ParameterDeclaration<TypedPhase>[] = [];
   const expectedInitializers = new Set<BodyId>();
   for (const parameter of body.params) if (parameter.initializer !== null) expectedInitializers.add(parameter.initializer);
-  const initializers = new Map<BodyId, TirBody>();
+  const initializers = new Map<BodyId, Exclude<ElaborationChild, ElaborationNoResult>>();
   const bindingsKey = artifactBindingsKey(instance.bindings);
-  for (const initializer of input.initializers) {
+  for (const child of input.initializers) {
+    const initializer = "kind" in child ? child.instance : child;
     if (!expectedInitializers.has(initializer.body) || initializers.has(initializer.body)
       || artifactBindingsKey(initializer.bindings) !== bindingsKey)
       return callerDefect("a formal initializer must be its unique completed body under the same actual bindings", rootOrigin);
-    initializers.set(initializer.body, initializer);
+    if ("kind" in child && child.kind === "no-result") return { ...child, instance, diagnostics: [] };
+    initializers.set(initializer.body, child);
   }
   if (initializers.size !== expectedInitializers.size)
     return callerDefect("the formal initializer inputs must be exactly the actual selected parameter initializers", rootOrigin);
   for (const [position, row] of body.params.entries()) {
-    if (row.role !== "required" && row.role !== "default") notElaboratedYet(`a parameter of role ${row.role}`, rootOrigin);
+    if (row.role === "this") notElaboratedYet(`a parameter of role ${row.role}`, rootOrigin);
     const parameter = requirePresent(signature.parameters[position], failure("compiler defect", "a parameter position past the count", rootOrigin));
     if (parameter.kind !== row.role || parameter.initializer !== row.initializer)
       callerDefect("the selected parameter and its signature disagree on kind or initializer body", rootOrigin);
@@ -216,17 +731,22 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
       return callerDefect("the parameter header is not its actual checked item and owning callable occurrence", rootOrigin);
     const initializer = row.initializer === null ? null : initializers.get(row.initializer)
       ?? callerDefect("the actual formal initializer body is missing", header.origin);
-    let initializerRoot: Expression<TypedPhase> | null = null;
-    if (initializer !== null) {
-      const root = initializer.root;
-      if (root.kind === "SourceFile" || root.kind === "Block" || initializer.owner !== row.declaration
-        || root.id !== header.initializer?.id || initializer.completion !== parameter.type
-        || deps.signatureOf(initializer.signature).result !== parameter.type)
-        return callerDefect("the completed formal initializer must retain its checked owner, expression and selected result", header.origin);
-      initializerRoot = root;
+    if (initializer !== null && "kind" in initializer && (initializer.body.root !== header.initializer
+      || initializer.body.owner !== row.declaration || header.initializer === null))
+      return callerDefect("an unopened default requires its actual checked initializer and formal owner", header.origin);
+    const authored = header.initializer;
+    const slot: ParameterDeclaration<TypedPhase>["initializer"] = initializer === null ? { kind: "none" }
+      : { kind: "checked-default", root: authored ?? callerDefect("an unopened default has no checked root", header.origin) };
+    const selected = elaborateParameter(deps, header, body.body, { local: { body: body.body, local: row.local }, declaration: row.declaration,
+      role: row.role, passing: row.passing, initializer: row.initializer, storage: parameter.type }, slot);
+    if (selected.kind === "refused") return selected;
+    if (initializer !== null && slot.kind === "checked-default") {
+      const formal = selected.value;
+      const attach = (ready: TirBody) => attachDefault(deps, formal, slot, ready);
+      const stopped = "kind" in initializer ? initializer.onRequired(attach) : attach(initializer);
+      if (stopped.kind === "refused") return stopped;
     }
-    params.push(elaborateParameter(deps, header, body.body, { local: { body: body.body, local: row.local }, declaration: row.declaration,
-      role: row.role, passing: row.passing, initializer: row.initializer, storage: parameter.type }, initializerRoot));
+    params.push(selected.value);
   }
   const variablesByNode = new Map<NodeId, VariableDeclaration<TypedPhase>>();
   const captureLocals = new Map<BodyId, Map<LocalId, LocalId | null>>();
@@ -247,45 +767,102 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
   for (const rows of captureLocals.values()) for (const slot of rows.values())
     if (slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
   const readEvidence = new Set<NodeId>();
-  for (const evidence of constraints.evidence) {
+  const localPresence = (node: Identifier<CheckedPhase>, storage: TyId, present: TyId) => {
+    if (storage === present || node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available" ||
+      node.tsonic.value.views.read.value !== present) return null;
+    const term = deps.typeOf(storage);
+    if (term.kind !== "optional" || term.value !== present || deps.typeOf(present).kind !== "shape") return null;
+    const setup = admitTypePublicationStep(deps.typeWork, 1, 3);
+    if (setup !== null) return setup;
+    const presence = checkedSourceObjectFieldsOf(body, {
+      bodyOf: deps.bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
+      admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+    }).presence(node, "read");
+    const stopped = admitTypePublicationStep(deps.typeWork, 0);
+    return stopped ?? (presence?.storage === storage && presence.present === present ? presence : null);
+  };
+  if (captureLocals.size !== 0) for (const evidence of constraints.evidence) {
     const component = evidence.value.component;
     if (component.kind !== "body" || component.value.body !== body.body || readEvidence.has(component.value.node)) continue;
     readEvidence.add(component.value.node);
-    const node = nodes[positionOf(component.value)];
+    let node = nodes[positionOf(component.value)];
+    while (node?.kind === "ParenthesizedExpression") {
+      const stop = admitTypePublicationStep(deps.typeWork);
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+      const operand = node.expression;
+      if (nodes[nodePosition(operand.id)] !== operand)
+        return callerDefect("a grouped capture operand must retain its actual checked child in this body", node.origin);
+      node = operand;
+    }
     if (node?.kind !== "Identifier" || node.tsonic.role !== "value" && node.tsonic.role !== "assignment-target"
       || node.tsonic.resolution.kind !== "local") continue;
     const reference = node.tsonic.resolution.local;
     const slot = captureLocals.get(reference.body)?.get(reference.local);
     if (slot === undefined || slot === null) continue;
-    const storage = finalType(evidence.value.type, node.origin);
+    const type = finalType(evidence.value.type, node.origin);
+    const checkedSlot = body.locals[slot]?.checkerSlot;
+    const presence = checkedSlot?.kind === "available" ? localPresence(node, checkedSlot.value, type) : null;
+    if (presence !== null && "kind" in presence)
+      return refuseTypeConstruction(deps.typeWork, presence, node.origin, { query: "elaborateBody", key: body.body });
+    const storage = presence?.storage ?? type;
     if (storageOf[slot] !== undefined && storageOf[slot] !== storage)
       return callerDefect("the actual captured local reads disagree on their finalized storage type", node.origin);
     storageOf[slot] = storage;
   }
   for (const local of body.locals) {
     if (local.role === "parameter" || local.role === "capture") continue;
+    if (local.declaration.kind === "item" && deps.cuts.declaration(local.declaration.value.owner) !== null) continue;
     const declaration = deps.nodeOf(local.declaration);
-    if (local.role !== "binding" || local.declaration.kind !== "item" || declaration?.kind !== "VariableDeclaration"
-      || declaration.id !== local.declaration.value.node || declaration.tsonic.declaration.kind !== "local"
+    if (declaration?.kind === "BindingElement" && local.role === "binding") {
+      const target = declaration.tsonic.declaration;
+      const slot = declaration.tsonic.declaredType;
+      if (target?.kind !== "local" || target.local.body !== body.body || target.local.local !== local.id
+        || slot.kind !== "available" || slot.value === null || local.checkerSlot.kind !== "available" || local.checkerSlot.value !== slot.value)
+        return callerDefect("a destructuring local requires its actual named leaf and checked type", declaration.origin);
+      storageOf[local.id] = slot.value;
+      continue;
+    }
+    if (local.role !== "binding" && local.role !== "catch" || local.declaration.kind !== "item" || declaration?.kind !== "VariableDeclaration"
+      || !("declaration" in declaration.tsonic) || declaration.id !== local.declaration.value.node || declaration.tsonic.declaration.kind !== "local"
       || declaration.tsonic.declaration.local.body !== body.body || !Object.is(declaration.tsonic.declaration.local.local, local.id))
       return notElaboratedYet("the actual checked declaration of a non-parameter local", rootOrigin);
-    const selected = elaborateVariable(deps, declaration, children, local.declaration.value.owner);
-    storageOf[local.id] = selected.tsonic.storage;
-    variablesByNode.set(declaration.id, selected);
+    const parent = local.role === "catch" && declaration.parent !== null ? nodes[nodePosition(declaration.parent)] : undefined;
+    if (local.role === "catch" && (parent?.kind !== "CatchClause" || parent.variableDeclaration !== declaration))
+      return callerDefect("a typed handler binding must retain its actual checked declaration", declaration.origin);
+    const initializer = declaration.tsonic.initializer;
+    const required = initializer === null ? undefined : childStates.get(initializer);
+    if (required !== undefined && "kind" in required && required.kind === "no-result")
+      return { ...required, instance, diagnostics: [] };
+    const selected = local.role === "catch" ? elaborateCatchBinding(deps, declaration, local)
+      : elaborateVariable(deps, declaration, children, local.declaration.value.owner);
+    if (selected.kind === "refused") return selected;
+    if (!("storage" in selected.value.tsonic)) return callerDefect("a named variable must retain its selected storage", declaration.origin);
+    storageOf[local.id] = selected.value.tsonic.storage;
+    variablesByNode.set(declaration.id, selected.value);
   }
-  const locals: TirLocal[] = body.locals.map(local => ({ id: local.id, declaration: local.declaration, name: local.name, role: local.role,
-    capturedFrom: local.capturedFrom, mutable: local.mutable,
-    storage: storageOf[local.id] ?? notElaboratedYet(`the local ${local.name}, which no parameter names`, rootOrigin) }));
+  const locals: TirLocal[] = [];
+  for (const local of body.locals) {
+    if (local.declaration.kind === "item" && deps.cuts.declaration(local.declaration.value.owner) !== null) continue;
+    locals.push({ id: local.id, declaration: local.declaration, name: local.name, role: local.role,
+      capturedFrom: local.capturedFrom, mutable: local.mutable,
+      storage: storageOf[local.id] ?? notElaboratedYet(`the local ${local.name}, which no parameter names`, rootOrigin) });
+  }
 
   const statements: (Statement<TypedPhase> | undefined)[] = [];
   const expressions: (Expression<TypedPhase> | undefined)[] = [];
   const values: (TypedValue | undefined)[] = [];
+  const demands: (TypedValue["demand"] | undefined)[] = [];
   const built = (node: HirNode): string => `a ${node.kind} read before it was typed`;
-  const statementOf = (node: HirNode): Statement<TypedPhase> => requirePresent(statements[node.id - first], failure("compiler defect", built(node), node.origin));
-  const expressionOf = (node: HirNode): Expression<TypedPhase> => requirePresent(expressions[node.id - first], failure("compiler defect", built(node), node.origin));
+  const statementOf = (node: HirNode): Statement<TypedPhase> => requirePresent(statements[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
+  const expressionOf = (node: HirNode): Expression<TypedPhase> => requirePresent(expressions[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
+  const operandType = (node: HirNode): TyId => {
+    const position = nodePosition(node.id);
+    return requirePresent(values[position]?.convertedType ?? classQualifierTypes?.get(position),
+      failure("compiler defect", "an operand without a typed value or qualified declaration", node.origin));
+  };
 
-  const valueOf = (position: number, type: TyId, origin: Origin): TypedValue => {
-    const variable = variables[position];
+  const valueOf = (position: number, type: TyId, origin: Origin, narrowing: TypedValue["narrowing"] = null): TypedValue => {
+    const variable = variables[position]?.type;
     read.variables.add(position);
     if (variable !== undefined && variable !== type) callerDefect("the variable at the occurrence and its decision disagree on its type", origin);
     const flow = flows[position];
@@ -293,42 +870,163 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
     let conversion: TypedValue["conversion"] = { kind: "identity" };
     let convertedType = type;
     if (flow !== undefined) {
-      if (flow.embedding.kind === "identity") {
-        if (flow.destination !== type) callerDefect("an identity flow whose destination is not the value's type", origin);
-      } else if (flow.embedding.kind === "conversion" && flow.embedding.conversion === "literal-fit"
-        && flow.embedding.check.kind === "none") {
+      if (flow.embedding.kind === "deferred") {
         convertedType = flow.destination;
-        conversion = { kind: "convert", role: flow.role, operation: { permissionScope: null, decision: {
-          kind: "selected", operation: { kind: "conversion", from: type, to: convertedType, embedding: flow.embedding },
-          operands: [type], result: convertedType, execution: { kind: "pure" },
-        } } };
+        conversion = flow.embedding;
+      } else if (flow.embedding.kind !== "refused") {
+        convertedType = flow.destination;
+        conversion = elaborateSelectedConversion(deps, flow.embedding, type, convertedType, flow.role, origin);
       } else notElaboratedYet(`a conversion of kind ${flow.embedding.kind}`, origin);
     }
-    const value: TypedValue = { type, convertedType, conversion, narrowing: null, evidenceIndex: null, demand: { kind: "always" } };
+    const value: TypedValue = { type, convertedType, conversion, narrowing, evidenceIndex: null, demand: demands[position] ?? { kind: "always" } };
     values[position] = value;
     return value;
   };
 
   const block = (node: Block<CheckedPhase>): Block<TypedPhase> => ({ ...header(node), kind: "Block", multiLine: node.multiLine, tsonic: null,
     statements: { loc: node.statements.loc, nodes: node.statements.nodes.map(statementOf) } });
+  const blockOf = (node: Block<CheckedPhase>): Block<TypedPhase> => {
+    const result = statementOf(node);
+    return result.kind === "Block" ? result : callerDefect("a protected block must retain its actual typed block", node.origin);
+  };
 
-  const binaryRoles: ("arithmetic" | "comparison" | "assignment" | undefined)[] = [];
-  const names: ({ readonly resolution: TirResolution; readonly storage: TyId; readonly role: "value" | "assignment-target" } | undefined)[] = [];
+  const binaryRoles: (TypedBinary["role"] | undefined)[] = [];
+  type ShortCircuitOperator = NonNullable<ReturnType<typeof shortCircuitOperatorOf>>;
+  const demandArm = (control: NodeId, arm: Expression<CheckedPhase>, when: "true" | "false" | "absent"): void => {
+    demands[nodePosition(arm.id)] = { kind: "selected", control, when };
+  };
+  const demandRight = (node: BinaryExpression<CheckedPhase>, logical: ShortCircuitOperator): void => {
+    demandArm(node.left.id, node.right, logical === "and" ? "true" : logical === "or" ? "false" : "absent");
+  };
+  const names: ({ readonly resolution: TirResolution; readonly storage: TyId; readonly role: "value" | "assignment-target";
+    readonly narrowing?: TypedValue["narrowing"] } | undefined)[] = [];
   const visited = (node: HirNode): InvariantFailure => failure("compiler defect", `a ${node.kind} built without its visit`, node.origin);
 
-  const admitName = (node: Identifier<CheckedPhase>, position: number): void => {
+  const enumConstant = (node: HirNode, declaration: ItemNodeRef, aliases: readonly SourceNodeRef[]):
+    { readonly resolution: TirEnumResolution; readonly storage: TyId } => {
+    const item = deps.itemOf(declaration.owner);
+    const parent = item.kind !== "EnumMember" || item.tsonic.parent === null ? null : deps.itemOf(item.tsonic.parent);
+    if (item.kind !== "EnumMember" || parent?.kind !== "EnumDeclaration" || item.id !== declaration.node
+      || item.tsonic.declaration.kind !== "definition" || item.tsonic.declaration.definition !== declaration.owner)
+      return callerDefect("an enum constant read requires its actual closed member", node.origin);
+    const storage = deps.enumValueTypeOf(item);
+    if (storage === null)
+      return callerDefect("an enum constant read requires the completed value type of its actual member", node.origin);
+    return { storage, resolution: { kind: "enum-member", declaration,
+      bindings: { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } }, aliases } };
+  };
+
+  const admitName = (node: Identifier<CheckedPhase>, position: number, calleeOf: NodeId | null):
+    void | Extract<Result<never>, { readonly kind: "refused" }> => {
+    const execution = input.constantExecution;
+    const prior = execution?.admit(1, 0) ?? null;
+    if (prior !== null) return prior;
     const checked = node.tsonic;
     if (checked.role !== "value" && checked.role !== "assignment-target") return notElaboratedYet(`a name of role ${checked.role}`, node.origin);
-    const binding = checked.resolution.kind === "binding" ? resolveModuleBinding(deps, checked.resolution.occurrence) : null;
-    const resolution = binding === null ? checked.resolution : binding.target.kind === "available" ? binding.target.value
+    const alias = input.layoutAlias;
+    if (alias !== null && alias.read.body === body.body && alias.read.node === node.id) {
+      if (checked.role !== "value" || checked.value.views.read.kind !== "available")
+        return callerDefect("a descriptor alias must retain its actual checked read type", node.origin);
+      names[position] = { resolution: { kind: "layout-descriptor", descriptor: alias.descriptor },
+        storage: checked.value.views.read.value, role: "value" };
+      return;
+    }
+    const original = checked.resolution;
+    const borrowed = original.kind === "binding" && execution !== undefined
+      ? resolveAdmittedModuleBinding(deps, original.occurrence, execution.admit) : null;
+    if (borrowed?.kind === "resource-stop") return borrowed.stop;
+    const binding = original.kind !== "binding" ? null : borrowed === null
+      ? resolveModuleBinding(deps, original.occurrence) : borrowed.value;
+    const resolution = binding === null ? original : binding.target.kind === "available" ? binding.target.value
       : notElaboratedYet("a binding whose actual nearest target is unavailable (" + binding.target.reason + ")", node.origin);
+    if (resolution.kind === "intrinsic-value") {
+      if (checked.role !== "value" || checked.value.views.read.kind !== "available")
+        return callerDefect("an intrinsic value requires its actual checked read type", node.origin);
+      names[position] = { resolution, storage: checked.value.views.read.value, role: checked.role };
+      return;
+    }
     if (resolution.kind === "declarations") {
-      const definition = resolution.definitions[0];
-      const storage = calleeTypes.get(node.id);
-      if (resolution.definitions.length !== 1 || definition === undefined || storage === undefined)
+      const aliases = binding?.aliases ?? [];
+      const callee = calleeOf === null ? undefined : calleeTypes.get(calleeOf);
+      let definition = resolution.definitions.length === 1 ? resolution.definitions[0] : undefined;
+      if (callee !== undefined && checked.role === "value") {
+        if (definition === undefined) {
+          const owner = calleeOf === null ? -1 : nodePosition(calleeOf);
+          const application = applications[owner];
+          const authored = application?.kind === "deferred" ? application.deferred.invocation : null;
+          if (authored?.rule === "authored-candidate") {
+            const implementation = authored.input.implementation;
+            for (let index = 0; index < resolution.definitions.length; index += 1) {
+              const stop = admitTypePublicationStep(deps.typeWork);
+              if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+              if (resolution.definitions[index] === implementation) { definition = implementation; break; }
+            }
+            if (definition === undefined)
+              return callerDefect("a delayed overload must name the actual checked implementation family", node.origin);
+            names[position] = { resolution: { kind: "definition", definition, aliases }, storage: callee, role: checked.role };
+            return;
+          }
+          const retained = application?.kind === "deferred" && application.deferred.invocation.rule === "candidate"
+            && application.deferred.invocation.input.candidates.length === 1
+            ? application.deferred.invocation.input.candidates[0] : undefined;
+          const endpoints = application?.kind === "decided" ? application.decision : retained;
+          if (endpoints === undefined)
+            return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
+          const selected = endpoints.advertised.declaration;
+          const api = endpoints.api;
+          const implementation = api.body === null ? null : api.declaration;
+          if (implementation !== null && (endpoints.advertised.role !== "advertised" || implementation === selected))
+            return callerDefect("a selected executable overload requires its separate advertised declaration", node.origin);
+          let foundImplementation = implementation === null;
+          for (let index = 0; index < resolution.definitions.length; index += 1) {
+            const stop = admitTypePublicationStep(deps.typeWork);
+            if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, node.origin, { query: "elaborateBody", key: body.body });
+            const actual = resolution.definitions[index];
+            if (actual === selected) definition = selected;
+            if (actual === implementation) foundImplementation = true;
+            if (definition !== undefined && foundImplementation) break;
+          }
+          if (definition === undefined || !foundImplementation)
+            return callerDefect("a selected callee and its implementation must belong to the actual checked declaration group", node.origin);
+          definition = implementation ?? definition;
+        }
+        names[position] = { resolution: { kind: "definition", definition, aliases }, storage: callee, role: checked.role };
+        return;
+      }
+      if (definition === undefined) return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
+      const sourceRead = execution?.admit(1 + definition.length, 0) ?? null;
+      if (sourceRead !== null) return sourceRead;
+      const item = deps.itemOf(definition);
+      if (item.kind === "EnumMember" && checked.role === "value") {
+        names[position] = { ...enumConstant(node, { owner: definition, node: item.id }, aliases), role: checked.role };
+        return;
+      }
+      if (item.kind !== "VariableDeclaration" || !("declaration" in item.tsonic) || item.tsonic.declaration.kind !== "definition"
+        || item.tsonic.declaration.definition !== definition)
         return notElaboratedYet("the selected declaration-value type and alias relation", node.origin);
-      if (checked.role !== "value") return notElaboratedYet("an assignment to a declaration value", node.origin);
-      names[position] = { resolution: { kind: "definition", definition, aliases: binding?.aliases ?? [] }, storage, role: checked.role };
+      const declaration = { owner: definition, node: item.id };
+      if (checked.role === "value" && execution !== undefined) {
+        const selected = execution.initializerOf(declaration);
+        if (selected.kind === "refused") return selected;
+        if (selected.value !== null) {
+          const retained = execution.admit(2 + declaration.owner.length, 2);
+          if (retained !== null) return retained;
+          const storage = deps.staticStorageOf(declaration);
+          if (storage === null) return callerDefect("an immutable initializer read needs the actual completed declaration type", node.origin);
+          names[position] = { resolution: { kind: "initializer-constant", declaration, aliases, initializer: selected.value }, storage, role: "value" };
+          return;
+        }
+      }
+      const storage = deps.staticStorageOf(declaration);
+      if (storage === null) return notElaboratedYet("the actual completed static declaration storage type", node.origin);
+      if (checked.role === "assignment-target") {
+        const checkedStorage = checkedVariableStorageOf(item);
+        const selected = checked.access === "read-write" ? readWriteRootStorageOf(checked.place, checked.resolution)
+          : writableRootStorageOf(checked.place, checked.resolution);
+        if (checkedStorage === null || selected !== checkedStorage)
+          return callerDefect("a static assignment target retains its actual qualified writable storage type", node.origin);
+      }
+      names[position] = { resolution: { kind: "static", declaration, aliases }, storage, role: checked.role };
       return;
     }
     if (resolution.kind !== "local") return notElaboratedYet(`a name resolving to a ${resolution.kind}`, node.origin);
@@ -337,54 +1035,161 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
     const storage = slot === undefined || slot === null ? undefined : storageOf[slot];
     if (storage === undefined) return callerDefect("a name resolving to no actual owned or captured local storage", node.origin);
     if (checked.role === "assignment-target") {
-      const place = checked.place;
-      if (checked.access !== "write" || place.kind !== "available" || place.value.step !== null
-        || place.value.base.kind !== "root" || place.value.base.resolution.kind !== "local"
-        || place.value.base.resolution.local.body !== resolution.local.body || place.value.base.resolution.local.local !== resolution.local.local
-        || place.value.write.kind !== "available" || place.value.write.value !== storage)
-        return callerDefect("a plain assignment target retains its actual qualified writable storage type", node.origin);
+      const checkedSlot = slot === undefined || slot === null ? undefined : body.locals[slot]?.checkerSlot;
+      const selected = checked.access === "write" ? writableRootStorageOf(checked.place, checked.resolution)
+        : readWriteRootStorageOf(checked.place, checked.resolution);
+      if (checkedSlot?.kind !== "available" || selected !== checkedSlot.value)
+        return callerDefect("an assignment target retains its actual qualified writable storage type", node.origin);
+    }
+    if (checked.role === "value" && checked.value.views.read.kind === "available") {
+      const present = checked.value.views.read.value;
+      const presence = localPresence(node, storage, present);
+      if (presence !== null) {
+        if ("kind" in presence)
+          return refuseTypeConstruction(deps.typeWork, presence, node.origin, { query: "elaborateBody", key: body.body });
+        const occurrence = { body: body.body, node: node.id };
+        const evidence = (type: TyId): TypeEvidence => ({ type, component: { kind: "body", value: occurrence },
+          category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null });
+        const result = deps.rules.refinement({ context: { occurrence, origin: node.origin,
+          bindings: instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(input.scope) },
+        source: evidence(storage), checked: evidence(present) }, presence);
+        if (result.kind === "refused") return result;
+        const outcome = result.value;
+        if (outcome.kind !== "decided" || outcome.decision.kind !== "narrowed")
+          return callerDefect("a qualified local read retains its actual optional narrowing", node.origin);
+        names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: "value", narrowing: outcome.decision };
+        return;
+      }
     }
     names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: checked.role };
   };
   const admitBinary = (node: BinaryExpression<CheckedPhase>, position: number): void => {
     if (node.modifiers !== null || node.type !== null) notElaboratedYet("a binary expression with modifiers or a type", node.origin);
     const role = node.tsonic.role;
-    if (role !== "arithmetic" && role !== "comparison" && role !== "assignment") return notElaboratedYet(`a binary expression of role ${role}`, node.origin);
-    if (role === "assignment") {
-      const target = node.tsonic.target;
-      if (node.operatorToken.kind !== "EqualsToken" || node.left.kind !== "Identifier"
-        || node.left.tsonic.role !== "assignment-target" || node.left.tsonic.access !== "write"
-        || node.left.tsonic.resolution.kind !== "local" || node.left.tsonic.place.kind !== "available"
-        || node.left.tsonic.place.value.write.kind !== "available"
-        || target.kind !== "available" || target.value.base.kind !== "root" || target.value.base.resolution.kind !== "local"
-        || target.value.base.resolution.local.body !== node.left.tsonic.resolution.local.body
-        || target.value.base.resolution.local.local !== node.left.tsonic.resolution.local.local
-        || target.value.step !== null || target.value.write.kind !== "available" || target.value.write.value === null
-        || target.value.write.value !== node.left.tsonic.place.value.write.value)
-        return notElaboratedYet("a plain assignment without its checked local target", node.origin);
+    if (role !== "arithmetic" && role !== "comparison" && role !== "assignment" && role !== "short-circuit" && role !== "sequence")
+      return notElaboratedYet(`a binary expression of role ${role}`, node.origin);
+    if (role === "short-circuit") {
+      const logical = shortCircuitOperatorOf(node.operatorToken.kind, role);
+      if (logical === null) return callerDefect("a short-circuit expression without its authored operator", node.origin);
+      demandRight(node, logical);
+    } else if (role === "assignment") {
+      const logical = shortCircuitOperatorOf(node.operatorToken.kind, "assignment");
+      const reads = logical !== null || compoundAssignmentOperatorOf(node.operatorToken.kind) !== null;
+      const leaf = unparenthesizedExpression<CheckedPhase>(node.left);
+      const name = leaf.kind === "Identifier" ? leaf.tsonic : null;
+      const storageOf = reads ? readWriteRootStorageOf : writableRootStorageOf;
+      let selected = name?.role === "assignment-target" && name.access === (reads ? "read-write" : "write")
+        && (logical === null || name.resolution.kind === "local") ? storageOf(node.tsonic.target, name.resolution) : null;
+      if ((leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression")
+        && leaf.tsonic.role === "assignment-target") {
+        const member = checkedMemberStorageOf(leaf);
+        if (leaf.tsonic.place === node.tsonic.target && leaf.tsonic.access === (reads ? "read-write" : "write")
+          && member !== null && (!reads || member.read === member.write)) selected = member.write;
+      } else if (selected !== null && (name?.role !== "assignment-target" || storageOf(name.place, name.resolution) !== selected)) selected = null;
+      if (node.operatorToken.kind !== "EqualsToken" && !reads || selected === null)
+        return notElaboratedYet(reads ? "an assignment without its checked read-write root target" : "a plain assignment without its checked writable root target", node.origin);
+      if (logical !== null) demandRight(node, logical);
+      const literal = unparenthesizedExpression<CheckedPhase>(node.right);
+      if (literal.kind === "NumericLiteral") {
+        const decision = variables[nodePosition(literal.id)];
+        if (decision?.kind === "contextual-literal" && decision.target === null) {
+          decision.target = nodePosition(leaf.id);
+        } else {
+          const ordinary = flows[nodePosition(node.right.id)];
+          if (decision !== undefined || reads || ordinary?.role !== "assignment"
+            || ordinary.embedding.kind !== "conversion"
+            || (ordinary.embedding.conversion !== "literal-fit"
+              && (ordinary.embedding.conversion !== "union-injection" || ordinary.destination !== selected)))
+            return callerDefect("a numeric assignment requires its actual contextual literal or exact embedding decision", literal.origin);
+        }
+      }
     }
     binaryRoles[position] = role;
   };
 
   const identifier = (node: Identifier<CheckedPhase>, position: number): Identifier<TypedPhase> => {
     const name = requirePresent(names[position], visited(node));
-    if (name.role === "assignment-target") return { ...header(node), kind: "Identifier", text: node.text,
-      tsonic: { role: "assignment-target", resolution: name.resolution, access: { kind: "write", storage: name.storage } } };
+    if (name.role === "assignment-target") {
+      const access: TargetAccess = node.tsonic.role === "assignment-target" && node.tsonic.access === "read-write"
+        ? { kind: "read-write", storage: name.storage, read: name.storage, narrowing: null, evidenceIndex: null }
+        : { kind: "write", storage: name.storage };
+      return { ...header(node), kind: "Identifier", text: node.text,
+        tsonic: { role: "assignment-target", resolution: name.resolution, access } };
+    }
+    const narrowed = name.narrowing?.kind === "narrowed" ? name.narrowing : null;
     return { ...header(node), kind: "Identifier", text: node.text,
-      tsonic: { role: "value", resolution: name.resolution, ...valueOf(position, name.storage, node.origin) } };
+      tsonic: { role: "value", resolution: name.resolution, ...valueOf(position, narrowed?.result ?? name.storage, node.origin, narrowed) } };
+  };
+
+  const shortCircuitOf = (node: BinaryExpression<CheckedPhase>, logical: ShortCircuitOperator, result: TyId,
+    read: TyId | undefined, right: TypedValue | undefined): TirSelection => {
+    const type = readType(deps.types, result);
+    const checked = node.tsonic.value.views.read;
+    const domain = logical === "coalesce" ? optionalValueDomainOf(type, value => readType(deps.types, value)) : null;
+    const guard = node.tsonic.role === "short-circuit" && logical !== "coalesce" && read !== undefined
+      ? read === result ? type : readType(deps.types, read) : null;
+    const takesRight = guard?.kind === "literal" && guard.value.kind === "boolean"
+      ? guard.value.value === (logical === "and") : null;
+    const supported = takesRight !== null
+      ? (type.kind === "primitive" && type.primitive === "bool" || type.kind === "literal" && type.value.kind === "boolean")
+        && (takesRight ? right?.convertedType === result : read === result)
+      : read === result && right?.convertedType === result && (logical === "coalesce"
+        ? domain?.kind === "optional-value" && right.type === result
+          && checked.kind === "available" && checked.value === result
+        : type.kind === "primitive" && type.primitive === "bool");
+    if (!supported)
+      return notElaboratedYet("a logical selection without its selected read and same-carrier result", node.origin);
+    return { kind: logical, control: node.left.id, right: node.right.id, disposition: "dynamic" };
   };
 
   const binary = (node: BinaryExpression<CheckedPhase>, position: number): BinaryExpression<TypedPhase> => {
     const role = requirePresent(binaryRoles[position], visited(node));
+    if (role === "sequence") {
+      if (node.operatorToken.kind !== "CommaToken") return callerDefect("a sequence without its authored comma", node.origin);
+      const type = operandType(node.right);
+      return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null,
+        left: expressionOf(node.left), operatorToken: { ...header(node.operatorToken), kind: node.operatorToken.kind, tsonic: null },
+        right: expressionOf(node.right), tsonic: { role, ...valueOf(position, type, node.origin) } };
+    }
+    if (role === "short-circuit") {
+      const logical = shortCircuitOperatorOf(node.operatorToken.kind, role);
+      const result = node.tsonic.value.views.read;
+      if (logical === null || result.kind !== "available")
+        return callerDefect("a short-circuit expression without its actual checked operator and result", node.origin);
+      const selection = shortCircuitOf(node, logical, result.value, values[nodePosition(node.left.id)]?.convertedType, values[nodePosition(node.right.id)]);
+      return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null, left: expressionOf(node.left),
+        operatorToken: { ...header(node.operatorToken), kind: node.operatorToken.kind, tsonic: null }, right: expressionOf(node.right),
+        tsonic: { role, selection, ...valueOf(position, result.value, node.origin) } };
+    }
     if (role === "assignment") {
       const left = expressionOf(node.left);
+      const target = unparenthesizedExpression<TypedPhase>(left);
       const right = expressionOf(node.right);
-      if (left.kind !== "Identifier" || left.tsonic.role !== "assignment-target" || left.tsonic.access.kind !== "write")
-        return callerDefect("a plain assignment retains its actual typed writable local", node.origin);
-      const storage = left.tsonic.access.storage;
+      const compound = compoundAssignmentOperatorOf(node.operatorToken.kind) !== null;
+      const logical = shortCircuitOperatorOf(node.operatorToken.kind, "assignment");
+      if ((target.kind !== "Identifier" && target.kind !== "PropertyAccessExpression" && target.kind !== "ElementAccessExpression")
+        || target.tsonic.role !== "assignment-target"
+        || target.tsonic.access.kind !== (compound || logical !== null ? "read-write" : "write"))
+        return callerDefect("an assignment retains its actual typed storage access", node.origin);
+      const access = target.tsonic.access;
+      const storage = access.storage;
+      let calculation: RuleOutcome<TypedOperation> | null = null;
+      let selection: TirSelection | null = null;
+      const endpoint = values[nodePosition(node.right.id)];
+      if (compound) {
+        const operation = operations[position] ?? compilerDefect("open position: no compound assignment decision", node.origin);
+        const operands = operation.decision.operands;
+        if (access.kind !== "read-write" || operands.length !== 2 || operands[0] !== access.read
+          || endpoint === undefined || operands[1] !== endpoint.convertedType || operation.decision.result !== storage)
+          return notElaboratedYet("a compound assignment without its selected read, operand and same-storage result", node.origin);
+        read.operations.add(position);
+        calculation = { kind: "decided", decision: operation };
+      } else if (logical !== null) {
+        selection = shortCircuitOf(node, logical, storage, access.kind === "read-write" ? access.read : undefined, endpoint);
+      }
       return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null, left,
         operatorToken: { ...header(node.operatorToken), kind: node.operatorToken.kind, tsonic: null }, right,
-        tsonic: { role, storage, calculation: null, selection: null, ...valueOf(position, storage, node.origin) } };
+        tsonic: { role, storage, calculation, selection, ...valueOf(position, storage, node.origin) } };
     }
     const operation = operations[position] ?? compilerDefect("open position: no operator decision at the binary expression", node.origin);
     read.operations.add(position);
@@ -394,27 +1199,313 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
       tsonic: { role, operation: { kind: "decided", decision: operation }, ...valueOf(position, operation.decision.result, node.origin) } };
   };
 
-  interface Frame { readonly phase: "visit" | "build"; readonly node: HirNode }
-  const stack: Frame[] = [];
-  const visit = (node: HirNode): void => { stack.push({ phase: "visit", node }); };
-  const visitList = (list: readonly HirNode[], origin: Origin): void => {
-    for (let index = list.length - 1; index >= 0; index -= 1) visit(requirePresent(list[index], failure("compiler defect", "a child index past its list", origin)));
+  interface Frame { readonly phase: "visit" | "build"; readonly node: HirNode; readonly loop: NodeId | null;
+    readonly breakTarget: NodeId | null; readonly parent: NodeId | null; readonly calleeOf?: NodeId }
+  const labelOf = (node: Identifier<CheckedPhase>):
+    Identifier<TypedPhase> & { readonly tsonic: Extract<Identifier<TypedPhase>["tsonic"], { readonly role: "label" }> } => {
+    const checked = node.tsonic;
+    if (checked.role !== "label" || checked.target === null || checked.target.body !== body.body)
+      return notElaboratedYet("a label without its actual enclosing checked control target", node.origin);
+    return { ...header(node), kind: node.kind, text: node.text, tsonic: { role: "label", target: checked.target } };
   };
-  const step = (frame: Frame): void => {
+  const tuplePattern = (pattern: BindingPattern<CheckedPhase>, source: TyId): Result<BindingPattern<TypedPhase>> => {
+    interface PatternFrame {
+      readonly kind: "pattern";
+      readonly pattern: BindingPattern<CheckedPhase>;
+      readonly storage: TyId;
+      readonly tuple: Extract<TypeTerm, { readonly kind: "tuple" }>;
+      readonly through: BindingElement<CheckedPhase> | null;
+      readonly nodes: BindingElement<TypedPhase>[];
+      index: number;
+    }
+    const unit = { query: "elaborateBody", key: body.body };
+    const enter = (pattern: BindingPattern<CheckedPhase>, storage: TyId, through: BindingElement<CheckedPhase> | null):
+      PatternFrame | Extract<Result<never>, { readonly kind: "refused" }> => {
+      const stop = admitTypePublicationStep(deps.typeWork);
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, pattern.origin, unit);
+      const tuple = deps.typeOf(storage);
+      if (tuple.kind !== "tuple" || pattern.kind !== "ArrayBindingPattern" || pattern.elements.nodes.length > tuple.elements.length)
+        return callerDefect("a destructuring pattern requires its actual selected tuple", pattern.origin);
+      return { kind: "pattern", pattern, storage, tuple, through, nodes: [], index: 0 };
+    };
+    const typedElement = (element: BindingElement<CheckedPhase>, name: BindingName<TypedPhase> | null, tsonic: TypedBindingElement):
+      BindingElement<TypedPhase> => ({ ...header(element), kind: element.kind, name, tsonic, initializer: { kind: "none" }, dotDotDotToken: null, propertyName: null });
+    const root = enter(pattern, source, null);
+    if (root.kind === "refused") return root;
+    const pending = [root];
+    for (let frame = pending.at(-1); frame !== undefined; frame = pending.at(-1)) {
+      const { pattern, tuple, index } = frame;
+      if (index === pattern.elements.nodes.length) {
+        const image: BindingPattern<TypedPhase> = { ...header(pattern), kind: pattern.kind, tsonic: { storage: frame.storage },
+          elements: { loc: pattern.elements.loc, nodes: frame.nodes } };
+        if (frame.through === null) return { kind: "ok", value: image, diagnostics: [] };
+        pending.pop();
+        requirePresent(pending.at(-1), failure("compiler defect", "a nested pattern lost its actual parent", pattern.origin))
+          .nodes.push(typedElement(frame.through, image, { role: "pattern" }));
+        continue;
+      }
+      const stop = admitTypePublicationStep(deps.typeWork);
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, pattern.origin, unit);
+      frame.index += 1;
+      const element = requirePresent(pattern.elements.nodes[index], failure("compiler defect", "a checked pattern slot is absent", pattern.origin));
+      const slot = tuple.elements[index];
+      if (slot?.kind !== "required" || element.initializer !== null || element.dotDotDotToken !== null || element.propertyName !== null)
+        return notElaboratedYet("a destructuring slot requiring a default or non-fixed projection", element.origin);
+      const name = element.name;
+      if (name === null) { frame.nodes.push(typedElement(element, null, { role: "hole" })); continue; }
+      if (name.kind !== "Identifier") {
+        const child = enter(name, slot.type, element);
+        if (child.kind === "refused") return child;
+        pending.push(child);
+        continue;
+      }
+      const target = element.tsonic.declaration;
+      const position = nodePosition(element.id);
+      const fit = flows[position];
+      if (target === null || fit?.role !== "initialization" || fit.source !== slot.type || fit.embedding.kind !== "identity"
+        || fit.destination !== slot.type || target.kind === "local" && (target.local.body !== body.body || storageOf[target.local.local] !== fit.destination))
+        return notElaboratedYet("a binding slot without its actual solved identity fit and named storage", element.origin);
+      read.flows.add(position);
+      frame.nodes.push(typedElement(element, { ...header(name), kind: name.kind, text: name.text,
+        tsonic: { role: "declaration-name", declaration: target, storage: fit.destination } },
+      { role: "binding", declaration: target, storage: fit.destination, initializer: null }));
+    }
+    return callerDefect("a destructuring pattern must materialize its actual root", pattern.origin);
+  };
+  const objectPattern = (pattern: BindingPattern<CheckedPhase>, storage: TyId): Result<BindingPattern<TypedPhase>> | ElaborationNoResult => {
+    const nodes: BindingElement<TypedPhase>[] = [];
+    for (const element of pattern.elements.nodes) {
+      const name = element.name;
+      const target = element.tsonic.declaration;
+      if (name?.kind !== "Identifier" || target === null || element.dotDotDotToken !== null)
+        return callerDefect("an object binding must retain its actual named data-field destination", element.origin);
+      const position = nodePosition(element.id);
+      const fit = flows[position];
+      const solved = members[position];
+      const member = solved?.member;
+      if (member === undefined || solved?.refinement !== null || member.read === null || member.location.kind !== "data"
+        || member.getter !== null || member.setter !== null || fit?.role !== "initialization" || fit.embedding.kind !== "identity"
+        || fit.destination !== fit.source || target.kind === "local" && (target.local.body !== body.body || storageOf[target.local.local] !== fit.destination))
+        return notElaboratedYet("a data-field binding without its actual selected identity fit", element.origin);
+      const readStorage = deps.typeOf(member.read);
+      const present = element.initializer !== null && readStorage.kind === "optional" ? fit.source : null;
+      if (present === null && fit.source !== member.read)
+        return callerDefect("a direct member binding requires its actual complete read type", element.origin);
+      const authored = element.propertyName;
+      if (authored !== null && ((authored.kind !== "Identifier" && authored.kind !== "StringLiteral" && authored.kind !== "NumericLiteral")
+        || authored.tsonic.role !== "property-name"))
+        return callerDefect("a binding selector must retain its actual authored field", element.origin);
+      let propertyName: PropertyName<TypedPhase> | null = null;
+      if (authored !== null) {
+        const tsonic: { readonly role: "property-name"; readonly key: typeof member.key } = { role: "property-name", key: member.key };
+        const source = header(authored);
+        propertyName = authored.kind === "Identifier" ? { ...source, kind: authored.kind, text: authored.text, tsonic }
+          : { ...source, kind: authored.kind, text: authored.text, tsonic, tokenFlags: authored.tokenFlags };
+      }
+      const authoredInitializer = element.initializer;
+      let initializerBody: BodyId | null = null;
+      let initializerChild: ElaborationChild | null = null;
+      if (authoredInitializer !== null) {
+        const source = target.kind === "local" ? body.locals[target.local.local]?.declaration : null;
+        const definition = target.kind === "definition" ? target.definition : source?.kind === "item" ? source.value.owner : null;
+        if (definition === null || source?.kind === "item" && source.value.node !== element.id)
+          return callerDefect("a binding initializer requires its actual named owner", element.origin);
+        initializerBody = encodeBodyId({ owner: definition, role: "initializer", ordinal: 0 });
+        initializerChild = childStates.get(initializerBody) ?? callerDefect("a binding default needs its actual placed initializer", element.origin);
+        if ("kind" in initializerChild && initializerChild.kind === "no-result")
+          return { ...initializerChild, instance, diagnostics: [] };
+        if ("kind" in initializerChild && (initializerChild.body.root !== authoredInitializer || initializerChild.body.owner !== definition))
+          return callerDefect("an unopened binding default must retain its actual Checked expression and owner", element.origin);
+      }
+      read.members.add(position);
+      read.flows.add(position);
+      const initializer: TirDefaultInitializer = authoredInitializer === null
+        ? { kind: "none" } : { kind: "checked-default", root: authoredInitializer };
+      const destination: BindingElement<TypedPhase> = { ...header(element), kind: element.kind, dotDotDotToken: null, propertyName, initializer,
+        name: { ...header(name), kind: name.kind, text: name.text, tsonic: { role: "declaration-name", declaration: target, storage: fit.destination } },
+        tsonic: { role: "field-binding", declaration: target, storage: fit.destination, initializer: initializerBody,
+          field: { decision: member, getter: null, setter: null }, present } };
+      if (initializerChild !== null && initializer.kind === "checked-default" && (instance.bindings.kind === "parametric" || present !== null)) {
+        const attach = (ready: TirBody) => attachDefault(deps, destination, initializer, ready);
+        const stopped = "kind" in initializerChild ? initializerChild.onRequired(attach) : attach(initializerChild);
+        if (stopped.kind === "refused") return stopped;
+      }
+      nodes.push(destination);
+    }
+    return { kind: "ok", diagnostics: [], value: { ...header(pattern), kind: pattern.kind,
+      elements: { loc: pattern.elements.loc, nodes }, tsonic: { storage } } };
+  };
+  const variableList = (list: VariableDeclarationList<CheckedPhase>): Result<VariableDeclarationList<TypedPhase>> | ElaborationNoResult => {
+    const nodes: VariableDeclaration<TypedPhase>[] = [];
+    for (const declaration of list.declarations.nodes) {
+      if (!("declaration" in declaration.tsonic)) {
+        const source = declaration.initializer;
+        if (source === null || declaration.name.kind === "Identifier")
+          return callerDefect("a typed pattern must retain the checked container and actual source", declaration.origin);
+        const selected = values[nodePosition(source.id)];
+        if (selected === undefined) return callerDefect("a typed pattern requires its completed source value", source.origin);
+        const type = declarationType(deps, declaration.type);
+        if (type.kind === "refused") return type;
+        const pattern = declaration.name.kind === "ObjectBindingPattern"
+          ? objectPattern(declaration.name, selected.convertedType) : tuplePattern(declaration.name, selected.convertedType);
+        if (pattern.kind !== "ok") return pattern;
+        nodes.push({ ...header(declaration), kind: declaration.kind, name: pattern.value,
+          exclamationToken: null, type: type.value, initializer: expressionOf(source), tsonic: { role: "destructuring" } });
+        continue;
+      }
+      const target = declaration.tsonic.declaration;
+      if (target.kind === "definition" && moduleStatements !== null) {
+        const selected = elaborateVariable(deps, declaration, children, target.definition);
+        if (selected.kind === "refused") return selected;
+        nodes.push(selected.value);
+      } else nodes.push(requirePresent(variablesByNode.get(declaration.id),
+        failure("compiler defect", "a variable has no actual selected local binding", declaration.origin)));
+    }
+    return { kind: "ok", diagnostics: [], value: { ...header(list), kind: list.kind, tsonic: { role: "ordinary" },
+      declarations: { loc: list.declarations.loc, nodes } } };
+  };
+  const stack: Frame[] = [];
+  const blocked = new Map<NodeId, ElaborationNoResult>();
+  const blockStatement = (frame: Frame, unavailable: ElaborationNoResult): void => {
+    blocked.set(frame.node.id, unavailable);
+    if (frame.parent !== null && !blocked.has(frame.parent)) blocked.set(frame.parent, unavailable);
+  };
+  let enclosingLoop: NodeId | null = null;
+  let enclosingBreak: NodeId | null = null;
+  let visiting: NodeId | null = null;
+  const visit = (node: HirNode, loop = enclosingLoop, breakTarget = enclosingBreak, calleeOf?: NodeId): void => {
+    stack.push(calleeOf === undefined ? { phase: "visit", node, loop, breakTarget, parent: visiting }
+      : { phase: "visit", node, loop, breakTarget, parent: visiting, calleeOf });
+  };
+  const visitList = (list: readonly HirNode[], origin: Origin, breakTarget = enclosingBreak): void => {
+    for (let index = list.length - 1; index >= 0; index -= 1)
+      visit(requirePresent(list[index], failure("compiler defect", "a child index past its list", origin)), enclosingLoop, breakTarget);
+  };
+  const visitPatternSources = (list: VariableDeclarationList<CheckedPhase>): void => {
+    for (let index = list.declarations.nodes.length - 1; index >= 0; index -= 1) {
+      const declaration = requirePresent(list.declarations.nodes[index], failure("compiler defect", "a variable list contains a hole", list.origin));
+      if (!("declaration" in declaration.tsonic) && declaration.initializer !== null) visit(declaration.initializer);
+    }
+  };
+  const executionUnit = { query: "elaborateBody", key: body.body };
+  const argumentAt = (node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>, at: number): ReturnType<SelectedCallOperands["argumentAt"]> => {
+    const syntax = node.arguments?.nodes[at];
+    if (syntax === undefined) return undefined;
+    if (syntax.kind !== "SpreadElement") return { kind: "value", expression: syntax.id };
+    const actual = node.tsonic.application.kind === "available" ? node.tsonic.application.value.arguments[at] : undefined;
+    if (actual?.kind !== "spread" || actual.expression !== syntax.expression.id || actual.tuple.kind !== "available")
+      return callerDefect("a selected spread must retain its actual checked operand and tuple inventory", syntax.origin);
+    const tuple = actual.tuple.value;
+    return { kind: "spread", expression: actual.expression, tuple: tuple === null ? null : {
+      length: tuple.length, typeAt: position => {
+        const type = tuple[position];
+        return type === undefined ? undefined : finalType(type, syntax.origin);
+      },
+    } };
+  };
+  const buildArguments = (node: CallExpression<CheckedPhase> | NewExpression<CheckedPhase>,
+    source: NodeList<Expression<CheckedPhase>>, rest: ParameterMapping | undefined, deferred: boolean): NodeList<Expression<TypedPhase>> =>
+    ({ loc: source.loc, nodes: source.nodes.map((syntax, at): Expression<TypedPhase> => {
+      if (syntax.kind !== "SpreadElement") return expressionOf(syntax);
+      const checked = node.tsonic.application;
+      const argument = checked.kind === "available" ? checked.value.arguments[at] : undefined;
+      if (argument?.kind !== "spread" || argument.expression !== syntax.expression.id || argument.tuple.kind !== "available")
+        return callerDefect("an application spread must retain its actual checked operand and selected shape", syntax.origin);
+      const nativeRange = argument.tuple.value === null && (deferred
+        || rest?.kind === "array-rest" && rest.arguments.includes(at));
+      if (argument.tuple.value === null && !nativeRange)
+        return callerDefect("a native application range must have its actual selected rest transport", syntax.origin);
+      return { ...header(syntax), kind: "SpreadElement", expression: expressionOf(syntax.expression),
+        tsonic: { role: nativeRange ? "native-array-range" : "finite-call-argument" } };
+    }) });
+  const buildTypeArguments = (source: TypeArgumentList<CheckedPhase> | null): Result<TypeArgumentList<TypedPhase> | null> => {
+    if (source === null) return { kind: "ok", diagnostics: [], value: null };
+    const nodes: TypeNode<TypedPhase>[] = [];
+    for (const type of source.nodes) {
+      const selected = declarationType(deps, type);
+      if (selected.kind === "refused") return selected;
+      nodes.push(selected.value ?? compilerDefect("a selected application has no typed source argument", type.origin));
+    }
+    return { kind: "ok", diagnostics: [], value: { loc: source.loc, nodes } };
+  };
+  const buildConstruction = (node: NewExpression<CheckedPhase> | CallExpression<CheckedPhase>, position: number,
+    decision: ClassConstructionDecision): Extract<Result<never>, { readonly kind: "refused" }> | void => {
+    const { execution, selection, target } = decision;
+    const allocated = execution.kind === "allocation";
+    const paid = admitTypePublicationStep(deps.typeWork, 1, allocated ? 4 : 3);
+    if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, executionUnit);
+    const receiver = allocated ? { declaration: selection.targetClass, storage: selection.instance } : classReceiver;
+    if (receiver === undefined) return callerDefect("a base initializer requires its existing physical class receiver", node.origin);
+    const bindings: ArtifactBindings = { kind: "instantiated", bindings: target.bindings };
+    const operands = target.kind === "implicit" ? null : prepareSelectedArguments(deps, () => target.signature,
+      target.parameters, target.endpoint.body === null ? null : bindings, { argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+    if (operands?.kind === "refused") return operands;
+    const plan = prepareClassConstruction(deps, decision, instance.bindings, receiver, bindings, operands?.value ?? [], node.origin, executionUnit);
+    if (plan.kind === "refused") return plan;
+    const syntax = node.arguments;
+    const arguments_ = syntax === null ? null : buildArguments(node, syntax, target.kind === "implicit" ? undefined : target.parameters.at(-1), false);
+    const typeArguments = buildTypeArguments(node.typeArguments);
+    if (typeArguments.kind === "refused") return typeArguments;
+    const tsonic = { ...valueOf(position, allocated ? selection.instance : execution.completion, node.origin), classConstruction: plan.value };
+    if (node.kind === "NewExpression") {
+      expressions[position] = { ...header(node), kind: "NewExpression", expression: expressionOf(node.expression),
+        typeArguments: typeArguments.value, arguments: arguments_, tsonic };
+    } else {
+      const base = node.expression;
+      if (base.kind !== "SuperKeyword" || arguments_ === null || node.questionDotToken !== null)
+        return callerDefect("a base initializer must retain its actual super keyword and arguments", node.origin);
+      expressions[position] = { ...header(node), kind: "CallExpression", expression: { ...header(base), kind: "SuperKeyword",
+        tsonic: { ...valueOf(nodePosition(base.id), receiver.storage, base.origin), role: "super", owner: receiver.declaration.owner,
+          base: selection.instance } }, questionDotToken: null, typeArguments: typeArguments.value, arguments: arguments_, tsonic };
+    }
+    constructions?.delete(position);
+  };
+  const step = (frame: Frame): Extract<Result<never>, { readonly kind: "refused" }> | void => {
+    enclosingLoop = frame.loop;
+    enclosingBreak = frame.breakTarget;
     const node = frame.node;
-    const position = node.id - first;
+    visiting = node.id;
+    const cut = deps.cuts.syntax(node);
+    const unavailable: ElaborationNoResult | undefined = cut === null ? blocked.get(node.id)
+      : { kind: "no-result", instance, diagnostics: [], causes: [{ kind: "form", cut }] };
+    if (unavailable !== undefined) {
+      blockStatement(frame, unavailable);
+      return;
+    }
+    const position = nodePosition(node.id);
     const building = frame.phase === "build";
-    if (!building) stack.push({ phase: "build", node });
+    if (!building) stack.push({ ...frame, phase: "build" });
     switch (node.kind) {
       case "Block":
         if (building) statements[position] = block(node);
         else visitList(node.statements.nodes, node.origin);
         return;
+      case "TryStatement": {
+        const handler = node.catchClause;
+        if (building) {
+          const variable = handler?.variableDeclaration ?? null;
+          const binding = variable === null ? null : requirePresent(variablesByNode.get(variable.id),
+            failure("compiler defect", "a handler binding without its actual local declaration", variable.origin));
+          statements[position] = { ...header(node), kind: node.kind, tryBlock: blockOf(node.tryBlock),
+            catchClause: handler === null ? null : { ...header(handler), kind: handler.kind, variableDeclaration: binding,
+              block: blockOf(handler.block), tsonic: null },
+            finallyBlock: node.finallyBlock === null ? null : blockOf(node.finallyBlock), tsonic: null };
+        } else {
+          if (node.finallyBlock !== null) visit(node.finallyBlock);
+          if (handler !== null) visit(handler.block);
+          visit(node.tryBlock);
+        }
+        return;
+      }
       case "ReturnStatement": {
         const value = node.expression;
-        if (value === null) return notElaboratedYet("a return statement without a value", node.origin);
-        if (building) statements[position] = { ...header(node), kind: "ReturnStatement", expression: expressionOf(value), tsonic: null };
-        else visit(value);
+        if (value === null) {
+          const completion = readType(deps.types, typing.completion);
+          if (completion.kind !== "intrinsic" || completion.intrinsic !== "void")
+            return callerDefect("a bare return without its actual selected void completion", node.origin);
+        }
+        if (building) statements[position] = { ...header(node), kind: "ReturnStatement", expression: value === null ? null : expressionOf(value), tsonic: null };
+        else if (value !== null) visit(value);
         return;
       }
       case "ExpressionStatement":
@@ -422,9 +1513,65 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
         else visit(node.expression);
         return;
       case "ThrowStatement":
-        if (building) statements[position] = { ...header(node), kind: "ThrowStatement", expression: expressionOf(node.expression), tsonic: null };
-        else visit(node.expression);
+        if (building) {
+          const expression = expressionOf(node.expression);
+          let producer = expression;
+          while (producer.kind === "ParenthesizedExpression") {
+            const child = producer.expression;
+            const value = values[nodePosition(child.id)];
+            const wrapper = values[nodePosition(producer.id)];
+            if (value === undefined || wrapper === undefined || wrapper.type !== value.convertedType)
+              return callerDefect("a throw parenthesis does not retain its actual child value endpoint", producer.origin);
+            producer = child;
+          }
+          const slot = nodePosition(producer.id);
+          const value = requirePresent(values[slot], failure("compiler defect", "a throw without a selected operand endpoint", node.expression.origin));
+          const occurrence = { body: body.body, node: producer.id };
+          const application = producer.kind === "CallExpression" ? applications[slot] : undefined;
+          if (producer.kind === "CallExpression" && (application === undefined
+            || (application.kind === "decided" ? application.decision.result : application.deferred.result) !== value.type))
+            return callerDefect("a throw call must retain its actual selected result endpoint", producer.origin);
+          const checked = deps.rules.checkThrowOperandUse({ instance, statement: { body: body.body, node: node.id },
+            operand: { body: body.body, node: node.expression.id }, origin: node.expression.origin,
+            selected: application?.kind === "decided" ? { kind: "application", producer: occurrence, decision: application.decision }
+              : { kind: "value", producer: occurrence, type: value.type } });
+          if (checked.kind === "refused") return checked;
+          statements[position] = { ...header(node), kind: "ThrowStatement", expression, tsonic: null };
+        } else visit(node.expression);
         return;
+      case "EmptyStatement":
+        if (building) statements[position] = { ...header(node), kind: node.kind, tsonic: null };
+        return;
+      case "InterfaceDeclaration": case "TypeAliasDeclaration":
+        if (building) {
+          const declaration = node.kind === "InterfaceDeclaration" ? declarationInterface(deps, node) : declarationAlias(deps, node);
+          if (declaration.kind === "refused") return declaration;
+          statements[position] = declaration.value;
+        }
+        return;
+      case "BreakStatement": case "ContinueStatement": {
+        if (node.label !== null) {
+          if (building) {
+            const label = labelOf(node.label);
+            statements[position] = { ...header(node), kind: node.kind, label, tsonic: { target: label.tsonic.target } };
+          }
+          return;
+        }
+        const target = node.kind === "ContinueStatement" ? enclosingLoop : enclosingBreak;
+        if (target === null) return callerDefect("an unlabelled transfer has no enclosing target in its own execution", node.origin);
+        if (building) statements[position] = { ...header(node), kind: node.kind, label: null,
+          tsonic: { target: { body: body.body, node: target } } };
+        return;
+      }
+      case "LabeledStatement": {
+        if (building) {
+          const label = labelOf(node.label);
+          if (label.tsonic.target.node !== node.id) return callerDefect("a label does not name its own checked declaration", node.origin);
+          statements[position] = { ...header(node), kind: node.kind, label, statement: statementOf(node.statement),
+            tsonic: { target: label.tsonic.target } };
+        } else visit(node.statement);
+        return;
+      }
       case "IfStatement":
         if (building) statements[position] = { ...header(node), kind: "IfStatement", expression: expressionOf(node.expression),
           thenStatement: statementOf(node.thenStatement), elseStatement: node.elseStatement === null ? null : statementOf(node.elseStatement), tsonic: null };
@@ -434,13 +1581,111 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
           visit(node.expression);
         }
         return;
-      case "VariableStatement":
-        if (building) statements[position] = { ...header(node), kind: "VariableStatement", modifiers: declarationModifiers(node.modifiers),
-          declarationList: { ...header(node.declarationList), kind: "VariableDeclarationList", tsonic: { role: "ordinary" },
-            declarations: { loc: node.declarationList.declarations.loc, nodes: node.declarationList.declarations.nodes.map(declaration =>
-              requirePresent(variablesByNode.get(declaration.id), failure("compiler defect", "a variable has no actual selected local binding", declaration.origin))) } },
-          tsonic: null };
+      case "SwitchStatement": {
+        const { caseBlock } = node;
+        if (!building) {
+          for (let index = caseBlock.clauses.nodes.length - 1; index >= 0; index -= 1) {
+            const clause = requirePresent(caseBlock.clauses.nodes[index], failure("compiler defect", "a switch clause list has a hole", caseBlock.origin));
+            visitList(clause.statements.nodes, clause.origin, node.id);
+            if (clause.kind === "CaseClause") visit(clause.expression);
+          }
+          visit(node.expression);
+          return;
+        }
+        statements[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+          caseBlock: { ...header(caseBlock), kind: caseBlock.kind, tsonic: null, clauses: { loc: caseBlock.clauses.loc,
+            nodes: caseBlock.clauses.nodes.map(clause => {
+              const statements = { loc: clause.statements.loc, nodes: clause.statements.nodes.map(statementOf) };
+              const common = { ...header(clause), statements };
+              if (clause.kind === "DefaultClause") return { ...common, kind: clause.kind, expression: null, tsonic: null };
+              const casePosition = nodePosition(clause.id);
+              const operation = operations[casePosition] ?? compilerDefect("open position: no operator decision at the case", clause.origin);
+              if (operation.decision.operands.length !== 2
+                || operation.decision.operands[0] !== values[nodePosition(node.expression.id)]?.convertedType
+                || operation.decision.operands[1] !== values[nodePosition(clause.expression.id)]?.convertedType)
+                return callerDefect("a case comparison must retain its actual switch subject and label", clause.origin);
+              read.operations.add(casePosition);
+              return { ...common, kind: clause.kind, expression: expressionOf(clause.expression),
+                tsonic: { operation: { kind: "decided", decision: operation } } };
+            }) } }, tsonic: null };
         return;
+      }
+      case "WhileStatement": case "DoStatement":
+        if (building) statements[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+          statement: statementOf(node.statement), tsonic: null };
+        else if (node.kind === "WhileStatement") {
+          visit(node.statement, node.id, node.id);
+          visit(node.expression);
+        } else {
+          visit(node.expression);
+          visit(node.statement, node.id, node.id);
+        }
+        return;
+      case "ForStatement": {
+        const initializer = node.initializer;
+        if (initializer?.kind === "MissingDeclaration")
+          return notElaboratedYet("a for initializer with a missing declaration", node.origin);
+        if (initializer?.kind === "VariableDeclarationList" && (initializer.flags.includes("Using") || initializer.flags.includes("AwaitUsing")))
+          return notElaboratedYet("a disposal declaration in a for initializer", node.origin);
+        if (building) {
+          let selectedInitializer: Expression<TypedPhase> | VariableDeclarationList<TypedPhase> | null;
+          if (initializer?.kind === "VariableDeclarationList") {
+            const variables = variableList(initializer);
+            if (variables.kind === "refused") return variables;
+            if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
+            selectedInitializer = variables.value;
+          } else selectedInitializer = initializer === null ? null : expressionOf(initializer);
+          statements[position] = { ...header(node), kind: node.kind,
+            initializer: selectedInitializer,
+            condition: node.condition === null ? null : expressionOf(node.condition),
+            incrementor: node.incrementor === null ? null : expressionOf(node.incrementor),
+            statement: statementOf(node.statement), tsonic: null };
+        }
+        else {
+          visit(node.statement, node.id, node.id);
+          if (node.incrementor !== null) visit(node.incrementor);
+          if (node.condition !== null) visit(node.condition);
+          if (initializer?.kind === "VariableDeclarationList") visitPatternSources(initializer);
+          else if (initializer !== null) visit(initializer);
+        }
+        return;
+      }
+      case "VariableStatement":
+        if (building) {
+          const variables = variableList(node.declarationList);
+          if (variables.kind === "refused") return variables;
+          if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
+          statements[position] = { ...header(node), kind: "VariableStatement", modifiers: declarationModifiers(node.modifiers),
+            declarationList: variables.value, tsonic: null };
+        } else visitPatternSources(node.declarationList);
+        return;
+      case "ConditionalExpression": {
+        if (!building) {
+          demandArm(node.condition.id, node.whenTrue, "true");
+          demandArm(node.condition.id, node.whenFalse, "false");
+          visit(node.whenFalse);
+          visit(node.whenTrue);
+          visit(node.condition);
+          return;
+        }
+        const result = node.tsonic.views.read;
+        if (result.kind !== "available") return callerDefect("a conditional expression without its actual checked result", node.origin);
+        const guard = values[nodePosition(node.condition.id)]?.convertedType;
+        const control = guard === undefined ? null : readType(deps.types, guard);
+        const type = readType(deps.types, result.value);
+        const optional = optionalValueDomainOf(type, value => readType(deps.types, value));
+        const booleanControl = control?.kind === "primitive" && control.primitive === "bool" || control?.kind === "literal" && control.value.kind === "boolean";
+        const selectedResult = type.kind === "primitive" || type.kind === "string" || type.kind === "tuple" || optional.kind === "optional-value";
+        if (!booleanControl || !selectedResult || values[nodePosition(node.whenTrue.id)]?.convertedType !== result.value
+          || values[nodePosition(node.whenFalse.id)]?.convertedType !== result.value)
+          return notElaboratedYet("a conditional expression without its Boolean control and same-carrier arms", node.origin);
+        expressions[position] = { ...header(node), kind: "ConditionalExpression", condition: expressionOf(node.condition),
+          questionToken: { ...header(node.questionToken), kind: "QuestionToken", tsonic: null }, whenTrue: expressionOf(node.whenTrue),
+          colonToken: { ...header(node.colonToken), kind: "ColonToken", tsonic: null }, whenFalse: expressionOf(node.whenFalse),
+          tsonic: { ...valueOf(position, result.value, node.origin), selection: { kind: "conditional", control: node.condition.id,
+            whenTrue: node.whenTrue.id, whenFalse: node.whenFalse.id, disposition: "dynamic" } } };
+        return;
+      }
       case "BinaryExpression":
         if (building) {
           expressions[position] = binary(node, position);
@@ -450,81 +1695,386 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
           visit(node.left);
         }
         return;
-      case "PrefixUnaryExpression":
-        if (node.operator !== "ExclamationToken" || node.tsonic.role !== "value")
+      case "VoidExpression": {
+        if (!building) {
+          visit(node.expression);
+          return;
+        }
+        const operation = operations[position] ?? compilerDefect("open position: no operator decision at the void expression", node.origin);
+        const checked = node.tsonic.views.read;
+        const operand = values[nodePosition(node.expression.id)];
+        if (checked.kind !== "available" || checked.value !== operation.decision.result
+          || operation.decision.operation.kind !== "discard" || operation.decision.execution.kind !== "pure"
+          || operation.decision.operands.length !== 1 || operation.decision.operands[0] !== operand?.convertedType)
+          return callerDefect("a typed void expression retains its checked result and one actual discarded value", node.origin);
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+          tsonic: { ...valueOf(position, checked.value, node.origin), operation: { kind: "decided", decision: operation } } };
+        return;
+      }
+      case "PrefixUnaryExpression": case "PostfixUnaryExpression": {
+        const operator = prefixOperatorOf(node.operator);
+        const update = operator === "++" || operator === "--";
+        if (update) {
+          const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
+          const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
+          const storage = target?.role === "assignment-target" && target.access === "read-write"
+            ? readWriteRootStorageOf(target.place, target.resolution) : null;
+          if (node.tsonic.role !== "update" || target === null || target.role !== "assignment-target" || storage === null
+            || readWriteRootStorageOf(node.tsonic.target, target.resolution) !== storage)
+            return notElaboratedYet("the actual selected read-write root update target", node.origin);
+        } else if (node.tsonic.role !== "value")
           return notElaboratedYet(`the unary operator ${node.operator} of role ${node.tsonic.role}`, node.origin);
         if (building) {
           const operation = operations[position] ?? compilerDefect("open position: no operator decision at the unary expression", node.origin);
           read.operations.add(position);
-          expressions[position] = { ...header(node), kind: "PrefixUnaryExpression", operator: node.operator,
-            operand: expressionOf(node.operand), tsonic: { role: "value", operation: { kind: "decided", decision: operation },
-              ...valueOf(position, operation.decision.result, node.origin) } };
+          const operand = expressionOf(node.operand);
+          const outcome: RuleOutcome<TypedOperation> = { kind: "decided", decision: operation };
+          const selected = { operation: outcome, ...valueOf(position, operation.decision.result, node.origin) };
+          if (update) {
+            const target = unparenthesizedExpression<TypedPhase>(operand);
+            if (target.kind !== "Identifier" || target.tsonic.role !== "assignment-target" || target.tsonic.access.kind !== "read-write")
+              return callerDefect("a typed update retains its actual read-write root", node.origin);
+            const { storage, read: operandType } = target.tsonic.access;
+            if (operation.decision.result !== storage || operation.decision.operands.length !== 1 || operation.decision.operands[0] !== operandType)
+              return callerDefect("a typed update retains its selected read and write endpoints", node.origin);
+            expressions[position] = node.kind === "PostfixUnaryExpression"
+              ? { ...header(node), kind: node.kind, operator: node.operator, operand, tsonic: { ...selected, storage } }
+              : { ...header(node), kind: node.kind, operator: node.operator, operand, tsonic: { ...selected, role: "update", storage } };
+          } else if (node.kind === "PrefixUnaryExpression") {
+            expressions[position] = { ...header(node), kind: node.kind, operator: node.operator, operand, tsonic: { ...selected, role: "value" } };
+          }
         } else visit(node.operand);
         return;
+      }
+      case "ElementAccessExpression":
+        if (!building) { visit(node.expression); visit(node.argumentExpression); return; }
+        {
+          const index = indexes[position] ?? compilerDefect("an element access has no actual selected index decision", node.origin);
+          if (node.questionDotToken !== null || node.tsonic.role === "enum-member")
+            return callerDefect("a native index retains its actual nonoptional index occurrence", node.origin);
+          let tsonic: TypedIndex;
+          if (node.tsonic.role === "assignment-target") {
+            const storage = checkedMemberStorageOf(node);
+            if (storage === null || index.write === null || index.read !== (storage.read === null ? null : index.write)
+              || variables[position]?.type !== index.write)
+              return callerDefect("an index target requires its actual selected storage", node.origin);
+            read.variables.add(position);
+            const access: TargetAccess = index.read === null ? { kind: "write", storage: index.write }
+              : { kind: "read-write", storage: index.write, read: index.read, narrowing: null, evidenceIndex: null };
+            tsonic = { role: "assignment-target", index, access };
+          } else {
+            if (index.read === null || index.write !== null) return callerDefect("an index read requires its selected read alone", node.origin);
+            tsonic = { role: "value", index, ...valueOf(position, index.read, node.origin) };
+          }
+          read.indexes.add(position);
+          expressions[position] = { ...header(node), kind: "ElementAccessExpression", expression: expressionOf(node.expression),
+            questionDotToken: null, argumentExpression: expressionOf(node.argumentExpression), tsonic };
+          return;
+        }
       case "PropertyAccessExpression":
+        if (node.tsonic.role === "array-extent") {
+          if (!building) { visit(node.expression); return; }
+          const operation = operations[position] ?? compilerDefect("an array extent has no selected native operation", node.origin);
+          const extent = operation.decision.operation;
+          const name = node.name;
+          if (node.questionDotToken !== null || extent.kind !== "array-extent"
+            || extent.declaration.owner !== node.tsonic.selectedMember.owner || extent.declaration.node !== node.tsonic.selectedMember.node
+            || name.kind !== "Identifier" || name.tsonic.role !== "property-name" || name.tsonic.key.kind !== "available")
+            return callerDefect("an array extent must retain its actual checked declaration and selector", node.origin);
+          read.operations.add(position);
+          expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression), questionDotToken: null,
+            name: { ...header(name), kind: "Identifier", text: name.text, tsonic: { role: "property-name", key: name.tsonic.key.value } },
+            tsonic: { ...valueOf(position, operation.decision.result, node.origin), role: "array-extent",
+              operation: { kind: "decided", decision: operation } } };
+          return;
+        }
+        if (node.tsonic.role === "enum-member") {
+          if (!building) return;
+          const qualifier = node.expression;
+          const selectedName = node.name;
+          if (node.questionDotToken !== null || qualifier.kind !== "Identifier" || qualifier.tsonic.role !== "enum-qualifier"
+            || selectedName.kind !== "Identifier" || selectedName.tsonic.role !== "property-name" || selectedName.tsonic.key.kind !== "available")
+            return callerDefect("a qualified enum read retains its actual selector and declaration qualifier", node.origin);
+          const { nominal, resolution } = qualifier.tsonic;
+          const binding = resolution.kind === "binding" ? resolveModuleBinding(deps, resolution.occurrence) : null;
+          const target = binding === null ? resolution : binding.target.kind === "available" ? binding.target.value : null;
+          const item = deps.itemOf(node.tsonic.selectedMember.owner);
+          const part = item.kind !== "EnumMember" || item.tsonic.parent === null ? null : deps.itemOf(item.tsonic.parent);
+          if (part?.kind !== "EnumDeclaration" || part.tsonic.nominal !== nominal || target?.kind !== "declarations"
+            || !target.definitions.some(definition => {
+              const resolved = deps.itemOf(definition);
+              return resolved.kind === "EnumDeclaration" && resolved.tsonic.nominal === nominal;
+            }))
+            return callerDefect("a qualified enum read retains its actual owning declaration group", node.origin);
+          const member = enumConstant(node, node.tsonic.selectedMember, binding?.aliases ?? []);
+          expressions[position] = { ...header(node), kind: node.kind, questionDotToken: null,
+            expression: { ...header(qualifier), kind: qualifier.kind, text: qualifier.text, tsonic: { role: "enum-qualifier", nominal } },
+            name: { ...header(selectedName), kind: selectedName.kind, text: selectedName.text,
+              tsonic: { role: "property-name", key: selectedName.tsonic.key.value } },
+            tsonic: { role: "enum-member", resolution: member.resolution, ...valueOf(position, member.storage, node.origin) } };
+          return;
+        }
         if (building) {
-          const member = members[position] ?? compilerDefect("a property read has no actual selected member decision", node.origin);
-          if (node.questionDotToken !== null || node.tsonic.role !== "value" || node.name.kind !== "Identifier"
-            || node.name.tsonic.role !== "property-name" || member.read === null)
-            return callerDefect("a property read retains its actual checked nonoptional name and selected read type", node.origin);
+          const { member, refinement } = members[position] ?? compilerDefect("a property access has no actual selected member decision", node.origin);
+          if (node.questionDotToken !== null || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
+            return callerDefect("a property access retains its actual checked nonoptional name", node.origin);
           if (member.getter !== null || member.setter !== null)
             return notElaboratedYet("the actual selected accessor application transport", node.origin);
+          const checked = node.tsonic;
+          const selection = { kind: "decided", decision: { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
+          let tsonic: TypedMember;
+          if (checked.role === "assignment-target") {
+            const storage = checkedMemberStorageOf(node);
+            if (storage === null || member.write !== storage.write || storage.read !== null && member.read !== storage.read)
+              return callerDefect("a property target requires its actual selected writable type", node.origin);
+            const access: TargetAccess = storage.read === null ? { kind: "write", storage: storage.write }
+              : { kind: "read-write", storage: storage.write, read: storage.read, narrowing: null, evidenceIndex: null };
+            tsonic = { role: "assignment-target", selection, access };
+          } else {
+            if (member.read === null) return callerDefect("a property read requires its actual selected type", node.origin);
+            tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection };
+          }
           read.members.add(position);
-          expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: expressionOf(node.expression),
+          const location = member.location;
+          const receiver = (location.kind === "static" && location.qualifier === "name") ||
+            (location.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)
+            ? declarationNameExpression(node.expression) : expressionOf(node.expression);
+          expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
-              tsonic: { role: "property-name", key: member.key } }, tsonic: { role: "value",
-              ...valueOf(position, member.read, node.origin), selection: { kind: "decided", decision: { decision: member, getter: null, setter: null } } } };
-        } else visit(node.expression);
+              tsonic: { role: "property-name", key: member.key } }, tsonic };
+        } else {
+          const location = members[position]?.member.location;
+          if (!(location?.kind === "static" && location.qualifier === "name") &&
+            !(location?.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)) visit(node.expression);
+        }
         return;
+      case "NewExpression":
       case "CallExpression":
+        if (node.kind === "NewExpression" || node.expression.kind === "SuperKeyword") {
+          const decision = constructions?.get(position);
+          if (decision === undefined) return callerDefect("a construction expression has no solved construction", node.origin);
+          if (building) return buildConstruction(node, position, decision);
+          const arguments_ = node.arguments;
+          if (arguments_ !== null) for (let at = arguments_.nodes.length - 1; at >= 0; at -= 1) {
+            const argument = requirePresent(arguments_.nodes[at], failure("caller defect", "a construction argument list contains a hole", node.origin));
+            visit(argument.kind === "SpreadElement" ? argument.expression : argument);
+          }
+          if (node.kind === "NewExpression") visit(node.expression, enclosingLoop, enclosingBreak, node.id);
+          return;
+        }
         if (building) {
           const application = applications[position] ?? compilerDefect("a call has no solved selected application", node.origin);
-          if (node.typeArguments !== null || node.questionDotToken !== null
-            || application.parameters.length !== node.arguments.nodes.length)
+          if (node.questionDotToken !== null)
             return notElaboratedYet("the selected argument and receiver transport of this call", node.origin);
-          const arguments_ = application.parameters.map((mapping, parameter): TirArgument => {
-            const source = node.arguments.nodes[parameter];
-            if (source === undefined || mapping.kind !== "argument" || mapping.parameter !== parameter || mapping.argument !== parameter
-              || mapping.component !== null || mapping.passing !== "by-value")
-              return notElaboratedYet("the actual fixed by-value source argument mapping", node.origin);
-            return { kind: "provided", parameter, expression: source.id };
-          });
+          const result = application.kind === "decided" ? application.decision.result : application.deferred.result;
+          let selected: RuleOutcome<TirApplication>;
+          if (application.kind === "deferred") selected = application;
+          else {
+            const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
+              { target: virtualCalls?.get(position) ?? { kind: "ordinary", qualifier: classQualifiers?.get(position) ?? null },
+                argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+            if (applied.kind === "refused") return applied;
+            selected = { kind: "decided", decision: applied.value };
+          }
+          const layout = checkedLayoutRoleOf(node);
+          const construction = checkedLayoutConstructionOf(node);
+          let arguments_: TirCallArguments;
+          if (layout === "field-offset") {
+            const operand = node.arguments.nodes[0];
+            const selector = node.arguments.nodes[1];
+            if (node.arguments.nodes.length !== 2 || operand === undefined || selector?.kind !== "ArrowFunction"
+              || !("role" in selector.tsonic) || selector.tsonic.call.body !== body.body || selector.tsonic.call.node !== node.id)
+              return callerDefect("a field offset requires its actual selected layout operand and checked selector", node.origin);
+            arguments_ = { kind: "field-offset-quote", loc: node.arguments.loc, layout: expressionOf(operand), selector };
+          } else if (construction === null) {
+            const rest = selected.kind === "decided" ? selected.decision.callee.decision.parameters.at(-1) : undefined;
+            arguments_ = buildArguments(node, node.arguments, rest, selected.kind === "deferred");
+          } else {
+            const descriptor = node.arguments.nodes[0];
+            if (node.arguments.nodes.length !== 1 || descriptor?.kind !== "ObjectLiteralExpression" ||
+              descriptor.tsonic.role !== "layout-quote" || descriptor.tsonic.call.body !== body.body || descriptor.tsonic.call.node !== node.id)
+              return callerDefect("a layout construction requires its actual checked descriptor quotation", node.origin);
+            const geometry = checkedLayoutGeometryOperands(construction);
+            if (geometry.length !== (construction.kind === "field" ? 2 : construction.kind === "array" ? 4 : 3))
+              return callerDefect("a layout construction requires its full checked geometry operand inventory", node.origin);
+            const operands: TirLayoutOperand[] = [];
+            for (const reference of geometry) {
+              if (reference.kind !== "body")
+                return callerDefect("a checked layout operand must retain its actual qualified source", node.origin);
+              const root = children.get(reference.value.body)?.root;
+              if (root === undefined || root.id !== reference.value.node || root.kind === "Block" || root.kind === "SourceFile")
+                return callerDefect("a checked layout operand must borrow its own ready expression body", node.origin);
+              operands.push({ source: reference.value, root });
+            }
+            arguments_ = { kind: "layout-quote", loc: node.arguments.loc, descriptor, operands };
+          }
           read.applications.add(position);
+          const typeArguments = buildTypeArguments(node.typeArguments);
+          if (typeArguments.kind === "refused") return typeArguments;
           expressions[position] = { ...header(node), kind: "CallExpression", expression: expressionOf(node.expression),
-            arguments: { ...node.arguments, nodes: node.arguments.nodes.map(expressionOf) }, typeArguments: null, questionDotToken: null,
-            tsonic: { ...valueOf(position, application.result, node.origin), operation: null,
-              application: { kind: "decided", decision: { callee: { decision: application,
-                activation: application.api.body === null ? null : { body: application.api.body,
-                  bindings: instance.bindings.kind === "parametric" ? instance.bindings
-                    : { kind: "instantiated", bindings: application.implementationBindings } } }, receiver: null, arguments: arguments_ } } } };
+            arguments: arguments_, typeArguments: typeArguments.value, questionDotToken: null,
+            tsonic: layout === null ? { ...valueOf(position, result, node.origin), operation: null, application: selected }
+              : { ...valueOf(position, result, node.origin), layout, application: selected } };
         } else {
-          visitList(node.arguments.nodes, node.origin);
-          visit(node.expression);
+          if (checkedLayoutRoleOf(node) === "field-offset") {
+            const operand = node.arguments.nodes[0];
+            if (operand === undefined) return callerDefect("a field offset requires its actual layout operand", node.origin);
+            visit(operand);
+          } else if (checkedLayoutConstructionOf(node) === null) {
+            for (let at = node.arguments.nodes.length - 1; at >= 0; at -= 1) {
+              const argument = requirePresent(node.arguments.nodes[at], failure("caller defect", "a call argument list contains a hole", node.origin));
+              visit(argument.kind === "SpreadElement" ? argument.expression : argument);
+            }
+          }
+          visit(node.expression, enclosingLoop, enclosingBreak, node.id);
         }
         return;
       case "ParenthesizedExpression":
         if (building) {
-          const inner = requirePresent(values[node.expression.id - first], failure("compiler defect", "an operand without a typed value", node.origin));
-          expressions[position] = { ...header(node), kind: "ParenthesizedExpression", expression: expressionOf(node.expression),
-            tsonic: valueOf(position, inner.convertedType, node.origin) };
+          const expression = expressionOf(node.expression);
+          const type = expression.kind === "Identifier" && expression.tsonic.role === "assignment-target"
+            ? expression.tsonic.access.storage : operandType(node.expression);
+          expressions[position] = { ...header(node), kind: "ParenthesizedExpression", expression, tsonic: valueOf(position, type, node.origin) };
         } else {
-          visit(node.expression);
+          visit(node.expression, enclosingLoop, enclosingBreak, frame.calleeOf);
         }
         return;
-      case "Identifier":
-        if (building) expressions[position] = identifier(node, position);
-        else admitName(node, position);
+      case "NonNullExpression": {
+        if (!building) {
+          visit(node.expression);
+          return;
+        }
+        const result = node.tsonic.views.read;
+        const operand = values[nodePosition(node.expression.id)];
+        if (result.kind !== "available" || operand?.convertedType !== result.value)
+          return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
+        const type = readType(deps.types, result.value);
+        if (type.kind !== "primitive" && type.kind !== "string" && !(type.kind === "literal" && type.value.kind !== "absence"))
+          return notElaboratedYet("a non-null assertion without an already-present native operand", node.origin);
+        expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+          tsonic: valueOf(position, result.value, node.origin) };
         return;
-      case "TrueKeyword": case "FalseKeyword": case "StringLiteral": case "NullKeyword": {
+      }
+      case "AsExpression": case "TypeAssertionExpression": case "SatisfiesExpression": {
+        if (!building) {
+          visit(node.expression);
+          return;
+        }
+        const type = declarationType(deps, node.type);
+        if (type.kind === "refused") return type;
+        const result = node.tsonic.views.read;
+        const target = node.type.tsonic.type;
+        const operand = values[nodePosition(node.expression.id)];
+        if (target.kind !== "available" || result.kind !== "available" || target.value !== result.value || operand === undefined)
+          return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);
+        let selected = result.value;
+        if (operand.convertedType !== selected && node.kind !== "SatisfiesExpression") {
+          const contextual = checkedContextualTupleAssertionOf(node, type => readType(deps.types, type).kind === "tuple",
+            () => admitTypePublicationStep(deps.typeWork));
+          if (contextual.kind === "resource-stop")
+            return refuseTypeConstruction(deps.typeWork, contextual.stop, node.origin, { query: "elaborateBody", key: body.body });
+          if (contextual.value?.product === operand.convertedType) selected = operand.convertedType;
+        }
+        if (operand.convertedType !== selected)
+          return notElaboratedYet("an assertion without the same selected operand, target and result type", node.origin);
+        expressions[position] = { ...header(node), kind: node.kind, expression: expressionOf(node.expression),
+          type: type.value ?? compilerDefect("an assertion has no typed annotation", node.origin),
+          tsonic: valueOf(position, selected, node.origin) };
+        return;
+      }
+      case "Identifier":
+        if (classQualifierTypes?.has(position) === true) {
+          if (building) {
+            const type = variables[position]?.type;
+            if ((type !== undefined && type !== classQualifierTypes.get(position)) || flows[position] !== undefined)
+              return callerDefect("a class name used only as a qualifier cannot carry a value conversion", node.origin);
+            read.variables.add(position);
+            expressions[position] = declarationNameExpression(node);
+          }
+          return;
+        }
+        if (building) expressions[position] = identifier(node, position);
+        else return admitName(node, position, frame.calleeOf ?? null);
+        return;
+      case "ArrayLiteralExpression": {
+        if (!building) {
+          for (const part of node.elements.nodes) visit(part.kind === "SpreadElement" ? part.expression : part);
+          return;
+        }
+        const construction = operations[position];
+        if (node.tsonic.role !== "value" || construction === undefined
+          || construction.decision.operation.kind !== "array-construction" && construction.decision.operation.kind !== "exact-array-construction")
+          return notElaboratedYet("an array literal without its actual constructor decision and authored parts", node.origin);
+        const elements = node.elements.nodes.map((part, index) => {
+          const operand = part.kind === "SpreadElement" ? part.expression : part;
+          const value = values[nodePosition(operand.id)];
+          if (value === undefined || value.convertedType !== construction.decision.operands[index])
+            return callerDefect("an array operand must use its selected type", part.origin);
+          if (part.kind === "SpreadElement") {
+            if (construction.decision.operation.kind !== "exact-array-construction") return callerDefect("a native range requires its exact plan", part.origin);
+            return { ...header(part), kind: "SpreadElement", expression: expressionOf(operand), tsonic: { role: "native-array-range" } } satisfies Expression<TypedPhase>;
+          }
+          return expressionOf(part);
+        });
+        read.operations.add(position);
+        expressions[position] = { ...header(node), kind: node.kind, multiLine: node.multiLine,
+          elements: { loc: node.elements.loc, nodes: elements },
+          tsonic: { role: "value", construction: { kind: "decided", decision: construction },
+            ...valueOf(position, construction.decision.result, node.origin) } };
+        return;
+      }
+      case "ThisKeyword": {
+        if (!building) return;
+        const unit = { query: "elaborateBody", key: body.body };
+        const paid = admitTypePublicationStep(deps.typeWork, 1, 2);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+        const read = node.tsonic.role === "value" ? node.tsonic.value.views.read : null;
+        if (read?.kind !== "available") return callerDefect("a receiver occurrence requires its actual checked type", node.origin);
+        const selected = readType(deps.types, read.value);
+        if (selected.kind !== "self") return notElaboratedYet("a receiver outside a polymorphic instance scope", node.origin);
+        const owner = admitTypePublicationStep(deps.typeWork, scope.selfOwners.length);
+        if (owner !== null) return refuseTypeConstruction(deps.typeWork, owner, node.origin, unit);
+        if (!scope.selfOwners.includes(selected.owner))
+          return callerDefect("a receiver must belong to the actual lexical instance scope", node.origin);
+        expressions[position] = { ...header(node), kind: "ThisKeyword",
+          tsonic: { role: "receiver", owner: selected.owner, ...valueOf(position, read.value, node.origin) } };
+        return;
+      }
+      case "TrueKeyword": case "FalseKeyword": case "NumericLiteral": case "BigIntLiteral": case "StringLiteral":
+      case "NoSubstitutionTemplateLiteral": case "NullKeyword": {
         if (node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available")
           return callerDefect("a literal has no actual checked value type", node.origin);
         if (building) {
-          const value = valueOf(position, node.tsonic.value.views.read.value, node.origin);
-          if (node.kind === "StringLiteral") {
+          const variable = variables[position];
+          if (variable?.kind === "literal-decision") return callerDefect("a literal decision has no actual declared variable", node.origin);
+          if (variable?.kind === "contextual-literal") {
+            const target = variable.target === null ? undefined : nodes[variable.target];
+            const storage = variable.target === null ? null : target?.kind === "Identifier" ? names[variable.target]?.storage
+              : target?.kind === "ElementAccessExpression" ? indexes[variable.target]?.write
+              : target?.kind === "PropertyAccessExpression" ? members[variable.target]?.member.write : null;
+            if (storage !== variable.type)
+              return callerDefect("a contextual literal must use its actual qualified assignment destination", node.origin);
+          }
+          const value = valueOf(position, variable?.kind === "literal" || variable?.kind === "contextual-literal"
+            ? variable.type : node.tsonic.value.views.read.value, node.origin);
+          if (node.kind === "NumericLiteral") {
+            if (node.tsonic.literal.kind !== "number" || node.tsonic.literal.token !== node.text)
+              return callerDefect("a numeric occurrence has no actual captured exact token and value", node.origin);
+            expressions[position] = { ...header(node), kind: "NumericLiteral", text: node.text, tokenFlags: node.tokenFlags,
+              tsonic: { role: "value", value: node.tsonic.literal.value, ...value } };
+          } else if (node.kind === "BigIntLiteral") {
+            if (node.tsonic.literal.kind !== "bigint" || node.tsonic.literal.token !== node.text)
+              return callerDefect("a bigint occurrence has no actual captured exact token and value", node.origin);
+            expressions[position] = { ...header(node), kind: "BigIntLiteral", text: node.text, tokenFlags: node.tokenFlags,
+              tsonic: { role: "value", value: node.tsonic.literal.value, ...value } };
+          } else if (node.kind === "StringLiteral" || node.kind === "NoSubstitutionTemplateLiteral") {
             if (node.tsonic.literal.kind !== "string")
               return callerDefect("a string occurrence has no actual captured string value", node.origin);
-            expressions[position] = { ...header(node), kind: "StringLiteral", text: node.text, tokenFlags: node.tokenFlags,
-              tsonic: { role: "value", value: node.tsonic.literal.value, ...value } };
+            const tsonic: TypedPhase["StringLiteral"] = { role: "value", value: node.tsonic.literal.value, ...value };
+            const spelling = { ...header(node), text: node.text, tokenFlags: node.tokenFlags, tsonic };
+            expressions[position] = node.kind === "StringLiteral" ? { ...spelling, kind: node.kind }
+              : { ...spelling, kind: node.kind, rawText: node.rawText, templateFlags: node.templateFlags };
           } else expressions[position] = { ...header(node), kind: node.kind, tsonic: { role: "value", ...value } };
         }
         return;
@@ -533,11 +2083,38 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
         notElaboratedYet(`a ${node.kind}`, node.origin);
     }
   };
-  if (root.kind === "Block") visitList(root.statements.nodes, root.origin);
-  else visit(root);
-  for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) step(frame);
+  visiting = root.id;
+  if (moduleStatements !== null) {
+    for (let index = moduleStatements.length - 1; index >= 0; index -= 1) {
+      const statement = moduleStatements[index];
+      if (statement !== undefined && isInlineModuleStatement(statement)) visit(statement);
+    }
+  }
+  else if (root.kind === "Block") visitList(root.statements.nodes, root.origin);
+  else { visiting = null; visit(root); }
+  for (let frame = stack.pop(); frame !== undefined; frame = stack.pop()) {
+    const refusal = step(frame);
+    if (refusal !== undefined) return refusal;
+  }
 
-  const typedRoot = root.kind === "Block" ? block(root) : expressionOf(root);
+  const lexicalBindings = instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(scope);
+  const dependence = "parametric";
+  const moduleRoot = root.kind === "SourceFile" ? elaborateModuleSyntax(deps, root, childStates, instance, {
+    kind: "ready", template: { body: body.body, lexicalBindings, dependence },
+    statementOf: statement => blocked.get(statement.id) ?? statementOf(statement),
+  }) : null;
+  if (moduleRoot !== null && moduleRoot.kind !== "ok") return moduleRoot;
+  const rootBlock = blocked.get(root.id);
+  if (rootBlock !== undefined) return rootBlock;
+  for (const child of childStates.values()) if ("kind" in child) {
+    if (child.kind === "no-result") return { ...child, instance, diagnostics: [] };
+    if (root.kind !== "SourceFile") {
+      const parent = child.body.root.parent;
+      if (parent === null || deps.nodeOf({ kind: "item", value: { owner: child.body.owner, node: parent } })?.kind !== "BindingElement")
+        return callerDefect("an unopened execution must retain its actual placed binding default", rootOrigin);
+    }
+  }
+  const typedRoot = moduleRoot === null ? root.kind === "Block" ? block(root) : expressionOf(root) : moduleRoot.value;
   const refuseUnread = (entries: readonly unknown[], seen: ReadonlySet<number>, label: string): void => {
     for (const [position, entry] of entries.entries()) {
       if (entry !== undefined && !seen.has(position)) {
@@ -550,13 +2127,16 @@ export function elaborateBody(deps: ElaborateDeps, input: ElaborateInput): Resul
   refuseUnread(flows, read.flows, "flow decision");
   refuseUnread(variables, read.variables, "variable");
   refuseUnread(applications, read.applications, "application decision");
+  if (constructions !== null && constructions.size !== 0)
+    return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
   refuseUnread(members, read.members, "member decision");
+  refuseUnread(indexes, read.indexes, "index decision");
 
   return { kind: "ok", diagnostics: [], value: {
     body: body.body, owner: body.owner, bindings: instance.bindings,
-    lexicalBindings: instance.bindings.kind === "instantiated" ? instance.bindings.bindings
-      : { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] },
-    dependence: "parametric", signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
+    lexicalBindings,
+    dependence, signature: typing.signature, completion: typing.completion, yielded: typing.yielded, sent: typing.sent,
+    ...(classReceiver === undefined ? {} : { classReceiver }),
     params, locals, root: typedRoot, nestedBodies: body.nestedBodies, captures: typing.captures, scopes: body.scopes, evidence: [],
     asynchronous: body.asynchronous, generator: body.generator } };
 }

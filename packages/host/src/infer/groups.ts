@@ -6,10 +6,11 @@ import type { InferenceGroup, InferredSignaturePart } from "../ir-infer/contract
 import type { GroupDeps, GroupsOf } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { decodeBodyId, encodeGroupId } from "../ids/index.js";
-import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
+import { checkedGroupingFrontierOf, iterateChildrenOfSyntax } from "../ir-hir/index.js";
 import { inferredPartsOf } from "../ir-infer/index.js";
 import { chargeResultEntries, chargeWork, createAccount, stronglyConnectedComponents } from "../dataflow/index.js";
 import { callerDefect, notInferredYet, validateGraphLimits } from "./frontier.js";
+import { compoundStorageInitializer } from "./storage-carrier.js";
 
 const PORT = "GroupsOf";
 
@@ -67,6 +68,7 @@ export const partition: GroupsOf = (deps, bodies) => {
     if (!take(1)) return stop();
     for (const nested of body.nestedBodies) {
       if (!take(1)) return stop();
+      if (deps.structuralCuts.body(nested)) continue;
       const target = index.get(nested);
       if (target === undefined) return callerDefect(PORT, "a nested body is outside the checked inventory");
       if (nested === body.body || parent.has(nested)) return callerDefect(PORT, "a nested body has no unique enclosing execution");
@@ -82,8 +84,10 @@ export const partition: GroupsOf = (deps, bodies) => {
   }
   const parts: OwnedPart[] = [];
   const definitions = new Map<DefId, number>();
+  const enumParts = new Set<DefId>();
   for (const [position, body] of ready.entries()) {
     if (!take(1)) return stop();
+    if (roles[position] === "layout-operand") continue;
     const item = present(items.get(body.owner), "the body's declaration");
     if (callable(item) && roles[position] !== "function") return callerDefect(PORT, "a callable execution must retain its function body role");
     if (!take(body.params.length)) return stop();
@@ -91,13 +95,28 @@ export const partition: GroupsOf = (deps, bodies) => {
     if (!take(1 + body.params.length)) return stop();
     for (const part of inferredPartsOf(body.owner, item)) {
       if (!take(1)) return stop();
+      if (part.part.kind === "enum-member-value" && (item.kind !== "EnumMember" || roles[position] !== "enum-member-initializer"
+        || item.initializer !== body.root || item.tsonic.initializer !== body.body))
+        return callerDefect(PORT, "an enum result must retain its actual member initializer body");
+      if (part.part.kind === "enum-member-value") {
+        if (item.kind !== "EnumMember" || item.tsonic.parent === null)
+          return callerDefect(PORT, "an enum initializer must retain its declaring part");
+        if (!enumParts.has(item.tsonic.parent)) {
+          const reserve = chargeResultEntries(account, 1);
+          if (reserve !== null) return refuse(reserve);
+          enumParts.add(item.tsonic.parent);
+        }
+      }
       let target = position;
       if (part.part.kind === "parameter-initializer") {
         const parameter = parameters[part.part.index];
         if (parameter === undefined || parameter.initializer === null)
           return callerDefect(PORT, "an inferred parameter part has no actual initializer execution");
+        if (deps.structuralCuts.body(parameter.initializer)) continue;
         const initializer = index.get(parameter.initializer);
         if (initializer === undefined) return callerDefect(PORT, "an inferred parameter initializer is outside the checked inventory");
+        if (roles[initializer] !== "default-argument")
+          return callerDefect(PORT, "an inferred parameter initializer must retain its actual default-argument body role");
         target = initializer;
       }
       parts.push({ part, body: target });
@@ -111,14 +130,41 @@ export const partition: GroupsOf = (deps, bodies) => {
       if (!edge(declaration, target)) return stop();
     }
   }
-  const useResolution = bindingDependencies(deps, successors, definitions, index, take, edge);
+  for (const definition of enumParts) {
+    if (!take(1)) return stop();
+    const declaration = deps.itemOf(definition);
+    if (declaration.kind !== "EnumDeclaration" || declaration.tsonic.definition !== definition)
+      return callerDefect(PORT, "an enum dependency must retain its actual checked declaring part");
+    const members = declaration.members.nodes;
+    for (let position = 0; position < members.length; position += 1) {
+      if (!take(1)) return stop();
+      const member = present(members[position], "the actual enum member");
+      const { initializer, valueSource, declaration: target } = member.tsonic;
+      if (initializer !== null || valueSource === null) continue;
+      if (target.kind !== "definition" || target.definition !== declaration.tsonic.members[position])
+        return callerDefect(PORT, "an implicit enum member must retain its actual declaring slot");
+      if (deps.structuralCuts.body(valueSource.body)) continue;
+      const vertex = definitions.get(valueSource.definition);
+      const producer = index.get(valueSource.body);
+      if (vertex === undefined || producer === undefined || ready[producer]?.owner !== valueSource.definition)
+        return callerDefect(PORT, "an implicit enum type must retain its actual authored type producer");
+      const reserve = chargeResultEntries(account, 1);
+      if (reserve !== null) return refuse(reserve);
+      definitions.set(target.definition, vertex);
+    }
+  }
+  const useResolution = bindingDependencies(deps, successors, definitions, index, ready, roles, take, edge);
   if (useResolution === null) return stop();
   for (const [position, body] of ready.entries()) {
     if (!take(1)) return stop();
     const ownParts = definitions.get(body.owner);
     if (callable(present(items.get(body.owner), "the body's declaration")) && ownParts !== undefined && !edge(position, ownParts)) return stop();
     if (!take(body.nestedBodies.length)) return stop();
-    const excluded = new Set<NodeId>(body.nestedBodies.map(nested => present(ready[present(index.get(nested), "a nested body's index")], "a nested body").root.id));
+    const excluded = new Set<NodeId>();
+    for (const nested of body.nestedBodies) {
+      if (deps.structuralCuts.body(nested)) continue;
+      excluded.add(present(ready[present(index.get(nested), "a nested body's index")], "a nested body").root.id);
+    }
     const seen = new Set<HirNode>();
     const pending: Iterator<HirNode>[] = [];
     let current: HirNode | null = body.root;
@@ -135,7 +181,9 @@ export const partition: GroupsOf = (deps, bodies) => {
       if (!take(1)) return stop();
       const node: HirNode = current;
       current = null;
-      if (excluded.has(node.id) || seen.has(node) || node.kind === "InterfaceDeclaration" || node.kind === "TypeAliasDeclaration") continue;
+      if (deps.structuralCuts.syntax(node) || excluded.has(node.id) || seen.has(node)
+        || node.kind === "InterfaceDeclaration" || node.kind === "TypeAliasDeclaration") continue;
+      if (checkedGroupingFrontierOf(node)) continue;
       const growth = chargeResultEntries(account, 2);
       if (growth !== null) return refuse(growth);
       seen.add(node);
@@ -144,14 +192,29 @@ export const partition: GroupsOf = (deps, bodies) => {
         if (name.role === "value" || name.role === "shorthand-value" || name.role === "type-name" || name.role === "assignment-target") {
           if (!useResolution(position, name.resolution, node.origin)) return stop();
         }
+      } else if (node.kind === "BinaryExpression") {
+        const initializer = compoundStorageInitializer(deps, node, () => take(1));
+        if (stopped !== undefined) return stop();
+        if (initializer !== null) {
+          const target = index.get(initializer.body);
+          const part = definitions.get(initializer.definition);
+          if (target === undefined || part === undefined || roles[target] !== "initializer"
+            || ready[target]?.owner !== initializer.definition)
+            return callerDefect(PORT, "compound storage requires its actual inferred initializer part");
+          if (!edge(target, position) || !edge(position, part)) return stop();
+        }
       } else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
         const member = node.tsonic;
-        if (member.origins.kind === "unavailable") return notInferredYet(PORT,
-          "a member whose actual declaration origins are unavailable (" + member.origins.reason + ")", node.origin);
-        for (const origin of member.origins.value) {
+        if (member.role === "enum-member" || member.role === "array-extent") {
           if (!take(1)) return stop();
-          const target = origin.kind === "declared" ? definitions.get(origin.declaration) : undefined;
+          const target = definitions.get(member.selectedMember.owner);
           if (target !== undefined && !edge(position, target)) return stop();
+        } else if (member.origins.kind === "available") {
+          for (const origin of member.origins.value) {
+            if (!take(1)) return stop();
+            const target = origin.kind === "declared" ? definitions.get(origin.declaration) : undefined;
+            if (target !== undefined && !edge(position, target)) return stop();
+          }
         }
       }
       pending.push(iterateChildrenOfSyntax(node));
@@ -177,7 +240,7 @@ interface BindingVertex {
 }
 
 function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definitions: ReadonlyMap<DefId, number>,
-  bodyIndices: ReadonlyMap<BodyId, number>,
+  bodyIndices: ReadonlyMap<BodyId, number>, bodiesInOrder: readonly HirBody[], roles: readonly BodyRole[],
   take: (count: number) => boolean, edge: (from: number, to: number) => boolean):
   ((from: number, target: HirResolution, origin: Origin) => boolean) | null {
   const items = new Map<DefId, Map<NodeId, BindingVertex>>();
@@ -223,6 +286,7 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
       const actual = next.target;
       switch (actual.kind) {
+        case "intrinsic-value": break;
         case "binding": {
           const binding = bindingOf(actual.occurrence);
           if (!edge(next.from, binding.vertex)) return false;
@@ -230,24 +294,20 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
           if (!take(1)) return false;
           binding.expanded = true;
           const nearest = binding.row.target;
-          if (nearest.kind === "unavailable")
-            return notInferredYet(PORT, "a binding whose actual nearest target is unavailable (" + nearest.reason + ")", origin);
-          pending.push({ from: binding.vertex, target: nearest.value });
+          if (nearest.kind === "available") pending.push({ from: binding.vertex, target: nearest.value });
           break;
         }
         case "declarations":
           for (const definition of actual.definitions) if (!declaration(next.from, definition)) return false;
           break;
         case "member":
-          if (actual.origins.kind === "unavailable") return notInferredYet(PORT,
-            "a binding member whose actual declaration origins are unavailable (" + actual.origins.reason + ")", origin);
+          if (actual.origins.kind === "unavailable") break;
           for (const member of actual.origins.value) {
             if (!take(1)) return false;
             if (member.kind === "declared" && !declaration(next.from, member.declaration)) return false;
           }
           break;
-        case "unavailable":
-          return notInferredYet(PORT, "a checked resolution whose actual dependency evidence is unavailable (" + actual.reason + ")", origin);
+        case "unavailable": break;
         case "local": {
           if (!take(1)) return false;
           const owner = deps.hirBody(actual.local.body);
@@ -272,18 +332,19 @@ function bindingDependencies(deps: GroupDeps, successors: Set<number>[], definit
             const parameter = rows.get(actual.local.local);
             if (parameter !== undefined && parameter.initializer !== null) {
               if (!take(1)) return false;
+              if (deps.structuralCuts.body(parameter.initializer)) break;
               const source = deps.itemOf(parameter.declaration);
               if (source.kind !== "Parameter" || local.declaration.kind !== "item"
                 || local.declaration.value.owner !== parameter.declaration || source.id !== local.declaration.value.node
-                || source.tsonic.initializer !== parameter.initializer)
+                || source.tsonic.parent !== owner.owner || source.tsonic.initializer !== parameter.initializer
+                || parameter.role !== "default")
                 return callerDefect(PORT, "a formal dependency retains its actual checked initializer declaration");
-              if (source.tsonic.declaredType.kind !== "available") return notInferredYet(PORT,
-                "a formal dependency whose actual annotation availability is missing", source.origin);
-              if (source.tsonic.declaredType.value === null) {
-                const target = bodyIndices.get(parameter.initializer);
-                if (target === undefined) return callerDefect(PORT, "a formal initializer dependency is outside the actual body inventory");
-                if (!edge(next.from, target)) return false;
-              }
+              const target = bodyIndices.get(parameter.initializer);
+              if (target === undefined) return callerDefect(PORT, "a formal initializer dependency is outside the actual body inventory");
+              const initializer = present(bodiesInOrder[target], "the actual formal initializer body");
+              if (source.initializer !== initializer.root || initializer.owner !== parameter.declaration || roles[target] !== "default-argument")
+                return callerDefect(PORT, "a formal dependency retains its actual checked initializer declaration");
+              if (source.type === null && !edge(next.from, target)) return false;
             }
           }
           break;

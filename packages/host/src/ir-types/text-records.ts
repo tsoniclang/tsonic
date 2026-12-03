@@ -28,6 +28,15 @@ export function createTypeTextReaders() {
       const field_base = read("base", lazyReader(() => values["type-id"]));
       return { fields: [field_value, field_base], value: () => ({ kind: "literal", value: field_value.value(), base: field_base.value() }) };
     });
+    case "template-literal": return recordReader<TypeTerm>("template-literal", read => {
+      const head = read("head", lazyReader(() => values.string));
+      const spans = read("spans", arrayReader(() => recordReader("template-span", span => {
+        const type = span("type", lazyReader(() => values["type-id"]));
+        const tail = span("tail", lazyReader(() => values.string));
+        return { fields: [type, tail], value: () => ({ type: type.value(), tail: tail.value() }) };
+      })));
+      return { fields: [head, spans], value: () => ({ kind: "template-literal", head: head.value(), spans: spans.value() }) };
+    });
     case "union": return recordReader<TypeTerm>("union", read => {
       const field_members = read("members", arrayReader(() => values["type-id"]));
       return { fields: [field_members], value: () => ({ kind: "union", members: field_members.value() }) };
@@ -62,6 +71,10 @@ export function createTypeTextReaders() {
       const field_constructs = read("constructs", arrayReader(() => values["signature-id"]));
       return { fields: [field_members, field_indexes, field_calls, field_constructs], value: () => ({ kind: "shape", members: field_members.value(), indexes: field_indexes.value(), calls: field_calls.value(), constructs: field_constructs.value() }) };
     });
+    case "source-environment": return recordReader<TypeTerm>("source-environment", read => {
+      const field_members = read("members", arrayReader(() => values["member-header"]));
+      return { fields: [field_members], value: () => ({ kind: "source-environment", members: field_members.value() }) };
+    });
     case "callable": return recordReader<TypeTerm>("callable", read => {
       const field_calls = read("calls", arrayReader(() => values["signature-id"]));
       const field_constructs = read("constructs", arrayReader(() => values["signature-id"]));
@@ -79,6 +92,18 @@ export function createTypeTextReaders() {
       const field_arguments = read("arguments", arrayReader(() => values["type-id"]));
       return { fields: [field_definition, field_arguments], value: () => ({ kind: "construction-reference", definition: field_definition.value(), arguments: field_arguments.value() }) };
     });
+    case "merged-interface": return recordReader<TypeTerm>("merged-interface", read => {
+      const definitions = read("definitions", arrayReader(() => values["definition-id"]));
+      const arguments_ = read("arguments", arrayReader(() => values["type-id"]));
+      return { fields: [definitions, arguments_], value: () =>
+        ({ kind: "merged-interface", definitions: definitions.value(), arguments: arguments_.value() }) };
+    });
+    case "alias-application": return recordReader<TypeTerm>("alias-application", read => {
+      const declaration = read("declaration", lazyReader(() => values["definition-id"]));
+      const arguments_ = read("arguments", arrayReader(() => values["type-id"]));
+      return { fields: [declaration, arguments_], value: () =>
+        ({ kind: "alias-application", declaration: declaration.value(), arguments: arguments_.value() }) };
+    });
     case "enum": return recordReader<TypeTerm>("enum", read => {
       const field_definition = read("definition", lazyReader(() => values["definition-id"]));
       return { fields: [field_definition], value: () => ({ kind: "enum", definition: field_definition.value() }) };
@@ -86,6 +111,10 @@ export function createTypeTextReaders() {
     case "param": return recordReader<TypeTerm>("param", read => {
       const field_parameter = read("parameter", lazyReader(() => values["definition-id"]));
       return { fields: [field_parameter], value: () => ({ kind: "param", parameter: field_parameter.value() }) };
+    });
+    case "merged-parameter": return recordReader<TypeTerm>("merged-parameter", read => {
+      const parameters = read("parameters", arrayReader(() => values["definition-id"]));
+      return { fields: [parameters], value: () => ({ kind: "merged-parameter", parameters: parameters.value() }) };
     });
     case "self": return recordReader<TypeTerm>("self", read => {
       const field_owner = read("owner", lazyReader(() => values["definition-id"]));

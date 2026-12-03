@@ -1,23 +1,22 @@
 import { ProgramWork } from "./work.js";
+import type { DataflowStop } from "../dataflow/contract.js";
+import { chargeWork } from "../dataflow/index.js";
 import type { ProgramVerificationResult, ProgramSite, ModuleBodies, ProgramIndex, ProgramVerificationContext, PublishedBody, VerifyModuleBodies } from "./contract.js";
 import type { ArgumentTransport, MetadataKey, ObservationsVerification, RelationalOwner, SummaryKey } from "../ir-facts/contract.js";
-import type { MemberSelection, ResolvedCallee, TirVerifierInput } from "../ir-tir/contract.js";
-import { verifyTir, verifyTirModule } from "../ir-tir/index.js";
+import type { MemberSelection, ResolvedCallee, TirChapterSyntax, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput } from "../ir-tir/contract.js";
+import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import { summaryKey, verifyFacts, verifyObservations } from "../ir-facts/index.js";
 import { verifyMir } from "../ir-mir/index.js";
-import { constantReferenceKey, executionKey, instanceKey, printTypes } from "../ir-types/index.js";
-import type { NodeId } from "../ids/contract.js";
-import type { SyntaxNode } from "../ir-hir/contract.js";
-import type { TypedPhase } from "../ir-tir/contract.js";
-import { childrenOfSyntax, indexSyntaxTree } from "../ir-hir/index.js";
+import { constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
+import type { NodeId, Origin } from "../ids/contract.js";
+import { childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } from "../ir-hir/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { SyntaxInventory } from "./syntax-arena.js";
-import { inventorySyntax, moduleSyntaxRoots } from "./syntax-arena.js";
-import { syntaxEdges } from "./syntax-edges.js";
+import { inventoryChapterSyntax, moduleChapterRoots } from "./syntax-arena.js";
 import type { BodyInstance, Execution, TypeInterner } from "../ir-types/contract.js";
-import type { ProgramLookup, ProgramViolation } from "./program-values.js";
-import { artifactEnvironmentKey, compareExecutions, compareInstances, numberDetail, programChildRule, programLookup, textDetail, uniqueRows } from "./program-values.js";
-import { refuseVerification, verificationTypes } from "./verification-work.js";
+import type { ProgramLookup } from "./work.js";
+import type { ProgramViolation } from "./work-data.js";
+import { artifactEnvironmentKey, compareExecutions, compareInstances, numberDetail, programChildRule, textDetail, uniqueRows } from "./program-values.js";
+import { lookupForModuleVerification, matchesProgramTypeTable, refuseVerification, tirReadyReadAdmission, verificationContext, verificationTypes } from "./verification-work.js";
 import { verifyMetadataOperands } from "./verify-metadata-operands.js";
 
 function isObservationExpansion(result: ObservationsVerification): result is Extract<ObservationsVerification,
@@ -116,7 +115,8 @@ function verifyReferenceRoots(
     }
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, path + ".terminator.callee.instance");
-      else callee(block.terminator.callee.resolution, path + ".terminator.callee.resolution");
+      else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, path + ".terminator.callee.execution.instance");
+      else if (block.terminator.callee.kind !== "virtual") callee(block.terminator.callee.resolution, path + ".terminator.callee.resolution");
     }
   }
   for (const facts of published.facts) {
@@ -154,26 +154,39 @@ function verifyReferenceRoots(
   return violations;
 }
 
-function verifySyntaxIdentities(module: ModuleBodies, input: TirVerifierInput | null, syntax: SyntaxInventory): readonly ProgramViolation[] {
+function verifySyntaxIdentities(module: ModuleBodies, input: TirVerifierInput | null): readonly ProgramViolation[] {
   const violations: ProgramViolation[] = [];
-  const anchors = new Map<string, SyntaxNode<TypedPhase> | null>();
+  const anchors = new Map<string, TirSyntaxOccurrence | null>();
   let position = 0;
-  for (const node of syntax.nodes) {
-    if (position === syntax.firstRootSize) break;
-    const key = encodeKey([node.id]);
-    anchors.set(key, anchors.has(key) ? null : node);
+  function admitNode(node: { readonly id: NodeId; readonly origin: Origin }): void {
     if (!Object.is(node.id, position)) violations.push({
       rule: "module-node-id-dense", site: { kind: "node", module: node.origin.module, node: node.id }, detail: [numberDetail(position), numberDetail(node.id)],
     });
     position += 1;
   }
+  function anchor(node: TirSyntaxOccurrence): void {
+    const key = encodeKey([node.id]);
+    anchors.set(key, anchors.has(key) ? null : node);
+  }
+  const tree = module.tree;
+  const chapter: TirChapterSyntax = tree.kind === "checked-root" ? { kind: "checked", node: tree.root } : { kind: "module-root", node: tree.root };
+  for (const subject of indexChapterSyntax([chapter], chapterSyntaxSlots, () => true)) {
+    if (subject.kind === "checked") {
+      for (const node of walkSyntaxTree(subject.node, [])) admitNode(node);
+    } else {
+      const node = subject.node;
+      anchor(node);
+      admitNode(node);
+    }
+  }
   if (input === null) return violations;
   const canonical = uniqueRows(indexSyntaxTree(input.source.tree), node => encodeKey([node.id]));
   const bodies = uniqueRows(input.source.bodies, body => body.body);
-  const failures = new Map<SyntaxNode<TypedPhase>, { readonly node: NodeId; readonly kind: string }>();
-  for (const node of syntax.postorder) {
+  const failures = new Map<TirSyntaxOccurrence, { readonly node: NodeId; readonly kind: string }>();
+  function completed(subject: TirTypedSyntax): void {
+    const node = subject.node;
     const source = canonical.get(encodeKey([node.id]));
-    const children = syntaxEdges(node);
+    const children = Array.from(chapterSyntaxSlots(subject), readChapterSyntaxSlot).filter(child => child !== null);
     let differs = source === undefined || source === null || source.kind !== node.kind;
     if (source !== undefined && source !== null && !differs) {
       const expected = childrenOfSyntax(source);
@@ -184,10 +197,13 @@ function verifySyntaxIdentities(module: ModuleBodies, input: TirVerifierInput | 
     }
     if (differs) failures.set(node, { node: node.id, kind: node.kind });
     else for (const child of children) {
-      const failure = failures.get(child.node);
+      const failure = child.kind === "checked" ? undefined : failures.get(child.node);
       if (failure !== undefined) { failures.set(node, failure); break; }
     }
   }
+  inventoryChapterSyntax<never>(moduleChapterRoots(module, "ModuleBodies"),
+    { root: () => null, node: () => ({ kind: "copied", value: null }), edge: () => null, initializer: () => null, layout: () => null,
+      close: completed }, chapterSyntaxSlots);
   for (const published of module.bodies) {
     const site: ProgramSite = { kind: "body", instance: published.instance };
     const root = published.tir.root;
@@ -202,7 +218,8 @@ function verifySyntaxIdentities(module: ModuleBodies, input: TirVerifierInput | 
       });
     }
     const anchor = anchors.get(encodeKey([root.id]));
-    if (published.instance.bindings.kind === "parametric" && anchor !== root) violations.push({
+    if (module.tree.kind === "ready-root" && published.instance.bindings.kind === "parametric" &&
+      !isLayoutOperandBody(published.instance.body) && anchor !== root) violations.push({
       rule: "template-body-shared", site, detail: [numberDetail(root.id)],
     });
   }
@@ -218,22 +235,29 @@ export function verifyPublishedChildren(
   lookup: ProgramLookup,
 ): ProgramVerificationResult {
   const violations: ProgramViolation[] = [];
-  if (input !== null) input = { ...input, module: {
-    module: module.module, tree: module.tree, bodies: module.bodies.map(published => published.tir),
-  } };
-  if (input === null) {
+  const meter = ProgramWork.state(context.resources);
+  const admit = tirReadyReadAdmission(meter.account);
+  const verifier = input === null ? null : { ...input, bindingProjection: { interner: types, limits: meter.limits.typeExpansion } };
+  if (verifier === null) {
     violations.push({ rule: "tir-valid", site: { kind: "module", module: module.module }, detail: [textDetail("missing-module-data")] });
   } else {
-    for (const child of verifyTirModule(input, input.module)) {
+    const checked = verifyTirModule(verifier, {
+      module: module.module, tree: module.tree, bodies: module.bodies.map(published => published.tir),
+    }, admit);
+    if (checked.kind === "resource-stop") return checked.stop;
+    for (const child of checked.violations) {
       const site: ProgramSite = { kind: "node", module: child.site.module, node: child.site.node };
       violations.push({ rule: programChildRule("tir-valid", child.rule), site, detail: [textDetail(child.rule), ...child.detail] });
     }
   }
   const sourceBodies = uniqueRows(input === null ? [] : input.source.bodies, body => body.body);
+  const verifyBody = verifier === null ? null : verifyTir(verifier, admit);
   for (const published of module.bodies) {
     const site: ProgramSite = { kind: "body", instance: published.instance };
-    if (input !== null) {
-      for (const child of verifyTir(input, published.tir)) {
+    if (verifyBody !== null) {
+      const checked = verifyBody(published.tir);
+      if (checked.kind === "resource-stop") return checked.stop;
+      for (const child of checked.violations) {
         violations.push({ rule: programChildRule("tir-valid", child.rule), site, detail: [textDetail(child.rule), ...child.detail] });
       }
     }
@@ -258,10 +282,12 @@ export function verifyPublishedChildren(
       for (const child of metadata.violations) violations.push(child);
     }
     if (input !== null) {
+      const identity = admit({ kind: "artifact", instance: published.instance });
+      if (identity !== null) return identity;
       const mir = verifyMir(published.mir, {
         selectedNativeFacts: context.selectedNativeFacts,
         limits: context.mirVerification, source: published.tir, bodyOf: input.bodyOf, types: index.types,
-        declarationOf: input.declarationOf, bodyOwner: context.facts.bodyOwner,
+        declarationOf: input.declarationOf, bodyOwner: context.facts.bodyOwner, requiredEntries: input.requiredEntriesOf(published.instance) ?? [],
       });
       // A body past its limit is the answer for the module: it names the body, and nothing gathered so far is a finding.
       if (mir.kind === "resource-limit") return { kind: "resource-limit", body: published.instance, dimension: mir.dimension, maximum: mir.maximum };
@@ -281,19 +307,76 @@ export function verifyPublishedChildren(
   return { kind: "complete", violations };
 }
 
+export function verifyCallableFamilies(module: ModuleBodies, input: TirVerifierInput | null, resources: ProgramVerificationContext["resources"],
+  violations: ProgramViolation[]): DataflowStop | null {
+  const account = ProgramWork.state(resources).account;
+  const start = chargeWork(account, 1);
+  if (start !== null) return start;
+  const candidate = module.callableFamilies;
+  const actual = input?.source.callableFamilies;
+  const invalid = () => violations.push({ rule: "chunk-callable-families-exact",
+    site: { kind: "module", module: module.module }, detail: [] });
+  if (candidate.length !== (actual?.length ?? 0)) {
+    invalid();
+    return null;
+  }
+  for (let position = 0; position < candidate.length; position += 1) {
+    const row = chargeWork(account, 3);
+    if (row !== null) return row;
+    const proposed = candidate[position];
+    const expected = actual?.[position];
+    const headers = proposed?.headers;
+    const originals = expected?.headers;
+    if (proposed === undefined || expected === undefined || headers === undefined || originals === undefined
+      || headers.length !== originals.length || headers.length === 0) {
+      invalid();
+      return null;
+    }
+    const proposedImplementation = proposed.implementation;
+    const expectedImplementation = expected.implementation;
+    const implementation = chargeWork(account, proposedImplementation.length + expectedImplementation.length);
+    if (implementation !== null) return implementation;
+    if (proposedImplementation !== expectedImplementation) {
+      invalid();
+      return null;
+    }
+    for (let ordinal = 0; ordinal < headers.length; ordinal += 1) {
+      const slot = chargeWork(account, 1);
+      if (slot !== null) return slot;
+      const header = headers[ordinal];
+      const original = originals[ordinal];
+      if (header === undefined || original === undefined) {
+        invalid();
+        return null;
+      }
+      const identity = chargeWork(account, header.length + original.length);
+      if (identity !== null) return identity;
+      if (header !== original) {
+        invalid();
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) => {
   const prepared = verificationTypes(index, context.resources);
+  if (prepared.kind === "invalid") return { kind: "complete", violations: prepared.violations };
   if (prepared.kind !== "complete") return prepared;
-  const syntax = inventorySyntax(moduleSyntaxRoots(module, "ModuleBodies"));
-  const lookup = programLookup(index);
+  const supplied = index;
+  context = verificationContext(context, index.types, prepared.index.types);
+  index = prepared.index;
+  const lookup = lookupForModuleVerification(supplied, index, context.resources);
   const input = context.tirOf(module.module);
-  const violations: ProgramViolation[] = [...verifyModuleInventory(lookup, index, module)];
+  const violations: ProgramViolation[] = [...verifyModuleInventory(lookup, module)];
+  const familyStop = verifyCallableFamilies(module, input, context.resources, violations);
+  if (familyStop !== null) return refuseVerification(index, context.resources, familyStop);
   for (const published of module.bodies) {
     for (const violation of verifyReferenceRoots(lookup, published, context)) violations.push(violation);
   }
-  for (const violation of verifySyntaxIdentities(module, input, syntax)) violations.push(violation);
-  const expectedTypes = printTypes(index.types);
-  if (expectedTypes !== printTypes(context.facts.types) || (input !== null && expectedTypes !== printTypes(input.types))) {
+  for (const violation of verifySyntaxIdentities(module, input)) violations.push(violation);
+  if (!matchesProgramTypeTable(index.types, context.facts.types, input?.types)) {
     violations.push({ rule: "shared-type-table", site: { kind: "module", module: module.module }, detail: [] });
   }
   const children = verifyPublishedChildren(index, module, input, context, prepared.types, lookup);
@@ -302,9 +385,8 @@ export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) =
   return { kind: "complete", violations };
 };
 
-export function verifyModuleInventory(
+function verifyModuleInventory(
   lookup: ProgramLookup,
-  index: ProgramIndex,
   module: ModuleBodies,
 ): readonly ProgramViolation[] {
   const violations: ProgramViolation[] = [];
@@ -313,10 +395,12 @@ export function verifyModuleInventory(
   if (record === undefined || record === null) {
     violations.push({ rule: "chunk-module-resolves", site, detail: [textDetail(module.module)] });
   }
-  if (module.tree.tsonic.module !== module.module || module.tree.origin.module !== module.module) {
+  const tree = module.tree;
+  const owner = tree.kind === "ready-root" ? tree.root.tsonic.module : tree.root.origin.module;
+  if (owner !== module.module || tree.root.origin.module !== module.module) {
     violations.push({
       rule: "chunk-tree-module-exact", site,
-      detail: [textDetail(module.tree.tsonic.module), textDetail(module.tree.origin.module)],
+      detail: [textDetail(owner), textDetail(tree.root.origin.module)],
     });
   }
   const instances = new Set<string>();
@@ -370,8 +454,7 @@ export function verifyModuleInventory(
       if (!factsKeys.has(executionIdentity)) {
         violations.push({ rule: "facts-execution-total", site: bodySite, detail: [textDetail(executionIdentity)] });
       }
-      const entry = published.mir.entries[published.mir.entries[0] === undefined ? -1
-        : published.mir.entries[0].provided - execution.provided];
+      const entry = published.mir.entries.find(row => row.provided === execution.provided);
       if (entry === undefined || entry.provided !== execution.provided || !Number.isSafeInteger(execution.provided)
         || execution.provided < 0 || Object.is(execution.provided, -0)) {
         violations.push({ rule: "execution-entry-resolves", site: bodySite, detail: [numberDetail(execution.provided)] });
@@ -394,8 +477,8 @@ export function verifyModuleInventory(
       }
     }
   }
-  for (const body of index.bodies) {
-    if (body.module === module.module && !instances.has(instanceKey(body.instance))) {
+  for (const body of lookup.bodiesByModule.get(module.module) ?? []) {
+    if (!instances.has(instanceKey(body.instance))) {
       violations.push({
         rule: "body-levels-total", site: { kind: "body", instance: body.instance }, detail: [textDetail(module.module)],
       });

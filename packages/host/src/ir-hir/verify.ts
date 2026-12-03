@@ -1,8 +1,9 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
-import { encodeDefId } from "../ids/index.js";
-import type { AwaitExpression, BinaryOperator, CheckedPhase, DeclarationKind, ForInStatement, ForOfStatement, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, SpreadElement, VerifyHir, YieldExpression } from "./contract.js";
+import { encodeDefId, encodeKey } from "../ids/index.js";
+import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
+import type { ArrowFunction, AwaitExpression, BinaryOperatorOf, CapturedFact, CheckedFieldSelector, CheckedPhase, CompoundAssignmentOperatorOf, DeclarationKind, ForInStatement, ForOfStatement, HirApplication, HirBinaryOperator, HirBody, HirCandidateList, HirModule, HirNode, HirRule, HirSite, HirUnaryOperator, HirVerificationContext, PrefixOperatorOf, ShortCircuitOperatorOf, SpreadElement, TypeNode, VerifyHir, YieldExpression } from "./contract.js";
 import type { HirDataRoot, HirInventory, HirNodeEntry, HirReport } from "./verify-syntax.js";
 import { walkHirData } from "./verify-syntax.js";
 import { hirBodyData, hirDiagnosticsData, hirItemsData, hirModuleBindingData, hirModuleExportData, hirNodeData, hirObligationsData } from "./text-data.js";
@@ -11,10 +12,13 @@ import type { HirBindingRequest, HirIdentityPaths } from "./verify-bindings.js";
 import { createHirSchema, verifyHirCaptures, verifyHirPlaces } from "./verify-captures.js";
 import type { HirCaptureReaders } from "./verify-captures.js";
 import { syntaxChildEdges } from "./children.js";
-import { hasOverloadEndpoints, selectedEndpointRoleFaults } from "./endpoints.js";
+import { checkedParameterHeadersOf, hasOverloadEndpoints, selectedEndpointRoleFaults } from "./endpoints.js";
 import { verifyExportBindings } from "./verify-export-bindings.js";
-import { hirChildPath, hirDataPathText } from "./walk.js";
+import { hirChildPath, hirDataPathText, unparenthesizedExpression } from "./walk.js";
 import type { HirDataPath } from "./walk.js";
+import type { InferredStorageBound, InferredStorageCandidate } from "./contract.js";
+import { collectInferredStorageSources } from "./storage-inputs.js";
+import { checkedLayoutConstructionOf, checkedLayoutGeometryOf, readLayoutSelector } from "./layout.js";
 
 type NodeFrame = (
   | { readonly kind: "enter"; readonly node: HirNode; readonly parent: HirNodeEntry | null; readonly path: HirDataPath; readonly member: boolean }
@@ -37,10 +41,12 @@ export function createHirInventory(module: HirModule): HirInventory {
   const parents = new Map<HirNode, HirNode | null>();
   const owners = new Map<HirNode, HirBody>();
   const itemOwners = new Map<HirNode, DefId>();
-  const itemDefinitions = new Map<number, DefId>();
+  const itemDefinitions = new Map<NodeId, DefId>();
   for (const item of module.items) if (!itemDefinitions.has(item.node)) itemDefinitions.set(item.node, item.definition);
+  const definitionAt = (node: NodeId): DefId | undefined => itemDefinitions.get(node);
   const bodies = new Map<BodyId, HirBody>();
   const roots = new Map<HirNode, HirBody>();
+  const headerOwners = new Map<HirNode, HirBody>();
   const bodyParents = new Map<HirBody, HirBody | null>();
   const repeated: HirNodeEntry[] = [];
   const active = new Set<HirNode>();
@@ -64,7 +70,7 @@ export function createHirInventory(module: HirModule): HirInventory {
       frame.entry.end = nodes.length;
       ends.set(frame.entry.node, nodes.length);
       const parent = frame.entry.parent;
-      if (parent !== null && parent.body === frame.entry.body) {
+      if (parent !== null && parent.sourceBody === frame.entry.sourceBody) {
         parent.required[0] += frame.entry.required[0];
         parent.required[1] += frame.entry.required[1];
         parent.required[2] += frame.entry.required[2];
@@ -90,11 +96,12 @@ export function createHirInventory(module: HirModule): HirInventory {
     const declaredBody = roots.get(frame.node);
     const inheritedBody = frame.parent === null ? null : frame.parent.body;
     const body = declaredBody ?? inheritedBody;
+    const sourceBody = declaredBody ?? headerOwners.get(frame.node) ?? frame.parent?.sourceBody ?? null;
     const item = itemDefinitions.get(frame.node.id) ?? (frame.parent === null ? module.tree.tsonic.definition : frame.parent.item);
     if (declaredBody !== undefined) bodyParents.set(declaredBody, inheritedBody);
-    const entry: HirNodeEntry = { node: frame.node, ordinal: nodes.length, parent: frame.parent, body, item,
-      source: body === null ? { kind: "item", value: { owner: item, node: frame.node.id } } :
-        { kind: "body", value: { body: body.body, node: frame.node.id } }, end: nodes.length,
+    const entry: HirNodeEntry = { node: frame.node, ordinal: nodes.length, parent: frame.parent, body, sourceBody, item,
+      source: sourceBody === null ? { kind: "item", value: { owner: item, node: frame.node.id } } :
+        { kind: "body", value: { body: sourceBody.body, node: frame.node.id } }, end: nodes.length,
       required: [Number(writeFitOf(frame.node) !== null), Number(operationOf(frame.node) !== null),
         Number(frame.node.kind === "ElementAccessExpression")] };
     entriesByNode.set(frame.node, entry);
@@ -110,6 +117,14 @@ export function createHirInventory(module: HirModule): HirInventory {
       entriesById.set(frame.node.id, entry);
     }
     if (body !== null) owners.set(frame.node, body);
+    const annotation = frame.node.tsonic;
+    if (annotation !== null && "body" in annotation && annotation.body !== null) {
+      const execution = bodies.get(annotation.body);
+      if (execution !== undefined && execution.params.length !== 0) {
+        const headers = checkedParameterHeadersOf(frame.node, execution, definitionAt);
+        if (headers !== null) for (const header of headers) headerOwners.set(header, execution);
+      }
+    }
     const following: NodeFrame = { kind: "leave", node: frame.node, entry, next: pending };
     pending = syntaxChildEdges(frame.node).reduceRight<NodeFrame | null>((next, child) => ({
       kind: "enter", node: child.node, parent: entry, member: true, path: hirChildPath(frame.path, child.fields), next,
@@ -124,12 +139,13 @@ function containsHirNode(outer: HirNodeEntry, inner: HirNodeEntry): boolean {
   return inner.ordinal >= outer.ordinal && inner.ordinal < outer.end;
 }
 
+
 function validRange(start: number, end: number): boolean {
   return Number.isSafeInteger(start) && Number.isSafeInteger(end) && start >= 0 &&
     !Object.is(start, -0) && !Object.is(end, -0) && end >= start;
 }
 
-function syntaxViolations(module: HirModule, inventory: HirInventory, report: HirReport): void {
+function syntaxViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, report: HirReport): void {
   inventory.entries.forEach(entry => {
     const { node, ordinal, parent, body } = entry;
     const site: HirSite = { kind: "node", node: entry.source };
@@ -145,6 +161,56 @@ function syntaxViolations(module: HirModule, inventory: HirInventory, report: Hi
       ((node.literal.operator !== "PlusToken" && node.literal.operator !== "MinusToken") ||
         (node.literal.operand.kind !== "NumericLiteral" && node.literal.operand.kind !== "BigIntLiteral")))
       report("literal-type-child", site, "literal unary child requires a numeric literal and unary plus or minus");
+    if (node.kind === "ExpressionWithTypeArguments" && parent?.node.kind === "HeritageClause") {
+      const owner = parent.parent?.node;
+      if ((owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" && owner?.kind !== "InterfaceDeclaration")
+        || node.tsonic.role !== "heritage") {
+        report("definition-reference", site, "a heritage occurrence must belong to its actual checked declaration and clause");
+        return;
+      }
+      const { type, declarations } = node.tsonic;
+      if (type.kind !== declarations.kind) {
+        report("definition-reference", site, "a heritage occurrence must retain both actual checked facts");
+        return;
+      }
+      const source = context.nodeOf(entry.source);
+      const original = source?.kind === "ExpressionWithTypeArguments" && source.tsonic.role === "heritage" ? source.tsonic.type : null;
+      const errored = (fact: typeof type) => fact.kind === "unavailable" && fact.reason === "checker-error";
+      if (errored(type) || original !== null && errored(original)) {
+        const matches = (fact: typeof type | typeof declarations): boolean => {
+          if (original?.kind !== "unavailable" || original.reason !== "checker-error" || fact.kind !== "unavailable"
+            || fact.reason !== "checker-error" || original.causes.length === 0 || fact.causes.length !== original.causes.length) return false;
+          return fact.causes.every((cause, position) => {
+            const expected = original.causes[position];
+            return cause.kind === "diagnostic" && cause.diagnostic.kind === "checker"
+              && expected?.kind === "diagnostic" && expected.diagnostic.kind === "checker"
+              && cause.diagnostic.diagnostic.module === expected.diagnostic.diagnostic.module
+              && cause.diagnostic.diagnostic.index === expected.diagnostic.diagnostic.index;
+          });
+        };
+        if (!matches(type) || !matches(declarations))
+          report("definition-reference", site, "an unavailable heritage occurrence must retain its original checker cause");
+      }
+      if (type.kind === "available" && declarations.kind === "available") {
+        const name = node.expression;
+        const resolution = name.kind === "Identifier" && name.tsonic.role === "type-name" ? name.tsonic.resolution : null;
+        const actual = context.types.terms[type.value];
+        const targets = declarations.value;
+        if (targets.length === 0 || resolution?.kind !== "declarations" || targets.some(target => !resolution.definitions.includes(target))
+          || actual?.kind === "declared" && (actual.facet !== "instance" || targets.length !== 1 || targets[0] !== actual.definition)
+          || actual?.kind === "alias-application" && (targets.length !== 1 || targets[0] !== actual.declaration)
+          || actual?.kind === "merged-interface" && (targets.length !== actual.definitions.length
+            || targets.some((target, position) => target !== actual.definitions[position])))
+          report("definition-reference", site, "a heritage occurrence must retain its actual checked type and declaration group");
+        else if (actual?.kind === "declared" || actual?.kind === "alias-application") {
+          const written = node.typeArguments?.nodes ?? [];
+          if (written.length > actual.arguments.length || written.some((argument, position) => {
+            const selected = argument.tsonic.type;
+            return selected.kind === "available" && selected.value !== actual.arguments[position];
+          })) report("type-reference", site, "a heritage occurrence must retain its actual authored type arguments");
+        }
+      }
+    }
   });
   for (const entry of inventory.repeated)
     report("node-dense-preorder", { kind: "node", node: entry.source }, "syntax node occurs more than once");
@@ -153,6 +219,8 @@ function syntaxViolations(module: HirModule, inventory: HirInventory, report: Hi
 function declarationViolations(module: HirModule, inventory: HirInventory, paths: HirIdentityPaths, report: HirReport): void {
   const seen = new Set<string>();
   const definitions = new Set<DefId>([module.tree.tsonic.definition, ...module.items.map(item => item.definition)]);
+  let definitionsByNode: ReadonlyMap<NodeId, DefId> | null = null;
+  let layoutParents: Set<DefId> | null = null;
   let previous: string | null = null;
   for (const item of module.items) {
     const site: HirSite = { kind: "definition", definition: item.definition };
@@ -165,10 +233,55 @@ function declarationViolations(module: HirModule, inventory: HirInventory, paths
     const node = inventory.nodesById.get(item.node);
     if (node === undefined) { report("node-reference", site, "definition node does not exist"); continue; }
     const metadata = node.tsonic;
+    if (node.kind === "ModuleDeclaration") {
+      definitionsByNode ??= new Map(module.items.map(member => [member.node, member.definition]));
+      const selected: DefId[] = [];
+      const member = (child: HirNode): void => {
+        const identity = definitionsByNode?.get(child.id);
+        if (identity !== undefined) selected.push(identity);
+      };
+      const body = node.body;
+      if (body?.kind === "ModuleDeclaration") member(body);
+      else if (body?.kind === "ModuleBlock") for (const statement of body.statements.nodes) {
+        if (statement.kind === "VariableStatement") for (const declaration of statement.declarationList.declarations.nodes) member(declaration);
+        else member(statement);
+      }
+      if (selected.length !== node.tsonic.members.length || selected.some((definition, position) => node.tsonic.members[position] !== definition))
+        report("definition-reference", site, "a namespace must retain exactly its own ordered checked declarations");
+    }
+    if (node.kind === "ClassDeclaration" || node.kind === "ClassExpression") {
+      definitionsByNode ??= new Map(module.items.map(member => [member.node, member.definition]));
+      let position = 0;
+      let same = true;
+      for (const member of node.members.nodes) {
+        if (member.kind === "SemicolonClassElement") continue;
+        const identity = definitionsByNode.get(member.id);
+        if (identity === undefined || identity !== node.tsonic.members[position] || member.tsonic.parent !== item.definition
+          || inventory.entriesById.get(member.id)?.parent?.node !== node) same = false;
+        position += 1;
+      }
+      if (!same || position !== node.tsonic.members.length)
+        report("definition-reference", site, "a class must retain exactly its own ordered checked members");
+    }
+    if (node.kind === "CallExpression") {
+      const capture = checkedLayoutConstructionOf(node);
+      const actual = inventory.entriesById.get(item.node);
+      const parent = actual?.parent?.item;
+      const owns = capture !== null && actual?.sourceBody !== null && actual?.sourceBody !== undefined &&
+        capture.occurrence.kind === "body" && capture.occurrence.value.body === actual.sourceBody.body
+        && capture.occurrence.value.node === node.id && !Object.is(parent, item.definition);
+      if (!owns) report("definition-reference", site, "a layout definition must retain its actual checked constructor occurrence");
+      if (owns && parent !== undefined) (layoutParents ??= new Set()).add(parent);
+      if (parent !== undefined && path.kind === "known" && (path.value.segments.length === 0
+        || path.value.segments.at(-1)?.name !== "" || encodeDefId({ module: path.value.module,
+          segments: path.value.segments.slice(0, -1) }) !== parent))
+        report("definition-parent", site, "a layout definition belongs in the actual enclosing declaration's unnamed sibling sequence");
+    }
     const directDefinition = metadata !== null && "definition" in metadata && typeof metadata.definition === "string"
       ? metadata.definition : metadata !== null && "declaration" in metadata && typeof metadata.declaration !== "string" &&
         metadata.declaration !== null && metadata.declaration.kind === "definition" ? metadata.declaration.definition : null;
-    if (!declarationKinds.some(kind => kind === node.kind) || (directDefinition !== null && directDefinition !== item.definition))
+    if (!declarationKinds.some(kind => kind === node.kind) || node.kind === "VariableDeclaration" && !("declaration" in node.tsonic)
+      || (directDefinition !== null && directDefinition !== item.definition))
       report("definition-reference", site, "declaration entry must match its actual node definition");
     if (metadata !== null && "parent" in metadata) {
       const parent = metadata.parent;
@@ -182,6 +295,22 @@ function declarationViolations(module: HirModule, inventory: HirInventory, paths
               segments: path.value.segments.slice(0, parentPath.value.segments.length) }) !== parent))
           report("definition-parent", site, "declaration parent must be a proper definition path prefix");
       }
+    }
+  }
+  if (layoutParents !== null) {
+    const unnamed = new Map<DefId, number>();
+    for (const entry of inventory.entries) {
+      const parent = entry.parent?.item;
+      if (parent === undefined || parent === entry.item || !layoutParents.has(parent)) continue;
+      const path = paths.definitionPathOf(entry.item);
+      if (path.kind !== "known") continue;
+      const segment = path.value.segments.at(-1);
+      if (segment?.name !== "") continue;
+      const ordinal = unnamed.get(parent) ?? 0;
+      unnamed.set(parent, ordinal + 1);
+      if (checkedLayoutConstructionOf(entry.node) !== null && segment.ordinal !== ordinal)
+        report("definition-reference", { kind: "definition", definition: entry.item },
+          "a layout definition retains its exact authored unnamed sibling ordinal");
     }
   }
 }
@@ -201,6 +330,63 @@ const declarationKinds: readonly DeclarationKind[] = ([
 interface HirCandidateArena {
   readonly body: HirBody;
   readonly lists: readonly HirCandidateList[];
+}
+
+function quotedLayoutCall(inventory: HirInventory, quote: HirNode): Extract<HirNode, { readonly kind: "CallExpression" }> | null {
+  if (quote.kind !== "ObjectLiteralExpression" && quote.kind !== "ArrayLiteralExpression" || quote.tsonic.role !== "layout-quote")
+    return null;
+  const admitted = inventory.entriesById.get(quote.tsonic.call.node);
+  const source = inventory.entriesById.get(quote.id);
+  if (admitted === undefined || source?.node !== quote || source.sourceBody !== admitted.sourceBody
+    || admitted.sourceBody?.body !== quote.tsonic.call.body) return null;
+  const call = admitted.node;
+  if (call.kind !== "CallExpression" || call.arguments.nodes.length !== 1) return null;
+  const descriptor = call.arguments.nodes[0];
+  const captured = checkedLayoutConstructionOf(call);
+  if (captured === null || descriptor?.kind !== "ObjectLiteralExpression" ||
+    inventory.parents.get(descriptor) !== call || descriptor.tsonic.role !== "layout-quote" ||
+    descriptor.tsonic.call.body !== quote.tsonic.call.body || descriptor.tsonic.call.node !== call.id) return null;
+  if (quote.kind === "ObjectLiteralExpression") return descriptor === quote ? call : null;
+  const property = inventory.parents.get(quote);
+  return captured.kind === "value" && property?.kind === "PropertyAssignment" && property.initializer === quote
+    && (property.name.kind === "Identifier" || property.name.kind === "StringLiteral") && property.name.text === "fields"
+    && inventory.parents.get(property) === descriptor ? call : null;
+}
+
+function checkedFieldSelectorOwnsSyntax(inventory: HirInventory, arrow: ArrowFunction<CheckedPhase>, selector: CheckedFieldSelector): boolean {
+  const authored = readLayoutSelector<CheckedPhase, never>(arrow, () => null);
+  if (authored.kind !== "complete") return false;
+  const at = inventory.entriesById.get(arrow.id);
+  const call = inventory.entriesById.get(selector.call.node);
+  const { formal, access, receiver } = authored.value;
+  if (call?.node.kind !== "CallExpression" || at?.node !== arrow || at.sourceBody === null || call.sourceBody !== at.sourceBody
+    || selector.call.body !== at.sourceBody.body || selector.selection.body !== at.sourceBody.body || selector.selection.node !== access.id
+    || formal.id !== selector.formal.node || inventory.entriesById.get(formal.id)?.item !== selector.formal.owner
+    || formal.tsonic.declaration.kind !== "definition" || formal.tsonic.declaration.definition !== selector.formal.owner
+    || formal.tsonic.parent !== selector.definition || receiver.tsonic.role !== "value" || access.tsonic.role !== "value"
+    || receiver.tsonic.resolution.kind !== "declarations" || receiver.tsonic.resolution.definitions.length !== 1
+    || receiver.tsonic.resolution.definitions[0] !== selector.formal.owner
+    || receiver.tsonic.value.views.read.kind !== "available" || receiver.tsonic.value.views.read.value !== selector.ownerType
+    || access.tsonic.value.views.read.kind !== "available" || access.tsonic.value.views.read.value !== selector.valueType
+    || access.tsonic.accessor.kind !== "available" || access.tsonic.accessor.value !== null
+    || access.name.kind !== "Identifier" || access.name.tsonic.role !== "property-name" || access.name.tsonic.key.kind !== "available"
+    || access.tsonic.origins.kind !== "available" || selector.member.primary === null
+    || !selector.member.selectedDeclarations.includes(selector.member.primary)
+    || !access.tsonic.origins.value.some(origin => origin.kind === "declared" && origin.declaration === selector.member.primary)
+    || encodeKey(memberStorageData(selector.member)) !== encodeKey(memberStorageData({ ...selector.member,
+      key: access.name.tsonic.key.value, origins: access.tsonic.origins.value }))) return false;
+  const observation = call.node.tsonic.observation;
+  if (observation.kind === "available" && observation.value?.operation === "field-offset") {
+    const selected = observation.value.selector;
+    return call.node.arguments.nodes.length === 2 && call.node.arguments.nodes[1] === arrow
+      && selected?.kind === "body" && selected.value.body === at.sourceBody.body && selected.value.node === arrow.id;
+  }
+  const capture = checkedLayoutConstructionOf(call.node);
+  const property = inventory.parents.get(arrow);
+  return capture?.kind === "field" && capture.selector.kind === "body" && capture.selector.value.body === at.sourceBody.body
+    && capture.selector.value.node === arrow.id && property?.kind === "PropertyAssignment" && property.initializer === arrow
+    && (property.name.kind === "Identifier" || property.name.kind === "StringLiteral") && property.name.text === "select"
+    && call.node.arguments.nodes.length === 1 && inventory.parents.get(property) === call.node.arguments.nodes[0];
 }
 
 function bodyViolations(module: HirModule, inventory: HirInventory, paths: HirIdentityPaths, report: HirReport): readonly HirCandidateArena[] {
@@ -229,6 +415,20 @@ function bodyViolations(module: HirModule, inventory: HirInventory, paths: HirId
     if (path.kind === "known" && path.value.owner !== body.owner || !definitions.has(body.owner) ||
       !inventory.starts.has(body.root) || inventory.owners.get(body.root) !== body)
       report("body-owner", site, "body identity, owner and actual module subtree must agree");
+    if (path.kind === "known" && path.value.role === "layout-operand") {
+      const parent = inventory.parents.get(body.root);
+      const property = parent?.kind === "PropertyAssignment" && parent.initializer === body.root
+        || parent?.kind === "ShorthandPropertyAssignment" && parent.name === body.root ? parent : null;
+      const descriptor = property === null ? undefined : inventory.parents.get(property);
+      const call = descriptor == null ? null : quotedLayoutCall(inventory, descriptor);
+      const name = property?.name;
+      const operand = call === null || name?.kind !== "Identifier" && name?.kind !== "StringLiteral"
+        ? null : checkedLayoutGeometryOf(call, name.text);
+      if (operand?.kind !== "body" || operand.value.body !== body.body || operand.value.node !== body.root.id ||
+        path.value.ordinal !== body.root.id || inventory.bodyParents.get(body)?.owner !== body.owner ||
+        body.params.length !== 0 || body.asynchronous || body.generator)
+        report("body-owner", site, "a private layout operand must retain the actual named geometry slot and enclosing declaration");
+    }
     const nested = actualNested.get(body) ?? [];
     if (body.nestedBodies.length !== nested.length || body.nestedBodies.some((identity, ordinal) => identity !== nested[ordinal]))
       report("body-owner", site, "nested bodies must be the actual direct body roots in preorder");
@@ -360,9 +560,212 @@ function verifyProtocol(node: HirProtocolNode, site: HirSite, report: HirReport)
     report("protocol-kind", site, "iteration protocol must retain authored asynchronous mode");
 }
 
-function candidateViolations(inventory: HirInventory, context: HirVerificationContext,
+function verifyNativeArrayAnnotation(node: HirNode, module: ModuleId, context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const array = node.kind === "ArrayType" ? node
+    : node.kind === "TypeOperator" && node.operator === "ReadonlyKeyword" && node.type.kind === "ArrayType" ? node.type : null;
+  if (array === null || node.kind !== "ArrayType" && node.kind !== "TypeOperator") return;
+  const expected = context.nativeArrayAnnotationOf(module, node.id);
+  const { type, referencedDefinitions } = node.tsonic;
+  const term = type.kind === "available" ? context.types.terms[type.value] : undefined;
+  if (expected === null) {
+    if (term?.kind === "array" || referencedDefinitions.length !== 0)
+      report("type-reference", site, "a native array annotation requires its independently captured application");
+    return;
+  }
+  const element = array.elementType.tsonic.type;
+  if (type.kind !== "available" || type.value !== expected.type || term?.kind !== "array"
+    || (element.kind === "available" ? element.value : null) !== expected.element
+    || node.kind === "TypeOperator" && !term.readonly
+    || expected.declarations.length === 0 || referencedDefinitions.length !== expected.declarations.length
+    || expected.declarations.some((declaration, position) => referencedDefinitions[position] !== declaration))
+    report("type-reference", site, "a native array annotation must retain its actual checked element and declaration evidence");
+}
+
+function verifyAuthoredOffers(captured: CapturedFact<HirApplication>, original: HirNode | null, entry: HirNodeEntry,
+  context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const invalid = () => report("candidate-original-order", site, "an applicable call must retain its actual declaration offers and checker selection");
+  const originalCapture = original?.kind === "CallExpression" ? original.tsonic.application : null;
+  const actual = originalCapture?.kind === "available" ? originalCapture.value : null;
+  const expected = actual?.kind === "call" ? actual.authoredOffers : null;
+  if (captured.kind === "unavailable") {
+    if (expected !== null) invalid();
+    return;
+  }
+  const application = captured.value;
+  if (application.kind !== "call") return;
+  const { authoredOffers: offered, candidates, resolvedSignature } = application;
+  const list = candidates.kind === "available" && validHirIndex(candidates.value) ? entry.body?.candidateLists[candidates.value] : undefined;
+  const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+  const applicable = resolvedSignature.kind === "available" && resolvedSignature.value !== null &&
+    candidate?.conditionalFailure.kind === "available" && candidate.conditionalFailure.value === null;
+  if (offered === null) {
+    if (applicable || expected !== null) invalid();
+    return;
+  }
+  const { declarations, selected } = offered;
+  const originalSignature = actual?.resolvedSignature;
+  const originalCandidates = actual?.candidates;
+  if (!applicable || expected === null || !Object.is(selected, expected.selected) || !validHirIndex(selected) ||
+    declarations.length !== expected.declarations.length || originalSignature?.kind !== "available" ||
+    originalSignature.value !== resolvedSignature.value ||
+    candidates.kind !== "available" || originalCandidates?.kind !== "available" || candidates.value !== originalCandidates.value ||
+    !Object.is(candidate.ordinal, 0) ||
+    candidate.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== resolvedSignature.value ||
+    declarations[selected]?.declaration !== candidate.declaration) {
+    invalid();
+    return;
+  }
+  for (const [position, row] of declarations.entries()) {
+    const source = expected.declarations[position];
+    const signature = row === undefined || !validHirIndex(row.signature) ? undefined : context.types.signatures[row.signature];
+    if (row === undefined || source === undefined || row.declaration !== source.declaration ||
+      !Object.is(row.signature, source.signature) || signature?.declaration !== row.declaration || signature.kind !== application.kind) {
+      invalid();
+      return;
+    }
+  }
+}
+
+function checkedBaseOf(entry: HirNodeEntry, inventory: HirInventory): TyId | null {
+  const body = entry.sourceBody;
+  const root = body?.root;
+  if (body === null || root?.kind !== "Block" || root.parent === null) return null;
+  const constructor = inventory.nodesById.get(root.parent);
+  if (constructor?.kind !== "Constructor" || constructor.body !== root || constructor.tsonic.definition !== body.owner
+    || constructor.tsonic.body !== body.body || constructor.parent === null) return null;
+  const owner = inventory.nodesById.get(constructor.parent);
+  if ((owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression") || constructor.tsonic.parent !== owner.tsonic.definition)
+    return null;
+  let base: TyId | null = null;
+  for (const clause of owner.heritageClauses?.nodes ?? []) {
+    if (clause.token !== "ExtendsKeyword") continue;
+    const [operand] = clause.types.nodes;
+    if (base !== null || clause.parent !== owner.id || clause.types.nodes.length !== 1
+      || operand === undefined || operand.parent !== clause.id || operand.tsonic.role !== "heritage" || operand.tsonic.type.kind !== "available")
+      return null;
+    base = operand.tsonic.type.value;
+  }
+  return base;
+}
+
+function verifyConstructSelection(node: Extract<HirNode, { readonly kind: "NewExpression" | "CallExpression" }>, original: HirNode | null,
+  entry: HirNodeEntry, inventory: HirInventory, context: HirVerificationContext, site: HirSite, report: HirReport): void {
+  const mode = node.kind === "NewExpression" ? "construct" : "base-initialization";
+  const invalid = () => report("candidate-endpoints", site,
+    mode === "construct" ? "a construction must retain its actual checked class result and selected signature"
+      : "a base initializer must retain its direct checked base, original constructor and void result");
+  const captured = node.tsonic.application;
+  const checked = original?.kind === "NewExpression" && mode === "construct"
+    || original?.kind === "CallExpression" && mode === "base-initialization" && original.expression.kind === "SuperKeyword" ? original : null;
+  const originalCapture = checked?.tsonic.application;
+  const application = captured.kind === "available" ? captured.value : null;
+  const expected = originalCapture?.kind === "available" ? originalCapture.value : null;
+  const selected = application?.resolvedSignature;
+  const originalSignature = expected?.resolvedSignature;
+  const resolved = selected?.kind === "available" ? selected.value : null;
+  const authored = originalSignature?.kind === "available" ? originalSignature.value : null;
+  const selection = application?.kind === mode ? application.selection : null;
+  const originalSelection = expected?.kind === mode ? expected.selection : null;
+  if (resolved === null && authored === null && selection === null && originalSelection === null) return;
+  if (resolved === null || !validHirIndex(resolved) || resolved !== authored || application?.kind !== mode
+    || expected?.kind !== mode || application.receiver !== null || selection === null || originalSelection === null
+    || selection.targetClass.owner !== originalSelection.targetClass.owner || selection.targetClass.node !== originalSelection.targetClass.node
+    || selection.instance !== originalSelection.instance || selection.offer !== originalSelection.offer
+    || selection.originalSignature !== originalSelection.originalSignature
+    || selection.originalOwner.owner !== originalSelection.originalOwner.owner
+    || selection.originalOwner.node !== originalSelection.originalOwner.node
+    || application.candidates.kind !== "available" || expected.candidates.kind !== "available"
+    || application.candidates.value !== expected.candidates.value
+    || application.typeArguments.length !== expected.typeArguments.length
+    || application.typeArguments.some((type, position) => type !== expected.typeArguments[position])) return invalid();
+  const result = node.tsonic.views.read;
+  const actualResult = checked?.tsonic.views.read;
+  const signature = context.types.signatures[resolved];
+  const candidates = entry.body?.candidateLists[application.candidates.value];
+  const candidate = candidates?.candidates[0];
+  if (result.kind !== "available" || actualResult?.kind !== "available" || result.value !== actualResult.value
+    || signature?.kind !== "construct" || signature.result !== selection.instance || candidates?.id !== application.candidates.value
+    || candidates.candidates.length !== 1 || candidate?.ordinal !== 0 || candidate.appliedSignature.kind !== "available"
+    || candidate.appliedSignature.value !== resolved || candidate.conditionalFailure.kind !== "available"
+    || candidate.conditionalFailure.value !== null) return invalid();
+  if (mode === "construct") {
+    if (result.value !== selection.instance) return invalid();
+  } else {
+    const completion = context.types.terms[result.value];
+    if (completion?.kind !== "intrinsic" || completion.intrinsic !== "void" || checkedBaseOf(entry, inventory) !== selection.instance)
+      return invalid();
+  }
+  const instance = context.types.terms[selection.instance];
+  const target = context.nodeOf({ kind: "item", value: selection.targetClass });
+  const offer = context.types.signatures[selection.offer];
+  const terminal = context.types.signatures[selection.originalSignature];
+  const owner = context.nodeOf({ kind: "item", value: selection.originalOwner });
+  if (instance?.kind !== "declared" || instance.facet !== "instance" || instance.extent !== null
+    || instance.definition !== selection.targetClass.owner
+    || (target?.kind !== "ClassDeclaration" && target?.kind !== "ClassExpression")
+    || target.id !== selection.targetClass.node || target.tsonic.definition !== selection.targetClass.owner
+    || offer?.kind !== "construct" || offer.declaration !== signature.declaration
+    || terminal?.kind !== "construct" || terminal.declaration !== signature.declaration || terminal.owner?.kind !== "item"
+    || terminal.owner.value.owner !== selection.originalOwner.owner || terminal.owner.value.node !== selection.originalOwner.node
+    || owner?.id !== selection.originalOwner.node
+    || (terminal.declaration === null
+      ? (owner.kind !== "ClassDeclaration" && owner.kind !== "ClassExpression") || owner.tsonic.definition !== selection.originalOwner.owner
+      : owner.kind !== "Constructor" || owner.tsonic.definition !== terminal.declaration
+        || !owner.tsonic.signatures.some(endpoint => endpoint.signature === selection.originalSignature))
+    || candidate.declaration !== (signature.declaration ?? instance.definition)
+    || signature.declaration === null && (signature.owner?.kind !== "item" || signature.owner.value.owner !== instance.definition))
+    invalid();
+}
+
+function instanceReceiverOwner(entry: HirNodeEntry, owners: Map<HirNodeEntry, DefId | null>): DefId | null {
+  let child = entry;
+  let owner: DefId | null = null;
+  for (;;) {
+    const known = owners.get(child);
+    if (known !== undefined) { owner = known; break; }
+    const parent = child.parent;
+    if (parent === null) break;
+    const syntax = parent.node;
+    if (syntax.kind === "ClassStaticBlockDeclaration" && syntax.body === child.node) break;
+    if (syntax.kind === "FunctionDeclaration" || syntax.kind === "FunctionExpression" || syntax.kind === "Constructor"
+      || syntax.kind === "MethodDeclaration" || syntax.kind === "GetAccessor" || syntax.kind === "SetAccessor") {
+      if (syntax.body === child.node || child.node.kind === "Parameter" && child.node.parent === syntax.id) {
+        if (syntax.kind === "FunctionDeclaration" || syntax.kind === "FunctionExpression") break;
+        const container = parent.parent?.node;
+        const formal = syntax.parameters.nodes[0];
+        if ((container?.kind === "ClassDeclaration" || container?.kind === "ClassExpression")
+          && syntax.parent === container.id && syntax.tsonic.parent === container.tsonic.definition
+          && !syntax.modifiers?.nodes.some(modifier => modifier.kind === "StaticKeyword")
+          && !(formal?.name.kind === "Identifier" && formal.name.text === "this"))
+          owner = container.tsonic.definition;
+        break;
+      }
+    } else if (syntax.kind === "PropertyDeclaration" && syntax.initializer === child.node) {
+      const container = parent.parent?.node;
+      if ((container?.kind === "ClassDeclaration" || container?.kind === "ClassExpression")
+        && syntax.parent === container.id && syntax.tsonic.parent === container.tsonic.definition
+        && !syntax.modifiers?.nodes.some(modifier => modifier.kind === "StaticKeyword"))
+        owner = container.tsonic.definition;
+      break;
+    }
+    child = parent;
+  }
+  for (let reached = entry;;) {
+    owners.set(reached, owner);
+    if (reached === child || reached.parent === null) break;
+    reached = reached.parent;
+  }
+  return owner;
+}
+
+function sourceAssociationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext, paths: HirIdentityPaths,
   arenas: readonly HirCandidateArena[], requests: HirBindingRequest[], report: HirReport): void {
   const memberships = new Map<DefId, Set<DefId>>();
+  let originalModule: HirModule | null | undefined;
+  let originalReceiverBodies: Map<BodyId, HirBody> | null = null;
+  const storageCandidates: InferredStorageCandidate[] = [];
+  const storageBounds: { readonly bound: InferredStorageBound; readonly site: HirSite }[] = [];
+  let receiverOwners: Map<HirNodeEntry, DefId | null> | null = null;
   for (const { body, lists } of arenas) {
     const site: HirSite = { kind: "body", body: body.body };
     for (const list of lists) for (const candidate of list.candidates) {
@@ -392,19 +795,247 @@ function candidateViolations(inventory: HirInventory, context: HirVerificationCo
     const node = entry.node;
     const metadata = node.tsonic;
     const site: HirSite = { kind: "node", node: entry.source };
+    verifyNativeArrayAnnotation(node, module.module, context, site, report);
+    if (node.kind === "ThisKeyword" && node.tsonic.role === "value") {
+      const original = context.nodeOf(entry.source);
+      const originalRead = original?.kind === "ThisKeyword" && original.tsonic.role === "value" ? original.tsonic.value.views.read : null;
+      const read = node.tsonic.value.views.read;
+      const selected = read.kind === "available" ? context.types.terms[read.value] : undefined;
+      const actual = originalRead?.kind === "available" ? context.types.terms[originalRead.value] : undefined;
+      if ((selected?.kind === "self" || actual?.kind === "self")
+        && (selected?.kind !== "self" || actual?.kind !== "self" || selected.owner !== actual.owner
+          || selected.owner !== instanceReceiverOwner(entry, receiverOwners ??= new Map())))
+        report("definition-reference", site, "a polymorphic receiver must retain its actual enclosing instance class and checked occurrence");
+    }
+    if (checkedLayoutConstructionOf(node) !== null && (entry.parent === null || entry.item === entry.parent.item))
+      report("definition-reference", site, "each actual checked layout constructor has its own declaration item");
+    if (node.kind === "Identifier" && node.tsonic.role === "enum-qualifier") {
+      const parent = inventory.parents.get(node);
+      const resolution = node.tsonic.resolution;
+      if (parent?.kind !== "PropertyAccessExpression" || parent.expression !== node || parent.tsonic.role !== "enum-member"
+        || resolution.kind !== "binding" && (resolution.kind !== "declarations" || !resolution.definitions.includes(node.tsonic.nominal)))
+        report("definition-reference", site, "an enum qualifier belongs to its actual constant member access and checked declaration");
+    }
+    if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") && node.tsonic.role === "enum-member") {
+      const selected = node.tsonic.selectedMember;
+      const member = sourceNodeData({ kind: "item", value: selected }, module, inventory, context, paths)?.node;
+      const owner = member?.kind === "EnumMember" && member.parent !== null && member.tsonic.parent !== null
+        ? sourceNodeData({ kind: "item", value: { owner: member.tsonic.parent, node: member.parent } }, module, inventory, context, paths)?.node
+        : undefined;
+      const view = node.tsonic.value.views.read;
+      const type = view.kind === "available" ? context.types.terms[view.value] : undefined;
+      if (node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null || node.expression.kind !== "Identifier"
+        || node.expression.tsonic.role !== "enum-qualifier" || type?.kind !== "enum" || type.definition !== node.expression.tsonic.nominal
+        || owner?.kind !== "EnumDeclaration" || owner.tsonic.nominal !== type.definition
+        || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name"
+        || member?.kind !== "EnumMember" || member.name.kind !== "Identifier" || member.name.text !== node.name.text
+        || member.tsonic.declaration.kind !== "definition" || member.tsonic.declaration.definition !== selected.owner)
+        report("definition-reference", site, "an enum access must retain its actual checked selector, nominal type and member");
+    }
+    if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") && node.tsonic.role === "array-extent") {
+      const selected = node.tsonic.selectedMember;
+      const member = sourceNodeData({ kind: "item", value: selected }, module, inventory, context, paths)?.node;
+      const name = node.kind === "PropertyAccessExpression" && node.name.kind === "Identifier" ? node.name.tsonic : null;
+      const origins = name?.role === "property-name" && name.origins.kind === "available" ? name.origins.value : [];
+      const original = origins.length === 1 ? origins[0] : undefined;
+      if (node.kind !== "PropertyAccessExpression" || node.questionDotToken !== null || name?.role !== "property-name"
+        || name.key.kind !== "available" || name.key.value.kind !== "text" || name.key.value.value !== "length"
+        || original?.kind !== "declared" || original.declaration !== selected.owner
+        || member?.kind !== "PropertySignature" || member.tsonic.declaration.kind !== "definition"
+        || member.tsonic.declaration.definition !== selected.owner || member.name.kind !== "Identifier" || member.name.text !== "length")
+        report("definition-reference", site, "an array extent read must retain its actual checked length declaration");
+    }
+    const capturedApplication = node.kind === "CallExpression" || node.kind === "NewExpression" ? node.tsonic.application : null;
+    if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+      const local = localSourceNode(entry.source, module, inventory, paths);
+      let original: HirNode | null = null;
+      if (local === node) {
+        if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+        original = originalModule === module ? local : context.nodeOf(entry.source);
+      }
+      const captured = node.tsonic.application;
+      if (node.kind === "CallExpression" && node.expression.kind !== "SuperKeyword") {
+        verifyAuthoredOffers(captured, original, entry, context, site, report);
+        const source = original?.kind === "CallExpression" ? original.tsonic.application : null;
+        const actual = captured.kind === "available" ? captured.value.receiver : null;
+        const expected = source?.kind === "available" ? source.value.receiver : null;
+        if (actual !== expected) report("node-reference", site, "a call must retain its actual checked receiver occurrence");
+        else if (actual !== null) {
+          const callee = unparenthesizedExpression<CheckedPhase>(node.expression);
+          const receiver = inventory.entriesById.get(actual);
+          if ((callee.kind !== "PropertyAccessExpression" && callee.kind !== "ElementAccessExpression")
+            || callee.expression !== receiver?.node || entry.sourceBody === null || receiver.sourceBody !== entry.sourceBody)
+            report("node-reference", site, "a call must retain its actual checked receiver occurrence");
+          else if (originalModule !== module && captured.kind === "available" && source?.kind === "available"
+            && captured.value.resolvedSignature.kind === "available" && captured.value.resolvedSignature.value !== null
+            && captured.value.candidates.kind === "available" && source.value.candidates.kind === "available") {
+            originalReceiverBodies ??= new Map(originalModule?.bodies.map(body => [body.body, body]));
+            const originalBody = originalReceiverBodies.get(entry.sourceBody.body);
+            const bound = entry.sourceBody.candidateLists[captured.value.candidates.value]?.candidates[0]?.bindings;
+            const recorded = originalBody?.candidateLists[source.value.candidates.value]?.candidates[0]?.bindings;
+            if (recorded === undefined || bound?.kind !== recorded.kind || bound.kind === "available"
+              && recorded.kind === "available" && bound.value !== recorded.value && bindingVectorKey(bound.value) !== bindingVectorKey(recorded.value))
+              report("candidate-endpoints", site, "a receiver call must retain the bindings of its actual checked selection");
+          }
+        }
+      } else verifyConstructSelection(node, original, entry, inventory, context, site, report);
+    }
+    if ((node.kind === "CallExpression" || node.kind === "NewExpression") && capturedApplication?.kind === "available") {
+      const application = capturedApplication.value;
+      const authored = node.arguments?.nodes;
+      const expected = node.kind === "NewExpression" ? "construct" : node.expression.kind === "SuperKeyword" ? "base-initialization" : "call";
+      if (application.kind !== expected
+        || (authored?.length ?? 0) !== application.arguments.length)
+        report("node-reference", site, "application arguments must retain their exact authored roles in this execution");
+      else if (authored !== undefined) for (let index = 0; index < authored.length; index += 1) {
+        const argument = authored[index];
+        const captured = application.arguments[index];
+        const expected = argument?.kind === "SpreadElement" ? argument.expression : argument;
+        const actual = captured === undefined ? undefined : inventory.entriesById.get(captured.expression);
+        if (entry.sourceBody === null || expected === undefined || actual?.node !== expected || actual.sourceBody !== entry.sourceBody
+          || captured?.kind !== (argument?.kind === "SpreadElement" ? "spread" : "value")) {
+          report("node-reference", site, "application arguments must retain their exact authored roles in this execution");
+          break;
+        }
+      }
+    }
+    if ((node.kind === "ObjectLiteralExpression" || node.kind === "ArrayLiteralExpression") &&
+      node.tsonic.role === "layout-quote" && quotedLayoutCall(inventory, node) === null)
+      report("node-reference", site, "a layout quotation belongs to the exact checked argument or its authored field list");
+    if (node.kind === "ArrowFunction" && "role" in node.tsonic) {
+      const selector = node.tsonic;
+      if (!checkedFieldSelectorOwnsSyntax(inventory, node, selector) || selector.member.primary === null)
+        report("node-reference", site, "a layout selector retains its actual call, formal and checked storage selection");
+      else requests.push({ kind: "definition", definition: selector.member.primary, vector: selector.member.bindings, site });
+    }
+    const capturedMarkers = metadata?.core.markers;
+    if (capturedMarkers?.kind === "available" && capturedMarkers.value.application.kind === "available"
+      && capturedMarkers.value.application.value !== null) {
+      const marker = capturedMarkers.value.application.value;
+      const capturedApplication = node.kind === "CallExpression" ? node.tsonic.application : null;
+      const signature = capturedApplication?.kind === "available" ? capturedApplication.value.resolvedSignature : null;
+      const candidates = capturedApplication?.kind === "available" ? capturedApplication.value.candidates : null;
+      const list = candidates?.kind === "available" && validHirIndex(candidates.value) ? entry.body?.candidateLists[candidates.value] : undefined;
+      const selected = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+      if (entry.source.kind !== "body" || marker.occurrence.body !== entry.source.value.body || marker.occurrence.node !== entry.source.value.node
+        || capturedMarkers.value[marker.role] === null || signature?.kind !== "available" || signature.value === null || !validHirIndex(signature.value)
+        || context.types.signatures[signature.value]?.declaration !== marker.declaration
+        || selected?.declaration !== marker.declaration || selected.appliedSignature.kind !== "available"
+        || !Object.is(selected.appliedSignature.value, signature.value))
+        report("core-capture-reference", site, "a marker application retains its exact checked call, marker payload and selected declaration");
+    }
     if (metadata !== null && "body" in metadata && metadata.body !== null) {
       const body = inventory.bodies.get(metadata.body);
       const root = node.kind === "SourceFile" ? node : "body" in node ? node.body : null;
       if (body === undefined || body.root !== root || "definition" in metadata && body.owner !== metadata.definition)
         report("body-owner", site, "body metadata must retain its exact owner and syntax root");
     }
-    if (node.kind === "VariableDeclaration" || node.kind === "Parameter" || node.kind === "EnumMember" ||
-      node.kind === "PropertySignature" || node.kind === "PropertyDeclaration") {
-      const initializer = node.tsonic.initializer;
+    if (node.kind === "ClassStaticBlockDeclaration") {
+      const body = inventory.bodies.get(node.tsonic.body);
+      const path = paths.bodyPathOf(node.tsonic.body);
+      if (body === undefined || body.params.length !== 0 || inventory.bodyParents.get(body) !== entry.body
+        || path.kind !== "known" || path.value.role !== "class-static-initializer" || path.value.ordinal !== 0)
+        report("body-owner", site, "a static block must retain its own qualified initializer body");
+    }
+    if (node.kind === "VariableDeclaration") {
+      const ownsStorage = "declaration" in node.tsonic;
+      if (ownsStorage !== (node.name.kind === "Identifier")
+        || !ownsStorage && (node.initializer === null || node.tsonic.parent !== entry.item || entry.body === null
+          || inventory.owners.get(node.initializer) !== entry.body))
+        report("body-owner", site, "a destructuring declaration has no named storage and evaluates its actual source in the enclosing body");
+    }
+    if (node.kind === "BindingElement") {
+      const target = node.tsonic.declaration;
+      const name = node.name?.kind === "Identifier" && node.name.tsonic.role === "declaration-name" ? node.name.tsonic.declaration : null;
+      if (target === null ? node.name?.kind === "Identifier"
+        : target.kind === "definition" ? name?.kind !== "definition" || target.definition !== name.definition || target.definition !== entry.item
+          : name?.kind !== "local" || name.local.body !== target.local.body || name.local.local !== target.local.local)
+        report("binding-capture-owner", site, "a named binding element retains its actual declaration-name target");
+      if (target?.kind === "local") {
+        const body = entry.sourceBody;
+        const local = body?.locals[target.local.local];
+        const slot = node.tsonic.declaredType;
+        if (body?.body !== target.local.body || local?.declaration.kind !== "item" || local.declaration.value.owner !== entry.item
+          || local.declaration.value.node !== node.id || slot.kind !== local.checkerSlot.kind
+          || slot.kind === "available" && local.checkerSlot.kind === "available" && slot.value !== local.checkerSlot.value)
+          report("local-reference", site, "a named binding element retains its exact checked local and native storage type");
+      }
+      const initializer = node.initializer;
+      if (initializer !== null) {
+        const body = inventory.owners.get(initializer);
+        const path = body === undefined ? null : paths.bodyPathOf(body.body);
+        if (target === null || body === undefined || body.root !== initializer || body.owner !== entry.item
+          || inventory.bodyParents.get(body) !== entry.body || body.params.length !== 0
+          || path?.kind !== "known" || path.value.role !== "initializer" || path.value.ordinal !== 0)
+          report("body-owner", site, "a binding default retains its actual initializer root and binding owner");
+      }
+    }
+    if ((node.kind === "VariableDeclaration" || node.kind === "Parameter" || node.kind === "EnumMember" ||
+      node.kind === "PropertySignature" || node.kind === "PropertyDeclaration") && "initializer" in node.tsonic) {
+      const variable = node.tsonic;
+      const initializer = variable.initializer;
+      const expectsBound = node.kind === "VariableDeclaration" && node.type === null && node.initializer !== null;
+      if (node.kind === "VariableDeclaration") {
+        const parent = inventory.parents.get(node);
+        const isCatch = parent?.kind === "CatchClause" && parent.variableDeclaration === node;
+        const target = variable.declaration;
+        const body = target.kind === "local" ? inventory.bodies.get(target.local.body) : undefined;
+        const local = target.kind === "local" ? body?.locals[target.local.local] : undefined;
+        if (isCatch && (body !== inventory.owners.get(node) || local?.role !== "catch" || local.declaration.kind !== "item"
+          || local.declaration.value.node !== node.id || initializer !== null || node.initializer !== null)
+          || !isCatch && local?.role === "catch")
+          report("local-reference", site, "a catch local must retain its actual owned declaration and no initializer");
+      }
+      if ((variable.inferredTypeBound !== null) !== expectsBound)
+        report("inferred-type-bound", site, "an inferred declaration bound must belong to its unannotated variable initializer");
+      const bound = variable.inferredTypeBound;
+      if (bound?.kind === "available" && typeof bound.value !== "number") {
+        const target = variable.declaration;
+        const body = target.kind === "local" ? inventory.bodies.get(target.local.body) : undefined;
+        const slot = target.kind === "local" ? body?.locals[target.local.local] : undefined;
+        if (!expectsBound || node.initializer === null || target.kind !== "local" || slot?.role !== "binding" ||
+          !slot.mutable || slot.declaration.kind !== "item" || slot.declaration.value.node !== node.id ||
+          inventory.entriesById.get(node.id)?.node !== node || slot.checkerSlot.kind !== "available" ||
+          slot.checkerSlot.value !== bound.value.type)
+          report("inferred-type-bound", site, "an inferred reference bound must name its actual mutable checked slot");
+        else {
+          storageCandidates.push({ local: target.local, type: bound.value.type, initializer: node.initializer });
+          storageBounds.push({ bound: bound.value, site });
+        }
+      }
       if (initializer !== null) {
         const body = inventory.bodies.get(initializer);
         if (body === undefined || body.root !== node.initializer)
           report("body-owner", site, "initializer body must retain its actual syntax initializer");
+      }
+      if (node.kind === "PropertyDeclaration") {
+        const body = initializer === null ? undefined : inventory.bodies.get(initializer);
+        const path = initializer === null ? null : paths.bodyPathOf(initializer);
+        const target = variable.declaration;
+        if (target.kind !== "definition" || target.definition !== entry.item || node.initializer !== null && initializer === null
+          || body !== undefined && body.root === node.initializer && (body.owner !== target.definition
+            || body.params.length !== 0 || inventory.bodyParents.get(body) !== entry.body
+            || path?.kind !== "known" || path.value.role !== "field-initializer" || path.value.ordinal !== 0))
+          report("body-owner", site, "a field must retain its own initializer body or its authored absence");
+      }
+    }
+    if (node.kind === "EnumDeclaration") {
+      if (node.tsonic.nominal !== node.tsonic.definition && context.nominalOf(node.tsonic.nominal)?.kind !== "enum")
+        report("definition-reference", site, "an enum part retains its actual nominal enum owner");
+      let sourceDefinition: DefId | null = null;
+      let sourceBody: BodyId | null = null;
+      for (const [position, member] of node.members.nodes.entries()) {
+        if (member === undefined) continue;
+        const phase = member.tsonic;
+        const actual = phase.declaration.kind === "definition" ? phase.declaration.definition : null;
+        if (member.initializer !== null && phase.initializer !== null) {
+          sourceDefinition = actual;
+          sourceBody = phase.initializer;
+        }
+        const source = phase.valueSource;
+        if (phase.parent !== node.tsonic.definition || actual === null || node.tsonic.members[position] !== actual
+          || (source === null ? sourceBody !== null : source.definition !== sourceDefinition || source.body !== sourceBody))
+          report("body-owner", site, "an enum value type source must retain the actual latest initializer in its declaring part");
       }
     }
     if (metadata !== null && "signatures" in metadata) for (const endpoint of metadata.signatures) {
@@ -414,7 +1045,7 @@ function candidateViolations(inventory: HirInventory, context: HirVerificationCo
         (endpoint.body !== null && inventory.bodies.get(endpoint.body)?.owner !== endpoint.declaration))
         report("candidate-endpoints", site, "callable endpoint declaration, signature and body must agree");
     }
-    if (metadata !== null && "signatures" in metadata && metadata.signatures.length > 0) {
+    if (node.kind !== "FunctionDeclaration" && metadata !== null && "signatures" in metadata && metadata.signatures.length > 0) {
       // The roles over the declaration's complete endpoint family, by the same law a selected application obeys: a family
       // without advertised rows is its own API endpoints; an overloaded family pairs each advertised row with each API
       // endpoint. A family with advertised rows and no API endpoint has nothing to dispatch to.
@@ -432,9 +1063,69 @@ function candidateViolations(inventory: HirInventory, context: HirVerificationCo
       if (fact.kind === "available" && fact.value.kind !== "dispose")
         report("protocol-kind", site, "disposal list must contain disposal protocols");
   }
+  const closed = collectInferredStorageSources(storageCandidates, inventory.nodes, inventory.nodes.length, module.bodies,
+    signature => validHirIndex(signature) ? context.types.signatures[signature] ?? null : null, () => true);
+  if (closed === null) throw new TypeError("Checked verification did not refuse a storage input.");
+  for (const [index, { bound, site }] of storageBounds.entries()) {
+    const expected = closed[index];
+    const actual = bound.sources;
+    if (expected === undefined || (expected === null || actual === null ? expected !== actual
+      : expected.length !== actual.length || expected.some((source, position) => actual[position] !== source)))
+      report("inferred-type-bound", site, "an inferred reference bound must retain every actual cell input and no open replacement");
+  }
 }
 
-function binaryOperator(token: BinaryOperator): HirBinaryOperator | null {
+function callableFamilyViolations(module: HirModule, inventory: HirInventory, report: HirReport): void {
+  const declarations = new Map<DefId, Extract<HirNode, { readonly kind: "FunctionDeclaration" }>>();
+  for (const item of module.items) {
+    const node = inventory.nodesById.get(item.node);
+    if (node?.kind === "FunctionDeclaration" && node.tsonic.definition === item.definition)
+      declarations.set(item.definition, node);
+  }
+  const headers = new Set<DefId>();
+  const implementations = new Set<DefId>();
+  const site: HirSite = { kind: "module", module: module.module };
+  const invalid = () => report("candidate-endpoints", site, "an authored callable family must retain its ordered headers and its actual unique body");
+  let earliest = -1;
+  for (const family of module.callableFamilies) {
+    const implementation = declarations.get(family.implementation);
+    if (family.headers.length === 0 || implementations.has(family.implementation) || implementation?.body == null
+      || implementation.tsonic.signatures.length !== 1 || implementation.tsonic.signatures[0]?.role !== "api-body"
+      || implementation.tsonic.signatures[0].body !== implementation.tsonic.body) {
+      invalid();
+      continue;
+    }
+    implementations.add(family.implementation);
+    const parent = inventory.parents.get(implementation);
+    let previous = -1;
+    for (const definition of family.headers) {
+      const header = declarations.get(definition);
+      if (header === undefined || parent == null || inventory.parents.get(header) !== parent || header.body !== null
+        || header.name === null || implementation.name === null || header.name.text !== implementation.name.text
+        || header.tsonic.body !== null || header.tsonic.signatures.length !== 1 || header.tsonic.signatures[0]?.role !== "advertised"
+        || header.tsonic.signatures[0].body !== null || header.id <= previous || header.id >= implementation.id
+        || headers.has(definition)) {
+        invalid();
+        continue;
+      }
+      if (previous === -1) {
+        if (header.id <= earliest) invalid();
+        earliest = header.id;
+      }
+      previous = header.id;
+      headers.add(definition);
+    }
+  }
+  for (const [definition, node] of declarations) {
+    const endpoints = node.tsonic.signatures;
+    if (endpoints.length === 0 && !headers.has(definition)) continue;
+    const role = node.body !== null ? "api-body" : headers.has(definition) ? "advertised" : "api-signature";
+    if (endpoints.length !== 1 || endpoints[0]?.role !== role || endpoints[0].body !== node.tsonic.body)
+      report("candidate-endpoints", { kind: "definition", definition }, "a function retains only its own callable endpoint");
+  }
+}
+
+export const binaryOperatorOf: BinaryOperatorOf = token => {
   switch (token) {
     case "PlusToken": case "PlusEqualsToken": return "+";
     case "MinusToken": case "MinusEqualsToken": return "-";
@@ -460,7 +1151,37 @@ function binaryOperator(token: BinaryOperator): HirBinaryOperator | null {
     case "InstanceOfKeyword": return "instanceof";
     case "QuestionQuestionToken": case "AmpersandAmpersandToken": case "BarBarToken": case "EqualsToken": case "BarBarEqualsToken": case "AmpersandAmpersandEqualsToken": case "QuestionQuestionEqualsToken": case "CommaToken": return null;
   }
-}
+};
+
+export const compoundAssignmentOperatorOf: CompoundAssignmentOperatorOf = token => {
+  switch (token) {
+    case "PlusEqualsToken": case "MinusEqualsToken": case "AsteriskEqualsToken": case "AsteriskAsteriskEqualsToken":
+    case "SlashEqualsToken": case "PercentEqualsToken": case "AmpersandEqualsToken": case "BarEqualsToken":
+    case "CaretEqualsToken": case "LessThanLessThanEqualsToken": case "GreaterThanGreaterThanEqualsToken":
+    case "GreaterThanGreaterThanGreaterThanEqualsToken":
+      return binaryOperatorOf(token);
+    default: return null;
+  }
+};
+
+export const shortCircuitOperatorOf: ShortCircuitOperatorOf = (token, role) => {
+  if (role === "assignment") {
+    return token === "AmpersandAmpersandEqualsToken" ? "and" : token === "BarBarEqualsToken" ? "or"
+      : token === "QuestionQuestionEqualsToken" ? "coalesce" : null;
+  }
+  return token === "AmpersandAmpersandToken" ? "and" : token === "BarBarToken" ? "or" : token === "QuestionQuestionToken" ? "coalesce" : null;
+};
+
+export const prefixOperatorOf: PrefixOperatorOf = token => {
+  switch (token) {
+    case "PlusToken": return "+";
+    case "MinusToken": return "-";
+    case "ExclamationToken": return "!";
+    case "TildeToken": return "~";
+    case "PlusPlusToken": return "++";
+    case "MinusMinusToken": return "--";
+  }
+};
 
 interface HirOperation {
   readonly operator: HirUnaryOperator | HirBinaryOperator;
@@ -469,14 +1190,11 @@ interface HirOperation {
 
 function operationOf(node: HirNode): HirOperation | null {
   if (node.kind === "BinaryExpression") {
-    const operator = binaryOperator(node.operatorToken.kind);
+    const operator = binaryOperatorOf(node.operatorToken.kind);
     return operator === null ? null : { operator, operands: [node.left.id, node.right.id] };
   }
-  if (node.kind === "PrefixUnaryExpression" && node.tsonic.role !== "type-literal") {
-    const operator = node.operator === "PlusToken" ? "+" : node.operator === "MinusToken" ? "-" :
-      node.operator === "ExclamationToken" ? "!" : node.operator === "TildeToken" ? "~" : null;
-    return operator === null ? null : { operator, operands: [node.operand.id] };
-  }
+  if (node.kind === "PostfixUnaryExpression" || node.kind === "PrefixUnaryExpression" && node.tsonic.role !== "type-literal")
+    return { operator: prefixOperatorOf(node.operator), operands: [node.operand.id] };
   if (node.kind === "DeleteExpression" || node.kind === "TypeOfExpression" || node.kind === "VoidExpression")
     return { operator: node.kind === "DeleteExpression" ? "delete" : node.kind === "TypeOfExpression" ? "typeof" : "void", operands: [node.expression.id] };
   return null;
@@ -519,6 +1237,16 @@ function writeFitOf(node: HirNode): HirWriteFit | null {
   return null;
 }
 
+function authoredReturnType(body: HirBody | null, inventory: HirInventory): TypeNode<CheckedPhase> | null {
+  if (body === null) return null;
+  const callable = inventory.parents.get(body.root);
+  switch (callable?.kind) {
+    case "FunctionDeclaration": case "FunctionExpression": case "ArrowFunction": case "MethodDeclaration": case "GetAccessor":
+      return "body" in callable.tsonic && callable.tsonic.body === body.body ? callable.type : null;
+    default: return null;
+  }
+}
+
 function obligationViolations(module: HirModule, inventory: HirInventory, context: HirVerificationContext,
   paths: HirIdentityPaths, report: HirReport): void {
   const moduleSite: HirSite = { kind: "module", module: module.module };
@@ -544,7 +1272,7 @@ function obligationViolations(module: HirModule, inventory: HirInventory, contex
       const occurrenceEntry = inventory.entriesById.get(obligation.occurrence.node);
       const reference: SourceNodeRef = { kind: "body", value: obligation.occurrence };
       const associated = ownerEntry !== null && occurrenceEntry !== undefined && sourceNodeExists(reference, module, inventory, context, paths) &&
-        containsHirNode(ownerEntry, occurrenceEntry) && ownerEntry.body === occurrenceEntry.body;
+        containsHirNode(ownerEntry, occurrenceEntry) && ownerEntry.sourceBody === occurrenceEntry.sourceBody;
       if (!associated)
         report("obligation-complete", site, "every obligation must belong to its diagnostic root");
       if (occurrenceEntry === undefined) return;
@@ -565,10 +1293,19 @@ function obligationViolations(module: HirModule, inventory: HirInventory, contex
       } else if (obligation.kind === "write-fit") {
         const expected = writeFitOf(occurrence);
         const value = localSourceEntry({ kind: "body", value: obligation.value }, module, inventory, paths);
-        if (expected !== null) {
+        if (occurrence.kind === "ReturnStatement") {
+          const annotation = authoredReturnType(occurrenceEntry.body, inventory);
+          if (occurrence.expression === null || value?.node !== occurrence.expression || value.body !== occurrenceEntry.body
+            || annotation?.tsonic.type.kind !== "available" || annotation.tsonic.type.value !== obligation.destinationType
+            || localSourceNode(obligation.destination, module, inventory, paths) !== annotation)
+            report("obligation-complete", site, "return write-fit must retain its actual value and annotated completion");
+        } else if (expected !== null) {
           const body = inventory.owners.get(expected.value);
+          const annotation = occurrence.kind === "VariableDeclaration" || occurrence.kind === "Parameter" ||
+            occurrence.kind === "PropertyDeclaration" ? occurrence.type : null;
           if (body === undefined || !Object.is(obligation.value.node, expected.value.id) || obligation.value.body !== body.body ||
-            localSourceNode(obligation.destination, module, inventory, paths) !== expected.destination)
+            localSourceNode(obligation.destination, module, inventory, paths) !== (annotation ?? expected.destination) ||
+            annotation !== null && (annotation.tsonic.type.kind !== "available" || annotation.tsonic.type.value !== obligation.destinationType))
             report("obligation-complete", site, "write-fit obligation must retain its actual value and destination");
           else if (associated) present[0].add(occurrence);
         } else if (value === null || !containsHirNode(occurrenceEntry, value))
@@ -703,14 +1440,15 @@ export const verifyHir: VerifyHir = (module, context) => {
   const report: HirReport = (rule, site, reason) => { violations.push({ rule, site, detail: [{ kind: "text", value: reason }] }); };
   const paths = createHirIdentityPaths(context);
   const inventory = createHirInventory(module);
-  syntaxViolations(module, inventory, report);
+  syntaxViolations(module, inventory, context, report);
   declarationViolations(module, inventory, paths, report);
+  callableFamilyViolations(module, inventory, report);
   const arenas = bodyViolations(module, inventory, paths, report);
   const roots = verificationRoots(module, inventory);
   verifyHirReferences(roots, module, inventory, context, paths, report);
   verifyExportBindings(roots, module, inventory, context, paths, report);
   const requests: HirBindingRequest[] = [];
-  candidateViolations(inventory, context, arenas, requests, report);
+  sourceAssociationViolations(module, inventory, context, paths, arenas, requests, report);
   literalViolations(inventory, report, roots);
   obligationViolations(module, inventory, context, paths, report);
   const readers: HirCaptureReaders = {

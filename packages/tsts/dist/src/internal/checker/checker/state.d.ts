@@ -2896,6 +2896,7 @@ export declare function getIndexedAccessKey(objectType: GoPtr<Type>, indexType: 
 export declare function getTemplateTypeKey(texts: GoSlice<string>, types: GoSlice<GoPtr<Type>>): CacheHashKey;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::getConditionalTypeKey","kind":"func","status":"implemented","sigHash":"9b3e2d5b37ddb9e6dbeb9a1213512254dd56df13cbc3d1e3c256c9fc7a1932f8","bodyHash":"459ab74ac49c3a8ad555511191dac749a3324ce8f80437fd26245a9093e324ab"}
+ * @tsgo-override {"category":"runtime-performance","allow":["body","signature"],"reason":"Charge the actual key operands through their owning checker before hashing without changing the canonical key.","goSignature":"func(packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::TypeAlias>,packages/tsts/src/go/scalars.ts::bool)=>packages/tsts/src/internal/checker/checker/state.ts::CacheHashKey","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::TypeAlias>,packages/tsts/src/go/scalars.ts::bool)=>packages/tsts/src/internal/checker/checker/state.ts::CacheHashKey"}
  *
  * Go source:
  * func getConditionalTypeKey(typeArguments []*Type, alias *TypeAlias, forConstraint bool) CacheHashKey {
@@ -2908,7 +2909,7 @@ export declare function getTemplateTypeKey(texts: GoSlice<string>, types: GoSlic
  * 	return b.hash()
  * }
  */
-export declare function getConditionalTypeKey(typeArguments: GoSlice<GoPtr<Type>>, alias: GoPtr<TypeAlias>, forConstraint: bool): CacheHashKey;
+export declare function getConditionalTypeKey(checker: GoPtr<Checker>, typeArguments: GoSlice<GoPtr<Type>>, alias: GoPtr<TypeAlias>, forConstraint: bool): CacheHashKey;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::getRelationKey","kind":"func","status":"implemented","sigHash":"36c2f12e97b87e880c681bd40302aab0aa5170d953f1deb36ccb848286eb4223","bodyHash":"efe123b66dac31f225e25a91783fa47808cbb0ca26c92a159f9d1638e2b3259f"}
  *
@@ -3011,6 +3012,7 @@ export declare const thisAssignmentDeclarationConstructor: thisAssignmentDeclara
 export declare const thisAssignmentDeclarationMethod: thisAssignmentDeclarationKind;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::findIndexInfo","kind":"func","status":"implemented","sigHash":"c3e78c4e61d79929ed7834364eea7ab2eab39d364216c57eebd6a0780010efd5","bodyHash":"66b6b613494e0f5d2ecfebedc3594ed8e89dfb7496ced41434374956d4bbabc4"}
+ * @tsgo-override {"category":"runtime-performance","allow":["body","signature"],"reason":"Charge each reached index row through the owning checker before the unchanged first-match test.","goSignature":"func(packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoSlice<packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>)=>packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::IndexInfo>"}
  *
  * Go source:
  * func findIndexInfo(indexInfos []*IndexInfo, keyType *Type) *IndexInfo {
@@ -3022,7 +3024,7 @@ export declare const thisAssignmentDeclarationMethod: thisAssignmentDeclarationK
  * 	return nil
  * }
  */
-export declare function findIndexInfo(indexInfos: GoSlice<GoPtr<IndexInfo>>, keyType: GoPtr<Type>): GoPtr<IndexInfo>;
+export declare function findIndexInfo(checker: GoPtr<Checker>, indexInfos: GoSlice<GoPtr<IndexInfo>>, keyType: GoPtr<Type>): GoPtr<IndexInfo>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::getBaseTypeNodeOfClass","kind":"func","status":"implemented","sigHash":"b722ed3f103d9e485606ab2d5f79b66e6d57965b114fa02972fc97c9435a5b6a","bodyHash":"07578170e863fc4d681b6aa7aa1161c3d7b2d0673d0842bc1fad32416d08378b"}
  *
@@ -3220,6 +3222,8 @@ export declare function getModifiedReadonlyState(state: bool, modifiers: MappedT
  * }
  */
 export declare function instantiateList<T extends GoComparable>(c: GoPtr<Checker>, values: GoSlice<T>, m: GoPtr<TypeMapper>, instantiator: (c: GoPtr<Checker>, value: T, m: GoPtr<TypeMapper>) => T): GoSlice<T>;
+export declare function instantiateConditionalArguments(checker: GoPtr<Checker>, parameters: GoSlice<GoPtr<Type>>, mapper: GoPtr<TypeMapper>): GoSlice<GoPtr<Type>>;
+export declare function createConditionalMapper(checker: GoPtr<Checker>, parameters: GoSlice<GoPtr<Type>>, mapped: GoSlice<GoPtr<Type>>): GoPtr<TypeMapper>;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::getSymbolPath","kind":"func","status":"implemented","sigHash":"26ca0a5ad8eb7cdd9b4bf69394ce248af9f77098b454b1073c54af56cef1ff36","bodyHash":"f9972b43259df35f1d7262066ad238a05b5d6c2e5adb5e48f9c0fb6d0796c399"}
  *
@@ -3570,6 +3574,7 @@ export declare function getConstituentCount(t: GoPtr<Type>): int;
 export declare function getConstituentCountOfTypes(types: GoSlice<GoPtr<Type>>): int;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::forEachType","kind":"func","status":"implemented","sigHash":"da8ee53965d035316d96375c5eb1d7fac838e4b6f805a8d18da6baa99f49b1f1","bodyHash":"8e5fc0e619c6fe27d13eb2f5e4c545fc4a2b6e129a7eecb349c941407dd7d3e0"}
+ * @tsgo-override {"category":"runtime-performance","allow":["body","signature"],"reason":"Admit each reached constituent through the owning checker before handing it to the original visitor.","goSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>,(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>)=>void)=>void","tsSignature":"func(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/checker/state.ts::Checker>,packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>,(packages/tsts/src/go/compat.ts::GoPtr<packages/tsts/src/internal/checker/types.ts::Type>)=>void)=>void"}
  *
  * Go source:
  * func forEachType(t *Type, f func(t *Type)) {
@@ -3582,7 +3587,7 @@ export declare function getConstituentCountOfTypes(types: GoSlice<GoPtr<Type>>):
  * 	}
  * }
  */
-export declare function forEachType(t: GoPtr<Type>, f: (t: GoPtr<Type>) => void): void;
+export declare function forEachType(receiver: GoPtr<Checker>, t: GoPtr<Type>, f: (t: GoPtr<Type>) => void): void;
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::func::someType","kind":"func","status":"implemented","sigHash":"96d7463db1b77bc3299546142022f82907cfface3cb7ffb926acaf24a1d7ce4f","bodyHash":"871c61ff59e3e61d4e11faff750f09838b9a3357decbfb080243f330a0ce0be8"}
  *

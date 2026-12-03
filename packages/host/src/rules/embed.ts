@@ -1,21 +1,158 @@
-import type { NodeRef, Origin } from "../ids/contract.js";
-import type { EmbeddingDecision, FlowRole } from "../ir-infer/contract.js";
-import type { TypeEvidence } from "../ir-types/contract.js";
-import { readType } from "../ir-types/index.js";
+import type { NodeRef, Origin, TyId } from "../ids/contract.js";
+import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
+import { hostDiagnosticCode } from "../diag/index.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedReferencePresence, RuleWork } from "../ir-infer/contract.js";
+import type { ExactRational, LiteralTypeValue, SourceObjectFieldPresence, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
+  readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { at, notDecidedYet, termName } from "./frontier.js";
+import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
 
-export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvidence, role: FlowRole | "bound", occurrence: NodeRef, origin: Origin | null)
-  : EmbeddingDecision {
-  const source = readType(deps.types, from.type);
-  if (from.type === to.type && source.kind !== "error") return { kind: "identity" };
-  const target = readType(deps.types, to.type);
-  if (source.kind === "literal" && source.base === to.type &&
-    (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
-      || source.value.kind === "string" && target.kind === "string")) {
-    return { kind: "conversion", conversion: "literal-fit", check: { kind: "none" },
-      proof: { steps: [{ from: { root: from.component, path: [] }, to: { root: to.component, path: [] },
-        rule: "literal-fit", premises: [] }], conclusion: 0 } };
+type EmbeddingRefusal = Extract<EmbeddingDecision, { readonly kind: "refused" }>;
+type FlowDiagnostic = UnitDiagnostic & { readonly identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> };
+
+export function incompatibleFlow(deps: RulesDeps, from: TyId, to: TyId, role: FlowRole, occurrence: NodeRef, origin: Origin,
+  reason: EmbeddingRefusal["reason"], unit: UnitRequest): { readonly error: ErrorValue; readonly emission: FlowDiagnostic } {
+  const code = hostDiagnosticCode("TSONIC_INCOMPATIBLE_NATIVE_FLOW");
+  const identity: DiagnosticIdentity = { kind: "host", code, unit: { request: unit, position: {
+    kind: "source-node", node: { kind: "body", value: occurrence },
+  } } };
+  const emission: FlowDiagnostic = { identity, diagnostic: {
+    code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin }, source: "rules",
+    evidence: [], message: "The selected native value does not fit its required destination.",
+    arguments: [{ kind: "text", value: termName(readType(deps.types, from)) },
+      { kind: "text", value: termName(readType(deps.types, to)) },
+      { kind: "text", value: role }, { kind: "text", value: reason }],
+    related: [], fix: null,
+  } };
+  return { error: { kind: "error", causes: [{ kind: "diagnostic", diagnostic: identity }] }, emission };
+}
+
+export function settleEmbedding(deps: RulesDeps, input: EmbedInput, work: RuleWork): UnitResult<BoundEmbedding> {
+  const { from, to, role, context: { occurrence, origin } } = input;
+  const decision = decideEmbedding(deps, from, to, role, occurrence, origin, work, null);
+  if (decision.kind === "refused") return decision;
+  const selected = decision.value;
+  const room = admitTypePublicationStep(work.typeWork, selected.kind === "refused" ? 3 : 1, selected.kind === "refused" ? 22 : 5);
+  if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
+  if (selected.kind !== "refused")
+    return { kind: "ok", value: { kind: "decided", decision: selected },
+      positions: [{ position: { kind: "result" }, error: null }], diagnostics: [], emissions: [] };
+  const { error, emission } = incompatibleFlow(deps, from.type, to.type, role, occurrence, origin, selected.reason, work.unit);
+  const position: UnitAnswerPosition = { position: emission.identity.unit.position, error };
+  return { kind: "ok", value: { kind: "error", error }, positions: [position], diagnostics: [emission.diagnostic], emissions: [emission] };
+}
+
+export function fitsFloat64(deps: RulesDeps, value: ExactRational): boolean {
+  const format = deps.selectedNativeFacts.floatingFormats.find(candidate => candidate.carrier === "float64");
+  return format !== undefined && exactFloat64LiteralFit(value, format);
+}
+
+export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeValue, to: TyId, work: RuleWork):
+  "literal-fit" | "lossy-numeric" | TypePublicationStop | null {
+  let stop: TypePublicationStop | null = null;
+  const fit = literalCompatibilityOf(viewTypes(deps.types), to, literal, deps.selectedNativeFacts, {
+    numericRepresentation: "literal-operand", typeOf: type => readType(deps.types, type),
+    admit: (steps, retained) => {
+      stop ??= admitTypePublicationStep(work.typeWork, steps, retained);
+      return stop === null;
+    },
+  });
+  if (stop !== null) return stop;
+  switch (fit.kind) {
+    case "compatible": return "literal-fit";
+    case "incompatible": return "lossy-numeric";
+    case "needs-selected-evidence": return null;
+    default: return callerDefect("literal fit requires its actual native destination and owning admission", null);
   }
+}
+
+export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null):
+  "identity" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  const stopped = admitTypePublicationStep(work.typeWork, 0);
+  if (stopped !== null) return stopped;
+  const source = readType(deps.types, from);
+  if (from === to) return source.kind === "error" ? null : "identity";
+  const target = readType(deps.types, to);
+  if (source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint")
+    && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive))
+    return nativeNumericLiteralFit(deps, source.value, to, work);
+  if (source.kind === "primitive" && isNativeBinaryFloatPrimitive(source.primitive)
+    && target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) return "lossy-numeric";
+  if (source.kind === "primitive" && (source.primitive === "int64" || source.primitive === "uint64")
+    && target.kind === "primitive" && target.primitive === "float64") {
+    const formats = deps.selectedNativeFacts.floatingFormats;
+    for (let index = 0; index < formats.length; index += 1) {
+      const stopped = admitTypePublicationStep(work.typeWork);
+      if (stopped !== null) return stopped;
+      const format = formats[index];
+      if (format?.carrier === target.primitive) return format.interchange === "ieee754-binary64" ? "lossy-numeric" : null;
+    }
+    return null;
+  }
+  if (source.kind === "literal" && source.base === to) {
+    if (source.value.kind === "number" && target.kind === "primitive" && target.primitive === "float64")
+      return nativeNumericLiteralFit(deps, source.value, to, work);
+    return (source.value.kind === "boolean" && target.kind === "primitive" && target.primitive === "bool"
+      || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
+  }
+  const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
+  const boolean = source.kind === "primitive" && source.primitive === "bool" ? from
+    : source.kind === "literal" && source.value.kind === "boolean" ? source.base : null;
+  const numericLiteral = source.kind === "literal" && source.value.kind === "number" ? source.value.value : null;
+  const number = source.kind === "primitive" && source.primitive === "float64" ? from
+    : source.kind === "literal" && numericLiteral !== null ? source.base : null;
+  const text = source.kind === "string" ? from
+    : source.kind === "literal" && source.value.kind === "string" ? source.base : null;
+  const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) ? from : null;
+  if (!absent && boolean === null && number === null && text === null && integer === null) return null;
+  if (absent && target.kind === "primitive" && target.primitive === "bool") return "incompatible-domain";
+  if (target.kind !== "optional") return null;
+  if (absent && optionalTarget?.storage === to && optionalTarget.present === target.value) return "absence";
+  const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
+  if (domain.kind !== "optional-value") return null;
+  if (absent) return "absence";
+  if (isNativeIntegerPrimitive(domain.payload)) return integer === domain.present ? "union-injection" : null;
+  if (domain.payload === "float64" && numericLiteral !== null && number === domain.present && !fitsFloat64(deps, numericLiteral)) return null;
+  return (domain.payload === "boolean" ? boolean : domain.payload === "float64" ? number : text) === domain.present
+    ? "union-injection" : null;
+}
+
+export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvidence, role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork,
+  optionalTarget: QualifiedReferencePresence | null)
+  : Result<EmbeddingDecision> {
+  if (optionalTarget !== null && (role !== "assignment" && role !== "member-write" || to.component.kind !== "body"
+    || optionalTarget.at.body !== to.component.value.body || optionalTarget.at.node !== to.component.value.node
+    || optionalTarget.presence.storage !== to.type || occurrence.body !== optionalTarget.at.body))
+    return callerDefect("an optional reference write requires its actual checked destination", origin);
+  return decideComponentEmbedding(deps, { type: from.type, at: { root: from.component, path: [] } },
+    { type: to.type, at: { root: to.component, path: [] } }, role, occurrence, origin, work, optionalTarget?.presence ?? null);
+}
+
+interface EmbeddingEndpoint {
+  readonly type: TyId;
+  readonly at: TypeComponent;
+}
+
+export function decideComponentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
+  role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null): Result<EmbeddingDecision> {
+  const selected = componentEmbedding(deps, from, to, origin, work, optionalTarget);
+  if (selected !== null) return selected;
+  const source = readType(deps.types, from.type);
+  const target = readType(deps.types, to.type);
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);
+}
+
+export function componentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
+  origin: Origin, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null): Result<EmbeddingDecision> | null {
+  const form = embeddingForm(deps, from.type, to.type, work, optionalTarget);
+  const ok = (value: EmbeddingDecision): Result<EmbeddingDecision> => ({ kind: "ok", value, diagnostics: [] });
+  if (form === "identity") return ok({ kind: "identity" });
+  if (form === "incompatible-domain" || form === "lossy-numeric") return ok({ kind: "refused", reason: form });
+  if (form !== null) {
+    if (typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
+    return ok({ kind: "conversion", conversion: form, check: { kind: "none" },
+      proof: { steps: [{ from: from.at, to: to.at, rule: form, premises: [] }], conclusion: 0 } });
+  }
+  return null;
 }

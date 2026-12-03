@@ -1,8 +1,10 @@
-import type { CheckedSourceProgram, CompilerExtension, Node, SourceDeclarationProvider, SourceFile, SourceSemanticsModule } from "@tsonic/tsts";
+import type { CheckedSourceProgram, CompilerExtension, Node, ProviderDeclarationModel, SourceDeclarationProvider, SourceFile, SourceImportPreparation, SourceSemanticsModule } from "@tsonic/tsts";
 import type { Diagnostic } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { ModuleId, NodeId } from "../ids/contract.js";
-import type { ExtensionReference, ExtensionReferenceEntry, PackageLibraryData, SourceContributions } from "../snapshot/contract.js";
+import type { ModuleId, NodeId, PackageId } from "../ids/contract.js";
+import type { ExcludedExpressionForm } from "../ir-hir/contract.js";
+import type { PlatformLayout } from "../ir-types/contract.js";
+import type { ExtensionReference, ExtensionReferenceEntry, PackageLibraryData, ProjectSnapshot, SourceDeclarationPolicy } from "../snapshot/contract.js";
 import type { ProgramModule, ProgramModuleSet } from "./program-data.js";
 
 export interface OpenedFile {
@@ -10,6 +12,8 @@ export interface OpenedFile {
   readonly origin: ProgramModule;
   readonly text: string;
   readonly displacement: number;
+  readonly providerModel: ProviderDeclarationModel | null;
+  readonly platformLayouts: ReadonlyMap<string, PlatformLayout> | null;
 }
 
 /** One file's numbering: its nodes in identity order (preorder) and each node's identity. */
@@ -17,6 +21,7 @@ export interface FileNumbering {
   readonly nodes: readonly Node[];
   readonly ids: ReadonlyMap<Node, NodeId>;
   readonly parents: ReadonlyMap<Node, NodeId | null>;
+  readonly excluded: ReadonlyMap<Node, ExcludedExpressionForm> | null;
 }
 
 /** A file's numbering, or the resource refusal that stopped it before any node was captured; the limits it was made under. */
@@ -28,6 +33,37 @@ export interface FileSyntaxEntry {
 export interface ProviderRegistration {
   readonly reference: ExtensionReference;
   readonly provider: SourceDeclarationProvider;
+}
+
+export interface SessionInputs {
+  readonly currentDirectory: string;
+  readonly useCaseSensitiveFileNames: boolean;
+  readonly files: ReadonlyMap<string, string>;
+  readonly rootFiles: readonly string[];
+  readonly selectedLibraries: ReadonlyMap<string, string>;
+  readonly installedDeclarations: SourceDeclarationPolicy["installedDeclarations"];
+  readonly options: Readonly<Record<string, boolean | string | readonly string[]>>;
+  readonly modules: ReadonlyMap<string, ModuleId>;
+  readonly packageNames: ReadonlyMap<PackageId, string | null>;
+}
+
+interface PreparationState {
+  readonly inputs: SessionInputs;
+  readonly report: SourceImportPreparation;
+}
+
+export class CompilerPreparation {
+  readonly #state: PreparationState;
+
+  private constructor(state: PreparationState) { this.#state = state; }
+
+  static issue(inputs: SessionInputs, report: SourceImportPreparation): CompilerPreparation {
+    return new CompilerPreparation({ inputs, report });
+  }
+
+  static state(receipt: CompilerPreparation): PreparationState | null {
+    return typeof receipt === "object" && receipt !== null && #state in receipt ? receipt.#state : null;
+  }
 }
 
 /**
@@ -67,11 +103,11 @@ export class OpenedProgram {
   private readonly fileByModule = new Map<ModuleId, OpenedFile>();
   private readonly moduleRows: ProgramModuleSet;
   private readonly roleRows: readonly PackageLibraryData[];
-  private readonly contributionRows: SourceContributions;
+  private readonly contributionRows: ProjectSnapshot["contributions"];
   private readonly syntaxRows = new Map<string, FileSyntaxEntry>();
 
   private constructor(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: SourceContributions) {
+    contributions: ProjectSnapshot["contributions"]) {
     this.checkedProgram = checked;
     this.extensionTable = table;
     for (const entry of files) {
@@ -90,13 +126,13 @@ export class OpenedProgram {
   }
 
   static create(checked: CheckedSourceProgram, table: ExtensionTable, files: readonly Omit<OpenedFile, "displacement">[], libraryData: readonly PackageLibraryData[],
-    contributions: SourceContributions): OpenedProgram {
+    contributions: ProjectSnapshot["contributions"]): OpenedProgram {
     return new OpenedProgram(checked, table, files, libraryData, contributions);
   }
   /** The snapshot's library data: the closed inventory of library roles of the packages it captured. */
   static libraryData(program: OpenedProgram): readonly PackageLibraryData[] { return program.roleRows; }
   /** The snapshot's source contributions (safety providers, semantics modules, declaration providers). */
-  static contributions(program: OpenedProgram): SourceContributions { return program.contributionRows; }
+  static contributions(program: OpenedProgram): ProjectSnapshot["contributions"] { return program.contributionRows; }
   static checked(program: OpenedProgram): CheckedSourceProgram { return program.checkedProgram; }
   static table(program: OpenedProgram): ExtensionTable { return program.extensionTable; }
   static modules(program: OpenedProgram): ProgramModuleSet { return program.moduleRows; }

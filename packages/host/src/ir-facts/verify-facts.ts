@@ -1,27 +1,89 @@
-import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirArgument } from "../ir-tir/contract.js";
 import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
 import { summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { Violation } from "../diag/contract.js";
-import type { NodeId, NodeRef } from "../ids/contract.js";
-import { encodeKey } from "../ids/index.js";
+import type { BlockId, NodeId, NodeRef, OriginsId, PlaceId } from "../ids/contract.js";
+import { admitIntegerKey, encodeKey } from "../ids/index.js";
 import type { DeclarationTarget } from "../ir-hir/contract.js";
+import type { MirTerminator } from "../ir-mir/contract.js";
 import type { TirNode } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { instanceKey } from "../ir-types/index.js";
 import { verifyCells } from "./verify-cells.js";
 import type {
-  ArgumentTransport, BoundActivation, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  RetentionFact, VerifyFacts,
+  ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
+  CountedLoopFact, CountedLoopProofs, FactsVerificationContext, RefinementFact, RetentionFact, Summary, SummaryKey, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
 import { verifyFactBindings } from "./verify-bindings.js";
 import { bodyNodes } from "./verify-body-nodes.js";
 import { verifyLiveness } from "./verify-liveness.js";
+import { countedLoops, countedSyntax } from "./counted-loops.js";
+import { fieldRefinements } from "./field-refinements.js";
+import { admitSummaryIdentity } from "./summary-key.js";
+
+function refinementCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
+  account: DataflowAccount): DataflowResult<Summary | null> {
+  const paid = chargeWork(account, 1);
+  if (paid !== null) return paid;
+  const callee = call.callee;
+  const instance = callee.kind === "body" ? callee.instance
+    : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null;
+  if (instance === null) return { kind: "complete", value: null };
+  const arguments_ = call.arguments;
+  if (call.receiver !== null || callee.kind === "body" && arguments_.length !== 0) return { kind: "complete", value: null };
+  let provided = 0;
+  for (let index = 0; index < arguments_.length; index += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const argument = arguments_[index];
+    if (argument?.kind === "omitted") continue;
+    if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
+    provided += 1;
+  }
+  const held = chargeResultEntries(account, 2);
+  if (held !== null) return held;
+  const key: SummaryKey = { kind: "body", execution: { instance, provided } };
+  const qualified = admitSummaryIdentity(key, account);
+  if (qualified !== null) return qualified;
+  const selected = context.summaryOf(key);
+  if (selected === null) return { kind: "complete", value: null };
+  const supplied = admitSummaryIdentity(selected.key, account);
+  if (supplied !== null) return supplied;
+  return { kind: "complete", value: summaryKey(selected.key) === summaryKey(key) ? selected : null };
+}
+
+function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
+  const paid = chargeWork(account, 1 + actual.guards.length);
+  if (paid !== null) return paid;
+  if (actual.kind !== expected.kind || actual.guards.length !== expected.guards.length
+    || actual.guards.some((guard, index) => guard !== expected.guards[index])) return false;
+  if (actual.kind === "proven" || expected.kind === "proven") return true;
+  const prior = actual.reason;
+  const next = expected.reason;
+  if (prior.kind !== next.kind) return false;
+  if (prior.kind === "guard-not-proven" || next.kind === "guard-not-proven") {
+    if (prior.kind !== "guard-not-proven" || next.kind !== "guard-not-proven") return false;
+    return chargeWork(account, prior.detail.length + next.detail.length) ?? prior.detail === next.detail;
+  }
+  if (prior.sites.length !== next.sites.length) return false;
+  for (let index = 0; index < prior.sites.length; index += 1) {
+    const work = chargeWork(account, 1);
+    if (work !== null) return work;
+    const left = prior.sites[index];
+    const right = next.sites[index];
+    if (left === undefined || right === undefined || left.kind !== right.kind || left.at.node !== right.at.node) return false;
+    const qualified = chargeWork(account, left.at.body.length + right.at.body.length);
+    if (qualified !== null) return qualified;
+    if (left.at.body !== right.at.body) return false;
+  }
+  return true;
+}
 
 const compareText = (left: string, right: string): number => left === right ? 0 : left < right ? -1 : 1;
 const compareNullableNumber = (left: number | null, right: number | null, nullOrder: -1 | 1): number => {
@@ -33,9 +95,19 @@ const compareNullableNumber = (left: number | null, right: number | null, nullOr
 const compareDeclarations = (left: DeclarationTarget, right: DeclarationTarget): number => left.kind === "local"
   ? right.kind === "local" ? compareText(left.local.body, right.local.body) || compareNumbers(left.local.local, right.local.local) : -1
   : right.kind === "local" ? 1 : compareText(left.definition, right.definition);
-const transportKey = (transport: ArgumentTransport | null): string => transport === null ? "" : encodeKey([
-  transport.authoredIndex, transport.parameter, transport.parameterIndex, transport.repeated, transport.passing, transport.actual,
-  ownerKey(transport.formal.owner), transport.formal.producer, transport.projection]);
+export const argumentTransportKey: ArgumentTransportKey = (transport, account) => {
+  const previous = accountFailure(account);
+  if (previous !== null) return previous;
+  if (transport === null) return { kind: "complete", value: "" };
+  const stop = admitOwnerIdentity(transport.formal.owner, account);
+  if (stop !== null) return stop;
+  const value = encodeKey(transport.kind === "provided"
+    ? [transport.authoredIndex, transport.parameter, transport.parameterIndex, transport.repeated, transport.passing, transport.actual,
+      ownerKey(transport.formal.owner), transport.formal.producer, transport.projection]
+    : [transport.kind, transport.parameter, transport.parameterIndex, ownerKey(transport.formal.owner), transport.formal.producer]);
+  return { kind: "complete", value };
+};
+type ProvidedTransport = Extract<ArgumentTransport, { readonly kind: "provided" }>;
 
 interface TransportShape {
   readonly authoredIndex: number | null;
@@ -46,18 +118,29 @@ interface TransportShape {
 const comparePoints = (left: MirPoint, right: MirPoint): number =>
   compareNumbers(left.block, right.block) || compareNullableNumber(left.statement, right.statement, 1);
 
+export const compareBoundActivations: CompareBoundActivations = (left, leftInstance, leftTransport, right, rightInstance, rightTransport) =>
+  comparePoints(left.point, right.point) || compareNumbers(left.node, right.node) || compareText(leftInstance, rightInstance)
+  || compareNumbers(left.context, right.context) || compareNullableNumber(left.caller, right.caller, -1) || compareText(leftTransport, rightTransport);
+
+export const compareConstructionAlternatives: CompareConstructionAlternatives = (left, leftBody, right, rightBody) =>
+  compareNumbers(left.node, right.node)
+  || compareText(left.root.body, right.root.body) || compareNumbers(left.root.node, right.root.node)
+  || compareText(left.allocation.body, right.allocation.body) || compareNumbers(left.allocation.node, right.allocation.node)
+  || compareText(left.implementation ?? "", right.implementation ?? "") || compareText(leftBody, rightBody);
+
 export const verifyFacts: VerifyFacts = (facts, mir, context, account) => {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
   if (initial !== null) return initial;
   const violations: Violation<FactsRule, FactsSite>[] = [];
   const bodySite: FactsSite = { kind: "execution", execution: facts.execution };
   const owner: RelationalOwner = { kind: "body", execution: facts.execution };
+  const inputIdentity = admitArtifactIdentity(facts.execution.instance.bindings, account);
+  if (inputIdentity !== null) return inputIdentity;
   const tir = context.tirBody(facts.execution.instance);
   const at = (node: NodeId): FactsSite => ({ kind: "node", at: { kind: "body", value: { body: facts.execution.instance.body, node } } });
   const report = (rule: FactsRule, site: FactsSite, text: string): DataflowStop | null =>
     recordFinding(account, violations, "last", rule, site, text);
-  const identity = admitArtifactIdentity(facts.execution.instance.bindings, account)
-    ?? admitArtifactIdentity(mir.bindings, account) ?? admitArtifactIdentity(tir.bindings, account);
+  const identity = admitArtifactIdentity(mir.bindings, account) ?? admitArtifactIdentity(tir.bindings, account);
   if (identity !== null) return identity;
   if (facts.execution.instance.body !== mir.body || facts.execution.instance.body !== tir.body ||
     !sameBindings(facts.execution.instance.bindings, mir.bindings) || !sameBindings(facts.execution.instance.bindings, tir.bindings)) {
@@ -213,7 +296,7 @@ for (const violation of rows) {
         { const stop = path(value.path, site); if (stop !== null) return stop; } break;
       case "receiver":
         if (!validIndex(tir.signature, context.types.signatures.length) || !Object.is(context.types.signatures[tir.signature]?.id, tir.signature) ||
-          context.types.signatures[tir.signature]?.receiver === null) { const stop = report("producer-resolves", site, "A receiver escape retains an actual receiver slot."); if (stop !== null) return stop; }
+          context.types.signatures[tir.signature]?.receiver === null && tir.classReceiver === undefined) { const stop = report("producer-resolves", site, "A receiver escape retains an actual receiver slot."); if (stop !== null) return stop; }
         { const stop = path(value.path, site); if (stop !== null) return stop; } break;
       case "callback": case "suspension":
         if (value.at.kind === "node") {
@@ -248,7 +331,8 @@ for (const violation of rows) {
     if (row.kind === "parameter" && (!validIndex(row.index, tir.params.length) || tir.params[row.index] === undefined) ||
       row.kind === "capture" && (!validIndex(row.index, tir.captures.length) || tir.captures[row.index] === undefined) ||
       row.kind === "receiver" && (!validIndex(tir.signature, context.types.signatures.length) ||
-        !Object.is(context.types.signatures[tir.signature]?.id, tir.signature) || context.types.signatures[tir.signature]?.receiver === null)) {
+        !Object.is(context.types.signatures[tir.signature]?.id, tir.signature)
+        || context.types.signatures[tir.signature]?.receiver === null && tir.classReceiver === undefined)) {
       { const stop = report("producer-resolves", site, "A producer retains its actual body parameter, receiver or captured-location slot."); if (stop !== null) return stop; }
     }
   }
@@ -269,6 +353,32 @@ for (const violation of rows) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  { const stop = node(read.node); if (stop !== null) return stop; } { const stop = place(read.place, at(read.node)); if (stop !== null) return stop; } }
+  const sourceOf = (node: NodeId) => nodes.get(node);
+  const summaryAt = (_block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => refinementCallSummary(call, context, account);
+  let loopProofs: DataflowResult<CountedLoopProofs> | null = null;
+  const provedLoops = (): DataflowResult<CountedLoopProofs> =>
+    loopProofs ??= countedLoops(account, mir, provided, {
+      sourceOf, summaryAt, mirBody: context.mirBody, nativeFacts: context.nativeFacts,
+    });
+  let fieldProofs: DataflowResult<readonly RefinementFact[]> | null = null;
+  const provedFields = (): DataflowResult<readonly RefinementFact[]> =>
+    fieldProofs ??= fieldRefinements(account, mir, provided, { sourceOf, summaryAt,
+      callBindings: { lexical: tir.lexicalBindings, scopeOf: context.bindingScopeOf } });
+  const proofAt = <Row extends { readonly node: NodeId }>(rows: readonly Row[], id: NodeId): DataflowResult<Row | null> => {
+    let lower = 0;
+    let upper = rows.length;
+    while (lower < upper) {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      const middle = lower + Math.floor((upper - lower) / 2);
+      const row = rows[middle];
+      if (row === undefined) break;
+      if (row.node < id) lower = middle + 1;
+      else if (row.node > id) upper = middle;
+      else return { kind: "complete", value: row };
+    }
+    return { kind: "complete", value: null };
+  };
   { const stop = nodeOrder(facts.refinements.refinements, "refinements-order"); if (stop !== null) return stop; }
   for (const refinement of facts.refinements.refinements) {
     const step = chargeWork(account, 1);
@@ -278,6 +388,36 @@ for (const violation of rows) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  const stop = node(guard); if (stop !== null) return stop; }
+    const source = nodes.get(refinement.node);
+    if ((source?.kind === "PropertyAccessExpression" || source?.kind === "Identifier")
+      && source.tsonic.role === "value" && source.tsonic.narrowing?.kind === "narrowed") {
+      const proved = provedFields();
+      if (proved.kind !== "complete") return proved;
+      const proof = proofAt(proved.value, refinement.node);
+      if (proof.kind !== "complete") return proof;
+      const matching = proof.value !== null && sameRefinement(refinement, proof.value, account);
+      if (typeof matching !== "boolean") return matching;
+      if (!matching) {
+        const invalid = report("field-refinement-proof-exact", at(refinement.node),
+          "A field refinement must retain its actual guard, receiver and reaching write effects.");
+        if (invalid !== null) return invalid;
+      }
+    } else if (refinement.kind === "proven" && source?.kind === "ElementAccessExpression" && "index" in source.tsonic) {
+      const proved = provedLoops();
+      if (proved.kind !== "complete") return proved;
+      const proof = proofAt(proved.value.refinements, refinement.node);
+      if (proof.kind !== "complete") return proof;
+      const expected = proof.value;
+      if (expected === null || refinement.guards.length !== 1 || refinement.guards[0] !== expected.guards[0]) {
+        const stop = report("index-bound-proof-exact", at(refinement.node),
+          "An index bound must follow from the actual comparison and the same reaching MIR receiver and index.");
+        if (stop !== null) return stop;
+      }
+    } else if (source !== undefined) {
+      const stop = report("refinement-role-exact", at(refinement.node),
+        "A refinement must describe a selected field narrowing or an independently provable index check.");
+      if (stop !== null) return stop;
+    }
     if (refinement.kind === "unproven" && refinement.reason.kind === "invalidated") for (const invalidation of refinement.reason.sites) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -292,9 +432,42 @@ for (const violation of rows) {
     const output = chargeResultEntries(account, 1);
     if (output !== null) return output;
     integerNodes.add(integer.node); { const stop = node(integer.node); if (stop !== null) return stop; }
-    if (integer.range !== null && integer.range.minimum > integer.range.maximum) { const stop = report("integer-range-valid", at(integer.node), "An exact integer interval has ordered bigint endpoints."); if (stop !== null) return stop; }
-    if (integer.range !== null && integer.nonnegative && integer.range.maximum < 0n) {
+    const range = integer.range;
+    let minimum: bigint | null = null;
+    let maximum: bigint | null = null;
+    if (range !== null) {
+      const endpoints = chargeWork(account, 2);
+      if (endpoints !== null) return endpoints;
+      const first = range.minimum;
+      const last = range.maximum;
+      if (typeof first !== "bigint" || typeof last !== "bigint") {
+        const stop = report("integer-range-valid", at(integer.node), "An exact integer interval has ordered bigint endpoints.");
+        if (stop !== null) return stop;
+        continue;
+      }
+      const width = admitIntegerKey(first, work => chargeWork(account, work)) ?? admitIntegerKey(last, work => chargeWork(account, work));
+      if (width !== null) return width;
+      minimum = first;
+      maximum = last;
+    }
+    const nonnegative = integer.nonnegative;
+    if (minimum !== null && maximum !== null && minimum > maximum) {
+      const stop = report("integer-range-valid", at(integer.node), "An exact integer interval has ordered bigint endpoints.");
+      if (stop !== null) return stop;
+    } else if (maximum !== null && nonnegative && maximum < 0n) {
       { const stop = report("integer-proofs-consistent", at(integer.node), "A published interval and nonnegative proof cannot contradict one another."); if (stop !== null) return stop; }
+    } else if ((range !== null || nonnegative) && valueNodes.has(integer.node)) {
+      const proved = provedLoops();
+      if (proved.kind !== "complete") return proved;
+      const proof = proofAt(proved.value.ranges, integer.node);
+      if (proof.kind !== "complete") return proof;
+      const row = proof.value;
+      const matching = row !== null && (!nonnegative || row.range.minimum >= 0n)
+        && (range === null || row.range.minimum === minimum && row.range.maximum === maximum);
+      if (!matching) {
+        const stop = report("integer-proof-exact", at(integer.node), "A claimed integer interval or nonnegative index must be proved at its reached MIR value occurrence.");
+        if (stop !== null) return stop;
+      }
     }
   }
   let sameIntegerDomain = integerNodes.size === valueNodes.size;
@@ -322,22 +495,59 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     if (step !== null) return step;
 
     const site = at(loop.statement);
-    for (const endpoint of [loop.statement, loop.counterDeclaration, loop.start, loop.bound, loop.body]) {
+    for (const endpoint of [loop.statement, loop.counterDeclaration, loop.bound, loop.body]) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
-      if (!nodes.has(endpoint)) { const stop = report("counted-loop-endpoints-resolve", site, "All five counted-loop endpoints retain actual occurrences in this body."); if (stop !== null) return stop; }
+      if (!nodes.has(endpoint)) { const stop = report("counted-loop-endpoints-resolve", site, "A counted-loop anchor must retain an actual occurrence in its qualified body."); if (stop !== null) return stop; }
     }
     const statement = nodes.get(loop.statement);
     const counter = nodes.get(loop.counterDeclaration);
-    if (statement?.kind !== "ForStatement" || counter?.kind !== "VariableDeclaration" || counter.initializer?.id !== loop.start ||
-      statement.statement.id !== loop.body || statement.condition?.kind !== "BinaryExpression" || statement.condition.operatorToken.kind !== "LessThanToken" ||
-      statement.condition.right.id !== loop.bound || !resolvesCounter(statement.condition.left, counter.tsonic.declaration) ||
+    const startWork = chargeWork(account, 1);
+    if (startWork !== null) return startWork;
+    const start = loop.start;
+    const initialized = counter?.kind === "VariableDeclaration" && "declaration" in counter.tsonic && counter.initializer?.id === start.node
+      && start.body === (counter.tsonic.initializer ?? tir.body);
+    if (start.body === tir.body ? !nodes.has(start.node) : !initialized) {
+      const stop = report("counted-loop-endpoints-resolve", site, "A counted-loop anchor must retain an actual occurrence in its qualified body.");
+      if (stop !== null) return stop;
+    }
+    const syntax = statement?.kind === "ForStatement" && initialized && statement.statement.id === loop.body
+      ? countedSyntax(statement, account) : null;
+    if (syntax !== null && syntax.kind !== "complete") return syntax;
+    const selected = syntax?.value ?? null;
+    if (statement?.kind !== "ForStatement" || !initialized || selected === null
+      || selected.condition.right.id !== loop.bound || !resolvesCounter(selected.counter, counter.tsonic.declaration) ||
       statement.initializer?.kind !== "VariableDeclarationList" || statement.initializer.declarations.nodes.length !== 1 ||
-      statement.initializer.declarations.nodes[0]?.id !== counter.id || statement.incrementor === null ||
-      (statement.incrementor.kind !== "PostfixUnaryExpression" && statement.incrementor.kind !== "PrefixUnaryExpression") ||
-      statement.incrementor.operator !== "PlusPlusToken" || !resolvesCounter(statement.incrementor.operand, counter.tsonic.declaration)) {
+      statement.initializer.declarations.nodes[0]?.id !== counter.id || !resolvesCounter(selected.updated, counter.tsonic.declaration)
+      || selected.stepRead !== selected.updated && !resolvesCounter(selected.stepRead, counter.tsonic.declaration)) {
       { const stop = report("counted-loop-conditions-exact", site, "A counted loop retains its actual initialized counter, exclusive upper comparison and unit increment."); if (stop !== null) return stop; }
+      continue;
+    }
+    const proved = provedLoops();
+    if (proved.kind !== "complete") return proved;
+    const rows = proved.value.loops;
+    let lower = 0;
+    let upper: number = rows.length;
+    let matching = false;
+    while (lower < upper) {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      const middle = lower + Math.floor((upper - lower) / 2);
+      const proof: CountedLoopFact | undefined = rows[middle];
+      if (proof === undefined) break;
+      if (proof.statement < loop.statement) lower = middle + 1;
+      else if (proof.statement > loop.statement) upper = middle;
+      else {
+        matching = proof.counterDeclaration === loop.counterDeclaration && proof.start.body === start.body && proof.start.node === start.node
+          && proof.bound === loop.bound && proof.body === loop.body && proof.direction === loop.direction
+          && proof.comparison === loop.comparison && proof.step === loop.step;
+        break;
+      }
+    }
+    if (!matching) {
+      const stop = report("counted-loop-conditions-exact", site, "A counted loop must be proved by its entry's MIR control flow and owned counter storage.");
+      if (stop !== null) return stop;
     }
   }
 
@@ -352,6 +562,22 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     const step = chargeWork(account, 1);
     if (step !== null) return step;
  { const stop = node(read.node); if (stop !== null) return stop; } { const stop = place(read.place, at(read.node)); if (stop !== null) return stop; } { const stop = origins(read.origins, at(read.node)); if (stop !== null) return stop; } }
+  const readOriginsAt = (node: NodeId, place: PlaceId): OriginsId | DataflowStop | null => {
+    let lower = 0;
+    let upper = facts.origins.reads.length;
+    while (lower < upper) {
+      const probe = chargeWork(account, 1);
+      if (probe !== null) return probe;
+      const middle = lower + Math.floor((upper - lower) / 2);
+      const actual = facts.origins.reads[middle];
+      if (actual === undefined) return null;
+      const order = compareNumbers(actual.node, node) || compareNumbers(actual.place, place);
+      if (order < 0) lower = middle + 1;
+      else if (order > 0) upper = middle;
+      else return actual.origins;
+    }
+    return null;
+  };
   { const stop = ordered(facts.origins.subjects, "subjects-order", (left, right) => compareNumbers(left.node, right.node) || compareText(left.role, right.role) ||
     compareNullableNumber(left.path, right.path, -1), row => at(row.node)); if (stop !== null) return stop; }
   for (const subject of facts.origins.subjects) {
@@ -419,9 +645,16 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
   const checkArgument = (argument: ArgumentTransport, site: FactsSite): DataflowStop | null => {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-    { const stop = origins(argument.actual, site); if (stop !== null) return stop; } { const stop = path(argument.projection, site); if (stop !== null) return stop; }
+    if (argument.kind === "provided") {
+      const stop = origins(argument.actual, site) ?? path(argument.projection, site);
+      if (stop !== null) return stop;
+    } else if (argument.kind !== "omitted" || "authoredIndex" in argument || "repeated" in argument
+      || "passing" in argument || "actual" in argument || "projection" in argument) {
+      const stop = report("argument-transports-total", site, "An omitted formal carries no authored operand, passing mode, origins or projection.");
+      if (stop !== null) return stop;
+    }
     if (!Number.isSafeInteger(argument.parameterIndex) || argument.parameterIndex < 0 || Object.is(argument.parameterIndex, -0) ||
-      argument.authoredIndex !== null && (!Number.isSafeInteger(argument.authoredIndex) || argument.authoredIndex < 0 || Object.is(argument.authoredIndex, -0))) {
+      argument.kind === "provided" && (!Number.isSafeInteger(argument.authoredIndex) || argument.authoredIndex < 0 || Object.is(argument.authoredIndex, -0))) {
       { const stop = report("argument-transports-total", site, "A transport retains actual nonnegative authored and formal indices."); if (stop !== null) return stop; }
     }
     const identity = admitOwnerIdentity(argument.formal.owner, account);
@@ -447,16 +680,24 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     if (read !== null) return read;
     const block = validIndex(invocation.point.block, mir.blocks.length) ? mir.blocks[invocation.point.block] : undefined;
     const operation = invocation.point.statement === null ? block?.terminator : undefined;
-    if (operation?.kind !== "call" || operation.tir.body !== facts.execution.instance.body || operation.tir.node !== invocation.node) {
+    const syntax = nodes.get(invocation.node);
+    if (operation?.kind !== "call" || operation.callee.kind === "construction" || syntax?.kind === "NewExpression"
+      || syntax?.kind === "CallExpression" && "classConstruction" in syntax.tsonic
+      || operation.tir.body !== facts.execution.instance.body || operation.tir.node !== invocation.node) {
       const stop = report("cross-owner-qualified", site, "An invocation retains its actual MIR call occurrence and qualified source node.");
       if (stop !== null) return stop;
     }
-    const syntax = nodes.get(invocation.node);
-    const application = (syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression" || syntax?.kind === "TaggedTemplateExpression") && syntax.tsonic.application.kind === "decided"
-      ? syntax.tsonic.application.decision : null;
+    const phase = syntax?.kind === "CallExpression" || syntax?.kind === "TaggedTemplateExpression"
+      ? syntax.tsonic : null;
+    const application = phase !== null && "application" in phase && phase.application.kind === "decided" ? phase.application.decision : null;
     const authored = new Map<NodeId, number>();
-    if (syntax?.kind === "CallExpression" || syntax?.kind === "NewExpression") {
-      for (const [index, argument] of (syntax.arguments?.nodes ?? []).entries()) {
+    if (syntax?.kind === "CallExpression") {
+      const args = syntax.arguments;
+      if (args !== null && "kind" in args) {
+        const stop = report("cross-owner-qualified", site, "A layout quotation is not a runtime invocation.");
+        if (stop !== null) return stop;
+      }
+      for (const [index, argument] of (args === null || "kind" in args ? [] : args.nodes).entries()) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
@@ -481,7 +722,8 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
       { const stop = type(decision.result, site); if (stop !== null) return stop; } { const stop = type(decision.completion.completion, site); if (stop !== null) return stop; }
       if (decision.completion.yielded !== null) { const stop = type(decision.completion.yielded, site); if (stop !== null) return stop; }
       if (decision.completion.sent !== null) { const stop = type(decision.completion.sent, site); if (stop !== null) return stop; }
-      const selected = context.types.signatures[decision.api.signature];
+      const completion = context.types.signatures[decision.completion.signature];
+      const selected = Object.is(completion?.id, decision.completion.signature) ? completion : undefined;
       const receiver = facts.arena.contexts[alternative.context];
       const mappings = new Map<number, ParameterMapping>();
       const restAuthored = new Map<number, Set<number>>();
@@ -492,7 +734,23 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
         const growth = chargeResultEntries(account, 1);
         if (growth !== null) return growth;
         mappings.set(mapping.parameter, mapping);
-        if (mapping.kind === "rest") {
+        if (mapping.kind === "array-rest") {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const argument = operation?.kind === "call" ? operation.arguments[mapping.parameter] : undefined;
+          const incoming = receiver?.arguments[mapping.parameter];
+          let found = false;
+          if (argument?.kind === "value" && argument.operand.kind === "place" && incoming?.kind === "provided") {
+            const actual = readOriginsAt(invocation.node, argument.operand.place);
+            if (actual !== null && typeof actual !== "number") return actual;
+            found = actual === incoming.origins;
+          }
+          if (!found) {
+            const stop = report("context-arguments-total", site, "A native rest context retains the Origins of the actual assembled ABI operand.");
+            if (stop !== null) return stop;
+          }
+        }
+        if (mapping.kind === "rest" || mapping.kind === "array-rest") {
           const first = chargeResultEntries(account, 2);
           if (first !== null) return first;
           const authored = new Set<number>();
@@ -511,7 +769,7 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
       for (const mapping of decision.parameters) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (mapping.kind === "argument" && mapping.component !== null) {
+if ((mapping.kind === "argument" || mapping.kind === "converted-argument") && mapping.component !== null) {
         const components = consumed.get(mapping.argument);
         const output = chargeResultEntries(account, components === undefined ? 3 : 1);
         if (output !== null) return output;
@@ -533,7 +791,7 @@ if (argument.kind === "rest") {
       for (const mapping of decision.parameters) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (mapping.kind === "rest") {
+if (mapping.kind === "rest" || mapping.kind === "array-rest") {
         const output = chargeResultEntries(account, 2);
         if (output !== null) return output;
         const shapes: TransportShape[] = [];
@@ -568,35 +826,50 @@ if (!consumed.get(index)?.has(component)) {
         "Each invocation context retains every actual selected parameter and receiver slot."); if (stop !== null) return stop; }
       let previousAuthored: number | null = null;
       const supplied = new Map<number, number>();
-      const rests = new Map<number, ArgumentTransport[]>();
+      const rests = new Map<number, ProvidedTransport[]>();
       for (const argument of alternative.arguments) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
         { const stop = checkArgument(argument, site); if (stop !== null) return stop; }
-        if (argument.authoredIndex !== null) {
+        if (argument.kind === "provided") {
           if (previousAuthored !== null && compareNumbers(previousAuthored, argument.authoredIndex) > 0) { const stop = report("argument-transports-authored-order", site,
             "Transports retain authored actual evaluation order without inventing a flattened runtime slot."); if (stop !== null) return stop; }
           previousAuthored = argument.authoredIndex;
         }
         const parameter = selected?.parameters[argument.parameterIndex];
         const mapping = mappings.get(argument.parameterIndex);
-        if (parameter === undefined || parameter.declaration !== argument.parameter || parameter.passing !== argument.passing ||
-          mapping === undefined || mapping.kind !== "rest" && argument.repeated) { const stop = report("argument-transports-total", site,
+        const variadic = mapping?.kind === "rest" || mapping?.kind === "array-rest";
+        if ((selected !== undefined && (parameter === undefined || parameter.declaration !== argument.parameter
+          || (argument.kind === "provided" ? parameter.passing !== argument.passing : !parameter.acceptsOmission))) ||
+          mapping === undefined || argument.kind === "provided" && !variadic && argument.repeated) { const stop = report("argument-transports-total", site,
           "Transports retain complete selected formals, passing modes and effective actual components exactly once."); if (stop !== null) return stop; }
-        if (mapping !== undefined && (argument.authoredIndex === null || Number.isSafeInteger(argument.authoredIndex) && argument.authoredIndex >= 0 && !Object.is(argument.authoredIndex, -0))) {
-          const valid = mapping.kind === "argument" ? argument.authoredIndex === mapping.argument
-            : mapping.kind === "rest" ? argument.authoredIndex !== null && restAuthored.get(mapping.parameter)?.has(argument.authoredIndex) === true
-              : argument.authoredIndex === null;
+        const slot = receiver?.arguments[argument.parameterIndex];
+        const actualSlot = operation?.kind === "call" && operation.callee.kind === "direct" && application !== null
+          && mapping !== undefined && !variadic ? operation.arguments[argument.parameterIndex] : undefined;
+        if (actualSlot !== undefined && (actualSlot.kind === "omitted") !== (argument.kind === "omitted")) {
+          const stop = report("argument-transports-total", site, "A transport retains its actual MIR provided or omitted disposition.");
+          if (stop !== null) return stop;
+        }
+        if (argument.kind === "omitted") {
+          if ((mapping?.kind !== "default" && mapping?.kind !== "omitted") || receiver !== undefined && slot?.kind !== "omitted") {
+            const stop = report("argument-transports-total", site, "An omitted transport must match its selected omission and omitted context slot.");
+            if (stop !== null) return stop;
+          }
+        } else if (argument.kind === "provided" && mapping !== undefined &&
+          Number.isSafeInteger(argument.authoredIndex) && argument.authoredIndex >= 0 && !Object.is(argument.authoredIndex, -0)) {
+          const fixed = mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument";
+          const valid = fixed ? argument.authoredIndex === mapping.argument
+            : variadic && restAuthored.get(mapping.parameter)?.has(argument.authoredIndex) === true;
           const projection = argument.projection === null ? null : facts.arena.projections[argument.projection]?.projection;
-          if (!valid || mapping.kind !== "rest" && receiver !== undefined && receiver.arguments[argument.parameterIndex] !== argument.actual ||
-            mapping.kind === "argument" && (mapping.component === null ? argument.projection !== null
+          if (!valid || receiver !== undefined && (slot?.kind !== "provided" || !variadic && slot.origins !== argument.actual) ||
+            fixed && (mapping.component === null ? argument.projection !== null
               : !Number.isSafeInteger(mapping.component) || mapping.component < 0 || Object.is(mapping.component, -0) ||
                 projection?.kind !== "index" || projection.constant !== BigInt(mapping.component))) {
             { const stop = report("argument-transports-total", site, "A transport retains its actual selected argument, default, omission or rest mapping and correlated origins."); if (stop !== null) return stop; }
           }
         }
-        if (mapping?.kind === "rest") {
+        if (variadic && argument.kind === "provided") {
           const rows = rests.get(argument.parameterIndex);
           const output = chargeResultEntries(account, rows === undefined ? 2 : 1);
           if (output !== null) return output;
@@ -637,36 +910,51 @@ if (!consumed.get(index)?.has(component)) {
           "Rest transports retain every actual unconsumed tuple component or one symbolic repeated sequence, including known empty spreads."); if (stop !== null) return stop; }
       }
       const activation = alternative.resolution.activation;
-      const dependent = activation === null ? context.bindingDependentOf(decision.api.declaration) : null;
-      const environment: ArtifactBindings | null = activation !== null || dependent === true
-        ? { kind: "instantiated", bindings: decision.implementationBindings } : dependent === null ? null : { kind: "parametric" };
-      // The captured locations of an invocation are the rows of its activation body; a callee without an activation has none.
+      const environment: ArtifactBindings = { kind: "instantiated", bindings: decision.implementationBindings };
+      if (activation === null) {
+        const selectedBindings = admitArtifactIdentity(environment, account);
+        if (selectedBindings !== null) return selectedBindings;
+      }
       const actual = activation === null ? null : context.tirBody(activation);
       const captured = actual === null ? 0 : actual.captures.length;
       const activationValid = actual === null || activation === null || actual.body === activation.body && actual.owner === decision.api.declaration &&
-        sameBindings(actual.bindings, activation.bindings) && environment !== null && sameBindings(activation.bindings, environment);
+        sameBindings(actual.bindings, activation.bindings) && sameBindings(activation.bindings, environment);
       let provided = 0;
       for (const parameter of decision.parameters) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-if (parameter.kind === "argument") provided += 1;
+if (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument") provided += 1;
   }
       const summary = alternative.summary;
-      const selectedExecution = activation === null
-        ? summary.kind === "declared" && summary.execution.request.definition === decision.api.declaration &&
-          summary.execution.request.endpoint === decision.api.role && context.signatureIdOf(summary.execution.request) === decision.api.signature
-        : summary.kind === "body" && instanceKey(summary.execution.instance) === instanceKey(activation);
-      if (summaryDefinition(summary, context) !== decision.api.declaration || environment === null || !sameBindings(summaryBindings(summary), environment) ||
+      let selectedExecution = false;
+      if (activation !== null) selectedExecution = summary.kind === "body" && instanceKey(summary.execution.instance) === instanceKey(activation);
+      else if (summary.kind === "declared" && summary.execution.request.definition === decision.api.declaration
+        && summary.execution.request.endpoint === decision.api.role && Object.is(context.types.signatures[decision.api.signature]?.id, decision.api.signature)) {
+        const bound = context.signatureIdOf(summary.execution.request);
+        selectedExecution = bound !== null && (selected === undefined || Object.is(bound, selected.id));
+      }
+      if (summaryDefinition(summary, context) !== decision.api.declaration || !sameBindings(summaryBindings(summary), environment) ||
         !selectedExecution || !Object.is(summary.execution.provided, provided) || !activationValid) { const stop = report("summary-reference-exact", site,
         "An invocation names the actual selected declaration and exact instantiated summary environment."); if (stop !== null) return stop; }
       const captureSet = new Set<string>();
-      if (actual !== null) for (const row of actual.captures) {
+      if (actual !== null) for (let position = 0; position < actual.captures.length; position += 1) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
+        const row = actual.captures[position];
         if (row === undefined || !context.localExists(row.local)) {
           { const stop = report("capture-locations-exact", site, "An invocation capture retains its actual qualified local location."); if (stop !== null) return stop; }
           continue;
+        }
+        if (receiver !== undefined) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const selected = receiver.captures[position];
+          if (selected !== undefined && (selected.index !== position ||
+            (row.capture === "captured-value") !== ("origins" in selected))) {
+            const stop = report("capture-locations-exact", site, "A capture binds the actual selected caller value or location, never the other mode.");
+            if (stop !== null) return stop;
+          }
         }
         const output = chargeWork(account, row.local.body.length) ?? chargeResultEntries(account, 2);
         if (output !== null) return output;
@@ -682,7 +970,12 @@ if (parameter.kind === "argument") provided += 1;
     const step = chargeWork(account, 1);
     if (step !== null) return step;
 
-    { const stop = node(callback.node); if (stop !== null) return stop; } { const stop = checkArgument(callback.argument, at(callback.node)); if (stop !== null) return stop; }
+    { const stop = node(callback.node); if (stop !== null) return stop; }
+    if (callback.argument.kind !== "provided") {
+      const stop = report("argument-transports-total", at(callback.node), "A callback argument requires an actual provided transport.");
+      if (stop !== null) return stop;
+    }
+    { const stop = checkArgument(callback.argument, at(callback.node)); if (stop !== null) return stop; }
     for (const input of callback.inputs) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -720,17 +1013,16 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   let previousTransport = "";
   for (const activation of facts.origins.activations) {
     const work = chargeWork(account, 1 + activation.activation.body.length)
-      ?? admitArtifactIdentity(activation.activation.bindings, account)
-      ?? (activation.entry === null ? null : admitOwnerIdentity(activation.entry.formal.owner, account));
+      ?? admitArtifactIdentity(activation.activation.bindings, account);
     if (work !== null) return work;
+    const identity = argumentTransportKey(activation.entry, account);
+    if (identity.kind !== "complete") return identity;
     const instance = instanceKey(activation.activation);
-    const transport = transportKey(activation.entry);
+    const transport = identity.value;
     const comparison = chargeWork(account, instance.length + transport.length + previousInstance.length + previousTransport.length);
     if (comparison !== null) return comparison;
-    if (previousActivation !== null && (comparePoints(previousActivation.point, activation.point)
-      || compareNumbers(previousActivation.node, activation.node)
-      || compareText(previousInstance, instance) || compareNumbers(previousActivation.context, activation.context)
-      || compareNullableNumber(previousActivation.caller, activation.caller, -1) || compareText(previousTransport, transport)) >= 0) {
+    if (previousActivation !== null && compareBoundActivations(previousActivation, previousInstance, previousTransport,
+      activation, instance, transport) >= 0) {
       const stop = report("activations-order", at(activation.node), "Fact rows retain distinct canonical endpoint order.");
       if (stop !== null) return stop;
     }
@@ -750,6 +1042,10 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     if (activatedOwner === null || !context.definitionExists(activatedOwner)) { const stop = report("producer-resolves", site,
       "An activation retains its actual executed body and its existing owner declaration."); if (stop !== null) return stop; }
     if (activation.entry !== null) {
+      if (activation.entry.kind !== "provided") {
+        const stop = report("argument-transports-total", site, "An argument-sourced activation retains an actual provided transport.");
+        if (stop !== null) return stop;
+      }
       const stop = checkArgument(activation.entry, site);
       if (stop !== null) return stop;
       continue;
@@ -765,7 +1061,9 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
-      const selected = call.callee.kind === "body" ? call.callee.instance : call.callee.resolution.activation;
+      const selected = call.callee.kind === "body" ? call.callee.instance
+        : call.callee.kind === "construction" ? call.callee.execution.instance
+        : call.callee.kind === "virtual" ? null : call.callee.resolution.activation;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
         if (work !== null) return work;
@@ -773,6 +1071,16 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (selected === null || selected.body !== activated.body || !sameBindings(selected.bindings, activated.bindings)) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the complete selected instance of its actual MIR callee.");
         if (stop !== null) return stop;
+      } else if (call.callee.kind === "construction" || call.callee.kind === "body" && call.receiver !== null) {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        const receiver = facts.arena.contexts[activation.context]?.receiver;
+        const actual = call.receiver?.kind === "place" ? readOriginsAt(activation.node, call.receiver.place) : null;
+        if (actual !== null && typeof actual !== "number") return actual;
+        if (actual === null || receiver !== actual) {
+          const stop = report("cross-owner-qualified", site, "A construction activation retains its actual physical receiver argument.");
+          if (stop !== null) return stop;
+        }
       } else if (call.callee.kind !== "body" && !selectedActivations.has(selectedActivationKey(activation.point, activation.node, activation.context, activated))) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");
         if (stop !== null) return stop;
@@ -795,10 +1103,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     const body = construction.body === null ? "" : instanceKey(construction.body);
     const comparison = chargeWork(account, body.length + previousConstructionBody.length);
     if (comparison !== null) return comparison;
-    if (previousConstruction !== null && (compareNumbers(previousConstruction.node, construction.node)
-      || compareText(previousConstruction.root.body, construction.root.body) || compareNumbers(previousConstruction.root.node, construction.root.node)
-      || compareText(previousConstruction.allocation.body, construction.allocation.body) || compareNumbers(previousConstruction.allocation.node, construction.allocation.node)
-      || compareText(previousConstruction.implementation ?? "", construction.implementation ?? "") || compareText(previousConstructionBody, body)) >= 0) {
+    if (previousConstruction !== null && compareConstructionAlternatives(previousConstruction, previousConstructionBody, construction, body) >= 0) {
       const stop = report("constructions-order", at(construction.node), "Fact rows retain distinct canonical endpoint order.");
       if (stop !== null) return stop;
     }

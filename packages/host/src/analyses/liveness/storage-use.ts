@@ -5,8 +5,8 @@ import type { CaptureFact, LivenessFacts, LiveSegment, StoreLiveness } from "../
 import type { BlockId } from "../../ids/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { sameInstance } from "../../ir-types/index.js";
-import type { MirClosureCapture, MirTerminator } from "../../ir-mir/contract.js";
-import { localOwnershipOfMir } from "../../ir-mir/index.js";
+import type { MirTerminator } from "../../ir-mir/contract.js";
+import { localOwnershipOfMir, visitMirStorageExposures } from "../../ir-mir/index.js";
 import type { StorageUseDeps, StorageUseInput } from "./contract.js";
 import type { Analysis, Bits, Edge } from "./model.js";
 import { captureByLocation, defect, required, refusalOf, emptyBits, hasBit, lattice, placeFactsOf, placeOf, statementReads,
@@ -44,41 +44,28 @@ function escapesOf(analysis: Analysis, addressTaken: boolean[], captured: boolea
     if (targets === undefined) { targets = []; rows.set(local.source.local, targets); }
     targets.push(local.id);
   }
-  const captures = (list: readonly MirClosureCapture[]): void => {
-    for (const capture of list) {
-      if (!work(analysis)) return;
+  visitMirStorageExposures(analysis.body, {
+    admit: () => chargeWork(analysis.account, 1),
+    address: place => {
+      handOut(analysis, place, addressTaken);
+      return accountFailure(analysis.account);
+    },
+    capture: capture => {
       const location = captureByLocation(capture);
       handOut(analysis, capture.place, captured);
-      if (stopped(analysis)) return;
+      const stopped = accountFailure(analysis.account);
+      if (stopped !== null) return stopped;
       const root = placeOf(analysis, capture.place);
-      if (location && root.root !== null && !root.throughDeref && !setBit(analysis, analysis.escaped, root.root)) return;
+      if (location && root.root !== null && !root.throughDeref && !setBit(analysis, analysis.escaped, root.root))
+        return accountFailure(analysis.account);
       for (const local of sources.get(capture.local.body)?.get(capture.local.local) ?? []) {
-        if (!work(analysis)) return;
+        if (!work(analysis)) return accountFailure(analysis.account);
         captured[local] = true;
-        if (location && !setBit(analysis, analysis.escaped, local)) return;
+        if (location && !setBit(analysis, analysis.escaped, local)) return accountFailure(analysis.account);
       }
-    }
-  };
-  for (const block of analysis.body.blocks) {
-    if (!work(analysis)) return;
-    for (const statement of block.statements) {
-      if (!work(analysis)) return;
-      if (statement.kind !== "assign") continue;
-      if (statement.value.kind === "address-of") handOut(analysis, statement.value.place, addressTaken);
-      else if (statement.value.kind === "closure") captures(statement.value.captures);
-      if (stopped(analysis)) return;
-    }
-    const terminator = block.terminator;
-    if (terminator.kind === "call") {
-      for (const row of terminator.arguments) {
-        if (!work(analysis)) return;
-        if (row.kind === "place") handOut(analysis, row.place, addressTaken);
-        if (stopped(analysis)) return;
-      }
-      if (terminator.callee.kind === "body") captures(terminator.callee.captures);
-      if (stopped(analysis)) return;
-    }
-  }
+      return null;
+    },
+  });
 }
 function observed(analysis: Analysis, place: number, after: Bits): boolean {
   const facts = placeOf(analysis, place);
@@ -117,13 +104,18 @@ function reverseRows<Value>(analysis: Analysis, rows: Value[], first: number): b
 }
 function storeEdges(analysis: Analysis, terminator: MirTerminator, edges: readonly Edge[], entryOf: (target: BlockId) => Bits,
   block: BlockId, stores: StoreLiveness[], writes: boolean[]): boolean {
+  let previousStore: Edge | null = null;
   for (const edge of edges) {
     if (!work(analysis)) return false;
-    if (edge.writes === null) continue;
+    const place = edge.writes;
+    if (place === null) continue;
+    if (previousStore !== null && previousStore.role === edge.role && previousStore.target === edge.target
+      && previousStore.writes === place) continue;
     if (!resultRow(analysis)) return false;
     stores.push({ node: terminator.tir.node, point: { block, statement: null }, edge: edge.role,
-      observed: observed(analysis, edge.writes, entryOf(edge.target)) });
-    captureWrite(analysis, edge.writes, writes);
+      observed: observed(analysis, place, entryOf(edge.target)) });
+    captureWrite(analysis, place, writes);
+    previousStore = edge;
   }
   if (terminator.kind === "call") for (const row of terminator.arguments) {
     if (!work(analysis)) return false;
@@ -133,9 +125,9 @@ function storeEdges(analysis: Analysis, terminator: MirTerminator, edges: readon
   return true;
 }
 function scanBlock(analysis: Analysis, blockIndex: number, entryOf: (target: BlockId) => Bits, segments: LiveSegment[][],
-  stores: StoreLiveness[], reads: boolean[], writes: boolean[]): boolean {
+  stores: StoreLiveness[], reads: boolean[], writes: boolean[], resumed: readonly BlockId[]): boolean {
   const block = required(analysis.body.blocks[blockIndex], "a replay block is missing");
-  let current = terminatorBefore(analysis, block.terminator, entryOf);
+  let current = terminatorBefore(analysis, block.terminator, entryOf, resumed);
   if (stopped(analysis) || !work(analysis, analysis.body.locals.length)) return false;
   const ends = new Int32Array(analysis.body.locals.length).fill(-1);
   const firstSegments = new Map<number, number>();
@@ -186,7 +178,7 @@ function scanBlock(analysis: Analysis, blockIndex: number, entryOf: (target: Blo
   if (!reverseRows(analysis, stores, firstStore)) return false;
   const uses = emptyBits(analysis);
   if (stopped(analysis)) return false;
-  const edges = terminatorShape(analysis, block.terminator, uses);
+  const edges = terminatorShape(analysis, block.terminator, uses, resumed);
   return !stopped(analysis) && captureReads(analysis, uses, reads) && storeEdges(analysis, block.terminator, edges, entryOf, block.id, stores, writes);
 }
 function orderCaptures(analysis: Analysis, rows: readonly CaptureFact[]): readonly CaptureFact[] {
@@ -242,8 +234,9 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
     if ((addressTaken[local.id] === true || ownership === "external") && !setBit(analysis, analysis.escaped, local.id))
       return stoppedResult(input, account);
   }
+  const values = lattice(analysis);
   const solution = solve(body, execution.provided, {
-    direction: "backward", lattice: lattice(analysis), boundary: zero,
+    direction: "backward", lattice: values, boundary: zero,
     statement: (statement, state) => {
       const uses = emptyBits(analysis);
       if (stopped(analysis) || !statementReads(analysis, statement, uses)) return state;
@@ -252,7 +245,8 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
     terminator: (terminator, successors) => {
       if (!work(analysis, successors.length)) return zero;
       const entries = new Map(successors.map(row => [row.target, row.state]));
-      return terminatorBefore(analysis, terminator, target => required(entries.get(target), "a terminator successor has no entry state"));
+      return terminatorBefore(analysis, terminator, target => required(entries.get(target), "a terminator successor has no entry state"),
+        terminator.kind === "cleanup-resume" ? successors.map(row => row.target) : []);
     },
   }, account);
   if (solution.kind !== "complete") return refusalOf(execution, solution);
@@ -263,7 +257,35 @@ export function analyzeBodyStorageUse(deps: StorageUseDeps, input: StorageUseInp
   for (const [index] of body.blocks.entries()) {
     if (!work(analysis)) return stoppedResult(input, account);
     if (solution.value.reachable[index] !== true) continue;
-    if (!scanBlock(analysis, index, entryOf, segments, stores, reads, writes)) return stoppedResult(input, account);
+    const qualified = solution.value.qualifiedSuccessors;
+    if (qualified === undefined) {
+      if (!scanBlock(analysis, index, entryOf, segments, stores, reads, writes, [])) return stoppedResult(input, account);
+    } else {
+      if (!resultRow(analysis)) return stoppedResult(input, account);
+      const states = new Map<BlockId, Bits>();
+      const rows = qualified[index] ?? [];
+      for (let ordinal = 0; ordinal < rows.length; ordinal += 1) {
+        if (!work(analysis)) return stoppedResult(input, account);
+        const row = required(rows[ordinal], "a qualified successor state is missing");
+        const prior = states.get(row.target);
+        if (prior === undefined) {
+          if (!resultRow(analysis)) return stoppedResult(input, account);
+          states.set(row.target, row.state);
+        } else {
+          const selected = values.join(prior, row.state, account);
+          if (stopped(analysis)) return stoppedResult(input, account);
+          states.set(row.target, selected);
+        }
+      }
+      const block = required(body.blocks[index], "a qualified replay block is missing");
+      let resumed: BlockId[] = [];
+      if (block.terminator.kind === "cleanup-resume") {
+        if (!resultRow(analysis, 1 + states.size)) return stoppedResult(input, account);
+        resumed = [...states.keys()];
+      }
+      if (!scanBlock(analysis, index, target => required(states.get(target), "a qualified successor has no retained entry state"),
+        segments, stores, reads, writes, resumed)) return stoppedResult(input, account);
+    }
   }
   const locals: LivenessFacts["locals"][number][] = [];
   const bindings: LivenessFacts["bindings"][number][] = [];

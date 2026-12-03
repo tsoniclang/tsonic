@@ -193,6 +193,8 @@ export function textTextEdit(value: TextEdit): TextWork {
 
 export interface SyntaxTextContext {
   readonly reference: (node: SyntaxNode<TypedPhase>) => TextWork;
+  readonly checked: (node: import("../ir-hir/contract.js").HirNode) => TextWork;
+  readonly initializer: (value: import("../ir-tir/contract.js").TirDefaultInitializer) => TextWork;
 }
 
 export function textRange(value: TextRange): TextWork {
@@ -210,8 +212,14 @@ export function textSyntaxHeader(value: NodeHeader): readonly TextField[] {
 export function textNodeList<Item extends SyntaxNode<TypedPhase>>(
   value: NodeList<Item>, context: SyntaxTextContext, name: "NodeList" | "ModifierList" = "NodeList",
 ): TextWork {
+  return textNodeListWith(value, context.reference, name);
+}
+
+export function textNodeListWith<Item>(
+  value: NodeList<Item>, write: (item: Item) => TextWork, name: "NodeList" | "ModifierList",
+): TextWork {
   return deferred(value, () => record(name, [
-    field("loc", textRange(value.loc)), field("nodes", sequence(value.nodes, context.reference)),
+    field("loc", textRange(value.loc)), field("nodes", sequence(value.nodes, write)),
   ]));
 }
 

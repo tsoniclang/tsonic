@@ -1,29 +1,54 @@
-import type { Diagnostic, Result, UnitAnswerPosition, UnitRequest } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId } from "../ids/contract.js";
-import type { Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest } from "../ir-types/contract.js";
-import type { CheckedPhase, Declaration, HirBindingViews, HirBody, HirModuleBinding } from "../ir-hir/contract.js";
+import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { AtomicContribution, CaptureRow, ConstraintSet, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { BoundMethodCallee } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
+import type {
+  ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
+} from "./solve-pause.js";
+export type { OfferRequest };
 
 export interface InferenceLimits {
   readonly maximumVariablesPerGroup: number;
   readonly maximumAtomicContributionsPerGroup: number;
 }
 
+export interface StructuralTypingCuts {
+  readonly syntax: (node: HirNode) => boolean;
+  readonly body: (body: BodyId) => boolean;
+  readonly declaration: (definition: DefId) => boolean;
+  readonly parameterInitializer: (definition: DefId, index: number) => boolean;
+}
+
 export interface GroupDeps {
+  readonly structuralCuts: StructuralTypingCuts;
   readonly hirBody: (body: BodyId) => HirBody;
   readonly itemOf: (definition: DefId) => Declaration<CheckedPhase>;
   readonly bindings: readonly (readonly HirModuleBinding[])[];
   readonly graph: DataflowLimits;
 }
 
-export interface InferDeps extends GroupDeps, HirBindingViews {
+export interface InferenceInputs extends GroupDeps, HirBindingViews {
+  readonly cuts: CheckedTypingCuts;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
+  readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
-  readonly rules: RuleTable;
   readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
   readonly typeExpansion: TypeExpansionLimits;
   readonly limits: InferenceLimits;
+}
+
+export interface InferDeps<State> extends InferenceInputs {
+  readonly rules: RuleTable<State>;
+  readonly sourceFields: (body: BodyId) => CheckedSourceObjectFields | null;
+  readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
+  readonly staticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
+  readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
 }
 
 export interface DeclaredSignatureRequest {
@@ -33,31 +58,65 @@ export interface DeclaredSignatureRequest {
 
 export type ConstraintsRequest =
   | DeclaredSignatureRequest
+  | { readonly kind: "form-cut"; readonly definition: DefId; readonly at: NodeRef }
   | InferredPartRequest
-  | { readonly kind: "produceType"; readonly request: TypeProductionRequest };
+  | TypeProductionNeed;
 
 export type ConstraintsAnswer =
   | { readonly kind: "declaredSignatureOf"; readonly value: Signature }
   | InferredPartType
-  | { readonly kind: "produceType"; readonly value: TypeEvidence };
+  | TypeProductionAnswer;
 
 export type SolveRequest =
-  | DeclaredSignatureRequest
-  | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
+  | PlacementRequest
+  | MemberRuleNeed
+  | OfferRequest
+  | ConstructionSolveRequest;
 
-export type SolveAnswer =
+type PlacementRequest = DeclaredSignatureRequest | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
+export type PlacementAnswer =
   | { readonly kind: "declaredSignatureOf"; readonly value: Signature }
-  | { readonly kind: "placeSignature"; readonly value: Signature };
+  | { readonly kind: "placeSignature"; readonly value: PlacedSignature };
+
+export type ConstructionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
+  | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
+
+export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer;
 
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
   readonly requestBodies: readonly BodyId[];
+  readonly eligibleCandidates: readonly DiscoveredCandidates[];
   readonly requests: readonly [ConstraintsRequest, ...ConstraintsRequest[]];
 }
 
-export interface InferPaused {
+export interface AuthoredOfferDeps {
+  readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
+  readonly itemOf: (definition: DefId) => HirNode;
+  readonly structuralCuts: StructuralTypingCuts;
+}
+
+export type SelectAuthoredOffer = <Value, Next>(
+  deps: AuthoredOfferDeps, authored: AuthoredExecutableOffers, pressure: CallOfferPressure<Value>,
+  occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  read: (request: OfferRequest, resume: (answer: Signature) => Next) => Next,
+  applicationOf: (value: Value) => ApplicationDecision, finish: (value: Result<Value>) => Next,
+) => Next;
+
+export interface DiscoveredCandidates {
+  readonly lists: readonly HirCandidateList[];
+  readonly isConstruction: ((list: HirCandidateList) => boolean) | null;
+  readonly authored: ((node: NodeId) => AuthoredExecutableOffers | null) | null;
+}
+
+export interface PlacementPaused {
+  readonly kind: "placement";
   readonly unit: UnitRequest;
   readonly positions: readonly UnitAnswerPosition[];
+  readonly emissions: readonly UnitDiagnostic[];
   readonly group: InferenceGroup;
   readonly constraints: GroupConstraints;
   readonly contributions: readonly AtomicContribution[];
@@ -65,18 +124,47 @@ export interface InferPaused {
   readonly solved: readonly SolvedConstraint[];
   readonly checks: readonly RecordedCheck[];
   readonly captures: readonly (readonly CaptureRow[])[];
-  readonly requests: readonly [SolveRequest, ...SolveRequest[]];
+  readonly constructorCompletion: TyId | null;
+  readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
+  readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly constructionOf: ConstructionOf;
 }
+
+export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
+  | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>
+  | ConstructionSolvePause<SolveSuspension<InferDeps<State>, never, never, ConstructionSolveContinuation<State>>>;
+
+export interface ConstructionSolveContinuation<State> {
+  readonly resume: (answer: ConstructionSolveAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
+
+export interface OfferSolveContinuation<State> {
+  readonly resume: (signature: Signature) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
+
+export type MemberSolveContinuation<State> = SolveSuspension<InferDeps<State>, GroupConstraints, State>;
+
+export type SelectionConstraintContext = {
+  readonly occurrence: NodeRef;
+  readonly origin: Origin;
+} & ({ readonly kind: "member"; readonly method: BoundMethodCallee | null } | { readonly kind: "index" }
+  | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
+  | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
+  | { readonly kind: "construction"; readonly bindings: BindingVector });
 
 export interface GroupConstraints {
   readonly constraints: readonly ConstraintSet[];
   readonly outsideParts: readonly InferredPartType[];
+  readonly selectionContexts: readonly SelectionConstraintContext[];
 }
 
 export interface GroupSolution {
   readonly positions: readonly UnitAnswerPosition[];
+  readonly emissions: readonly UnitDiagnostic[];
   readonly solution: Solution;
   readonly contributions: readonly AtomicContribution[];
+  readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly constructionOf: ConstructionOf;
 }
 
 export type InferStep<Value, Request, Paused> = Step<Result<Value>, Request, Paused, Diagnostic>;
@@ -86,26 +174,26 @@ export type GroupsOf = (
   bodies: readonly BodyId[],
 ) => Result<readonly InferenceGroup[]>;
 
-export type ConstraintsOf = (
-  deps: InferDeps,
+export type ConstraintsOf = <State>(
+  deps: InferDeps<State>,
   group: InferenceGroup,
 ) => InferStep<GroupConstraints, ConstraintsRequest, ConstraintsPaused>;
 
-export type ResumeConstraintsOf = (
-  deps: InferDeps,
+export type ResumeConstraintsOf = <State>(
+  deps: InferDeps<State>,
   paused: ConstraintsPaused,
   answers: readonly ConstraintsAnswer[],
 ) => InferStep<GroupConstraints, ConstraintsRequest, ConstraintsPaused>;
 
-export type SolveGroup = (
-  deps: InferDeps,
+export type SolveGroup = <State>(
+  deps: InferDeps<State>,
   group: InferenceGroup,
   constraints: GroupConstraints,
   unit: UnitRequest,
-) => InferStep<GroupSolution, SolveRequest, InferPaused>;
+) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 
-export type ResumeSolveGroup = (
-  deps: InferDeps,
-  paused: InferPaused,
+export type ResumeSolveGroup = <State>(
+  deps: InferDeps<State>,
+  paused: InferPaused<State>,
   answers: readonly SolveAnswer[],
-) => InferStep<GroupSolution, SolveRequest, InferPaused>;
+) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;

@@ -37,9 +37,23 @@ export type NativeConversionResult =
   | { readonly kind: "constant"; readonly value: bigint }
   | { readonly kind: "fail"; readonly failure: CheckFailure };
 
+export type NativeArrayCarrier = "array" | "fixed-array";
+export type NativeHoldingCarrier = NativePrimitive | NativeArrayCarrier | "tuple";
+
 export interface NativeCarrierHolding {
-  readonly carrier: NativePrimitive;
+  readonly carrier: NativeHoldingCarrier;
   readonly holding: ReceiverAccess;
+}
+
+export interface NativeArrayExtent {
+  readonly carrier: NativeArrayCarrier;
+  readonly result: NativeIntegerPrimitive;
+}
+
+export interface NativeArrayConstruction {
+  readonly kind: "exact-length";
+  readonly extentFailure: CheckFailure;
+  readonly rangeCopy: "contiguous";
 }
 
 export interface NativeIntegerWidth {
@@ -102,6 +116,8 @@ export interface NativeConversion {
 
 export interface SelectedNativeFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
+  readonly arrayExtents: readonly NativeArrayExtent[];
+  readonly arrayConstruction: NativeArrayConstruction | null;
   readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
   readonly floatingFormats: readonly NativeFloatingFormat[];
   readonly integerOverflow: readonly NativeOverflow[];

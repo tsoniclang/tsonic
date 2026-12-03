@@ -78,6 +78,8 @@ export interface HirReadGroup1 {
   readonly record_57: HirReader<{ readonly kind: "member"; readonly origin: Types.MemberOrigin; }>;
   readonly record_58: HirReader<{ readonly kind: "declared"; readonly declaration: Ids.DefId; }>;
   readonly record_59: HirReader<{ readonly kind: "class-prototype"; readonly owner: Ids.DefId; }>;
+  readonly intrinsicMemberOrigin: HirReader<Extract<Types.MemberOrigin, { readonly kind: "intrinsic" }>>;
+  readonly sourceMemberOrigin: HirReader<Extract<Types.MemberOrigin, { readonly kind: "source-member" }>>;
 }
 export interface HirReadGroup2 {
   readonly record_60: HirReader<{ readonly kind: "mapped"; readonly owner: Ids.SourceNodeRef; readonly key: Types.MemberKey; }>;
@@ -99,11 +101,12 @@ export interface HirReadGroup2 {
   readonly record_76: HirReader<{ readonly kind: "awaited"; }>;
   readonly record_77: HirReader<Hir.HirDiagnosticRoot>;
   readonly record_78: HirReader<{ readonly kind: "write-fit"; readonly ordinal: number; readonly occurrence: Ids.NodeRef; readonly value: Ids.NodeRef; readonly destination: Ids.SourceNodeRef; readonly destinationType: Ids.TyId; }>;
-  readonly record_79: HirReader<{ readonly kind: "operator"; readonly ordinal: number; readonly occurrence: Ids.NodeRef; readonly operator: "!" | "!=" | "!==" | "%" | "&" | "*" | "**" | "+" | "-" | "/" | "<" | "<<" | "<=" | "==" | "===" | ">" | ">=" | ">>" | ">>>" | "^" | "delete" | "in" | "instanceof" | "typeof" | "void" | "|" | "~"; readonly operands: readonly Ids.NodeRef[] }>;
+  readonly record_79: HirReader<{ readonly kind: "operator"; readonly ordinal: number; readonly occurrence: Ids.NodeRef; readonly operator: "!" | "!=" | "!==" | "%" | "&" | "*" | "**" | "+" | "++" | "-" | "--" | "/" | "<" | "<<" | "<=" | "==" | "===" | ">" | ">=" | ">>" | ">>>" | "^" | "delete" | "in" | "instanceof" | "typeof" | "void" | "|" | "~"; readonly operands: readonly Ids.NodeRef[] }>;
   readonly record_80: HirReader<{ readonly kind: "index"; readonly ordinal: number; readonly occurrence: Ids.NodeRef; readonly receiver: Ids.NodeRef; readonly key: Ids.NodeRef; }>;
   readonly record_81: HirReader<Hir.TextRange>;
   readonly record_82: HirReader<Hir.NodeList<Hir.Expression<Hir.CheckedPhase>>>;
   readonly record_83: HirReader<Hir.HirCoreCarrier & { readonly role: "value"; readonly value: Hir.CheckedValue; }>;
+  readonly record_layout_quote: HirReader<Extract<Hir.CheckedAggregate, { readonly role: "layout-quote" }>>;
   readonly record_84: HirReader<Hir.HirCoreCapture>;
   readonly record_85: HirReader<{ readonly kind: "available"; readonly value: Ids.DefId | null; }>;
   readonly record_86: HirReader<{ readonly kind: "available"; readonly value: Hir.HirMarkersCapture; }>;
@@ -185,14 +188,13 @@ export interface HirReadGroup5 {
   readonly record_159: HirReader<{ readonly kind: "available"; readonly value: Ids.SourceNodeRef; }>;
   readonly record_160: HirReader<{ readonly kind: "available"; readonly value: Types.MemberKey; }>;
   readonly record_161: HirReader<{ readonly kind: "available"; readonly value: readonly Types.MemberOrigin[]; }>;
-  readonly record_162: HirReader<{ readonly kind: "available"; readonly value: readonly Ids.DefId[]; }>;
   readonly record_163: HirReader<{ readonly kind: "available"; readonly value: bigint; }>;
   readonly record_164: HirReader<{ readonly occurrence: Ids.SourceNodeRef; readonly bindings: Hir.CapturedFact<Types.BindingVector>; readonly kind: "data-layout"; readonly declaration: Hir.CapturedFact<Ids.DefId>; readonly fingerprint: Hir.CapturedFact<string>; readonly byteOrder: Hir.CapturedFact<"big" | "little">; readonly addressWidth: Hir.CapturedFact<32 | 64> }>;
   readonly record_165: HirReader<{ readonly kind: "available"; readonly value: Ids.DefId; }>;
   readonly record_166: HirReader<{ readonly kind: "available"; readonly value: string; }>;
   readonly record_167: HirReader<{ readonly kind: "available"; readonly value: "big" | "little"; }>;
   readonly record_168: HirReader<{ readonly kind: "available"; readonly value: 32 | 64; }>;
-  readonly record_169: HirReader<{ readonly occurrence: Ids.SourceNodeRef; readonly bindings: Hir.CapturedFact<Types.BindingVector>; readonly kind: "value"; readonly geometry: Hir.HirMemoryGeometryCapture; readonly fieldsExpression: Ids.SourceNodeRef | null; readonly fields: Hir.CapturedFact<readonly Ids.SourceNodeRef[]> }>;
+  readonly record_169: HirReader<{ readonly occurrence: Ids.SourceNodeRef; readonly bindings: Hir.CapturedFact<Types.BindingVector>; readonly kind: "value"; readonly geometry: Hir.HirMemoryGeometryCapture; readonly fieldExpressions: readonly Ids.SourceNodeRef[]; readonly fields: Hir.CapturedFact<readonly Ids.SourceNodeRef[]> }>;
   readonly record_170: HirReader<Hir.HirMemoryGeometryCapture>;
   readonly record_171: HirReader<{ readonly kind: "available"; readonly value: readonly Ids.SourceNodeRef[]; }>;
   readonly record_172: HirReader<{ readonly occurrence: Ids.SourceNodeRef; readonly bindings: Hir.CapturedFact<Types.BindingVector>; readonly kind: "array"; readonly geometry: Hir.HirMemoryGeometryCapture; readonly extentExpression: Ids.SourceNodeRef | null; readonly length: Hir.CapturedFact<bigint>; readonly runtimeBase: Hir.CapturedFact<"bigint" | "number">; readonly elementExpression: Ids.SourceNodeRef | null; readonly element: Hir.CapturedFact<Ids.SourceNodeRef> }>;
@@ -208,6 +210,7 @@ export interface HirReadGroup6 {
   readonly record_180: HirReader<Hir.NodeList<Hir.TypeParameterDeclaration<Hir.CheckedPhase>>>;
   readonly record_181: HirReader<Hir.NodeList<Hir.ParameterDeclaration<Hir.CheckedPhase>>>;
   readonly record_182: HirReader<Hir.CheckedClosure>;
+  readonly record_fieldSelector: HirReader<Hir.CheckedFieldSelector>;
   readonly record_183: HirReader<Hir.CheckedExpression>;
   readonly record_184: HirReader<Hir.CheckedProtocol>;
   readonly record_185: HirReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact; }>;
@@ -263,22 +266,24 @@ export interface HirReadGroup7 {
   readonly record_233: HirReader<Hir.NodeList<Hir.HeritageClause<Hir.CheckedPhase>>>;
   readonly record_234: HirReader<Hir.NodeList<Hir.ClassElement<Hir.CheckedPhase>>>;
   readonly record_235: HirReader<Hir.CheckedClass>;
-  readonly record_236: HirReader<Hir.HirHeritage>;
   readonly record_237: HirReader<Hir.CheckedClassExpression>;
   readonly record_238: HirReader<Hir.CheckedStaticBlock>;
   readonly record_239: HirReader<Hir.CheckedProperty>;
 }
 export interface HirReadGroup8 {
+  readonly arrayExtent: HirReader<Extract<Hir.CheckedMember, { readonly role: "array-extent" }>>;
   readonly record_240: HirReader<{ readonly core: Hir.HirCoreCapture; readonly role: "value"; readonly value: Hir.CheckedValue; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>;
   readonly record_241: HirReader<{ readonly kind: "available"; readonly value: Hir.HirApplication | null; }>;
   readonly record_242: HirReader<{ readonly core: Hir.HirCoreCapture; readonly role: "assignment-target"; readonly views: Hir.HirCheckerViews; readonly place: Hir.CapturedFact<Hir.HirStoragePlace>; readonly access: "read-write" | "write"; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>;
   readonly record_243: HirReader<Hir.NodeList<Hir.EnumMember<Hir.CheckedPhase>>>;
   readonly record_244: HirReader<Hir.CheckedEnum>;
   readonly record_245: HirReader<Hir.CheckedVariable>;
+  readonly patternVariable: HirReader<Hir.CheckedPatternVariable>;
+  readonly enumMember: HirReader<Hir.CheckedEnumMember>;
   readonly record_246: HirReader<Hir.CheckedExport>;
   readonly record_248: HirReader<{ readonly kind: "available"; readonly value: Hir.ImportTarget | null; }>;
   readonly record_249: HirReader<Hir.HirCoreCarrier & { readonly role: "value"; readonly value: Hir.CheckedValue; }>;
-  readonly record_250: HirReader<Hir.HirCoreCarrier & { readonly role: "heritage"; readonly type: Hir.CapturedFact<Ids.TyId>; readonly definition: Hir.CapturedFact<Ids.DefId>; }>;
+  readonly record_250: HirReader<Extract<Hir.CheckedInstantiation, { readonly role: "heritage" }>>;
   readonly record_251: HirReader<Hir.CheckedIteration>;
   readonly record_252: HirReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact | null; }>;
   readonly record_253: HirReader<Hir.NodeList<Hir.ExpressionWithTypeArguments<Hir.CheckedPhase>>>;
@@ -321,6 +326,7 @@ export interface HirReadGroup9 {
   readonly record_289: HirReader<Hir.NodeList<Hir.TemplateSpan<Hir.CheckedPhase>>>;
   readonly record_290: HirReader<Hir.NodeList<Hir.TemplateLiteralTypeSpan<Hir.CheckedPhase>>>;
   readonly record_291: HirReader<Hir.CheckedTypeAlias>;
+  readonly record_callableType: HirReader<Hir.CheckedCallableType>;
   readonly record_292: HirReader<Hir.CheckedTypeParameter>;
   readonly record_293: HirReader<Hir.NodeList<Hir.VariableDeclaration<Hir.CheckedPhase>>>;
   readonly record_294: HirReader<Hir.CheckedBindingList>;

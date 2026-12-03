@@ -24,7 +24,9 @@ export function textBodyInstance(value: BodyInstance): TextWork {
 }
 
 export function textConstantReference(value: ConstantReference): TextWork {
-  return deferred(value, () => record("ConstantReference", [
+  return deferred(value, () => value.context === "enum-member" ? record("EnumConstantReference", [
+    field("member", identity("def", value.member)), field("bindings", textArtifactBindings(value.bindings)),
+  ]) : record("ConstantReference", [
     field("initializer", textBodyInstance(value.initializer)), field("context", text(value.context)),
   ]));
 }
@@ -364,6 +366,10 @@ export function textMemberOrigin(value: MemberOrigin): TextWork {
         return record(value.kind, [
       field("owner", identity("def", value.owner)),
     ]);
+      case "intrinsic":
+        return record(value.kind, [field("symbol", text(value.symbol))]);
+      case "source-member":
+        return record(value.kind, [field("occurrence", textNodeRef(value.occurrence))]);
       case "mapped":
         return record(value.kind, [
       field("owner", textSourceNodeRef(value.owner)),

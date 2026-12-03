@@ -12,6 +12,7 @@ import { parseSources } from "../architecture/host/import-graph.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { runCase } from "../host-cases/case.mjs";
 import { compareCaseValues } from "../host-cases/compare.mjs";
+import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
@@ -22,7 +23,7 @@ const runtimeNames = ["index", "print", "parse", "text-data", "text-decisions", 
   "verify", "verify-contributions", "verify-solution", "inferred-parts", "capture-law", "text-errors"];
 const runtimeFiles = runtimeNames.map(name => resolve(emitted, `${name}.js`));
 const ownedSources = ["contract", ...runtimeNames].map(name => `${owner}/${name}.ts`).sort();
-const dependencies = ["ids", "diag", "ir-types", "ir-hir"];
+const dependencies = ["ids", "diag", "ir-types", "ir-hir", "step"];
 const coverageSession = new Session();
 const packageIdentity = "P[project]";
 const moduleIdentity = `M[${packageIdentity};source.ts]`;
@@ -102,6 +103,7 @@ const emptyScope = { classParameters: [], methodParameters: [], capturedParamete
 const signature = { id: 0, declaration: definition, owner: source, composition: null, kind: "call",
   typeParameters: [], receiver: null, parameters: [], result: 0 };
 const bodyTyping = { body, captures: [], signature: 0, completion: 0, yielded: null, sent: null };
+const selectedEndpoints = (advertised, api) => ({ advertised, advertisedSignature: advertised.signature, api, apiSignature: api.signature });
 const declarationFacts = { scope: emptyScope, parameterCount: 0, endpoints: [
   { declaration: definition, role: "advertised", signature: 0, body: null },
   { declaration: definition, role: "api-body", signature: 0, body },
@@ -109,16 +111,28 @@ const declarationFacts = { scope: emptyScope, parameterCount: 0, endpoints: [
 ] };
 
 function verificationInput(records = {}) {
-  const { declarations = [[definition, declarationFacts]], nominals = [],
+  const { declarations = [[definition, declarationFacts]], nominals = [], placements = [[body, signature.id]],
     nodes = [{ owner: source, ids: [0] }, { owner: { kind: "item", value: { owner: definition, node: 0 } }, ids: [0] }],
     locals = [{ body, ids: [0] }], ...input } = records;
   const declarationMap = new Map(declarations);
   const nominalMap = new Map(nominals);
+  const placed = new Map(placements);
   const nodeMap = new Map(nodes.map(row => [row.owner.kind === "body" ? `body:${row.owner.value.body}` : `item:${row.owner.value.owner}`, new Set(row.ids)]));
   const localMap = new Map(locals.map(row => [row.body, new Set(row.ids)]));
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
-    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [], ...input,
+    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
+    readySourceField: () => null, readyStaticField: () => null,
+    authoredCallOffersOf: () => null,
+    constructionOf: () => null,
+    selectedNativeFacts: {
+      carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
+      arrayExtents: [], arrayConstruction: null, allocationFailure: "observable",
+      constructionIdentity: "available", derivedFieldInitialization: "after-base",
+      arrayIndexFailure: "unwind", fixedArrayIndexFailure: "abort", absentAccessFailure: "abort", destinationCheck: "before-value",
+    },
+    ...input,
     declarationOf: value => declarationMap.get(value) ?? null, nominalOf: value => nominalMap.get(value) ?? null,
+    placedSignatureOf: value => placed.get(value) ?? null,
     nodeExists: value => !Object.is(value.value.node, -0) &&
       nodeMap.get(value.kind === "body" ? `body:${value.value.body}` : `item:${value.value.owner}`)?.has(value.value.node) === true,
     localExists: value => !Object.is(value.local, -0) && localMap.get(value.body)?.has(value.local) === true };
@@ -128,12 +142,87 @@ function violation(rule, site, field) {
   return { rule, site, detail: [{ kind: "text", value: field }] };
 }
 
+test("an index decision keeps its original operands, accessed views, holding and carrier failure", () => {
+  const types = { signatures: [signature], terms: [
+    { kind: "primitive", primitive: "bool" },
+    { kind: "primitive", primitive: "uint64" },
+    { kind: "array", readonly: false, element: 0 },
+    { kind: "fixed-array", element: 0, extent: { length: 3n, runtimeBase: "number" } },
+    { kind: "open", group, variable: 0 },
+    { kind: "array", readonly: true, element: 0 },
+    { kind: "open", group, variable: 1 },
+  ] };
+  const constraint = { body, index: 0 };
+  const key = { node: occurrence, candidate: null, role: { kind: "index" } };
+  const variable = { id: 0, occurrence, kind: "local", local: null };
+  const contribution = { key, reads: [0], bounds: [], constraint };
+  const selection = { carrier: "array", holding: "by-reference", receiver: 2, key: 1, read: null, write: 0, failure: "unwind", writeCheck: "before-value" };
+  const selected = (index, raw = {}, changes = {}) => {
+    const solution = { ...completeSolution(), variables: [{ variable: 0, value: evidence(1), error: null }],
+      constraints: [{ constraint, decision: { kind: "index", index } }] };
+    return verificationInput({ constraints: [constraintSet([{
+      kind: "index", occurrence, receiver: 2, key: 4, access: "write", result: 0, bindings: emptyBindings, ...raw,
+    }], [variable])], types, solution, bindingScopes: [emptyScope], contributions: [contribution], ...changes });
+  };
+  const native = selected(selection);
+  fullEqual(product.verifyInference(native), [], "mutable native array write does not read");
+  const fixed = selected({ ...selection, carrier: "fixed-array", holding: "in-place", receiver: 3, read: 0, failure: "abort" },
+    { receiver: 3, access: "read-write" });
+  fullEqual(product.verifyInference(fixed), [], "fixed array update uses its own failure and both views");
+  const referenceFixed = selected({ ...fixed.solution.constraints[0].decision.index, holding: "by-reference" },
+    { receiver: 3, access: "read-write" }, { selectedNativeFacts: { ...native.selectedNativeFacts,
+      carrierHolding: [{ carrier: "fixed-array", holding: "by-reference" }] } });
+  fullEqual(product.verifyInference(referenceFixed), [], "a fixed extent does not select in-place holding");
+  const read = selected({ ...selection, receiver: 5, read: 0, write: null, writeCheck: null }, { receiver: 5, access: "read" });
+  fullEqual(product.verifyInference(read), [], "a readonly native array has a read but no write");
+  fullEqual(product.parseSolution(product.printSolution(native.solution)), { kind: "parsed", value: native.solution },
+    "a runtime index is data, not a named member key");
+  for (const [index, raw, changes] of [
+    [{ ...selection, read: 0 }], [{ ...selection, failure: "abort" }], [{ ...selection, key: 0 }],
+    [{ ...selection, carrier: "fixed-array" }], [{ ...selection, holding: "in-place" }],
+    [selection, {}, { selectedNativeFacts: { ...native.selectedNativeFacts, carrierHolding: [] } }],
+    [{ ...selection, write: null }], [{ ...selection, writeCheck: "after-value" }],
+    [{ ...selection, receiver: 0 }, { receiver: 0 }],
+    [{ ...selection, key: 0 }, { key: 0 }, { contributions: [{ ...contribution, reads: [] }] }],
+    [{ ...selection, receiver: 5 }, { receiver: 5 }], [selection, { result: 1 }],
+  ]) {
+    fullEqual(product.verifyInference(selected(index, raw, changes)), [violation("operation-types", { kind: "constraint", constraint }, "index")],
+      "crossed index decision cannot authorize this access");
+  }
+  for (const reads of [{ ...contribution, reads: [] }, { ...contribution, bounds: [0] }]) {
+    const forged = selected(selection, {}, { contributions: [reads] });
+    fullEqual(product.verifyInference(forged).filter(found => found.rule === "contribution-footprint-complete"),
+      [violation("contribution-footprint-complete", { kind: "contribution", key }, "bounds")],
+      "the declared work must identify the actual open read and no writeback variable");
+  }
+  const selectedResult = (finalType, outputOccurrence = occurrence, bounds = [1]) => {
+    const authored = selected(selection, { result: 6 });
+    const check = { variable: 1, contribution: key,
+      bound: { variable: 1, contribution: key, kind: "producer", value: evidence(0), error: null },
+      outcome: { kind: "satisfied", embedding: { kind: "identity" } } };
+    return { ...authored, constraints: [constraintSet(authored.constraints[0].constraints,
+      [variable, { id: 1, occurrence: outputOccurrence, kind: "local", local: null }])],
+      solution: { ...authored.solution, variables: [...authored.solution.variables,
+        { variable: 1, value: evidence(finalType), error: null }], checks: bounds.length === 0 ? [] : [check] },
+      contributions: [{ ...contribution, bounds }] };
+  };
+  fullEqual(product.verifyInference(selectedResult(0)), [], "the authored index produces exactly its selected element");
+  fullEqual(product.verifyInference(selectedResult(1)), [violation("operation-types", { kind: "constraint", constraint }, "index")],
+    "the output variable cannot select an unrelated key carrier");
+  for (const invalid of [selectedResult(0, occurrence, []), selectedResult(0, { ...occurrence, node: occurrence.node + 1 })]) {
+    fullEqual(product.verifyInference(invalid).filter(found => found.rule === "contribution-footprint-complete"),
+      [violation("contribution-footprint-complete", { kind: "contribution", key }, "bounds")],
+      "the output bound must belong to the same index occurrence");
+  }
+});
+
 const groupSite = { kind: "group", group };
 const bodySite = { kind: "body", body };
 const variableSite = variable => ({ kind: "variable", group, variable });
 const constraintSite = index => ({ kind: "constraint", constraint: { body, index } });
 const localVariable = id => ({ kind: "local", id, occurrence, local: null });
 const completeSolution = () => ({ group, variables: [], constraints: [], checks: [], bodies: [bodyTyping] });
+const parameterFacts = declarations => declarations.map(declaration => [declaration, { scope: emptyScope, parameterCount: null, endpoints: [] }]);
 const checkedRules = new Set();
 const exercisedPorts = new Set();
 const inputArms = { constraints: new Set(), variables: new Set(), contributions: new Set() };
@@ -183,10 +272,43 @@ test("group ownership, stable variable namespaces and final record totality have
   [violation("solution-order", variableSite(0), "variables")]);
 });
 
+test("closed and variable storage equality operands must agree with the final literal carrier and recorded demand", () => {
+  const variable = { id: 0, kind: "literal", occurrence,
+    value: { kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero: false } } };
+  const other = { ...localVariable(1), occurrence: { body, node: 1 } };
+  const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "open", group, variable: 0 },
+    { kind: "open", group, variable: 1 }, { kind: "primitive", primitive: "int64" }], signatures: [signature] };
+  const final = { variable: 0, ...inferenceValue() };
+  const otherFinal = { variable: 1, ...inferenceValue() };
+  const key = { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } };
+  const constraint = { body, index: 0 };
+  const bound = { ...inferenceValue(), contribution: key, variable: 0, kind: "demand" };
+  const check = { variable: 0, contribution: key, bound, outcome: { kind: "satisfied", embedding: { kind: "identity" } } };
+  const solved = { constraint, decision: { kind: "eq", equivalent: true } };
+  for (const [left, reads] of [[0, []], [2, [1]]]) {
+    const original = { types, nodes: [{ owner: source, ids: [0, 1] }],
+      constraints: [constraintSet([{ kind: "eq", occurrence, left, right: 1 }], [variable, other])],
+      contributions: [{ key, reads, bounds: [0], constraint }],
+      solution: { ...completeSolution(), variables: [final, otherFinal], constraints: [solved], checks: [check] } };
+    fullEqual(product.verifyInference(verificationInput(original)), [], "the actual agreed carrier");
+    const apply = changed => product.verifyInference(verificationInput({ ...original, solution: { ...original.solution, ...changed } }));
+    assert.ok(apply({ constraints: [{ ...solved, decision: { ...solved.decision, equivalent: false } }] })
+      .some(row => row.rule === "operation-types"));
+    assert.ok(apply({ variables: [{ ...final, value: evidence(3) }, otherFinal] }).some(row => row.rule === "operation-types"));
+    assert.ok(apply({ variables: [otherFinal] }).some(row => row.rule === "operation-types"));
+    assert.ok(apply({ checks: [{ ...check, bound: { ...bound, kind: "producer" } }] }).some(row => row.rule === "check-recorded"));
+    assert.ok(apply({ checks: [{ ...check, bound: { ...bound, value: evidence(3) } }] }).some(row => row.rule === "check-recorded"));
+    const misdirected = product.verifyInference(verificationInput({ ...original,
+      contributions: [{ ...original.contributions[0], constraint: { body, index: 1 } }] }));
+    assert.equal(misdirected.some(row => row.rule === "constraint-reference"), true);
+    assert.equal(misdirected.some(row => row.rule === "check-recorded"), true);
+  }
+});
+
 test("duplicate inventories and each stable group ordering retain their complete positional findings", () => {
   const equality = { kind: "eq", occurrence, left: 0, right: 0 };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const set = { ...constraintSet([equality], [localVariable(0)]), candidates: [{ id: 0, candidates: [candidate] }] };
   ruleCase("group-ownership", { constraints: [set] }, { constraints: [set, set] }, [
     violation("group-ownership", bodySite, "constraints"),
@@ -261,7 +383,7 @@ test("constraint, candidate and contribution references are qualified complete r
   ruleCase("contribution-reads-bounds-declared", original, { ...original, contributions: [{ ...contribution, reads: [0] }] },
     [violation("contribution-reads-bounds-declared", { kind: "contribution", key }, "reads")]);
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null, typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0, candidates: [candidate] }] };
   ruleCase("candidate-reference", { constraints: [set] }, { constraints: [{ ...set, candidates: [] }] },
@@ -270,9 +392,119 @@ test("constraint, candidate and contribution references are qualified complete r
     [violation("candidate-order", bodySite, "ordinal")]);
 });
 
+test("authored native callable offers use the first fit and retain the physical implementation", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { printMir, parseMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { printFacts, parseFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  for (const [types, expected, argument] of [
+    [["boolean", "true", "boolean"], 0, "flag"], [["true", "boolean", "boolean"], 1, "flag"],
+    [["boolean", "true", "boolean"], 0, "true"], [["number", "1", "number"], 0, "1"],
+  ]) {
+    const source = types.map(type => `function choose(flag: ${type}): boolean;`).join("\n")
+      + `\nfunction choose(flag: ${types[2]}): boolean { return ${types[2] === "number" ? "true" : "flag"}; }`
+      + `\nexport function use(flag: boolean): boolean { return ${expected === 0 ? "choose" : "(choose)"}(${argument}); }`;
+    const input = analysisInput(fixture, "sdk-minimal", source, ["use"]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+    const written = checked.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [first, second, third, implementation, use] = written.tree.statements.nodes;
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.owner === use.tsonic.definition);
+    const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+    const native = call.callee;
+    assert.equal(native.kind, "direct");
+    const { decision, activation } = native.resolution;
+    assert.equal(decision.candidate, expected);
+    assert.equal(decision.advertised.declaration, [first, second, third][expected].tsonic.definition);
+    assert.equal(decision.advertised.role, "advertised");
+    assert.equal(decision.advertised.body, null);
+    assert.equal(decision.api.declaration, implementation.tsonic.definition);
+    assert.equal(decision.api.role, "api-body");
+    assert.equal(activation.body, implementation.tsonic.body);
+    assert.equal(decision.completion.signature, decision.api.signature);
+    if (argument === "flag") {
+      assert.deepEqual(decision.parameters, [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }]);
+    } else {
+      const [mapping] = decision.parameters;
+      const { index } = result.value;
+      const formal = index.types.signatures[decision.completion.signature].parameters[0];
+      const from = index.types.terms[mapping.conversion.from];
+      assert.equal(from.kind, "literal");
+      assert.deepEqual(mapping, { kind: "converted-argument", parameter: 0, argument: 0, component: null,
+        passing: "by-value", conversion: { from: mapping.conversion.from, to: formal.type, kind: "literal-fit" } });
+      const value = call.arguments[0];
+      assert.equal(value.kind, "value");
+      assert.equal(value.operand.kind, "place");
+      const conversion = body.mir.blocks.flatMap(row => row.statements).find(statement =>
+        statement.kind === "assign" && statement.place === value.operand.place && statement.value.kind === "convert");
+      assert.equal(conversion?.value.to, formal.type);
+      for (const [print, parse, source] of [
+        [printTir, parseTir, body.tir], [printMir, parseMir, body.mir], [printFacts, parseFacts, body.facts[0]],
+        [value => printModuleBodies(index, value), text => parseModuleBodies(index, text), module],
+      ]) {
+        const text = print(source);
+        const decoded = parse(text);
+        assert.equal(decoded.kind, "parsed");
+        assert.equal(print(decoded.value) === text, true);
+      }
+    }
+    assert.equal(decision.advertised.declaration === third.tsonic.definition, false);
+    assert.equal(result.value.index.bodies.some(row => row.owner === first.tsonic.definition || row.owner === second.tsonic.definition
+      || row.owner === third.tsonic.definition), false);
+  }
+});
+
+test("an authored selection refuses a crossed offer or a forged scalar conversion", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function choose(flag: boolean): boolean;
+    function choose(flag: true): boolean;
+    function choose(flag: boolean): boolean { return flag; }
+    export function use(): boolean { return choose(true); }
+  `, ["use"]);
+  const original = pipelineWiring.infer.resumeSolveGroup;
+  for (const [wrong, cause] of [["offer", "endpoint-agreement"], ["conversion", "parameter-mapping-total"]]) {
+    let replaced = 0;
+    pipelineWiring.infer.resumeSolveGroup = (deps, paused, answers) => {
+      const result = original(deps, paused, answers);
+      if (paused.kind !== "placement" || result.kind !== "done" || result.value.kind !== "ok") return result;
+      const { solution } = result.value.value;
+      const constraints = solution.constraints.map(row => {
+        if (row.decision.kind !== "call") return row;
+        const application = row.decision.application;
+        const mapping = application.parameters[0];
+        if (mapping?.kind !== "converted-argument" || mapping.component !== null) return row;
+        replaced += 1;
+        const bad = wrong === "offer" ? { ...application, candidate: 1 }
+          : { ...application, parameters: [{ ...mapping, conversion: { ...mapping.conversion, to: mapping.conversion.from } }] };
+        return { ...row, decision: { ...row.decision, application: bad } };
+      });
+      return { ...result, value: { ...result.value, value: { ...result.value.value, solution: { ...solution, constraints } } } };
+    };
+    try {
+      assert.throws(() => analyzeHostProgram(input), new RegExp(`The completed inference group violates ${cause}\\.`));
+      assert.equal(replaced, 1);
+    } finally {
+      pipelineWiring.infer.resumeSolveGroup = original;
+    }
+  }
+});
+
 test("candidate inventories retain HIR original ordinals instead of dense list positions", () => {
   const candidate = { declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const input = ordinals => verificationInput({ constraints: [{ ...constraintSet(),
     candidates: [{ id: 0, candidates: ordinals.map(ordinal => ({ ...candidate, ordinal })) }] }] });
   for (const ordinals of [[1], [2, 4], [0, 3, 6, 9]])
@@ -333,7 +565,7 @@ test("ordinary peer arena holes retain missing rows through the one canonical ve
   check({ terms: [primitive, array], signatures: [] }, [], [constraintSet([{ ...equality, left: 1, right: 1 }])]);
   check({ terms: indirectType, signatures: [] }, [missingRoot, missingType], [constraintSet([{ ...equality, left: 1, right: 1 }])]);
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const candidateSet = { ...constraintSet(), candidates: [{ id: 0, candidates: [candidate] }] };
   check({ terms: [primitive], signatures: [signature] }, [], [candidateSet]);
   check({ terms: [primitive], signatures: new Array(1) },
@@ -386,7 +618,7 @@ test("open variable references keep their numeric domain through actual type and
   const variable = localVariable(0);
   const equality = root => ({ kind: "eq", occurrence, left: root, right: 0 });
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const rows = value => {
     const open = { kind: "open", group, variable: value };
     const terms = [primitive, open];
@@ -430,7 +662,7 @@ test("open variable references keep their numeric domain through actual type and
 test("all actual declaration occurrences use the same genuine reference reader even before selection", () => {
   const missing = `D[${moduleIdentity};absent]`;
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const set = { ...constraintSet(), candidates: [{ id: 0, candidates: [candidate] }] };
   ruleCase("qualified-reference", { constraints: [set] }, { constraints: [{ ...set,
     candidates: [{ id: 0, candidates: [{ ...candidate, declaration: missing }] }] }] },
@@ -469,7 +701,7 @@ test("the seven final-record footprint kinds retain every dependency and explici
   const rows = [
     [{ kind: "eq", occurrence, left: 3, right: 4 }, { kind: "equality", direction: "left-to-right" }, [0, 1]],
     [{ kind: "eq", occurrence, left: 4, right: 3 }, { kind: "equality", direction: "right-to-left" }, [0, 1]],
-    [{ kind: "flow", occurrence, from: 1, to: 2, role: "assignment", bindings: emptyBindings }, { kind: "flow" }, [0, 1]],
+    [{ kind: "flow", occurrence, from: 1, to: 2, role: "initialization", bindings: emptyBindings }, { kind: "flow" }, [0, 1]],
     [{ kind: "literal", occurrence, value: { kind: "string", value: "value" }, destination: 3 }, { kind: "literal" }, [0]],
     [{ kind: "op", occurrence, operator: "+", operands: [3, 0], result: 2, permissionScope: null }, { kind: "operator" }, [0, 1]],
     [{ kind: "default", occurrence, variable: 1, rule: "local-producers", type: 3 }, { kind: "default" }, [0, 1]],
@@ -484,6 +716,12 @@ test("the seven final-record footprint kinds retain every dependency and explici
       reads: [], bounds: bounds.slice(0, -1) }] },
     [violation("contribution-footprint-complete", { kind: "contribution", key }, "bounds")], `${constraint.kind} declared-type footprint`);
   }
+  const write = { kind: "flow", occurrence, from: 1, to: 2, role: "assignment", bindings: emptyBindings };
+  const writeSite = { kind: "contribution", key: { node: occurrence, candidate: null, role: { kind: "flow" } } };
+  const fit = { key: writeSite.key, reads: [0, 1], bounds: [], constraint: { body, index: 0 } };
+  const writeInput = { constraints: [constraintSet([write], variables)], contributions: [fit], types, bindingScopes: [emptyScope] };
+  ruleCase("contribution-footprint-complete", writeInput, { ...writeInput, contributions: [{ ...fit, reads: [0], bounds: [1] }] },
+    [violation("contribution-footprint-complete", writeSite, "bounds")], "a value flows to the existing write destination, not into its type selection");
   const flow = { kind: "flow", occurrence, from: 3, to: 4, role: "initialization", bindings: emptyBindings };
   const discharge = { kind: "discharge", occurrence, checkerDiagnostic: 0, obligations: [{ body, index: 1 }, { body, index: 0 }] };
   const key = { node: occurrence, candidate: null, role: { kind: "discharge" } };
@@ -497,6 +735,53 @@ test("the seven final-record footprint kinds retain every dependency and explici
   fullEqual(product.verifyInference(verificationInput({ constraints: [constraintSet([closed])], types: cyclicTypes,
     contributions: [{ key: { node: occurrence, candidate: null, role: { kind: "equality", direction: "left-to-right" } },
       reads: [], bounds: [], constraint: { body, index: 0 } }] })), [], "cyclic type closure is iterative and does not invent an open variable");
+});
+
+test("a native literal default projects its exact final read; explicit defaults still write their bounds", () => {
+  const literal = { kind: "literal", id: 0, occurrence,
+    value: { kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false } } };
+  const constraint = { kind: "default", occurrence, variable: literal.id, rule: "literal-native-default", type: null };
+  const reference = { body, index: 0 };
+  const contribution = { key: { node: occurrence, candidate: null, role: { kind: "default" } },
+    reads: [literal.id], bounds: [], constraint: reference };
+  const solution = { ...completeSolution(), variables: [{ variable: 0, ...inferenceValue() }],
+    constraints: [{ constraint: reference, decision: { kind: "default", type: 0 } }] };
+  const input = { constraints: [constraintSet([constraint], [literal])], contributions: [contribution], solution,
+    types: { terms: [{ kind: "primitive", primitive: "int64" }, { kind: "primitive", primitive: "float64" }], signatures: [signature] } };
+  ruleCase("contribution-footprint-complete", input,
+    { ...input, contributions: [{ ...contribution, reads: [], bounds: [literal.id] }] },
+    [violation("contribution-footprint-complete", { kind: "contribution", key: contribution.key }, "bounds"),
+      violation("check-recorded", { kind: "contribution", key: contribution.key }, "checks")], "a projected default has no second producer");
+  ruleCase("decision-kind", input, { ...input, solution: { ...solution, constraints: [
+    { constraint: reference, decision: { kind: "default", type: 1 } },
+  ] } }, [violation("decision-kind", constraintSite(0), "decision")], "the projected type is the actual final read");
+  const discharge = { kind: "discharge", occurrence, checkerDiagnostic: 0, obligations: [reference] };
+  const cumulative = { ...contribution, key: { ...contribution.key, role: { kind: "discharge" } }, constraint: { body, index: 1 } };
+  const nested = { ...input, solution: null, constraints: [constraintSet([constraint, discharge], [literal])], contributions: [cumulative] };
+  ruleCase("contribution-footprint-complete", nested, { ...nested, contributions: [{ ...cumulative, reads: [] }] },
+    [violation("contribution-footprint-complete", { kind: "contribution", key: cumulative.key }, "bounds")], "transitive evidence retains the native default read");
+});
+
+test("a checked signature completion retains its exact resolved void decision and read", () => {
+  const part = { definition, part: { kind: "return" } };
+  const variable = { kind: "signature", id: 0, occurrence, signature: part };
+  const constraint = { kind: "default", occurrence, variable: 0, rule: "signature-producers", type: 0 };
+  const reference = { body, index: 0 };
+  const contribution = { key: { node: occurrence, candidate: null, role: { kind: "default" } },
+    reads: [0], bounds: [], constraint: reference };
+  const solution = { ...completeSolution(), variables: [{ variable: 0,
+    value: { ...evidence(), category: { kind: "dynamic" } }, error: null }],
+    constraints: [{ constraint: reference, decision: { kind: "default", type: 0 } }] };
+  const input = { group: { id: group, bodies: [body], signatures: [part] },
+    types: { terms: [{ kind: "intrinsic", intrinsic: "void" }, { kind: "primitive", primitive: "bool" }], signatures: [signature] },
+    constraints: [constraintSet([constraint], [variable])], contributions: [contribution], solution };
+  ruleCase("decision-kind", input, { ...input, solution: { ...solution, constraints: [
+    { constraint: reference, decision: { kind: "default", type: 1 } },
+  ] } }, [violation("decision-kind", constraintSite(0), "decision")], "no-value default can't borrow a value type");
+  ruleCase("contribution-footprint-complete", input, { ...input, solution: null,
+    contributions: [{ ...contribution, reads: [] }] },
+  [violation("contribution-footprint-complete", { kind: "contribution", key: contribution.key }, "bounds")],
+  "no-value default must read its actual final type");
 });
 
 test("typed bad numeric references reach their actual verifier without text normalization", () => {
@@ -560,7 +845,7 @@ test("discharge reaching any selected relationship is a direct component law, no
   const selected = [
     { kind: "member", occurrence, receiver: 1, key: { kind: "text", value: "closed" }, access: "read", result: 2, origins: [], bindings: emptyBindings },
     { kind: "index", occurrence, receiver: 1, key: 0, access: "read", result: 2, bindings: emptyBindings },
-    { kind: "construct-literal", occurrence, construction: "object", parts: [], destination: 1, result: 2 },
+    { kind: "construct-literal", occurrence, construction: "object", parts: [], destination: 1, result: 2, inferredResult: null },
     { kind: "call", occurrence, application }, { kind: "construct", occurrence, application },
     { kind: "protocol", occurrence, protocol: "iterate", asynchronous: false, subject: 1, operands: [], result: 2, bindings: emptyBindings },
   ];
@@ -579,7 +864,6 @@ test("discharge reaching any selected relationship is a direct component law, no
 test("type and signature closure follows every actual arena edge without traversing IDs as inline records", () => {
   const nominal = `D[${moduleIdentity};Model]`;
   const enumeration = `D[${moduleIdentity};Choice]`;
-  const parameter = { owner: nominal, index: 0 };
   const parameterDeclaration = `D[${moduleIdentity};Model/T]`;
   const memberOrigins = [{ kind: "declared", declaration: `D[${moduleIdentity};Model/field]` }];
   const member = { key: { kind: "text", value: "field" }, origins: memberOrigins, readOrigins: memberOrigins, writeOrigins: memberOrigins,
@@ -597,14 +881,23 @@ test("type and signature closure follows every actual arena edge without travers
     { kind: "callable", calls: [0], constructs: [1] },
     { kind: "declared", definition: nominal, arguments: [0], facet: "instance", extent: null },
     { kind: "construction-reference", definition: { occurrence, captures: [{ body, local: 0 }] }, arguments: [0] },
-    { kind: "enum", definition: enumeration }, { kind: "param", parameter }, { kind: "self", owner: nominal },
+    { kind: "enum", definition: enumeration }, { kind: "param", parameter: parameterDeclaration }, { kind: "self", owner: nominal },
     { kind: "projection", source: 0, projection: { kind: "awaited" } },
     { kind: "projection", source: 0, projection: { kind: "component", component: { root: source,
       path: [{ kind: "parameter", signature: 1, index: 0 }] } } },
     { kind: "open", group, variable: 0 }, { kind: "error" },
+    { kind: "projection", source: 0, projection: { kind: "indexed", index: 19 } },
+    ...["extends", "whenTrue", "whenFalse"].map((edge) => ({ kind: "projection", source: 0,
+      projection: { kind: "conditional", extends: 0, whenTrue: 0, whenFalse: 0, distributive: false, inferParameters: [], [edge]: 19 } })),
+    { kind: "template-literal", head: "item:", spans: [{ type: 19, tail: "" }] },
+    { kind: "projection", source: 0, projection: { kind: "substitution", constraint: 19 } },
+    { kind: "projection", source: 0, projection: { kind: "mapped", parameter: parameterDeclaration,
+      remap: 19, value: 1, readonly: "preserve", optional: "preserve" } },
+    { kind: "projection", source: 0, projection: { kind: "mapped", parameter: parameterDeclaration,
+      remap: null, value: 19, readonly: "preserve", optional: "preserve" } },
   ];
   const extra = { ...signature, id: 1, declaration: null, owner: null, kind: "construct",
-    typeParameters: [{ identity: parameter, declaration: parameterDeclaration, constraint: 0, default: 1 }],
+    typeParameters: [{ declaration: parameterDeclaration, constraint: 0, default: 1 }],
     receiver: 0, parameters: [{ declaration: parameterDeclaration, kind: "required", type: 0, passing: "by-value", initializer: null, acceptsOmission: false }],
     result: 19 };
   const constraints = terms.map((term, index) => ({ kind: "eq", occurrence: { body, node: index }, left: index, right: 0 }));
@@ -619,6 +912,16 @@ test("type and signature closure follows every actual arena edge without travers
   ruleCase("contribution-footprint-complete", input, bad,
     [violation("contribution-footprint-complete", { kind: "contribution", key: contributions[10].key }, "bounds")],
     "open result reached through a shape's construct signature");
+  const projectionEdges = ["indexed key", "conditional extends", "conditional true branch", "conditional false branch",
+    "template literal span", "substitution constraint", "mapped remap", "mapped value"];
+  for (const [offset, edge] of projectionEdges.entries()) {
+    const selected = contributions.length - projectionEdges.length + offset;
+    const missingBound = { ...input, contributions: contributions.map((contribution, index) =>
+      index === selected ? { ...contribution, bounds: [] } : contribution) };
+    ruleCase("contribution-footprint-complete", input, missingBound,
+      [violation("contribution-footprint-complete", { kind: "contribution", key: contributions[selected].key }, "bounds")],
+      `open result reached through the ${edge} rather than the projection source`);
+  }
   for (const [read, write] of [[null, 0], [0, null]]) {
     const shape = { ...terms[10], members: [{ ...member, read, write, readonly: write === null }],
       indexes: [{ ...terms[10].indexes[0], write: null, readonly: true }] };
@@ -695,11 +998,12 @@ test("positional scopes are authentic complete environments, never inferred from
     { constraints: [constraintSet([flow])] }, [violation("binding-vector-complete", constraintSite(0), "bindingScopes[0]")], "missing occurrence scope");
   ruleCase("binding-vector-complete", {}, { bindingScopes: [emptyScope] },
     [violation("binding-vector-complete", groupSite, "bindingScopes[0]")], "extra occurrence scope");
-  const parameter = { owner: definition, index: 0 };
+  const parameter = typeParameterDeclaration(definition, 0);
+  const declarations = [[definition, declarationFacts], ...parameterFacts([parameter])];
   const genericScope = { ...emptyScope, capturedParameters: [parameter] };
   const genericFlow = { ...flow, bindings: { ...emptyBindings, capturedBindings: [{ kind: "rigid", parameter }] } };
-  ruleCase("binding-vector-complete", { constraints: [constraintSet([genericFlow])], bindingScopes: [genericScope] },
-    { constraints: [constraintSet([flow])], bindingScopes: [genericScope] },
+  ruleCase("binding-vector-complete", { constraints: [constraintSet([genericFlow])], bindingScopes: [genericScope], declarations },
+    { constraints: [constraintSet([flow])], bindingScopes: [genericScope], declarations },
     [violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "real captured generic tail versus nongeneric empty tail");
   const shared = flow.bindings;
   fullEqual(product.verifyInference(verificationInput({ constraints: [constraintSet([flow, { ...flow, bindings: shared }])],
@@ -707,19 +1011,19 @@ test("positional scopes are authentic complete environments, never inferred from
   const sparseScopes = [];
   sparseScopes.length = 2;
   sparseScopes[1] = genericScope;
-  ruleCase("binding-vector-complete", { constraints: [constraintSet([flow, genericFlow])], bindingScopes: [emptyScope, genericScope] },
-    { constraints: [constraintSet([flow, flow])], bindingScopes: sparseScopes }, [
+  ruleCase("binding-vector-complete", { constraints: [constraintSet([flow, genericFlow])], bindingScopes: [emptyScope, genericScope], declarations },
+    { constraints: [constraintSet([flow, flow])], bindingScopes: sparseScopes, declarations }, [
       violation("binding-vector-complete", constraintSite(0), "bindingScopes[0]"),
       violation("binding-vector-complete", constraintSite(1), "binding-vector-complete"),
     ], "skipping an absent scope cannot shift a later canonical failure onto the missing occurrence");
 });
 
 test("canonical type findings retain their original order and every actual binding and evidence occurrence", () => {
-  const parameter = { owner: definition, index: 0 };
+  const parameter = typeParameterDeclaration(definition, 0);
   const classOwner = `D[${moduleIdentity};Container]`;
   const capturedOwner = `D[${moduleIdentity};outer]`;
-  const classParameter = { owner: classOwner, index: 0 };
-  const capturedParameter = { owner: capturedOwner, index: 0 };
+  const classParameter = typeParameterDeclaration(classOwner, 0);
+  const capturedParameter = typeParameterDeclaration(capturedOwner, 0);
   const flow = node => ({ kind: "flow", occurrence: { body, node }, from: 0, to: 0, role: "assignment", bindings: emptyBindings });
   const scope = { ...emptyScope, classParameters: [classParameter], methodParameters: [parameter], capturedParameters: [capturedParameter] };
   const first = { ...flow(0), bindings: { ...emptyBindings,
@@ -732,11 +1036,12 @@ test("canonical type findings retain their original order and every actual bindi
     [definition, { ...declarationFacts, scope }],
     [classOwner, { scope: { ...emptyScope, classParameters: [classParameter] }, parameterCount: null, endpoints: [] }],
     [capturedOwner, { scope: { ...emptyScope, methodParameters: [capturedParameter] }, parameterCount: 0, endpoints: [] }],
-  ], types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [{ ...signature, typeParameters: [{ identity: parameter,
-    declaration: `D[${moduleIdentity};run/T]`, constraint: null, default: null }] }] } };
+    ...parameterFacts([parameter, classParameter, capturedParameter, typeParameterDeclaration(capturedOwner, 1)]),
+  ], types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [{ ...signature, typeParameters: [{
+    declaration: parameter, constraint: null, default: null }] }] } };
   const invalid = { ...valid, constraints: [{ ...set, constraints: [{ ...flow(0), bindings: { ...emptyBindings,
     capturedBindings: [{ kind: "rigid", parameter: capturedParameter }] } }, { ...second, bindings: { ...first.bindings,
-    capturedBindings: [{ kind: "rigid", parameter: { owner: capturedOwner, index: 1 } }] } }, third], evidence: [inferenceValue(9), inferenceValue()] }],
+    capturedBindings: [{ kind: "rigid", parameter: typeParameterDeclaration(capturedOwner, 1) }] } }, third], evidence: [inferenceValue(9), inferenceValue()] }],
   types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [{ ...valid.types.signatures[0], result: 9 }] } };
   ruleCase("binding-vector-complete", valid, invalid, [
     violation("qualified-reference", bodySite, "types"),
@@ -775,7 +1080,7 @@ test("decision/proof/construction/protocol checks compare full structural final 
   [violation("proof-order", { kind: "proof", constraint: { body, index: 0 }, step: 0 }, "premises")]);
   ruleCase("decision-kind", flowInput, { ...flowInput, solution: solutionWith({ kind: "eq", equivalent: true }) },
     [violation("decision-kind", constraintSite(0), "decision")]);
-  const construction = { kind: "construct-literal", occurrence, construction: "object", parts: [{ kind: "element", occurrence, type: 0 }], destination: null, result: 0 };
+  const construction = { kind: "construct-literal", occurrence, construction: "object", parts: [{ kind: "element", occurrence, type: 0 }], destination: null, result: 0, inferredResult: null };
   const part = { part: 0, source: occurrence, destination: componentGolden.value, member: null, embedding: { kind: "identity" } };
   const constructDecision = parts => ({ kind: "construct-literal", operation: { kind: "selected", operation: { kind: "object-construction", parts }, operands: [0], result: 0, execution: { kind: "pure" } } });
   ruleCase("construction-part-total", { constraints: [constraintSet([construction])], solution: solutionWith(constructDecision([part])) },
@@ -791,6 +1096,57 @@ test("decision/proof/construction/protocol checks compare full structural final 
     [violation("protocol-channels", constraintSite(0), "protocol")]);
   ruleCase("body-completion-endpoints", { solution: completeSolution() },
     { solution: { ...completeSolution(), bodies: [] } }, [violation("body-completion-endpoints", bodySite, "body")]);
+});
+
+test("native array inference verifies its exact result producer and independent range law", () => {
+  const scalar = { body, node: 1 };
+  const range = { body, node: 2 };
+  const types = { signatures: [signature], terms: [
+    { kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "float64" },
+    { kind: "array", element: 1, readonly: false }, { kind: "array", element: 0, readonly: false },
+    { kind: "open", group, variable: 0 },
+  ] };
+  const original = { kind: "construct-literal", occurrence, construction: "array", destination: null, result: 2, inferredResult: 4,
+    parts: [{ kind: "element", occurrence: scalar, type: 0 }, { kind: "spread", occurrence: range, type: 3 }] };
+  const atomic = { key: { node: occurrence, candidate: null, role: { kind: "construction" } }, reads: [], bounds: [0],
+    constraint: { body, index: 0 } };
+  const construction = { kind: "exact-array-construction", extent: "int32", holding: "by-reference",
+    extentFailure: "abort", allocationFailure: "unwind",
+    parts: [{ kind: "element", source: scalar, component: null, embedding: { kind: "identity" } }, { kind: "spread", source: range }] };
+  const selected = { kind: "selected", operation: construction, operands: [0, 3], result: 3, execution: { kind: "array-initialization" } };
+  const native = { ...verificationInput().selectedNativeFacts, arrayExtents: [{ carrier: "array", result: "int32" }],
+    arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" } };
+  const input = (constraint = original, plan = selected, facts = native, contribution = atomic) => verificationInput({
+    types, nodes: [{ owner: source, ids: [0, 1, 2] }], constraints: [constraintSet([constraint], [localVariable(0)])],
+    contributions: [contribution], selectedNativeFacts: facts,
+    solution: { ...completeSolution(), variables: [{ variable: 0, value: evidence(3), error: null }],
+      checks: contribution.bounds.map(variable => ({ variable, contribution: atomic.key,
+        bound: { variable, contribution: atomic.key, kind: "producer", value: evidence(3), error: null },
+        outcome: { kind: "satisfied", embedding: { kind: "identity" } } })),
+      constraints: [{ constraint: { body, index: 0 }, decision: { kind: "construct-literal", operation: plan } }] },
+  });
+  fullEqual(product.verifyInference(input()), [], "the inferred result may differ from the checked backing array");
+  fullEqual(product.verifyInference(input({ ...original, destination: 3, inferredResult: null },
+    selected, native, { ...atomic, bounds: [] })), [], "the actual destination does not produce an open result");
+  for (const constraint of [{ ...original, destination: 3, inferredResult: null }, { ...original, inferredResult: 0 }])
+    assert.ok(product.verifyInference(input(constraint)).some(row => row.rule === "contribution-footprint-complete"));
+  for (const change of [
+    { extent: "int64" }, { holding: "in-place" }, { extentFailure: "unwind" }, { allocationFailure: "abort" },
+    { parts: construction.parts.slice(0, 1) },
+  ]) fullEqual(product.verifyInference(input(original, { ...selected, operation: { ...construction, ...change } })),
+    [violation("operation-types", constraintSite(0), "construction")], "each native plan field is independently required");
+  fullEqual(product.verifyInference(input(original, selected, { ...native, arrayConstruction: null })),
+    [violation("operation-types", constraintSite(0), "construction")], "no grant does not select a construction");
+  for (const plan of [
+    { ...selected, operation: { ...construction, parts: [construction.parts[1], construction.parts[0]] } },
+    { ...selected, operands: [0, 2] },
+  ]) {
+    const findings = product.verifyInference(input(original, plan));
+    assert.equal(findings.length, plan.operation === construction ? 1 : 2);
+    assert.equal(findings.every(row => row.rule === "construction-part-total"), true);
+  }
+  assert.equal(product.verifyInference(input(original, selected, native, { ...atomic, bounds: [] }))
+    .some(item => item.rule === "contribution-footprint-complete"), true, "the producer cannot omit the actual result bound");
 });
 
 test("selected operation and narrowed-proof traversal verifies every actual closed structural family", () => {
@@ -846,7 +1202,7 @@ test("selected operation and narrowed-proof traversal verifies every actual clos
     [violation("proof-reference", { kind: "proof", constraint: { body, index: 0 }, step: 0 }, "premises")],
     "narrowed proof follows the same genuine reference verifier");
   const construction = { kind: "construct-literal", occurrence, construction: "object", parts: [{ kind: "element", occurrence, type: 0 }],
-    destination: null, result: 0 };
+    destination: null, result: 0, inferredResult: null };
   const constructed = parts => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 }, decision: { kind: "construct-literal",
     operation: { kind: "selected", operation: { kind: "object-construction", parts }, operands: [], result: 0, execution: { kind: "pure" } } } }] });
   const complete = { constraints: [constraintSet([construction])], bindingScopes: [emptyScope], solution: constructed([part]),
@@ -1038,7 +1394,7 @@ test("discharge obligation references preserve every original missing or nonordi
 
 test("actual formal tables and canonical endpoint associations are independent of endpoint spelling", () => {
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const argument = { occurrence: { body, node: 1 }, kind: "value", type: 0, tuple: null, closure: null };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null, typeArguments: [], arguments: [argument], candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0, candidates: [candidate] }] };
@@ -1073,29 +1429,26 @@ test("actual formal tables and canonical endpoint associations are independent o
   ruleCase("body-completion-endpoints", withExtraSignature, { ...withExtraSignature,
     solution: solved({ ...selected, completion: { ...selected.completion, completion: 1 } }) },
   [violation("body-completion-endpoints", constraintSite(0), "completion")], "the actual activated body owns its completion channels");
-  for (const kind of ["call", "construct"]) {
-    const selectedOperation = { kind: "decided", decision: { kind: "selected", operation: { kind: "discard" }, operands: [], result: 0, execution: { kind: "pure" } } };
-    const deferredOperation = { kind: "deferred", deferred: { invocation: { rule: "core", input: {
-      context: contextGolden.value, captured: captureGolden.value, declaration: definition, operands: [],
-      result: evidence(), permissionScope: null,
-    } }, result: 0 } };
-    for (const operation of [selectedOperation, deferredOperation]) {
-      const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
-        decision: { kind, application: selected, operation } }] };
-      fullEqual(product.verifyInference(verificationInput({ ...input,
-        constraints: [{ ...set, constraints: [{ kind, occurrence, application }] }], solution,
-        bindingScopes: operation.kind === "deferred" ? [emptyScope, emptyScope, emptyScope] : input.bindingScopes })), [],
-      `${kind} retains its genuine selected or saved deferred operation as well as its application`);
-    }
+  const selectedOperation = { kind: "decided", decision: { kind: "selected", operation: { kind: "discard" }, operands: [], result: 0, execution: { kind: "pure" } } };
+  const deferredOperation = { kind: "deferred", deferred: { invocation: { rule: "core", input: {
+    context: contextGolden.value, captured: captureGolden.value, declaration: definition, operands: [],
+    result: evidence(), permissionScope: null,
+  } }, result: 0 } };
+  for (const operation of [selectedOperation, deferredOperation]) {
+    const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
+      decision: { kind: "call", application: selected, operation } }] };
+    fullEqual(product.verifyInference(verificationInput({ ...input, solution,
+      bindingScopes: operation.kind === "deferred" ? [emptyScope, emptyScope, emptyScope] : input.bindingScopes })), [],
+    "a call retains its genuine selected or saved deferred operation as well as its application");
   }
-  for (const original of [2, 4]) for (const kind of ["call", "construct"]) {
+  for (const original of [2, 4]) {
     const originalSet = { ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }],
-      constraints: [{ kind, occurrence, application }] };
+      constraints: [{ kind: "call", occurrence, application }] };
     const originalSolution = candidateOrdinal => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
-      decision: { kind, application: { ...selected, candidate: candidateOrdinal }, operation: null } }] });
+      decision: { kind: "call", application: { ...selected, candidate: candidateOrdinal }, operation: null } }] });
     const originalInput = { ...input, constraints: [originalSet], solution: originalSolution(original) };
     ruleCase("candidate-reference", originalInput, { ...originalInput, solution: originalSolution(0) },
-      [violation("candidate-reference", constraintSite(0), "candidate")], `${kind} selects original ordinal ${original}, not dense position zero`);
+      [violation("candidate-reference", constraintSite(0), "candidate")], `a call selects original ordinal ${original}, not dense position zero`);
     ruleCase("candidate-reference", originalInput, { ...originalInput, solution: originalSolution(-0) },
       [violation("candidate-reference", constraintSite(0), "candidate")], "negative zero cannot alias original candidate zero");
   }
@@ -1122,10 +1475,41 @@ test("actual formal tables and canonical endpoint associations are independent o
   ], "a genuinely different declaration cannot replace the selected original candidate");
 });
 
+test("a placed generic body and its independently selected application keep their own completion", () => {
+  const binder = `D[${moduleIdentity};run/T]`;
+  const scope = { ...emptyScope, methodParameters: [binder] };
+  const formal = { declaration: `D[${moduleIdentity};run/value]`, kind: "required", type: 0, passing: "by-value",
+    initializer: null, acceptsOmission: false };
+  const original = { ...signature, typeParameters: [{ declaration: binder, constraint: null, default: null }], parameters: [formal] };
+  const applied = { ...signature, id: 1, parameters: [{ ...formal, type: 1 }], result: 1 };
+  const [advertised, api] = declarationFacts.endpoints;
+  const bindings = { ...emptyBindings, methodBindings: [{ kind: "bound", parameter: binder, type: 1 }] };
+  const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 1 },
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null },
+    contributions: [], endpoints: { kind: "available", value: { advertised, api, advertisedSignature: 1, apiSignature: 1 } } };
+  const application = { captured: captureGolden.value, permissionScope: null, callee: 2, receiver: null, typeArguments: [],
+    arguments: [{ occurrence: { body, node: 1 }, kind: "value", type: 1, tuple: null, closure: null }], candidates: 0, result: 1 };
+  const decision = { ...applicationGolden().value, bindings, implementationBindings: bindings, result: 1,
+    parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }],
+    completion: { signature: 1, completion: 1, yielded: null, sent: null } };
+  const solved = completion => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
+    decision: { kind: "call", application: { ...decision, completion }, operation: null } }] });
+  const types = { terms: [{ kind: "param", parameter: binder }, { kind: "primitive", primitive: "bool" },
+    { kind: "callable", calls: [0], constructs: [] }], signatures: [original, applied] };
+  const input = { types, declarations: [[definition, { ...declarationFacts, scope, parameterCount: 1 }], ...parameterFacts([binder])],
+    nodes: [{ owner: source, ids: [0, 1] }], bindingScopes: [scope, scope],
+    constraints: [{ ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0, candidates: [candidate] }] }],
+    solution: solved(decision.completion) };
+  ruleCase("body-completion-endpoints", input, { ...input, solution: solved({ ...decision.completion, completion: 0 }) },
+    [violation("body-completion-endpoints", constraintSite(0), "completion")]);
+  ruleCase("endpoint-agreement", input, { ...input, solution: solved({ ...decision.completion, signature: 0 }) },
+    [violation("endpoint-agreement", constraintSite(0), "completion"), violation("body-completion-endpoints", constraintSite(0), "completion")]);
+});
+
 test("overloads map optional, default and rest implementation formals rather than the advertised empty signature", () => {
   const initializer = `B[D[${moduleIdentity};run/defaulted];default-argument;0]`;
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const constraints = [{ ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0, candidates: [candidate] }] }];
@@ -1144,8 +1528,8 @@ test("overloads map optional, default and rest implementation formals rather tha
     const implementation = { ...signature, id: 1, parameters: [{ declaration: `D[${moduleIdentity};run/implementation]`,
       kind, type: 0, passing: "by-value", initializer: kind === "default" ? initializer : null, acceptsOmission: true }] };
     const actualConstraints = [{ ...constraints[0], candidates: [{ id: 0, candidates: [{ ...candidate,
-      endpoints: { kind: "available", value: { advertised: selected.advertised, api } } }] }] }];
-    const input = { constraints: actualConstraints, solution: solved([mapping]), bindingScopes: [emptyScope, emptyScope],
+      endpoints: { kind: "available", value: selectedEndpoints(selected.advertised, api) } }] }] }];
+    const input = { constraints: actualConstraints, solution: solved([mapping]), placements: [[body, implementation.id]], bindingScopes: [emptyScope, emptyScope],
       declarations: [[definition, { ...declarationFacts, parameterCount: 1, endpoints: [selected.advertised, api,
         ...(role === "api-signature" ? [{ ...api, role: "api-body", body }] : [])] }]],
       types: { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "string" }], signatures: [signature, implementation] } };
@@ -1158,27 +1542,27 @@ test("overloads map optional, default and rest implementation formals rather tha
 
 test("every binder family is checked against the genuine original candidate declaration scope", () => {
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const constraint = { kind: "call", occurrence, application };
-  const parameter = { owner: definition, index: 0 };
+  const parameter = typeParameterDeclaration(definition, 0);
   for (const original of [0, 2, 4]) for (const [family, field] of [
     ["class", "classParameters"], ["method", "methodParameters"], ["captured", "capturedParameters"],
   ]) {
     const variable = { kind: "binder", id: 0, occurrence, application: occurrence, candidate: original, family, parameter };
     const set = { ...constraintSet([constraint], [variable]), candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }] };
     const input = { constraints: [set], declarations: [[definition, { ...declarationFacts,
-      scope: { ...emptyScope, [field]: [parameter] } }]] };
+      scope: { ...emptyScope, [field]: [parameter] } }], ...parameterFacts([parameter, typeParameterDeclaration(definition, 1)])] };
     ruleCase("binding-vector-complete", input, { ...input, constraints: [{ ...set,
-      variables: [{ ...variable, parameter: { ...parameter, index: 1 } }] }] },
+      variables: [{ ...variable, parameter: typeParameterDeclaration(definition, 1) }] }] },
     [violation("binding-vector-complete", variableSite(0), "parameter")], `actual ${family} binder identity`);
     ruleCase("candidate-reference", input, { ...input, constraints: [{ ...set,
       variables: [{ ...variable, application: { body, node: 1 } }] }], nodes: [{ owner: source, ids: [0, 1] }] },
     [violation("candidate-reference", variableSite(0), "application")], `actual ${family} application`);
     ruleCase("binding-vector-complete", input, { ...input, constraints: [{ ...set,
-      variables: [{ ...variable, parameter: { ...parameter, index: -0 } }] }] },
-    [violation("binding-vector-complete", variableSite(0), "parameter")], `actual ${family} parameter excludes negative zero`);
+      variables: [{ ...variable, parameter: definition }] }] },
+    [violation("binding-vector-complete", variableSite(0), "parameter")], `actual ${family} excludes the enclosing definition itself`);
     for (const selected of [-0, 1]) ruleCase("candidate-reference", input, { ...input, constraints: [{ ...set,
       variables: [{ ...variable, candidate: selected }] }] },
     [violation("candidate-reference", variableSite(0), "candidate")], `actual ${family} original candidate domain`);
@@ -1206,8 +1590,8 @@ test("selected endpoint roles follow the endpoint family of the selected declara
   const declared = { declaration: bodiless, role: "api-signature", signature: 2, body: null };
   const candidateOf = declaration => ({ ordinal: 0, declaration, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [],
-    endpoints: { kind: "available", value: { advertised: declaration === ordinary ? endpoint : declaration === bodiless ? declared : declarationFacts.endpoints[0],
-      api: declaration === ordinary ? endpoint : declaration === bodiless ? declared : declarationFacts.endpoints[1] } } });
+    endpoints: { kind: "available", value: selectedEndpoints(declaration === ordinary ? endpoint : declaration === bodiless ? declared : declarationFacts.endpoints[0],
+      declaration === ordinary ? endpoint : declaration === bodiless ? declared : declarationFacts.endpoints[1]) } });
   const raw = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const setOf = declaration => ({ ...constraintSet([{ kind: "call", occurrence, application: raw }]),
@@ -1248,8 +1632,8 @@ test("selected endpoint roles follow the endpoint family of the selected declara
   const [advertised, apiBody] = declarationFacts.endpoints;
   const second = { ...advertised, signature: 1 };
   const twoSignatures = application => ({ ...records(definition, application), constraints: [{ ...setOf(definition),
-    candidates: [{ id: 0, candidates: [{ ...candidateOf(definition), endpoints: { kind: "available", value: {
-      advertised: application.advertised.signature === second.signature ? second : advertised, api: apiBody } } }] }] }],
+    candidates: [{ id: 0, candidates: [{ ...candidateOf(definition), endpoints: { kind: "available",
+      value: selectedEndpoints(application.advertised.signature === second.signature ? second : advertised, apiBody) } }] }] }],
     declarations: [[definition, { ...declarationFacts, endpoints: [...declarationFacts.endpoints, second] }],
       [ordinary, { scope: emptyScope, parameterCount: 0, endpoints: [endpoint] }]] });
   fullEqual(product.verifyInference(verificationInput(twoSignatures(applicationOf(second, apiBody)))), [], "the second advertised row is a family member");
@@ -1262,30 +1646,30 @@ test("selected endpoint roles follow the endpoint family of the selected declara
     "an API endpoint outside the selected declaration's family");
 });
 
-test("bodyless APIs retain their own complete generic environment independently of advertised bindings", () => {
+test("a bodyless API retains its own complete generic environment at both application roles", () => {
   const apiDefinition = `D[${moduleIdentity};nativeRun]`;
-  const advertisedParameter = { owner: definition, index: 0 };
-  const apiParameter = { owner: apiDefinition, index: 0 };
+  const advertisedParameter = typeParameterDeclaration(definition, 0);
+  const apiParameter = typeParameterDeclaration(apiDefinition, 0);
   const advertisedScope = { ...emptyScope, methodParameters: [advertisedParameter] };
   const apiScope = { ...emptyScope, methodParameters: [apiParameter] };
   const advertisedBindings = { ...emptyBindings, methodBindings: [{ kind: "rigid", parameter: advertisedParameter }] };
   const apiBindings = { ...emptyBindings, methodBindings: [{ kind: "rigid", parameter: apiParameter }] };
-  const advertised = { declaration: definition, role: "advertised", signature: 0, body: null };
+  const unrelated = { declaration: definition, role: "api-signature", signature: 0, body: null };
   const api = { declaration: apiDefinition, role: "api-signature", signature: 1, body: null };
-  const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised, api } } };
+  const candidate = { ordinal: 0, declaration: apiDefinition, appliedSignature: { kind: "available", value: 1 },
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(api, api) } };
   const raw = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application: raw }]), candidates: [{ id: 0, candidates: [candidate] }] };
-  const application = { candidate: 0, advertised, api, bindings: advertisedBindings, implementationBindings: apiBindings,
+  const application = { candidate: 0, advertised: api, api, bindings: apiBindings, implementationBindings: apiBindings,
     parameters: [], completion: { signature: 1, completion: 0, yielded: null, sent: null }, result: 0, activation: null };
   const solution = { ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
     decision: { kind: "call", application, operation: null } }] };
-  const parameter = identity => ({ identity, declaration: `D[${moduleIdentity};${identity.owner === definition ? "run" : "nativeRun"}/T]`,
-    constraint: null, default: null });
-  const input = { constraints: [set], solution, bindingScopes: [advertisedScope, apiScope], declarations: [
-    [definition, { ...declarationFacts, scope: advertisedScope, endpoints: [...declarationFacts.endpoints, api] }],
+  const parameter = declaration => ({ declaration, constraint: null, default: null });
+  const input = { constraints: [set], solution, bindingScopes: [apiScope, apiScope], declarations: [
+    [definition, { ...declarationFacts, scope: advertisedScope }],
     [apiDefinition, { scope: apiScope, parameterCount: 0, endpoints: [api] }],
+    ...parameterFacts([advertisedParameter, apiParameter]),
   ], types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [
     { ...signature, typeParameters: [parameter(advertisedParameter)] },
     { ...signature, id: 1, declaration: apiDefinition, owner: { kind: "item", value: { owner: apiDefinition, node: 0 } },
@@ -1294,21 +1678,29 @@ test("bodyless APIs retain their own complete generic environment independently 
   ruleCase("binding-vector-complete", input, { ...input, solution: { ...solution, constraints: [{ constraint: { body, index: 0 },
     decision: { kind: "call", application: { ...application, implementationBindings: emptyBindings }, operation: null } }] } },
   [violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "missing actual bodyless API generic tail");
+  ruleCase("binding-vector-complete", input, { ...input, solution: { ...solution, constraints: [{ constraint: { body, index: 0 },
+    decision: { kind: "call", application: { ...application, implementationBindings: advertisedBindings }, operation: null } }] } },
+  [violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "a different complete binder cannot satisfy the bodyless endpoint");
+  const crossing = { ...candidate, declaration: definition,
+    endpoints: { kind: "available", value: selectedEndpoints({ ...unrelated, role: "advertised" }, api) } };
+  ruleCase("endpoint-agreement", input, { ...input, constraints: [{ ...set, candidates: [{ id: 0, candidates: [crossing] }] }] },
+    [violation("endpoint-agreement", bodySite, "candidate"), violation("endpoint-agreement", constraintSite(0), "candidate")],
+    "an unrelated bodyless endpoint cannot supply an advertised declaration's family");
   const nongeneric = { ...input, bindingScopes: [emptyScope, emptyScope], declarations: [
-    [definition, { ...declarationFacts, endpoints: [...declarationFacts.endpoints, api] }],
+    [definition, declarationFacts],
     [apiDefinition, { scope: emptyScope, parameterCount: 0, endpoints: [api] }],
   ], types: { ...input.types, signatures: input.types.signatures.map(value => ({ ...value, typeParameters: [] })) },
   solution: { ...solution, constraints: [{ constraint: { body, index: 0 }, decision: { kind: "call",
     application: { ...application, bindings: emptyBindings, implementationBindings: emptyBindings }, operation: null } }] } };
   fullEqual(product.verifyInference(verificationInput(nongeneric)), [], "nongeneric API has a genuine complete empty vector, never null");
   const apiDefinitionGolden = scalarGolden(apiDefinition, "def");
-  const parameterGolden = recordGolden("TypeParameterIdentity", { owner: apiDefinitionGolden, index: scalarGolden(0) });
-  const advertisedParameterGolden = recordGolden("TypeParameterIdentity", { owner: definitionGolden, index: scalarGolden(0) });
+  const parameterGolden = scalarGolden(apiParameter, "def");
   const bindings = value => recordGolden("BindingVector", { classBindings: emptyGolden,
     methodBindings: arrayGolden([recordGolden("rigid", { parameter: value }, "rigid")]), capturedBindings: emptyGolden, selfBindings: emptyGolden });
-  const bodyless = recordGolden("ApplicationDecision", { candidate: scalarGolden(0), advertised: endpointGolden(),
-    api: recordGolden("HirCallableEndpoint", { declaration: apiDefinitionGolden, role: scalarGolden("api-signature"),
-      signature: scalarGolden(1, "sig"), body: nullGolden }), bindings: bindings(advertisedParameterGolden),
+  const endpoint = recordGolden("HirCallableEndpoint", { declaration: apiDefinitionGolden, role: scalarGolden("api-signature"),
+    signature: scalarGolden(1, "sig"), body: nullGolden });
+  const bodyless = recordGolden("ApplicationDecision", { candidate: scalarGolden(0), advertised: endpoint,
+    api: endpoint, bindings: bindings(parameterGolden),
     implementationBindings: bindings(parameterGolden), parameters: emptyGolden,
     completion: recordGolden("CompletionEndpoint", { signature: scalarGolden(1, "sig"), completion: typeGolden,
       yielded: nullGolden, sent: nullGolden }), result: typeGolden, activation: nullGolden });
@@ -1329,7 +1721,7 @@ test("all four formal mapping dispositions use the real signature and authored a
     { occurrence: { body, node: 3 }, kind: "spread", type: 0, tuple: [0], closure: null },
   ];
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const raw = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: arguments_, candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application: raw }]), candidates: [{ id: 0, candidates: [candidate] }] };
@@ -1398,10 +1790,72 @@ test("all four formal mapping dispositions use the real signature and authored a
   }
 });
 
+test("a closed fixed spread binds each required tuple slot and the following authored value", () => {
+  const formal = (name, kind) => ({ declaration: `D[${moduleIdentity};run/${name}]`, kind, type: 0,
+    passing: "by-value", initializer: null, acceptsOmission: kind === "optional" });
+  const parameters = [formal("first", "required"), formal("second", "required"), formal("tail", "required"), formal("optional", "optional")];
+  const tuple = { kind: "tuple", readonly: true, elements: [
+    { kind: "required", type: 0, declaration: null }, { kind: "required", type: 0, declaration: null },
+  ] };
+  const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
+    bindings: { kind: "available", value: emptyBindings }, conditionalFailure: { kind: "available", value: null }, contributions: [],
+    endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
+  const spread = { occurrence: { body, node: 1 }, kind: "spread", type: 1, tuple: [0, 0], closure: null };
+  const tail = { occurrence: { body, node: 2 }, kind: "value", type: 0, tuple: null, closure: null };
+  const mappings = [0, 1, null].map((component, parameter) => ({
+    kind: "argument", parameter, argument: component === null ? 1 : 0, component, passing: "by-value",
+  })).concat({ kind: "omitted", parameter: 3, type: 0 });
+  const assemble = (arguments_ = [spread, tail], transport = mappings, terms = [
+    { kind: "primitive", primitive: "int32" }, tuple, { kind: "primitive", primitive: "int64" },
+  ], open = false) => {
+    const application = { captured: captureGolden.value, permissionScope: null,
+      callee: 0, receiver: null, typeArguments: [], arguments: arguments_, candidates: 0, result: 0 };
+    const constraint = { kind: "call", occurrence, application };
+    const set = { ...constraintSet([constraint], open ? [{ ...localVariable(0), occurrence: spread.occurrence }] : []),
+      candidates: [{ id: 0, candidates: [candidate] }] };
+    return verificationInput({ constraints: [set], bindingScopes: [emptyScope, emptyScope, emptyScope],
+      declarations: [[definition, { ...declarationFacts, parameterCount: 4 }]], nodes: [{ owner: source, ids: [0, 1, 2] }],
+      types: { terms, signatures: [{ ...signature, parameters }] },
+      solution: { ...completeSolution(), variables: open ? [{ variable: 0, ...inferenceValue(1) }] : [],
+        constraints: [{ constraint: { body, index: 0 }, decision: { kind: "call",
+          application: { ...applicationGolden().value, parameters: transport }, operation: null } }],
+      } });
+  };
+  fullEqual(product.verifyInference(assemble()), [], "fixed tuple slots precede the later authored argument");
+  const defaults = assemble().types.terms;
+  fullEqual(product.verifyInference(assemble([{ ...spread, type: 3 }, tail], mappings,
+    [...defaults, { kind: "open", group, variable: 0 }], true)), [], "the actual finalized tuple supplies its fixed slots");
+  const converted = [...mappings];
+  converted[1] = { ...mappings[1], kind: "converted-argument", conversion: { from: 3, to: 0, kind: "literal-fit" } };
+  const literalTerms = [defaults[0], { ...tuple, elements: [tuple.elements[0], { ...tuple.elements[1], type: 3 }] },
+    defaults[2], { kind: "literal", base: 0, value: { kind: "number", value: { numerator: 1n, denominator: 1n, negativeZero: false } } }];
+  const literalArguments = [{ ...spread, tuple: [0, 3] }, tail];
+  const exact = assemble(literalArguments, converted, literalTerms);
+  fullEqual(product.verifyInference(exact), [], "the reached literal slot independently earns its selected conversion");
+  const text = product.printSolution(exact.solution);
+  fullEqual(product.parseSolution(text), { kind: "parsed", value: exact.solution }, "the admitted projection conversion roundtrips");
+  assert.notEqual(product.parseSolution(text.replace('fit="literal-fit"', 'fit="numeric"')).kind, "parsed");
+  for (const crossed of [mappings[1], { ...converted[1], conversion: { ...converted[1].conversion, to: 2 } }]) {
+    assert.ok(product.verifyInference(assemble(literalArguments, [converted[0], crossed, ...converted.slice(2)], literalTerms))
+      .some(row => row.detail.some(detail => detail.value === "component")));
+  }
+  for (const invalid of [
+    assemble([{ ...spread, type: 0 }, tail]),
+    assemble([{ ...spread, tuple: [0] }, tail]),
+    assemble([{ ...spread, tuple: [0, 2] }, tail]),
+    assemble([spread, { ...tail, tuple: [0] }]),
+    assemble([spread, tail], mappings, [defaults[0], { ...tuple,
+      elements: [tuple.elements[0], { ...tuple.elements[1], kind: "optional" }] }, defaults[2]]),
+    assemble([spread, tail], [{ ...mappings[0], component: 1 }, ...mappings.slice(1)]),
+    assemble([spread, tail], [...mappings.slice(0, 3), { ...mappings[2], parameter: 3 }]),
+  ]) assert.ok(product.verifyInference(invalid).some(row => row.detail.some(detail => detail.value === "authored-spread-slots")));
+});
+
 test("inferred signature parts preserve every actual owner and indexed initializer slot", () => {
   const parts = ["return", "yield", "variable", "field"].map(kind => ({ definition, part: { kind } }));
   parts.push({ definition, part: { kind: "parameter-initializer", index: 0 } },
-    { definition, part: { kind: "parameter-initializer", index: 1 } });
+    { definition, part: { kind: "parameter-initializer", index: 1 } },
+    { definition, part: { kind: "enum-member-value" } });
   const variables = parts.map((part, id) => ({ kind: "signature", id, occurrence, signature: part }));
   const parameters = [0, 1].map(index => {
     const declaration = `D[${moduleIdentity};run/argument${index}]`;
@@ -1412,8 +1866,9 @@ test("inferred signature parts preserve every actual owner and indexed initializ
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [{ ...signature, parameters }] } };
   fullEqual(product.verifyInference(verificationInput(input)), [], "all distinct parts retain their actual declaration slots");
   const missing = { definition, part: { kind: "parameter-initializer", index: 2 } };
-  ruleCase("inferred-part-identity", input, { ...input, group: { ...input.group, signatures: [...parts.slice(0, -1), missing] },
-    constraints: [constraintSet([], [...variables.slice(0, -1), { ...variables.at(-1), signature: missing }])] },
+  const crossedParts = [...parts.slice(0, -2), missing, parts.at(-1)];
+  ruleCase("inferred-part-identity", input, { ...input, group: { ...input.group, signatures: crossedParts },
+    constraints: [constraintSet([], crossedParts.map((part, id) => ({ kind: "signature", id, occurrence, signature: part })))] },
   [violation("inferred-part-identity", groupSite, "declaration")], "a third initializer is outside the actual two-parameter declaration");
   const returned = { definition, part: { kind: "return" } };
   ruleCase("inferred-part-identity", { group: { id: group, bodies: [body], signatures: [returned] },
@@ -1476,14 +1931,14 @@ test("all thirteen deferred rule families retain their independently observable 
   const member = { kind: "member", occurrence, receiver: 0, key, access: "read", result: 0, origins: [], bindings: emptyBindings };
   const index = { kind: "index", occurrence, receiver: 0, key: 0, access: "read", result: 0, bindings: emptyBindings };
   const construction = { kind: "construct-literal", occurrence, construction: "object",
-    parts: [{ kind: "property", occurrence: { body, node: 1 }, key, type: 0 }], destination: null, result: 0 };
+    parts: [{ kind: "property", occurrence: { body, node: 1 }, key, type: 0 }], destination: null, result: 0, inferredResult: null };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: occurrence, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const call = { kind: "call", occurrence, application };
-  const endpoint = { ordinal: 0, declaration: definition, advertised: declarationFacts.endpoints[0],
-    api: declarationFacts.endpoints[1], bindings: emptyBindings, conditionalFailure: null };
+  const endpoint = { ordinal: 0, declaration: definition, ...selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]),
+    bindings: emptyBindings, conditionalFailure: null };
   const actualArguments = [
     { kind: "value", occurrence, type: 0, tuple: null, closure: null },
     { kind: "spread", occurrence: { body, node: 1 }, type: 0, tuple: [0, 0], closure: null },
@@ -1508,11 +1963,11 @@ test("all thirteen deferred rule families retain their independently observable 
       { context: changedContext, left: value, right: value }, [emptyScope]],
     [member, { rule: "member", input: { context, receiver: value, key, access: "read", origins: [] } },
       { context, receiver: value, key, access: "write", origins: [] }, [emptyScope, emptyScope]],
-    [index, { rule: "index", input: { context, receiver: value, key: value, access: "read" } },
-      { context, receiver: value, key: value, access: "write" }, [emptyScope, emptyScope]],
-    [construction, { rule: "construct-literal", input: { context, construction: "object", destination: null,
+    [index, { rule: "index", input: { context, receiver: value, key: value, access: "read", result: 0 } },
+      { context, receiver: value, key: value, access: "write", result: 0 }, [emptyScope, emptyScope]],
+    [construction, { rule: "construct-literal", input: { context, construction: "object", destination: null, result: value,
       parts: [{ kind: "property", occurrence: { body, node: 1 }, key, value }] } },
-    { context, construction: "object", destination: null, parts: [] }, [emptyScope]],
+    { context, construction: "object", destination: null, result: value, parts: [] }, [emptyScope]],
     [candidateCall, { rule: "candidate", input: candidateInput }, { ...candidateInput, candidates: [] }, [emptyScope, emptyScope]],
     [operator, { rule: "operator", input: { context, operator: "+", operands: [value, value], permissionScope: occurrence } },
       { context, operator: "+", operands: [value], permissionScope: occurrence }, [emptyScope]],
@@ -1533,19 +1988,27 @@ test("all thirteen deferred rule families retain their independently observable 
   const expectedFields = ["input", "occurrence", "occurrence", "input", "input", "input", "input", "input", "input", "input", "occurrence", "occurrence", "input"];
   for (const [row, [constraint, invocation, opposite, bindingScopes]] of rows.entries()) {
     const set = { ...constraintSet([constraint]), candidates: constraint.kind === "call" ? [{ id: 0, candidates: [candidate] }] : [] };
-    const solved = saved => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 }, decision: {
-      kind: "deferred", deferred: { invocation: saved, result: 0 },
+    const solved = (saved, result = 0) => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 }, decision: {
+      kind: "deferred", deferred: { invocation: saved, result },
     } }] });
     const input = { constraints: [set], bindingScopes, solution: solved(invocation), nodes: [{ owner: source, ids: [0, 1] }] };
     const changed = { ...invocation, input: opposite };
     const invalidScopes = invocation.rule === "candidate" ? [emptyScope] : bindingScopes;
     ruleCase("deferred-invocation", input, { ...input, bindingScopes: invalidScopes, solution: solved(changed) },
       [violation("deferred-invocation", constraintSite(0), expectedFields[row])], `structural ${invocation.rule}`);
+    if (invocation.rule === "construct-literal") {
+      const result = { ...value, component: { kind: "body", value: { body, node: 1 } } };
+      ruleCase("deferred-invocation", input, { ...input, solution: solved({ ...invocation, input: { ...invocation.input, result } }) },
+        [violation("deferred-invocation", constraintSite(0), "input")], "the result evidence cannot borrow the actual property occurrence");
+    }
     if (invocation.rule === "domain-fit")
       fullEqual(product.verifyInference(verificationInput({ ...input,
         constraints: [constraintSet([equality])], bindingScopes: [emptyScope] })), [],
         "a saved domain-fit relation also belongs to a genuine equality constraint");
     if (invocation.rule === "candidate") {
+      const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "bool" }], signatures: [signature] };
+      ruleCase("deferred-invocation", { ...input, types }, { ...input, types, solution: solved(invocation, 1) },
+        [violation("deferred-invocation", constraintSite(0), "result")], "the saved result must belong to the actual applied endpoint");
       ruleCase("deferred-invocation", input, { ...input,
         constraints: [{ ...set, constraints: [member] }], bindingScopes: [emptyScope, emptyScope, emptyScope] },
       [violation("deferred-invocation", constraintSite(0), "input")],
@@ -1563,8 +2026,8 @@ test("all thirteen deferred rule families retain their independently observable 
 test("saved accessor and helper inputs use genuine endpoint and declaration facts without inventing raw dispatch", () => {
   const member = { kind: "member", occurrence, receiver: 0, key: { kind: "text", value: "field" },
     access: "read", result: 0, origins: [], bindings: emptyBindings };
-  const endpoint = { ordinal: 0, declaration: definition, advertised: declarationFacts.endpoints[0],
-    api: declarationFacts.endpoints[1], bindings: emptyBindings, conditionalFailure: null };
+  const endpoint = { ordinal: 0, declaration: definition, ...selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]),
+    bindings: emptyBindings, conditionalFailure: null };
   const solved = invocation => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
     decision: { kind: "deferred", deferred: { invocation, result: 0 } } }] });
   for (const kind of ["accessor-get", "accessor-set"]) {
@@ -1638,11 +2101,16 @@ test("member declarations and accessor endpoints use actual independent declarat
   const member = { key: constraint.key, origins: [], selectedDeclarations: [definition], primary: definition,
     read: 0, write: null, getter: declarationFacts.endpoints[1], setter: null, bindings: emptyBindings, location: { kind: "accessor" } };
   const solved = value => ({ ...completeSolution(), constraints: [{ constraint: { body, index: 0 },
-    decision: { kind: "member", member: value } }] });
+    decision: { kind: "member", member: value, refinement: null } }] });
   const input = { constraints: [constraintSet([constraint])], bindingScopes: [emptyScope, emptyScope], solution: solved(member) };
   const foreign = `D[${moduleIdentity};foreign]`;
   ruleCase("endpoint-agreement", input, { ...input, solution: solved({ ...member, primary: foreign }) },
-    [violation("endpoint-agreement", constraintSite(0), "primary"), violation("qualified-reference", constraintSite(0), "declarations")], "actual selected primary");
+    [violation("endpoint-agreement", constraintSite(0), "primary"), violation("qualified-reference", constraintSite(0), "declarations"),
+      violation("binding-vector-complete", constraintSite(0), "declarationScope")], "actual selected primary");
+  const wrongScope = { ...emptyScope, methodParameters: [definition] };
+  ruleCase("binding-vector-complete", input, { ...input, bindingScopes: [emptyScope, wrongScope] },
+    [violation("binding-vector-complete", constraintSite(0), "declarationScope"),
+      violation("binding-vector-complete", constraintSite(0), "binding-vector-complete")], "a selected field requires its own scope");
   ruleCase("qualified-reference", input, { ...input, solution: solved({ ...member, selectedDeclarations: [definition, foreign] }) },
     [violation("qualified-reference", constraintSite(0), "declarations")], "unknown selected declaration");
   for (const field of ["getter", "setter"]) ruleCase("endpoint-agreement", input, { ...input,
@@ -1860,20 +2328,25 @@ test("solved body captures reject duplicates, own-body and missing qualified loc
     assert.equal(product.verifyInference(input(captures)).some(row => row.rule === "closure-capture-total"), true);
 });
 
-test("every original signature part retains its complete group codec value", () => {
+test("every signature part retains its complete group codec value", () => {
   const parts = ["return", "yield", "variable", "field"].map(kind => recordGolden(kind, {}, kind));
   parts.push(recordGolden("parameter-initializer", { index: scalarGolden(2) }, "parameter-initializer"));
+  parts.push(recordGolden("enum-member-value", {}, "enum-member-value"));
   const golden = recordGolden("InferenceGroup", { id: groupGolden, bodies: arrayGolden([bodyGolden]),
     signatures: arrayGolden(parts.map(part => recordGolden("InferredSignaturePart", { definition: definitionGolden, part }))) });
   assertRoundTrip("InferenceGroup", golden.value, golden.text, "all signature part constructors");
 });
 
 test("every closed constraint and variable arm has an independently authored complete wire value", () => {
-  const application = recordGolden("ApplicationConstraintData", { captured: captureGolden, permissionScope: nodeGolden,
-    callee: typeGolden, receiver: typeGolden, typeArguments: arrayGolden([typeGolden]), arguments: arrayGolden([
+  const applicationFields = { captured: captureGolden, permissionScope: nodeGolden, callee: typeGolden,
+    typeArguments: arrayGolden([typeGolden]), arguments: arrayGolden([
       recordGolden("value", { occurrence: nodeGolden, type: typeGolden, tuple: nullGolden, closure: nullGolden }, "value"),
       recordGolden("spread", { occurrence: nodeGolden, type: typeGolden, tuple: arrayGolden([typeGolden, typeGolden]), closure: bodyGolden }, "spread"),
-    ]), candidates: scalarGolden(0, "cand"), result: typeGolden });
+    ]), candidates: scalarGolden(0, "cand"), result: typeGolden };
+  const application = receiver => {
+    const { typeArguments, arguments: arguments_, candidates, result, ...head } = applicationFields;
+    return recordGolden("ApplicationConstraintData", { ...head, receiver, typeArguments, arguments: arguments_, candidates, result });
+  };
   const constraints = [
     recordGolden("eq", { occurrence: nodeGolden, left: typeGolden, right: typeGolden }, "eq"),
     recordGolden("flow", { occurrence: nodeGolden, from: typeGolden, to: typeGolden, role: scalarGolden("initialization"), bindings: bindingGolden }, "flow"),
@@ -1881,18 +2354,20 @@ test("every closed constraint and variable arm has an independently authored com
     recordGolden("op", { occurrence: nodeGolden, operator: scalarGolden("+"), operands: arrayGolden([typeGolden, typeGolden]), result: typeGolden, permissionScope: nullGolden }, "op"),
     recordGolden("member", { occurrence: nodeGolden, receiver: typeGolden, key: textKeyGolden, access: scalarGolden("read"), result: typeGolden, origins: emptyGolden, bindings: bindingGolden }, "member"),
     recordGolden("index", { occurrence: nodeGolden, receiver: typeGolden, key: typeGolden, access: scalarGolden("write"), result: typeGolden, bindings: bindingGolden }, "index"),
-    recordGolden("call", { occurrence: nodeGolden, application }, "call"), recordGolden("construct", { occurrence: nodeGolden, application }, "construct"),
+    recordGolden("call", { occurrence: nodeGolden,
+      application: application(recordGolden("ApplicationReceiver", { occurrence: nodeGolden, type: typeGolden })) }, "call"),
+    recordGolden("construct", { occurrence: nodeGolden, application: application(nullGolden) }, "construct"),
     recordGolden("construct-literal", { occurrence: nodeGolden, construction: scalarGolden("object"), parts: arrayGolden([
       recordGolden("element", { occurrence: nodeGolden, type: typeGolden }, "element"),
       recordGolden("property", { occurrence: nodeGolden, key: textKeyGolden, type: typeGolden }, "property"),
       recordGolden("spread", { occurrence: nodeGolden, type: typeGolden }, "spread"),
-    ]), destination: nullGolden, result: typeGolden }, "construct-literal"),
+    ]), destination: nullGolden, result: typeGolden, inferredResult: nullGolden }, "construct-literal"),
     recordGolden("protocol", { occurrence: nodeGolden, protocol: scalarGolden("iterate"), asynchronous: scalarGolden(false), subject: typeGolden, operands: emptyGolden, result: typeGolden, bindings: bindingGolden }, "protocol"),
     recordGolden("refine", { occurrence: nodeGolden, source: typeGolden, checked: typeGolden, result: typeGolden }, "refine"),
     recordGolden("discharge", { occurrence: nodeGolden, checkerDiagnostic: scalarGolden(9910000), obligations: arrayGolden([referenceGolden]) }, "discharge"),
     recordGolden("default", { occurrence: nodeGolden, variable: scalarGolden(0), rule: scalarGolden("local-producers"), type: nullGolden }, "default"),
   ];
-  const parameter = recordGolden("TypeParameterIdentity", { owner: definitionGolden, index: scalarGolden(0) });
+  const parameter = scalarGolden(typeParameterDeclaration(definition, 0), "def");
   const variables = [
     recordGolden("signature", { id: scalarGolden(0), occurrence: nodeGolden, signature: recordGolden("InferredSignaturePart", {
       definition: definitionGolden, part: recordGolden("return", {}, "return") }) }, "signature"),
@@ -1905,6 +2380,8 @@ test("every closed constraint and variable arm has an independently authored com
   assertRoundTrip("Constraints", golden.value, golden.text, "13 constraint arms and 4 variable arms with three distinct binder families");
   const reversed = constraintsGolden([...constraints].reverse(), [...variables].reverse());
   assertRoundTrip("Constraints", reversed.value, reversed.text, "element ordering is data, not parser normalization");
+  const unqualified = constraintsGolden([recordGolden("call", { occurrence: nodeGolden, application: application(typeGolden) }, "call")]);
+  assert.notEqual(product.parseConstraints(unqualified.text).kind, "parsed");
 });
 
 test("all seventeen contribution roles preserve complete key payloads and both equality directions", () => {
@@ -1914,7 +2391,7 @@ test("all seventeen contribution roles preserve complete key payloads and both e
     recordGolden("argument-flow", { argument: scalarGolden(1), component: scalarGolden(2) }, "argument-flow"),
     recordGolden("context-flow", { argument: scalarGolden(1), parameter: scalarGolden(2) }, "context-flow"),
     recordGolden("closure-result-flow", { argument: scalarGolden(1), result: scalarGolden(2) }, "closure-result-flow"),
-    recordGolden("construction-part", { part: scalarGolden(3) }, "construction-part")];
+    recordGolden("construction", {}, "construction")];
   const contributions = roles.map((role, index) => recordGolden("AtomicContribution", {
     key: recordGolden("ContributionKey", { node: nodeGolden, candidate: index % 2 === 0 ? nullGolden : scalarGolden(1), role }),
     reads: arrayGolden([scalarGolden(0), scalarGolden(2)]), bounds: arrayGolden([scalarGolden(1)]), constraint: referenceGolden }));
@@ -1923,13 +2400,13 @@ test("all seventeen contribution roles preserve complete key payloads and both e
 });
 
 test("all contribution role ranks and numeric payload columns have complete adjacent-order opposites", () => {
-  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: 0,
+  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 },
     typeArguments: [], arguments: [
       { kind: "value", occurrence, type: 0, tuple: [0, 0], closure: body },
       { kind: "spread", occurrence, type: 0, tuple: null, closure: body },
     ], candidates: 0, result: 0 };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const constraints = [
     { kind: "eq", occurrence, left: 0, right: 0 },
     { kind: "flow", occurrence, from: 0, to: 0, role: "assignment", bindings: emptyBindings },
@@ -1944,7 +2421,7 @@ test("all contribution role ranks and numeric payload columns have complete adja
     { kind: "default", occurrence, variable: 0, rule: "local-producers", type: 0 },
     { kind: "construct-literal", occurrence, construction: "array", parts: [
       { kind: "element", occurrence, type: 0 }, { kind: "spread", occurrence, type: 0 },
-    ], destination: null, result: 0 },
+    ], destination: null, result: 0, inferredResult: null },
   ];
   const entry = (index, role, selected = null) => ({ key: { node: occurrence, candidate: selected, role },
     reads: [], bounds: index === 10 ? [0] : [], constraint: { body, index } });
@@ -1955,7 +2432,7 @@ test("all contribution role ranks and numeric payload columns have complete adja
     entry(3, { kind: "member" }), entry(4, { kind: "index" }), entry(5, { kind: "operator" }),
     entry(6, { kind: "literal" }), entry(7, { kind: "protocol" }), entry(8, { kind: "refinement" }),
     entry(9, { kind: "discharge" }), entry(10, { kind: "default" }),
-    entry(11, { kind: "construction-part", part: 0 }), entry(11, { kind: "construction-part", part: 1 }),
+    entry(11, { kind: "construction" }),
     entry(2, { kind: "argument-flow", argument: 0, component: 0 }, 0),
     entry(2, { kind: "argument-flow", argument: 0, component: 1 }, 0),
     entry(2, { kind: "argument-flow", argument: 1, component: 0 }, 0),
@@ -1979,14 +2456,17 @@ test("all contribution role ranks and numeric payload columns have complete adja
       [violation("contribution-order", { kind: "contribution", key: contributions[index].key }, "key")],
       `adjacent canonical keys ${index}/${index + 1}: complete one-error opposite`);
   }
-  fullEqual(product.verifyInference(verificationInput({ ...input, constraints: [{ ...set, constraints: constraints.map((value, index) =>
-    index === 2 ? { ...value, kind: "construct" } : value) }] })), [], "construct applications own the same complete role domains");
+  fullEqual(product.verifyInference(verificationInput({ ...input,
+    contributions: contributions.filter(value => value.key.role.kind !== "receiver-flow"),
+    constraints: [{ ...set, constraints: constraints.map((value, index) =>
+      index === 2 ? { ...value, kind: "construct", application: { ...application, receiver: null } } : value) }],
+  })), [], "constructor applications have no authored receiver contribution");
 });
 
 test("application contribution roles retain actual arguments, closures, receivers and original candidates", () => {
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
-  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: 0, typeArguments: [], arguments: [
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
+  const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 }, typeArguments: [], arguments: [
     { kind: "value", occurrence, type: 0, tuple: null, closure: null },
     { kind: "spread", occurrence, type: 0, tuple: [0, 0], closure: body },
   ], candidates: 0, result: 0 };
@@ -2018,6 +2498,14 @@ test("application contribution roles retain actual arguments, closures, receiver
   ruleCase("contribution-role", { constraints: [set], contributions: [receiver] }, { constraints: [{ ...set,
     constraints: [{ kind: "call", occurrence, application: { ...application, receiver: null } }] }], contributions: [receiver] },
   [violation("contribution-role", { kind: "contribution", key: receiver.key }, "role")], "receiver flow requires the actual receiver");
+  const foreignBody = `B[${definition};default-argument;1]`;
+  const foreignReceiver = { body: foreignBody, node: 0 };
+  const nodes = [{ owner: source, ids: [0] }, { owner: { kind: "body", value: foreignReceiver }, ids: [0] }];
+  for (const [kind, actual] of [["call", foreignReceiver], ["construct", occurrence]]) {
+    const changed = { ...set, constraints: [{ kind, occurrence, application: { ...application, receiver: { occurrence: actual, type: 0 } } }] };
+    ruleCase("constraint-reference", { constraints: [set], nodes }, { constraints: [changed], nodes },
+      [violation("constraint-reference", constraintSite(0), "receiver")], "a receiver is a source operand of a call in its own body");
+  }
   for (const original of [2, 4]) {
     const originalSet = { ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }] };
     const valid = contribution({ kind: "application-result" }, original);
@@ -2039,13 +2527,13 @@ test("application contribution roles retain actual arguments, closures, receiver
     expectedRules.map(rule => violation(rule, { kind: "contribution", key: invalid.key }, rule === "candidate-reference" ? "candidate" : "role")),
     "selection, original candidate and node ownership are independent conditions");
   const construction = { kind: "construct-literal", occurrence, construction: "array", parts: [{ kind: "element", occurrence, type: 0 }],
-    destination: null, result: 0 };
-  for (const part of [-0, 1]) {
-    const invalid = contribution({ kind: "construction-part", part }, null);
-    ruleCase("contribution-role", { constraints: [constraintSet([construction])], contributions: [contribution({ kind: "construction-part", part: 0 }, null)] },
-      { constraints: [constraintSet([construction])], contributions: [invalid] },
-      [violation("contribution-role", { kind: "contribution", key: invalid.key }, "role")], "construction part is an actual dense ordinal");
-  }
+    destination: null, result: 0, inferredResult: null };
+  const invalidConstruction = contribution({ kind: "operator" }, null);
+  for (const parts of [construction.parts, []])
+    ruleCase("contribution-role", { constraints: [constraintSet([{ ...construction, parts }])],
+      contributions: [contribution({ kind: "construction" }, null)] },
+    { constraints: [constraintSet([{ ...construction, parts }])], contributions: [invalidConstruction] },
+    [violation("contribution-role", { kind: "contribution", key: invalidConstruction.key }, "role")], "one contribution owns the full construction, including no operands");
   const equality = { kind: "eq", occurrence, left: 0, right: 0 };
   const directed = { kind: "equality", direction: "left-to-right" };
   const foreignCandidate = contribution(directed);
@@ -2055,7 +2543,7 @@ test("application contribution roles retain actual arguments, closures, receiver
 });
 
 test("closed operator, flow, default, access and native-carrier spellings each retain their complete data", () => {
-  const operators = ["+", "-", "!", "~", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^",
+  const operators = ["+", "-", "!", "~", "++", "--", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^",
     "<<", ">>", ">>>", "<", "<=", ">", ">=", "==", "!=", "===", "!==", "in", "instanceof"];
   const flows = ["initialization", "assignment", "argument", "return", "receiver", "yield", "member-write"];
   const defaults = ["signature-producers", "local-producers", "binder-declared-default", "literal-native-default", "refuse-unseeded"];
@@ -2091,6 +2579,23 @@ test("closed operator, flow, default, access and native-carrier spellings each r
   assertRoundTrip("Solution", solution.value, solution.text, "every native carrier is exact representation data, not a JS number cap");
 });
 
+test("native array extent wire retains the actual declaration, operands and selected holding", () => {
+  const declaration = recordGolden("ItemNodeRef", { owner: definitionGolden, node: scalarGolden(3, "n") });
+  const operand = scalarGolden(1, "t");
+  const fields = { declaration, operands: arrayGolden([operand]), result: typeGolden };
+  const constraint = recordGolden("array-extent", { occurrence: nodeGolden, ...fields }, "op");
+  const input = constraintsGolden([{ ...constraint, value: { ...constraint.value, operator: "array-extent", permissionScope: null } }]);
+  assertRoundTrip("Constraints", input.value, input.text, "the qualified extent constraint is not a generic operator spelling");
+  const outcomes = ["in-place", "by-reference"].map(holding => recordGolden("op", { operation:
+    recordGolden("selected", { operation: recordGolden("array-extent", { declaration, holding: scalarGolden(holding) }, "array-extent"),
+      operands: fields.operands, result: fields.result, execution: pureGolden }, "selected") }, "op"));
+  const solution = solutionGolden(outcomes);
+  assertRoundTrip("Solution", solution.value, solution.text, "the same extent role transports either selected holding");
+  const offset = solution.text.indexOf('holding="') + "holding=".length;
+  fieldParseCase("Solution", solution.text.slice(0, offset) + '"native")', offset,
+    ['"in-place"', '"by-reference"'], '"native"');
+});
+
 test("complete captured Core families survive without provider interpretation or missing closed arms", () => {
   const available = value => recordGolden("available", { value }, "available");
   const fieldBindingGolden = (changes = {}) => recordGolden("HirFieldBindingCapture", { occurrence: nodeGolden, bindings: available(bindingGolden),
@@ -2103,11 +2608,12 @@ test("complete captured Core families survive without provider interpretation or
   const field = recordGolden("HirFieldMarkerCapture", { name: scalarGolden("field"), typeNode: sourceGolden,
     type: available(typeGolden), readonly: scalarGolden(true) });
   const markers = [
-    recordGolden("HirMarkersCapture", { struct: nullGolden, field: nullGolden, defaultValue: nullGolden, jsString: scalarGolden(false) }),
+    recordGolden("HirMarkersCapture", { struct: nullGolden, field: nullGolden, defaultValue: nullGolden, jsString: scalarGolden(false), application: available(nullGolden) }),
     recordGolden("HirMarkersCapture", { struct: recordGolden("Record", { valueType: scalarGolden(true), fields: available(arrayGolden([field])) }),
-      field, defaultValue: recordGolden("Record", { typeNode: sourceGolden, type: available(typeGolden) }), jsString: scalarGolden(true) }),
+      field, defaultValue: recordGolden("Record", { typeNode: sourceGolden, type: available(typeGolden) }), jsString: scalarGolden(true),
+      application: available(recordGolden("HirMarkerApplication", { role: scalarGolden("field"), occurrence: nodeGolden, declaration: definitionGolden })) }),
     recordGolden("HirMarkersCapture", { struct: recordGolden("Record", { valueType: scalarGolden(false), fields: unavailableGolden }),
-      field: nullGolden, defaultValue: nullGolden, jsString: scalarGolden(false) }),
+      field: nullGolden, defaultValue: nullGolden, jsString: scalarGolden(false), application: unavailableGolden }),
   ];
   const pointers = [recordGolden("raw-address", {}, "raw-address"),
     ...["readonly", "readwrite", "unspecified"].map(mutability => recordGolden("typed-location", {
@@ -2210,14 +2716,25 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
   const member = recordGolden("MemberDecision", { key: textKeyGolden, origins: arrayGolden([
     recordGolden("declared", { declaration: definitionGolden }, "declared"),
     recordGolden("class-prototype", { owner: definitionGolden }, "class-prototype"),
+    recordGolden("intrinsic", { symbol: scalarGolden("global-this") }, "intrinsic"),
+    recordGolden("intrinsic", { symbol: scalarGolden("undefined") }, "intrinsic"),
+    recordGolden("source-member", { occurrence: nodeGolden }, "source-member"),
     recordGolden("mapped", { owner: sourceGolden, key: textKeyGolden }, "mapped"),
   ]), selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: typeGolden,
   getter: endpointGolden("api-signature"), setter: endpointGolden("api-body", bodyGolden), bindings: bindingGolden,
   location: accessorLocationGolden });
-  const dataMembers = checkGoldens.flatMap(check => ["in-place", "by-reference"].map(receiver =>
+  const staticField = recordGolden("ItemNodeRef", { owner: definitionGolden, node: scalarGolden(2, "n") });
+  const locations = [...checkGoldens.flatMap(check => ["in-place", "by-reference"].map(receiver => dataLocationGolden(check, receiver))),
+    ...["name", "evaluate"].map(qualifier => recordGolden("static", { field: staticField, qualifier: scalarGolden(qualifier) }, "static"))];
+  const dataMembers = locations.map(location =>
     recordGolden("MemberDecision", { key: textKeyGolden, origins: arrayGolden([recordGolden("declared", { declaration: definitionGolden }, "declared")]),
       selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: typeGolden,
-      getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location: dataLocationGolden(check, receiver) })));
+      getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location }));
+  const method = recordGolden("MemberDecision", {
+    key: textKeyGolden, origins: arrayGolden([recordGolden("declared", { declaration: definitionGolden }, "declared")]),
+    selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: nullGolden,
+    getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location: recordGolden("method", { call: nodeGolden }, "method"),
+  });
   const mappings = [
     recordGolden("argument", { parameter: scalarGolden(0), argument: scalarGolden(0), component: nullGolden, passing: scalarGolden("by-value") }, "argument"),
     recordGolden("argument", { parameter: scalarGolden(1), argument: scalarGolden(1), component: scalarGolden(0), passing: scalarGolden("borrow-shared") }, "argument"),
@@ -2254,19 +2771,50 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ...["library", "core"].map(kind => recordGolden(kind, { declaration: definitionGolden, bindings: bindingGolden }, kind)),
     ...["pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].map(kind => recordGolden(kind, {}, kind)),
   ];
+  const checkedConstructor = recordGolden("CheckedConstructor", { targetClass: staticField, instance: typeGolden,
+    offer: scalarGolden(1, "sig"), originalSignature: scalarGolden(2, "sig"), originalOwner: staticField });
+  const classConstruction = (target, execution, fieldOrder) => recordGolden("construct", {
+    construction: recordGolden("ClassConstruction", { selection: checkedConstructor, appliedSignature: scalarGolden(3, "sig"), target,
+      execution, derivedFieldInitialization: scalarGolden(fieldOrder) }),
+  }, "construct");
+  const allocation = failure => recordGolden("allocation", { failure: scalarGolden(failure) }, "allocation");
+  const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden, inherited: arrayGolden([]) };
+  const inherited = recordGolden("InheritedConstructorStep", { heritage: recordGolden("base", {
+    instance: typeGolden, declaration: staticField, clause: scalarGolden(3, "n"), operand: scalarGolden(4, "n"), base: scalarGolden(1, "t"),
+  }, "base"), bindings: bindingGolden });
   const decisions = [recordGolden("eq", { equivalent: scalarGolden(false) }, "eq"),
     ...embeddings.flatMap(embedding => [recordGolden("flow", { embedding }, "flow"), recordGolden("literal", { embedding }, "literal")]),
-    recordGolden("member", { member }, "member"), recordGolden("index", { member }, "index"),
-    ...dataMembers.flatMap(data => [recordGolden("member", { member: data }, "member"), recordGolden("index", { member: data }, "index")]),
+    recordGolden("member", { member, refinement: nullGolden }, "member"),
+    ...dataMembers.map(data => recordGolden("member", { member: data, refinement: nullGolden }, "member")),
+    recordGolden("member", { member: method, refinement: nullGolden }, "member"),
+    recordGolden("member", { member: dataMembers[0], refinement: recordGolden("narrowed", {
+      source: typeGolden, result: typeGolden, proof: proofGolden, failure: scalarGolden("unwind"),
+    }, "narrowed") }, "member"),
+    ...["array", "fixed-array"].flatMap(carrier => ["unwind", "abort"].map(failure => recordGolden("index", {
+      index: recordGolden("IndexDecision", { carrier: scalarGolden(carrier),
+        holding: scalarGolden(carrier === "array" ? "by-reference" : "in-place"), receiver: typeGolden, key: typeGolden,
+        read: carrier === "array" ? nullGolden : typeGolden, write: typeGolden, failure: scalarGolden(failure),
+        writeCheck: scalarGolden(carrier === "array" ? "before-value" : "after-value") }),
+    }, "index"))),
     recordGolden("call", { application, operation: nullGolden }, "call"),
     ...["at-creation", "when-first-driven"].map(activation =>
       recordGolden("call", { application: applicationGolden(mappings, scalarGolden(activation)), operation: nullGolden }, "call")),
     ...[false, true].flatMap(writesStorage => ["none", "unwind", "abort"].map(failure =>
       recordGolden("op", { operation: operationGolden(operations[0], invocationGolden(writesStorage, failure)) }, "op"))),
-    recordGolden("construct", { application, operation: recordGolden("decided", { decision: operationGolden(operations[0]) }, "decided") }, "construct"),
+    classConstruction(recordGolden("implicit", constructor, "implicit"), allocation("abort"), "after-base"),
+    classConstruction(recordGolden("declared", { ...constructor, inherited: arrayGolden([inherited]), endpoint: endpointGolden("api-body", bodyGolden),
+      ordinal: scalarGolden(0), signature: scalarGolden(4, "sig"), parameters: arrayGolden(mappings) }, "declared"), allocation("unwind"), "before-base"),
+    classConstruction(recordGolden("implicit", constructor, "implicit"),
+      recordGolden("base-initialization", { completion: typeGolden }, "base-initialization"), "after-base"),
     ...operations.map(operation => recordGolden("op", { operation: operationGolden(operation, operation.value.kind === "pointer-write"
       ? invocationGolden(true, "none") : operation.value.kind === "library" ? invocationGolden(true, "unwind") : pureGolden) }, "op")),
     recordGolden("construct-literal", { operation: operationGolden(operations[5]) }, "construct-literal"),
+    recordGolden("construct-literal", { operation: operationGolden(recordGolden("exact-array-construction", {
+      extent: scalarGolden("int32"), holding: scalarGolden("by-reference"),
+      extentFailure: scalarGolden("abort"), allocationFailure: scalarGolden("unwind"),
+      parts: arrayGolden([recordGolden("element", { source: nodeGolden, component: nullGolden, embedding: identityGolden }, "element"),
+        recordGolden("spread", { source: nodeGolden }, "spread")]),
+    }, "exact-array-construction"), recordGolden("array-initialization", {}, "array-initialization")) }, "construct-literal"),
     recordGolden("protocol", { operation: operationGolden(operations[7]) }, "protocol"),
     recordGolden("closure", { closure: closureGolden([]) }, "closure"),
     recordGolden("closure", { closure: closureGolden(["captured-value", "captured-location"]) }, "closure"),
@@ -2279,6 +2827,8 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ]) }) }, "discharge"), recordGolden("default", { type: typeGolden }, "default")];
   const golden = solutionGolden(decisions);
   assertRoundTrip("Solution", golden.value, golden.text, "all decision outputs, exact default/rest/receiver completion channels");
+  const retired = solutionGolden([recordGolden("construct", { application, operation: nullGolden }, "construct")]);
+  assert.equal(product.parseSolution(retired.text).kind, "invalid-text");
 });
 
 test("every saved rule invocation retains its actual closed input rather than only its rule name", () => {
@@ -2288,18 +2838,23 @@ test("every saved rule invocation retains its actual closed input rather than on
   const candidateArguments = [recordGolden("value", { occurrence: nodeGolden, value: evidenceGolden, tuple: nullGolden }, "value"),
     recordGolden("spread", { occurrence: nodeGolden, value: evidenceGolden, tuple: arrayGolden([evidenceGolden]) }, "spread")];
   const candidate = recordGolden("CandidateEndpoint", { ordinal: scalarGolden(0), declaration: definitionGolden,
-    advertised: endpointGolden(), api: endpointGolden("api-signature"), bindings: bindingGolden, conditionalFailure: nullGolden });
+    advertised: endpointGolden(), advertisedSignature: signatureGolden, api: endpointGolden("api-signature"), apiSignature: signatureGolden,
+    bindings: bindingGolden, conditionalFailure: nullGolden });
   const invocations = [
     deferredGolden("embed", recordGolden("EmbedInput", { context: contextGolden, from: evidenceGolden, to: evidenceGolden, role: scalarGolden("return") })),
     deferredGolden("domain-fit", recordGolden("DomainFitInput", { context: contextGolden, value: evidenceGolden, domain: evidenceGolden })),
     deferredGolden("memory-equivalent", recordGolden("MemoryEquivalentInput", { context: contextGolden, left: evidenceGolden, right: evidenceGolden })),
     deferredGolden("member", recordGolden("MemberInput", { context: contextGolden, receiver: evidenceGolden, key: textKeyGolden, access: scalarGolden("call"), origins: emptyGolden })),
-    deferredGolden("index", recordGolden("IndexInput", { context: contextGolden, receiver: evidenceGolden, key: evidenceGolden, access: scalarGolden("read") })),
+    deferredGolden("index", recordGolden("IndexInput", { context: contextGolden, receiver: evidenceGolden, key: evidenceGolden,
+      access: scalarGolden("read-write"), result: typeGolden })),
     deferredGolden("construct-literal", recordGolden("LiteralConstructionInput", { context: contextGolden,
-      construction: scalarGolden("array"), parts: arrayGolden(constructionParts), destination: evidenceGolden })),
+      construction: scalarGolden("array"), parts: arrayGolden(constructionParts), destination: evidenceGolden, result: evidenceGolden })),
     ...["call", "construct", "accessor-get", "accessor-set"].map(kind => deferredGolden("candidate", recordGolden(kind, {
       context: contextGolden, callee: evidenceGolden, receiver: evidenceGolden, typeArguments: arrayGolden([evidenceGolden]),
       arguments: arrayGolden(candidateArguments), candidates: arrayGolden([candidate]) }, kind))),
+    deferredGolden("authored-candidate", recordGolden("AuthoredCandidateInput", {
+      context: contextGolden, implementation: definitionGolden, callee: evidenceGolden, arguments: arrayGolden(candidateArguments.slice(0, 1)),
+    })),
     deferredGolden("operator", recordGolden("OperatorInput", { context: contextGolden, operator: scalarGolden("*"),
       operands: arrayGolden([evidenceGolden, evidenceGolden]), permissionScope: nodeGolden })),
     deferredGolden("literal-fit", recordGolden("LiteralFitInput", { context: contextGolden, literal: literalGolden, destination: evidenceGolden })),
@@ -2344,7 +2899,7 @@ test("all host numbers and exact literals survive text before semantic validatio
 });
 
 test("binding families, sum components, nominal identity and pointer evidence remain separate complete data", () => {
-  const parameter = recordGolden("TypeParameterIdentity", { owner: definitionGolden, index: scalarGolden(0) });
+  const parameter = scalarGolden(typeParameterDeclaration(definition, 0), "def");
   const bound = recordGolden("bound", { parameter, type: typeGolden }, "bound");
   const rigid = recordGolden("rigid", { parameter }, "rigid");
   const bindings = recordGolden("BindingVector", { classBindings: arrayGolden([bound]), methodBindings: arrayGolden([rigid]),
@@ -2410,14 +2965,15 @@ test("original candidate order, captured availability and complete diagnostic pa
     recordGolden("TextEdit", { origin: originGolden, replacement: scalarGolden("replacement") }),
   ]) }) });
   const captured = value => recordGolden("available", { value }, "available");
-  const parameter = recordGolden("TypeParameterIdentity", { owner: definitionGolden, index: scalarGolden(0) });
+  const parameter = scalarGolden(typeParameterDeclaration(definition, 0), "def");
   const contribution = (role, type = captured(typeGolden)) => recordGolden("HirInferenceContribution", { parameter, role: scalarGolden(role), source: sourceGolden,
     component: componentGolden, type });
   const candidates = [recordGolden("InferenceCandidate", { ordinal: scalarGolden(0), declaration: definitionGolden,
     appliedSignature: captured(signatureGolden), bindings: captured(bindingGolden), conditionalFailure: captured(diagnostic),
     contributions: arrayGolden(["argument", "receiver", "context", "result", "type-argument"].map(role => contribution(role))),
     endpoints: recordGolden("available", { value: recordGolden("CandidateEndpoints", {
-      advertised: endpointGolden(), api: endpointGolden("api-body", bodyGolden) }) }, "available") }),
+      advertised: endpointGolden(), advertisedSignature: signatureGolden,
+      api: endpointGolden("api-body", bodyGolden), apiSignature: signatureGolden }) }, "available") }),
   ...["checker-error", "parameter-dependent", "not-provided", "missing-original-component", "incomplete-association", "unsupported-checked-structure"].map((reason, index) => {
     const unavailable = recordGolden("unavailable", { reason: scalarGolden(reason), causes: arrayGolden([]) }, "unavailable");
     return recordGolden("InferenceCandidate", { ordinal: scalarGolden(index + 1), declaration: definitionGolden,
@@ -2667,7 +3223,7 @@ test("the earliest real text position wins across lexical, framing, field, value
   const ruleOffset = wrongRule.indexOf('"unknown"');
   fullEqual(product.parseSolution(wrongRule), { kind: "invalid-text", offset: ruleOffset, line: 1, column: ruleOffset + 1,
     expected: ['"embed"', '"domain-fit"', '"memory-equivalent"', '"member"', '"index"', '"construct-literal"', '"candidate"',
-      '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
+      '"authored-candidate"', '"operator"', '"literal-fit"', '"protocol"', '"refinement"', '"library"', '"core"', '"closure"'], found: '"unknown"' },
     "the complete saved-rule prefix is checked before any rule-specific input layout");
 });
 
@@ -2696,9 +3252,12 @@ test("the three corrected equality helpers retain full later-field vectors and r
     "the whole genuine equality document is valid before testing any later field");
   const wrong = contribution.text.replace("role=equality(", "role=EqualityRole(");
   const offset = wrong.indexOf("EqualityRole");
-  fieldParseCase("Contributions", wrong, offset, ["equality", "flow", "selection", "argument-flow", "receiver-flow", "context-flow",
+  const roles = ["equality", "flow", "selection", "argument-flow", "receiver-flow", "context-flow",
     "closure-result-flow", "application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default",
-    "construction-part"], "EqualityRole");
+    "construction"];
+  fieldParseCase("Contributions", wrong, offset, roles, "EqualityRole");
+  const retired = contribution.text.replace("role=equality(", "role=construction-part(");
+  fieldParseCase("Contributions", retired, retired.indexOf("construction-part"), roles, "construction-part");
   const prefix = contribution.text.slice(0, contribution.text.indexOf("reads="));
   fieldParseCase("Contributions", prefix + "reads=false)", prefix.length + "reads=".length, ["["], "false");
   const bounds = contribution.text.slice(0, contribution.text.indexOf("bounds="));
@@ -3028,7 +3587,7 @@ test("check, failure, execution, location and activation fields refuse an unknow
       { conversion: scalarGolden("numeric"), proof: proofGolden, check: requiredCheckGolden("unwind") }, "conversion") }, "flow")]),
     member: solutionGolden([recordGolden("member", { member: recordGolden("MemberDecision", { key: textKeyGolden, origins: emptyGolden,
       selectedDeclarations: emptyGolden, primary: nullGolden, read: typeGolden, write: nullGolden, getter: nullGolden, setter: nullGolden,
-      bindings: bindingGolden, location: dataLocationGolden(noCheckGolden, "in-place") }) }, "member")]),
+      bindings: bindingGolden, location: dataLocationGolden(noCheckGolden, "in-place") }), refinement: nullGolden }, "member")]),
     call: solutionGolden([recordGolden("call", { application: applicationGolden([], scalarGolden("at-creation")), operation: nullGolden }, "call")]),
     operation: solutionGolden([recordGolden("op", { operation: operationGolden(recordGolden("discard", {}, "discard"),
       invocationGolden(true, "abort")) }, "op")]),
@@ -3042,12 +3601,12 @@ test("check, failure, execution, location and activation fields refuse an unknow
     ["conversion", 'failure="unwind"', '"none"', checkFailures, '"none"'],
     ["conversion", 'check=required(failure="unwind")', "proved()", ["none", "required"], "proved"],
     ["member", 'receiver="in-place"', '"copied"', ['"in-place"', '"by-reference"'], '"copied"'],
-    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "accessor"], "field"],
+    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "static", "method", "accessor"], "field"],
     ["member", "check=none()", "proved()", ["none", "required"], "proved"],
     ["call", 'activation="at-creation"', '"lazy"', ['"at-creation"', '"when-first-driven"'], '"lazy"'],
     ["operation", 'failure="abort"', '"proved"', ['"none"', '"unwind"', '"abort"'], '"proved"'],
     ["operation", "writesStorage=true", '"yes"', ["boolean"], '"yes"'],
-    ["operation", 'execution=invocation(writesStorage=true, failure="abort")', "effect()", ["pure", "invocation"], "effect"],
+    ["operation", 'execution=invocation(writesStorage=true, failure="abort")', "effect()", ["pure", "array-initialization", "invocation"], "effect"],
     ["narrowed", 'failure="abort"', '"none"', checkFailures, '"none"'],
   ]) {
     const text = documents[name].text;
@@ -3064,6 +3623,7 @@ test("check, failure, execution, location and activation fields refuse an unknow
     ["operation", ', execution=invocation(writesStorage=true, failure="abort")', "execution"],
     ["operation", ', failure="abort"', "failure"],
     ["narrowed", ', failure="abort"', "failure"],
+    ["member", ", refinement=null", "refinement"],
   ]) {
     const text = documents[name].text;
     const offset = text.indexOf(removed);
@@ -3117,7 +3677,7 @@ test("the closure constraint, its decision and its deferred form: codec vectors,
   for (const [slot, replacement, expected, found] of [
     ['capture="captured-value"', '"copied"', ['"captured-value"', '"captured-location"'], '"copied"'],
     ["captures=[CaptureRow(", '["captured-value"]', ["CaptureRow"], '"captured-value"'],
-    ["execution=pure()", "proved()", ["pure", "invocation"], "proved"],
+    ["execution=pure()", "proved()", ["pure", "array-initialization", "invocation"], "proved"],
     ["carrier=t:0", "sig:0", ["t"], "sig:0"],
   ]) {
     const start = decided.text.indexOf(slot);
@@ -3308,7 +3868,7 @@ test("the complete actual producer is strict-isolated against genuine allowed pu
       "packages/host/src/ir-hir/index.ts"]);
   const inventory = dependencies.flatMap(name => deps.enumerate(resolve(repository, `packages/host/src/${name}`)))
     .filter(path => path.endsWith(".ts")).map(path => relative(repository, path).split(sep).join("/"));
-  const graph = deps.graph(new Map(inventory.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
+  const graph = await deps.graph(new Map(inventory.map(path => [path, readFileSync(resolve(repository, path), "utf8")])));
   const edges = new Map();
   for (const edge of graph) if (edge.target !== null) {
     const targets = edges.get(edge.source) ?? [];
@@ -3316,7 +3876,7 @@ test("the complete actual producer is strict-isolated against genuine allowed pu
   }
   const closure = new Set(interfaceSources);
   for (const path of closure) for (const target of edges.get(path) ?? []) closure.add(target);
-  assert.equal([...closure].every(path => inventory.includes(path)), true, "no source outside the actual four admitted dependency owners");
+  assert.equal([...closure].every(path => inventory.includes(path)), true, "no source outside the actual admitted dependency owners");
   const report = await compileIsolated(deps, hostCatalogue.find(module => module.name === "ir-infer"), {
     root: repository, sourceFiles: ownedSources, interfaceSources, declarationSources: [...closure].sort(),
     outputDirectory: ".temp/host-f-ir-infer/isolation",
@@ -3337,19 +3897,19 @@ test("fresh emitted declarations admit all nine ports and reject exact readonly,
   for (const module of ["ir-infer", ...dependencies]) {
     mkdirSync(resolve(stage, module));
     for (const name of module === "ir-infer" ? ["contract.d.ts", "index.d.ts"]
-      : module === "ir-types" ? ["contract.d.ts", "arena.d.ts", "data.d.ts", "native-facts-data.d.ts"]
+      : module === "ir-types" ? ["contract.d.ts", "arena.d.ts", "data.d.ts", "native-facts-data.d.ts", "work.d.ts"]
         : module === "ir-hir" ? ["contract.d.ts", "binding-data.d.ts", "capture-data.d.ts"] : ["contract.d.ts"])
       writeFileSync(resolve(stage, module, name), readFileSync(resolve(repository, `packages/host/dist/${module}/${name}`)));
   }
   writeFileSync(resolve(stage, "package.json"), JSON.stringify({ type: "module", private: true }));
   const positive = `import { printConstraints, parseConstraints, printContributions, parseContributions, printInferenceGroup, parseInferenceGroup, printSolution, parseSolution, verifyInference } from "./ir-infer/index.js";
 import type { AtomicContribution, ConstraintSet, InferenceGroup, InferVerificationInput, Solution, PrintConstraints, ParseConstraints, PrintContributions, ParseContributions, PrintInferenceGroup, ParseInferenceGroup, PrintSolution, ParseSolution, VerifyInference } from "./ir-infer/contract.js";
-import type { BindingScope, CategoryEvidence, TypeEvidence, TypeParameterIdentity, TypeTable, TypeTerm, Signature } from "./ir-types/contract.js";
+import type { BindingScope, CategoryEvidence, TypeEvidence, TypeTable, TypeTerm, Signature } from "./ir-types/contract.js";
 import type { DefId } from "./ids/contract.js";
 export const callerScopeHoles: readonly BindingScope[] = [
-  { classParameters: new Array<TypeParameterIdentity>(2), methodParameters: [], capturedParameters: [], selfOwners: [] },
-  { classParameters: [], methodParameters: new Array<TypeParameterIdentity>(2), capturedParameters: [], selfOwners: [] },
-  { classParameters: [], methodParameters: [], capturedParameters: new Array<TypeParameterIdentity>(2), selfOwners: [] },
+  { classParameters: new Array<DefId>(2), methodParameters: [], capturedParameters: [], selfOwners: [] },
+  { classParameters: [], methodParameters: new Array<DefId>(2), capturedParameters: [], selfOwners: [] },
+  { classParameters: [], methodParameters: [], capturedParameters: new Array<DefId>(2), selfOwners: [] },
   { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: new Array<DefId>(2) },
 ];
 export const peerTermHoles: TypeTable = { terms: new Array<TypeTerm>(1), signatures: [] };
@@ -3391,7 +3951,7 @@ export function consume(input: InferVerificationInput, constraints: ConstraintSe
   deepEqual(accepted.text.split(/\r?\n/u).filter(path => path.startsWith(stage)).map(path => relative(stage, path).split(sep).join("/")).sort(),
     ["consumer.ts", "diag/contract.d.ts", "ids/contract.d.ts", "ir-hir/contract.d.ts", "ir-infer/contract.d.ts", "ir-infer/index.d.ts",
       "ir-hir/binding-data.d.ts", "ir-hir/capture-data.d.ts", "ir-types/contract.d.ts", "ir-types/arena.d.ts",
-      "ir-types/data.d.ts", "ir-types/native-facts-data.d.ts"].sort());
+      "ir-types/data.d.ts", "ir-types/native-facts-data.d.ts", "ir-types/work.d.ts", "step/contract.d.ts"].sort());
   const negatives = [
     ["removed-check-failure-owner.ts", 'import type { CheckFailure } from "./ir-infer/contract.js"; export type Old = CheckFailure;', 2459],
     ["removed-receiver-access-owner.ts", 'import type { ReceiverAccess } from "./ir-infer/contract.js"; export type Old = ReceiverAccess;', 2459],
@@ -3421,7 +3981,7 @@ export function consume(input: InferVerificationInput, constraints: ConstraintSe
 });
 
 test("authoritative candidates retain available or original unavailable endpoints without accepting the retired row", () => {
-  const endpoints = { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } };
+  const endpoints = { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "available", value: emptyBindings }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints };
   const constraint = { kind: "call", occurrence, application: { captured: captureGolden.value, permissionScope: null,
@@ -3453,6 +4013,21 @@ test("authoritative candidates retain available or original unavailable endpoint
     api: { ...endpoints.value.api, body: `B[${definition};function;1]` } } } };
   fullEqual(product.verifyInference(verificationInput({ constraints: [set(foreign)], bindingScopes: [emptyScope] })),
     [violation("endpoint-agreement", bodySite, "candidate")], "An available pair still requires actual checked endpoint membership.");
+  const wrongDeclaration = `D[${moduleIdentity};foreign]`;
+  const foreignOwner = { kind: "item", value: { owner: wrongDeclaration, node: 0 } };
+  const types = { terms: [{ kind: "primitive", primitive: "int32" }, { kind: "string" }], signatures: [signature,
+    { ...signature, id: 1, declaration: wrongDeclaration, owner: foreignOwner }, { ...signature, id: 2, result: 1 }] };
+  const scope = { types, bindingScopes: [emptyScope], declarations: [[definition, declarationFacts], [wrongDeclaration, declarationFacts]],
+    nodes: [{ owner: source, ids: [0] }, { owner: foreignOwner, ids: [0] }] };
+  const distinct = { ...candidate, endpoints: { kind: "available", value: { ...endpoints.value, advertisedSignature: 2, apiSignature: 2 } } };
+  fullEqual(product.verifyInference(verificationInput({ ...scope, constraints: [set(distinct)] })), [],
+    "Separate applied signatures can be admitted without replacing the original endpoint selectors.");
+  for (const field of ["advertisedSignature", "apiSignature"]) for (const unavailable of [-0, 1, 3]) {
+    const crossed = { ...candidate, endpoints: { kind: "available", value: { ...endpoints.value, [field]: unavailable } } };
+    fullEqual(product.verifyInference(verificationInput({ ...scope, constraints: [set(crossed)] })),
+      [unavailable === 1 ? violation("endpoint-agreement", bodySite, "candidate-signatures") : violation("qualified-reference", bodySite, "types")],
+      "Applied authority must name a real signature of the original declaration.");
+  }
 });
 
 test("authoritative candidate membership indexes the actual checked endpoint inventory once", () => {
@@ -3464,7 +4039,7 @@ test("authoritative candidate membership indexes the actual checked endpoint inv
     const candidates = Array.from({ length: count }, (_, ordinal) => ({ ordinal, declaration: definition,
       appliedSignature: { kind: "available", value: 0 }, bindings: { kind: "unavailable", reason: "not-provided", causes: [] },
       conditionalFailure: { kind: "available", value: null }, contributions: [],
-      endpoints: { kind: "available", value: { advertised: endpoint, api: endpoint } } }));
+      endpoints: { kind: "available", value: selectedEndpoints(endpoint, endpoint) } }));
     fullEqual(product.verifyInference(verificationInput({ constraints: [{ ...constraintSet(), candidates: [{ id: 0, candidates }] }],
       declarations: [[definition, { ...declarationFacts, endpoints }]] })), [], "All candidates retain the same genuine ready endpoint inventory.");
     assert.equal(reads, 2, "The checked inventory is read for one index and one overload predicate, not per candidate.");
@@ -3526,40 +4101,43 @@ test("authored triples use the existing case runner and compare complete outcome
 
 test("shared genuine declaration scopes and final bounds retain complete membership opposites", () => {
   const count = 4096;
-  const parameters = Array.from({ length: count }, (_, index) => ({ owner: definition, index }));
+  const parameters = Array.from({ length: count }, (_, index) => typeParameterDeclaration(definition, index));
+  const parameterDeclarations = parameterFacts([...parameters, typeParameterDeclaration(definition, count)]);
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   for (const [family, field] of [["class", "classParameters"], ["method", "methodParameters"], ["captured", "capturedParameters"]]) {
     const variables = parameters.map((_, id) => ({ kind: "binder", id, occurrence, application: occurrence, candidate: 0,
       family, parameter: parameters.at(-1) }));
     const set = { ...constraintSet([{ kind: "call", occurrence, application }], variables), candidates: [{ id: 0, candidates: [candidate] }] };
-    const input = { constraints: [set], declarations: [[definition, { ...declarationFacts, scope: { ...emptyScope, [field]: parameters } }]] };
+    const input = { constraints: [set], declarations: [[definition, { ...declarationFacts, scope: { ...emptyScope, [field]: parameters } }],
+      ...parameterDeclarations] };
     ruleCase("binding-vector-complete", input, { ...input, constraints: [{ ...set, variables: [...variables.slice(0, -1),
-      { ...variables.at(-1), parameter: { owner: definition, index: count } }] }] },
+      { ...variables.at(-1), parameter: typeParameterDeclaration(definition, count) }] }] },
     [violation("binding-vector-complete", variableSite(count - 1), "parameter")], `shared ${family} scope is genuine data, not per-variable copying`);
     const freshParameters = parameters.slice(0, 32);
     const independent = verificationInput({ ...input, constraints: [{ ...set, variables: variables.slice(0, 32).map(variable =>
       ({ ...variable, parameter: freshParameters.at(-1) })) }], declarations: [[definition,
-      { ...declarationFacts, scope: { ...emptyScope, [field]: freshParameters } }]] });
+      { ...declarationFacts, scope: { ...emptyScope, [field]: freshParameters } }], ...parameterFacts(freshParameters)] });
     const original = independent.declarationOf;
     independent.declarationOf = owner => {
       const value = original(owner);
       return value === null ? null : { ...value, scope: { ...value.scope,
-        [field]: value.scope[field].map(parameter => ({ ...parameter })) } };
+        [field]: [...value.scope[field]] } };
     };
     fullEqual(product.verifyInference(independent), [], `${family} equal fresh scope values do not require object identity`);
   }
   const constraint = { kind: "default", occurrence, variable: 0, rule: "local-producers", type: 0 };
   const key = { node: occurrence, candidate: null, role: { kind: "default" } };
-  const contribution = { key, reads: [], bounds: parameters.map(parameter => parameter.index), constraint: { body, index: 0 } };
-  const checks = parameters.map(parameter => ({ variable: parameter.index, contribution: key,
-    bound: { contribution: key, variable: parameter.index, kind: "producer", value: evidence(), error: null },
+  const variableIds = Array.from({ length: count }, (_, index) => index);
+  const contribution = { key, reads: [], bounds: variableIds, constraint: { body, index: 0 } };
+  const checks = variableIds.map(variable => ({ variable, contribution: key,
+    bound: { contribution: key, variable, kind: "producer", value: evidence(), error: null },
     outcome: { kind: "satisfied", embedding: { kind: "identity" } } }));
-  const solution = { ...completeSolution(), variables: parameters.map(parameter => ({ variable: parameter.index, value: evidence(), error: null })),
+  const solution = { ...completeSolution(), variables: variableIds.map(variable => ({ variable, value: evidence(), error: null })),
     constraints: [{ constraint: { body, index: 0 }, decision: { kind: "default", type: 0 } }], checks };
-  const input = { constraints: [constraintSet([constraint], parameters.map(parameter => localVariable(parameter.index)))], contributions: [contribution], solution };
+  const input = { constraints: [constraintSet([constraint], variableIds.map(localVariable))], contributions: [contribution], solution };
   ruleCase("check-recorded", input, { ...input, contributions: [{ ...contribution, bounds: contribution.bounds.slice(0, -1) }] },
     [violation("check-recorded", { kind: "check", index: count - 1 }, "bound")], "one actual published bounds inventory serves every check");
   const small = { constraints: [constraintSet([constraint], [localVariable(0)])],
@@ -3581,9 +4159,9 @@ test("shared genuine declaration scopes and final bounds retain complete members
 
 test("canonical declaration scope equality charges actual occurrence rows in every family", () => {
   const count = 4096;
-  const parameters = Array.from({ length: count }, (_, index) => ({ owner: definition, index }));
+  const parameters = Array.from({ length: count }, (_, index) => typeParameterDeclaration(definition, index));
   const selfOwners = parameters.map((_, index) => `D[${moduleIdentity};scope${index}]`);
-  const owners = selfOwners.map(owner => [owner, { scope: emptyScope, parameterCount: null, endpoints: [] }]);
+  const owners = [...selfOwners.map(owner => [owner, { scope: emptyScope, parameterCount: null, endpoints: [] }]), ...parameterFacts(parameters)];
   const candidate = ordinal => ({ ordinal, declaration: definition,
     appliedSignature: { kind: "unavailable", reason: "not-provided", causes: [] },
     bindings: { kind: "available", value: emptyBindings },
@@ -3635,7 +4213,10 @@ test("canonical scope equality never copies a borrowed long owner per short occu
   const longOwner = owner("X".repeat(4096));
   const shortOwner = owner("S");
   const sameLengthOwner = owner("Y".repeat(4096));
-  const parameter = (owner, index = 0) => ({ owner, index });
+  const parameter = owner => typeParameterDeclaration(owner, 0);
+  const ordinalParameter = ordinal => ids.encodeDefId({ module, segments: [{ name: "S", ordinal: 0 }, { name: "T", ordinal }] });
+  const parameterDeclarations = parameterFacts([parameter(longOwner), parameter(shortOwner), parameter(sameLengthOwner),
+    ordinalParameter(0), ordinalParameter(1)]);
   const facts = { scope: emptyScope, parameterCount: null, endpoints: [] };
   const candidatesFor = (length, oneList, bindings) => {
     const candidate = ordinal => ({ ordinal, declaration: definition,
@@ -3651,7 +4232,7 @@ test("canonical scope equality never copies a borrowed long owner per short occu
     return verificationInput({ constraints: [{ ...constraintSet(), candidates: candidatesFor(length, oneList, bindings) }],
       types: { terms: [], signatures: [] }, bindingScopes: Array.from({ length }, () => scope),
       declarations: [[definition, { ...facts, scope: { ...emptyScope, [field]: canonicalRows } }],
-        [longOwner, facts], [shortOwner, facts], [sameLengthOwner, facts]] });
+        [longOwner, facts], [shortOwner, facts], [sameLengthOwner, facts], ...parameterDeclarations] });
   };
   for (const [field, bindingField] of [["classParameters", "classBindings"], ["methodParameters", "methodBindings"],
     ["capturedParameters", "capturedBindings"], ["selfOwners", "selfBindings"]]) {
@@ -3680,12 +4261,11 @@ test("canonical scope equality never copies a borrowed long owner per short occu
       Array.from({ length: 2 }, () => violation("binding-vector-complete", bodySite, "declarationScope")),
       `${field}: a later row mismatch cannot be hidden by an equal first row`);
     if (field === "selfOwners") continue;
-    for (const [expected, actual, equal] of [[NaN, NaN, true], [-0, -0, true], [0, 0, true],
-      [-0, 0, false], [0, -0, false], [NaN, 0, false], [0, NaN, false]]) {
-      fullEqual(product.verifyInference(inputFor(field, bindingField, [parameter(shortOwner, expected)],
-        [parameter(shortOwner, actual)], 2, false)), equal ? [] :
+    for (const [expected, actual] of [[0, 0], [1, 1], [0, 1], [1, 0]]) {
+      fullEqual(product.verifyInference(inputFor(field, bindingField, [ordinalParameter(expected)],
+        [ordinalParameter(actual)], 2, false)), expected === actual ? [] :
         Array.from({ length: 2 }, () => violation("binding-vector-complete", bodySite, "declarationScope")),
-      `${field}: numeric parameter identity preserves NaN and both zero spellings exactly`);
+      `${field}: equal parameter names with different genuine declaration ordinals stay distinct`);
     }
   }
 });
@@ -3695,7 +4275,7 @@ test("paired caller scope holes retain their exact canonical and lower-owner fin
   for (const [field, bindingField] of [["classParameters", "classBindings"], ["methodParameters", "methodBindings"],
     ["capturedParameters", "capturedBindings"], ["selfOwners", "selfBindings"]]) {
     const rows = field === "selfOwners" ? [definition, other]
-      : [{ owner: definition, index: 0 }, { owner: definition, index: 1 }];
+      : [typeParameterDeclaration(definition, 0), typeParameterDeclaration(definition, 1)];
     const bindings = { ...emptyBindings, [bindingField]: rows.map(value => field === "selfOwners"
       ? { kind: "rigid", owner: value } : { kind: "rigid", parameter: value }) };
     for (const length of [1, 2]) for (const holes of length === 1 ? [[0]] : [[0], [1], [0, 1]]) {
@@ -3711,7 +4291,7 @@ test("paired caller scope holes retain their exact canonical and lower-owner fin
           constraints: [{ ...constraintSet(), candidates: [{ id: 0, candidates: Array.from({ length: count }, (_, index) => candidate(index)) }] }],
           types: { terms: [], signatures: [] }, bindingScopes: Array.from({ length: count }, () => ({ ...emptyScope, [field]: supplied })),
           declarations: [[definition, { scope: { ...emptyScope, [field]: canonical }, parameterCount: null, endpoints: [] }],
-            [other, { scope: emptyScope, parameterCount: null, endpoints: [] }]],
+            [other, { scope: emptyScope, parameterCount: null, endpoints: [] }], ...parameterFacts(field === "selfOwners" ? [] : rows)],
         });
         const declarationFindings = Array.from({ length: count }, () => violation("binding-vector-complete", bodySite, "declarationScope"));
         const lowerFindings = Array.from({ length: count * holes.length }, () => violation("binding-vector-complete", bodySite,
@@ -3823,9 +4403,8 @@ test("transported numbers have exact total public key ordering before domain ref
     role: field === "argument" ? { kind: "argument-flow", argument: value, component: 0 }
       : field === "component" ? { kind: "argument-flow", argument: 0, component: value }
         : field === "parameter" ? { kind: "context-flow", argument: 0, parameter: value }
-          : field === "result" ? { kind: "closure-result-flow", argument: 0, result: value }
-            : field === "part" ? { kind: "construction-part", part: value } : { kind: "flow" } });
-  for (const field of ["node", "candidate", "argument", "component", "parameter", "result", "part"]) {
+          : field === "result" ? { kind: "closure-result-flow", argument: 0, result: value } : { kind: "flow" } });
+  for (const field of ["node", "candidate", "argument", "component", "parameter", "result"]) {
     for (let index = 0; index + 1 < numbers.length; index += 1) {
       const lower = keyFor(field, numbers[index]);
       const upper = keyFor(field, numbers[index + 1]);
@@ -3848,7 +4427,7 @@ test("transported numbers have exact total public key ordering before domain ref
     }
   }
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
-    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: { advertised: declarationFacts.endpoints[0], api: declarationFacts.endpoints[1] } } };
+    bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: null,
     typeArguments: [], arguments: [], candidates: 0, result: 0 };
   const set = { ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0,
@@ -3959,6 +4538,7 @@ test("complete two-body solutions retain order, originating sets and independent
   const sets = [{ ...constraintSet(), group: actualGroup }, { ...constraintSet(), group: actualGroup, body: otherBody }];
   const solution = { ...completeSolution(), group: actualGroup, bodies: [bodyTyping, otherTyping] };
   const input = { group: { id: actualGroup, bodies: [body, otherBody], signatures: [] }, constraints: sets, solution,
+    placements: [[body, signature.id], [otherBody, otherTyping.signature]],
     declarations: [[definition, declarationFacts], [otherDefinition, otherFacts]],
     types: { terms: [{ kind: "primitive", primitive: "int32" }],
       signatures: [signature, { ...signature, id: 1, declaration: otherDefinition, owner: otherSource }] },
@@ -3973,6 +4553,23 @@ test("complete two-body solutions retain order, originating sets and independent
     declarations: [[definition, declarationFacts], [otherDefinition, { ...otherFacts, endpoints: [] }]] },
     [violation("body-completion-endpoints", { kind: "body", body: otherBody }, "endpoint")],
     "the second actual callable's body endpoint is checked from its own declaration facts");
+});
+
+test("a completed body retains the placed signature and independently verifies the authored endpoint", () => {
+  const selected = { ...signature, id: 1, result: 1 };
+  const solution = { ...completeSolution(), bodies: [{ ...bodyTyping, signature: selected.id, completion: selected.result }] };
+  const input = { solution, placements: [[body, selected.id]], types: { signatures: [signature, selected],
+    terms: [{ kind: "primitive", primitive: "float64" }, { kind: "primitive", primitive: "int64" }] } };
+  for (const invalid of [{ ...input, placements: [] }, { ...input, solution: completeSolution() }]) {
+    ruleCase("body-completion-endpoints", input, invalid, [violation("body-completion-endpoints", bodySite, "signature")]);
+  }
+  const endpoint = declarationFacts.endpoints.find(row => row.role === "api-body" && row.body === body);
+  assert.notEqual(endpoint, undefined);
+  for (const endpoints of [[], [endpoint, endpoint], [{ ...endpoint, role: "advertised" }],
+    [{ ...endpoint, signature: -0 }], [{ ...endpoint, signature: 8 }], [{ ...endpoint, declaration: `D[${moduleIdentity};unrelated]` }]]) {
+    ruleCase("body-completion-endpoints", input, { ...input, declarations: [[definition, { ...declarationFacts, endpoints }]] },
+      [violation("body-completion-endpoints", bodySite, "endpoint")]);
+  }
 });
 
 test("sum evidence retains its own complete binding occurrence in the public verifier", () => {
@@ -4006,13 +4603,15 @@ test("the shared inferred-part inventory retains authored roles, default offsets
     fullEqual(product.inferredPartsOf(definition, { kind, type: {}, initializer: {} }), [], `${kind} annotated`);
     fullEqual(product.inferredPartsOf(definition, { kind, type: null, initializer: null }), [], `${kind} uninitialized`);
   }
+  fullEqual(product.inferredPartsOf(definition, { kind: "EnumMember", initializer: {} }), [part("enum-member-value")], "authored enumerator body");
+  fullEqual(product.inferredPartsOf(definition, { kind: "EnumMember", initializer: null }), [], "implicit enumerator has no inferred body part");
   fullEqual(product.inferredPartsOf(definition, { ...callable, kind: "FunctionDeclaration", parameters: { nodes: [] } }), [part("return")], "no receiver");
   fullEqual(product.inferredPartsOf(definition, { ...callable, kind: "FunctionDeclaration", parameters: { nodes: [parameter("value", null, {})] } }),
     [part("return"), defaultPart], "ordinary first parameter");
   fullEqual(product.inferredPartsOf(definition, { ...callable, kind: "FunctionDeclaration", parameters: { nodes: [{ name: { kind: "ObjectBindingPattern" }, type: null, initializer: {} }] } }),
     [part("return"), defaultPart], "pattern is not a receiver");
   fullEqual(product.inferredPartsOf(definition, { kind: "SourceFile" }), [], "module is not an inferred signature part");
-  const inventory = [part("return"), part("yield"), part("variable"), part("field"), defaultPart,
+  const inventory = [part("return"), part("yield"), part("variable"), part("field"), part("enum-member-value"), defaultPart,
     { ...defaultPart, part: { kind: "parameter-initializer", index: 1 } }, { definition: `${definition}/other`, part: { kind: "return" } }];
   assert.equal(new Set(inventory.map(product.inferredPartKey)).size, inventory.length, "kind, definition and ordinal each retain identity");
   assert.equal(product.inferredPartKey({ ...defaultPart }), product.inferredPartKey(defaultPart));
@@ -4072,6 +4671,9 @@ test("semantic inference values retain every original cause and position through
       owner: definitionGolden, node: scalarGolden(0, "n") }) }, "item") }, "source-node"),
     recordGolden("inference-variable", { group: groupGolden, variable: scalarGolden(1) }, "inference-variable"),
     recordGolden("component", { path: arrayGolden(keys.map(key)) }, "component"),
+    recordGolden("execution-result", { execution: scalarGolden("historical opaque execution") }, "execution-result"),
+    recordGolden("execution-source-node", { execution: scalarGolden("historical opaque execution"),
+      node: nodeGolden }, "execution-source-node"),
   ];
   const checker = recordGolden("checker", { module: scalarGolden(moduleIdentity, "mod"), index: scalarGolden(2) }, "checker");
   checker.value = { kind: "checker", diagnostic: { module: moduleIdentity, index: 2 } };
@@ -4104,6 +4706,10 @@ test("semantic inference values retain every original cause and position through
     "a missing required semantic error field is not interpreted as known-null");
   assert.equal(product.parseConstraints(constraints.text.replace("first=diagnostic", "missing=diagnostic")).kind, "invalid-text",
     "the canonical error vector has a required actual first cause");
+  assert.equal(product.parseConstraints(constraints.text.replace("execution-source-node(execution=", "execution-source-node(missing=")).kind,
+    "invalid-text");
+  assert.equal(product.parseConstraints(constraints.text.replace('execution-source-node(execution="historical opaque execution", node=NodeRef(',
+    'execution-source-node(execution="historical opaque execution", node=ItemNodeRef(')).kind, "invalid-text");
   const sparse = [causes[0].value];
   sparse.length = 2;
   assert.throws(() => product.printConstraints({ ...constraints.value,
@@ -4118,15 +4724,18 @@ test("the independent logic inventory includes every approved port and every nam
     "construct-literal", "protocol", "refine", "discharge", "default", "closure"].sort());
   deepEqual([...inputArms.variables].sort(), ["signature", "local", "binder", "literal"].sort());
   deepEqual([...inputArms.contributions].sort(), ["equality", "flow", "selection", "argument-flow", "receiver-flow", "context-flow",
-    "closure-result-flow", "application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default", "construction-part"].sort());
+    "closure-result-flow", "application-result", "member", "index", "operator", "literal", "protocol", "refinement", "discharge", "default", "construction"].sort());
   deepEqual([...resultArms.decisions].sort(), ["eq", "flow", "literal", "member", "index", "call", "construct", "op", "construct-literal",
     "protocol", "refine", "discharge", "default", "closure", "deferred", "error"].sort());
-  assert.equal(resultArms.operations.size, 17);
-  assert.equal(resultArms.deferred.size, 14);
+  deepEqual([...resultArms.operations].sort(), ["native-operator", "bigint-operator", "string-operator", "boolean-operator",
+    "absence-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion",
+    "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort());
+  deepEqual([...resultArms.deferred].sort(), ["embed", "domain-fit", "memory-equivalent", "member", "index", "construct-literal",
+    "candidate", "authored-candidate", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort());
   assert.equal(resultArms.public.size, 10);
   deepEqual([...nestedArms.stringOperators].sort(), ["+", "==", "!=", "===", "!==", "<", "<=", ">", ">="].sort());
   deepEqual([...nestedArms.booleanOperators].sort(), ["!", "&&", "||", "==", "!=", "===", "!=="].sort());
-  const operators = ["+", "-", "!", "~", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>",
+  const operators = ["+", "-", "!", "~", "++", "--", "typeof", "void", "delete", "*", "/", "%", "**", "&", "|", "^", "<<", ">>", ">>>",
     "<", "<=", ">", ">=", "==", "!=", "===", "!==", "in", "instanceof"];
   deepEqual([...nestedArms.nativeOperators].sort(), [...operators].sort());
   deepEqual([...nestedArms.bigintOperators].sort(), [...operators].sort());
@@ -4139,5 +4748,5 @@ test("the independent logic inventory includes every approved port and every nam
     "no-open-in-solution", "check-recorded", "decision-kind", "binding-vector-complete", "parameter-mapping-total", "endpoint-agreement", "proof-reference",
     "proof-order", "qualified-reference", "body-completion-endpoints", "construction-part-total", "protocol-channels", "api-endpoint-role", "deferred-invocation",
     "access-location", "closure-capture-total", "closure-capture-binding"].sort());
-  console.log("F.ir-infer logic ports14/14 input-outer-arms35/35 result-outer-arms56/56 rules35/35 limits0/0 nested-string9/9 boolean7/7 native27/27 bigint27/27 carriers18/18 member-key3/3 known-category8/8 (no runtime certificate from authored inventory)");
+  console.log("F.ir-infer logic ports15/15 input-outer-arms35/35 result-outer-arms57/57 rules35/35 limits0/0 nested-string9/9 boolean7/7 native29/29 bigint29/29 carriers18/18 member-key3/3 known-category8/8 (no runtime certificate from authored inventory)");
 });

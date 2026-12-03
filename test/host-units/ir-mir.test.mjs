@@ -12,15 +12,236 @@ import { after, before, test } from "node:test";
 import { runCase } from "../host-cases/case.mjs";
 import { checkCoverage } from "../architecture/host/coverage.mjs";
 import { parseSources } from "../architecture/host/import-graph.mjs";
-import { readImportGraph } from "../architecture/host/import-graph.mjs";
 import { hostCatalogue } from "../architecture/host/catalogue.mjs";
 import { compileIsolated, isolationDeps } from "../architecture/host/isolation.mjs";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { checkNativeArrayVerification, nativeArrayInitialization } from "./fixtures/native-array-initialization.mjs";
+import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
 
+test("staged native array verification rejects an incomplete or crossed backing", checkNativeArrayVerification);
+
+test("MIR stages a native array through its actual extent, allocation and completion boundaries", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey, internType, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const fixture = await loadFrontFixture();
+  const input = await nativeInt32Input(fixture, `
+    export function caught(values: Native[], tail: Native): Native {
+      try { return [0, ...values, tail].length; }
+      catch (error) { return tail; }
+    }
+    export function carried(values: Native[], tail: Native): Native {
+      try { return [0, ...values, tail].length; }
+      finally { tail = tail; }
+    }
+    export function empty(): Native[] { return []; }
+  `, true, ["caught", "carried", "empty"]);
+  const prefixes = [];
+  for (const extentFailure of ["abort", "unwind"]) {
+    const original = input.snapshot.nativeFacts;
+    const selectedNativeFacts = { ...original,
+      arrayConstruction: { kind: "exact-length", extentFailure, rangeCopy: "contiguous" },
+      arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+    const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts: selectedNativeFacts } };
+    const checked = captureSourceBarrier(selected);
+    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+    const typed = typeSourceBarrier(selected, checked.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    let staged;
+    let types;
+    if (extentFailure === "abort") {
+      const publication = analyzeHostProgram(selected);
+      assert.equal(publication.kind, "ok", JSON.stringify(publication.diagnostics));
+      types = publication.value.index.types;
+      const chapter = publication.value.modules.find(row => row.module === input.snapshot.entryPoint);
+      staged = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "array-start"));
+    } else {
+      const interner = checked.value.types;
+      const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
+        exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+      types = viewTypes(interner);
+      staged = [];
+      for (const [key, provided] of typed.value.required.provided) {
+        const tir = typed.value.bodies.get(key);
+        assert.equal(tir !== undefined, true, key);
+        const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+        const lowered = lowerToMir(lowerMirDeps({ defs, interner, lowering: input.limits.lowering }, unit), tir, [], provided);
+        assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+        if (lowered.value.blocks.some(block => block.terminator.kind === "array-start"))
+          staged.push({ instance: { body: tir.body, bindings: tir.bindings }, tir, mir: lowered.value });
+      }
+    }
+    assert.equal(staged.length, 3);
+    for (const { instance, tir, mir } of staged) {
+      const [bodyStart] = mir.blocks.filter(block => block.terminator.kind === "array-start");
+      const start = bodyStart.terminator;
+      const context = { selectedNativeFacts, source: tir, types, limits: input.limits.mirVerification,
+        requiredEntries: mir.entries.map(row => row.provided), declarationOf: typed.value.declarationOf,
+        bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner, bodyOf: selected => typed.value.bodies.get(instanceKey(selected)) ?? null };
+      const verifies = body => product.verifyMir(body, context);
+      assert.deepEqual(verifies(mir), { kind: "complete", violations: [] });
+      if (tir.root.kind !== "Block" || tir.root.statements.nodes[0]?.kind !== "TryStatement") {
+        assert.equal(start.range, null);
+        assert.equal(start.allocationFailure.kind, "escape");
+        assert.deepEqual(mir.blocks[start.next].statements.filter(row => "start" in row).map(row => row.kind), ["array-finish"]);
+        prefixes.push({ tir, mir, bodyStart, types, parts: 0, prefix: 0, successors: [] });
+        continue;
+      }
+      const [statement] = tir.root.statements.nodes;
+      const source = statement.tryBlock.statements.nodes[0].expression.expression;
+      const [first, spread, last] = source.elements.nodes;
+      assert.equal(spread.kind, "SpreadElement");
+      assert.deepEqual(start.tir, { body: instance.body, node: source.id });
+      assert.equal(start.range.kind, "place");
+      const backing = mir.places[start.place];
+      assert.equal(backing.base.kind, "local");
+      const local = mir.locals[backing.base.local];
+      assert.deepEqual([local.role.kind, local.mode, local.source], ["temporary", "local", null]);
+      assert.deepEqual(mir.blocks.flatMap(block => block.statements).filter(row => row.kind === "storage-live"
+        && row.local === local.id), []);
+      const normal = mir.blocks[start.next];
+      const steps = normal.statements.filter(row => "start" in row);
+      assert.deepEqual(steps.map(row => [row.kind, row.part ?? null, row.tir.node, row.start]), [
+        ["array-element", 0, first.id, bodyStart.id], ["array-range", 1, spread.expression.id, bodyStart.id],
+        ["array-element", 2, last.id, bodyStart.id], ["array-finish", null, source.id, bodyStart.id],
+      ]);
+      assert.equal(start.allocationFailure.kind, statement.catchClause === null ? "carry" : "handler");
+      assert.ok(start.allocationFailure.target !== start.next);
+      assert.deepEqual(start.extentFailure, extentFailure === "abort" ? { kind: "abort" } : start.allocationFailure);
+      assert.equal(mir.blocks[start.allocationFailure.target].statements.some(row => row.kind === "array-finish"), false);
+      prefixes.push({ tir, mir, bodyStart, types, parts: 3, prefix: 2,
+        successors: extentFailure === "abort" ? [start.allocationFailure] : [start.extentFailure, start.allocationFailure] });
+      const stepAt = row => normal.statements.indexOf(row);
+      const [prefix, , final, finish] = steps;
+      const replace = (from, to) => ({ ...mir, blocks: mir.blocks.map(block => block !== normal ? block : { ...block,
+        statements: block.statements.map(row => row === from ? to : row) }) });
+      const expects = (body, block, statement, rule, detail) => {
+        const result = verifies(body);
+        assert.equal(result.kind, "complete");
+        assert.equal(result.violations.some(found => found.rule === rule && found.site.kind === "instruction"
+          && found.site.body === instance.body && found.site.block === block && found.site.statement === statement
+          && found.detail[0]?.value === detail), true, JSON.stringify(result.violations));
+      };
+      expects(replace(final, { ...final, tir: prefix.tir }), normal.id, stepAt(final), "array-initialization-exact", "part");
+      expects(replace(prefix, { ...prefix, operand: { kind: "place", place: start.place } }),
+        normal.id, stepAt(prefix), "storage-live-before-use", local.id);
+      const missingFinal = { ...mir, blocks: mir.blocks.map(block => block !== normal ? block : { ...block,
+        statements: block.statements.filter(row => row !== final) }) };
+      expects(missingFinal, normal.id, stepAt(finish) - 1, "array-initialization-exact", "incomplete");
+      const extent = extentFailure === "abort" ? start.allocationFailure : { kind: "escape" };
+      if (statement.catchClause !== null)
+        expects({ ...mir, blocks: mir.blocks.map(block => block !== bodyStart ? block : { ...block,
+          terminator: { ...start, extentFailure: extent } }) }, bodyStart.id, null, "array-initialization-exact", "failure");
+    }
+  }
+  assert.equal(prefixes.length, 6);
+  for (const { tir, mir, bodyStart, types, parts, prefix, successors } of prefixes)
+    await checkArrayPrefixAdmission(tir, mir, bodyStart, types, parts, prefix, successors);
+});
+
+async function checkArrayPrefixAdmission(tir, body, start, types, partCount, prefix, successors) {
+  const { verifyArrayInitialization } = await import("../../packages/host/dist/ir-mir/verify-array-initialization.js");
+  const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
+  const { sourceNodes, createWireTexts, verifyEdges, verifyCompletionControl } =
+    await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
+  const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
+  const texts = createWireTexts(createDecisionWires(createScalarWires()));
+  const { nodes, cleanup } = sourceNodes(tir, texts, preparationMeter());
+  const places = placeLocations(body, preparationMeter());
+  const target = body.blocks[start.terminator.next];
+  assert.ok(target.id > start.id);
+  const reads = [];
+  const terminator = { ...start.terminator, get next() { reads.push("raw-next"); return target.id; } };
+  const rows = [...body.blocks];
+  rows[start.id] = { ...start, terminator };
+  const candidate = { ...body, blocks: rows };
+  const edges = verifyEdges(candidate, preparationMeter());
+  assert.deepEqual(edges.violations, []);
+  assert.deepEqual(reads, ["raw-next"], "edge admission reads the raw successor once");
+  assert.deepEqual(edges.control[start.id], [{ kind: "normal", target: target.id, destination: null },
+    ...successors.map(edge => ({ kind: edge.kind === "handler" ? "unwind" : "carry", target: edge.target,
+      destination: edge.kind === "handler" ? edge.exception : null }))]);
+  const control = cleanup || edges.completion ? verifyCompletionControl(candidate, edges.control, nodes, preparationMeter()).control : edges.ordinary;
+  assert.equal(control !== undefined, true);
+  assert.deepEqual(reads, ["raw-next"], "execution-point preparation borrows retained edges");
+  const run = (input, owned, meter) => verifyArrayInitialization(input, nodes, types, places, owned, texts, meter);
+  const measured = preparationMeter();
+  assert.deepEqual(run(body, control, measured), []);
+  const statements = [...target.statements];
+  for (let position = 0; position < statements.length; position += 1)
+    Object.defineProperty(statements, position, { get() { reads.push(position); return target.statements[position]; } });
+  const observedTarget = { ...target, get statements() { reads.push("statements"); return statements; } };
+  Object.defineProperty(rows, target.id, { get() { reads.push("block"); return observedTarget; } });
+  const fixed = [...control.fixed];
+  const originalSuccessors = fixed[start.id];
+  const admittedSuccessors = [...originalSuccessors];
+  const originalSuccessor = originalSuccessors[0];
+  const observedSuccessor = { ...originalSuccessor, get target() { reads.push("edge-target"); return originalSuccessor.target; } };
+  Object.defineProperty(admittedSuccessors, 0, { get() { reads.push("successor"); return observedSuccessor; } });
+  fixed[start.id] = admittedSuccessors;
+  const observed = { ...control, fixed };
+  const firstPrefix = 3 + start.id + 1 + 1 + partCount;
+  const boundaries = [0, ...Array.from({ length: prefix + 1 }, (_, admitted) => firstPrefix + admitted)];
+  for (const maximum of boundaries) {
+    reads.length = 0;
+    const meter = { maximum, spent: 0, exhausted: false };
+    assert.deepEqual(run(candidate, observed, meter), []);
+    assert.equal(meter.exhausted, true);
+    const admitted = Math.max(0, maximum - firstPrefix);
+    const expected = admitted === 0 ? [] : ["successor", "edge-target", "block", "statements",
+      ...Array.from({ length: admitted }, (_, ordinal) => ordinal)];
+    assert.deepEqual(reads, expected, `prefix cap ${maximum}`);
+    assert.deepEqual(run(candidate, observed, meter), []);
+    assert.deepEqual(reads, expected, "sticky exhaustion is unread");
+  }
+  for (let maximum = 0; maximum < measured.spent; maximum += 1) {
+    const meter = { maximum, spent: 0, exhausted: false };
+    assert.deepEqual(run(body, control, meter), []);
+    assert.equal(meter.exhausted, true, `verification work ${maximum}/${measured.spent}`);
+  }
+  const exact = { maximum: measured.spent, spent: 0, exhausted: false };
+  reads.length = 0;
+  assert.deepEqual(run(candidate, observed, exact), []);
+  assert.deepEqual([exact.spent, exact.exhausted], [exact.maximum, false]);
+  assert.equal(reads.includes("raw-next"), false, "the retained input is the only successor authority");
+  assert.equal(reads.filter(read => read === "successor").length, prefix === 0 ? 0 : 1);
+}
+
+test("MIR native array lowering reserves complete records before independent verification", async () => {
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
+  const { ranged, empty, lower, verify } = await nativeArrayInitialization();
+  for (const tir of [ranged, empty]) {
+    const lowered = lower(tir);
+    assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+    const body = lowered.value;
+    assert.deepEqual(verify(tir, body), { kind: "complete", violations: [] });
+    const records = body.locals.length + body.constants.length + body.places.length
+      + body.blocks.reduce((sum, block) => sum + 1 + block.statements.length, 0);
+    const key = instanceKey({ body: tir.body, bindings: tir.bindings });
+    const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+    for (let maximum = 0; maximum < records; maximum += 1) {
+      const diagnostic = resourceLimitDiagnostic({ owner: "lower-mir", limit: "lower-mir.maximumRecords", maximum,
+        site: { kind: "source", origin: tir.root.origin }, unit });
+      assert.deepEqual(lower(tir, maximum), { kind: "refused", diagnostics: [diagnostic] }, `lowering records ${maximum}/${records}`);
+    }
+    assert.equal(product.printMir(lower(tir, records).value), product.printMir(body));
+  }
+});
+
+const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, exhausted: false });
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8")).areas.map(area => area.directory);
-const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions"];
+const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
+  "completion", "constant-projection", "project-values", "verify-array-initialization", "verify-departure", "storage-exposures"];
 const runtimeFiles = names.map(name => resolve(repository, `packages/host/dist/ir-mir/${name}.js`));
 const sourceFiles = [...names, "contract"].map(name => `packages/host/src/ir-mir/${name}.ts`);
 const evidenceDirectory = resolve(repository, ".analysis/20261111-f-ir-mir/unit-proof");
@@ -117,6 +338,296 @@ function invalidText(text, offset, expected, found, line = 1, column = offset + 
   same(product.parseMir(text), { kind: "invalid-text", offset, line, column, expected, found }, `complete invalid-text result for ${JSON.stringify(text)}`);
 }
 
+test("MIR keys admit the complete signed width before encoding their actual immutable payload", async () => {
+  const { accountFailure, chargeWork, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { admitArtifactIdentity } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { createProgramVerificationWork } = await import("../../packages/host/dist/ir-program/index.js");
+  const { ProgramWork } = await import("../../packages/host/dist/ir-program/work.js");
+  const { createProjectionInventory, finishProjection, prepareBindingsProjection, prepareMirBindingsProjection, projectRecord } =
+    await import("../../packages/host/dist/ir-program/program-values.js");
+  const create = maximumWork => createAccount({ maximumWork, maximumResultEntries: 128 });
+  const limits = { maximumCreatedRecords: 10000, maximumBindingVectorsPerArtifact: 8,
+    typeExpansion: { maximumDepth: 8, maximumVisits: 16, maximumUnionMembers: 4, maximumIntersectionMembers: 4 } };
+  const expected = value => ({ kind: "copied", value: { type: 0, value, key: product.constantKeyOfMir(0, value) } });
+  const key = (value, account, maximumCreatedRecords = limits.maximumCreatedRecords, readType = () => 0) => {
+    const meter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords }, account));
+    const scan = createProjectionInventory(meter, { parameterBinding: value => value, selfBinding: value => value },
+      path => assert.fail(path), null);
+    const refusal = stop => stop === null ? null : { kind: "refused", stop };
+    return product.projectMirConstantKey(readType, () => value, {
+      work: count => refusal(chargeWork(account, count)), record: (fields, build) => projectRecord(scan, fields, build),
+      bindings: bindings => finishProjection(scan, prepareMirBindingsProjection(scan, bindings), { type: value => value, signature: value => value }),
+      artifact: bindings => refusal(admitArtifactIdentity(bindings, account)),
+    });
+  };
+  for (const [integer, widths] of [
+    [-129n, [8, 16]], [-128n, [8]], [127n, [8]], [128n, [8, 16]],
+    [-(1n << 256n), [8, 16, 32, 64, 128, 256, 512]], [1n << 256n, [8, 16, 32, 64, 128, 256, 512]],
+  ]) {
+    const token = integer.toString() + "n";
+    const value = { kind: "literal", value: { kind: "bigint", token, value: integer } };
+    const required = 6 + token.length + widths.reduce((sum, width) => sum + width, 0) + widths.at(-1) + 8 + 3;
+    const exact = create(required);
+    same(key(value, exact), expected(value), "exact signed magnitude key");
+    assert.equal(remainingWork(exact), 0);
+    for (let maximum = 0; maximum < required; maximum += 1) {
+      const account = create(maximum);
+      const refusal = key(value, account);
+      assert.equal(refusal.kind, "refused");
+      assert.equal(refusal.stop === accountFailure(account), true);
+    }
+  }
+  const denominator = 10n ** 200n;
+  const token = "-1e-200";
+  const complete = { numerator: -1n, denominator, negativeZero: false };
+  const value = { kind: "literal", value: { kind: "number", token, value: complete } };
+  const numeratorCharge = 5 + token.length + 1 + 8 + 8 + 8;
+  const denominatorCharge = 1 + (8 + 16 + 32 + 64 + 128 + 256 + 512 + 1024) + 1024 + 8;
+  const reads = [];
+  const traced = { ...value, value: { ...value.value, value: { ...complete,
+    get numerator() { reads.push("numerator"); return complete.numerator; },
+    get denominator() { reads.push("denominator"); return complete.denominator; },
+    get negativeZero() { reads.push("negativeZero"); return complete.negativeZero; },
+  } } };
+  for (const [maximum, expected] of [[numeratorCharge - 1, ["numerator"]], [numeratorCharge, ["numerator"]],
+    [numeratorCharge + 1, ["numerator", "denominator"]],
+    [numeratorCharge + denominatorCharge, ["numerator", "denominator"]]]) {
+    reads.length = 0;
+    const account = create(maximum);
+    const stopped = key(traced, account);
+    assert.equal(stopped.stop === accountFailure(account), true);
+    assert.deepEqual(reads, expected);
+  }
+  const exact = create(numeratorCharge + denominatorCharge + 1 + 1 + 4);
+  same(key(value, exact), expected(value), "same canonical rational");
+  assert.equal(remainingWork(exact), 0);
+  const ordinary = { kind: "literal", value: { kind: "number", token: "0.125", value: { numerator: 1n, denominator: 8n, negativeZero: false } } };
+  let rawToken = 0;
+  let rawNumerator = 0;
+  const crossed = { kind: "literal", value: { kind: "number", get token() {
+    if (++rawToken !== 1) assert.fail("the encoder must not read the raw token again");
+    return ordinary.value.token;
+  }, value: { ...ordinary.value.value, get numerator() {
+    return ++rawNumerator === 1 ? 1n : 1n << 4096n;
+  } } } };
+  same(key(crossed, create(200)), expected(ordinary), "the retained admitted numeric value is the exact encoded value");
+  assert.equal(rawToken, 1);
+  assert.equal(rawNumerator, 1);
+  const bindingSource = { kind: "instantiated", bindings: bindingVector };
+  for (const other of [{ kind: "literal", value: { kind: "absence" } }, { kind: "literal", value: { kind: "boolean", value: true } },
+    { kind: "literal", value: { kind: "string", value: "Ω𐐀" } }, { kind: "literal", value: { kind: "unique-symbol", declaration: endpoint.declaration } },
+    { kind: "definition", definition: endpoint.declaration, bindings: bindingSource },
+    { kind: "definition", definition: endpoint.declaration, bindings: { kind: "parametric" } },
+    { kind: "metadata", definition: endpoint.declaration, bindings: bindingSource }, { kind: "observation", at: nodeRef },
+    { kind: "constant", reference: { initializer: { ...instance, bindings: bindingSource }, context: "compile-time" } },
+    { kind: "constant", reference: { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: bindingSource } },
+  ]) {
+    const accounted = create(10000);
+    same(key(other, accounted), expected(other), `paid ${other.kind} key`);
+    const price = 10000 - remainingWork(accounted);
+    const under = create(price - 1);
+    assert.equal(key(other, under).stop === accountFailure(under), true);
+  }
+  const parameter = identities.encodeDefId({ module: origin.module, segments: [{ name: "run", ordinal: 0 }, { name: "T", ordinal: 0 }] });
+  const owner = endpoint.declaration;
+  const beforeTag = create(3 + owner.length);
+  const tagStop = key({ kind: "definition", definition: owner, bindings: {
+    get kind() { return assert.fail("the actual artifact tag must wait for its own paid admission"); },
+  } }, beforeTag);
+  assert.equal(tagStop.kind === "refused" && tagStop.stop === accountFailure(beforeTag), true);
+  assert.equal("value" in tagStop, false);
+  const referenceReads = [];
+  const tracedReference = { kind: "constant", reference: {
+    get context() { referenceReads.push("context"); return "compile-time"; },
+    get initializer() { referenceReads.push("initializer"); return { ...instance, bindings: bindingSource }; },
+  } };
+  for (const [maximum, expected] of [[2, []], [3, ["context"]]]) {
+    referenceReads.length = 0;
+    const account = create(maximum);
+    assert.equal(key(tracedReference, account).stop === accountFailure(account), true);
+    assert.deepEqual(referenceReads, expected);
+  }
+  referenceReads.length = 0;
+  assert.deepEqual(key(tracedReference, create(10000), 0, () => assert.fail("a refused binding projection cannot read the output type")),
+    { kind: "refused", stop: { kind: "resource-limit", dimension: "created-records", maximum: 0 } });
+  assert.deepEqual(referenceReads, ["context", "initializer"]);
+  let parameterReads = 0;
+  let selfReads = 0;
+  let tagReads = 0;
+  const decision = { kind: "metadata", definition: owner, bindings: { kind: "instantiated", bindings: {
+    ...bindingVector,
+    methodBindings: [{ get kind() { tagReads += 1; return "rigid"; },
+      get parameter() { if (++parameterReads !== 1) assert.fail("the raw parameter cannot reach the key encoder"); return parameter; } }],
+    selfBindings: [{ get kind() { tagReads += 1; return "rigid"; },
+      get owner() { if (++selfReads !== 1) assert.fail("the raw self owner cannot reach the key encoder"); return owner; } }],
+  } } };
+  const expectedDecision = { kind: "metadata", definition: owner, bindings: { kind: "instantiated", bindings: {
+    ...bindingVector,
+    methodBindings: [{ kind: "rigid", parameter }],
+    selfBindings: [{ kind: "rigid", owner }],
+  } } };
+  same(key(decision, create(10000)), expected(expectedDecision), "qualified identity uses the single admitted rigid row");
+  assert.deepEqual([tagReads, parameterReads, selfReads], [2, 1, 1]);
+  for (const [maximum, expectedTags, expectedSelf] of [[1, 1, 0], [2, 2, 1]]) {
+    tagReads = 0; parameterReads = 0; selfReads = 0;
+    const stopped = key(decision, create(10000), maximum);
+    assert.deepEqual(stopped, { kind: "refused", stop: { kind: "resource-limit", dimension: "created-records", maximum } });
+    assert.deepEqual([tagReads, parameterReads, selfReads], [expectedTags, 0, expectedSelf]);
+  }
+  for (const [extra, expectedTags, expectedSelf] of [[12, 1, 0], [15, 2, 1]]) {
+    tagReads = 0; parameterReads = 0; selfReads = 0;
+    const account = create(owner.length + extra);
+    assert.equal(key(decision, account).stop === accountFailure(account), true);
+    assert.deepEqual([tagReads, parameterReads, selfReads], [expectedTags, 0, expectedSelf]);
+  }
+  const borrowedAccount = create(6);
+  const borrowedMeter = ProgramWork.state(createProgramVerificationWork({ ...limits, maximumCreatedRecords: 1 }, borrowedAccount));
+  const borrowedScan = createProjectionInventory(borrowedMeter, { parameterBinding: value => value, selfBinding: value => value },
+    path => assert.fail(path), null);
+  const rigid = { kind: "rigid", parameter };
+  const borrowed = finishProjection(borrowedScan, prepareBindingsProjection(borrowedScan, { ...bindingVector, methodBindings: [rigid] }),
+    { type: value => value, signature: value => value });
+  assert.equal(borrowed.value.methodBindings[0] === rigid, true);
+  assert.equal(remainingWork(borrowedAccount), 0);
+  assert.equal(borrowedMeter.created, 1);
+});
+
+test("one MIR ordinal image follows all operand roles and restores actual switch order", async () => {
+  const { accountFailure, chargeWork, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+  const { createProjectionInventory, followingProjection, orderProjection, projectRead, projectRecord, projectRows } =
+    await import("../../packages/host/dist/ir-program/program-values.js");
+  const copies = value => ({ kind: "copied", value });
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000, maximumBindingVectorsPerArtifact: 1,
+    typeExpansion: { maximumDepth: 8, maximumVisits: 16, maximumUnionMembers: 4, maximumIntersectionMembers: 4 } };
+  const setup = bounded => {
+    const meter = createInstantiationMeter(bounded);
+    const scan = createProjectionInventory(meter, { parameterBinding: value => value, selfBinding: value => value },
+      path => assert.fail(path), null);
+    const ops = {
+      read: build => projectRead(scan, build), record: (fields, build) => projectRecord(scan, fields, build),
+      rows: (source, row) => projectRows(scan, source, row),
+      orderedRows: (source, row, compare) => followingProjection(projectRows(scan, source, row),
+        rows => orderProjection(scan, rows, compare)),
+      work: count => { const stop = meter.failure ?? chargeWork(meter.account, count); return stop === null ? null : { kind: "refused", stop }; },
+      type: type => type + 10, member: copies, instance: copies, operation: copies, callee: copies,
+    };
+    let missing = 0;
+    const ordinals = rows => product.projectMirConstantOrdinals(compare => orderProjection(scan, rows, compare), ops, () => {
+      missing += 1;
+      return { owner: "ir-mir", query: null, origin: null, message: "A constant use has no admitted ordinal image." };
+    });
+    return { meter, ops, ordinals, missingReads: () => missing };
+  };
+  const first = { kind: "literal", value: { kind: "boolean", value: false } };
+  const second = { kind: "literal", value: { kind: "boolean", value: true } };
+  const rows = [{ id: 0, type: 2, value: first, key: product.constantKeyOfMir(2, first) },
+    { id: 1, type: 1, value: second, key: product.constantKeyOfMir(1, second) }];
+  const oldFirst = constantOperand;
+  const oldSecond = { kind: "constant", constant: 1 };
+  const finalFirst = oldSecond;
+  const finalSecond = oldFirst;
+  const switchUses = { ...site, kind: "switch", operand: oldFirst, targets: [{ constant: 0, target: 2 }, { constant: 1, target: 3 }],
+    otherwise: 4, step: null };
+  const switchImage = { ...switchUses, operand: finalFirst, targets: [{ constant: 0, target: 3 }, { constant: 1, target: 2 }] };
+  const run = bounded => {
+    const reads = [];
+    const targets = [];
+    for (const [ordinal, target] of switchUses.targets.entries())
+      Object.defineProperty(targets, ordinal, { get() { reads.push(ordinal); return target; } });
+    const { meter, ops, ordinals } = setup(bounded);
+    const image = ordinals(rows.slice());
+    const result = image.kind === "refused" ? image : product.projectMirValues(ops, image.value.constantOf).terminator(
+      () => ({ ...switchUses, targets }), "switch");
+    return { result, reads, meter };
+  };
+  const needed = { ...limits, maximumWork: 40 + rows[0].key.length + rows[1].key.length, maximumCreatedRecords: 14 };
+  const exact = run(needed);
+  same(exact.result, copies(switchImage), "exact ConstId switch association and original block targets");
+  assert.deepEqual(exact.reads, [0, 1]);
+  assert.equal(remainingWork(exact.meter.account), 0);
+  assert.equal(exact.meter.created, needed.maximumCreatedRecords);
+  for (const field of ["maximumWork", "maximumCreatedRecords"]) {
+    for (let maximum = 0; maximum < needed[field]; maximum += 1) {
+      const cut = run({ ...needed, [field]: maximum });
+      assert.equal(cut.result.kind, "refused");
+      assert.equal(cut.result.stop === (cut.meter.failure ?? accountFailure(cut.meter.account)), true);
+      assert.deepEqual(cut.reads, exact.reads.slice(0, cut.reads.length));
+      if (field === "maximumCreatedRecords" && maximum === 12) assert.deepEqual(cut.reads, [0]);
+    }
+  }
+  const { ops, ordinals, missingReads } = setup(limits);
+  const image = ordinals(rows.slice());
+  same(image.value.constants, [{ id: 0, type: 1, value: second }, { id: 1, type: 2, value: first }], "dense final table");
+  same(ordinals([rows[1], rows[0]]).value.constants, image.value.constants, "already canonical input");
+  assert.deepEqual(ordinals([rows[0], { ...rows[0], id: 1 }]).value.constants.map(row => row.id), [0, 1],
+    "malformed equal keys are never silently coalesced");
+  assert.equal(image.value.constantOf(1), 0);
+  assert.equal(missingReads(), 0);
+  assert.throws(() => image.value.constantOf(2), { message: "A constant use has no admitted ordinal image." });
+  assert.equal(missingReads(), 1);
+  assert.throws(() => ordinals([rows[0], { ...rows[1], id: 0 }]),
+    { message: "A constant ordinal is published more than once." });
+  const values = product.projectMirValues(ops, image.value.constantOf);
+  for (const kind of ["place", "checked"]) {
+    const base = { kind, place: 1, tir: nodeRef, projection: { kind: "index", operand: oldFirst } };
+    same(values.placeBase(() => base), copies({ ...base, projection: { kind: "index", operand: finalFirst } }), kind);
+  }
+  const field = { kind: "place", place: 1, tir: nodeRef, projection: { kind: "field", member } };
+  same(values.placeBase(() => field), copies(field), "already selected field authority");
+  for (const base of [{ kind: "local", local: 0 }, { kind: "static", definition: endpoint.declaration },
+    ...[{ kind: "deref" }, { kind: "refined" }, { kind: "capture", index: 0 }, { kind: "element", index: 1 }]
+      .map(projection => ({ ...field, projection }))]) assert.equal(values.placeBase(() => base).value === base, true);
+  function assign(value, expected) {
+    const statement = { ...site, kind: "assign", place: 1, value, step: null };
+    same(values.statement(() => statement, "statement"), copies({ ...statement, value: expected }), value.kind);
+  }
+  assign({ kind: "use", operand: oldFirst }, { kind: "use", operand: finalFirst });
+  assign({ kind: "unary", operation, operand: oldFirst }, { kind: "unary", operation, operand: finalFirst });
+  assign({ kind: "binary", operation, left: oldFirst, right: oldSecond },
+    { kind: "binary", operation, left: finalFirst, right: finalSecond });
+  assign({ kind: "convert", operation, operand: oldFirst, to: 1 }, { kind: "convert", operation, operand: finalFirst, to: 11 });
+  assign({ kind: "address-of", place: 0, type: 1 }, { kind: "address-of", place: 0, type: 11 });
+  const closure = { kind: "closure", instance, captures: [] };
+  assign(closure, closure);
+  for (const kind of ["array", "tuple", "fixed-array"]) {
+    assign({ kind: "aggregate", type: 2, aggregate: { kind, elements: [oldSecond, placeOperand, oldFirst] } },
+      { kind: "aggregate", type: 12, aggregate: { kind, elements: [finalSecond, placeOperand, finalFirst] } });
+  }
+  for (const kind of ["object", "record"]) {
+    assign({ kind: "aggregate", type: 2, aggregate: { kind, fields: [{ member, value: oldFirst }] } },
+      { kind: "aggregate", type: 12, aggregate: { kind, fields: [{ member, value: finalFirst }] } });
+  }
+  for (const kind of ["storage-live", "storage-dead"]) {
+    const statement = { ...site, kind, local: 1 };
+    assert.equal(values.statement(() => statement, "storage").value === statement, true);
+  }
+  const unwind = { kind: "escape" };
+  const indirect = { kind: "indirect", resolution: callee, operand: oldSecond };
+  const args = [{ kind: "value", passing: "move", operand: oldFirst }, { kind: "omitted" }, { kind: "place", passing: "byref-readwrite", place: 1 }];
+  const call = { ...site, kind: "call", callee: indirect, receiver: oldFirst, arguments: args, destination: 1, next: 2, unwind, step: null };
+  same(values.terminator(() => call, "call"), copies({ ...call, callee: { ...indirect, operand: finalSecond }, receiver: finalFirst,
+    arguments: [{ ...args[0], operand: finalFirst }, args[1], args[2]] }), "call receiver, indirect callee and actual argument order");
+  for (const selected of [{ kind: "direct", resolution: callee }, { kind: "body", instance, captures: [] }]) {
+    const direct = { ...call, callee: selected, receiver: null, arguments: [] };
+    same(values.terminator(() => direct, "call"), copies(direct), selected.kind);
+  }
+  const common = { ...site, destination: 1, resume: 2, unwind, step: null };
+  for (const [source, expected] of [
+    [{ ...site, kind: "invoke", operation, operands: [oldFirst, oldSecond], destination: 1, next: 2, unwind, step: null },
+      { operands: [finalFirst, finalSecond] }],
+    [{ ...common, kind: "await", operand: oldFirst }, { operand: finalFirst }],
+    [{ ...common, kind: "yield", operand: oldFirst, return: { destination: 2, target: 3 } }, { operand: finalFirst }],
+    [{ ...common, kind: "yield", operand: null, return: { destination: 2, target: 3 } }, {}],
+    [{ ...common, kind: "delegate", iterator: oldSecond, return: { destination: 2, target: 3 } }, { iterator: finalSecond }],
+    [{ ...site, kind: "return", value: oldFirst }, { value: finalFirst }],
+    [{ ...site, kind: "return", value: null }, {}],
+    [{ ...site, kind: "throw", operand: oldSecond, unwind }, { operand: finalSecond }],
+  ]) same(values.terminator(() => source, source.kind), copies({ ...source, ...expected }), source.kind);
+  for (const term of [{ ...site, kind: "goto", target: 2 }, { ...site, kind: "check", place: 1, next: 2, unwind },
+    { ...site, kind: "unreachable" }]) assert.equal(values.terminator(() => term, term.kind).value === term, true);
+});
+
 for (const level of ["function", "verifier"]) for (const name of readdirSync(resolve(repository, `test/host-cases/ir-mir/${level}`)).filter(name => name.endsWith(".case.json")).sort()) {
   test(`MIR independently authored ${level} fixture ${name}`, async () => {
     const descriptor = `test/host-cases/ir-mir/${level}/${name}`;
@@ -138,7 +649,8 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
         const value = JSON.parse(input.text);
         const declarations = new Map(value.declarations);
         const owners = new Map(value.bodyOwners);
-        const context = { limits: value.limits, source: value.source, bodyOf: () => null, types: value.types, declarationOf: definition => {
+        const context = { limits: value.limits, source: value.source, requiredEntries: value.requiredEntries,
+          bodyOf: () => null, types: value.types, declarationOf: definition => {
           assert.equal(declarations.has(definition), true, `fixture declared lookup ${definition}`);
           return declarations.get(definition);
         }, bodyOwner: body => {
@@ -157,8 +669,11 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
   });
 }
 
-test("MIR public index has exactly the five current ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "localOwnershipOfMir", "parseMir", "printMir", "verifyMir"], "exact public value inventory");
+test("MIR public index has exactly the current wire, verification and projection ports", () => {
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "isMirCompletionControl", "localOwnershipOfMir", "parseMir", "prepareMirExecutionGraph",
+    "printMir", "projectMirConstantKey", "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
+    "visitMirStorageExposures"],
+  "exact public value inventory");
 });
 
 test("MIR storage modes preserve their exact scalar transport and one ownership projection", () => {
@@ -192,7 +707,8 @@ test("internal capture lookup spends the same verifier account and stops before 
   const call = { ...base.blocks[0].terminator, kind: "call", callee: { kind: "body", instance, captures: [] },
     receiver: null, arguments: [], destination: null, next: 1, unwind: { kind: "escape" }, step: null };
   const body = { ...base, blocks: [{ ...base.blocks[0], terminator: call }, { ...base.blocks[0], id: 1 }] };
-  for (const [maximumWork, expectedQueries] of [[0, 0], [11, 0], [12, 1], [13, 1]]) {
+  const preparation = 12 + 2 + 2;
+  for (const [maximumWork, expectedQueries] of [[0, 0], [11 + preparation, 0], [12 + preparation, 1], [13 + preparation, 1]]) {
     let queries = 0;
     const context = { ...input, limits: { maximumWork }, bodyOf: () => { queries += 1; return input.source; } };
     same(product.verifyMir(body, context), { kind: "resource-limit", body: base.body, dimension: "work", maximum: maximumWork },
@@ -311,7 +827,9 @@ for (const [value, text] of [
   [{ kind: "metadata", definition: "D[M[P[p];m];run]", bindings: { kind: "instantiated", bindings: bindingVector } },
     `metadata(definition=def:"D[M[P[p];m];run]", bindings=instantiated(bindings=${bindingText}))`],
   [{ kind: "observation", at: nodeRef }, `observation(at=${nodeText})`],
-  ...["enum-member", "fixed-array-extent", "compile-time"].map(context => [
+  [{ kind: "constant", reference: { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: { kind: "parametric" } } },
+    'constant(reference=EnumConstantReference(member=def:"D[M[P[p];m];Code/Next]", bindings=parametric()))'],
+  ...["fixed-array-extent", "compile-time"].map(context => [
     { kind: "constant", reference: { initializer: instance, context } },
     `constant(reference=ConstantReference(initializer=${instanceText}, context="${context}"))`,
   ]),
@@ -333,9 +851,11 @@ test("nested constant references reject the removed context-free form and invali
   const text = document("", `MirConstant(id=c:0, type=t:0, value=constant(reference=ConstantReference(initializer=${instanceText}, context="compile-time")))`, "", "");
   assert.equal(product.parseMir(text.replace(', context="compile-time"', "")).kind, "invalid-text");
   assert.equal(product.parseMir(text.replace('context="compile-time"', 'context="requester"')).kind, "invalid-text");
-  const values = ["enum-member", "fixed-array-extent", "compile-time"].map(context => product.constantKeyOfMir(0, {
-    kind: "constant", reference: { initializer: instance, context },
-  }));
+  assert.equal(product.parseMir(text.replace('context="compile-time"', 'context="enum-member"')).kind, "invalid-text");
+  const values = [
+    { context: "enum-member", member: "D[M[P[p];m];Code/Next]", bindings: instance.bindings },
+    ...["fixed-array-extent", "compile-time"].map(context => ({ initializer: instance, context })),
+  ].map(reference => product.constantKeyOfMir(0, { kind: "constant", reference }));
   assert.equal(new Set(values).size, 3, "MIR interning consumes the canonical context-bearing reference identity");
 });
 
@@ -397,18 +917,85 @@ test("MIR verification refuses a limit that is not a count as its caller's defec
   const context = sourceContext(body);
   for (const maximumWork of [NaN, Infinity, -Infinity, -0, -1, 0.5, -0.5, Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => product.verifyMir(body, { ...context, limits: { maximumWork } }),
     { name: "TypeError", message: "ir-mir: maximumWork must be a safe nonnegative count" });
-  for (let maximumWork = 0; maximumWork < 18; maximumWork += 1)
+  const exactWork = 18 + 12;
+  for (let maximumWork = 0; maximumWork < exactWork; maximumWork += 1)
     same(product.verifyMir(body, { ...context, limits: { maximumWork } }), { kind: "resource-limit", body: body.body, dimension: "work", maximum: maximumWork },
-      "four value/root units, two decision visits, one empty storage set and eleven type-graph units share the original account");
-  same(product.verifyMir(body, { ...context, limits: { maximumWork: 18 } }), { kind: "complete", violations: [] }, "exact admitted empty-body work is eighteen");
+      "twelve preparation units share the account with the eighteen downstream units");
+  same(product.verifyMir(body, { ...context, limits: { maximumWork: exactWork } }), { kind: "complete", violations: [] }, "exact admitted empty-body work");
+});
+
+test("MIR preparation admits exact source and body slots before reading them", () => {
+  const base = parsedBody();
+  const context = sourceContext(base);
+  const original = context.source;
+  const [statement] = original.root.statements.nodes;
+  for (let maximumWork = 0; maximumWork <= 6; maximumWork += 1) {
+    const reads = [];
+    const selected = { ...statement, get tsonic() { reads.push("statement payload"); return statement.tsonic; } };
+    const statements = [selected];
+    Object.defineProperty(statements, 0, { get() { reads.push("statement slot"); return selected; } });
+    const root = { ...original.root, statements: { ...original.root.statements, nodes: statements } };
+    const source = { ...original, get root() { reads.push("root"); return root; } };
+    const body = { ...base, get blocks() { assert.fail("candidate rows are not opened during a refused source scan"); } };
+    same(product.verifyMir(body, { ...context, source, limits: { maximumWork } }),
+      { kind: "resource-limit", body: base.body, dimension: "work", maximum: maximumWork }, `source cap ${maximumWork}`);
+    assert.deepEqual(reads, ["root", "statement slot", "statement payload"].slice(0,
+      maximumWork < 3 ? 0 : maximumWork < 5 ? 1 : maximumWork < 6 ? 2 : 3));
+  }
+  for (const maximumWork of [7, 8]) {
+    let reads = 0;
+    const blocks = [base.blocks[0]];
+    Object.defineProperty(blocks, 0, { get() { reads += 1; return base.blocks[0]; } });
+    same(product.verifyMir({ ...base, blocks }, { ...context, limits: { maximumWork } }),
+      { kind: "resource-limit", body: base.body, dimension: "work", maximum: maximumWork }, `row cap ${maximumWork}`);
+    assert.equal(reads, maximumWork - 7);
+  }
+});
+
+test("MIR preparation refuses before pulling a later place or switch target", async () => {
+  const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
+  const { verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const base = parsedBody();
+  const location = { id: 0, storage: 1, base: { kind: "static", definition: sourceContext(base).source.owner },
+    origin: base.blocks[0].origin };
+  const read = (rows, observed) => {
+    const result = [];
+    rows.forEach((row, position) => {
+      Object.defineProperty(result, position, { get() { observed.push(position); return row; } });
+    });
+    return result;
+  };
+  for (let maximum = 0; maximum <= 3; maximum += 1) {
+    const observed = [];
+    const places = read([location, { ...location, id: 1 }], observed);
+    const meter = { spent: 0, maximum, exhausted: false };
+    const result = placeLocations({ ...base, places }, meter);
+    assert.equal(result === null, maximum < 3);
+    assert.deepEqual(observed, [0, 1].slice(0, Math.max(0, maximum - 1)));
+    if (result !== null) assert.deepEqual([...result.keys()], [0, 1]);
+  }
+  for (let maximum = 0; maximum <= 11; maximum += 1) {
+    const observed = [];
+    const targets = read([{ constant: 0, target: 0 }, { constant: 1, target: 0 }], observed);
+    const terminator = { ...base.blocks[0].terminator, kind: "switch", operand: constantOperand, targets, otherwise: 0, step: null };
+    const body = { ...base, blocks: [{ ...base.blocks[0], terminator }] };
+    const meter = { spent: 0, maximum, exhausted: false };
+    const result = verifyEdges(body, meter);
+    assert.equal(result === null, maximum < 11, `switch cap ${maximum}`);
+    const nextRead = maximum < 3 ? 0 : maximum < 4 ? 1 : maximum < 9 ? 2 : maximum < 10 ? 3 : 4;
+    assert.deepEqual(observed, [0, 1, 0, 1].slice(0, nextRead));
+    if (result !== null) {
+      assert.deepEqual(result.violations, []);
+      assert.deepEqual(result.control[0].map(edge => edge.target), [0, 0, 0]);
+    }
+  }
 });
 
 test("MIR decision fields of an operation refuse an unknown value at the value and a missing field at the record's end", () => {
   // The execution of an operation decision (S2-11) travels in this codec inside every invoked or computed operation.
   const invoking = operation => document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=invoke(${siteText}, operation=${operation}, operands=[], destination=null, next=b:0, unwind=escape(), step=null))`);
-  // An execution that is neither of its two forms.
   const unknown = invoking(operationText.replace("execution=pure()", "execution=never()"));
-  invalidText(unknown, unknown.indexOf("never()"), ["pure", "invocation"], "n");
+  invalidText(unknown, unknown.indexOf("never()"), ["pure", "array-initialization", "invocation"], "n");
   // A failure kind outside its closed list.
   const failing = invoking(operationText.replace("execution=pure()", 'execution=invocation(writesStorage=false, failure="sometimes")'));
   // The fault is at the first character of the value, inside its quotes.
@@ -449,6 +1036,8 @@ for (const [value, text] of [
   [{ kind: "invoke", step: { protocol: 1, step: 2 }, operation, operands: [], destination: null, next: 0, unwind: { kind: "none" } },
     `invoke(operation=${operationText}, operands=[], destination=null, next=b:0, unwind=none(), step=MirStepRef(protocol=1, step=2))`],
   [{ kind: "throw", operand: constantOperand, unwind: { kind: "escape" } }, `throw(operand=${constantOperandText}, unwind=escape())`],
+  [{ kind: "throw", operand: constantOperand, unwind: { kind: "handler", exception: null, target: 1 } },
+    `throw(operand=${constantOperandText}, unwind=handler(exception=null, target=b:1))`],
   [{ kind: "return", value: placeOperand }, `return(value=${operandText})`],
   [{ kind: "return", value: null }, "return(value=null)"],
   [{ kind: "unreachable" }, "unreachable()"],
@@ -460,6 +1049,53 @@ for (const [value, text] of [
     roundtrip({ ...emptyValue, blocks: [block] }, document("", "", "", `MirBlock(${siteText}, id=b:0, statements=[], terminator=${fullText})`), text);
   });
 }
+
+test("MIR projects the same ordered suspension successors without reading an unrequested destination", () => {
+  const terminator = { ...site, kind: "yield", step: null, operand: null, destination: 0, resume: 1,
+    return: { destination: 2, target: 3 }, unwind: { kind: "handler", exception: 4, target: 5 } };
+  const encoded = product.printMir({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] });
+  const decoded = product.parseMir(encoded);
+  assert.equal(decoded.kind, "parsed");
+  const selected = decoded.value.blocks[0].terminator;
+  const edges = [];
+  assert.equal(product.visitMirControlEdges(selected, { kind: "edges", admit: () => null,
+    visit: (kind, target, destination) => edges.push([kind, target, destination]) }), null);
+  assert.deepEqual(edges, [["resume", 1, 0], ["suspension-return", 3, 2], ["unwind", 5, 4]]);
+  const reject = () => { assert.fail("A destination is not part of a target-only projection."); };
+  Object.defineProperty(selected, "destination", { get: reject });
+  Object.defineProperty(selected.return, "destination", { get: reject });
+  Object.defineProperty(selected.unwind, "exception", { get: reject });
+  for (let maximum = 0; maximum <= edges.length; maximum += 1) {
+    const refusal = { kind: "work-stop", maximum };
+    const targets = [];
+    let admitted = 0;
+    const result = product.visitMirControlEdges(selected, { kind: "targets", admit: () => admitted++ === maximum ? refusal : null,
+      visit: target => targets.push(target) });
+    assert.equal(result, maximum < edges.length ? refusal : null);
+    assert.deepEqual(targets, [1, 3, 5].slice(0, maximum));
+    assert.equal(admitted, Math.min(maximum + 1, edges.length));
+  }
+});
+
+test("MIR storage exposure admits actual call operands and preserves the original early stop", () => {
+  const passed = callSetup("borrow-shared");
+  same(verified(passed.body, passed.context), [], "an admitted call passes its actual storage place");
+  const visited = [];
+  const visitor = { admit: () => null, address: place => { visited.push(place); return null; },
+    capture: () => assert.fail("an ordinary call is not a closure capture") };
+  assert.equal(product.visitMirStorageExposures(passed.body, visitor), null);
+  assert.deepEqual(visited, [passed.body.blocks[0].terminator.arguments[0].place]);
+
+  const counter = { admitted: 0 };
+  const stop = { kind: "resource-limit" };
+  const original = passed.body.blocks[0].terminator;
+  const guarded = { ...passed.body, blocks: [{ ...passed.body.blocks[0], terminator: { ...original,
+    arguments: [{ get kind() { assert.fail("the first refused operand is not read"); } }] } }] };
+  assert.equal(product.visitMirStorageExposures(guarded, {
+    ...visitor, admit: () => counter.admitted++ === 2 ? stop : null,
+  }) === stop, true);
+  assert.deepEqual(visited, [0]);
+});
 
 test("MIR missing API signatures retain physical receiver and every argument reference", () => {
   for (const passing of ["by-value", "borrow-shared"]) {
@@ -538,6 +1174,9 @@ for (const [identity, text] of [
   [{ kind: "absence-test", negated: false }, "absence-test(negated=false)"],
   [{ kind: "object-construction", parts: [] }, "object-construction(parts=[])"],
   [{ kind: "array-construction", parts: [] }, "array-construction(parts=[])"],
+  [{ kind: "exact-array-construction", extent: "int32", holding: "by-reference", extentFailure: "abort", allocationFailure: "unwind",
+    parts: [{ kind: "element", source: nodeRef, component: null, embedding: { kind: "identity" } }, { kind: "spread", source: nodeRef }] },
+  `exact-array-construction(extent="int32", holding="by-reference", extentFailure="abort", allocationFailure="unwind", parts=[element(source=${nodeText}, component=null, embedding=identity()), spread(source=${nodeText})])`],
   [{ kind: "protocol", protocol: "dispose", asynchronous: true, steps: [], value: 1, completion: 2, yielded: null, sent: 3, thrown: 4 },
     'protocol(protocol="dispose", asynchronous=true, steps=[], value=t:1, completion=t:2, yielded=null, sent=t:3, thrown=t:4)'],
   [{ kind: "conversion", from: 1, to: 2, embedding: { kind: "identity" } }, "conversion(from=t:1, to=t:2, embedding=identity())"],
@@ -548,8 +1187,9 @@ for (const [identity, text] of [
   [{ kind: "type-query" }, "type-query()"], [{ kind: "discard" }, "discard()"],
 ]) {
   test(`MIR nested selected operation ${identity.kind} is retained without target interpretation`, () => {
-    const selected = { decision: { kind: "selected", operation: identity, operands: [0, 1], result: 2, execution: { kind: "pure" } }, permissionScope: 0 };
-    const selectedText = `TypedOperation(decision=selected(operation=${text}, operands=[t:0, t:1], result=t:2, execution=pure()), permissionScope=n:0)`;
+    const execution = identity.kind === "exact-array-construction" ? "array-initialization" : "pure";
+    const selected = { decision: { kind: "selected", operation: identity, operands: [0, 1], result: 2, execution: { kind: execution } }, permissionScope: 0 };
+    const selectedText = `TypedOperation(decision=selected(operation=${text}, operands=[t:0, t:1], result=t:2, execution=${execution}()), permissionScope=n:0)`;
     const terminator = { ...site, kind: "invoke", step: null, operation: selected, operands: [placeOperand, constantOperand], destination: 0, next: 1, unwind: { kind: "escape" } };
     const fullText = `invoke(${siteText}, operation=${selectedText}, operands=[${operandText}, ${constantOperandText}], destination=p:0, next=b:1, unwind=escape(), step=null)`;
     roundtrip({ ...emptyValue, blocks: [{ ...site, id: 0, statements: [], terminator }] },
@@ -607,7 +1247,7 @@ function sourceContext(body = parsedBody()) {
     assert.equal(bodyOwners.has(identity), true, `no undeclared MIR body-owner lookup: ${identity}`);
     return bodyOwners.get(identity);
   };
-  return { selectedNativeFacts: nativeFactsFixture(), limits: verificationLimits, source, bodyOf: () => null,
+  return { selectedNativeFacts: nativeFactsFixture(), limits: verificationLimits, requiredEntries: [0], source, bodyOf: () => null,
     types, declarationOf, declarations, bodyOwner, bodyOwners };
 }
 
@@ -615,7 +1255,7 @@ function sourceContext(body = parsedBody()) {
 function selectedParameter(source, selection) {
   const identity = identities.nodeId(10000);
   return { id: identity, origin: source.root.origin, parent: null, flags: [], loc: source.root.loc,
-    kind: "Parameter", modifiers: null, dotDotDotToken: null, questionToken: null, type: null, initializer: null,
+    kind: "Parameter", modifiers: null, dotDotDotToken: null, questionToken: null, type: null, initializer: { kind: "none" },
     name: { id: identities.nodeId(10001), origin: source.root.origin, parent: identity, flags: [], loc: source.root.loc,
       kind: "Identifier", text: selection.role === "this" ? "this" : "value",
       tsonic: { role: "declaration-name", declaration: { kind: "local", local: selection.local }, storage: selection.storage } },
@@ -631,19 +1271,109 @@ test("MIR selected header roots retain their occurrence and exclude separately-o
   const initializer = "B[D[M[P[p];m];default];default-argument;0]";
   const parameter = selectedParameter(context.source, { local: { body: context.source.body, local: identities.localId(0) },
     declaration: context.source.owner, role: "default", passing: "by-value", initializer, storage: identities.tyId(1) });
-  parameter.initializer = { id: identities.nodeId(10002), origin: parameter.origin, parent: parameter.id,
+  parameter.initializer = { kind: "ready-default", root: { id: identities.nodeId(10002), origin: parameter.origin, parent: parameter.id,
     flags: [], loc: parameter.loc, kind: "FalseKeyword", tsonic: { type: identities.tyId(1), convertedType: identities.tyId(1),
-      conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" }, role: "value" } };
+      conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" }, role: "value" } } };
   const source = { ...context.source, params: [parameter] };
-  const nodes = control.sourceNodes(source, texts);
+  const { nodes } = control.sourceNodes(source, texts, preparationMeter());
   assert.equal(nodes.get(parameter.id).node, parameter, "the selected original parameter is an eligible MIR occurrence");
   assert.equal(nodes.get(parameter.name.id).node, parameter.name, "the header's eligible child is retained");
-  assert.equal(nodes.has(parameter.initializer.id), false, "the separate initializer body is not callable execution");
+  assert.equal(nodes.has(parameter.initializer.root.id), false, "the separate initializer body is not callable execution");
   assert.equal(nodes.get(parameter.id).bodies.has(initializer), true, "the actual placed initializer identity stays on its header");
-  assert.equal(control.sourceNodes({ ...source, params: [parameter, parameter] }, texts).size, nodes.size,
+  assert.equal(control.sourceNodes({ ...source, params: [parameter, parameter] }, texts, preparationMeter()).nodes.size, nodes.size,
     "the same canonical object can be reached twice without a second occurrence");
-  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter)] }, texts),
+  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter)] }, texts, preparationMeter()),
     /conflicting syntax occurrences/);
+});
+
+test("MIR execution occurrences exclude actual unopened checked module declarations", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const control = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const text = await import("../../packages/host/dist/ir-mir/text.js");
+  const decisions = await import("../../packages/host/dist/ir-mir/text-decisions.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", "export function latent<T>(value: T): T { return value; }");
+  const outcome = analyzeHostProgram(input);
+  assert.equal(outcome.kind, "ok", JSON.stringify(outcome.diagnostics));
+  const chapter = outcome.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "SourceFile");
+  const [declaration] = body.tir.root.statements.nodes;
+  assert.equal(declaration.kind, "checked-declaration");
+  assert.equal(declaration.node.kind, "FunctionDeclaration");
+  const { nodes } = control.sourceNodes(body.tir, control.createWireTexts(decisions.createDecisionWires(text.createScalarWires())), preparationMeter());
+  assert.equal(nodes.get(body.tir.root.id)?.node === body.tir.root, true);
+  assert.equal(nodes.has(declaration.node.id), false);
+  assert.equal(nodes.has(declaration.node.body.id), false);
+});
+
+test("MIR verification refuses crossed, unearned and omitted required cleanup transfers", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `export function run(flag: boolean): boolean {
+    try { flag = !flag; } finally { flag = !flag; }
+    try { return flag; } finally { flag = !flag; }
+  }`, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok");
+  const body = published.value.modules.flatMap(row => row.bodies)
+    .find(row => row.kind === "selected" && row.instance.body.includes(";run];function;0]"));
+  assert.ok(body);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok");
+  const typed = typeSourceBarrier(input, source.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: body.tir, types: published.value.index.types,
+    limits: input.limits.mirVerification, requiredEntries: body.mir.entries.map(row => row.provided), declarationOf: typed.value.declarationOf,
+    bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner, bodyOf: () => null };
+  assert.deepEqual(verifyMir(body.mir, context), { kind: "complete", violations: [] });
+  let refused = 0;
+  let admitted = context.limits.maximumWork;
+  const at = maximumWork => verifyMir(body.mir, { ...context, limits: { maximumWork } });
+  while (admitted - refused > 1) {
+    const middle = refused + Math.floor((admitted - refused) / 2);
+    if (at(middle).kind === "resource-limit") refused = middle;
+    else admitted = middle;
+  }
+  for (let maximumWork = 0; maximumWork < admitted; maximumWork += 1)
+    assert.deepEqual(at(maximumWork), { kind: "resource-limit", body: body.instance.body, dimension: "work", maximum: maximumWork });
+  assert.deepEqual(at(admitted), { kind: "complete", violations: [] });
+  const [first, second] = body.mir.blocks.filter(row => row.terminator.kind === "cleanup-enter");
+  assert.ok(first && second);
+  assert.notEqual(first.terminator.entry, second.terminator.entry);
+  for (const [terminator, reason] of [
+    [{ ...first.terminator, entry: second.terminator.entry }, "cleanup-source-region"],
+    [{ ...first.terminator, transfer: "unwind" }, "entry-transfer"],
+  ]) {
+    const corrupted = { ...body.mir, blocks: body.mir.blocks.map(row => row !== first ? row : { ...row, terminator }) };
+    const verification = verifyMir(corrupted, context);
+    assert.equal(verification.kind, "complete");
+    assert.deepEqual(verification.violations, [{ rule: "cleanup-control-exact",
+      site: { kind: "instruction", body: body.instance.body, block: first.id, statement: null },
+      detail: [{ kind: "text", value: reason }] }]);
+  }
+  const [normal, returned] = [first, second].map(block => body.mir.blocks[block.terminator.continuation]);
+  assert.equal(returned.terminator.kind, "return");
+  const rows = [
+    [second.id, body.mir.blocks.map(row => row === second ? { ...row, terminator: returned.terminator } : row)],
+    [first.id, body.mir.blocks.map(row => {
+      const { terminator } = row;
+      if (row === first) return { ...row, terminator: { ...terminator, kind: "goto", target: normal.id } };
+      if (row === second) return { ...row, terminator: returned.terminator };
+      if (terminator.kind === "cleanup-resume") return { ...row, terminator: { ...terminator, kind: "unreachable" } };
+      return row;
+    })],
+  ];
+  for (const [block, blocks] of rows) {
+    const verification = verifyMir({ ...body.mir, blocks }, context);
+    assert.equal(verification.kind, "complete");
+    assert.deepEqual(verification.violations, [{ rule: "cleanup-control-exact",
+      site: { kind: "instruction", body: body.instance.body, block, statement: null },
+      detail: [{ kind: "text", value: "required-cleanup" }] }]);
+  }
 });
 
 function verified(body, context) {
@@ -658,6 +1388,7 @@ test("MIR entries use the selected required omission capability without changing
   const context = sourceContext(body);
   const declaration = identities.decodeBodyId(body.body).value.owner;
   const parameter = { declaration, kind: "required", type: identities.tyId(0), passing: "by-value", initializer: null, acceptsOmission: true };
+  context.requiredEntries = [1, 0];
   context.types.signatures[0].parameters = [parameter];
   context.source.params = [selectedParameter(context.source, { local: { body: body.body, local: identities.localId(0) }, declaration,
     role: "required", passing: "by-value", initializer: null, storage: identities.tyId(0) })];
@@ -671,11 +1402,13 @@ test("MIR entries use the selected required omission capability without changing
   parameter.acceptsOmission = false;
   same(verified(body, context), [expectedViolation("entries-exact", { kind: "body" })], "the same type never invents omission capability");
   body.entries.pop();
+  context.requiredEntries = [1];
   same(verified(body, context), [], "the nonomissible selected formal admits only the supplied entry");
   parameter.acceptsOmission = undefined;
   same(verified(body, context), [expectedViolation("entries-exact", { kind: "body" })], "missing selected capability is not known nonomissibility");
   context.types.signatures[0].parameters = [undefined];
   same(verified(body, context), [expectedViolation("entries-exact", { kind: "body" })], "a sparse formal is not an omissible entry");
+  context.requiredEntries = [0];
   parameter.kind = "rest";
   parameter.acceptsOmission = true;
   context.types.signatures[0].parameters = [parameter];
@@ -1008,7 +1741,8 @@ test("MIR decision-root collection shares admission across bindings, components 
   const stopped = { spent: 0, maximum: 0, exhausted: true };
   const unread = new Proxy({}, { get() { assert.fail("stopped root collection must not read any later input"); } });
   same(decisionReferences(unread, unread, [], [], stopped), [], "already-refused decision roots have no later read");
-  same(verifyValues(unread, unread, unread, unread, stopped), { violations: [], types: [], signatures: [] }, "already-refused value roots have no later read");
+  same(verifyValues(unread, unread, unread, unread, stopped), { violations: [], types: [], signatures: [], stages: false },
+    "already-refused value roots have no later read and no staged array evidence");
   const valueMeter = { spent: 0, maximum: 100000, exhausted: false };
   const expectedValues = verifyValues(body, context, new Map(), new Map(), valueMeter);
   for (let maximum = 0; maximum <= valueMeter.spent; maximum += 1) {
@@ -1054,6 +1788,57 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
   const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), meter);
   assert.equal(meter.exhausted, true);
   same(result.types, [], "the admitted sparse slot creates no root");
+});
+
+test("MIR verification pays each wrapped static target before attributing its store or invocation", async () => {
+  const { verifyValues } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
+  const base = parsedBody();
+  const context = sourceContext(base);
+  const definition = context.source.owner;
+  const resolution = { kind: "static", declaration: { owner: definition, node: 2 }, aliases: [] };
+  const operand = { kind: "place", place: 1 };
+  const type = { type: 3, convertedType: 3, conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" } };
+  for (const kind of ["BinaryExpression", "PostfixUnaryExpression"]) {
+    const invocation = kind === "PostfixUnaryExpression";
+    const access = invocation ? { kind: "read-write", storage: 3, read: 3, narrowing: null, evidenceIndex: null } : { kind: "write", storage: 3 };
+    const name = { kind: "Identifier", tsonic: { role: "assignment-target", resolution, access } };
+    const readSite = { ...site, tir: { ...site.tir, node: 2 } };
+    const wrap = expression => ({ kind: "ParenthesizedExpression", expression, tsonic: type });
+    const wrapped = wrap(wrap(name));
+    const body = { ...base, locals: [
+      { id: 0, storage: 3, role: { kind: "temporary" }, mode: "local", source: null, origin: base.blocks[0].origin },
+    ], places: [
+      { id: 0, storage: 3, base: { kind: "static", definition } },
+      { id: 1, storage: 3, base: { kind: "local", local: 0 } },
+    ], blocks: [{ ...base.blocks[0], statements: invocation ? [
+      { kind: "assign", ...readSite, place: 1, value: { kind: "use", operand: { kind: "place", place: 0 } }, step: null },
+    ] : [
+      { kind: "assign", ...site, place: 0, value: { kind: "use", operand }, step: null },
+    ], terminator: invocation ? { kind: "invoke", ...site, operation: { ...operation,
+      decision: { ...operation.decision, operation: { kind: "native-operator", operator: "++", carrier: "int32" },
+        execution: { kind: "invocation", failure: "abort", writesStorage: false }, operands: [3], result: 3 } },
+      operands: [operand], destination: 1, next: 0, unwind: { kind: "abort" }, step: null }
+      : base.blocks[0].terminator }] };
+    const verify = (expression, maximum) => {
+      const node = invocation ? { kind, operand: expression, tsonic: { ...type, storage: 3 } }
+        : { kind, left: expression, tsonic: { ...type, role: "assignment", calculation: null } };
+      const nodes = new Map([[site.tir.node, { node }]]);
+      if (invocation) nodes.set(readSite.tir.node, { node: name });
+      const meter = { spent: 0, maximum, exhausted: false };
+      const result = verifyValues(body, context, nodes, new Map(), meter);
+      return { meter, result };
+    };
+    const direct = verify(name, 1000);
+    const exact = direct.meter.spent + 2;
+    assert.deepEqual(direct.result.violations, []);
+    assert.deepEqual(verify(wrapped, exact).result, direct.result);
+    for (let maximum = 0; maximum <= exact; maximum += 1) {
+      const state = verify(wrapped, maximum);
+      assert.equal(state.meter.spent, maximum);
+      assert.equal(state.meter.exhausted, maximum < exact);
+      assert.deepEqual(state.result.violations, []);
+    }
+  }
 });
 
 test("MIR literal constant types compare every exact declared value family without authored-token normalization", () => {
@@ -1558,19 +2343,45 @@ function lifetimeBody(body, statements) {
   return { ...body, locals: [local], places: [place], blocks: [{ ...body.blocks[0], statements: statements(body.blocks[0], local, place) }] };
 }
 
-test("MIR observation constants retain exact source references and their complete uniqueness key", () => {
-  const body = parsedBody();
-  const context = sourceContext(body);
-  const value = { kind: "observation", at: { body: body.body, node: identities.nodeId(0) } };
-  const constant = { id: identities.constId(0), type: identities.tyId(0), value };
-  same(verified({ ...body, constants: [constant] }, context), [], "the genuine root observation is a complete valid opposite");
+test("MIR observation constants require their actual verified layout query, raw type and complete uniqueness key", async () => {
+  const { layoutInput } = await import("./fixtures/front/layout-input.mjs");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const { create } = layoutInput(await loadFrontFixture());
+  const input = create("const descriptor = make<boolean>({ datalayout: Abi, bytesize: 8, bytealignment: 8, stride: 8, fields: [] }); export const width = measure(descriptor);");
+  const account = createAccount(input.limits.dataflow);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const body = [...analyzed.value.mir.values()].find(row => row.constants.some(constant => constant.value.kind === "observation"));
+  assert.equal(body !== undefined, true);
+  const source = typed.value.bodies.get(instanceKey({ body: body.body, bindings: body.bindings }));
+  const proof = typed.value.verifierOf(source.root.origin.module);
+  const context = { source, types: viewTypes(captured.value.types), selectedNativeFacts: input.snapshot.nativeFacts,
+    limits: input.limits.mirVerification, requiredEntries: [0], bodyOf: proof.bodyOf, declarationOf: proof.declarationOf,
+    bodyOwner: identity => captured.value.checked.bodies.get(identity)?.owner ?? null };
+  const [constant] = body.constants;
+  assert.equal(body.constants.length, 1);
+  assert.equal(constant.value.kind, "observation");
+  same(verified(body, context), [], "the original Layout call is a complete verified source");
   same(verified({ ...body, constants: [constant, { ...constant, id: identities.constId(1) }] }, context),
-    [expectedViolation("constant-unique", { kind: "constant", constant: 1 })],
+    [{ rule: "constant-unique", site: { kind: "constant", body: body.body, constant: 1 }, detail: [] }],
     "two actual records at the same qualified observation retain their complete duplicate finding");
-  same(verified({ ...body, constants: [{ ...constant,
-    value: { ...value, at: { ...value.at, node: identities.nodeId(99) } } }] }, context),
-    [expectedViolation("tir-node-resolves", { kind: "constant", constant: 0 })],
-    "a source reference is not resolved merely because its body is correct");
+  const check = row => verified({ ...body, constants: [row] }, context).filter(finding => finding.site.kind === "constant");
+  const exact = rule => [{ rule, site: { kind: "constant", body: body.body, constant: constant.id }, detail: [] }];
+  const at = constant.value.at;
+  same(check({ ...constant, value: { kind: "observation", at: { ...at, node: source.root.expression.id } } }),
+    exact("observation-source-exact"), "an eligible callee identifier is not an observation");
+  same(check({ ...constant, type: source.root.expression.tsonic.type }), exact("observation-source-exact"),
+    "the authentic source under a different actual carrier is not evidence");
+  same(check({ ...constant, value: { kind: "observation", at: { ...at, node: identities.nodeId(999) } } }),
+    exact("tir-node-resolves"), "a source reference is not resolved merely because its body is correct");
 });
 
 test("MIR ordinary constants retain unresolved and sparse supplied type-table references", () => {
@@ -1804,14 +2615,15 @@ for (const write of [false, true]) test(`MIR preserves the exact selected ${writ
       arguments: write ? [{ kind: "value", passing: "by-value", operand: { kind: "constant", constant: identities.constId(0) } }] : [],
       destination: write ? null : identities.placeId(1), next: identities.blockId(1), unwind: { kind: "escape" } } },
     { ...base.blocks[0], id: identities.blockId(1), terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(returnNode) } } }] };
-  same(verified(body, { ...context, source, types }), [], "selected activation is the explicit callee, not the member's primary definition");
+  const witness = { ...context, source, types, requiredEntries: [1] };
+  same(verified(body, witness), [], "selected activation is the explicit callee, not the member's primary definition");
   context.declarations.set(propertyDefinition, { scope: emptyScope, parameterCount: null, endpoints: [] });
   const field = { id: identities.placeId(2), storage: identities.tyId(1), origin: base.blocks[0].origin,
     base: { kind: "place", place: identities.placeId(0), projection: { kind: "field", member: selection }, tir: nodeRef } };
-  same(verified({ ...body, places: [...places, field] }, { ...context, source, types }), [],
+  same(verified({ ...body, places: [...places, field] }, witness), [],
     "the same selected getter or setter retains all actual endpoint and callee references in a field place");
   const wrongLocal = { ...body, locals: [{ ...locals[0], storage: identities.tyId(2) }, locals[1]] };
-  same(verified(wrongLocal, { ...context, source, types }), [
+  same(verified(wrongLocal, witness), [
     expectedViolation("projection-type", { kind: "local", local: 0 }),
     expectedViolation("projection-type", { kind: "place", place: 0 }),
   ], "one changed local storage disagrees with both its real source slot and its unchanged MIR root place");
@@ -1952,7 +2764,10 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
     const term = kind === "array" ? { kind, element: identities.tyId(1), readonly: false }
       : kind === "fixed-array" ? { kind, element: identities.tyId(1), extent: { length: 1n, runtimeBase: "bigint" } }
       : { kind, elements: [{ kind: "required", type: identities.tyId(1), declaration: null }], readonly: false };
-    const input = { ...context, source, types: { ...context.types, terms: [...context.types.terms, term] } };
+    const holding = context.selectedNativeFacts.carrierHolding;
+    const selectedNativeFacts = kind === "tuple" ? { ...context.selectedNativeFacts,
+      carrierHolding: [...holding, { carrier: "tuple", holding: "in-place" }] } : context.selectedNativeFacts;
+    const input = { ...context, selectedNativeFacts, source, types: { ...context.types, terms: [...context.types.terms, term] } };
     const local = { id: identities.localId(0), storage: identities.tyId(5), role: { kind: "temporary" }, mode: "local", source: null, origin: base.blocks[0].origin };
     const place = { id: identities.placeId(0), storage: local.storage, base: { kind: "local", local: local.id }, origin: local.origin };
     const constant = { id: identities.constId(0), type: identities.tyId(1), value: { kind: "literal", value: { kind: "boolean", value: true } } };
@@ -1964,6 +2779,8 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
     ], terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(4) } } }] };
     const at = { kind: "instruction", block: 0, statement: 1 };
     same(verified(body, input), [], `complete ${kind} construction vector`);
+    if (kind === "tuple") same(verified(body, { ...input, selectedNativeFacts: context.selectedNativeFacts }),
+      [expectedViolation("operation-selected", at)], "tuple construction needs its own selected in-place holding");
     const wrongKind = { ...body, blocks: [{ ...body.blocks[0], statements: [body.blocks[0].statements[0], {
       ...body.blocks[0].statements[1], value: { ...value, aggregate: { ...aggregate, kind: kind === "array" ? "fixed-array" : "array" } },
     }] }] };
@@ -1981,18 +2798,22 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
     ] } } } };
     const failingInvoke = { ...invoked, blocks: [{ ...invoked.blocks[0], terminator: { ...invoked.blocks[0].terminator, operation: failing } }, invoked.blocks[1]] };
     same(verified(failingInvoke, failingInput), [], "the actual construction that can fail is a selected explicit invoke, with all part/component metadata retained");
-    same(verified(body, failingInput), [expectedViolation("statement-pure", at)], "a construction that can fail is not a statement (graph law 2)");
+    const failingFindings = kind === "tuple" ? [expectedViolation("operation-selected", at), expectedViolation("statement-pure", at)]
+      : [expectedViolation("statement-pure", at)];
+    same(verified(body, failingInput), failingFindings, "a construction that can fail is not a statement (graph law 2)");
     const wrong = { ...body, constants: [{ ...constant, type: identities.tyId(2), value: { kind: "literal", value: { kind: "string", value: "wrong" } } }] };
     same(verified(wrong, input), [expectedViolation("assignment-type", at)], "physical element type cannot be silently relabelled");
     if (kind === "fixed-array" || kind === "tuple") {
       const empty = { ...body, blocks: [{ ...body.blocks[0], statements: [body.blocks[0].statements[0], {
         ...body.blocks[0].statements[1], value: { ...value, aggregate: { kind, elements: [] } },
       }] }] };
-      same(verified(empty, input), [expectedViolation("assignment-type", at)], "required physical slots cannot disappear");
+      const findings = kind === "tuple" ? [expectedViolation("operation-selected", at), expectedViolation("assignment-type", at)]
+        : [expectedViolation("assignment-type", at)];
+      same(verified(empty, input), findings, "required physical slots cannot disappear");
       const extra = { ...body, blocks: [{ ...body.blocks[0], statements: [body.blocks[0].statements[0], {
         ...body.blocks[0].statements[1], value: { ...value, aggregate: { kind, elements: [aggregate.elements[0], aggregate.elements[0]] } },
       }] }] };
-      same(verified(extra, input), [expectedViolation("assignment-type", at)], "extra physical slots cannot be silently relabelled");
+      same(verified(extra, input), findings, "extra physical slots cannot be silently relabelled");
     }
     if (kind === "tuple") {
       const optionalType = { ...term, elements: [{ kind: "optional", type: identities.tyId(1), declaration: null }] };
@@ -2028,12 +2849,22 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
         const tupleInput = { ...input, types: { ...input.types, terms: [...context.types.terms,
           { ...term, elements }, { kind: "array", element: identities.tyId(1), readonly: false }] } };
         for (const length of [0, 1, 2, 3]) {
+          const operands = Array.from({ length }, (_, index) => index === 0 ? operand : { ...operand, id: identities.nodeId(index + 4) });
+          const selected = { ...construction, decision: { ...construction.decision, operands: operands.map(() => constant.type),
+            operation: { kind: "array-construction", parts: operands.map((node, index) => ({ ...part, part: index,
+              source: { ...part.source, node: node.id }, destination: { ...part.destination, path: [{ kind: "tuple-element", index }] } })) } } };
+          const authored = { ...expression, elements: { ...expression.elements, nodes: operands },
+            tsonic: { ...expression.tsonic, construction: { kind: "decided", decision: selected } } };
+          const authoredInput = { ...tupleInput, source: { ...source,
+            root: { ...source.root, statements: { ...source.root.statements, nodes: [
+              { ...source.root.statements.nodes[0], expression: authored }, source.root.statements.nodes[1],
+            ] } } } };
           const physical = { ...body, blocks: [{ ...body.blocks[0], statements: [body.blocks[0].statements[0], {
             ...body.blocks[0].statements[1], value: { ...value, aggregate: { kind,
               elements: Array.from({ length }, () => aggregate.elements[0]) } },
           }] }] };
           const expected = length < minimum || maximum !== null && length > maximum ? [expectedViolation("assignment-type", at)] : [];
-          same(verified(physical, tupleInput), expected, `C2974 ${label} complete physical arity ${length}, not a lowerer correlation certificate`);
+          same(verified(physical, authoredInput), expected, `C2974 ${label} complete selected arity ${length} independently of the declared minimum and maximum`);
         }
         same(verified(optionalWrong, tupleInput), prefix ? [expectedViolation("assignment-type", at)] : [],
           `C2974 ${label} checks only the unambiguous required prefix and never a rest carrier as an element`);
@@ -2283,7 +3114,7 @@ test("MIR compound Boolean assignment retains its actual selected calculation", 
   const types = { ...context.types, signatures: [{ ...context.types.signatures[0], parameters: [
     { declaration: parameter, kind: "required", type: identities.tyId(1), passing: "by-value", initializer: null, acceptsOmission: false },
   ] }] };
-  const input = { ...context, source, types };
+  const input = { ...context, source, types, requiredEntries: [1] };
   same(verified(body, input), [], "the physical Boolean calculation matches its actual compound-assignment selection");
   const evidence = node => ({ type: identities.tyId(1), component: { kind: "body", value: { body: base.body, node: identities.nodeId(node) } },
     category: { kind: "known", category: "boolean" }, numeric: null, sum: null, nominal: null, pointer: null });
@@ -2357,8 +3188,8 @@ test("MIR constant-type: a literal is a value its declared native carrier holds 
   const ty = { bool: 1, string: 2, int32: 3, unknown: 4, ...Object.fromEntries(extra.map(([name], position) => [name, 5 + position])) };
   const input = { ...context, types: { ...context.types, terms: [...context.types.terms, ...extra.map(([, term]) => term)] } };
   const number = (numerator, denominator = 1n, negativeZero = false) => ({ kind: "number", token: "n", value: { numerator, denominator, negativeZero } });
-  const held = (type, value) => {
-    const findings = verified({ ...base, constants: [{ id: identities.constId(0), type: identities.tyId(ty[type]), value: { kind: "literal", value } }] }, input);
+  const held = (type, value, selected = input) => {
+    const findings = verified({ ...base, constants: [{ id: identities.constId(0), type: identities.tyId(ty[type]), value: { kind: "literal", value } }] }, selected);
     const constantType = findings.filter(violation => violation.rule === "constant-type");
     assert.equal(findings.length, constantType.length, `${type}: no other finding`);
     return constantType.length === 0;
@@ -2384,11 +3215,12 @@ test("MIR constant-type: a literal is a value its declared native carrier holds 
     ["optional-int32", { kind: "absence" }, true], ["optional-int32", number(5n), true], ["optional-int32", number(1n, 2n), false],
     ["optional-optional", number(5n), true], ["optional-optional", { kind: "string", value: "x" }, false],
     ["unknown", { kind: "string", value: "anything" }, true], ["array", { kind: "string", value: "anything" }, false],
+    ["float64", number(0n, 1n, true), true], ["float64", number(2n ** 1024n - 2n ** 971n), true],
   ];
   assert.equal(ty["optional-int32"], 17);
   const unproven = [
     ["char", number(65535n)], ["char", number(65536n)], ["char", number(1n, 2n)], ["char", { kind: "string", value: "a" }],
-    ["float64", number(1n, 10n)], ["float64", number(0n, 1n, true)], ["float64", number(2n ** 1024n - 2n ** 971n)],
+    ["float64", number(1n, 10n)],
     ["float64", number(2n ** 1024n - 2n ** 970n - 1n)], ["float64", number(2n ** 1024n - 2n ** 970n)], ["float64", number(-(2n ** 1024n))], ["float64", { kind: "bigint", token: "b", value: 1n }],
     ["float32", number(2n ** 128n - 2n ** 104n)], ["float32", number(2n ** 128n - 2n ** 103n - 1n)], ["float32", number(2n ** 128n - 2n ** 103n)],
     ["float16", number(65504n)], ["float16", number(65519n)], ["float16", number(65520n)], ["float16", number(131039n, 2n)],
@@ -2399,6 +3231,8 @@ test("MIR constant-type: a literal is a value its declared native carrier holds 
   for (const [type, value] of unproven) assert.throws(() => held(type, value),
     new RegExp(`missing selected literal ${type === "char" || type === "decimal" ? "representation" : "literal-conversion"} evidence`),
     "missing actual selected representation is an explicit compiler-input frontier, never a fit certificate or false value");
+  assert.throws(() => held("float64", number(0n, 1n, true), { ...input,
+    selectedNativeFacts: { ...input.selectedNativeFacts, floatingFormats: [] } }), /missing selected literal literal-conversion evidence/u);
   for (const [type, value] of [["float16", number(131040n, 2n)], ["decimal", number(2n ** 68n - 1n, 5n ** 28n)]])
     assert.equal(held(type, value), false, "an unreduced rational fails integrity before a missing conversion can be consumed");
   // A type the table does not have: its reference is the type rule's finding, and the literal is not compared.
@@ -2459,13 +3293,14 @@ test("MIR literal validation shares one invocation work account with the remaini
     value: { kind: "literal", value: { kind: "number", token: "n", value: { numerator, denominator, negativeZero: false } } } });
   const boundary = (constants, required, violations = []) => {
     const body = { ...base, constants };
-    for (let maximumWork = 0; maximumWork < required; maximumWork += 1) {
+    const total = required + 12 + constants.length;
+    for (let maximumWork = 0; maximumWork < total; maximumWork += 1) {
       same(product.verifyMir(body, { ...input, limits: { maximumWork } }),
         { kind: "resource-limit", body: body.body, dimension: "work", maximum: maximumWork },
         `literal validation refuses at ${maximumWork} without publishing partial findings`);
     }
-    same(product.verifyMir(body, { ...input, limits: { maximumWork: required } }),
-      { kind: "complete", violations }, `literal validation completes at its exact shared cost ${required}`);
+    same(product.verifyMir(body, { ...input, limits: { maximumWork: total } }),
+      { kind: "complete", violations }, `literal validation completes at its exact shared cost ${total}`);
   };
   boundary([constant(0, broad, 7n, 1n)], 38);
   boundary([constant(0, broad, 1n, 2n)], 40);
@@ -2523,7 +3358,7 @@ test("MIR native integer constant fitting uses actual selected widths and one in
     for (const [value, fits] of [[minimum, true], [maximum, true], [minimum - 1n, false], [maximum + 1n, false]]) {
       const body = { ...base, constants: [constant(value)] };
       const violations = fits ? [] : [expectedViolation("constant-type", { kind: "constant", constant: 0 })];
-      const required = 6 * bits + 41;
+      const required = 6 * bits + 41 + 12 + 1;
       for (let maximumWork = 0; maximumWork < required; maximumWork += 1)
         same(product.verifyMir(body, { ...input, limits: { maximumWork } }),
           { kind: "resource-limit", body: body.body, dimension: "work", maximum: maximumWork },
@@ -2597,7 +3432,7 @@ function callSetup(passing = "by-value", result = 0, receiver = null) {
   const call = { ...header(2, 1), kind: "CallExpression", expression: { ...header(3, 2), kind: "Identifier", text: "callee",
     tsonic: { ...value(5), role: "value", resolution: { kind: "definition", definition, aliases: [] } } },
   questionDotToken: null, typeArguments: null, arguments: { loc: { pos: 0, end: 0 }, nodes: [argument] },
-  tsonic: { ...value(result), application: { kind: "decided", decision: { callee: selected, receiver: receiver === null ? null : argument.id,
+  tsonic: { ...value(result), application: { kind: "decided", decision: { callee: selected, receiver: null,
     arguments: [{ kind: "provided", parameter: 0, expression: argument.id }] } }, operation: null } };
   const source = { ...context.source, root: { ...context.source.root, statements: { loc: { pos: 0, end: 0 }, nodes: [
     { ...header(1, 0), kind: "ExpressionStatement", expression: call, tsonic: null },
@@ -2632,6 +3467,15 @@ for (const passing of ["by-value", "move", "byref-readonly", "byref-readwrite", 
 }
 
 const callInstruction = { kind: "instruction", block: 0, statement: null };
+function selectBodyImplementation(context, selected, declaration) {
+  const body = identities.encodeBodyId({ owner: declaration, role: "function", ordinal: 0 });
+  const api = { ...selected.decision.api, declaration, role: "api-body", body };
+  context.bodyOwners.set(body, declaration);
+  selected.decision.api = api;
+  selected.activation = { body, bindings: { kind: "parametric" } };
+  return api;
+}
+
 test("MIR an overloaded family's API endpoint cannot stand in for its advertised endpoint", () => {
   const { body, context } = callSetup();
   const selected = body.blocks[0].terminator.callee.resolution;
@@ -2655,12 +3499,18 @@ test("MIR an API endpoint declared by another definition is selected only throug
   const { body, context } = callSetup();
   const selected = body.blocks[0].terminator.callee.resolution;
   const other = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "native", ordinal: 0 }] });
-  const foreign = { ...selected.decision.api, declaration: other };
-  const declared = context.declarations.get(selected.decision.advertised.declaration);
+  const { advertised } = selected.decision;
+  const declared = context.declarations.get(advertised.declaration);
+  const foreign = selectBodyImplementation(context, selected, other);
   context.declarations.set(other, { ...declared, endpoints: [foreign] });
-  selected.decision.api = foreign;
   same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "an unrelated declaration's API endpoint");
-  context.declarations.set(selected.decision.advertised.declaration, { ...declared, endpoints: [...declared.endpoints, foreign] });
+  context.declarations.set(advertised.declaration, { ...declared, endpoints: [...declared.endpoints, foreign] });
+  same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "a copied endpoint does not supply a family");
+  const family = { implementation: other, headers: [advertised.declaration] };
+  context.declarations.set(advertised.declaration, { ...declared, endpoints: [advertised],
+    family: { kind: "header", ordinal: 0, family } });
+  context.declarations.set(other, { ...declared, endpoints: [foreign],
+    family: { kind: "implementation", family } });
   same(verified(body, context), [], "the associated API endpoint of another definition");
 });
 test("MIR an advertised row is a family member by its signature as well as its owner, role and body", () => {
@@ -2674,13 +3524,18 @@ test("MIR an advertised row is a family member by its signature as well as its o
   selected.decision.advertised = second;
   same(verified(body, context), [expectedViolation("operation-selected", callInstruction)], "an existing signature the family does not have");
 });
-test("MIR an unresolved selected declaration is reported once as unresolved and has no family to judge", () => {
-  const { body, context } = callSetup();
-  const selected = body.blocks[0].terminator.callee.resolution;
-  const missing = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "missing", ordinal: 0 }] });
-  context.declarations.set(missing, null);
-  selected.decision.advertised = { ...selected.decision.advertised, declaration: missing };
-  same(verified(body, context), [expectedViolation("definition-resolves", callInstruction)], "the unresolved declaration only");
+test("MIR unresolved selected declarations report their actual references and have no family to judge", () => {
+  for (const endpoint of ["advertised", "api"]) {
+    const { body, context } = callSetup();
+    const selected = body.blocks[0].terminator.callee.resolution;
+    const missing = identities.encodeDefId({ module: body.blocks[0].origin.module, segments: [{ name: "missing", ordinal: 0 }] });
+    context.declarations.set(missing, null);
+    if (endpoint === "advertised") selected.decision.advertised = { ...selected.decision.advertised, declaration: missing };
+    selectBodyImplementation(context, selected, endpoint === "api" ? missing : selected.decision.api.declaration);
+    const unresolved = expectedViolation("definition-resolves", callInstruction);
+    same(verified(body, context), endpoint === "advertised" ? [unresolved] : [unresolved, unresolved],
+      `only the unresolved ${endpoint} declaration references (including the API activation when present)`);
+  }
 });
 
 test("MIR a source-owned body activation retains its actual full instance and complete physical call", () => {
@@ -2841,6 +3696,15 @@ test("MIR actual throw escape, handler and unreachable terminators have complete
   ], terminator: { ...body.blocks[0].terminator, unwind: { kind: "handler", exception: place.id, target: identities.blockId(1) } } },
   { ...base.blocks[0], id: identities.blockId(1), terminator: { ...site, kind: "unreachable" } }] };
   same(verified(handled, input), [], "real handler edge and explicit unreachable completion are structurally valid");
+  const original = handled.blocks[0].terminator;
+  let targetReads = 0;
+  const unwind = { ...original.unwind, get target() { targetReads += 1; return original.unwind.target; } };
+  const observed = { ...handled, blocks: [{ ...handled.blocks[0], terminator: { ...original, unwind } }, handled.blocks[1]] };
+  same(verified(observed, input), [], "storage liveness and checked place analysis use the same verified handler edge");
+  assert.equal(targetReads, 1, "later verification passes borrow the actual admitted successor");
+  const discarded = { ...body, blocks: [{ ...body.blocks[0], terminator: { ...handled.blocks[0].terminator,
+    unwind: { kind: "handler", exception: null, target: identities.blockId(1) } } }, handled.blocks[1]] };
+  same(verified(discarded, input), [], "an unbound handler carries the actual edge and creates no destination");
   const wrongException = { ...handled, locals: [{ ...exception, storage: identities.tyId(1) }], places: [{ ...place, storage: identities.tyId(1) }] };
   same(verified(wrongException, input), [expectedViolation("exception-destination-type", at)], "handler carrier is canonical intrinsic unknown");
   const unknownHandler = { ...handled, blocks: [{ ...handled.blocks[0], terminator: { ...handled.blocks[0].terminator,
@@ -2957,7 +3821,9 @@ for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indi
     ...setup.body.blocks[0].terminator, callee: { kind: "indirect", resolution: selected, operand: { kind: "constant", constant: callee.id } },
   } }, setup.body.blocks[1]] };
   const at = { kind: "instruction", block: 0, statement: null };
-  same(verified(body, input), [], "the verifier transports the complete supplied selection; it does not rerun source overload rules");
+  const expected = constructor ? [expectedViolation("operation-selected", at)] : [];
+  same(verified(body, input), expected, constructor ? "a new expression cannot issue an ordinary indirect call"
+    : "the verifier transports the complete supplied selection; it does not rerun source overload rules");
   const wrong = { ...body, constants: [argument, { ...callee, type: identities.tyId(4) }] };
   same(verified(wrong, input), [expectedViolation("operation-selected", at)], "the actual expression/tag callable type cannot be replaced with unknown");
 });
@@ -3476,8 +4342,9 @@ test("MIR member keys, origins and accessor endpoints retain exact nested select
   ];
   for (const [key, keyText] of keys) {
     const origins = [{ kind: "declared", declaration: endpoint.declaration }, { kind: "class-prototype", owner: endpoint.declaration },
-      { kind: "mapped", owner: itemReference, key }, { kind: "mapped", owner: sourceReference, key }];
-    const originsText = `declared(declaration=def:"D[M[P[p];m];run]"), class-prototype(owner=def:"D[M[P[p];m];run]"), mapped(owner=${itemReferenceText}, key=${keyText}), mapped(owner=${sourceReferenceText}, key=${keyText})`;
+      { kind: "mapped", owner: itemReference, key }, { kind: "mapped", owner: sourceReference, key },
+      { kind: "intrinsic", symbol: "global-this" }, { kind: "intrinsic", symbol: "undefined" }, { kind: "source-member", occurrence: nodeRef }];
+    const originsText = `declared(declaration=def:"D[M[P[p];m];run]"), class-prototype(owner=def:"D[M[P[p];m];run]"), mapped(owner=${itemReferenceText}, key=${keyText}), mapped(owner=${sourceReferenceText}, key=${keyText}), intrinsic(symbol="global-this"), intrinsic(symbol="undefined"), source-member(occurrence=${nodeText})`;
     const getter = { ...endpoint, role: "api-body", body: null };
     const getterText = 'HirCallableEndpoint(declaration=def:"D[M[P[p];m];run]", role="api-body", signature=sig:0, body=null)';
     const decision = { key, origins, selectedDeclarations: [endpoint.declaration], primary: endpoint.declaration,
@@ -3570,7 +4437,9 @@ test("MIR 100000-place parent chain prints, parses, type-checks and reaches its 
   const text = document(`MirLocal(id=l:0, storage=t:5, role=temporary(), mode="local", source=null, origin=${originText})`, "", texts.join(", "),
     `MirBlock(${siteText}, id=b:0, statements=[storage-live(${siteText}, local=l:0), assign(${siteText}, place=p:0, value=use(operand=place(place=p:100000)), step=null)], terminator=return(${returnSiteText}, value=null))`, undefined, undefined, entryText);
   roundtrip(body, text, "complete 100000-level arena-reference chain");
-  const recursiveType = { ...context, types: { ...context.types, terms: [...context.types.terms, { kind: "array", element: identities.tyId(5), readonly: false }] } };
+  const preparation = 12 + 3 * body.locals.length + 2 * places.length;
+  const recursiveType = { ...context, limits: { maximumWork: context.limits.maximumWork + preparation },
+    types: { ...context.types, terms: [...context.types.terms, { kind: "array", element: identities.tyId(5), readonly: false }] } };
   same(verified(body, recursiveType), [], "complete deep verified vector including actual live tail operand");
 });
 
@@ -3635,8 +4504,8 @@ test("MIR JSON strings preserve every escape and reject complete lexical/type fa
   invalidText("MirBody(body=body:true)", "MirBody(body=body:".length, ["string"], "t");
 });
 
-const dependencyNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir"];
-const interfaceSources = ["ids/contract", "ids/index", "diag/contract", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index", "ir-infer/contract", "ir-tir/contract"]
+const dependencyNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "step"];
+const interfaceSources = ["ids/contract", "ids/index", "diag/contract", "diag/index", "ir-types/contract", "ir-types/index", "ir-hir/contract", "ir-hir/index", "ir-infer/contract", "ir-tir/contract", "ir-tir/index"]
   .map(name => `packages/host/src/${name}.ts`);
 
 test("MIR complete module isolates against real original public dependency values and actual strict declaration closure", async () => {
@@ -3644,7 +4513,7 @@ test("MIR complete module isolates against real original public dependency value
   const available = dependencyNames.flatMap(name => deps.enumerate(resolve(repository, `packages/host/src/${name}`)))
     .filter(path => path.endsWith(".ts")).map(path => relative(repository, path).split("\\").join("/")).sort();
   const sources = new Map(available.map(path => [path, readFileSync(resolve(repository, path), "utf8")]));
-  const graph = readImportGraph(parseSources(sources), sources);
+  const graph = await deps.graph(sources);
   const adjacency = new Map(available.map(path => [path, []]));
   for (const edge of graph) if (edge.target !== null) adjacency.get(edge.source).push(edge.target);
   const closure = new Set(interfaceSources);
@@ -3663,7 +4532,7 @@ test("MIR complete module isolates against real original public dependency value
   for (const path of interfaceSources) assert.equal(report.provenance.some(item => item.source === resolve(repository, path)), true, `real interface producer ${path}`);
 });
 
-test("MIR actual fresh public declarations accept all three ports and reject the removed four-argument port and five deleted rules", () => {
+test("MIR actual fresh public declarations accept wire, verification and control ports and reject the removed forms", () => {
   const deps = isolationDeps(tooling, quarantineRoots);
   const parent = resolve(repository, ".temp/ir-mir-consumer");
   mkdirSync(parent, { recursive: true });
@@ -3703,10 +4572,12 @@ export const body: MirBody = { body: identity, bindings: { kind: "parametric" },
   blocks: [{ origin, tir: { body: identity, node: nodeId(0) }, id: blockId(0), statements: [],
     terminator: { origin, tir: { body: identity, node: nodeId(1) }, kind: "return", value: null } }] };
 declare const selectedNativeFacts: MirVerificationContext["selectedNativeFacts"];
-export const context: MirVerificationContext = { selectedNativeFacts, limits: { maximumWork: 0 }, source, bodyOf: () => null, types, bodyOwner: selected => selected === identity ? definition : null,
+export const context: MirVerificationContext = { selectedNativeFacts, limits: { maximumWork: 0 }, requiredEntries: [0], source, bodyOf: () => null, types, bodyOwner: selected => selected === identity ? definition : null,
   declarationOf: selected => selected === definition ? {
-  scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [] } : null };
+  scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0, endpoints: [], family: null } : null };
+const visit: import("./ir-mir/contract.js").VisitMirControlEdges = Mir.visitMirControlEdges;
 const ports: readonly [PrintMir, ParseMir, VerifyMir] = [Mir.printMir, Mir.parseMir, Mir.verifyMir];
+void visit(body.blocks[0]!.terminator, { kind: "targets", admit: () => null, visit: target => { void target; } });
 void ports; void Mir.parseMir(Mir.printMir(body)); void Mir.verifyMir(body, context);
 `);
   const expected = [];
@@ -3764,9 +4635,10 @@ after(async () => {
     writeFileSync(resolve(evidenceDirectory, "coverage.json"), `${JSON.stringify(report, null, 2)}\n`);
     writeFileSync(resolve(evidenceDirectory, "source-inputs.json"), `${JSON.stringify(sourceFiles.map(path => ({ path,
       hash: createHash("sha256").update(readFileSync(resolve(repository, path))).digest("hex") })), null, 2)}\n`);
-    assert.equal(result.length, 11, "all eleven genuine runtime owners need nonempty source-identified raw evidence");
+    assert.deepEqual(result.map(script => script.url).sort(), [...urls].sort(),
+      "every runtime owner needs distinct source-identified raw evidence");
     assert.equal(report.status, "passed", JSON.stringify(report.findings).slice(0, 6000));
-    assert.equal(report.files.filter(file => file.status === "covered").length, 11);
+    assert.equal(report.files.filter(file => file.status === "covered").length, runtimeFiles.length);
     assert.equal(report.files.filter(file => file.status === "not-applicable").length, 1, "only the actual type-only contract is N/A");
     for (const file of report.files.filter(file => file.status === "covered")) {
       assert.equal(file.lines, 100, basename(file.path));

@@ -1,11 +1,13 @@
-import type { BodyId, CandidateListId, DefId, GroupId, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitRef, Violation } from "../diag/contract.js";
-import type { CheckFailure, HandleActivation, ReceiverAccess } from "../ir-types/contract.js";
-import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NativePrimitive, NominalDefinition, PassingMode, SignatureRequest, TypeComponent, TypeEvidence, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, HirBinaryOperator, HirCallableEndpoint, HirCandidate, HirCoreCapture, HirUnaryOperator, HirNode } from "../ir-hir/contract.js";
+import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
+import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
+import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { Step } from "../step/contract.js";
 
 export type InferredPart =
   | { readonly kind: "return" | "yield" | "variable" | "field" }
+  | { readonly kind: "enum-member-value" }
   | { readonly kind: "parameter-initializer"; readonly index: number };
 
 export interface InferredSignaturePart {
@@ -33,6 +35,11 @@ export type SignaturePlacement =
   | { readonly kind: "callable-body"; readonly instance: BodyInstance; readonly parts: readonly InferredPartType[] }
   | { readonly kind: "execution-body"; readonly instance: BodyInstance; readonly completion: TyId; readonly error: ErrorValue | null };
 
+export interface PlacedSignature {
+  readonly request: SignatureRequest | null;
+  readonly signature: Signature;
+}
+
 export type InferenceVariable = { readonly id: number; readonly occurrence: NodeRef } & (
   | { readonly kind: "signature"; readonly signature: InferredSignaturePart }
   | { readonly kind: "local"; readonly local: LocalRef | null }
@@ -42,7 +49,7 @@ export type InferenceVariable = { readonly id: number; readonly occurrence: Node
 );
 
 export type FlowRole = "initialization" | "assignment" | "argument" | "return" | "receiver" | "yield" | "member-write";
-export type AccessRole = "read" | "write" | "call";
+export type MemberAccessRole = MemberTypeAccess | "call";
 export type ProtocolKind = "iterate" | "await" | "yield" | "delegate" | "dispose" | "spread" | "argument-passing" | "pointer";
 export type RuleIdentity = "embed" | "domain-fit" | "memory-equivalent" | "member" | "index"
   | "construct-literal" | "candidate" | "operator" | "literal-fit" | "protocol" | "refinement" | "library" | "core" | "closure";
@@ -70,21 +77,32 @@ export interface LiteralConstraint {
   readonly destination: TyId;
 }
 
-export interface OperatorConstraint {
+export interface OperatorConstraintInputs {
   readonly kind: "op";
   readonly occurrence: NodeRef;
-  readonly operator: HirUnaryOperator | HirBinaryOperator;
   readonly operands: readonly TyId[];
   readonly result: TyId;
+}
+
+export interface WrittenOperatorConstraint extends OperatorConstraintInputs {
+  readonly operator: HirUnaryOperator | HirBinaryOperator;
   readonly permissionScope: NodeRef | null;
 }
+
+export interface ArrayExtentConstraint extends OperatorConstraintInputs {
+  readonly operator: "array-extent";
+  readonly declaration: ItemNodeRef;
+  readonly permissionScope: null;
+}
+
+export type OperatorConstraint = WrittenOperatorConstraint | ArrayExtentConstraint;
 
 export interface MemberConstraint {
   readonly kind: "member";
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: MemberKey;
-  readonly access: AccessRole;
+  readonly access: MemberAccessRole;
   readonly result: TyId;
   readonly origins: readonly MemberOrigin[];
   readonly bindings: BindingVector;
@@ -95,7 +113,7 @@ export interface IndexConstraint {
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: TyId;
-  readonly access: AccessRole;
+  readonly access: MemberTypeAccess;
   readonly result: TyId;
   readonly bindings: BindingVector;
 }
@@ -108,11 +126,16 @@ export interface ApplicationArgument {
   readonly closure: BodyId | null;
 }
 
+export interface ApplicationReceiver {
+  readonly occurrence: NodeRef;
+  readonly type: TyId;
+}
+
 export interface ApplicationConstraintData {
   readonly captured: HirCoreCapture;
   readonly permissionScope: NodeRef | null;
   readonly callee: TyId;
-  readonly receiver: TyId | null;
+  readonly receiver: ApplicationReceiver | null;
   readonly typeArguments: readonly TyId[];
   readonly arguments: readonly ApplicationArgument[];
   readonly candidates: CandidateListId;
@@ -131,6 +154,108 @@ export interface ConstructConstraint {
   readonly application: ApplicationConstraintData;
 }
 
+interface ConstructionSelection {
+  readonly selection: HirConstructSelection;
+  readonly appliedSignature: SigId;
+}
+
+interface CheckedBaseInitialization {
+  readonly kind: "base-initialization";
+  readonly completion: TyId;
+}
+
+export interface CheckedConstruction extends ConstructionSelection {
+  readonly action: { readonly kind: "allocation" } | CheckedBaseInitialization;
+}
+
+export type ConstructionExecution =
+  | { readonly kind: "allocation"; readonly failure: CheckFailure }
+  | CheckedBaseInitialization;
+
+export interface ClassHeritageRequest {
+  readonly instance: TyId;
+  readonly declaration: DefId;
+  readonly bindings: BindingVector;
+}
+
+interface ClassHeritageOwner {
+  readonly instance: TyId;
+  readonly declaration: ItemNodeRef;
+}
+
+export interface AppliedClassBase extends ClassHeritageOwner {
+  readonly kind: "base";
+  readonly clause: NodeId;
+  readonly operand: NodeId;
+  readonly base: TyId;
+}
+
+export interface ClassMethodSlot {
+  readonly inventory: MemberInventory;
+  readonly member: number;
+  readonly declaringInstance: TyId;
+  readonly endpoint: HirCallableEndpoint;
+  readonly placement: PlacedSignature;
+  readonly scope: BindingScope;
+}
+
+export interface ClassMethodCorrespondenceInput {
+  readonly context: RuleContext;
+  readonly reached: TyId;
+  readonly heritage: readonly AppliedClassBase[];
+  readonly advertised: ClassMethodSlot;
+  readonly implementation: ClassMethodSlot;
+}
+
+export interface ClassMethodCorrespondence {
+  readonly reached: TyId;
+  readonly advertised: PlacedSignature;
+  readonly implementation: PlacedSignature;
+  readonly body: BodyInstance;
+}
+
+export type ClassHeritage = AppliedClassBase | (ClassHeritageOwner & (
+  | { readonly kind: "root" }
+  | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
+      readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
+));
+
+export interface InheritedConstructorStep {
+  readonly heritage: AppliedClassBase;
+  readonly bindings: BindingVector;
+}
+
+interface ConstructionLexicalTarget {
+  readonly instance: TyId;
+  readonly owner: ItemNodeRef;
+  readonly bindings: BindingVector;
+  readonly inherited: readonly InheritedConstructorStep[];
+}
+
+export type ConstructionTarget = ConstructionLexicalTarget & (
+  | { readonly kind: "implicit" }
+  | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
+      readonly request: SignatureRequest; readonly signature: Signature }
+);
+
+export type ConstructorInvocation = ConstructionLexicalTarget & (
+  | { readonly kind: "implicit" }
+  | { readonly kind: "declared"; readonly endpoint: HirCallableEndpoint;
+      readonly ordinal: number; readonly signature: SigId; readonly parameters: readonly ParameterMapping[] }
+);
+
+export interface ClassConstructionDecision extends ConstructionSelection {
+  readonly target: ConstructorInvocation;
+  readonly execution: ConstructionExecution;
+  readonly derivedFieldInitialization: "before-base" | "after-base";
+}
+
+export interface ConstructionEvidence extends CheckedConstruction {
+  readonly target: ConstructionTarget;
+}
+
+export type ConstructionOf = (occurrence: NodeRef) => ConstructionEvidence | null;
+
 export type LiteralPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly type: TyId }
   | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly type: TyId }
@@ -143,6 +268,7 @@ export interface LiteralConstructionConstraint {
   readonly parts: readonly LiteralPart[];
   readonly destination: TyId | null;
   readonly result: TyId;
+  readonly inferredResult: TyId | null;
 }
 
 export interface ProtocolConstraint {
@@ -214,7 +340,9 @@ export type Constraint = EqualityConstraint | FlowConstraint | LiteralConstraint
 
 export interface CandidateEndpoints {
   readonly advertised: HirCallableEndpoint;
+  readonly advertisedSignature: SigId;
   readonly api: HirCallableEndpoint;
+  readonly apiSignature: SigId;
 }
 
 export interface InferenceCandidate extends HirCandidate {
@@ -250,7 +378,7 @@ export type ContributionRole =
   | { readonly kind: "closure-result-flow"; readonly argument: number; readonly result: number }
   | { readonly kind: "application-result" }
   | { readonly kind: "member" | "index" | "operator" | "literal" | "protocol" | "refinement" | "discharge" | "default" }
-  | { readonly kind: "construction-part"; readonly part: number };
+  | { readonly kind: "construction" };
 
 export interface ContributionKey {
   readonly node: NodeRef;
@@ -300,7 +428,7 @@ export interface MemberInput {
   readonly context: RuleContext;
   readonly receiver: TypeEvidence;
   readonly key: MemberKey;
-  readonly access: AccessRole;
+  readonly access: MemberAccessRole;
   readonly origins: readonly MemberOrigin[];
 }
 
@@ -308,7 +436,8 @@ export interface IndexInput {
   readonly context: RuleContext;
   readonly receiver: TypeEvidence;
   readonly key: TypeEvidence;
-  readonly access: AccessRole;
+  readonly access: MemberTypeAccess;
+  readonly result: TyId;
 }
 
 export type LiteralConstructionPart =
@@ -321,6 +450,7 @@ export interface LiteralConstructionInput {
   readonly construction: "object" | "array";
   readonly parts: readonly LiteralConstructionPart[];
   readonly destination: TypeEvidence | null;
+  readonly result: TypeEvidence;
 }
 
 export interface CandidateArgument {
@@ -330,12 +460,13 @@ export interface CandidateArgument {
   readonly tuple: readonly TypeEvidence[] | null;
 }
 
-export interface CandidateEndpoint {
+export interface CallOfferSelection extends CandidateEndpoints {
   readonly ordinal: number;
   readonly declaration: DefId;
-  readonly advertised: HirCallableEndpoint;
-  readonly api: HirCallableEndpoint;
   readonly bindings: BindingVector;
+}
+
+export interface CandidateEndpoint extends CallOfferSelection {
   readonly conditionalFailure: Diagnostic | null;
 }
 
@@ -347,6 +478,18 @@ export interface CandidateInput {
   readonly typeArguments: readonly TypeEvidence[];
   readonly arguments: readonly CandidateArgument[];
   readonly candidates: readonly CandidateEndpoint[];
+}
+
+export interface AuthoredExecutableOffers {
+  readonly offers: HirAuthoredOffers;
+  readonly family: HirCallableFamily;
+}
+
+export interface AuthoredCandidateInput {
+  readonly context: RuleContext;
+  readonly implementation: DefId;
+  readonly callee: TypeEvidence;
+  readonly arguments: readonly CandidateArgument[];
 }
 
 export interface OperatorInput {
@@ -405,10 +548,13 @@ export type CheckRequirement =
 
 export type OperationExecution =
   | { readonly kind: "pure" }
+  | { readonly kind: "array-initialization" }
   | { readonly kind: "invocation"; readonly writesStorage: boolean; readonly failure: FailureKind };
 
 export type AccessLocation =
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
+  | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
+  | { readonly kind: "method"; readonly call: NodeRef }
   | { readonly kind: "accessor" };
 
 // The logical capture of one captured local. A captured location preserves its source location identity: the closure and
@@ -465,10 +611,16 @@ export interface EmbeddingProof {
   readonly conclusion: number;
 }
 
-export type EmbeddingDecision =
+export type SelectedEmbedding =
   | { readonly kind: "identity" }
-  | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement }
+  | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement };
+
+export type EmbeddingDecision = SelectedEmbedding
   | { readonly kind: "refused"; readonly reason: "incompatible-domain" | "lossy-numeric" | "missing-correspondence" | "passing-mode" | "rigid-parameter" };
+
+export type BoundEmbedding =
+  | { readonly kind: "decided"; readonly decision: SelectedEmbedding }
+  | { readonly kind: "error"; readonly error: ErrorValue };
 
 export interface MemberDecision extends MemberStorageSelection {
   readonly read: TyId | null;
@@ -478,11 +630,34 @@ export interface MemberDecision extends MemberStorageSelection {
   readonly location: AccessLocation;
 }
 
+export interface IndexDecision {
+  readonly carrier: NativeArrayCarrier;
+  readonly holding: ReceiverAccess;
+  readonly receiver: TyId;
+  readonly key: TyId;
+  readonly read: TyId | null;
+  readonly write: TyId | null;
+  readonly failure: CheckFailure;
+  readonly writeCheck: "before-value" | "after-value" | null;
+}
+
+export interface ArgumentConversion {
+  readonly from: TyId;
+  readonly to: TyId;
+  readonly kind: "literal-fit" | "absence" | "union-injection";
+}
+
 export type ParameterMapping =
   | { readonly kind: "argument"; readonly parameter: number; readonly argument: number; readonly component: number | null; readonly passing: PassingMode }
+  | { readonly kind: "converted-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
+      readonly passing: "by-value"; readonly conversion: ArgumentConversion }
+  | { readonly kind: "reference-argument"; readonly parameter: number; readonly argument: number; readonly component: null;
+      readonly passing: "by-value"; readonly view: ReferenceArgumentView }
   | { readonly kind: "default"; readonly parameter: number; readonly initializer: BodyId }
   | { readonly kind: "omitted"; readonly parameter: number; readonly type: TyId }
-  | { readonly kind: "rest"; readonly parameter: number; readonly arguments: readonly number[]; readonly passing: PassingMode };
+  | { readonly kind: "rest"; readonly parameter: number; readonly arguments: readonly number[]; readonly passing: PassingMode }
+  | { readonly kind: "array-rest"; readonly parameter: number; readonly arguments: readonly number[]; readonly passing: PassingMode;
+      readonly plan: NativeArrayPlan };
 
 export interface CompletionEndpoint {
   readonly signature: SigId;
@@ -503,12 +678,35 @@ export interface ApplicationDecision {
   readonly activation: HandleActivation | null;
 }
 
+export interface ThrowOperandUseInput {
+  readonly instance: BodyInstance;
+  readonly statement: NodeRef;
+  readonly operand: NodeRef;
+  readonly origin: Origin;
+  readonly selected:
+    | { readonly kind: "value"; readonly producer: NodeRef; readonly type: TyId }
+    | { readonly kind: "application"; readonly producer: NodeRef; readonly decision: ApplicationDecision };
+}
+
 export interface ConstructionPartDecision {
   readonly part: number;
   readonly source: NodeRef;
   readonly destination: TypeComponent;
   readonly member: MemberDecision | null;
   readonly embedding: EmbeddingDecision;
+}
+
+export type NativeArrayConstructionPart =
+  | { readonly kind: "element"; readonly source: NodeRef; readonly component: number | null; readonly embedding: EmbeddingDecision }
+  | { readonly kind: "spread"; readonly source: NodeRef };
+
+export interface NativeArrayConstructionOperation {
+  readonly kind: "exact-array-construction";
+  readonly extent: NativeIntegerPrimitive;
+  readonly holding: ReceiverAccess;
+  readonly extentFailure: CheckFailure;
+  readonly allocationFailure: CheckFailure;
+  readonly parts: readonly NativeArrayConstructionPart[];
 }
 
 export interface ProtocolStepDecision {
@@ -529,7 +727,9 @@ export type OperationIdentity =
   | { readonly kind: "string-operator"; readonly operator: "+" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" }
   | { readonly kind: "boolean-operator"; readonly operator: "!" | "&&" | "||" | "==" | "!=" | "===" | "!==" }
   | { readonly kind: "absence-test"; readonly negated: boolean }
+  | { readonly kind: "array-extent"; readonly declaration: ItemNodeRef; readonly holding: ReceiverAccess }
   | { readonly kind: "object-construction" | "array-construction"; readonly parts: readonly ConstructionPartDecision[] }
+  | NativeArrayConstructionOperation
   | { readonly kind: "protocol"; readonly protocol: ProtocolKind; readonly asynchronous: boolean;
       readonly steps: readonly ProtocolStepDecision[]; readonly value: TyId; readonly completion: TyId;
       readonly yielded: TyId | null; readonly sent: TyId | null; readonly thrown: TyId }
@@ -546,6 +746,11 @@ export interface OperationDecision {
   readonly execution: OperationExecution;
 }
 
+export interface NativeArrayPlan extends OperationDecision {
+  readonly operation: NativeArrayConstructionOperation;
+  readonly execution: { readonly kind: "array-initialization" };
+}
+
 export type DeferredInvocation =
   | { readonly rule: "embed"; readonly input: EmbedInput }
   | { readonly rule: "domain-fit"; readonly input: DomainFitInput }
@@ -554,6 +759,7 @@ export type DeferredInvocation =
   | { readonly rule: "index"; readonly input: IndexInput }
   | { readonly rule: "construct-literal"; readonly input: LiteralConstructionInput }
   | { readonly rule: "candidate"; readonly input: CandidateInput }
+  | { readonly rule: "authored-candidate"; readonly input: AuthoredCandidateInput }
   | { readonly rule: "operator"; readonly input: OperatorInput }
   | { readonly rule: "literal-fit"; readonly input: LiteralFitInput }
   | { readonly rule: "protocol"; readonly input: ProtocolInput }
@@ -571,9 +777,15 @@ export type RuleOutcome<Decision> =
   | { readonly kind: "decided"; readonly decision: Decision }
   | { readonly kind: "deferred"; readonly deferred: DeferredDecision };
 
-export type RefinementDecision =
-  | { readonly kind: "identity"; readonly type: TyId }
-  | { readonly kind: "narrowed"; readonly source: TyId; readonly result: TyId; readonly proof: EmbeddingProof; readonly failure: CheckFailure };
+export interface NarrowedRefinement {
+  readonly kind: "narrowed";
+  readonly source: TyId;
+  readonly result: TyId;
+  readonly proof: EmbeddingProof;
+  readonly failure: CheckFailure;
+}
+
+export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement;
 
 export interface InferenceValue {
   readonly value: TypeEvidence;
@@ -594,12 +806,14 @@ export interface FinalizationInput {
   readonly variable: InferenceVariable;
   readonly producers: readonly VariableBound[];
   readonly demands: readonly VariableBound[];
+  readonly inferredTypeBound: CapturedFact<TyId> | null;
   readonly default: DefaultConstraint | null;
   readonly declaredConstraint: InferenceValue | null;
   readonly declaredDefault: InferenceValue | null;
 }
 
 export interface BoundCheckInput {
+  readonly origin: Origin;
   readonly variable: InferenceVariable;
   readonly final: InferenceValue;
   readonly bound: VariableBound;
@@ -610,9 +824,16 @@ export type BoundCheckOutcome =
   | { readonly kind: "satisfied"; readonly embedding: EmbeddingDecision }
   | { readonly kind: "refused"; readonly reason: "signature-use-demand" | "conflicting-destinations" | "accumulator-widening" | "binder-constraint" | "literal-inexact" };
 
+export interface RuleWork {
+  readonly typeWork: TypePublicationWork;
+  readonly unit: UnitRequest;
+}
+
+export type ReadReferenceArgument = (request: ReferenceArgumentRequest) => ReferenceArgumentView | null;
+
 export interface VariableRule {
   readonly finalize: (input: FinalizationInput) => Result<InferenceValue>;
-  readonly check: (input: BoundCheckInput) => Result<BoundCheckOutcome>;
+  readonly check: (input: BoundCheckInput, work: RuleWork) => Result<BoundCheckOutcome>;
 }
 
 export interface EnumerationInput<ConstraintKind extends Constraint> {
@@ -637,9 +858,11 @@ export type ConstraintDecision =
   | { readonly kind: "error"; readonly error: ErrorValue }
   | { readonly kind: "eq"; readonly equivalent: boolean }
   | { readonly kind: "flow" | "literal"; readonly embedding: EmbeddingDecision }
-  | { readonly kind: "member" | "index"; readonly member: MemberDecision }
-  | { readonly kind: "call" | "construct"; readonly application: ApplicationDecision;
+  | { readonly kind: "member"; readonly member: MemberDecision; readonly refinement: NarrowedRefinement | null }
+  | { readonly kind: "index"; readonly index: IndexDecision }
+  | { readonly kind: "call"; readonly application: ApplicationDecision;
       readonly operation: RuleOutcome<OperationDecision> | null }
+  | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "discharge"; readonly proof: DischargeProof }
@@ -664,21 +887,150 @@ export interface ContributionOutcome {
   readonly selectedCandidate: number | null;
 }
 
+export type TypePatternMatchOutcome = "match" | "no-match";
+
+export interface TypeProductionNeed {
+  readonly kind: "produceType";
+  readonly request: TypeProductionRequest;
+}
+
+export interface TypeProductionAnswer {
+  readonly kind: "produceType";
+  readonly value: TypeEvidence;
+  readonly origin: UnitRef;
+  readonly error: ErrorValue | null;
+}
+
+export type MemberRuleNeed =
+  | { readonly kind: "membersOf"; readonly receiver: TyId }
+  | { readonly kind: "memberTypeOf"; readonly request: MemberTypeRequest };
+
+export type MemberRuleAnswer =
+  | { readonly kind: "membersOf"; readonly value: MemberInventory }
+  | { readonly kind: "memberTypeOf"; readonly request: MemberTypeRequest; readonly value: MemberTypes;
+      readonly origin: UnitRef; readonly error: ErrorValue | null };
+
+export type MemberRuleStep<Value, State> = Step<Result<Value>, MemberRuleNeed, State, Diagnostic>;
+
+export type MemberRuleResult =
+  | { readonly kind: "decided"; readonly decision: MemberDecision }
+  | { readonly kind: "error"; readonly error: ErrorValue };
+
+export type MemberRuleCompletion =
+  | { readonly kind: "member"; readonly value: MemberRuleResult }
+  | { readonly kind: "contribution"; readonly value: ContributionOutcome };
+
+export interface BoundSourceObjectField {
+  readonly field: SourceObjectField;
+  readonly bindings: BindingVector;
+}
+
+export type BoundMemberStorage = BoundSourceObjectField |
+  { readonly staticField: CheckedClassStaticField; readonly bindings: BindingVector };
+
+export interface BoundMethodCallee {
+  readonly call: NodeRef;
+  readonly declaration: DefId;
+  readonly bindings: BindingVector;
+}
+
+export interface MemberContributionScheme<State> {
+  readonly enumerate: (input: EnumerationInput<MemberConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
+    readonly origin: Origin; readonly storage: BoundMemberStorage | null; readonly checkedRead: TyId | null;
+    readonly method: BoundMethodCallee | null;
+  }, work: RuleWork) =>
+    MemberRuleStep<MemberRuleCompletion, State>;
+}
+
 export interface ConstraintScheme<ConstraintKind extends Constraint> {
   readonly enumerate: (input: EnumerationInput<ConstraintKind>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ConstraintKind>) => Result<ContributionOutcome>;
 }
 
-export interface ConstraintSchemes {
+export interface PaidConstraintScheme<ConstraintKind extends Constraint> {
+  readonly enumerate: (input: EnumerationInput<ConstraintKind>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ConstraintKind> & { readonly origin: Origin }, work: RuleWork) => Result<ContributionOutcome>;
+}
+
+export interface FlowContributionScheme {
+  readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
+    readonly scopeOf: () => BindingScope;
+    readonly optionalTarget: QualifiedReferencePresence | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
+}
+
+export interface DetectedFlowContribution extends ContributionOutcome {
+  readonly decision: Extract<ConstraintDecision, { readonly kind: "error" }>;
+  readonly emission: UnitDiagnostic;
+}
+
+export interface QualifiedReferencePresence {
+  readonly at: NodeRef;
+  readonly presence: SourceObjectFieldPresence;
+}
+
+export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
+  readonly operand: 0 | 1;
+}
+
+export interface OperatorContributionScheme {
+  readonly enumerate: (input: EnumerationInput<OperatorConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<OperatorConstraint> & {
+    readonly reference: QualifiedOperatorPresence | null;
+  }) => Result<ContributionOutcome>;
+}
+
+export interface IndexContributionScheme {
+  readonly enumerate: (input: EnumerationInput<IndexConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<IndexConstraint> & { readonly origin: Origin }) => Result<ContributionOutcome>;
+}
+
+export interface ConstructionContributionScheme {
+  readonly enumerate: (input: EnumerationInput<LiteralConstructionConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<LiteralConstructionConstraint> & RuleWork & {
+    readonly origin: Origin; readonly bindings: BindingVector;
+  }) => Result<ContributionOutcome>;
+}
+
+export interface CallOfferPressure<Value = ContributionOutcome> {
+  readonly kind: "call-offer-pressure";
+  readonly applicable: (signature: Signature) => Result<boolean>;
+  readonly select: (candidate: CallOfferSelection) => Result<Value>;
+  readonly exhausted: () => Result<never>;
+}
+
+export interface CallContributionScheme {
+  readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
+    readonly authored: AuthoredExecutableOffers | null; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
+    Result<ContributionOutcome> | CallOfferPressure;
+}
+
+export interface ConstructContributionScheme {
+  readonly enumerate: (input: EnumerationInput<ConstructConstraint> & CheckedConstruction & {
+    readonly origin: Origin; readonly originalCandidate: HirCandidate;
+  }) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ConstructConstraint> & CheckedConstruction & RuleWork & {
+    readonly origin: Origin; readonly bindings: BindingVector; readonly referenceArgument: ReadReferenceArgument;
+  }) => Result<ContributionOutcome> | ConstructionTargetPressure;
+}
+
+export interface ConstructionTargetPressure {
+  readonly kind: "construction-target-pressure";
+  readonly complete: (target: ConstructionTarget) => Result<ContributionOutcome>;
+}
+
+export interface ConstraintSchemes<State> {
   readonly eq: ConstraintScheme<EqualityConstraint>;
-  readonly flow: ConstraintScheme<FlowConstraint>;
-  readonly literal: ConstraintScheme<LiteralConstraint>;
-  readonly op: ConstraintScheme<OperatorConstraint>;
-  readonly member: ConstraintScheme<MemberConstraint>;
-  readonly index: ConstraintScheme<IndexConstraint>;
-  readonly call: ConstraintScheme<CallConstraint>;
-  readonly construct: ConstraintScheme<ConstructConstraint>;
-  readonly constructLiteral: ConstraintScheme<LiteralConstructionConstraint>;
+  readonly flow: FlowContributionScheme;
+  readonly literal: PaidConstraintScheme<LiteralConstraint>;
+  readonly op: OperatorContributionScheme;
+  readonly member: MemberContributionScheme<State>;
+  readonly index: IndexContributionScheme;
+  readonly call: CallContributionScheme;
+  readonly construct: ConstructContributionScheme;
+  readonly constructLiteral: ConstructionContributionScheme;
   readonly protocol: ConstraintScheme<ProtocolConstraint>;
   readonly refine: ConstraintScheme<RefinementConstraint>;
   readonly discharge: ConstraintScheme<DischargeConstraint>;
@@ -692,24 +1044,28 @@ export interface VariableRules {
   readonly literal: VariableRule;
 }
 
-export interface RuleTable {
+export interface RuleTable<State> {
   readonly decideCaptureModes: (input: readonly CaptureModeEvidence[]) => Result<readonly CaptureRow[]>;
-  readonly embed: (input: EmbedInput) => Result<RuleOutcome<EmbeddingDecision>>;
+  readonly checkThrowOperandUse: (input: ThrowOperandUseInput) => Result<null>;
+  readonly embed: (input: EmbedInput, work: RuleWork) => UnitResult<BoundEmbedding>;
   readonly domainFit: (input: DomainFitInput) => Result<RuleOutcome<boolean>>;
   readonly memoryEquivalent: (input: MemoryEquivalentInput) => Result<RuleOutcome<boolean>>;
-  readonly member: (input: MemberInput) => Result<RuleOutcome<MemberDecision>>;
-  readonly index: (input: IndexInput) => Result<RuleOutcome<MemberDecision>>;
-  readonly constructLiteral: (input: LiteralConstructionInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly candidate: (input: CandidateInput) => Result<RuleOutcome<ApplicationDecision>>;
+  readonly member: (input: MemberInput, storage: BoundMemberStorage | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
+  readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
+  readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
+  readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
+  readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
+  readonly correspondImplementation: (input: ClassMethodCorrespondenceInput, work: RuleWork) => Result<ClassMethodCorrespondence>;
+  readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly literalFit: (input: LiteralFitInput) => Result<RuleOutcome<EmbeddingDecision>>;
+  readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
   readonly protocol: (input: ProtocolInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly refinement: (input: RefinementInput) => Result<RuleOutcome<RefinementDecision>>;
+  readonly refinement: (input: RefinementInput, presence: SourceObjectFieldPresence | null) => Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
   readonly closure: (input: ClosureInput) => Result<RuleOutcome<ClosureDecision>>;
   readonly variables: VariableRules;
-  readonly constraints: ConstraintSchemes;
+  readonly constraints: ConstraintSchemes<State>;
 }
 
 export interface SolvedConstraint {
@@ -765,6 +1121,7 @@ export interface InferenceDeclaration {
   readonly scope: BindingScope;
   readonly parameterCount: number | null;
   readonly endpoints: readonly HirCallableEndpoint[];
+  readonly family: HirCallableFamilyMember | null;
 }
 
 export interface InferenceBindingInput {
@@ -773,14 +1130,33 @@ export interface InferenceBindingInput {
   readonly solution: Solution | null;
 }
 
+export interface InferenceNativeFacts {
+  readonly carrierHolding: readonly NativeCarrierHolding[];
+  readonly arrayExtents: readonly NativeArrayExtent[];
+  readonly arrayConstruction: NativeArrayConstruction | null;
+  readonly allocationFailure: "observable" | "abort";
+  readonly constructionIdentity: "available" | "unavailable";
+  readonly derivedFieldInitialization: "before-base" | "after-base";
+  readonly arrayIndexFailure: CheckFailure;
+  readonly fixedArrayIndexFailure: CheckFailure;
+  readonly absentAccessFailure: CheckFailure;
+  readonly destinationCheck: "before-value" | "after-value";
+}
+
 export interface InferVerificationInput extends InferenceBindingInput {
+  readonly selectedNativeFacts: InferenceNativeFacts;
   readonly contributions: readonly AtomicContribution[];
   readonly types: TypeTable;
   readonly bindingScopes: readonly BindingScope[];
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
+  readonly placedSignatureOf: (body: BodyId) => SigId | null;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly nodeExists: (node: SourceNodeRef) => boolean;
   readonly localExists: (local: LocalRef) => boolean;
+  readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
+  readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
+  readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
+  readonly constructionOf: ConstructionOf;
 }
 
 export type PrintConstraints = (constraints: ConstraintSet) => string;

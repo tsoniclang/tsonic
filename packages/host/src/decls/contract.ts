@@ -1,13 +1,47 @@
-import type { Cause, Diagnostic, UnitDiagnostic, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
-import type { BodyId, DefId, DefinitionPath, ModuleId } from "../ids/contract.js";
-import type { BindingScope, Signature, SignatureRequest, TypeExpansionLimits, TypeInterner } from "../ir-types/contract.js";
-import type { HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { InferenceGroup, InferredPartRequest, InferredPartType, SignaturePlacement } from "../ir-infer/contract.js";
+import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
+import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
+import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
+  TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
+
+export type EnumMemberReference = Extract<ConstantReference, { readonly context: "enum-member" }>;
+
+export interface EnumOfDeps {
+  readonly types: TypeTable;
+  readonly nativeFacts: SelectedNativeFacts;
+  readonly integerType: TyId;
+  readonly admit: (work: number, retained: number) => Extract<Result<never>, { readonly kind: "refused" }> | null;
+}
+
+export interface EnumMemberInput {
+  readonly module: DeclsModule;
+  readonly declaration: EnumDeclaration<CheckedPhase>;
+  readonly ordinal: number;
+  readonly reference: EnumMemberReference;
+}
+
+export type EnumValueRequest =
+  | { readonly kind: "evaluate"; readonly instance: BodyInstance }
+  | { readonly kind: "predecessor"; readonly reference: EnumMemberReference };
+
+export type EnumValueAnswer =
+  | { readonly kind: "value"; readonly unit: UnitRef; readonly result: ConstValue }
+  | { readonly kind: "not-constant"; readonly origin: Origin };
+
+export interface EnumValuePause {
+  readonly selected: EnumValueRequest;
+  readonly origin: Origin;
+}
+
+export type EnumValueStep = Step<UnitResult<ConstValue>, EnumValueRequest, EnumValuePause, Diagnostic>;
+export type EnumOf = (deps: EnumOfDeps, input: EnumMemberInput) => EnumValueStep;
+export type ResumeEnumOf = (deps: EnumOfDeps, paused: EnumValuePause, answers: readonly EnumValueAnswer[]) => EnumValueStep;
 
 // Decls (COMPONENTS section 2; amendment S2-7). This file states the two operations of checkpoint 2,
 // `describeDefinitions` and `declaredSignatureOf`. The other operations of part 1 (`placeSignature`,
-// `placeMemberType`, `membersOf`, `memberTypeOf`, `heritageOf`, `enumOf`, `produceType`, `classifyCycle`) are added
+// `placeMemberType`, `heritageOf`, `enumOf`, `produceType`, `classifyCycle`) are added
 // here when they are written. Decls has no record of synchronous readers: what it needs from another owner is a
 // request through Pipeline's driver (part 4), and what Front produced is read as data.
 
@@ -68,6 +102,34 @@ export interface DeclsModule {
   readonly nodes: readonly HirNode[];
 }
 
+export interface CheckedArrayMember {
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly carrier: TyId;
+  readonly element: TyId;
+  readonly readonly: boolean;
+  readonly description: CheckedInterfaceDescription;
+  readonly arms: DeclaredMemberArms;
+}
+
+export type CheckedArrayMemberOf = (selection: CheckedMemberSelector,
+  admit: (work: number, records: number) => TypePublicationStop | null) =>
+  | { readonly kind: "complete"; readonly value: CheckedArrayMember }
+  | { readonly kind: "unavailable" }
+  | TypePublicationStop;
+
+export interface HeritageOfDeps {
+  readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
+  readonly typeExpansion: TypeExpansionLimits;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly scopeOf: (definition: DefId) => BindingScope;
+  readonly cuts: CheckedTypingCuts;
+}
+
+export type HeritageOf = (deps: HeritageOfDeps, request: ClassHeritageRequest, unit: UnitRequest, origin: Origin) =>
+  Extract<Step<UnitResult<ClassHeritage>, never, never, Diagnostic>, { readonly kind: "done" }>;
+
 /** What Decls reads: data, and the type interner. */
 export interface DeclsDeps {
   /**
@@ -78,12 +140,18 @@ export interface DeclsDeps {
   readonly modules: readonly DeclsModule[];
   /** The interner of the program's type table: a signature under bindings is interned here. */
   readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
   readonly typeExpansion: TypeExpansionLimits;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
+  readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
+  readonly classDescriptionOf: ClassDescriptionOf;
+  readonly checkedArrayMemberOf: CheckedArrayMemberOf;
 }
 
-/** Part 1, `describeDefinitions`: one checked module and the inverse export names of its definitions. */
+/** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */
 export type DescribeDefinitions = (
   module: DeclsModule,
+  scopes: HirDeclarationScopes,
   /** At most one entry per definition; a definition without one has no export name. */
   exportNames: readonly DefinitionExports[],
 ) => DefinitionTable;
@@ -103,6 +171,7 @@ export interface DeclaredSignatureErrorData {
   readonly state: DeclaredSignaturePause;
   readonly ready: readonly { readonly index: number; readonly answer: InferredPartType }[];
   readonly unavailable: readonly [number, ...number[]];
+  readonly signature: Signature;
 }
 
 export type DeclarationCycleTarget =
@@ -118,24 +187,54 @@ export interface DeclarationCycleMember {
     | { readonly kind: "inference-solution"; readonly group: InferenceGroup };
 }
 
+export interface ConstantCycleMember {
+  readonly origin: Origin;
+  readonly unit: UnitRequest;
+  readonly answerPolicy: "refusal-only";
+}
+
 export type DeclarationCycleOutcome =
   | { readonly kind: "refused"; readonly diagnostic: Diagnostic }
   | { readonly kind: "error"; readonly cause: Cause; readonly data: DeclaredSignatureErrorData;
       readonly diagnostics: readonly Diagnostic[]; readonly emissions: readonly UnitDiagnostic[] };
 
 export type ClassifyCycle = (deps: DeclsDeps,
-  members: readonly [DeclarationCycleMember, ...DeclarationCycleMember[]]) => readonly DeclarationCycleOutcome[];
+  members: readonly [DeclarationCycleMember | ConstantCycleMember, ...(DeclarationCycleMember | ConstantCycleMember)[]]) =>
+  readonly DeclarationCycleOutcome[];
 
 export type ErrorSignature = (deps: DeclsDeps, request: SignatureRequest, cause: Cause,
   data: DeclaredSignatureErrorData) => UnitValue<Signature>;
 
-export type PlaceSignature = (deps: DeclsDeps, placement: SignaturePlacement, unit: UnitRequest) => DeclsStep<Signature, never>;
+export type PlaceSignature = (deps: DeclsDeps, placement: SignaturePlacement, unit: UnitRequest, cuts: CheckedTypingCuts) => DeclsStep<PlacedSignature, never>;
+
+export type MembersOf = (deps: DeclsDeps, type: TyId) => Step<UnitResult<MemberInventory>, never, never, Diagnostic>;
+
+export type MemberTypeOf = (deps: DeclsDeps, request: MemberTypeRequest) => DeclsStep<MemberTypes, never>;
+
+export interface SelectedIndexedRead {
+  readonly type: TyId;
+  readonly previous: SelectedIndexedRead | null;
+}
+
+export type TypeProductionPause = { readonly root: SourceNodeRef; readonly origin: Origin; readonly unit: UnitRequest } & (
+  | { readonly kind: "index"; readonly receiver: TyId; readonly projection: TyId; readonly request: TypeProductionRequest }
+  | { readonly kind: "inventory"; readonly receiver: TyId; readonly keys: readonly MemberKey[] }
+  | { readonly kind: "keys"; readonly receiver: TyId }
+  | { readonly kind: "member"; readonly requests: readonly MemberTypeRequest[]; readonly next: number;
+      readonly completed: SelectedIndexedRead | null }
+);
+
+export type TypeProductionStep = Step<UnitResult<TypeEvidence>, MemberRuleNeed | TypeProductionNeed, TypeProductionPause, Diagnostic>;
+export type ProduceType = (deps: DeclsDeps, request: TypeProductionRequest, checkedOperator: HirNode, unit: UnitRequest,
+  match: (check: TypeTerm, pattern: TypeTerm) => TypePatternMatchOutcome) => TypeProductionStep;
+export type ResumeProduceType = (deps: DeclsDeps, paused: TypeProductionPause,
+  answers: readonly (MemberRuleAnswer | TypeProductionAnswer)[]) => TypeProductionStep;
 
 /**
  * Part 1, `declaredSignatureOf`: the declared signature of the endpoint the request names, under its bindings.
  * A signature whose parts are all declared is answered at once; an inferred part pauses with a request for it.
  */
-export type DeclaredSignatureOf = (deps: DeclsDeps, request: SignatureRequest) => DeclsStep<Signature, DeclaredSignaturePause>;
+export type DeclaredSignatureOf = (deps: DeclsDeps, request: SignatureRequest, cuts: CheckedTypingCuts) => DeclsStep<Signature, DeclaredSignaturePause>;
 
 /** Resumes a paused `declaredSignatureOf` once, with one answer per request of the pause, in their order. */
 export type ResumeDeclaredSignatureOf = (

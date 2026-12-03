@@ -84,7 +84,7 @@ export function componentReferences(component: TypeComponent, at: TextPath, mete
   return references;
 }
 
-function termReferences(term: TypeTerm, path: TextPath, meter: WorkMeter, missing: () => void): GraphReference[] {
+function termReferences(term: TypeTerm, path: TextPath, meter: WorkMeter, missing: () => void, open: () => void): GraphReference[] {
   const references: GraphReference[] = [];
   const appendType = (value: TyId | undefined): void => {
     chargeWork(meter, 1);
@@ -116,6 +116,14 @@ function termReferences(term: TypeTerm, path: TextPath, meter: WorkMeter, missin
   };
   switch (term.kind) {
     case "literal": appendType(term.base); break;
+    case "template-literal":
+      for (let position = 0; position < term.spans.length; position += 1) {
+        chargeWork(meter, 1);
+        if (meter.exhausted) return [];
+        appendType(term.spans[position]?.type);
+        if (meter.exhausted) return [];
+      }
+      break;
     case "union": case "intersection": appendTypes(term.members); break;
     case "optional": appendType(term.value); break;
     case "array": case "fixed-array": appendType(term.element); break;
@@ -125,6 +133,7 @@ function termReferences(term: TypeTerm, path: TextPath, meter: WorkMeter, missin
         if (meter.exhausted) return [];
         const element = term.elements[position];
         if (element === undefined) throw new TypeError(`Sparse MIR tuple at ${showPath(path)}[${position}]`);
+        if (element.kind === "variadic") open();
         appendType(element.type);
         if (meter.exhausted) return [];
       }
@@ -161,16 +170,22 @@ function termReferences(term: TypeTerm, path: TextPath, meter: WorkMeter, missin
       if (meter.exhausted) return [];
       appendSignatures(term.constructs);
       break;
-    case "declared": case "construction-reference": appendTypes(term.arguments); break;
+    case "declared": case "merged-interface": case "alias-application": case "construction-reference": appendTypes(term.arguments); break;
     case "projection":
       appendType(term.source);
       if (meter.exhausted) return [];
       if (term.projection.kind === "component") {
         componentReferences(term.projection.component, childPath(path, ".projection.component"), meter, references);
         if (meter.exhausted) return [];
+      } else if (term.projection.kind === "mapped") {
+        if (term.projection.remap !== null) appendType(term.projection.remap);
+        if (meter.exhausted) return [];
+        appendType(term.projection.value);
+        if (meter.exhausted) return [];
       }
       break;
-    case "primitive": case "string": case "intrinsic": case "enum": case "param": case "self": case "open": case "error": break;
+    case "primitive": case "string": case "intrinsic": case "enum": case "param": case "merged-parameter":
+    case "self": case "open": case "error": break;
   }
   return references;
 }
@@ -239,8 +254,9 @@ export function verifyTypeReferences(
     if (reference.kind === "type") {
       const term = densePosition(reference.value, types.terms.length) ? types.terms[reference.value] : undefined;
       if (term === undefined) { node.unresolved = true; continue; }
-      node.open = term.kind === "open" || term.kind === "error";
-      children = termReferences(term, childPath(rootPath, `.types.terms[${reference.value}]`), meter, () => { node.unresolved = true; });
+      node.open = term.kind === "open" || term.kind === "error" || term.kind === "intrinsic" && term.intrinsic === "alias-marker";
+      children = termReferences(term, childPath(rootPath, `.types.terms[${reference.value}]`), meter,
+        () => { node.unresolved = true; }, () => { node.open = true; });
       if (meter.exhausted) return [];
     } else {
       const signature = densePosition(reference.value, types.signatures.length) ? types.signatures[reference.value] : undefined;

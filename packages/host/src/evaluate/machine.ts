@@ -5,29 +5,19 @@ import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirOperand, MirSite, MirTerminator, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
-import type { BodyInstance, ConstValue } from "../ir-types/contract.js";
-import { literalCompatibilityOf, nativeCarrierOf, sameInstance } from "../ir-types/index.js";
+import type { BodyInstance, ConstValue, ExactRational } from "../ir-types/contract.js";
+import { isNativeIntegerPrimitive, nativeCarrierOf, sameInstance } from "../ir-types/index.js";
 import type { Evaluate, EvaluateDeps, EvaluationStep, ResumeEvaluate } from "./contract.js";
-import type { EvaluationResult } from "./data.js";
-import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task } from "./pause.js";
-import { arithmetic, evaluationFault, limit, step, validateLimits, valueFits } from "./budget.js";
+import type { Cell, Frame, Machine as EvaluationMachine, ReadyCall, Task, UnwindSignal } from "./pause.js";
+import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain, step, validateLimits, valueFits } from "./budget.js";
+import { current, enterUnwind, finish, notConstant, takeCarriedFailure, transferCleanup } from "./execution.js";
 import { EvaluationSuspension } from "./pause.js";
-import { integerOperation } from "./integer.js";
+import { nativeNumericOperation } from "./integer.js";
+import { packFloat64Literal, selectedConversion } from "./conversions.js";
 
 type Machine = EvaluationMachine<EvaluateDeps>;
 
 const fail = (message: string, origin: Origin | null = null): never => throwInvariant({ owner: "evaluate", query: null, origin, message });
-const current = (machine: Machine): Frame => requirePresent(machine.frames.at(-1), { owner: "evaluate", query: null, origin: null,
-  message: "An active evaluation must have an executing frame." });
-
-function finish(machine: Machine, value: EvaluationResult): void {
-  machine.result = { kind: "ok", value, diagnostics: [], positions: [{ position: { kind: "result" }, error: null }], emissions: [] };
-}
-
-function notConstant(machine: Machine, site: MirSite, reason: Extract<EvaluationResult, { readonly kind: "not-constant" }>["reason"]): void {
-  finish(machine, { kind: "not-constant", at: site.tir, reason });
-}
-
 function absorb(machine: Machine, unit: UnitRef, error: ErrorValue): void {
   if (error.causes.length === 0) return fail("An incoming error must have its original grounded cause.");
   const frame = machine.frames[0];
@@ -38,6 +28,32 @@ function absorb(machine: Machine, unit: UnitRef, error: ErrorValue): void {
 function put(machine: Machine, value: ConstValue, site: MirSite): void {
   if (value.kind === "error") return fail("An error-valued dependency must supply its actual unit error position.", site.origin);
   if (valueFits(machine, value, "maximumIntermediateBits", site.origin)) current(machine).values.push(value);
+}
+
+function materializeFloat64(machine: Machine, value: ExactRational, selected: TyId, site: MirSite,
+  source: "authored" | "observation"): ConstValue | null {
+  const format = selectedFloatingFormat(machine, "float64", site.origin);
+  if (format === null) return null;
+  const bits = packFloat64Literal(machine, value, value, site, format, source);
+  return bits === null ? null : { kind: "floating", type: selected, bits };
+}
+
+function putNumber(machine: Machine, value: ExactRational, selected: TyId, site: MirSite,
+  source: "authored" | "observation"): void {
+  if (!arithmetic(machine, 1, site.origin)) return;
+  if (!Number.isSafeInteger(selected) || selected < 0 || Object.is(selected, -0) || selected >= machine.deps.types.terms.length)
+    return fail("A numeric literal requires its actual ready type domain.", site.origin);
+  const type = machine.deps.typeOf(selected);
+  if (type === undefined) return fail("A numeric literal requires a complete ready type row.", site.origin);
+  if (type.kind === "primitive" && type.primitive === "float64") {
+    const packed = materializeFloat64(machine, value, selected, site, source);
+    if (packed !== null) put(machine, packed, site);
+    return;
+  }
+  const result: ConstValue = { kind: "number", value, type: selected };
+  if (type.kind === "literal" && type.value.kind === "number")
+    (machine.pendingNumericLiterals ??= new Map()).set(result, { base: type.base, source });
+  put(machine, result, site);
 }
 
 function localPlace(machine: Machine, place: PlaceId, site: MirSite): LocalId | null {
@@ -86,7 +102,7 @@ function read(machine: Machine, operand: MirOperand, site: MirSite): void {
   const selected = constant.value;
   switch (selected.kind) {
     case "literal":
-      if (selected.value.kind === "number") put(machine, { kind: "number", value: selected.value.value, type: constant.type }, site);
+      if (selected.value.kind === "number") putNumber(machine, selected.value.value, constant.type, site, "authored");
       else if (selected.value.kind === "bigint") put(machine, { kind: "bigint", value: selected.value.value, type: constant.type }, site);
       else put(machine, { ...selected.value, type: constant.type }, site);
       return;
@@ -109,35 +125,37 @@ function store(machine: Machine, local: LocalId, value: ConstValue): void {
   else cell.value = value;
 }
 
-function returnValue(machine: Machine, value: ConstValue, site: MirSite): void {
-  if (machine.frames.length === 1) {
-    if (valueFits(machine, value, "maximumResultBits", site.origin)) finish(machine, { kind: "value", value });
+function returnValue(machine: Machine, value: ConstValue | null, site: MirSite): void {
+  const frame = current(machine);
+  if (frame.cleanups !== null || frame.carriedFailure !== null) return fail("A return cannot bypass a pending completion.", site.origin);
+  const caller = frame.caller;
+  if (caller === null) {
+    let result: ConstValue = value ?? { kind: "absence", type: frame.body.result };
+    const pending = result.kind === "number" ? machine.pendingNumericLiterals?.get(result) : undefined;
+    if (result.kind === "number" && pending !== undefined) {
+      const carrier = nativeCarrierOf(machine.deps.types, pending.base, type =>
+        arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null);
+      if (carrier.kind === "resource-stop") return;
+      if (carrier.kind === "primitive" && carrier.primitive === "float64") {
+        const packed = materializeFloat64(machine, result.value, result.type, site, pending.source);
+        if (packed === null) return;
+        result = packed;
+      }
+    }
+    if (valueFits(machine, result, "maximumResultBits", site.origin)) finish(machine, { kind: "value", value: result });
     return;
   }
   machine.frames.pop();
+  if (caller.destination === null) return;
+  if (value === null) return fail("A call destination requires its actual returned value.", site.origin);
   put(machine, value, site);
 }
 
-function unwind(machine: Machine, value: ConstValue, failure: MirUnwind, site: MirSite): void {
-  for (;;) {
-    if (failure.kind === "none") return fail("An operation marked unable to fail reached its failure arm.", site.origin);
-    if (failure.kind === "abort") { evaluationFault(machine, site.origin, "A process-ending failure occurred during constant evaluation."); return; }
-    if (failure.kind === "handler") {
-      const frame = current(machine);
-      const local = localPlace(machine, failure.exception, site);
-      if (local === null) return;
-      store(machine, local, value);
-      frame.work.length = 0;
-      frame.values = [];
-      frame.block = failure.target;
-      frame.statement = 0;
-      return;
-    }
-    const caller = current(machine).caller;
-    if (caller === null) { evaluationFault(machine, site.origin, "A thrown value escaped constant evaluation."); return; }
-    machine.frames.pop();
-    failure = caller.unwind;
-  }
+function unwindValue(machine: Machine, failure: MirUnwind, signal: UnwindSignal): void {
+  const handler = enterUnwind(machine, failure, signal);
+  if (handler === null || handler.exception === null || signal.kind !== "value") return;
+  const local = localPlace(machine, handler.exception, signal.site);
+  if (local !== null) store(machine, local, signal.value);
 }
 
 function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { readonly kind: "switch" }>): void {
@@ -146,12 +164,25 @@ function selectBranch(machine: Machine, terminator: Extract<MirTerminator, { rea
   if (operand === undefined) return fail("A verified branch must have its actual discriminant.", terminator.origin);
   frame.block = terminator.otherwise;
   frame.statement = 0;
-  for (const target of terminator.targets) {
+  for (let position = 0; position < terminator.targets.length; position += 1) {
+    if (!arithmetic(machine, 2, terminator.origin)) return;
+    const target = terminator.targets[position];
+    if (target === undefined) return fail("A verified switch must have its complete target vector.", terminator.origin);
     const constant = frame.body.constants[target.constant];
     if (constant?.value.kind !== "literal") return fail("A verified switch case must name its literal constant.", terminator.origin);
     const value = constant.value.value;
-    if (operand.kind !== "boolean" && operand.kind !== "absence") return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
-    if (!arithmetic(machine, 2, terminator.origin)) return;
+    if (value.kind === "absence" && constant.type !== operand.type)
+      return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
+    if (operand.kind !== "boolean" && operand.kind !== "absence") {
+      if (value.kind !== "absence") return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
+      const domain = selectedOptionalDomain(machine, operand.type, terminator.origin);
+      if (domain.kind === "resource-stop") return;
+      const integral = operand.kind === "bigint" || operand.kind === "number" && operand.value.denominator === 1n && !operand.value.negativeZero;
+      if (domain.kind !== "optional-value" || (integral ? !isNativeIntegerPrimitive(domain.payload)
+        : domain.payload !== (operand.kind === "floating" ? "float64" : operand.kind)))
+        return fail("Evaluate needs the selected native discriminant relation.", terminator.origin);
+      continue;
+    }
     if (operand.kind === value.kind && (operand.kind === "absence" || value.kind === "boolean" && operand.value === value.value)) {
       frame.block = target.target;
       return;
@@ -163,7 +194,9 @@ function call(machine: Machine, terminator: Extract<MirTerminator, { readonly ki
   const frame = current(machine);
   const callee = terminator.callee;
   if (callee.kind === "indirect") return fail("Evaluate needs the actual selected callable value and its environment.", terminator.origin);
-  const instance = callee.kind === "body" ? callee.instance : callee.resolution.activation;
+  if (callee.kind === "virtual") return fail("Evaluate needs the actual virtual slot implementation of its receiver.", terminator.origin);
+  const instance = callee.kind === "body" ? callee.instance
+    : callee.kind === "construction" ? callee.execution.instance : callee.resolution.activation;
   if (instance === null) { notConstant(machine, terminator, "external-operation"); return; }
   if (callee.kind === "direct" && callee.resolution.decision.activation !== null)
     return fail("Evaluate needs the selected native handle value and its activation.", terminator.origin);
@@ -221,17 +254,19 @@ function call(machine: Machine, terminator: Extract<MirTerminator, { readonly ki
 function enter(machine: Machine, instance: BodyInstance, body: MirBody, ready: ReadyCall): void {
   if (instance.bindings.kind !== "instantiated" || !sameInstance(instance, { body: body.body, bindings: body.bindings }))
     return fail("A body answer must be the exact requested complete callee instance.", ready.terminator.origin);
-  const full = body.entries[0];
-  if (full === undefined) return fail("A verified callee must publish its full fixed-argument entry.", ready.terminator.origin);
-  let provided = full.provided;
+  let provided = ready.arguments.length;
   while (provided > 0 && ready.arguments[provided - 1] === null) provided -= 1;
-  if (ready.arguments.length < full.provided) return fail("A selected call must carry every fixed argument or explicit omission.", ready.terminator.origin);
   const entry = body.entries.find(entry => entry.provided === provided);
   if (entry === undefined) return fail("A selected call must name an actually admissible provided entry.", ready.terminator.origin);
-  const frame: Frame = { instance, body, cells: new Map(), work: [], values: [], caller: ready.terminator, block: entry.block, statement: 0 };
+  const frame: Frame = { instance, body, cells: new Map(), work: [], values: [], caller: ready.terminator, block: entry.block, statement: 0,
+    cleanups: null, carriedFailure: null };
+  let parameters = 0;
   for (const local of body.locals) {
     let cell: Cell | null | undefined;
-    if (local.role.kind === "parameter") cell = ready.arguments[local.role.index];
+    if (local.role.kind === "parameter") {
+      parameters += 1;
+      cell = ready.arguments[local.role.index];
+    }
     else if (local.role.kind === "receiver") {
       const ownership = localOwnershipOfMir(local.mode);
       if (ownership === "undecided") return fail("A selected receiver must have its complete storage mode.", local.origin);
@@ -243,6 +278,8 @@ function enter(machine: Machine, instance: BodyInstance, body: MirBody, ready: R
     if (cell === undefined || cell === null) return fail("Evaluate needs the selected callee's actual incoming storage association.", local.origin);
     frame.cells.set(local.id, cell);
   }
+  if (parameters !== ready.arguments.length)
+    return fail("A selected call must carry every fixed argument or explicit omission.", ready.terminator.origin);
   machine.frames.push(frame);
 }
 
@@ -257,7 +294,7 @@ function execute(machine: Machine): void {
     else if (task.kind === "throw") {
       const value = requirePresent(current(machine).values.at(-1), { owner: "evaluate", query: null, origin: task.site.origin,
         message: "A throw continuation must retain its actual evaluated value." });
-      unwind(machine, value, task.unwind, task.site);
+      unwindValue(machine, task.unwind, { kind: "value", value, site: task.site });
     }
     else {
       const value = requirePresent(current(machine).values.at(-1), { owner: "evaluate", query: null, origin: task.site.origin,
@@ -277,7 +314,7 @@ function execute(machine: Machine): void {
     frame.statement += 1;
     if (statement.kind === "storage-live") frame.cells.set(statement.local, { value: null });
     else if (statement.kind === "storage-dead") frame.cells.delete(statement.local);
-    else {
+    else if (statement.kind === "assign") {
       const local = localPlace(machine, statement.place, statement);
       if (local === null) return;
       frame.work.push({ kind: "store", local, site: statement });
@@ -292,22 +329,24 @@ function execute(machine: Machine): void {
           break;
         default: return fail("Evaluate has not implemented this selected rvalue.", statement.origin);
       }
-    }
+    } else return fail("Evaluate has not implemented staged native array storage.", statement.origin);
     return;
   }
   const terminator = block.terminator;
   if (!step(machine, terminator.origin)) return;
   switch (terminator.kind) {
     case "goto": frame.block = terminator.target; frame.statement = 0; return;
+    case "array-start": return fail("Evaluate has not implemented staged native array storage.", terminator.origin);
+    case "class-allocate": return fail("Evaluate has not implemented native class allocation.", terminator.origin);
     case "return":
-      if (terminator.value === null) {
-        const value: ConstValue = { kind: "absence", type: frame.body.result };
-        returnValue(machine, value, terminator);
-      } else frame.work.push({ kind: "return", site: terminator }, { kind: "read", operand: terminator.value, site: terminator });
+      if (terminator.value === null) returnValue(machine, null, terminator);
+      else frame.work.push({ kind: "return", site: terminator }, { kind: "read", operand: terminator.value, site: terminator });
       return;
     case "throw":
       frame.work.push({ kind: "throw", site: terminator, unwind: terminator.unwind }, { kind: "read", operand: terminator.operand, site: terminator });
       return;
+    case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": transferCleanup(frame, terminator); return;
+    case "unwind-propagate": unwindValue(machine, terminator.unwind, takeCarriedFailure(frame, terminator)); return;
     case "await": case "yield": case "delegate": notConstant(machine, terminator, "suspension"); return;
     case "call":
       frame.work.push({ kind: "call", terminator });
@@ -378,39 +417,6 @@ function nativeBooleanCarrier(machine: Machine, type: TyId, site: MirSite): bool
   return true;
 }
 
-function literalConversion(machine: Machine, operation: Extract<OperationIdentity, { readonly kind: "conversion" }>,
-  result: TyId, site: MirSite): ConstValue | null {
-  if (!arithmetic(machine, 1, site.origin)) return null;
-  const operands = current(machine).values;
-  const value = operands[0];
-  if (operands.length !== 1 || value?.type !== operation.from || result !== operation.to)
-    return fail("A selected conversion retains its actual source value and destination type.", site.origin);
-  const embedding = operation.embedding;
-  if (embedding.kind === "identity") {
-    if (operation.from !== operation.to) return fail("An identity embedding retains the same selected type.", site.origin);
-    return value;
-  }
-  if (embedding.kind !== "conversion" || embedding.check.kind !== "none")
-    return fail("Evaluate requires the actual selected conversion check and its failure execution.", site.origin);
-  if (embedding.conversion !== "literal-fit" || value.kind === "floating" || value.kind === "error")
-    return fail("Evaluate requires the actual selected representation transformation for this conversion.", site.origin);
-  const reader = {
-    typeOf: (type: TyId) => arithmetic(machine, 1, site.origin) ? machine.deps.typeOf(type) : null,
-    admit: (work: number, entries: number) => arithmetic(machine, work, site.origin) && arithmetic(machine, entries, site.origin),
-  };
-  const held = (type: TyId): boolean => {
-    const selected = literalCompatibilityOf(machine.deps.types, type, value, machine.deps.selectedNativeFacts, reader);
-    if (selected.kind === "resource-stop") return false;
-    if (selected.kind === "needs-selected-evidence")
-      return fail(`Evaluate requires actual selected ${selected.requirement} evidence for literal conversion at type ${selected.type}.`, site.origin);
-    if (selected.kind !== "compatible")
-      return fail("A selected literal-fit conversion retains its exact payload and resolved source/destination domains.", site.origin);
-    return true;
-  };
-  if (!held(operation.from) || !held(operation.to)) return null;
-  return { ...value, type: result };
-}
-
 function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply" }>["operation"], site: MirSite, unwind: MirUnwind | null): void {
   const operation = selected.decision.operation;
   if (operation.kind === "library" || operation.kind === "core") {
@@ -422,13 +428,13 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
     return;
   }
   if (operation.kind === "conversion") {
-    const value = literalConversion(machine, operation, selected.decision.result, site);
+    const value = selectedConversion(machine, operation, selected.decision.result, site, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;
   }
   const nativeBoolean = operation.kind === "native-operator" && operation.carrier === "bool" && operation.operator === "!";
   if (operation.kind === "native-operator" && !nativeBoolean) {
-    const value = integerOperation(machine, operation, selected.decision.result, site, unwind, current(machine).values);
+    const value = nativeNumericOperation(machine, operation, selected.decision.result, site, unwind, current(machine).values);
     if (value !== null) put(machine, value, site);
     return;
   }
@@ -442,7 +448,13 @@ function apply(machine: Machine, selected: Extract<Task, { readonly kind: "apply
   if (machine.deps.limits.maximumIntermediateBits < 1) { limit(machine, "maximumIntermediateBits", site.origin); return; }
   if (!arithmetic(machine, current(machine).values.length, site.origin)) return;
   let value: boolean;
-  if (operation.kind === "absence-test") value = operation.negated ? first.kind !== "absence" : first.kind === "absence";
+  if (operation.kind === "absence-test") {
+    const compared = current(machine).values[1];
+    if (current(machine).values.length > 2 || compared !== undefined && first.kind !== "absence" && compared.kind !== "absence")
+      return fail("A selected presence comparison requires its actual native absence operand.", site.origin);
+    const absent = first.kind === "absence" && (compared === undefined || compared.kind === "absence");
+    value = operation.negated ? !absent : absent;
+  }
   else {
     if (first.kind !== "boolean") return fail("A selected boolean operation must receive its verified boolean value.", site.origin);
     if (nativeBoolean && (!nativeBooleanCarrier(machine, selected.decision.result, site) || !nativeBooleanCarrier(machine, first.type, site))) return;
@@ -476,8 +488,10 @@ export const evaluate: Evaluate = (deps, entry, body, arguments_, context, unit)
   let selected: BlockId | null = null;
   for (const entry of body.entries) if (entry.provided === arguments_.length) selected = entry.block;
   if (selected === null) return fail("The constant invocation must name an actually provided entry.");
-  const frame: Frame = { instance: entry, body, cells: new Map(), work: [], values: [], caller: null, block: selected, statement: 0 };
-  const machine: Machine = { deps, context, unit, frames: [frame], steps: 0, arithmetic: 0, result: null, pending: null };
+  const frame: Frame = { instance: entry, body, cells: new Map(), work: [], values: [], caller: null, block: selected, statement: 0,
+    cleanups: null, carriedFailure: null };
+  const machine: Machine = { deps, context, unit, frames: [frame], steps: 0, arithmetic: 0,
+    pendingNumericLiterals: null, result: null, pending: null };
   for (const local of body.locals) {
     if (local.role.kind !== "parameter") continue;
     const value = arguments_[local.role.index];
@@ -512,8 +526,7 @@ export const resumeEvaluate: ResumeEvaluate = (deps, paused, answers) => {
   if (position.error !== null) absorb(machine, answer.unit, position.error);
   else if (answer.kind === "observation-value") {
     if (answer.value.value.kind === "error") return fail("An error-valued observation needs its actual original error position.", pending.site.origin);
-    put(machine, { kind: "number", type: pending.type,
-      value: { numerator: answer.value.value.value, denominator: 1n, negativeZero: false } }, pending.site);
+    putNumber(machine, { numerator: answer.value.value.value, denominator: 1n, negativeZero: false }, pending.type, pending.site, "observation");
   }
   else if (answer.value.value.kind === "not-constant") finish(machine, answer.value.value);
   else {

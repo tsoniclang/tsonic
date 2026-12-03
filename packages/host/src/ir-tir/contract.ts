@@ -1,17 +1,56 @@
-import type { BodyId, DefId, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, MemberKey, MemberTable, NominalDefinition, PassingMode, TypeComponent, TypeEvidence, TypeParameter, TypeTable } from "../ir-types/contract.js";
-import type { BodyRoot, CapturedFact, DeclarationTarget, HirAttribute, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, ParameterDeclaration, Phase, SourceFile, SyntaxNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, Execution, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
+import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
+import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { ClassConstructionDecision, InferenceNativeFacts, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
+import type { ArrowFunction, CheckedClassCallQualifier, CheckedLayoutAlias, ClassFieldPlacement, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
   readonly permissionScope: NodeId | null;
 }
 
+export interface TirSelectedArguments {
+  readonly signature: SigId;
+  readonly parameters: readonly ParameterMapping[];
+  readonly arguments: readonly TirArgument[];
+}
+
+export type CallArgumentOperation = (selected: TirSelectedArguments, invocation: NodeRef, parameter: number) => TypedOperation | null;
+export type TupleArrayElementOperation = (part: NativeArrayConstructionPart, from: TyId, to: TyId) => TypedOperation | null;
+
+export interface TypedCase {
+  readonly operation: RuleOutcome<TypedOperation>;
+}
+
+export interface TirEnumResolution {
+  readonly kind: "enum-member";
+  readonly declaration: ItemNodeRef;
+  readonly bindings: ArtifactBindings;
+  readonly aliases: readonly SourceNodeRef[];
+}
+
+export interface TirLayoutReference {
+  readonly kind: "layout-descriptor";
+  readonly descriptor: SourceNodeRef;
+}
+
+export interface TirInitializerResolution {
+  readonly kind: "initializer-constant";
+  readonly declaration: ItemNodeRef;
+  readonly aliases: readonly SourceNodeRef[];
+  readonly initializer: BodyInstance;
+}
+
 export type TirResolution =
   | { readonly kind: "local"; readonly local: LocalRef }
+  | IntrinsicValueResolution
   | { readonly kind: "definition"; readonly definition: DefId; readonly aliases: readonly SourceNodeRef[] }
+  | { readonly kind: "static"; readonly declaration: ItemNodeRef; readonly aliases: readonly SourceNodeRef[] }
+  | TirEnumResolution
+  | TirInitializerResolution
+  | TirLayoutReference
   | { readonly kind: "module"; readonly target: ImportTarget }
   | { readonly kind: "error"; readonly diagnostic: number };
 
@@ -19,6 +58,12 @@ export type TirResolution =
 export interface ResolvedCallee {
   readonly decision: ApplicationDecision;
   readonly activation: BodyInstance | null;
+}
+
+export interface TirVirtualCallee {
+  readonly decision: ApplicationDecision;
+  readonly receiver: NodeId;
+  readonly carrier: TyId;
 }
 
 export interface MemberSelection {
@@ -38,11 +83,43 @@ export type TirRestPart =
   | { readonly kind: "value"; readonly expression: NodeId }
   | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: readonly TyId[] | null };
 
-export interface TirApplication {
+export interface TirOrdinaryApplication {
   readonly callee: ResolvedCallee;
-  readonly receiver: NodeId | null;
+  readonly receiver: CheckedClassCallQualifier | null;
   readonly arguments: readonly TirArgument[];
 }
+
+export interface TirVirtualApplication {
+  readonly kind: "virtual";
+  readonly callee: TirVirtualCallee;
+  readonly arguments: readonly TirArgument[];
+}
+
+export type TirApplication = TirOrdinaryApplication | TirVirtualApplication;
+
+export type TirClassConstructionStep =
+  | { readonly kind: "initialize-field"; readonly declaration: ItemNodeRef; readonly initializer: BodyInstance }
+  | { readonly kind: "invoke-constructor"; readonly execution: Execution };
+
+export interface TirClassConstruction {
+  readonly decision: ClassConstructionDecision;
+  readonly receiver: TirClassReceiver;
+  readonly arguments: readonly TirArgument[];
+  readonly steps: readonly TirClassConstructionStep[];
+}
+
+export type ClassConstructionOf = (node: TirSyntaxOccurrence | undefined) => TirClassConstruction | null;
+
+export interface ConstructionPlacementRead<Stop extends object> {
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly admit: (work: number) => Stop | null;
+  readonly field: (owner: DefId, node: NodeId, initializer: BodyId, root: Expression<CheckedPhase>, bindings: BindingVector | null) => Stop | false | null;
+  readonly constructorBody: (owner: DefId, body: BodyId, root: Block<CheckedPhase>, bindings: BindingVector) => Stop | false | null;
+}
+
+export type VisitConstructionPlacements = <Stop extends object>(decision: ClassConstructionDecision, enclosing: ItemNodeRef | null,
+  read: ConstructionPlacementRead<Stop>,
+) => Stop | false | null;
 
 export interface TirProtocolStep {
   readonly role: "acquire" | "next" | "done" | "value" | "finish" | "fail" | "await" | "dispose" | "completion";
@@ -80,11 +157,13 @@ export type BackedConversionIdentity = OperationIdentity & { readonly kind: "lib
 export type TypedOperationOf<Identity extends OperationIdentity> =
   TypedOperation & { readonly decision: OperationDecision & { readonly operation: Identity } };
 
-export type ConversionDecision =
+export type CompletedConversionDecision =
   | { readonly kind: "identity" }
   | { readonly kind: "convert"; readonly role: FlowRole; readonly operation: TypedOperationOf<ConversionIdentity> }
   | { readonly kind: "backed-convert"; readonly role: FlowRole; readonly embedding: EmbeddingDecision;
-      readonly operation: TypedOperationOf<BackedConversionIdentity> }
+      readonly operation: TypedOperationOf<BackedConversionIdentity> };
+
+export type ConversionDecision = CompletedConversionDecision
   | { readonly kind: "deferred"; readonly deferred: DeferredDecision };
 
 export interface TypedValue {
@@ -100,12 +179,15 @@ export interface DeclarationNameExpression {
   readonly role: "declaration-name-expression";
 }
 
+export type TypedValueOccurrence = TypedValue | DeclarationNameExpression;
+
 export type TypedName =
   | DeclarationNameExpression
   | (TypedValue & { readonly role: "value"; readonly resolution: TirResolution })
   | (TypedValue & { readonly role: "shorthand-value"; readonly key: MemberKey; readonly resolution: TirResolution })
   | { readonly role: "assignment-target"; readonly resolution: TirResolution; readonly access: TargetAccess }
   | { readonly role: "declaration-name"; readonly declaration: DeclarationTarget; readonly storage: TyId | null }
+  | { readonly role: "enum-qualifier"; readonly nominal: DefId }
   | { readonly role: "binding-name"; readonly binding: SourceNodeRef }
   | { readonly role: "property-name"; readonly key: MemberKey }
   | { readonly role: "type-name"; readonly type: TyId; readonly declarations: readonly DefId[] }
@@ -180,20 +262,66 @@ export type TargetAccess =
 export type TypedMember =
   | DeclarationNameExpression
   | (TypedValue & { readonly role: "value"; readonly selection: RuleOutcome<MemberSelection> })
+  | (TypedValue & { readonly role: "enum-member"; readonly resolution: TirEnumResolution })
+  | (TypedValue & { readonly role: "array-extent"; readonly operation: RuleOutcome<TypedOperation> })
   | { readonly role: "assignment-target"; readonly selection: RuleOutcome<MemberSelection>; readonly access: TargetAccess };
 
-export interface TypedApplication extends TypedValue {
+export type TypedIndex =
+  | (TypedValue & { readonly role: "value"; readonly index: IndexDecision })
+  | { readonly role: "assignment-target"; readonly index: IndexDecision; readonly access: TargetAccess };
+
+export type TypedElement = TypedMember | TypedIndex;
+
+interface SelectedApplication extends TypedValue {
   readonly application: RuleOutcome<TirApplication>;
+}
+
+export interface TypedApplication extends SelectedApplication {
   readonly operation: RuleOutcome<TypedOperation> | null;
 }
+
+export interface TypedLayoutApplication extends SelectedApplication {
+  readonly layout: LayoutCallRole;
+}
+
+export interface TypedClassConstruction extends TypedValue {
+  readonly classConstruction: TirClassConstruction;
+}
+
+export type TypedCall = TypedApplication | TypedLayoutApplication | TypedClassConstruction | DeclarationNameExpression;
+
+export interface TirLayoutOperand {
+  readonly source: NodeRef;
+  readonly root: Expression<TypedPhase>;
+}
+
+export interface TirLayoutArguments {
+  readonly kind: "layout-quote";
+  readonly loc: TextRange;
+  readonly descriptor: ObjectLiteralExpression<CheckedPhase>;
+  readonly operands: readonly TirLayoutOperand[];
+}
+
+export interface TirFieldOffsetArguments {
+  readonly kind: "field-offset-quote";
+  readonly loc: TextRange;
+  readonly layout: Expression<TypedPhase>;
+  readonly selector: ArrowFunction<CheckedPhase>;
+}
+
+export type TirCallArguments = NodeList<Expression<TypedPhase>> | TirLayoutArguments | TirFieldOffsetArguments;
+
+export type LayoutBindingOf = (initializer: Expression<TypedPhase> | null) => TypedLayoutApplication | TirLayoutReference | null;
+export type LayoutObservationOf = (node: TirSyntaxOccurrence) => TypedLayoutApplication | null;
+export type RawValueTypeOf = (payload: TypedValue) => TyId;
 
 export interface TypedProtocolValue extends TypedValue {
   readonly protocol: RuleOutcome<TirProtocol>;
 }
 
-export interface TypedSpread extends TypedValue {
-  readonly protocol: RuleOutcome<TirProtocol>;
-}
+export type TypedSpread = TypedProtocolValue
+  | { readonly role: "finite-call-argument" }
+  | { readonly role: "native-array-range" };
 
 export interface TypedObjectSpread {
   readonly construction: RuleOutcome<TypedOperation>;
@@ -243,9 +371,15 @@ export interface TypedBinding {
   readonly initializer: BodyId | null;
 }
 
+export interface TypedPatternVariable {
+  readonly role: "destructuring";
+}
+
 export type TypedBindingElement =
   | (TypedBinding & { readonly role: "binding" })
-  | { readonly role: "hole" };
+  | (TypedBinding & { readonly role: "field-binding"; readonly field: MemberSelection; readonly present: TyId | null })
+  | { readonly role: "hole" }
+  | { readonly role: "pattern" };
 
 export interface TypedBindingPattern {
   readonly storage: TyId;
@@ -328,6 +462,10 @@ export interface TypedStorageDeclaration {
   readonly attributes: readonly HirAttribute[];
 }
 
+export interface TypedClassField extends TypedStorageDeclaration {
+  readonly placement: ClassFieldPlacement;
+}
+
 export interface TypedStaticBlock {
   readonly template: TypedBodyTemplate;
 }
@@ -395,7 +533,9 @@ export interface TypedSourceFile {
 }
 
 export interface TypedPhase extends Phase {
+  readonly CallArguments: TirCallArguments;
   readonly Token: null;
+  readonly DefaultInitializer: TirDefaultInitializer;
   readonly Identifier: TypedName;
   readonly PrivateIdentifier: TypedName;
   readonly QualifiedName: TypedName;
@@ -413,7 +553,7 @@ export interface TypedPhase extends Phase {
   readonly WithStatement: null;
   readonly SwitchStatement: null;
   readonly CaseBlock: null;
-  readonly CaseOrDefaultClause: null;
+  readonly CaseClause: TypedCase;
   readonly ThrowStatement: null;
   readonly TryStatement: null;
   readonly CatchClause: null;
@@ -422,7 +562,7 @@ export interface TypedPhase extends Phase {
   readonly ExpressionStatement: null;
   readonly Block: null;
   readonly VariableStatement: null;
-  readonly VariableDeclaration: TypedBinding;
+  readonly VariableDeclaration: TypedBinding | TypedPatternVariable;
   readonly VariableDeclarationList: TypedVariableList;
   readonly BindingPattern: TypedBindingPattern;
   readonly ParameterDeclaration: TypedParameter;
@@ -457,10 +597,11 @@ export interface TypedPhase extends Phase {
   readonly MethodSignatureDeclaration: TypedCallable;
   readonly MethodDeclaration: TypedCallable;
   readonly PropertySignatureDeclaration: TypedStorageDeclaration;
-  readonly PropertyDeclaration: TypedStorageDeclaration;
+  readonly PropertyDeclaration: TypedClassField;
   readonly SemicolonClassElement: null;
   readonly ClassStaticBlockDeclaration: TypedStaticBlock;
   readonly OmittedExpression: TypedOmission;
+  readonly ExcludedExpression: never;
   readonly KeywordExpression: TypedKeyword;
   readonly StringLiteral: TypedString;
   readonly NumericLiteral: TypedNumber;
@@ -477,16 +618,16 @@ export interface TypedPhase extends Phase {
   readonly SatisfiesExpression: TypedValue;
   readonly ConditionalExpression: TypedConditional;
   readonly PropertyAccessExpression: TypedMember;
-  readonly ElementAccessExpression: TypedMember;
-  readonly CallExpression: TypedApplication;
-  readonly NewExpression: TypedApplication;
+  readonly ElementAccessExpression: TypedElement;
+  readonly CallExpression: TypedCall;
+  readonly NewExpression: TypedClassConstruction;
   readonly MetaProperty: TypedValue;
-  readonly NonNullExpression: TypedValue;
+  readonly NonNullExpression: TypedValueOccurrence;
   readonly SpreadElement: TypedSpread;
   readonly TemplateExpression: TypedTemplate;
   readonly TemplateSpan: null;
   readonly TaggedTemplateExpression: TypedApplication;
-  readonly ParenthesizedExpression: TypedValue;
+  readonly ParenthesizedExpression: TypedValueOccurrence;
   readonly ArrayLiteralExpression: TypedConstruction;
   readonly ObjectLiteralExpression: TypedConstruction;
   readonly SpreadAssignment: TypedObjectSpread;
@@ -590,6 +731,84 @@ export interface TypedPhase extends Phase {
 
 export type TirNode = SyntaxNode<TypedPhase>;
 
+export type TirChapterTree =
+  | { readonly kind: "checked-root"; readonly root: SourceFile<CheckedPhase> }
+  | { readonly kind: "ready-root"; readonly root: TirModuleRoot };
+
+export interface TirModuleRoot extends SourceFileHeader<TypedPhase> {
+  readonly statements: NodeList<TirModuleStatement>;
+}
+
+export type TirModuleStatement =
+  | { readonly kind: "ready-statement"; readonly node: NonFunctionStatement<TypedPhase> | (FunctionDeclaration<TypedPhase> & { readonly body: null }) }
+  | { readonly kind: "checked-declaration"; readonly node: CheckedUnopenedDeclaration }
+  | { readonly kind: "ready-callable"; readonly node: TirReadyCallable };
+
+export interface TirReadyCallable extends FunctionDeclarationHeader<TypedPhase> {
+  readonly parameters: NodeList<TirFormal>;
+  readonly body: Block<TypedPhase>;
+}
+
+export type TirDefaultInitializer =
+  | { readonly kind: "none" }
+  | { readonly kind: "checked-default"; readonly root: Expression<CheckedPhase> }
+  | { readonly kind: "ready-default"; readonly root: Expression<TypedPhase> };
+
+export type TirFormal = ParameterDeclaration<TypedPhase>;
+
+export type TirBodyRoot = TirModuleRoot | Block<TypedPhase> | Expression<TypedPhase>;
+
+export type TirSyntaxOccurrence = TirNode | TirModuleRoot | TirReadyCallable;
+
+export type TirTypedSyntax =
+  | { readonly kind: "ordinary"; readonly node: TirNode }
+  | { readonly kind: "module-root"; readonly node: TirModuleRoot }
+  | { readonly kind: "ready-callable"; readonly node: TirReadyCallable }
+  | { readonly kind: "formal"; readonly node: TirFormal };
+
+export type TirChapterSyntax = TirTypedSyntax | { readonly kind: "checked"; readonly node: HirNode };
+
+export type TirDefaultInitializerRead =
+  | { readonly kind: "none" }
+  | { readonly kind: "checked-default"; readonly root: () => Expression<CheckedPhase> }
+  | { readonly kind: "ready-default"; readonly root: () => Expression<TypedPhase> };
+
+export interface TirDefaultInitializerSlot {
+  readonly kind: "default-initializer";
+  readonly fields: readonly (string | number)[];
+  readonly read: () => TirDefaultInitializerRead;
+}
+
+export type TirLayoutArgumentSlot =
+  | { readonly kind: "layout-descriptor"; readonly fields: readonly (string | number)[];
+      readonly read: () => ObjectLiteralExpression<CheckedPhase> }
+  | { readonly kind: "field-selector"; readonly fields: readonly (string | number)[];
+      readonly read: () => ArrowFunction<CheckedPhase> }
+  | { readonly kind: "field-layout"; readonly fields: readonly (string | number)[];
+      readonly read: () => Expression<TypedPhase> }
+  | { readonly kind: "layout-operand"; readonly fields: readonly (string | number)[]; readonly read: () => TirLayoutOperand };
+
+export type TirChapterSyntaxSlot =
+  | { readonly kind: "syntax"; readonly fields: readonly (string | number)[]; readonly read: () => TirChapterSyntax | null }
+  | { readonly kind: "statement"; readonly fields: readonly (string | number)[]; readonly read: () => TirModuleStatement }
+  | TirDefaultInitializerSlot | TirLayoutArgumentSlot;
+
+export type LayoutArgumentSlots = (arguments_: TirLayoutArguments | TirFieldOffsetArguments) => Iterable<TirLayoutArgumentSlot>;
+export type ChapterSyntaxSlots = (subject: TirTypedSyntax) => Iterable<TirChapterSyntaxSlot>;
+export type IsLayoutOperandBody = (body: BodyId) => boolean;
+export type ReadChapterSyntaxSlot = (slot: TirChapterSyntaxSlot) => TirChapterSyntax | null;
+export type ChapterStatementSyntax = (statement: TirModuleStatement) => TirChapterSyntax;
+export type DefaultInitializerSyntax = (initializer: TirDefaultInitializer) => TirChapterSyntax | null;
+export type DefaultInitializerSlot = (owner: DefaultInitializerOwner<TypedPhase>) => TirDefaultInitializerSlot;
+export type AdmitDefaultInitializer = <Stop>(
+  slot: TirDefaultInitializerSlot, field: () => Stop | null, edge: () => Stop | null,
+  checked: (() => { readonly kind: "complete"; readonly value: Expression<CheckedPhase> } | { readonly kind: "refused"; readonly stop: Stop }) | null,
+) => { readonly kind: "complete"; readonly value: TirDefaultInitializer } | { readonly kind: "refused"; readonly stop: Stop };
+export type TirBodySyntaxOf = (root: TirBodyRoot) => TirTypedSyntax;
+export type IndexChapterSyntax = (roots: Iterable<TirChapterSyntax>, slots: ChapterSyntaxSlots,
+  admitEdge: () => boolean) => Iterable<TirChapterSyntax>;
+export type BodyOccurrenceSlots = (subject: TirTypedSyntax, containsNested: (body: BodyId) => boolean) => Iterable<TirChapterSyntaxSlot>;
+
 export interface TirLocal {
   readonly id: LocalId;
   readonly declaration: SourceNodeRef;
@@ -597,6 +816,11 @@ export interface TirLocal {
   readonly role: "parameter" | "binding" | "capture" | "catch";
   readonly capturedFrom: LocalRef | null;
   readonly mutable: boolean;
+  readonly storage: TyId;
+}
+
+export interface TirClassReceiver {
+  readonly declaration: ItemNodeRef;
   readonly storage: TyId;
 }
 
@@ -610,9 +834,10 @@ export interface TirBody {
   readonly completion: TyId;
   readonly yielded: TyId | null;
   readonly sent: TyId | null;
-  readonly params: readonly ParameterDeclaration<TypedPhase>[];
+  readonly classReceiver?: TirClassReceiver;
+  readonly params: readonly TirFormal[];
   readonly locals: readonly TirLocal[];
-  readonly root: BodyRoot<TypedPhase>;
+  readonly root: TirBodyRoot;
   readonly nestedBodies: readonly BodyId[];
   readonly captures: readonly BodyCaptureRow[];
   readonly scopes: readonly HirLexicalScope[];
@@ -623,7 +848,7 @@ export interface TirBody {
 
 export interface TirModule {
   readonly module: ModuleId;
-  readonly tree: SourceFile<TypedPhase>;
+  readonly tree: TirChapterTree;
   readonly bodies: readonly TirBody[];
 }
 
@@ -636,27 +861,93 @@ export type TirBindingTarget =
   | { readonly kind: "body"; readonly instance: BodyInstance }
   | { readonly kind: "module"; readonly module: ModuleId };
 
-export interface TirVerifierInput {
-  readonly source: HirModule;
-  readonly module: TirModule;
+export type StaticStorageOf = (declaration: ItemNodeRef) => TyId | null;
+
+export type TirBindingOwnerVisit<Stop extends object> = (consume: (owner: DefId | null) => Stop | null) => Stop | null;
+export type TirBindingScopesOf = <Stop extends object>(
+  target: TirBindingTarget, subject: TirBody | TirModule, visitOwners: TirBindingOwnerVisit<Stop> | null,
+) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly types: TypeTable;
-  readonly bindingScopesOf: (target: TirBindingTarget) => readonly BindingScope[] | null;
+  readonly bindingProjection?: { readonly interner: TypeInterner; readonly limits: TypeExpansionLimits };
+  readonly selectedNativeFacts: InferenceNativeFacts;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
-  readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => MemberTable | null;
+  readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
+  readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => MemberInventory | null;
+  readonly requiredEntriesOf: (instance: BodyInstance) => readonly number[] | null;
   readonly bodyOf: (instance: BodyInstance) => TirBody | null;
+  readonly layoutOperandOf: (instance: BodyInstance) => Expression<TypedPhase> | null;
+  readonly layoutAliasOf: ((body: BodyId) => CheckedLayoutAlias | null) | null;
+  readonly immutableInitializerOf?: TirInitializerSourceOf;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
   readonly nodeOf: (node: SourceNodeRef) => HirNode | null;
+  readonly staticStorageOf: StaticStorageOf;
   readonly localExists: (local: LocalRef) => boolean;
   readonly diagnostics: readonly Diagnostic[];
 }
 
+export interface TirInitializerSource {
+  readonly module: ModuleId;
+  readonly declaration: VariableDeclaration<CheckedPhase>;
+  readonly node: NodeId;
+  readonly body: BodyId;
+  readonly root: HirNode;
+}
+
+export type TirInitializerSourceOf = <Stop extends object>(
+  item: ItemNodeRef, admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly value: TirInitializerSource | null } | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface TirVerifierInput extends TirSemanticVerifierInput {
+  readonly source: HirModule;
+  readonly module: TirModule;
+  readonly bindingScopesOf: TirBindingScopesOf;
+}
+
+export interface TirPrivateExecution {
+  readonly instance: BodyInstance;
+  readonly checked: HirBody;
+  readonly placed: PlacedSignature;
+  readonly body: TirBody;
+}
+
+export interface TirPrivateVerifierInput extends TirSemanticVerifierInput {
+  readonly source: TirPrivateCheckedSource;
+  readonly execution: TirPrivateExecution;
+  readonly selection: TirPrivateGeometrySelection | TirPrivateInitializerSelection;
+  readonly bindingScopesOf: <Stop extends object>(
+    instance: BodyInstance, subject: TirBody, visitOwners: TirBindingOwnerVisit<Stop>,
+  ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
+    | { readonly kind: "resource-stop"; readonly stop: Stop };
+}
+
+export interface TirPrivateCheckedSource {
+  readonly module: ModuleId;
+  readonly nodeAt: (node: NodeId) => HirNode | undefined;
+  readonly bodyOf: (body: BodyId) => HirBody | undefined;
+}
+
+export interface TirPrivateGeometrySelection {
+  readonly kind: "geometry";
+  readonly call: NodeRef;
+  readonly property: NodeId;
+  readonly descriptor: NodeId;
+}
+
+export interface TirPrivateInitializerSelection {
+  readonly kind: "initializer";
+  readonly declaration: ItemNodeRef;
+}
+
 export type TirRule = "binding-element-role-exact" | "binding-capture-owner" | "body-owner" | "module-node-identity" | "node-reference" | "kind-children-shape" | "origin-range"
   | "parent-reference" | "local-dense" | "local-storage" | "binding-storage" | "type-closed"
-  | "capture-qualified" | "capture-rows-agree" | "cross-owner-qualified" | "parameter-order"
-  | "occurrence-role" | "binary-role-operator" | "name-role-position" | "typed-value-occurrence"
+  | "capture-qualified" | "capture-rows-agree" | "cross-owner-qualified" | "parameter-order" | "interface-instance-exact"
+  | "occurrence-role" | "binary-role-operator" | "name-role-position" | "typed-value-occurrence" | "intrinsic-value-use" | "static-reference-exact" | "enum-reference-exact" | "initializer-reference-exact"
   | "argument-total" | "argument-parameter-order" | "argument-passing" | "omission-valid"
   | "authored-order-preserved" | "empty-spread-preserved" | "call-endpoints" | "completion-endpoint"
-  | "binding-vector-complete" | "member-origin" | "accessor-activation" | "access-location" | "closure-capture-total" | "closure-capture-binding" | "operation-type"
+  | "binding-vector-complete" | "member-origin" | "accessor-activation" | "access-location" | "closure-capture-total" | "closure-capture-binding" | "operation-type" | "layout-call-exact"
   | "conversion-source" | "conversion-destination" | "conversion-deferred" | "conversion-operation" | "conversion-carried" | "refinement-destination"
   | "controlled-demand" | "protocol-total" | "protocol-thrown-unknown"
   | "permission-scope" | "deferred-parameters" | "error-diagnostic" | "evidence-reference" | "evidence-order"
@@ -679,11 +970,31 @@ export type TirSite =
 export type MemberSelectionKey = (member: MemberSelection) => KeyData;
 export type PrintTir = (body: TirBody) => string;
 export type ParseTir = (text: string) => TextParseResult<TirBody>;
-export type VerifyTir = (input: TirVerifierInput, body: TirBody) => readonly Violation<TirRule, TirSite>[];
-export type TirBindingOwners = (input: TirVerifierInput, target: TirBindingTarget) => readonly (DefId | null)[];
+export type TirReadyRead =
+  | { readonly kind: "prior" | "row" }
+  | { readonly kind: "retain-publication-entry" }
+  | { readonly kind: "deferred-type-support"; readonly work: number; readonly records: number }
+  | { readonly kind: "native-signature-proof"; readonly work: number; readonly records: number }
+  | { readonly kind: "source-field-proof"; readonly work: number; readonly records: number }
+  | { readonly kind: "binding-projection-limit"; readonly body: BodyId; readonly origin: Origin;
+      readonly limit: Extract<TypeTransform<never>, { readonly kind: "resource-limit" }> }
+  | { readonly kind: "artifact"; readonly instance: BodyInstance }
+  | { readonly kind: "bindings"; readonly bindings: BindingVector }
+  | { readonly kind: "static-item"; readonly declaration: ItemNodeRef }
+  | { readonly kind: "source-declaration"; readonly definition: DefId }
+  | { readonly kind: "member"; readonly instance: BodyInstance; readonly occurrence: TirMemberOccurrence }
+  | { readonly kind: "module-scope"; readonly module: ModuleId };
+export type TirReadyReadAdmission<Stop extends object> = (request: TirReadyRead) => Stop | null;
+export type TirVerificationResult<Site, Stop extends object> =
+  | { readonly kind: "complete"; readonly violations: readonly Violation<TirRule, Site>[] }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+export type VerifyTirBody<Stop extends object> = (body: TirBody) => TirVerificationResult<TirSite, Stop>;
+export type VerifyTir = <Stop extends object>(input: TirVerifierInput | TirPrivateVerifierInput, admit: TirReadyReadAdmission<Stop>) =>
+  VerifyTirBody<Stop>;
 export type TirOperationsOf = (input: TirVerifierInput, instance: BodyInstance) =>
   readonly { readonly operation: TypedOperation; readonly node: NodeRef; readonly origin: Origin }[];
-export type VerifyTirModule = (
+export type VerifyTirModule = <Stop extends object>(
   input: TirVerifierInput,
   module: TirModule,
-) => readonly Violation<TirRule, TirNodeSite>[];
+  admit: TirReadyReadAdmission<Stop>,
+) => TirVerificationResult<TirNodeSite, Stop>;

@@ -264,21 +264,24 @@ export interface SourceSafetyProvider {
   readonly names: SourceSafetyNames;
 }
 
+export interface SourceExternalEntry {
+  readonly module: ModuleId;
+  readonly name: string;
+}
+
 export interface SourceContributions {
-  readonly declarationModules: readonly ModuleId[];
-  readonly declarationPolicy: SourceDeclarationPolicy;
   readonly requiredProviderModules: readonly RequiredProviderModule[];
   readonly compilerExtensions: readonly ExtensionReference[];
   readonly declarationProviders: readonly ExtensionReference[];
   readonly semanticModules: readonly ExtensionReference[];
   readonly safetyProviders: readonly SourceSafetyProvider[];
   readonly dataLayouts: readonly PlatformDeclaration[];
+  readonly externalEntries: readonly SourceExternalEntry[];
 }
 
-export interface ProjectSnapshot {
-  readonly packages: PackageSnapshot;
+export interface ProjectSnapshot<Source extends CapturedSource = CapturedSource> {
+  readonly source: Source;
   readonly entryPoint: ModuleId;
-  readonly roots: readonly ModuleId[];
   readonly selection: SelectedTarget;
   readonly contributions: SourceContributions;
   readonly nativeFacts: SelectedNativeFacts;
@@ -318,7 +321,12 @@ export type SnapshotRule =
   | "snapshot-fingerprint"
   | "entry-point-resolves"
   | "root-module-resolves"
+  | "external-entry-resolves"
+  | "external-entry-unique"
   | "roots-unique"
+  | "prepared-roots-exact"
+  | "prepared-file-exact"
+  | "prepared-reference-exact"
   | "entry-point-root"
   | "selection-capability-unique"
   | "selection-surface-unique"
@@ -382,8 +390,34 @@ export interface ImportRoot {
   readonly state: "loaded" | "missing";
 }
 
-export interface ImportPreparation {
+export interface ImportGraph {
   readonly roots: readonly ImportRoot[];
   readonly files: readonly ImportFile[];
+}
+
+export interface ImportPreparation extends ImportGraph {
   readonly diagnostics: readonly Diagnostic[];
 }
+
+export interface SourcePreparationInput {
+  readonly packages: PackageSnapshot;
+  readonly roots: readonly ModuleId[];
+  readonly declarationModules: readonly ModuleId[];
+  readonly declarationPolicy: SourceDeclarationPolicy;
+  readonly currentDirectory: string;
+  readonly caseSensitive: boolean;
+}
+
+export interface CapturedSource {
+  readonly input: SourcePreparationInput;
+}
+
+export interface PreparedSource<Receipt> extends CapturedSource {
+  readonly receipt: Receipt;
+}
+
+export interface ImportGraphEvidence extends CapturedSource {
+  readonly preparation: ImportGraph;
+}
+
+export type VerifyPreparedSource = (source: ImportGraphEvidence) => readonly Violation<SnapshotRule, SnapshotSite>[];

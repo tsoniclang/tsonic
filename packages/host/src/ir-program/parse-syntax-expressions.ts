@@ -4,8 +4,11 @@ import type { Cursor, TextStep } from "./parse-values.js";
 import type { SyntaxValue, SyntaxReadPorts } from "./parse-syntax-values.js";
 import { readString, readBoolean, readNull, readStringChoice, atomicText, fieldText, arrayText } from "./parse-values.js";
 import { readTypedValueText } from "./parse-tir.js";
+import { readTypedCallText, readTypedClassConstructionText, readTypedElementText, readTypedValueOccurrenceText } from "./parse-phase.js";
+import type { TypedElement } from "../ir-tir/contract.js";
 import { readTypedNameText, readTypedPropertyKeyText, readTypedDecoratorText, readTypedOmissionText, readTypedKeywordText, readTypedStringText, readTypedNumberText, readTypedBigIntText, readTypedBinaryText, readTypedPrefixText, readTypedUpdateText, readTypedProtocolValueText, readTypedClosureText, readTypedConditionalText, readTypedMemberText, readTypedApplicationText, readTypedSpreadText, readTypedTemplateText, readTypedConstructionText, readTypedObjectSpreadText, readTypedPropertyText, readTypedShorthandText, readTypedUnaryText, readTypedInstantiationText } from "./parse-phase.js";
-import { resolveSyntaxValue, syntaxAlternatives, readSyntaxRecord, finishSyntaxRecord, readSyntaxReference, readNullableSyntax, readSyntaxList } from "./parse-syntax-values.js";
+import { resolveSyntaxValue, syntaxAlternatives, readSyntaxRecord, finishSyntaxRecord, readSyntaxReference, readNullableSyntax, readSyntaxList, readCallArgumentList } from "./parse-syntax-values.js";
+import type { TirCallArguments } from "../ir-tir/contract.js";
 
 export function readIdentifierSyntax<Root>(cursor: Cursor, _ports: SyntaxReadPorts, kind: "Identifier", finish: (value: SyntaxValue<Identifier<TypedPhase>>) => TextStep<Root>): TextStep<Root> {
   return readSyntaxRecord(cursor, (fields, header) =>
@@ -245,7 +248,7 @@ export function readElementAccessExpressionSyntax<Root>(cursor: Cursor, ports: S
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "expression", (next, done) => readSyntaxReference(next, ports.Expression, done), expressionValue =>
     fieldText<SyntaxValue<QuestionDotToken<TypedPhase> | null>, Root>(cursor, fields, "questionDotToken", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxReference(next, ports.QuestionDotToken, done), done), questionDotTokenValue =>
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "argumentExpression", (next, done) => readSyntaxReference(next, ports.Expression, done), argumentExpressionValue =>
-    fieldText<TypedMember, Root>(cursor, fields, "tsonic", readTypedMemberText, tsonicValue =>
+    fieldText<TypedElement, Root>(cursor, fields, "tsonic", readTypedElementText, tsonicValue =>
     finishSyntaxRecord<ElementAccessExpression<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(expressionValue, expressionResolved => resolveSyntaxValue(questionDotTokenValue, questionDotTokenResolved => resolveSyntaxValue(argumentExpressionValue, argumentExpressionResolved => ({ ...header, kind, expression: expressionResolved, questionDotToken: questionDotTokenResolved, argumentExpression: argumentExpressionResolved, tsonic: tsonicValue })))),
     }, finish))))));
@@ -256,8 +259,8 @@ export function readCallExpressionSyntax<Root>(cursor: Cursor, ports: SyntaxRead
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "expression", (next, done) => readSyntaxReference(next, ports.Expression, done), expressionValue =>
     fieldText<SyntaxValue<QuestionDotToken<TypedPhase> | null>, Root>(cursor, fields, "questionDotToken", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxReference(next, ports.QuestionDotToken, done), done), questionDotTokenValue =>
     fieldText<SyntaxValue<NodeList<TypeNode<TypedPhase>> | null>, Root>(cursor, fields, "typeArguments", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxList(next, (next, done) => readSyntaxReference(next, ports.TypeNode, done), "NodeList", done), done), typeArgumentsValue =>
-    fieldText<SyntaxValue<NodeList<Expression<TypedPhase>>>, Root>(cursor, fields, "arguments", (next, done) => readSyntaxList(next, (next, done) => readSyntaxReference(next, ports.Expression, done), "NodeList", done), argumentsValue =>
-    fieldText<TypedApplication, Root>(cursor, fields, "tsonic", readTypedApplicationText, tsonicValue =>
+    fieldText<SyntaxValue<TirCallArguments>, Root>(cursor, fields, "arguments", (next, done) => readCallArgumentList(next, ports, done), argumentsValue =>
+    fieldText<TypedPhase["CallExpression"], Root>(cursor, fields, "tsonic", readTypedCallText, tsonicValue =>
     finishSyntaxRecord<CallExpression<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(expressionValue, expressionResolved => resolveSyntaxValue(questionDotTokenValue, questionDotTokenResolved => resolveSyntaxValue(typeArgumentsValue, typeArgumentsResolved => resolveSyntaxValue(argumentsValue, argumentsResolved => ({ ...header, kind, expression: expressionResolved, questionDotToken: questionDotTokenResolved, typeArguments: typeArgumentsResolved, arguments: argumentsResolved, tsonic: tsonicValue }))))),
     }, finish)))))));
@@ -268,7 +271,7 @@ export function readNewExpressionSyntax<Root>(cursor: Cursor, ports: SyntaxReadP
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "expression", (next, done) => readSyntaxReference(next, ports.Expression, done), expressionValue =>
     fieldText<SyntaxValue<NodeList<TypeNode<TypedPhase>> | null>, Root>(cursor, fields, "typeArguments", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxList(next, (next, done) => readSyntaxReference(next, ports.TypeNode, done), "NodeList", done), done), typeArgumentsValue =>
     fieldText<SyntaxValue<NodeList<Expression<TypedPhase>> | null>, Root>(cursor, fields, "arguments", (next, done) => readNullableSyntax(next, (next, done) => readSyntaxList(next, (next, done) => readSyntaxReference(next, ports.Expression, done), "NodeList", done), done), argumentsValue =>
-    fieldText<TypedApplication, Root>(cursor, fields, "tsonic", readTypedApplicationText, tsonicValue =>
+    fieldText<TypedPhase["NewExpression"], Root>(cursor, fields, "tsonic", readTypedClassConstructionText, tsonicValue =>
     finishSyntaxRecord<NewExpression<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(expressionValue, expressionResolved => resolveSyntaxValue(typeArgumentsValue, typeArgumentsResolved => resolveSyntaxValue(argumentsValue, argumentsResolved => ({ ...header, kind, expression: expressionResolved, typeArguments: typeArgumentsResolved, arguments: argumentsResolved, tsonic: tsonicValue })))),
     }, finish))))));
@@ -287,7 +290,7 @@ export function readMetaPropertySyntax<Root>(cursor: Cursor, ports: SyntaxReadPo
 export function readNonNullExpressionSyntax<Root>(cursor: Cursor, ports: SyntaxReadPorts, kind: "NonNullExpression", finish: (value: SyntaxValue<NonNullExpression<TypedPhase>>) => TextStep<Root>): TextStep<Root> {
   return readSyntaxRecord(cursor, (fields, header) =>
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "expression", (next, done) => readSyntaxReference(next, ports.Expression, done), expressionValue =>
-    fieldText<TypedValue, Root>(cursor, fields, "tsonic", readTypedValueText, tsonicValue =>
+    fieldText<TypedPhase["NonNullExpression"], Root>(cursor, fields, "tsonic", readTypedValueOccurrenceText, tsonicValue =>
     finishSyntaxRecord<NonNullExpression<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(expressionValue, expressionResolved => ({ ...header, kind, expression: expressionResolved, tsonic: tsonicValue })),
     }, finish))));
@@ -337,7 +340,7 @@ export function readTaggedTemplateExpressionSyntax<Root>(cursor: Cursor, ports: 
 export function readParenthesizedExpressionSyntax<Root>(cursor: Cursor, ports: SyntaxReadPorts, kind: "ParenthesizedExpression", finish: (value: SyntaxValue<ParenthesizedExpression<TypedPhase>>) => TextStep<Root>): TextStep<Root> {
   return readSyntaxRecord(cursor, (fields, header) =>
     fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "expression", (next, done) => readSyntaxReference(next, ports.Expression, done), expressionValue =>
-    fieldText<TypedValue, Root>(cursor, fields, "tsonic", readTypedValueText, tsonicValue =>
+    fieldText<TypedPhase["ParenthesizedExpression"], Root>(cursor, fields, "tsonic", readTypedValueOccurrenceText, tsonicValue =>
     finishSyntaxRecord<ParenthesizedExpression<TypedPhase>, Root>(cursor, fields, {
       resolve: () => resolveSyntaxValue(expressionValue, expressionResolved => ({ ...header, kind, expression: expressionResolved, tsonic: tsonicValue })),
     }, finish))));

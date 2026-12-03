@@ -1,11 +1,15 @@
 import type { Violation } from "../diag/contract.js";
-import type { LocalId, NodeId, PlaceId, SigId, TyId } from "../ids/contract.js";
+import type { DefId, LocalId, NodeId, PlaceId, SigId, TyId } from "../ids/contract.js";
 import { localId, placeId } from "../ids/index.js";
-import type { ExactRational, LiteralValue, TypeTerm } from "../ir-types/contract.js";
-import { literalCompatibilityOf } from "../ir-types/index.js";
-import type { MirBlock, MirBody, MirLocal, MirOperand, MirRule, MirRvalue, MirTerminator, MirVerificationContext, MirViolationSite } from "./contract.js";
-import { chargeWork, controlEdges, densePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
-import type { ControlEdge, SourceNode, WorkMeter } from "./verify-control.js";
+import type { Expression } from "../ir-hir/contract.js";
+import type { ParameterMapping } from "../ir-infer/contract.js";
+import type { TypedPhase } from "../ir-tir/contract.js";
+import { classConstructionOf } from "../ir-tir/index.js";
+import type { ExactRational, LiteralValue, Signature, TypeTerm } from "../ir-types/contract.js";
+import { literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf } from "../ir-types/index.js";
+import type { MirBlock, MirBody, MirLocal, MirOperand, MirRule, MirRvalue, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
+import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
+import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
 import type { SignatureReference, TypeReference } from "./verify-types.js";
 import { ownershipOfMode } from "./local-ownership.js";
 
@@ -25,8 +29,11 @@ export function rvalueOperands(value: MirRvalue): readonly MirOperand[] {
 
 export function terminatorOperands(terminator: MirTerminator): readonly MirOperand[] {
   const operands: MirOperand[] = [];
+  const exception = (unwind: MirUnwind): void => {
+    if (unwind.kind === "handler" && unwind.exception !== null) operands.push({ kind: "place", place: unwind.exception });
+  };
   switch (terminator.kind) {
-    case "goto": case "unreachable": return operands;
+    case "goto": case "unreachable": case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": return operands;
     case "return": if (terminator.value !== null) operands.push(terminator.value); return operands;
     case "switch": return [terminator.operand];
     case "call":
@@ -43,7 +50,13 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       for (const operand of terminator.operands) operands.push(operand);
       if (terminator.destination !== null) operands.push({ kind: "place", place: terminator.destination });
       break;
+    case "class-allocate": operands.push({ kind: "place", place: terminator.destination }); break;
     case "check": operands.push({ kind: "place", place: terminator.place }); break;
+    case "array-start":
+      if (terminator.range !== null) operands.push(terminator.range);
+      exception(terminator.extentFailure);
+      exception(terminator.allocationFailure);
+      return operands;
     case "await": operands.push(terminator.operand, { kind: "place", place: terminator.destination }); break;
     case "yield":
       if (terminator.operand !== null) operands.push(terminator.operand);
@@ -53,8 +66,9 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       operands.push(terminator.iterator, { kind: "place", place: terminator.destination }, { kind: "place", place: terminator.return.destination });
       break;
     case "throw": operands.push(terminator.operand); break;
+    case "unwind-propagate": break;
   }
-  if (terminator.unwind.kind === "handler") operands.push({ kind: "place", place: terminator.unwind.exception });
+  exception(terminator.unwind);
   return operands;
 }
 
@@ -68,9 +82,13 @@ export interface PlaceLocation {
   readonly indices: IndexChain | null;
 }
 
-export function placeLocations(body: MirBody): ReadonlyMap<PlaceId, PlaceLocation> {
+export function placeLocations(body: MirBody, meter: WorkMeter): ReadonlyMap<PlaceId, PlaceLocation> | null {
+  if (!admitWork(meter, 1)) return null;
   const locations = new Map<PlaceId, PlaceLocation>();
-  for (const [position, place] of body.places.entries()) {
+  const places = body.places;
+  for (let position = 0; position < places.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const place = places[position];
     if (place === undefined || !Object.is(place.id, position)) continue;
     switch (place.base.kind) {
       case "static": locations.set(place.id, { root: null, indices: null }); break;
@@ -360,7 +378,7 @@ interface StorageReading {
  * outgoing edge of a block read again. When the account is exhausted nothing is reported.
  */
 export function verifyStorage(
-  body: MirBody, places: ReadonlyMap<PlaceId, PlaceLocation>, meter: WorkMeter,
+  body: MirBody, places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   // The empty set of the body's width, one node for each level, each charged before it is made; the locals present
   // where an execution starts; and the locals each place's use reaches.
@@ -390,8 +408,8 @@ export function verifyStorage(
     ({ rule: "storage-live-before-use", site, detail: [{ kind: "number", value: local }] });
   // An execution starts at block 0 or at the block of any entry. A block that does not stand at its own position is
   // not read, so what is reachable only through it gets no start and is not judged.
-  const starts = [0, ...body.entries.map(entry => entry.block)];
-  const rankOf = new Int32Array(body.blocks.length).fill(-1);
+  const starts = control.qualified ? control.entries : [0, ...control.entries];
+  const rankOf = new Int32Array(control.length).fill(-1);
   const readings: StorageReading[] = [];
   // Per local, for the block or the record being read: `markedIn` and `usedIn` hold the number of the block and of
   // the record that last marked and last used the local, `liveAfter` what its last marker left.
@@ -400,9 +418,9 @@ export function verifyStorage(
   const usedIn = new Int32Array(body.locals.length);
   let record = 0;
   let last: StorageReading | null = null;
-  for (const ordered of reversePostorder(body, starts)) {
+  for (const ordered of reversePostorder(control, starts)) {
     const block = ordered.block;
-    if (!Object.is(block.id, ordered.position)) continue;
+    if (!control.qualified && !Object.is(block.id, ordered.position)) continue;
     const serial = readings.length + 1;
     const marked: LocalId[] = [];
     const decided: Violation<MirRule, MirViolationSite>[] = [];
@@ -428,23 +446,36 @@ export function verifyStorage(
       }
       return true;
     };
+    const mark = (local: LocalId, live: boolean): void => {
+      if (markedIn[local] !== serial) marked.push(local);
+      markedIn[local] = serial;
+      liveAfter[local] = live ? 1 : 0;
+    };
     for (const [position, statement] of block.statements.entries()) {
       const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: position };
       if (statement.kind === "assign") {
         if (!use([{ kind: "place", place: statement.place }, ...rvalueOperands(statement.value)], site)) return [];
-      } else {
+      } else if (statement.kind === "array-element") {
+        if (!use([statement.operand], site)) return [];
+      } else if (statement.kind === "array-finish") {
+        const start = body.blocks[statement.start]?.terminator;
+        const root = start?.kind === "array-start" ? places.get(start.place)?.root : undefined;
+        if (root != null) mark(root.id, true);
+      } else if (statement.kind !== "array-range") {
         const local = densePosition(statement.local, body.locals.length) ? body.locals[statement.local] : undefined;
         if (local === undefined || !Object.is(local.id, statement.local)) continue;
         if (statement.kind === "storage-dead") requireLive(local.id, site);
-        if (markedIn[local.id] !== serial) marked.push(local.id);
-        markedIn[local.id] = serial;
-        liveAfter[local.id] = statement.kind === "storage-live" ? 1 : 0;
+        mark(local.id, statement.kind === "storage-live");
       }
     }
     if (!use(terminatorOperands(block.terminator), { kind: "instruction", body: body.body, block: block.id, statement: null })) return [];
+    if (block.terminator.kind === "array-start") {
+      const root = places.get(block.terminator.place)?.root;
+      if (root != null) mark(root.id, false);
+    }
     rankOf[ordered.position] = readings.length;
     const reading: StorageReading = { rank: readings.length, block, changes: marked.map(local => ({ local, live: liveAfter[local] === 1 })),
-      decided, awaiting, start: null, waiting: null, read: false, edges: controlEdges(block.terminator), next: null };
+      decided, awaiting, start: null, waiting: null, read: false, edges: control.edgesAt(ordered.position), next: null };
     if (last !== null) last.next = reading;
     last = reading;
     readings.push(reading);
@@ -476,7 +507,7 @@ export function verifyStorage(
         leaving = changed;
       }
       for (const edge of edges) {
-        const target = readings[read(rankOf, edge.target, -1)];
+        const target = readings[read(rankOf, edgePosition(edge), -1)];
         if (target === undefined) continue;
         const before = target.start;
         const met = before === null ? leaving : meetLive(sets, before, leaving);
@@ -499,7 +530,7 @@ export function verifyStorage(
   const late: Violation<MirRule, MirViolationSite>[] = [];
   const answeredIn = new Int32Array(body.locals.length);
   const answer = new Uint8Array(body.locals.length);
-  for (const position of body.blocks.keys()) {
+  for (let position = 0; position < control.length; position += 1) {
     const reading = readings[read(rankOf, position, -1)];
     if (reading === undefined || reading.start === null) continue;
     for (const violation of reading.decided) violations.push(violation);
@@ -522,6 +553,7 @@ export interface ValueVerification {
   readonly violations: readonly Violation<MirRule, MirViolationSite>[];
   readonly types: TypeReference[];
   readonly signatures: SignatureReference[];
+  readonly stages: boolean;
 }
 
 /** Whether a rational is in canonical form: a positive denominator coprime to the numerator; negative zero only for zero. */
@@ -547,7 +579,15 @@ export function verifyValues(
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const types: TypeReference[] = [];
   const signatures: SignatureReference[] = [];
-  if (meter.exhausted) return { violations, types, signatures };
+  const result = { violations, types, signatures, stages: false };
+  let classAllocations: Set<NodeId> | null = null;
+  const hasAllocated = (node: NodeId): boolean => {
+    const known = classAllocations ??= new Set();
+    if (known.has(node)) return true;
+    known.add(node);
+    return false;
+  };
+  if (meter.exhausted) return result;
   const reference = (type: TyId, site: MirViolationSite): boolean => {
     chargeWork(meter, 1);
     if (meter.exhausted) return false;
@@ -562,13 +602,39 @@ export function verifyValues(
   };
   const report = (rule: MirRule, site: MirViolationSite): void => { violations.push({ rule, site, detail: [] }); };
   const term = (type: TyId): TypeTerm | null => densePosition(type, context.types.terms.length) ? context.types.terms[type] ?? null : null;
-  const placeType = (place: PlaceId, site: MirViolationSite): TyId | null => {
+  const selectedStaticField = (node: Expression<TypedPhase>): DefId | null => {
+    if (node.kind !== "PropertyAccessExpression") return null;
+    const phase = node.tsonic;
+    if (phase.role !== "value" && phase.role !== "assignment-target" || phase.selection.kind !== "decided") return null;
+    const location = phase.selection.decision.decision.location;
+    return location.kind === "static" ? location.field.owner : null;
+  };
+  const staticTarget = (target: Expression<TypedPhase>): DefId | null => {
+    while (target.kind === "ParenthesizedExpression") {
+      chargeWork(meter, 1);
+      if (meter.exhausted) return null;
+      target = target.expression;
+    }
+    return target.kind === "Identifier" && target.tsonic.role === "assignment-target" && target.tsonic.resolution.kind === "static"
+      ? target.tsonic.resolution.declaration.owner : selectedStaticField(target);
+  };
+  const staticUpdateTarget = (node: SourceNode["node"] | undefined): DefId | null => {
+    return node?.kind === "PostfixUnaryExpression" || node?.kind === "PrefixUnaryExpression" && node.tsonic.role === "update"
+      ? staticTarget(node.operand) : null;
+  };
+  const placeType = (place: PlaceId, site: MirViolationSite, staticTarget?: DefId | null,
+    staticRule: "static-read-exact" | "static-write-exact" = "static-read-exact", initialize = false): TyId | null => {
     const selected = densePosition(place, body.places.length) ? body.places[place] : undefined;
     if (selected === undefined || !Object.is(selected.id, place)) { report("operand-resolves", site); return null; }
+    if (staticTarget !== undefined && (selected.base.kind === "static" ? selected.base.definition !== staticTarget : staticTarget !== null))
+      report(staticRule, site);
+    if (!initialize && (selected.base.kind === "place" || selected.base.kind === "checked")
+      && selected.base.projection.kind === "initialization-field") report("projection-valid", site);
     return selected.storage;
   };
-  const operandType = (operand: MirOperand, site: MirViolationSite): TyId | null => {
-    if (operand.kind === "place") return placeType(operand.place, site);
+  const operandType = (operand: MirOperand, site: MirViolationSite, readFrom: DefId | null = null): TyId | null => {
+    if (operand.kind === "place") return placeType(operand.place, site, readFrom);
+    if (readFrom !== null) report("static-read-exact", site);
     const constant = densePosition(operand.constant, body.constants.length) ? body.constants[operand.constant] : undefined;
     if (constant === undefined || !Object.is(constant.id, operand.constant)) { report("operand-resolves", site); return null; }
     return constant.type;
@@ -576,12 +642,35 @@ export function verifyValues(
   const match = (actual: TyId | null, expected: TyId, rule: MirRule, site: MirViolationSite): void => {
     if (actual !== null && !Object.is(actual, expected)) report(rule, site);
   };
+  const callArguments = (call: Extract<MirTerminator, { readonly kind: "call" }>, signature: Signature,
+    mappings: readonly ParameterMapping[], hasSource: boolean, site: MirViolationSite): void => {
+    if (signature.parameters.length !== call.arguments.length) report("call-arguments-total", site);
+    let omitting = false;
+    for (const [position, argument] of call.arguments.entries()) {
+      const parameter = signature.parameters[position];
+      if (argument.kind === "omitted") {
+        if (parameter === undefined || !parameter.acceptsOmission || parameter.kind === "rest") report("omission-admitted", site);
+        omitting = true;
+        continue;
+      }
+      if (omitting && (parameter === undefined || parameter.kind !== "rest")) report("omission-admitted", site);
+      const actual = argument.kind === "value" ? operandType(argument.operand, site) : placeType(argument.place, site);
+      if (parameter !== undefined) {
+        const mapping = mappings[position];
+        const exact = mapping?.kind === "reference-argument" ? hasSource && argument.kind === "value" && argument.passing === "by-value"
+          && actual === mapping.view.caller && mapping.view.formal === parameter.type : actual === null || Object.is(actual, parameter.type);
+        if (argument.passing !== parameter.passing || !exact)
+          violations.push({ rule: "argument-passing-exact", site, detail: [{ kind: "number", value: position }] });
+      }
+    }
+  };
   const selectedType = (node: SourceNode | undefined): TyId | null => {
     if (node === undefined) return null;
     const payload = node.node.tsonic;
     return payload !== null && "convertedType" in payload ? payload.type : null;
   };
-  const operationResult = (value: MirRvalue & { readonly kind: "unary" | "binary" | "convert" }, site: MirViolationSite): TyId | null => {
+  const operationResult = (value: MirRvalue & { readonly kind: "unary" | "binary" | "convert" }, source: SourceNode | undefined,
+    site: MirViolationSite): TyId | null => {
     const decision = value.operation.decision;
     const operands = rvalueOperands(value);
     for (let position = 0; position < decision.operands.length; position += 1) {
@@ -597,6 +686,49 @@ export function verifyValues(
       if (expected !== undefined) match(actual, expected, "operation-selected", site);
     }
     if (!reference(decision.result, site)) return null;
+    const identity = decision.operation;
+    if (identity.kind === "absence-test" && value.kind === "binary") {
+      if (!admitWork(meter, 1)) return null;
+      const left = decision.operands[0];
+      const right = decision.operands[1];
+      const result = term(decision.result);
+      const first = left === undefined ? undefined : term(left) ?? undefined;
+      const second = right === undefined ? undefined : term(right) ?? undefined;
+      const optional = first?.kind === "optional" ? first : second?.kind === "optional" ? second : null;
+      let qualifiedPresent: TyId | null = null;
+      if (optional !== null && term(optional.value)?.kind === "shape") {
+        if (!admitWork(meter, 1)) return null;
+        const occurrence = source?.node;
+        const selected = occurrence?.kind === "BinaryExpression" && occurrence.tsonic.role === "comparison"
+          && occurrence.tsonic.operation.kind === "decided" ? occurrence.tsonic.operation.decision.decision : null;
+        if (selected?.kind === "selected" && selected.operation.kind === "absence-test" && selected.operation.negated === identity.negated
+          && selected.operands.length === 2 && selected.operands[0] === left && selected.operands[1] === right && selected.result === decision.result)
+          qualifiedPresent = optional.value;
+      }
+      const comparison = nativeAbsenceComparisonOf(first, second, term, qualifiedPresent);
+      if (meter.exhausted) return null;
+      if (comparison !== "native-absence" || decision.execution.kind !== "pure" || result?.kind !== "primitive" || result.primitive !== "bool")
+        report("operation-selected", site);
+    }
+    if (identity.kind === "array-extent") {
+      if (!admitWork(meter, 1)) return null;
+      const receiver = decision.operands[0];
+      const carrier = receiver === undefined ? null : term(receiver);
+      const result = term(decision.result);
+      const occurrence = source?.node;
+      const expression = occurrence?.kind === "PropertyAccessExpression" ? occurrence.expression : null;
+      const local = expression?.kind === "Identifier" && expression.tsonic.role === "value"
+        && expression.tsonic.resolution.kind === "local" ? expression.tsonic.resolution.local : null;
+      const actual = value.kind === "unary" && value.operand.kind === "place" ? body.places[value.operand.place]?.base : null;
+      const actualLocal = actual?.kind === "local" ? body.locals[actual.local]?.source : null;
+      if (value.kind !== "unary" || decision.execution.kind !== "pure" || decision.operands.length !== 1
+        || (carrier?.kind !== "array" && carrier?.kind !== "fixed-array") || result?.kind !== "primitive"
+        || result.primitive !== nativeArrayExtentOf(context.selectedNativeFacts.arrayExtents, carrier.kind)
+        || identity.holding !== nativeCarrierHoldingOf(context.selectedNativeFacts.carrierHolding, carrier.kind)
+        || identity.holding === "in-place" && actual === null
+        || local !== null && (actualLocal?.body !== local.body || actualLocal.local !== local.local))
+        report("operation-selected", site);
+    }
     if (value.kind === "convert") {
       if (!reference(value.to, site)) return null;
       match(decision.result, value.to, "operation-selected", site);
@@ -605,14 +737,47 @@ export function verifyValues(
   };
   const rvalueType = (value: MirRvalue, node: SourceNode | undefined, site: MirViolationSite): TyId | null => {
     switch (value.kind) {
-      case "use": return operandType(value.operand, site);
-      case "unary": case "binary": case "convert": return operationResult(value, site);
+      case "use": {
+        const source = node?.node;
+        const selected = source?.kind === "Identifier" ? source.tsonic : null;
+        if (selected !== null && (selected.role === "value" || selected.role === "assignment-target") && selected.resolution.kind === "static") {
+          const read = selected.role === "value" ? selected.type : selected.access.kind === "read-write" ? selected.access.read : null;
+          if (read !== null) {
+            const actual = operandType(value.operand, site, selected.resolution.declaration.owner);
+            match(actual, read, "static-read-exact", site);
+            return actual;
+          }
+        }
+        if (source?.kind === "PropertyAccessExpression") {
+          const field = selectedStaticField(source);
+          const phase = source.tsonic;
+          const read = phase.role === "value" ? phase.type
+            : phase.role === "assignment-target" && phase.access.kind === "read-write" ? phase.access.read : null;
+          if (field !== null && read !== null) {
+            const actual = operandType(value.operand, site, field);
+            match(actual, read, "static-read-exact", site);
+            return actual;
+          }
+        }
+        return operandType(value.operand, site);
+      }
+      case "unary": case "binary": case "convert": return operationResult(value, node, site);
       case "aggregate": {
         const expected = selectedType(node);
         if (expected !== null) match(value.type, expected, "operation-selected", site);
         const selected = term(value.type);
         const aggregate = value.aggregate;
         const operands = rvalueOperands(value);
+        const authored = node?.node;
+        if (aggregate.kind === "tuple" && authored?.kind === "ArrayLiteralExpression") {
+          const phase = authored.tsonic;
+          const construction = phase.role === "value" && phase.construction.kind === "decided" ? phase.construction.decision.decision : null;
+          if (construction?.operation.kind !== "array-construction" || construction.execution.kind !== "pure"
+            || construction.result !== value.type || construction.operands.length !== operands.length
+            || construction.operation.parts.length !== operands.length || authored.elements.nodes.length !== operands.length
+            || nativeCarrierHoldingOf(context.selectedNativeFacts.carrierHolding, "tuple") !== "in-place")
+            report("operation-selected", site);
+        }
         switch (aggregate.kind) {
           case "array": case "tuple": case "fixed-array": {
             if (selected !== null && selected.kind !== aggregate.kind) report("assignment-type", site);
@@ -679,11 +844,11 @@ export function verifyValues(
   };
   for (let position = 0; position < body.locals.length; position += 1) {
     chargeWork(meter, 1);
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     const local = body.locals[position];
     if (local === undefined) continue;
     const site: MirViolationSite = { kind: "local", body: body.body, local: local.id };
-    if (!reference(local.storage, site)) return { violations, types, signatures };
+    if (!reference(local.storage, site)) return result;
     if (local.role.kind === "completion") {
       const selected = term(local.storage);
       if (selected !== null && !(selected.kind === "primitive" && selected.primitive === "int32")) report("completion-selector-total", site);
@@ -692,6 +857,7 @@ export function verifyValues(
   // A literal constant is a value of its declared type: `literalHolds` below states what each declared type holds.
   const literalHeld = (value: LiteralValue, type: TyId): boolean => {
     const result = literalCompatibilityOf(context.types, type, value, context.selectedNativeFacts, {
+      numericRepresentation: "literal-operand",
       typeOf: selected => {
         chargeWork(meter, 1);
         return meter.exhausted ? null : context.types.terms[selected];
@@ -712,34 +878,51 @@ export function verifyValues(
   };
   for (let position = 0; position < body.constants.length; position += 1) {
     chargeWork(meter, 1);
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     const constant = body.constants[position];
     if (constant === undefined) continue;
     const site: MirViolationSite = { kind: "constant", body: body.body, constant: constant.id };
-    if (!reference(constant.type, site)) return { violations, types, signatures };
+    if (!reference(constant.type, site)) return result;
     // A number literal's rational is checked for canonical form first, once, whatever the declared type.
     const literal = constant.value.kind === "literal" ? constant.value.value : null;
     const invalid = literal !== null && (literal.kind === "number" && !canonicalRational(literal.value, meter)
       || !literalHeld(literal, constant.type));
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     if (invalid) report("constant-type", site);
   }
   for (let position = 0; position < body.places.length; position += 1) {
     chargeWork(meter, 1);
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     const place = body.places[position];
     if (place === undefined) continue;
     const site: MirViolationSite = { kind: "place", body: body.body, place: place.id };
-    if (!reference(place.storage, site)) return { violations, types, signatures };
+    if (!reference(place.storage, site)) return result;
     if (place.base.kind !== "place" && place.base.kind !== "checked" || !densePosition(place.base.place, position)) continue;
     const parent = body.places[place.base.place];
     if (parent === undefined || !Object.is(parent.id, place.base.place)) continue;
+    if ((parent.base.kind === "place" || parent.base.kind === "checked") && parent.base.projection.kind === "initialization-field")
+      report("projection-valid", site);
     const parentTerm = term(parent.storage);
     const projection = place.base.projection;
     let projected: TyId | null = null;
     switch (projection.kind) {
       case "field": break;
+      case "initialization-field": {
+        if (!admitWork(meter, 2)) return result;
+        const node = place.base.tir.body === body.body ? findSourceNode(nodes, place.base.tir.node)?.node : undefined;
+        const plan = classConstructionOf(node);
+        const step = plan !== null && densePosition(projection.placement, plan.steps.length) ? plan.steps[projection.placement] : undefined;
+        if (place.base.kind !== "place" || step?.kind !== "initialize-field" || step.declaration.owner !== projection.field.owner
+          || step.declaration.node !== projection.field.node || parent.storage !== plan?.receiver.storage)
+          report("projection-valid", site);
+        break;
+      }
       case "element":
+        if (place.base.tir.body === context.source.body) {
+          const source = findSourceNode(nodes, place.base.tir.node);
+          if (source?.node.kind === "BindingElement" && (source.bindingOrdinal === null || source.bindingOrdinal !== projection.index
+            || source.node.tsonic.role === "hole" || place.base.kind !== "place")) report("projection-valid", site);
+        }
         if (parentTerm !== null) {
           if (parentTerm.kind === "tuple") {
             const element = densePosition(projection.index, parentTerm.elements.length) ? parentTerm.elements[projection.index] : undefined;
@@ -752,8 +935,15 @@ export function verifyValues(
           } else report("projection-valid", site);
         }
         break;
-      case "index":
-        operandType(projection.operand, site);
+      case "index": {
+        const key = operandType(projection.operand, site);
+        const source = place.base.tir.body === context.source.body ? findSourceNode(nodes, place.base.tir.node)?.node : undefined;
+        if (source?.kind === "ElementAccessExpression" && "index" in source.tsonic) {
+          const selected = source.tsonic.index;
+          if (key !== selected.key || parent.storage !== selected.receiver
+            || place.storage !== (source.tsonic.role === "value" ? selected.read : selected.write))
+            report("projection-type", site);
+        }
         if (projection.operand.kind === "constant") {
           const constant = densePosition(projection.operand.constant, body.constants.length) ? body.constants[projection.operand.constant] : undefined;
           if (constant !== undefined && Object.is(constant.id, projection.operand.constant) && constant.value.kind === "metadata")
@@ -764,6 +954,7 @@ export function verifyValues(
           else if (parentTerm.kind !== "shape" && parentTerm.kind !== "declared" && parentTerm.kind !== "construction-reference") report("projection-valid", site);
         }
         break;
+      }
       case "capture":
         if (!densePosition(projection.index, context.source.captures.length)) report("capture-location-exact", site);
         break;
@@ -773,6 +964,23 @@ export function verifyValues(
         const node = place.base.tir.body === context.source.body ? findSourceNode(nodes, place.base.tir.node) : undefined;
         const expected = selectedType(node);
         if (expected !== null) match(place.storage, expected, "projection-type", site);
+        const source = node?.node;
+        if (source?.kind === "BindingElement" && source.tsonic.role === "field-binding"
+          && (source.tsonic.present !== place.storage || source.tsonic.field.decision.read !== parent.storage))
+          report("projection-type", site);
+        const payload = source?.tsonic;
+        const narrowing = payload != null && "narrowing" in payload ? payload.narrowing : null;
+        if (narrowing?.kind === "narrowed") {
+          if (narrowing.source !== parent.storage || narrowing.failure !== context.selectedNativeFacts.absentAccessFailure)
+            report("projection-type", site);
+          if (source?.kind === "Identifier" && source.tsonic.role === "value") {
+            if (!admitWork(meter, 1)) return result;
+            const local = parent.base.kind === "local" ? body.locals[parent.base.local]?.source : null;
+            const resolution = source.tsonic.resolution;
+            if (resolution.kind !== "local" || local?.body !== resolution.local.body || local.local !== resolution.local.local)
+              report("projection-type", site);
+          }
+        }
         break;
       }
     }
@@ -780,28 +988,53 @@ export function verifyValues(
   }
   for (let blockPosition = 0; blockPosition < body.blocks.length; blockPosition += 1) {
     chargeWork(meter, 1);
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     const block = body.blocks[blockPosition];
     if (block === undefined) continue;
     for (let position = 0; position < block.statements.length; position += 1) {
       chargeWork(meter, 1);
-      if (meter.exhausted) return { violations, types, signatures };
+      if (meter.exhausted) return result;
       const statement = block.statements[position];
       if (statement === undefined) continue;
       const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: position };
       if (statement.kind === "assign") {
         const source = statement.tir.body === context.source.body ? findSourceNode(nodes, statement.tir.node) : undefined;
         const actual = rvalueType(statement.value, source, site);
-        if (meter.exhausted) return { violations, types, signatures };
-        const expected = placeType(statement.place, site);
+        if (meter.exhausted) return result;
+        const authored = source?.node;
+        const binding = authored?.kind === "BindingElement" && authored.tsonic.role === "binding" && authored.tsonic.initializer === null
+          ? authored.tsonic.declaration : null;
+        if (binding !== null) {
+          const operand = statement.value.kind === "use" && statement.value.operand.kind === "place" ? statement.value.operand.place : null;
+          const projected = operand !== null && densePosition(operand, body.places.length) ? body.places[operand]?.base : undefined;
+          if (projected?.kind !== "place" || projected.projection.kind !== "element"
+            || projected.tir.body !== statement.tir.body || projected.tir.node !== statement.tir.node) report("projection-valid", site);
+          if (binding.kind === "local") {
+            const destination = densePosition(statement.place, body.places.length) ? body.places[statement.place]?.base : undefined;
+            const local = destination?.kind === "local" && densePosition(destination.local, body.locals.length)
+              ? body.locals[destination.local]?.source : undefined;
+            if (local?.body !== binding.local.body || local.local !== binding.local.local) report("local-storage-exact", site);
+          }
+        }
+        const target = authored?.kind === "BinaryExpression" && authored.tsonic.role === "assignment"
+          && (authored.tsonic.calculation === null || statement.value.kind === "use")
+          ? staticTarget(authored.left)
+          : authored?.kind === "VariableDeclaration" && "declaration" in authored.tsonic && authored.tsonic.declaration.kind === "definition"
+            ? authored.tsonic.declaration.definition : binding?.kind === "definition" ? binding.definition
+              : statement.value.kind === "use" ? staticUpdateTarget(authored) : null;
+        if (meter.exhausted) return result;
+        const expected = placeType(statement.place, site, target, "static-write-exact");
         if (expected !== null) match(actual, expected, "assignment-type", site);
-      } else {
+      } else if (statement.kind === "array-element") {
+        result.stages = true;
+        operandType(statement.operand, site);
+      } else if (statement.kind === "storage-live" || statement.kind === "storage-dead") {
         const local = densePosition(statement.local, body.locals.length) ? body.locals[statement.local] : undefined;
         if (local === undefined || !Object.is(local.id, statement.local)) report("operand-resolves", site);
-      }
+      } else result.stages = true;
     }
     chargeWork(meter, 1);
-    if (meter.exhausted) return { violations, types, signatures };
+    if (meter.exhausted) return result;
     const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     const terminator = block.terminator;
     const sourceNode = terminator.tir.body === context.source.body ? findSourceNode(nodes, terminator.tir.node) : undefined;
@@ -819,7 +1052,57 @@ export function verifyValues(
         }
         break;
       case "check": placeType(terminator.place, site); break;
+      case "class-allocate": {
+        chargeWork(meter, 1);
+        if (meter.exhausted) return result;
+        const source = sourceNode?.node;
+        const plan = source?.kind === "NewExpression" ? source.tsonic.classConstruction : null;
+        const actual = placeType(terminator.destination, site);
+        const place = body.places[terminator.destination];
+        const local = place?.base.kind === "local" ? body.locals[place.base.local] : undefined;
+        if (plan === null || plan.decision.execution.kind !== "allocation"
+          || actual !== plan.receiver.storage || local?.role.kind !== "temporary"
+          || (plan.decision.execution.failure === "abort" ? terminator.unwind.kind !== "abort"
+            : terminator.unwind.kind !== "handler" && terminator.unwind.kind !== "carry" && terminator.unwind.kind !== "escape")
+          || hasAllocated(terminator.tir.node))
+          report("operation-selected", site);
+        break;
+      }
+      case "array-start":
+        result.stages = true;
+        placeType(terminator.place, site);
+        if (terminator.range !== null) operandType(terminator.range, site);
+        break;
       case "call": {
+        if (terminator.callee.kind === "construction") {
+          if (!admitWork(meter, 1)) return result;
+          const plan = classConstructionOf(sourceNode?.node);
+          const placement = terminator.callee.placement;
+          const step = plan !== null && densePosition(placement, plan.steps.length) ? plan.steps[placement] : undefined;
+          if (plan === null || step === undefined) { report("operation-selected", site); break; }
+          if (step.kind === "initialize-field") {
+            if (terminator.arguments.length !== 0) report("call-arguments-total", site);
+            if (terminator.destination === null) report("call-destination-type", site);
+            else placeType(terminator.destination, site, undefined, "static-write-exact", true);
+          } else {
+            const { target } = plan.decision;
+            if (target.kind !== "declared") { report("operation-selected", site); break; }
+            if (!signatureReference(target.signature, site)) return result;
+            const signature = context.types.signatures[target.signature];
+            if (signature !== undefined) callArguments(terminator, signature, target.parameters, true, site);
+            if (terminator.destination !== null) report("call-destination-type", site);
+          }
+          const receiver = terminator.receiver;
+          if (receiver?.kind !== "place") report("call-receiver-exact", site);
+          else {
+            match(placeType(receiver.place, site), plan.receiver.storage, "call-receiver-exact", site);
+            const place = body.places[receiver.place];
+            const local = place?.base.kind === "local" ? body.locals[place.base.local] : undefined;
+            if (local?.role.kind !== (plan.decision.execution.kind === "allocation" ? "temporary" : "receiver"))
+              report("call-receiver-exact", site);
+          }
+          break;
+        }
         if (terminator.callee.kind === "body") {
           // The signature of an internal body is not a record of this context; operands and the destination resolve.
           for (const capture of terminator.callee.captures) {
@@ -831,18 +1114,26 @@ export function verifyValues(
           }
           if (terminator.receiver !== null) operandType(terminator.receiver, site);
           if (terminator.arguments.length !== 0) report("call-arguments-total", site);
-          if (terminator.destination !== null) placeType(terminator.destination, site);
+          const source = sourceNode?.node;
+          if (source?.kind === "PropertyDeclaration" && source.tsonic.placement === "static") {
+            if (terminator.destination === null) report("static-write-exact", site);
+            else match(placeType(terminator.destination, site, source.tsonic.definition, "static-write-exact"),
+              source.tsonic.storage, "call-destination-type", site);
+          } else if (source?.kind === "ClassStaticBlockDeclaration") {
+            if (terminator.destination !== null) report("call-destination-type", site);
+          } else if (terminator.destination !== null) placeType(terminator.destination, site);
           break;
         }
-        const decision = terminator.callee.resolution.decision;
+        const decision = terminator.callee.kind === "virtual" ? terminator.callee.slot.decision : terminator.callee.resolution.decision;
         if (!signatureReference(decision.api.signature, site) || !signatureReference(decision.advertised.signature, site)
-          || !signatureReference(decision.completion.signature, site)) return { violations, types, signatures };
-        const signature = densePosition(decision.api.signature, context.types.signatures.length) ? context.types.signatures[decision.api.signature] : undefined;
+          || !signatureReference(decision.completion.signature, site)) return result;
+        const signature = densePosition(decision.completion.signature, context.types.signatures.length)
+          ? context.types.signatures[decision.completion.signature] : undefined;
         if (terminator.callee.kind === "indirect") {
           const actual = operandType(terminator.callee.operand, site);
           if (sourceNode !== undefined) {
             const node = sourceNode.node;
-            if (node.kind === "CallExpression" || node.kind === "NewExpression") {
+            if (node.kind === "CallExpression") {
               const payload = node.expression.tsonic;
               if (payload !== null && "convertedType" in payload) match(actual, payload.convertedType, "operation-selected", site);
             }
@@ -853,28 +1144,33 @@ export function verifyValues(
           }
         }
         if (signature !== undefined) {
-          if (signature.receiver === null) {
+          if (terminator.callee.kind === "virtual") {
+            if (terminator.receiver?.kind !== "place") report("call-receiver-exact", site);
+            else {
+              const slot = terminator.callee.slot;
+              match(operandType(terminator.receiver, site), slot.carrier, "call-receiver-exact", site);
+              if (!admitWork(meter, 1)) return result;
+              let authored = findSourceNode(nodes, slot.receiver)?.node;
+              while (authored?.kind === "ParenthesizedExpression") {
+                if (!admitWork(meter, 1)) return result;
+                authored = authored.expression;
+              }
+              const place = body.places[terminator.receiver.place];
+              const root = places.get(terminator.receiver.place)?.root;
+              if (authored?.kind === "ThisKeyword" && (place?.base.kind !== "local" || root?.role.kind !== "receiver"))
+                report("call-receiver-exact", site);
+              if (authored?.kind === "Identifier" && authored.tsonic.role === "value"
+                && authored.tsonic.resolution.kind === "local" && root?.role.kind !== "temporary") {
+                const expected = authored.tsonic.resolution.local;
+                if (place?.base.kind !== "local" || root?.source?.body !== expected.body || root.source.local !== expected.local)
+                  report("call-receiver-exact", site);
+              }
+            }
+          } else if (signature.receiver === null) {
             if (terminator.receiver !== null) { operandType(terminator.receiver, site); report("call-receiver-exact", site); }
           } else if (terminator.receiver === null) report("call-receiver-exact", site);
           else match(operandType(terminator.receiver, site), signature.receiver, "call-receiver-exact", site);
-          if (signature.parameters.length !== terminator.arguments.length) report("call-arguments-total", site);
-          let omitting = false;
-          for (const [position, argument] of terminator.arguments.entries()) {
-            const parameter = signature.parameters[position];
-            if (argument.kind === "omitted") {
-              // A call may omit only what the callee's signature lets be omitted.
-              if (parameter === undefined || !parameter.acceptsOmission || parameter.kind === "rest") report("omission-admitted", site);
-              omitting = true;
-              continue;
-            }
-            // Omitted fixed arguments are a suffix: an entry is named by a count. The rest vector is always supplied.
-            if (omitting && (parameter === undefined || parameter.kind !== "rest")) report("omission-admitted", site);
-            const actual = argument.kind === "value" ? operandType(argument.operand, site) : placeType(argument.place, site);
-            if (parameter !== undefined) {
-              if (argument.passing !== parameter.passing || actual !== null && !Object.is(actual, parameter.type))
-                violations.push({ rule: "argument-passing-exact", site, detail: [{ kind: "number", value: position }] });
-            }
-          }
+          callArguments(terminator, signature, decision.parameters, sourceNode !== undefined, site);
         } else {
           if (terminator.receiver !== null) operandType(terminator.receiver, site);
           for (const argument of terminator.arguments) {
@@ -882,16 +1178,16 @@ export function verifyValues(
             else if (argument.kind === "place") placeType(argument.place, site);
           }
         }
-        if (!reference(decision.result, site)) return { violations, types, signatures };
+        if (!reference(decision.result, site)) return result;
         if (terminator.destination !== null) match(placeType(terminator.destination, site), decision.result, "call-destination-type", site);
         break;
       }
       case "invoke":
         for (let position = 0; position < terminator.operation.decision.operands.length; position += 1) {
           chargeWork(meter, 1);
-          if (meter.exhausted) return { violations, types, signatures };
+          if (meter.exhausted) return result;
           const type = terminator.operation.decision.operands[position];
-          if (type !== undefined && !reference(type, site)) return { violations, types, signatures };
+          if (type !== undefined && !reference(type, site)) return result;
         }
         if (terminator.operands.length !== terminator.operation.decision.operands.length) report("operation-selected", site);
         for (const [position, operand] of terminator.operands.entries()) {
@@ -899,8 +1195,14 @@ export function verifyValues(
           const expected = terminator.operation.decision.operands[position];
           if (expected !== undefined) match(actual, expected, "operation-selected", site);
         }
-        if (!reference(terminator.operation.decision.result, site)) return { violations, types, signatures };
-        if (terminator.destination !== null) match(placeType(terminator.destination, site), terminator.operation.decision.result, "call-destination-type", site);
+        if (!reference(terminator.operation.decision.result, site)) return result;
+        if (terminator.destination !== null) {
+          const target = staticUpdateTarget(sourceNode?.node);
+          if (meter.exhausted) return result;
+          const actual = target === null ? placeType(terminator.destination, site)
+            : placeType(terminator.destination, site, null, "static-write-exact");
+          match(actual, terminator.operation.decision.result, "call-destination-type", site);
+        }
         break;
       case "await": case "yield": case "delegate": {
         if (terminator.kind === "delegate") operandType(terminator.iterator, site);
@@ -913,19 +1215,24 @@ export function verifyValues(
       }
       case "throw": operandType(terminator.operand, site); break;
     }
-    if (terminator.kind !== "goto" && terminator.kind !== "switch" && terminator.kind !== "return" && terminator.kind !== "unreachable"
-      && terminator.unwind.kind === "handler") {
-      const storage = placeType(terminator.unwind.exception, site);
+    const checkException = (unwind: MirUnwind): void => {
+      if (unwind.kind !== "handler" || unwind.exception === null) return;
+      const storage = placeType(unwind.exception, site);
       if (storage !== null) {
         const selected = term(storage);
         if (selected !== null && !(selected.kind === "intrinsic" && selected.intrinsic === "unknown")) report("exception-destination-type", site);
       }
+    };
+    if ("unwind" in terminator) checkException(terminator.unwind);
+    else if (terminator.kind === "array-start") {
+      checkException(terminator.extentFailure);
+      checkException(terminator.allocationFailure);
     }
   }
   chargeWork(meter, 1);
-  if (meter.exhausted) return { violations, types, signatures };
+  if (meter.exhausted) return result;
   const bodySite: MirViolationSite = { kind: "body", body: body.body };
   match(body.result, context.source.completion, "assignment-type", bodySite);
   reference(body.result, bodySite);
-  return { violations, types, signatures };
+  return result;
 }

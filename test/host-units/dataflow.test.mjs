@@ -23,15 +23,9 @@ const caseDirectory = "test/host-cases/dataflow/function";
 const casePaths = readdirSync(resolve(repository, caseDirectory)).filter(name => name.endsWith(".case.json")).sort()
   .map(name => `${caseDirectory}/${name}`);
 const limits = { maximumWork: 1_000_000, maximumResultEntries: 1_000_000 };
-const interfaceNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "ir-mir"];
+const interfaceNames = ["ids", "diag", "ir-types", "ir-hir", "ir-infer", "ir-tir", "ir-mir", "step"];
 const interfaceSources = [...interfaceNames.map(name => `packages/host/src/${name}/contract.ts`),
-  "packages/host/src/diag/index.ts"];
-const declarationSources = [...interfaceSources,
-  "packages/host/src/ir-hir/binding-data.ts", "packages/host/src/ir-hir/capture-data.ts",
-  "packages/host/src/ir-types/native-facts-data.ts", "packages/host/src/ir-types/work.ts",
-  "packages/host/src/ir-types/arena.ts", "packages/host/src/ir-types/data.ts",
-  "packages/host/src/diag/invariant.ts", "packages/host/src/diag/order.ts",
-  "packages/host/src/ids/index.ts", "packages/host/src/ids/identity.ts", "packages/host/src/ids/key.ts"];
+  "packages/host/src/diag/index.ts", "packages/host/src/ir-mir/index.ts"];
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8"))
   .areas.map(area => area.directory);
 const session = new Session();
@@ -146,6 +140,35 @@ function resolution() {
     activation: null,
   };
 }
+
+test("the actual MIR graph admits each case row and target before reading either", () => {
+  const makeBody = () => parsedBody([{ kind: "switch", operand: { kind: "constant", constant: 0 },
+    targets: [{ constant: 0, target: 1 }, { constant: 1, target: 2 }], otherwise: 1 },
+  { kind: "return", value: null }, { kind: "return", value: null }], [[], [], []]);
+  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+    for (let maximum = 0; maximum <= 6; maximum += 1) {
+      const body = makeBody();
+      const first = body.blocks[0].terminator;
+      const reads = [];
+      const rows = first.targets.map((row, index) => ({ ...row, get target() { reads.push(`target:${index}`); return row.target; } }));
+      first.targets = new Proxy(rows, { get(target, property) {
+        if (property === "0" || property === "1") reads.push(`row:${property}`);
+        return Reflect.get(target, property);
+      } });
+      const fallback = first.otherwise;
+      Object.defineProperty(first, "otherwise", { get() { reads.push("otherwise"); return fallback; } });
+      const account = product.createAccount({ maximumWork: 6, maximumResultEntries: 6, [dimension]: maximum });
+      const result = product.graphOfMir(body, account);
+      assert.deepEqual(reads, ["row:0", "target:0", "row:1", "target:1", "otherwise"]
+        .slice(0, maximum < 2 ? 0 : maximum < 3 ? 2 : maximum < 4 ? 4 : 5));
+      if (maximum === 6) complete(result, { kind: "complete", value: { successors: [[1, 2, 1], [], []] } }, "same original MIR edges");
+      else {
+        assert.equal(result, product.accountFailure(account));
+        assert.equal(product.graphOfMir(new Proxy({}, { get() { assert.fail("A sticky stop does not read another body."); } }), account), result);
+      }
+    }
+  }
+});
 
 test("graphOfMir covers every terminator and every failure arm in declared order", () => {
   const operand = { kind: "constant", constant: identities.constId(0) };
@@ -300,6 +323,44 @@ test("every graph work/result-entry limit admits its hand-derived boundary and r
       complete(entry.run({ maximumWork: entry.work, maximumResultEntries }),
         { kind: "resource-limit", dimension: "result-entries", maximum: maximumResultEntries },
         `${entry.name} result entries ${maximumResultEntries}`);
+    }
+  }
+});
+
+test("pure graph construction pays for each indexed successor row before reading it", () => {
+  const expectedReads = [[1, "row:0"], [2, "row:1"], [3, "row:2"], [5, "edge:0:0"], [6, "edge:0:1"],
+    [7, "edge:0:2"], [9, "edge:1:0"]];
+  const exact = { maximumWork: 16, maximumResultEntries: 6 };
+  for (const [field, dimension] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
+    for (let maximum = 0; maximum <= exact[field]; maximum += 1) {
+      const rows = [[2, 1, 2], [2], []];
+      const reads = [];
+      const successors = new Proxy(rows.map((row, index) => new Proxy(row, {
+        get(target, property) {
+          if (typeof property === "string" && /^[0-9]+$/.test(property)) reads.push(`edge:${index}:${property}`);
+          return Reflect.get(target, property);
+        },
+      })), {
+        get(target, property) {
+          if (typeof property === "string" && /^[0-9]+$/.test(property)) reads.push(`row:${property}`);
+          return Reflect.get(target, property);
+        },
+      });
+      const account = product.createAccount({ ...exact, [field]: maximum });
+      const result = product.predecessors({ successors }, account);
+      const admitted = field === "maximumWork" ? maximum : maximum < rows.length ? 0 : exact.maximumWork;
+      assert.deepEqual(reads, expectedReads.filter(([work]) => work <= admitted).map(([, read]) => read),
+        `pure graph ${dimension} ${maximum}`);
+      if (maximum === exact[field]) {
+        complete(result, { kind: "complete", value: [[], [0], [0, 1]] }, "exact graph costs and predecessor order");
+        assert.equal(product.remainingWork(account), 0);
+      } else {
+        complete(result, { kind: "resource-limit", dimension, maximum }, "pure graph refuses without a partial result");
+        assert.equal(result === product.accountFailure(account), true);
+        assert.equal(product.predecessors({
+          get successors() { assert.fail("A stopped graph does not read another successor vector."); },
+        }, account) === result, true);
+      }
     }
   }
 });
@@ -560,6 +621,286 @@ test("backward preserves original duplicate successor slots and seeds each reach
   complete(product.solve(exits, 0, scalarProblem("backward"), product.createAccount(limits)), { kind: "complete", value: {
     entry: [1, 1, 1], exit: [1, 1, 1], reachable: [true, true, true],
   } }, "both reachable exits receive the boundary; source block does not receive a fabricated seed");
+});
+
+const finiteCleanup = "try { if (flag) return flag; throw flag; } finally { if (flag) flag = !flag; }";
+const nonfiniteCleanup = "try { return flag; } finally { for (;;) { flag = !flag; } }";
+
+async function authoredCleanupBody(statements, returns, unwinds) {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const source = `export function run(flag: boolean, other: boolean): boolean { ${statements} }`;
+  const input = analysisInput(fixture, "sdk-minimal", source, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", source);
+  const selected = published.value.modules.find(chapter => chapter.module === input.snapshot.entryPoint).bodies
+    .find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+  assert.ok(selected !== undefined, source);
+  const summary = published.value.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === selected.tir.body && row.key.execution.provided === 2);
+  assert.deepEqual([summary?.returns, summary?.unwinds], [returns, unwinds], source);
+  return selected.mir;
+}
+
+const sumPaths = (state, row) => state | row.state;
+const qualifiedLattice = { bottom: 0, overflow: -1, stateBound: 32, join: (left, right) => left | right,
+  equals: Object.is, isOverflow: state => state === -1 };
+const successorRows = (...pairs) => pairs.map(([target, state]) => ({ target, state }));
+
+function qualifiedProblem(direction, onResume = () => {}) {
+  return { direction, lattice: qualifiedLattice, boundary: 1, statement: (statement, state) => state,
+    terminator: direction === "forward" ? (term, state, account, block, resumed) => {
+      if (resumed !== null) {
+        onResume(resumed, state);
+        return successorRows([resumed, state]);
+      }
+      switch (term.kind) {
+        case "switch": return [...term.targets.map(row => row.target), term.otherwise]
+          .map((target, index) => ({ target, state: (1 << (index + 1)) | state }));
+        case "goto": return successorRows([term.target, state]);
+        case "cleanup-enter": return successorRows([term.entry, state]);
+        case "throw": assert.equal(term.unwind.kind, "carry"); return successorRows([term.unwind.target, state]);
+        case "return": case "unwind-propagate": return [];
+        default: assert.fail(`unexpected authored terminator ${term.kind}`);
+      }
+    } : (term, successors, boundary) => {
+      if (term.kind === "cleanup-resume") {
+        assert.equal(successors.length, 1);
+        onResume(successors[0].target, successors[0].state);
+      }
+      const end = term.kind === "return" ? 2 : term.kind === "unwind-propagate" ? 4 : 0;
+      return successors.reduce(sumPaths, (boundary ?? 0) | end);
+    } };
+}
+
+function checkQualifiedLimits(body, run, label, expected, work, entries) {
+  const admitted = { maximumWork: work, maximumResultEntries: entries };
+  complete(run(body, product.createAccount(admitted)), { kind: "complete", value: expected },
+    `${label} exact qualified work and result entries`);
+  for (const [field, dimension] of [["maximumWork", "work"], ["maximumResultEntries", "result-entries"]]) {
+    for (let maximum = 0; maximum < admitted[field]; maximum += 1) {
+      const account = product.createAccount({ ...admitted, [field]: maximum });
+      const stop = run(body, account);
+      complete(stop, { kind: "resource-limit", dimension, maximum }, `${label} qualified ${dimension} ${maximum}`);
+      assert.equal(stop === product.accountFailure(account), true);
+      assert.equal(run({ get blocks() { assert.fail("A stopped operation read a MIR body."); } }, account) === stop, true);
+    }
+  }
+}
+
+function checkQualifiedSolveLimits(body, problem, expected, work, entries) {
+  checkQualifiedLimits(body, (actual, account) => product.solve(actual, 2, problem, account), problem.direction, expected, work, entries);
+}
+
+test("MIR graph construction pays for each indexed authored block before reading it", async () => {
+  const original = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  const physical = [0, 1, 2, 3];
+  assert.equal(original.blocks.length, physical.length);
+  const exact = { maximumWork: 152, maximumResultEntries: 47 };
+  const firstQualified = original.blocks.findIndex(block => mir.isMirCompletionControl(block.terminator));
+  assert.ok(firstQualified >= 0);
+  const physicalTerminators = physical.slice(0, firstQualified + 1).map(block => [block + 1, block]);
+  const input = (account, reads, terminators, maximumWork) => ({
+    ...original,
+    blocks: new Proxy(original.blocks.map((block, index) => new Proxy(block, {
+      get(target, property) {
+        if (property === "terminator") terminators.push([maximumWork - product.remainingWork(account), index]);
+        return Reflect.get(target, property);
+      },
+    })), {
+      get(target, property) {
+        if (typeof property === "string" && /^[0-9]+$/.test(property)) {
+          reads.push([maximumWork - product.remainingWork(account), Number(property)]);
+        }
+        return Reflect.get(target, property);
+      },
+    }),
+  });
+  function stopped(result, account, dimension, maximum) {
+    complete(result, { kind: "resource-limit", dimension, maximum }, "MIR graph refuses without a partial result");
+    assert.equal(result === product.accountFailure(account), true);
+    assert.equal(product.solve({
+      get blocks() { assert.fail("A stopped solve does not read another block vector."); },
+    }, 2, qualifiedProblem("forward"), account) === result, true);
+  }
+  for (let maximumWork = 0; maximumWork < physical.length; maximumWork += 1) {
+    const account = product.createAccount({ ...exact, maximumWork });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, physical.slice(0, maximumWork).map(block => [block + 1, block]), `MIR work ${maximumWork}`);
+    assert.deepEqual(terminators, physicalTerminators.filter(([work]) => work <= maximumWork), `MIR terminator work ${maximumWork}`);
+    stopped(result, account, "work", maximumWork);
+  }
+  const account = product.createAccount(exact);
+  const admitted = [];
+  const admittedTerminators = [];
+  complete(product.solve(input(account, admitted, admittedTerminators, exact.maximumWork), 2, qualifiedProblem("forward"), account),
+    { kind: "complete", value: { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1], reachable: [true, true, false, true] } },
+    "the same qualified endless cleanup at its original exact costs");
+  assert.equal(product.remainingWork(account), 0);
+  assert.deepEqual(admitted.slice(0, physical.length), physical.map(block => [block + 1, block]));
+  assert.deepEqual(admittedTerminators.filter(([work]) => work <= physical.length), physicalTerminators);
+  assert.deepEqual(admitted.slice(physical.length).map(([, block]) => block), [0, 1, 3, 3],
+    "qualified traversal reopens physical targets only for their actual occurrences");
+  for (let maximumWork = physical.length; maximumWork < exact.maximumWork; maximumWork += 1) {
+    const account = product.createAccount({ ...exact, maximumWork });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, admitted.filter(([work]) => work <= maximumWork), `qualified MIR work ${maximumWork}`);
+    assert.deepEqual(terminators, admittedTerminators.filter(([work]) => work <= maximumWork), `qualified MIR terminator work ${maximumWork}`);
+    stopped(result, account, "work", maximumWork);
+  }
+  for (let maximumResultEntries = 0; maximumResultEntries < exact.maximumResultEntries; maximumResultEntries += 1) {
+    const account = product.createAccount({ ...exact, maximumResultEntries });
+    const reads = [];
+    const terminators = [];
+    const result = product.solve(input(account, reads, terminators, exact.maximumWork), 2, qualifiedProblem("forward"), account);
+    assert.deepEqual(reads, admitted.slice(0, reads.length), `qualified MIR entries ${maximumResultEntries}`);
+    assert.deepEqual(terminators, admittedTerminators.slice(0, terminators.length), `qualified MIR terminator entries ${maximumResultEntries}`);
+    const setup = physical.length * 3;
+    if (maximumResultEntries < setup + 2) {
+      assert.equal(reads.length, maximumResultEntries < setup ? 0 : physical.length, "solve and control setup use their original entry admissions");
+      assert.deepEqual(terminators, maximumResultEntries < setup ? [] : physicalTerminators);
+    } else assert.ok(reads.length >= physical.length, "funded physical rows are all read before the qualified records");
+    stopped(result, account, "result-entries", maximumResultEntries);
+  }
+});
+
+test("the qualified graph retains actual successive unwind carriers and an endless cleanup at exact limits", async () => {
+  const finite = await authoredCleanupBody(
+    "try { if (flag) throw flag; if (other) throw other; return flag; } finally { if (flag) flag = !flag; }", true, true);
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  checkQualifiedLimits(finite, product.graphOfMir, "finite graph", {
+    successors: [[1, 2], [3], [4, 5], [6], [7], [8], [9, 10], [11], [12, 13], [10], [14], [15, 16], [13], [17], [], [16], [18], [], []],
+    qualification: { blocks: [0, 1, 2, 3, 6, 7, 4, 8, 4, 11, 12, 4, 11, 12, 5, 11, 12, 10, 9], entries: [0] },
+  }, 272, 246);
+  checkQualifiedLimits(nonfinite, product.graphOfMir, "endless graph",
+    { successors: [[1], [2], [2]], qualification: { blocks: [0, 1, 3], entries: [0] } }, 55, 55);
+});
+
+test("graphOfMir carries native array allocation failure through its actual finally", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(await loadFrontFixture(), `
+    export function read(values: Native[], value: Native): Native {
+      try { return [...values, value].length; } finally { value = value; }
+    }
+  `, true, ["read"]);
+  const original = input.snapshot.nativeFacts;
+  const nativeFacts = { ...original, arrayConstruction: { kind: "exact-length", extentFailure: "abort", rangeCopy: "contiguous" },
+    arrayExtents: original.arrayExtents.map(row => row.carrier === "array" ? { ...row, result: "int32" } : row) };
+  const published = analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } });
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.mir.blocks[0]?.terminator.kind === "array-start").mir;
+  const start = body.blocks[0].terminator;
+  assert.deepEqual([start.extentFailure.kind, start.allocationFailure.kind], ["abort", "carry"]);
+  complete(product.graphOfMir(body, product.createAccount(limits)), { kind: "complete", value: {
+    successors: [[1, 2], [3], [4], [5], [6], [], []],
+    qualification: { blocks: [0, 1, 2, 3, 3, 5, 4], entries: [0] },
+  } }, "only allocation follows the unwind continuation; normal return follows its separate cleanup continuation");
+  for (const [maximumResultEntries, expectedReads] of [[4, 0], [5, 1]]) {
+    let reads = 0;
+    const carried = { ...start.allocationFailure, get target() { reads += 1; return start.allocationFailure.target; } };
+    const blocks = [...body.blocks];
+    blocks[0] = { ...blocks[0], terminator: { ...start, allocationFailure: carried } };
+    const account = product.createAccount({ ...limits, maximumResultEntries });
+    const stop = product.graphOfMir({ ...body, blocks }, account);
+    complete(stop, { kind: "resource-limit", dimension: "result-entries", maximum: maximumResultEntries }, "carried edge retention");
+    assert.equal(stop === product.accountFailure(account), true);
+    assert.equal(reads, expectedReads);
+  }
+});
+
+test("authored cleanup preserves qualified successor order and distinct return and unwind states at exact limits", async () => {
+  const finite = await authoredCleanupBody(finiteCleanup, true, true);
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  const forward = [1, 3, 5, 7, 7, 5, 7, 7, 7];
+  const reachable = Array(9).fill(true);
+  const expectedBackward = { entry: [7, 3, 5, 7, 3, 5, 5, 7, 7], exit: [7, 3, 5, 7, 1, 5, 1, 7, 7], reachable,
+    qualifiedSuccessors: [successorRows([1, 3], [2, 5]), successorRows([3, 3]), successorRows([5, 5]),
+      successorRows([7, 3], [8, 3], [7, 5], [8, 5]), , successorRows([3, 5]), ,
+      successorRows([8, 3], [8, 5]), successorRows([4, 3], [6, 5])] };
+  for (const [direction, expected, work, entries, expectedResumes] of [
+    ["forward", { entry: forward, exit: forward, reachable }, 567, 120, [[6, 7], [4, 7]]],
+    ["backward", expectedBackward, 542, 161, [[4, 3], [6, 5]]],
+  ]) {
+    const resumes = [];
+    product.solve(finite, 2, qualifiedProblem(direction, (target, state) => resumes.push([target, state])), product.createAccount(limits));
+    assert.deepEqual(resumes, expectedResumes);
+    checkQualifiedSolveLimits(finite, qualifiedProblem(direction), expected, work, entries);
+  }
+  const nonfiniteReachable = [true, true, false, true];
+  checkQualifiedSolveLimits(nonfinite, qualifiedProblem("forward"), { entry: [1, 1, 0, 1], exit: [1, 1, 0, 1],
+    reachable: nonfiniteReachable }, 152, 47);
+  checkQualifiedSolveLimits(nonfinite, qualifiedProblem("backward"), { entry: [0, 0, 0, 0], exit: [0, 0, 0, 0],
+    reachable: nonfiniteReachable, qualifiedSuccessors: [successorRows([1, 0]), successorRows([3, 0]), , successorRows([3, 0])] },
+  118, 60);
+});
+
+test("authored qualified projection joins written undefined entry and exit independently", async () => {
+  const body = await authoredCleanupBody("try { if (flag) return flag; } finally { flag = !flag; } return flag;", true, false);
+  const lattice = { ...qualifiedLattice, join: (left, right) => {
+    if (left === qualifiedLattice.overflow || right === qualifiedLattice.overflow) return qualifiedLattice.overflow;
+    return left === undefined || right === undefined ? undefined : left | right;
+  } };
+  for (const field of ["entry", "exit"]) {
+    const problem = { direction: "backward", lattice, boundary: 1, statement: (statement, state) => state,
+      terminator: (term, successors, boundary) => {
+        if (term.kind === "cleanup-resume") return field === "entry" ? undefined : 2;
+        if (term.kind === "return" && field === "exit") return undefined;
+        return successors.reduce((state, row) => lattice.join(state, row.state), boundary === null ? 0 : boundary);
+      } };
+    const before = field === "entry" ? undefined : 2;
+    const after = field === "entry" ? 1 : undefined;
+    checkQualifiedSolveLimits(body, problem, {
+      entry: [before, before, before, before, after, after], exit: [before, before, before, after, 1, 1], reachable: Array(6).fill(true),
+      qualifiedSuccessors: [successorRows([1, before], [2, before]), successorRows([3, before]), successorRows([3, before]),
+        successorRows([4, after], [5, after])],
+    }, 282, 98);
+  }
+});
+
+test("qualified transfer charges before reading each real statement slot in either direction", async () => {
+  const nonfinite = await authoredCleanupBody(nonfiniteCleanup, false, false);
+  for (const [direction, tape, work, entries] of [
+    ["forward", [[0, 0, 89], [0, 1, 91], [3, 0, 119], [3, 1, 121], [3, 2, 123], [3, 0, 138], [3, 1, 140], [3, 2, 142]], 152, 47],
+    ["backward", [[3, 2, 85], [3, 1, 87], [3, 0, 89], [0, 1, 107], [0, 0, 109]], 118, 60],
+  ]) for (const maximumWork of new Set([work, ...tape.flatMap(([, , reached]) => [reached - 1, reached])])) {
+    const expected = tape.filter(([, , reached]) => reached <= maximumWork);
+    const account = product.createAccount({ maximumWork, maximumResultEntries: entries });
+    const observed = [];
+    const transferred = [];
+    const blocks = nonfinite.blocks.map(block => ({ ...block, statements: block.statements.map(statement => statement) }));
+    for (const block of blocks) block.statements.forEach((statement, index) => {
+      Object.defineProperty(block.statements, index, { get() {
+        const next = expected[observed.length];
+        assert.deepEqual([block.id, index, maximumWork - product.remainingWork(account)], next,
+          `${direction} at ${maximumWork}: the next unread sibling must stay unread`);
+        observed.push(next);
+        return statement;
+      } });
+    });
+    const problem = { ...qualifiedProblem(direction), statement: (statement, state, actual, block, position) => {
+      assert.equal(actual === account, true);
+      assert.equal(statement === nonfinite.blocks[block].statements[position], true);
+      transferred.push([block, position, maximumWork - product.remainingWork(account)]);
+      return state;
+    } };
+    const result = product.solve({ ...nonfinite, blocks }, 2, problem, account);
+    assert.deepEqual(observed, expected);
+    assert.deepEqual(transferred, expected);
+    if (maximumWork === work) assert.equal(result.kind, "complete");
+    else {
+      complete(result, { kind: "resource-limit", dimension: "work", maximum: maximumWork }, direction);
+      assert.equal(result === product.accountFailure(account), true);
+    }
+  }
 });
 
 test("solve retains actual block and statement positions when the same native object occurs more than once", () => {
@@ -1027,7 +1368,7 @@ test("the actual same account propagates original callback diagnostics before ev
   const diag = await import("../../packages/host/dist/diag/index.js");
   const makeRefusal = () => ({ kind: "refused", diagnostics: [{
     code: { kind: "host", name: diag.hostDiagnosticCode("TSONIC_COMPILER_RESOURCE_LIMIT"), rendered: "TSONIC_COMPILER_RESOURCE_LIMIT" },
-    severity: "error", site: { kind: "none" }, source: "analyses/origins", evidence: [],
+    severity: "error", site: { kind: "none" }, source: "analyses/body", evidence: [],
     message: "The constructed callback refused its actual projection bound.", arguments: [], related: [], fix: null,
   }] });
   const body = parsedBody([{ kind: "goto", target: identities.blockId(1) }, { kind: "return", value: null }],
@@ -1107,11 +1448,43 @@ test("graph projection charges every row and edge before output growth and respe
   }
 });
 
+test("owned row order stays stable and returns the exact first comparison stop", () => {
+  const rows = [3, 3, 0, 1].map((key, index) => ({ key, index }));
+  const limits = { maximumWork: 100, maximumResultEntries: 2 + 2 * rows.length };
+  const sorted = product.orderRows(rows, (left, right) => left.key - right.key, product.createAccount(limits));
+  assert.equal(sorted.kind, "complete");
+  assert.equal(sorted.value.every((row, index) => row === rows[[2, 3, 0, 1][index]]), true);
+  const cheap = product.createAccount({ ...limits, maximumResultEntries: limits.maximumResultEntries - 1 });
+  assert.equal(product.orderRows(rows, () => assert.fail("The sort must reserve before comparing."), cheap), product.accountFailure(cheap));
+  const account = product.createAccount({ ...limits, maximumWork: 8 });
+  let reads = 0;
+  const stopped = product.orderRows(rows, () => {
+    reads += 1;
+    return product.chargeWork(account, 1) ?? 0;
+  }, account);
+  assert.equal(stopped, product.accountFailure(account));
+  assert.equal(stopped.dimension, "work");
+  assert.equal(reads, 1);
+});
+
 test("exact account-owned public inventory and complete nine-source owner compile in fresh strict isolation", async () => {
-  complete(Object.keys(product).sort(), ["dominators", "graphOfMir", "naturalLoops", "orderGraph", "predecessors", "solve",
+  complete(Object.keys(product).sort(), ["dominators", "graphOfMir", "naturalLoops", "orderGraph", "orderRows", "predecessors", "solve",
     "stronglyConnectedComponents", "createAccount", "chargeWork", "chargeResultEntries", "accountFailure", "remainingWork", "refuseAccount"].sort(), "no legacy public path or unreceived runtime port");
   const deps = isolationDeps(tooling, quarantineRoots);
   const module = hostCatalogue.find(module => module.name === "dataflow");
+  const allowed = new Set(module.imports);
+  for (const name of module.imports) for (const dependency of hostCatalogue.find(owner => owner.name === name).imports) allowed.add(dependency);
+  const inputs = new Map();
+  for (const owner of hostCatalogue) {
+    if (owner !== module && !allowed.has(owner.name)) continue;
+    for (const path of deps.enumerate(resolve(repository, owner.directory))) {
+      if (path.endsWith(".ts")) inputs.set(relative(repository, path), readFileSync(path, "utf8"));
+    }
+  }
+  const graph = await deps.graph(inputs);
+  const required = new Set([...sourceFiles, ...interfaceSources]);
+  for (const path of required) for (const edge of graph) if (edge.source === path && edge.target !== null) required.add(edge.target);
+  const declarationSources = [...required].filter(path => !sourceFiles.includes(path));
   const report = await compileIsolated(deps, module, { root: repository, sourceFiles,
     interfaceSources, declarationSources, outputDirectory: ".temp/dataflow-isolation" });
   writeFileSync(resolve(repository, ".temp/dataflow-isolation-report.json"), `${JSON.stringify(report, null, 2)}\n`);

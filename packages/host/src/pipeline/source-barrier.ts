@@ -1,68 +1,141 @@
-import type { DeclsModule, DefinitionDescription, DefinitionExports } from "../decls/contract.js";
+import type { CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
-import { decodeBodyId } from "../ids/index.js";
-import type { LowerDeps, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, RawModule, RawNodeRef } from "../front/contract.js";
-import type { HirBindingViews, HirModule } from "../ir-hir/contract.js";
-import { createModuleBindingViews, indexSyntaxTree, projectExportDeclarations, verifyHir } from "../ir-hir/index.js";
-import type { Libraries, LibraryCatalogue } from "../libraries/contract.js";
-import { admitGuarantees, bindRoles, libraryExportKey } from "../libraries/index.js";
-import type { NominalDefinition, TypeInterner } from "../ir-types/contract.js";
-import { createTypeInterner, viewTypes } from "../ir-types/index.js";
+import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
+import { decodeBodyId, decodeModuleId } from "../ids/index.js";
+import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
+import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes, NativeArrayAnnotation } from "../ir-hir/contract.js";
+import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
+import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
+import { bindProviderLibraries } from "../libraries/index.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
+import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import { checkedSourceViews } from "./checked-inputs.js";
+import type { CheckedSourceViews } from "./checked-inputs.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
 }
 
+export interface SourceModule extends DeclsModule {
+  readonly role: PackageModule["role"];
+}
+
+export interface EnumSource {
+  readonly module: SourceModule;
+  readonly declaration: EnumDeclaration<CheckedPhase>;
+}
+
 export interface SourceBarrier extends HirBindingViews {
-  readonly modules: readonly DeclsModule[];
+  readonly checked: CheckedSourceViews;
+  readonly modules: readonly SourceModule[];
   readonly types: TypeInterner;
+  readonly typeWork: TypePublicationWork;
   readonly descriptions: ReadonlyMap<DefId, DefinitionDescription>;
+  readonly enums: readonly EnumSource[];
+  readonly enumInitializers: ReadonlySet<BodyId>;
+  readonly layoutOperands: ReadonlySet<BodyId> | null;
   readonly definitionPaths: ReadonlyMap<DefId, DefinitionPath>;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
+  readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
+  readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
+  readonly classDescriptionOf: ClassDescriptionOf;
+  readonly checkedArrayMemberOf: CheckedArrayMemberOf;
   readonly libraries: Libraries;
+  readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
+  readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
+}
+
+type InterfaceGroup = Extract<NominalDefinition, { readonly kind: "merged-interface" }>
+  | (InterfaceDeclarationSlots & { readonly kind: "single-interface" });
+
+function sameGroup(left: InterfaceGroup, right: InterfaceGroup): boolean {
+  return left.definitions.length === right.definitions.length && left.slots.length === right.slots.length
+    && left.definitions.every((definition, index) => right.definitions[index] === definition)
+    && left.slots.every((slot, index) => {
+      const other = right.slots[index];
+      return other !== undefined && other.scope === slot.scope && other.parameters.length === slot.parameters.length
+        && slot.parameters.every((parameter, position) => other.parameters[position] === parameter);
+    });
 }
 
 export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceBarrier> {
   const front = pipelineWiring.front;
-  const capture = { extensions: inputs.extensions, navigationCapture: inputs.limits.navigationCapture };
-  const opened = front.openCheckedProgram(capture, inputs.snapshot, inputs.preparation);
+  const capture = { extensions: inputs.extensions, navigationCapture: inputs.limits.navigationCapture,
+    literalCapture: inputs.limits.evaluation };
+  const opened = front.openCheckedProgram(capture, inputs.snapshot);
   if (opened.kind === "refused") return opened;
   const set = front.captureProgramModules(capture, opened.value);
   const raw = new Map<ModuleId, RawModule>();
   const definitions = new Map<ModuleId, ModuleDefinitions>();
   const paths = new Map<DefId, DefinitionPath>();
-  const names = new Map<ModuleId, string>();
-  const fileText = new Map(inputs.snapshot.packages.files.map(file => [file.path, file.text]));
-  const snapshotModules = new Map(inputs.snapshot.packages.modules.map(module => [module.id, module]));
-  for (const entry of set.modules) {
+  const documents = new Map<ModuleId, { readonly text: string; readonly role: PackageModule["role"] }>();
+  const fileText = new Map(inputs.snapshot.source.input.packages.files.map(file => [file.path, file.text]));
+  const snapshotModules = new Map(inputs.snapshot.source.input.packages.modules.map(module => [module.id, module]));
+  const captured = front.captureModules(capture, opened.value, set.modules.map(entry =>
+    entry.kind === "snapshot" ? entry.module : entry.document.module));
+  if (captured.kind === "refused") return captured;
+  for (let position = 0; position < set.modules.length; ++position) {
+    const entry = set.modules[position];
+    if (entry === undefined) return fail("The actual opened module inventory must be dense.");
     const module = entry.kind === "snapshot" ? entry.module : entry.document.module;
-    const captured = front.captureModule(capture, opened.value, module);
-    if (captured.kind === "refused") return captured;
+    const moduleCapture = captured.value[position];
+    if (moduleCapture?.module !== module) return fail("Raw capture must retain the actual opened module at its position.");
     if (raw.has(module)) return fail("The actual opened module inventory cannot repeat a module identity.");
-    raw.set(module, captured.value);
-    const path = snapshotModules.get(module)?.path;
-    const text = entry.kind === "session-document" ? entry.document.text : path === undefined ? undefined : fileText.get(path);
-    if (text === undefined) return fail("Every captured module needs its actual snapshot or admitted session-document text.");
-    names.set(module, text);
+    raw.set(module, moduleCapture);
+    if (entry.kind === "session-document") documents.set(module, { text: entry.document.text, role: "declaration" });
+    else {
+      const receipt = snapshotModules.get(module);
+      const text = receipt === undefined ? undefined : fileText.get(receipt.path);
+      if (receipt === undefined || text === undefined) return fail("Every captured snapshot module needs its actual document and role.");
+      documents.set(module, { text, role: receipt.role });
+    }
   }
   const componentRoots = new Map<ModuleId, RawNodeRef[]>();
-  for (const captured of raw.values()) for (const component of captured.types.components) {
-    const root = component.root;
-    if (!raw.has(root.module)) return fail("A captured component root must belong to the actual captured program module inventory.");
+  const request = (root: RawNodeRef): void => {
+    if (!raw.has(root.module)) return fail("A captured source occurrence must belong to the actual captured program module inventory.");
     const requested = componentRoots.get(root.module) ?? [];
     requested.push(root);
     componentRoots.set(root.module, requested);
+  };
+  for (const captured of raw.values()) {
+    for (const component of captured.types.components) request(component.root);
+    for (const row of captured.types.types) {
+      if (row.form.kind !== "available") continue;
+      const form = row.form.value;
+      const path = captured.types.components[row.component]?.path;
+      if (form.kind === "conditional" && form.application === null && path?.step.kind === "member") {
+        request(path.step.declaration);
+        request(form.operator);
+      }
+      if (row.alias.kind !== "available" || row.alias.value === null) continue;
+      if (form.kind !== "indexed-access" && form.kind !== "indexed-alias-dependency") continue;
+      request(row.alias.value.declaration);
+      if (form.operator !== null) request(form.operator);
+    }
+    for (const signature of captured.types.signatures) {
+      const receiver = signature.receiver.kind === "available" ? signature.receiver.value?.declaration : null;
+      if (receiver != null) request(receiver);
+    }
+    for (const list of captured.types.candidates) for (const candidate of list.candidates) {
+      const application = candidate.application;
+      if (application.kind !== "call" || application.receiver === null) continue;
+      const declaration = captured.types.signatures[candidate.offer]?.declaration;
+      if (declaration != null) request(declaration);
+    }
+    for (const entry of captured.exports) if (entry.typeOnlyStar !== null) request(entry.typeOnlyStar);
+    for (const table of captured.types.members) for (const member of table.members) {
+      for (const origin of member.origins) if (origin.kind === "source-member") request(origin.occurrence);
+    }
   }
-  for (const [module, captured] of raw) {
-    const identified = front.lowerModuleDefinitions({ module: captured, componentRoots: componentRoots.get(module) ?? [] });
-    if (identified.kind === "refused") return identified;
-    definitions.set(module, identified.value);
-    for (const row of identified.value.rows) paths.set(row.definition, { module, segments: row.segments });
+  const identified = front.lowerModuleDefinitions({ componentRootsOf: module => componentRoots.get(module) ?? [] }, [...raw.values()]);
+  if (identified.kind === "refused") return identified;
+  for (const inventory of identified.value) {
+    definitions.set(inventory.module, inventory);
+    for (const row of inventory.rows) paths.set(row.definition, { module: inventory.module, segments: row.segments });
   }
   const defined = new Map<ModuleId, ReadonlyMap<NodeId, DefId>>();
   const occurrences = new Map<ModuleId, ReadonlyMap<NodeId, ModuleSourceOccurrence>>();
@@ -72,36 +145,16 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   const definitionOf = (reference: RawNodeRef): DefId => defined.get(reference.module)?.get(reference.node)
     ?? fail("A declaration projection must name its genuine complete F1 row.");
-  const native = new Map<string, DefId>();
-  for (const module of raw.values()) for (const row of module.providerDeclarations) {
-    const definition = defined.get(row.node.module)?.get(row.node.node);
-    if (definition === undefined) continue;
-    const key = libraryExportKey(row.identity);
-    const known = native.get(key);
-    if (known !== undefined && known !== definition)
-      return fail("The singleton native declaration port cannot choose a representative of a complete declaration group.");
-    native.set(key, definition);
-  }
-  if (inputs.snapshot.packages.libraryData.length !== 0)
-    return fail("The ready native LibraryCatalogue producer has not yet been connected to public Host analysis.");
-  const catalogue: LibraryCatalogue = { sources: [] };
-  const bound = bindRoles(catalogue, identity => native.get(libraryExportKey(identity))
-    ?? fail("A selected library role requires its actual checked provider declaration."));
-  if (bound.kind === "refused") return bound;
-  const admitted = admitGuarantees(bound.value, [], []);
-  if (admitted.kind === "refused") return admitted;
   const exported = new Map<ModuleId, ModuleExports>();
   const types = createTypeInterner();
+  const typeWork = createTypePublicationWork(inputs.limits.instantiation);
   const lowering: LowerDeps = {
-    types, libraries: catalogue,
+    types,
     definitionOf, sourceOccurrenceOf: reference => occurrences.get(reference.module)?.get(reference.node) ?? null,
-    definitionOfExport: identity => native.get(libraryExportKey(identity))
-      ?? fail("A native declaration projection must name its actually captured selected provider receipt."),
     exportsOf: module => exported.get(module) ?? null,
-    sourceTextOf: module => names.get(module) ?? fail("A source projection cannot borrow another module's text."),
+    sourceTextOf: module => documents.get(module)?.text ?? fail("A source projection cannot borrow another module's text."),
     typeExpansion: inputs.limits.instantiation.typeExpansion,
-    typePublication: { maximumWork: inputs.limits.instantiation.maximumWork,
-      maximumCreatedRecords: inputs.limits.instantiation.maximumCreatedRecords },
+    typeWork,
     literalCapture: inputs.limits.evaluation,
   };
   for (const [module, captured] of raw) {
@@ -109,52 +162,377 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
     if (result.kind === "refused") return result;
     exported.set(module, result.value);
   }
-  const checked = new Map<ModuleId, HirModule>();
-  const modules: DeclsModule[] = [];
+  const checked = new Map<ModuleId, LoweredModule>();
+  const modules: SourceModule[] = [];
   for (const [module, captured] of raw) {
     const result = front.lowerModule(lowering, captured);
     if (result.kind === "refused") return result;
     checked.set(module, result.value);
-    modules.push({ module: result.value, nodes: indexSyntaxTree(result.value.tree) });
+    const document = documents.get(module);
+    if (document === undefined) return fail("A checked module retains its actual captured document and role.");
+    modules.push({ module: result.value.module, nodes: indexSyntaxTree(result.value.module.tree), role: document.role });
   }
+  const nativeArrayAnnotationOf = (module: ModuleId, node: NodeId): NativeArrayAnnotation | null =>
+    checked.get(module)?.nativeArrayAnnotationOf(node) ?? null;
   const sources = checkedSourceViews(modules);
-  const views = { ...createModuleBindingViews(modules.map(module => module.module.bindings)), declarationSourceOf: sources.declarationSourceOf };
-  const exportNames = new Map<DefId, DefinitionExports>();
-  for (const module of modules) for (const entry of module.module.exports) {
-    const resolution = projectExportDeclarations(views, entry).target;
-    if (resolution.kind !== "available" || resolution.value.kind !== "declarations")
-      return fail("The public external-entry projection needs the actual completed exported declaration group.");
-    for (const definition of resolution.value.definitions) {
-      const previous = exportNames.get(definition);
-      const name = { module: module.module.module, name: entry.name };
-      exportNames.set(definition, { definition, exports: previous === undefined ? [name] : [...previous.exports, name] });
+  const scopes = new Map<ModuleId, HirDeclarationScopes>();
+  for (const { module, nodes } of modules) scopes.set(module.module, deriveDeclarationScopes(module, nodes));
+  const scopesOf = (definition: DefId): HirDeclarationScopes | null => {
+    const path = paths.get(definition);
+    return path === undefined ? null : scopes.get(path.module) ?? null;
+  };
+  const bindingScopeOf = (definition: DefId) => scopesOf(definition)?.bindingScopeOf(definition) ?? null;
+  const groups = new Map<DefId, InterfaceGroup>();
+  const interfaceDescriptions = new Map<InterfaceGroup, CheckedInterfaceDescription>();
+  const exactGroups = new Map<RawInterfaceGroupEvidence, InterfaceGroup>();
+  const retainDescription = (group: InterfaceGroup, recipe: MemberDescriptionRecipe | undefined): void => {
+    if (recipe === undefined) return;
+    const previous = interfaceDescriptions.get(group);
+    if (previous !== undefined && previous.recipe !== recipe)
+      return fail("One checked declaration group cannot supply different neutral descriptions.");
+    if (previous === undefined) interfaceDescriptions.set(group, { group, recipe });
+  };
+  for (const captured of raw.values()) {
+    const groupRows = captured.types.interfaceGroups;
+    const completed = checked.get(captured.module)?.interfaceDescriptions ?? fail("A captured module must have its actual lowered descriptions.");
+    const localDescriptions = new Map<number, MemberDescriptionRecipe>();
+    for (const row of completed) {
+      const stop = admitTypePublicationStep(typeWork);
+      if (stop !== null) return refuseTypeConstruction(typeWork, stop, captured.tree.origin,
+        { query: "checkedInterfaceGroups", key: [captured.module, row.ordinal] });
+      if (localDescriptions.has(row.ordinal)) return fail("A completed neutral description cannot be repeated in its own source.");
+      localDescriptions.set(row.ordinal, row.recipe);
+    }
+    for (let position = 0; position < groupRows.length; ++position) {
+      const admit = (count = 1) => {
+        const stopped = admitTypePublicationStep(typeWork, count);
+        const module = checked.get(captured.module)?.module;
+        return stopped === null ? null : refuseTypeConstruction(typeWork, stopped,
+          module?.tree.origin ?? fail("A captured type group must belong to its checked source."),
+          { query: "checkedInterfaceGroups", key: [captured.module, position] });
+      };
+      const stopped = admit();
+      if (stopped !== null) return stopped;
+      const group = groupRows[position];
+      if (group === undefined || group.ordinal !== position) return fail("A captured type group must retain its actual dense position.");
+      const evidence = group.evidence;
+      const recipe = localDescriptions.get(position);
+      const exact = exactGroups.get(evidence);
+      if (exact !== undefined) { retainDescription(exact, recipe); continue; }
+      const definitionsInGroup: DefId[] = [];
+      for (let index = 0; index < evidence.declarations.length; ++index) {
+        const step = admit();
+        if (step !== null) return step;
+        const reference = evidence.declarations[index];
+        if (reference === undefined) return fail("A merged interface retains every original fragment.");
+        const definition = definitionOf(reference);
+        const node = sources.nodeOf({ kind: "item", value: { owner: definition, node: reference.node } });
+        if (node?.kind !== "InterfaceDeclaration" || node.tsonic.definition !== definition)
+          return fail("A merged interface fragment must name its actual independent checked declaration.");
+        definitionsInGroup.push(definition);
+      }
+      const slots: InterfaceGroup["slots"][number][] = [];
+      let local = 0;
+      for (let index = 0; index < evidence.slots.length; ++index) {
+        const step = admit();
+        if (step !== null) return step;
+        const slot = evidence.slots[index];
+        if (slot === undefined || slot.scope === "outer" && local !== 0)
+          return fail("A merged interface retains its outer and local slots in native order.");
+        const parameters: DefId[] = [];
+        for (let parameter = 0; parameter < slot.parameters.length; ++parameter) {
+          const paid = admit();
+          if (paid !== null) return paid;
+          const reference = slot.parameters[parameter];
+          if (reference === undefined) return fail("A merged interface retains every actual parameter declaration.");
+          const definition = definitionOf(reference);
+          const node = sources.nodeOf({ kind: "item", value: { owner: definition, node: reference.node } });
+          if (node?.kind !== "TypeParameter" || node.tsonic.parameter.declaration !== definition)
+            return fail("A merged interface parameter must name its actual checked binder.");
+          parameters.push(definition);
+        }
+        for (let fragment = 0; fragment < definitionsInGroup.length; ++fragment) {
+          const paid = admit();
+          if (paid !== null) return paid;
+          const definition = definitionsInGroup[fragment];
+          const scope = definition === undefined ? null : bindingScopeOf(definition);
+          if (scope === null) return fail("A merged interface fragment must retain its actual parameter scope.");
+          if (slot.scope === "local") {
+            if (parameters.length !== definitionsInGroup.length || scope.classParameters[local] !== parameters[fragment])
+              return fail("A merged interface local slot must pair the actual parameter of every fragment.");
+          } else {
+            const allowed = scope.capturedParameters;
+            const cost = admit(allowed.length * parameters.length);
+            if (cost !== null) return cost;
+            if (!parameters.some(parameter => allowed.includes(parameter)))
+              return fail("A merged interface outer slot must remain in the actual checked lexical scope.");
+          }
+        }
+        if (slot.scope === "local") ++local;
+        slots.push({ scope: slot.scope, parameters });
+      }
+      if (definitionsInGroup.length === 0) return fail("An interface description retains its actual declaring inventory.");
+      const result: InterfaceGroup = definitionsInGroup.length === 1
+        ? { kind: "single-interface", definitions: definitionsInGroup, slots }
+        : { kind: "merged-interface", definitions: definitionsInGroup, slots };
+      let prior: InterfaceGroup | undefined;
+      for (const definition of definitionsInGroup) {
+        const step = admit();
+        if (step !== null) return step;
+        if (bindingScopeOf(definition)?.classParameters.length !== local)
+          return fail("A merged interface application must retain all local slots of every actual fragment.");
+        const recorded = groups.get(definition);
+        if (recorded === undefined) continue;
+        if (prior !== undefined && recorded !== prior) return fail("Completed merged interface groups cannot overlap.");
+        prior = recorded;
+      }
+      const remember = admit();
+      if (remember !== null) return remember;
+      if (prior !== undefined) {
+        const step = admit(definitionsInGroup.length + slots.length + slots.reduce((count, slot) => count + slot.parameters.length, 0));
+        if (step !== null) return step;
+        if (!sameGroup(prior, result)) return fail("Repeated capture must retain one exact checked declaration group.");
+      } else for (const definition of definitionsInGroup) groups.set(definition, result);
+      const authority = prior ?? result;
+      exactGroups.set(evidence, authority);
+      retainDescription(authority, recipe);
     }
   }
-  const descriptions = new Map<DefId, DefinitionDescription>();
-  for (const module of modules) {
-    const names = [...exportNames.values()].filter(row => paths.get(row.definition)?.module === module.module.module);
-    const described = pipelineWiring.decls.describeDefinitions(module, names);
-    for (const row of described.definitions) descriptions.set(row.definition, row);
+  const nominalOf = (definition: DefId) => {
+    const group = groups.get(definition);
+    return group?.kind === "merged-interface" ? group : scopesOf(definition)?.nominalOf(definition) ?? null;
+  };
+  const interfaceDescriptionOf = (definition: DefId): CheckedInterfaceDescription | null => {
+    const group = groups.get(definition);
+    return group === undefined ? null : interfaceDescriptions.get(group) ?? null;
+  };
+  let classDescriptions: Map<DefId, Map<CheckedClassDescription["facet"], CheckedClassDescription>> | null = null;
+  for (const lowered of checked.values()) for (let index = 0; index < lowered.classDescriptions.length; ++index) {
+    const unit = { query: "checkedClassDescriptions", key: [lowered.module.module, index] };
+    const stop = admitTypePublicationStep(typeWork);
+    if (stop !== null) return refuseTypeConstruction(typeWork, stop, lowered.module.tree.origin, unit);
+    const row = lowered.classDescriptions[index];
+    if (row === undefined) return fail("A checked class description inventory is dense.");
+    const read = admitTypePublicationStep(typeWork, 1 + row.definition.length);
+    if (read !== null) return refuseTypeConstruction(typeWork, read, lowered.module.tree.origin, unit);
+    const reference = sources.declarationSourceOf(row.definition);
+    const owner = reference === null ? null : sources.nodeOf(reference);
+    if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== row.definition)
+      return fail("A checked class description must name its actual class definition.");
+    const parameters = owner.tsonic.parameters;
+    if (row.parameters.length !== (row.facet === "instance" ? parameters.length : 0))
+      return fail("A class facet must retain its exact checked parameter inventory.");
+    for (let position = 0; position < row.parameters.length; ++position) {
+      const next = admitTypePublicationStep(typeWork);
+      if (next !== null) return refuseTypeConstruction(typeWork, next, owner.origin, unit);
+      if (row.parameters[position] !== parameters[position]?.declaration)
+        return fail("A class description must retain its own ordered checked binders.");
+    }
+    const previous = classDescriptions?.get(row.definition);
+    if (previous?.has(row.facet) === true) return fail("One checked class facet has one native description.");
+    const keep = admitTypePublicationStep(typeWork, 1, classDescriptions === null ? 4 : previous === undefined ? 3 : 1);
+    if (keep !== null) return refuseTypeConstruction(typeWork, keep, owner.origin, unit);
+    const catalogue = classDescriptions ??= new Map();
+    const facets = previous ?? new Map<CheckedClassDescription["facet"], CheckedClassDescription>();
+    if (previous === undefined) catalogue.set(row.definition, facets);
+    facets.set(row.facet, row);
   }
+  const classDescriptionOf: ClassDescriptionOf = (definition, facet) => classDescriptions?.get(definition)?.get(facet) ?? null;
   const table = viewTypes(types);
-  const nominalOf = (definition: DefId): NominalDefinition | null => descriptions.get(definition)?.kind === "InterfaceDeclaration"
-    ? { kind: "declared", facets: ["instance"] } : null;
-  for (const module of modules) {
-    const violations = verifyHir(module.module, {
-      types: table, moduleOf: identity => checked.get(identity) ?? null,
+  const checkedArrayMemberOf: CheckedArrayMemberOf = (selection, admit) => {
+    const accessRead = admit(1, 0);
+    if (accessRead !== null) return accessRead;
+    const { occurrence, receiver, origin } = selection;
+    const body = sources.bodies.get(occurrence.body);
+    const node = sources.nodeOf({ kind: "body", value: occurrence });
+    if (body === undefined || node?.kind !== "PropertyAccessExpression" || receiver.body !== occurrence.body
+      || node.origin.module !== origin.module || node.origin.start !== origin.start || node.origin.length !== origin.length)
+      return { kind: "unavailable" };
+    const receiverRead = admit(1, 0);
+    if (receiverRead !== null) return receiverRead;
+    if (node.expression !== sources.nodeOf({ kind: "body", value: receiver })) return { kind: "unavailable" };
+    const producerRead = admit(1, 0);
+    if (producerRead !== null) return producerRead;
+    const module = paths.get(body.owner)?.module;
+    const row = module === undefined ? null : checked.get(module)?.nativeArrayMemberOf(node.id) ?? null;
+    if (row?.node !== node) return { kind: "unavailable" };
+    const { arms } = row;
+    const payload = node.tsonic;
+    if (payload.role !== "value" && payload.role !== "assignment-target" ||
+      (payload.role === "value" ? "read" : payload.access) !== arms.access)
+      return fail("A selected native member must retain its actual checked access role.");
+    const main = arms.access === "write" ? arms.write : arms.read;
+    if (selection.declaration !== main) return { kind: "unavailable" };
+    const originRead = admit(1, 0);
+    if (originRead !== null) return originRead;
+    const matches = (origins: readonly MemberOrigin[], declaration: DefId): boolean =>
+      origins.length === 1 && origins[0]?.kind === "declared" && origins[0].declaration === declaration;
+    if (payload.origins.kind !== "available" || !matches(payload.origins.value, main))
+      return fail("A selected native member must retain its actual checked declaration.");
+    if (arms.access !== "read") {
+      const writeRead = admit(1, 0);
+      if (writeRead !== null) return writeRead;
+      const step = payload.role === "assignment-target" && payload.place.kind === "available" ? payload.place.value.step : null;
+      if (step?.kind !== "member" || !matches(step.origins, arms.write))
+        return fail("A writable native member must retain its independently checked write origin.");
+    }
+    const groupRead = admit(1, 0);
+    if (groupRead !== null) return groupRead;
+    const application = row.application;
+    const group = application.kind === "single" ? groups.get(application.declaration) : exactGroups.get(application.evidence);
+    const description = group === undefined ? undefined : interfaceDescriptions.get(group);
+    const slot = description?.group.slots[0];
+    if (description === undefined || description.group.slots.length !== 1 || slot?.scope !== "local"
+      || slot.parameters.length !== description.group.definitions.length
+      || application.kind === "single" && (group?.kind !== "single-interface" || description.group.definitions.length !== 1
+        || description.group.definitions[0] !== application.declaration || slot.parameters[0] !== application.parameter))
+      return fail("A native member selection must borrow its actual checked interface application and sole ordered slot.");
+    const carrierRead = admit(1, 0);
+    if (carrierRead !== null) return carrierRead;
+    const carrier = table.terms[row.carrier];
+    if (carrier?.kind !== "array" || carrier.element !== row.element || carrier.readonly !== row.readonly)
+      return fail("A checked array member must preserve its verified application independently of the canonical carrier.");
+    const finish = admit(1, 1);
+    if (finish !== null) return finish;
+    return { kind: "complete", value: { occurrence, receiver, carrier: row.carrier, element: row.element,
+      readonly: row.readonly, description, arms } };
+  };
+  let callableFamilies: Map<DefId, HirCallableFamilyMember> | null = null;
+  for (const { module } of modules) {
+    const violations = verifyHir(module, {
+      types: table, moduleOf: identity => checked.get(identity)?.module ?? null,
       bodyPathOf: identity => { const path = decodeBodyId(identity); return path.kind === "decoded" ? path.value : null; },
       definitionPathOf: identity => paths.get(identity) ?? null,
-      bindingScopeOf: identity => descriptions.get(identity)?.generics ?? null,
+      bindingScopeOf,
       bindingScopeAt: reference => {
         const source = sources.nodeOf(reference);
         const owner = reference.kind === "item" ? reference.value.owner : sources.bodies.get(reference.value.body)?.owner;
-        return source === null || owner === undefined ? null : descriptions.get(owner)?.generics ?? null;
+        return source === null || owner === undefined ? null : bindingScopeOf(owner);
       },
-      nominalOf,
+      nominalOf, nativeArrayAnnotationOf,
       nodeOf: sources.nodeOf, localExists: sources.localExists,
     });
     if (violations.length !== 0) return fail(`The actual Front checked module failed its owning HIR verification barrier: ${violations[0]?.rule}.`);
+    const families = module.callableFamilies;
+    if (families.length === 0) continue;
+    const unit = { query: "checkedCallableFamilies", key: module.module };
+    for (let position = 0; position < families.length; position += 1) {
+      const cut = admitTypePublicationStep(typeWork);
+      if (cut !== null) return refuseTypeConstruction(typeWork, cut, module.tree.origin, unit);
+      const family = families[position];
+      if (family === undefined) return fail("A checked callable family inventory must be dense.");
+      const implementation = family.implementation;
+      const keep = admitTypePublicationStep(typeWork, implementation.length, callableFamilies === null ? 3 : 2);
+      if (keep !== null) return refuseTypeConstruction(typeWork, keep, module.tree.origin, unit);
+      const owners = callableFamilies ??= new Map<DefId, HirCallableFamilyMember>();
+      if (owners.has(implementation)) return fail("A checked implementation belongs to one actual callable family.");
+      owners.set(implementation, { kind: "implementation", family });
+      for (let ordinal = 0; ordinal < family.headers.length; ordinal += 1) {
+        const row = admitTypePublicationStep(typeWork);
+        if (row !== null) return refuseTypeConstruction(typeWork, row, module.tree.origin, unit);
+        const declaration = family.headers[ordinal];
+        if (declaration === undefined) return fail("A checked callable family retains each authored header.");
+        const admitted = admitTypePublicationStep(typeWork, declaration.length, 2);
+        if (admitted !== null) return refuseTypeConstruction(typeWork, admitted, module.tree.origin, unit);
+        if (owners.has(declaration)) return fail("A checked header belongs to one actual callable family.");
+        owners.set(declaration, { kind: "header", ordinal, family });
+      }
+    }
+  }
+  const views = createModuleBindingViews(modules.map(module => module.module.bindings));
+  const exportNames = new Map<ModuleId, Map<DefId, DefinitionExport[]>>();
+  for (const module of modules) for (const entry of module.module.exports) {
+    const resolution = resolveModuleExport(views, entry).target;
+    if (resolution.kind === "available" && (resolution.value.kind === "module" || resolution.value.kind === "unresolved")) continue;
+    if (resolution.kind !== "available" || resolution.value.kind !== "declarations")
+      return fail("The public external-entry projection needs the actual completed exported declaration group.");
+    for (const definition of resolution.value.definitions) {
+      const declaringModule = paths.get(definition)?.module;
+      if (declaringModule === undefined) return fail("An exported declaration must belong to its actual assigned module.");
+      let definitions = exportNames.get(declaringModule);
+      if (definitions === undefined) {
+        definitions = new Map();
+        exportNames.set(declaringModule, definitions);
+      }
+      const previous = definitions.get(definition);
+      const name = { module: module.module.module, name: entry.name };
+      if (previous === undefined) definitions.set(definition, [name]);
+      else previous.push(name);
+    }
+  }
+  const descriptions = new Map<DefId, DefinitionDescription>();
+  const enums: EnumSource[] = [];
+  const enumInitializers = new Set<BodyId>();
+  let layoutOperands: Set<BodyId> | null = null;
+  for (const module of modules) {
+    const captured = raw.get(module.module.module);
+    if (captured !== undefined && captured.types.memoryDescriptors.length !== 0) {
+      for (const checked of module.module.bodies) {
+        const path = decodeBodyId(checked.body);
+        if (path.kind === "decoded" && path.value.role === "layout-operand") (layoutOperands ??= new Set()).add(checked.body);
+      }
+    }
+    const names = Array.from(exportNames.get(module.module.module) ?? [], ([definition, exports]) => ({ definition, exports }));
+    const declarationScopes = scopes.get(module.module.module) ?? fail("Every verified module needs its actual checked declaration scopes.");
+    const described = pipelineWiring.decls.describeDefinitions(module, declarationScopes, names);
+    for (const row of described.definitions) {
+      descriptions.set(row.definition, row);
+      if (row.kind !== "EnumDeclaration") continue;
+      const reference = sources.declarationSourceOf(row.definition);
+      const declaration = reference === null ? null : sources.nodeOf(reference);
+      if (declaration?.kind !== "EnumDeclaration" || declaration.tsonic.definition !== row.definition)
+        return fail("A described enum requires its actual checked declaration.");
+      enums.push({ module, declaration });
+      for (const member of declaration.members.nodes) {
+        const body = member.tsonic.initializer;
+        if (body !== null) {
+          if (enumInitializers.has(body) || sources.bodies.get(body)?.root !== member.initializer)
+            return fail("An enum initializer belongs to its one actual declaration and expression.");
+          enumInitializers.add(body);
+        }
+      }
+    }
+  }
+  const libraryModels: ProviderLibraryModel[] = [];
+  const libraryTexts: ProviderLibraryText[] = [];
+  const libraryOrigins: ProviderLibraryOrigin[] = [];
+  for (const entry of set.modules) {
+    if (entry.kind !== "session-document") continue;
+    const { document } = entry;
+    const captured = raw.get(document.module);
+    const location = decodeModuleId(document.module);
+    if (captured === undefined || location.kind !== "decoded" || location.value.package !== document.package)
+      return fail("A provider library must retain its opened source document and registering package.");
+    libraryTexts.push({ package: document.package, identity: document.provider, fileName: location.value.path, sourceText: document.text });
+    if (document.artifact === "public") {
+      const model = captured.publicLibraryModule;
+      if (model?.identity !== document.provider || captured.providerDeclarations.length !== 0)
+        return fail("The actual public provider document supplies a model, not a canonical declaration.");
+      libraryModels.push({ package: document.package, model });
+      continue;
+    }
+    if (captured.publicLibraryModule !== null) return fail("A canonical declaration cannot supply a second public model.");
+    for (const row of captured.providerDeclarations) {
+      const definition = definitionOf(row.node);
+      const source = sources.nodeOf({ kind: "item", value: { owner: definition, node: row.node.node } });
+      if (row.node.module !== document.module || row.identity.module !== document.provider || source === null
+        || source.origin.module !== document.module || source.tsonic === null || !("core" in source.tsonic)
+        || source.tsonic.core.provider.kind !== "available" || source.tsonic.core.provider.value !== definition)
+        return fail("A native declaration receipt must name its original qualified checked declaration.");
+      if (source.kind === "FunctionType" || source.kind === "ConstructorType") continue;
+      libraryOrigins.push({ package: document.package, identity: row.identity, definition });
+    }
+  }
+  const admitted = bindProviderLibraries({ models: libraryModels, texts: libraryTexts, origins: libraryOrigins },
+    inputs.snapshot.source.input.packages.libraryData);
+  if (admitted.kind === "refused") return admitted;
+  const nativeGuarantees = admitted.value.guarantees.length === 0 ? null : new Map<DefId, AdmittedNativeGuarantee>();
+  if (nativeGuarantees !== null) for (const guarantee of admitted.value.guarantees) {
+    if (nativeGuarantees.has(guarantee.declaration)) return fail("An actual canonical provider signature owns one authored guarantee.");
+    nativeGuarantees.set(guarantee.declaration, guarantee);
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
-    value: { modules, types, descriptions, definitionPaths: paths, nominalOf, libraries: admitted.value, bindingOf: views.bindingOf } };
+    value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf, libraries: admitted.value,
+      nativeArrayAnnotationOf, checkedArrayMemberOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
+      callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

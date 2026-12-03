@@ -4,6 +4,14 @@ import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 const issue = (rule, field, index) => ({ rule, site: { field, index }, detail: [{ kind: "text", value: field }] });
 
 export async function nativeFactsCases(suite, product) {
+  await suite.test("binary floating membership is exact and does not include another numeric representation", () => {
+    for (const carrier of ["float16", "float32", "float64"])
+      assert.equal(product.isNativeBinaryFloatPrimitive(carrier), true, carrier);
+    for (const carrier of ["bool", "char", "decimal", "bigint", "native-int", "native-uint",
+      "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128"])
+      assert.equal(product.isNativeBinaryFloatPrimitive(carrier), false, carrier);
+  });
+
   await suite.test("selected integer geometry owns exact fixed and supplied native widths without a target-geometry guess", () => {
     const facts = nativeFactsFixture();
     facts.nativeIntegerWidths = [{ carrier: "native-int", bits: 41 }, { carrier: "native-uint", bits: 97 }];
@@ -180,7 +188,8 @@ export async function nativeFactsCases(suite, product) {
       assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
     }
     const changes = {
-      carrierHolding: row => { row.holding = "by-reference"; },
+      carrierHolding: row => { row.holding = row.holding === "by-reference" ? "in-place" : "by-reference"; },
+      arrayExtents: row => { row.result = "int32"; },
       nativeIntegerWidths: row => { row.bits = 64; },
       floatingFormats: row => { row.nanPayloadObservable = false; },
       integerOverflow: row => { row.result = "int128"; },
@@ -194,6 +203,53 @@ export async function nativeFactsCases(suite, product) {
       change(changed[field][0]);
       assert.deepEqual(product.verifyNativeFacts(changed), []);
       assert.notEqual(product.nativeFactsKey(changed), originalKey, field);
+    }
+  });
+
+  await suite.test("array construction is selected independently of storage, extent and allocation", () => {
+    const original = nativeFactsFixture();
+    const grant = { kind: "exact-length", extentFailure: "unwind", rangeCopy: "contiguous" };
+    const selected = { ...original, arrayConstruction: grant };
+    assert.deepEqual(product.verifyNativeFacts(selected), []);
+    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(original));
+    for (const opposite of [
+      { ...selected, arrayConstruction: { ...grant, extentFailure: "abort" } },
+      { ...selected, allocationFailure: "abort" },
+      { ...selected, carrierHolding: nativeFactsFixture({ arrayHolding: "in-place" }).carrierHolding },
+      { ...selected, arrayExtents: nativeFactsFixture({ arrayExtent: "int32" }).arrayExtents },
+    ]) {
+      assert.deepEqual(product.verifyNativeFacts(opposite), []);
+      assert.notEqual(product.nativeFactsKey(opposite), product.nativeFactsKey(selected));
+    }
+    const { arrayConstruction, ...missing } = selected;
+    void arrayConstruction;
+    for (const malformed of [missing, ...[
+      { ...grant, kind: "growth" },
+      { ...grant, extentFailure: "wrap" },
+      { ...grant, rangeCopy: "element-conversion" },
+    ].map(arrayConstruction => ({ ...selected, arrayConstruction }))])
+      assert.deepEqual(product.verifyNativeFacts(malformed), [issue("native-fact-value", "arrayConstruction", null)]);
+  });
+
+  await suite.test("native extent laws are ordered and independent of holding and index failure", () => {
+    const facts = nativeFactsFixture({ arrayHolding: "in-place", arrayExtent: "int32", fixedArrayExtent: "uint64" });
+    const rows = facts.arrayExtents;
+    assert.deepEqual(product.verifyNativeFacts(facts), []);
+    assert.equal(product.nativeArrayExtentOf(rows, "array"), "int32");
+    assert.equal(product.nativeArrayExtentOf(rows, "fixed-array"), "uint64");
+    assert.equal(product.nativeArrayExtentOf([rows[0]], "fixed-array"), null);
+    assert.equal(product.nativeArrayExtentOf(null, "array"), null);
+    assert.equal(product.nativeArrayExtentOf([rows[0], rows[1], rows[0]], "array"), null);
+    assert.equal(product.nativeArrayExtentOf([rows[0], rows[0]], "array"), null);
+    assert.equal(product.nativeArrayExtentOf([{ carrier: "array", result: "float64" }], "array"), null);
+    for (const [arrayExtents, rule] of [
+      [[rows[1], rows[0]], "native-fact-order"],
+      [[rows[0], rows[0]], "native-fact-unique"],
+      [[{ carrier: "array", result: "float64" }], "native-fact-value"],
+      [[{ carrier: "unknown", result: "int64" }], "native-fact-value"],
+    ]) {
+      assert.deepEqual(product.verifyNativeFacts({ ...facts, arrayExtents }).map(finding => [finding.rule, finding.site.field]),
+        [[rule, "arrayExtents"]]);
     }
   });
 
@@ -250,6 +306,32 @@ export async function nativeFactsCases(suite, product) {
     assert.deepEqual(product.verifyNativeFacts(identity), []);
   });
 
+  await suite.test("array and tuple holding are explicit, unique selected carrier facts", () => {
+    const facts = nativeFactsFixture({ arrayHolding: "in-place", fixedArrayHolding: "by-reference" });
+    const rows = facts.carrierHolding;
+    assert.deepEqual(product.verifyNativeFacts(facts), []);
+    assert.equal(product.nativeCarrierHoldingOf(rows, "array"), "in-place");
+    assert.equal(product.nativeCarrierHoldingOf(rows, "fixed-array"), "by-reference");
+    assert.notEqual(product.nativeFactsKey(facts), product.nativeFactsKey(nativeFactsFixture()));
+    assert.equal(product.nativeCarrierHoldingOf(rows.filter(row => row.carrier !== "fixed-array"), "fixed-array"), null);
+    const array = rows[0];
+    const duplicate = [array, ...rows];
+    assert.deepEqual(product.verifyNativeFacts({ ...facts, carrierHolding: duplicate }), [issue("native-fact-unique", "carrierHolding", 1)]);
+    assert.equal(product.nativeCarrierHoldingOf(duplicate, "array"), null);
+    assert.equal(product.nativeCarrierHoldingOf([{ carrier: "fixed-array", holding: "invalid" }], "fixed-array"), null);
+    assert.equal(product.nativeCarrierHoldingOf(Array(22).fill(array), "array"), null);
+    assert.equal(product.nativeCarrierHoldingOf(null, "array"), null);
+    assert.equal(product.nativeCarrierHoldingOf(rows, "tuple"), null);
+    const tuple = { carrier: "tuple", holding: "in-place" };
+    const selected = { ...facts, carrierHolding: [...rows, tuple] };
+    assert.deepEqual(product.verifyNativeFacts(selected), []);
+    assert.equal(product.nativeCarrierHoldingOf(selected.carrierHolding, "tuple"), "in-place");
+    assert.notEqual(product.nativeFactsKey(selected), product.nativeFactsKey(facts));
+    const ambiguous = [...selected.carrierHolding, { ...tuple, holding: "by-reference" }];
+    assert.equal(product.nativeCarrierHoldingOf(ambiguous, "tuple"), null);
+    assert.deepEqual(product.verifyNativeFacts({ ...selected, carrierHolding: ambiguous }), [issue("native-fact-unique", "carrierHolding", rows.length + 1)]);
+  });
+
   await suite.test("closed native facts reject missing fields, unknown laws and malformed rows without fallback", () => {
     assert.deepEqual(product.verifyNativeFacts(undefined), [issue("native-fact-value", "nativeFacts", null)]);
     const facts = nativeFactsFixture();
@@ -303,7 +385,8 @@ export async function nativeFactsCases(suite, product) {
       assert.deepEqual(product.verifyNativeFacts(repeated), [issue("native-fact-unique", field, 1)], field);
     }
     const reversed = { ...facts, carrierHolding: [...facts.carrierHolding].reverse() };
-    assert.equal(product.verifyNativeFacts(reversed).filter(value => value.rule === "native-fact-order").length, 3);
+    assert.equal(product.verifyNativeFacts(reversed).filter(value => value.rule === "native-fact-order").length,
+      facts.carrierHolding.length - 1);
     const registration = { declaration: { providerId: "provider", providerVersion: "1", providerModuleId: "native", moduleSpecifier: "layout", exportId: "abi" },
       layout: { fingerprint: "abi", byteOrder: "little", addressWidth: 64 } };
     facts.geometry.layouts = [registration, registration];

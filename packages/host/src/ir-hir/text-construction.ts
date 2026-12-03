@@ -5,7 +5,7 @@ import type * as Hir from "./contract.js";
 
 export type HirConstructionStep =
   | { readonly kind: "next"; readonly next: () => HirConstructionStep }
-  | { readonly kind: "complete"; readonly value: Hir.HirModule };
+  | { readonly kind: "complete" };
 
 export interface HirConstruction<Value> {
   readonly run: (next: (value: Value) => HirConstructionStep) => HirConstructionStep;
@@ -289,6 +289,7 @@ export type HirSyntaxConstruction =
   | { readonly kind: "ObjectLiteralExpression"; readonly value: HirConstruction<Hir.ObjectLiteralExpression<Hir.CheckedPhase>> }
   | { readonly kind: "OfKeyword"; readonly value: HirConstruction<Hir.Token<Hir.CheckedPhase, Hir.PlainTokenKind> & { readonly kind: "OfKeyword" }> }
   | { readonly kind: "OmittedExpression"; readonly value: HirConstruction<Hir.OmittedExpression<Hir.CheckedPhase>> }
+  | { readonly kind: "ExcludedExpression"; readonly value: HirConstruction<Hir.ExcludedExpression<Hir.CheckedPhase>> }
   | { readonly kind: "OpenBraceToken"; readonly value: HirConstruction<Hir.Token<Hir.CheckedPhase, Hir.PlainTokenKind> & { readonly kind: "OpenBraceToken" }> }
   | { readonly kind: "OpenBracketToken"; readonly value: HirConstruction<Hir.Token<Hir.CheckedPhase, Hir.PlainTokenKind> & { readonly kind: "OpenBracketToken" }> }
   | { readonly kind: "OpenParenToken"; readonly value: HirConstruction<Hir.Token<Hir.CheckedPhase, Hir.PlainTokenKind> & { readonly kind: "OpenParenToken" }> }
@@ -454,7 +455,7 @@ export interface HirRecordConstruction {
 }
 
 interface HirFieldSlot<Value> extends HirConstructionField { readonly value: () => Value }
-type ReadField = <Value>(name: string, reader: HirReader<Value>) => HirFieldSlot<Value>;
+export type ReadField = <Value>(name: string, reader: HirReader<Value>) => HirFieldSlot<Value>;
 interface HirRecordBuild<Value> { readonly fields: readonly HirConstructionField[]; readonly value: () => Value }
 
 export function scalarReader<Value>(select: (input: HirPlainScalar) => { readonly value: Value } | null): HirReader<Value> {

@@ -1,4 +1,6 @@
 import type * as Hir from "../ir-hir/contract.js";
+import type { TypedPhase } from "./contract.js";
+import { sameTextRange1 } from "./syntax-compare-common.js";
 import { sameVector, sameNodeKind, sameNodeList, sameCommentDirective22, samePragma23, sameCheckJsDirective24 } from "./syntax-compare-common.js";
 
 export function sameArrayLiteralExpression(left: Hir.ArrayLiteralExpression<Hir.Phase>, right: Hir.ArrayLiteralExpression<Hir.Phase>): boolean {
@@ -43,11 +45,18 @@ export function sameBlock(left: Hir.Block<Hir.Phase>, right: Hir.Block<Hir.Phase
     Object.is(left.multiLine, right.multiLine);
 }
 
-export function sameCallExpression(left: Hir.CallExpression<Hir.Phase>, right: Hir.CallExpression<Hir.Phase>): boolean {
+export function sameCallExpression(left: Hir.CallExpression<TypedPhase>, right: Hir.CallExpression<Hir.CheckedPhase>): boolean {
+  const args = left.arguments;
+  const original = right.arguments;
+  const sameArguments = !("kind" in args) ? sameNodeList(args, original)
+    : sameTextRange1(args.loc, original.loc) && (args.kind === "layout-quote"
+      ? original.nodes.length === 1 && args.descriptor === original.nodes[0]
+      : original.nodes.length === 2 && original.nodes[0] !== undefined &&
+        sameNodeKind(args.layout, original.nodes[0]) && args.selector === original.nodes[1]);
   return sameNodeKind(left.expression, right.expression) &&
     ((left.questionDotToken === null) === (right.questionDotToken === null)) &&
     (left.typeArguments === null ? right.typeArguments === null : right.typeArguments !== null && sameNodeList(left.typeArguments, right.typeArguments)) &&
-    sameNodeList(left.arguments, right.arguments);
+    sameArguments;
 }
 
 export function sameClassDeclaration(left: Hir.ClassDeclaration<Hir.Phase>, right: Hir.ClassDeclaration<Hir.Phase>): boolean {
@@ -290,8 +299,13 @@ export function sameShorthandPropertyAssignment(left: Hir.ShorthandPropertyAssig
 }
 
 export function sameSourceFile(left: Hir.SourceFile<Hir.Phase>, right: Hir.SourceFile<Hir.Phase>): boolean {
-  return sameNodeList(left.statements, right.statements) &&
-    Object.is(left.languageVariant, right.languageVariant) &&
+  return sameNodeList(left.statements, right.statements) && sameSourceFileHeader(left, right);
+}
+
+export function sameSourceFileHeader<Left extends Hir.Phase, Right extends Hir.Phase>(
+  left: Hir.SourceFileHeader<Left>, right: Hir.SourceFileHeader<Right>,
+): boolean {
+  return Object.is(left.languageVariant, right.languageVariant) &&
     Object.is(left.scriptKind, right.scriptKind) &&
     sameVector(left.commentDirectives, right.commentDirectives, sameCommentDirective22) &&
     sameVector(left.pragmas, right.pragmas, samePragma23) &&

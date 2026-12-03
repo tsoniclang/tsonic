@@ -1,4 +1,4 @@
-import type { BodyId, DefId, GroupId, LocalRef, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, GroupId, LocalRef, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 
 export type NativeSignedIntegerPrimitive = "int8" | "int16" | "int32" | "int64" | "int128" | "native-int";
 export type NativeUnsignedIntegerPrimitive = "uint8" | "uint16" | "uint32" | "uint64" | "uint128" | "native-uint";
@@ -6,7 +6,7 @@ export type NativeIntegerPrimitive = NativeSignedIntegerPrimitive | NativeUnsign
 export type NativeBinaryFloatPrimitive = "float16" | "float32" | "float64";
 export type NativePrimitive = "bool" | "char" | NativeIntegerPrimitive | NativeBinaryFloatPrimitive | "decimal";
 
-export type Intrinsic = "any" | "unknown" | "object" | "void" | "never" | "absence" | "bigint" | "symbol";
+export type Intrinsic = "any" | "unknown" | "object" | "void" | "never" | "absence" | "bigint" | "symbol" | "alias-marker";
 
 export interface TypeParameter {
   readonly declaration: DefId;
@@ -48,10 +48,9 @@ export interface Execution {
   readonly provided: number;
 }
 
-export interface ConstantReference {
-  readonly initializer: BodyInstance;
-  readonly context: ConstantContext;
-}
+export type ConstantReference =
+  | { readonly context: "enum-member"; readonly member: DefId; readonly bindings: ArtifactBindings }
+  | { readonly context: "fixed-array-extent" | "compile-time"; readonly initializer: BodyInstance };
 
 export type ConstantContext = "enum-member" | "fixed-array-extent" | "compile-time";
 
@@ -93,9 +92,13 @@ export type MemberKey =
   | { readonly kind: "number"; readonly value: ExactRational }
   | { readonly kind: "symbol"; readonly declaration: DefId };
 
+export type IntrinsicMemberOrigin = "global-this" | "undefined";
+
 export type MemberOrigin =
   | { readonly kind: "declared"; readonly declaration: DefId }
   | { readonly kind: "class-prototype"; readonly owner: DefId }
+  | { readonly kind: "intrinsic"; readonly symbol: IntrinsicMemberOrigin }
+  | { readonly kind: "source-member"; readonly occurrence: NodeRef }
   | { readonly kind: "mapped"; readonly owner: SourceNodeRef; readonly key: MemberKey };
 
 export interface MemberStorageSelection {
@@ -106,24 +109,30 @@ export interface MemberStorageSelection {
   readonly bindings: BindingVector;
 }
 
-export interface Member {
+export interface MemberInventoryEntry {
   readonly key: MemberKey;
   readonly origins: readonly MemberOrigin[];
   readonly readOrigins: readonly MemberOrigin[];
   readonly writeOrigins: readonly MemberOrigin[];
   readonly kind: "property" | "method" | "accessor";
-  readonly read: TyId | null;
-  readonly write: TyId | null;
   readonly optional: boolean;
   readonly readonly: boolean;
 }
 
-export interface IndexSignature {
+export interface Member extends MemberInventoryEntry {
+  readonly read: TyId | null;
+  readonly write: TyId | null;
+}
+
+export interface IndexInventoryEntry {
   readonly origin: SourceNodeRef;
   readonly key: TyId;
+  readonly readonly: boolean;
+}
+
+export interface IndexSignature extends IndexInventoryEntry {
   readonly read: TyId;
   readonly write: TyId | null;
-  readonly readonly: boolean;
 }
 
 export type PassingMode = "by-value" | "byref-readonly" | "byref-readwrite"
@@ -165,7 +174,7 @@ export interface SignatureInput {
 }
 
 export interface TupleElement {
-  readonly kind: "required" | "optional" | "rest";
+  readonly kind: "required" | "optional" | "rest" | "variadic";
   readonly type: TyId;
   readonly declaration: DefId | null;
 }
@@ -216,6 +225,13 @@ export interface TypeProductionRequest {
 
 export type TypeProjection =
   | { readonly kind: "awaited" }
+  | { readonly kind: "keyof" }
+  | { readonly kind: "indexed"; readonly index: TyId }
+  | { readonly kind: "substitution"; readonly constraint: TyId }
+  | { readonly kind: "conditional"; readonly extends: TyId; readonly whenTrue: TyId; readonly whenFalse: TyId;
+      readonly distributive: boolean; readonly inferParameters: readonly DefId[] }
+  | { readonly kind: "mapped"; readonly parameter: DefId; readonly remap: TyId | null; readonly value: TyId;
+      readonly readonly: "preserve" | "add" | "remove"; readonly optional: "preserve" | "add" | "remove" }
   | { readonly kind: "component"; readonly component: TypeComponent };
 
 export interface FixedExtent {
@@ -223,8 +239,12 @@ export interface FixedExtent {
   readonly runtimeBase: "number" | "bigint";
 }
 
+export type DeclaredFacet = "instance" | "value";
+
 export type TypeTerm =
   | { readonly kind: "primitive"; readonly primitive: NativePrimitive }
+  | { readonly kind: "template-literal"; readonly head: string;
+      readonly spans: readonly { readonly type: TyId; readonly tail: string }[] }
   | { readonly kind: "string" }
   | { readonly kind: "intrinsic"; readonly intrinsic: Intrinsic }
   | { readonly kind: "literal"; readonly value: LiteralTypeValue; readonly base: TyId }
@@ -237,11 +257,15 @@ export type TypeTerm =
   | { readonly kind: "shape"; readonly members: readonly Member[]; readonly indexes: readonly IndexSignature[];
       readonly calls: readonly SigId[]; readonly constructs: readonly SigId[] }
   | { readonly kind: "callable"; readonly calls: readonly SigId[]; readonly constructs: readonly SigId[] }
+  | { readonly kind: "source-environment"; readonly members: readonly MemberInventoryEntry[] }
   | { readonly kind: "declared"; readonly definition: DefId; readonly arguments: readonly TyId[];
-      readonly facet: "instance" | "value"; readonly extent: FixedExtent | null }
+      readonly facet: DeclaredFacet; readonly extent: FixedExtent | null }
+  | { readonly kind: "merged-interface"; readonly definitions: readonly DefId[]; readonly arguments: readonly TyId[] }
+  | { readonly kind: "alias-application"; readonly declaration: DefId; readonly arguments: readonly TyId[] }
   | { readonly kind: "construction-reference"; readonly definition: ConstructionDefinition; readonly arguments: readonly TyId[] }
   | { readonly kind: "enum"; readonly definition: DefId }
   | { readonly kind: "param"; readonly parameter: DefId }
+  | { readonly kind: "merged-parameter"; readonly parameters: readonly DefId[] }
   | { readonly kind: "self"; readonly owner: DefId }
   | { readonly kind: "projection"; readonly source: TyId; readonly projection: TypeProjection }
   | { readonly kind: "open"; readonly group: GroupId; readonly variable: number }
@@ -310,10 +334,10 @@ export interface ConstructorCorrespondence {
   readonly body: BodyId | null;
 }
 
-export interface MemberTable {
+export interface MemberInventory {
   readonly receiver: TyId;
-  readonly members: readonly Member[];
-  readonly indexes: readonly IndexSignature[];
+  readonly members: readonly MemberInventoryEntry[];
+  readonly indexes: readonly IndexInventoryEntry[];
   readonly calls: readonly SigId[];
   readonly constructs: readonly SigId[];
   readonly accessors: readonly AccessorCorrespondence[];
@@ -321,6 +345,67 @@ export interface MemberTable {
   readonly completeness:
     | { readonly kind: "complete" }
     | { readonly kind: "open"; readonly reasons: readonly [MemberUnavailableReason, ...MemberUnavailableReason[]] };
+}
+
+export type MemberTypeAccess = "read" | "write" | "read-write";
+
+export type DeclaredMemberArms =
+  | { readonly access: "read"; readonly read: DefId }
+  | { readonly access: "write"; readonly write: DefId }
+  | { readonly access: "read-write"; readonly read: DefId; readonly write: DefId };
+
+export interface CheckedMemberSelector {
+  readonly kind: "checked-selection";
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly declaration: DefId;
+  readonly origin: Origin;
+}
+
+export interface MemberTypeRequest {
+  readonly receiver: TyId;
+  readonly member: number | CheckedMemberSelector;
+  readonly access: MemberTypeAccess;
+}
+
+export type MemberTypes =
+  | { readonly access: "read"; readonly read: TyId | null }
+  | { readonly access: "write"; readonly write: TyId | null }
+  | { readonly access: "read-write"; readonly read: TyId | null; readonly write: TyId | null };
+
+export type SourceObjectHolding = {
+  readonly declaration: DefId;
+  readonly receiver: TyId;
+} & (
+  | { readonly kind: "local"; readonly local: LocalRef }
+  | { readonly kind: "class-receiver"; readonly at: NodeRef }
+);
+
+export type SourceObjectField = SourceObjectHolding & {
+  readonly occurrence: NodeRef;
+  readonly field: DefId;
+  readonly parent: SourceObjectField | null;
+  readonly requiredReference: TyId | null;
+  readonly presence: SourceObjectFieldPresence | null;
+};
+
+export interface SourceObjectFieldPresence {
+  readonly storage: TyId;
+  readonly present: TyId;
+}
+
+export interface ReferenceArgumentView {
+  readonly caller: TyId;
+  readonly formal: TyId;
+  readonly fields: readonly ReferenceArgumentField[];
+}
+
+export interface ReferenceArgumentField {
+  readonly parent: number | null;
+  readonly caller: DefId;
+  readonly formal: DefId;
+  readonly callerType: TyId;
+  readonly formalType: TyId;
 }
 
 export type MemberUnavailableReason =

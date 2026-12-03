@@ -68,9 +68,8 @@ export function roleParts(role: ContributionRole): readonly KeyData[] {
     case "argument-flow": return [role.kind, role.argument, role.component];
     case "context-flow": return [role.kind, role.argument, role.parameter];
     case "closure-result-flow": return [role.kind, role.argument, role.result];
-    case "construction-part": return [role.kind, role.part];
     case "flow": case "selection": case "receiver-flow": case "application-result": case "member": case "index":
-    case "operator": case "literal": case "protocol": case "refinement": case "discharge": case "default": return [role.kind];
+    case "operator": case "literal": case "protocol": case "refinement": case "discharge": case "default": case "construction": return [role.kind];
   }
 }
 
@@ -92,7 +91,7 @@ function roleOrder(role: ContributionRole): readonly [number, number, number] {
     case "refinement": return [13, 0, 0];
     case "discharge": return [14, 0, 0];
     case "default": return [15, 0, 0];
-    case "construction-part": return [16, role.part, 0];
+    case "construction": return [16, 0, 0];
   }
 }
 
@@ -172,10 +171,10 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
         value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
       case "closure-result-flow": return ordinal(role.argument) && ordinal(role.result) &&
         value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
-      case "receiver-flow": return value.application.receiver !== null;
+      case "receiver-flow": return value.kind === "call" && value.application.receiver !== null;
       case "application-result": return true;
       case "equality": case "flow": case "member": case "index": case "operator": case "literal": case "protocol":
-      case "refinement": case "discharge": case "default": case "construction-part": return false;
+      case "refinement": case "discharge": case "default": case "construction": return false;
     }
   }
   if (key.candidate !== null) return false;
@@ -186,7 +185,7 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
     case "op": return role.kind === "operator";
     case "member": return role.kind === "member";
     case "index": return role.kind === "index";
-    case "construct-literal": return role.kind === "construction-part" && ordinal(role.part) && role.part < value.parts.length;
+    case "construct-literal": return role.kind === "construction";
     case "protocol": return role.kind === "protocol";
     case "refine": return role.kind === "refinement";
     case "discharge": return role.kind === "discharge";
@@ -198,11 +197,13 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
 export function termReferences(term: TypeTerm, visitData: DataVisitor, path: string = "$"): { readonly types: readonly TyId[]; readonly signatures: readonly SigId[] } {
   switch (term.kind) {
     case "literal": return { types: [term.base], signatures: [] };
+    case "template-literal": return { types: term.spans.map(span => span.type), signatures: [] };
     case "union": case "intersection": return { types: term.members, signatures: [] };
     case "optional": return { types: [term.value], signatures: [] };
     case "array": case "fixed-array": return { types: [term.element], signatures: [] };
     case "tuple": return { types: term.elements.map(element => element.type), signatures: [] };
-    case "declared": case "construction-reference": return { types: term.arguments, signatures: [] };
+    case "declared": case "merged-interface": case "alias-application": case "construction-reference":
+      return { types: term.arguments, signatures: [] };
     case "shape": return {
       types: [...term.members.flatMap(member => [...member.read === null ? [] : [member.read], ...member.write === null ? [] : [member.write]]),
         ...term.indexes.flatMap(index => [index.key, index.read, ...index.write === null ? [] : [index.write]])],
@@ -212,13 +213,21 @@ export function termReferences(term: TypeTerm, visitData: DataVisitor, path: str
     case "projection": {
       const types = [term.source];
       const signatures: SigId[] = [];
-      if (term.projection.kind === "component") visitData({ kind: "TypeComponent", value: term.projection.component }, reference => {
+      if (term.projection.kind === "indexed") types.push(term.projection.index);
+      else if (term.projection.kind === "substitution") types.push(term.projection.constraint);
+      else if (term.projection.kind === "mapped") {
+        if (term.projection.remap !== null) types.push(term.projection.remap);
+        types.push(term.projection.value);
+      }
+      else if (term.projection.kind === "conditional") types.push(term.projection.extends, term.projection.whenTrue, term.projection.whenFalse);
+      else if (term.projection.kind === "component") visitData({ kind: "TypeComponent", value: term.projection.component }, reference => {
         if (reference.kind === "type") types.push(reference.value);
         else if (reference.kind === "signature") signatures.push(reference.value);
       }, `${path}.projection.component`);
       return { types, signatures };
     }
     case "primitive": case "string": case "intrinsic": case "enum": case "param": case "self": case "open": case "error":
+    case "source-environment": case "merged-parameter":
       return { types: [], signatures: [] };
   }
 }
@@ -263,6 +272,7 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
   root: OwnedConstraint, typeFlags: ReadonlyMap<number, number>, bounds: ReadonlySet<number>, reads: readonly number[], visitData: DataVisitor): boolean | null {
   const visited = new Set<string>();
   const variables = new Set<number>();
+  let defaultReads: Set<number> | undefined;
   const types = new Set<TyId>();
   const pending = [root];
   for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
@@ -272,7 +282,9 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
     const value = current.value;
     switch (value.kind) {
       case "eq": types.add(value.left); types.add(value.right); break;
-      case "flow": types.add(value.from); types.add(value.to); break;
+      case "flow":
+        if (current === root && (value.role === "assignment" || value.role === "member-write") && bounds.size !== 0) return false;
+        types.add(value.from); types.add(value.to); break;
       case "literal": types.add(value.destination); break;
       case "op":
         for (const operand of value.operands) types.add(operand);
@@ -284,7 +296,11 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
         types.add(value.result);
         break;
       case "default":
-        variables.add(value.variable);
+        if (value.rule === "literal-native-default" && value.type === null
+          || value.rule === "signature-producers" && value.type !== null) {
+          if (current === root && (reads.length !== 1 || reads[0] !== value.variable || bounds.size !== 0)) return false;
+          if (current !== root && !(defaultReads ??= new Set(reads)).has(value.variable)) return false;
+        } else variables.add(value.variable);
         if (value.type !== null) types.add(value.type);
         break;
       case "discharge":
@@ -293,7 +309,32 @@ function contributionFootprint(input: InferVerificationInput, inventory: Invento
           if (obligation !== undefined) pending.push(obligation);
         }
         break;
-      case "member": case "index": case "construct-literal": case "call": case "construct": case "protocol": return null;
+      case "index": {
+        if (current !== root) return null;
+        const result = input.types.terms[value.result];
+        if (result?.kind === "open") {
+          const variable = inventory.variables.get(result.variable);
+          if (result.group !== input.group.id || variable?.kind !== "local" || variable.local !== null
+            || nodeKey(variable.occurrence) !== nodeKey(value.occurrence)
+            || bounds.size !== 1 || !bounds.has(result.variable) || reads.includes(result.variable)) return false;
+        } else if (bounds.size !== 0) return false;
+        types.add(value.receiver); types.add(value.key);
+        break;
+      }
+      case "construct-literal":
+        if (current !== root) return null;
+        if (value.inferredResult === null) {
+          if (bounds.size !== 0) return false;
+        } else {
+          const result = input.types.terms[value.inferredResult];
+          const variable = result?.kind === "open" ? inventory.variables.get(result.variable) : undefined;
+          if (value.construction !== "array" || value.destination !== null || result?.kind !== "open" || result.group !== input.group.id
+            || variable?.kind !== "local" || variable.local !== null || nodeKey(variable.occurrence) !== nodeKey(value.occurrence)
+            || bounds.size !== 1 || !bounds.has(result.variable) || reads.includes(result.variable)) return false;
+        }
+        for (const part of value.parts) types.add(part.type);
+        break;
+      case "member": case "call": case "construct": case "protocol": return null;
     }
   }
   for (const variable of variables) if (!bounds.has(variable)) return false;

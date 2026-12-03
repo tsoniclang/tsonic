@@ -1,17 +1,25 @@
-import type { BodyId, DefId, LocalId, LocalRef, NodeId } from "../ids/contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract.js";
 import { diagnosticIdentityKey, unitPositionData } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { Cause } from "../diag/contract.js";
-import type { BindingScope } from "../ir-types/contract.js";
+import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
-import type { CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
-import { childrenOfSyntax, iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { CaptureSource, LogicalCapture } from "../ir-infer/contract.js";
+import type { CheckedClassCallQualifier, CheckedPhase, Expression, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
+import { checkedClassMemberTemplateOf, childrenOfSyntax, classQualifierTerminalOf, shortCircuitOperatorOf } from "../ir-hir/index.js";
+import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
-import type { TirBody, TirModule, TirNode, TirSelection, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
+import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSemanticVerifierInput, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TirSemanticInventory, TirStructure } from "./verify-occurrences.js";
 import { sameLocalReference, sameSourceReference, typedValueOf } from "./verify-occurrences.js";
+import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
+
+function* typedSyntaxChildren(node: TirNode): Generator<TirNode> {
+  for (const slot of chapterSyntaxSlots({ kind: "ordinary", node })) {
+    const child = readChapterSyntaxSlot(slot);
+    if (child?.kind === "ordinary" || child?.kind === "formal") yield child.node;
+  }
+}
 
 export const sameBindingScope = (left: BindingScope, right: BindingScope): boolean => {
   const families: readonly ("classParameters" | "methodParameters" | "capturedParameters")[] =
@@ -40,13 +48,88 @@ const causeIdentity = (cause: Cause): string => cause.kind === "diagnostic"
   ? diagnosticIdentityKey(cause.diagnostic)
   : encodeKey([cause.unit.request.query, cause.unit.request.key, unitPositionData(cause.unit.position)]);
 
-export const verifyDeclarationNames = (
-  nodes: readonly TirNode[], originals: ReadonlyMap<NodeId, HirNode>, emit: TirOccurrenceEmit,
-): void => {
+export const verifyDeclarationNames = <Stop extends object>(
+  nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">,
+  classQualifier: { readonly read: (call: NodeRef, method: DefId) => CheckedClassCallQualifier | null;
+    readonly stop: () => Stop | null },
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
+): Stop | null => {
   const parents = new Map<NodeId, Extract<TirNode, { readonly kind: "PropertySignature" | "MethodSignature" }>>();
   const eligible = new Set<NodeId>();
+  const markName = (root: TirNode): void => {
+    const pending = [root];
+    for (let child = pending.pop(); child !== undefined; child = pending.pop()) {
+      if (eligible.has(child.id)) continue;
+      eligible.add(child.id);
+      if (child.tsonic !== null && (!("role" in child.tsonic) || child.tsonic.role !== "declaration-name-expression"))
+        emit("occurrence-role", child, "every nonexecuting name-expression payload asserts syntax role only");
+      for (const nested of typedSyntaxChildren(child)) pending.push(nested);
+    }
+  };
+  const markQualifier = (root: Expression<TypedPhase>, qualifier: CheckedClassCallQualifier): Stop | null => {
+    if (qualifier.sequenceTerminal === null) {
+      markName(root);
+      return null;
+    }
+    let stopped: Stop | null = null;
+    let sequenced = false;
+    const terminal = classQualifierTerminalOf<TypedPhase>(root, () => (stopped ??= admit({ kind: "row" })) === null,
+      () => { sequenced = true; });
+    if (stopped !== null) return stopped;
+    if (!sequenced || terminal?.id !== qualifier.sequenceTerminal)
+      emit("occurrence-role", root, "a sequenced class qualifier keeps its actual declaration terminal and executable prefix");
+    else markName(terminal);
+    return null;
+  };
   for (const node of nodes) if (node.kind === "PropertySignature" || node.kind === "MethodSignature") parents.set(node.id, node);
   for (const node of nodes) {
+    if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
+      && node.tsonic.selection.kind === "decided") {
+      const location = node.tsonic.selection.decision.decision.location;
+      if (location.kind === "static" && location.qualifier === "name") markName(node.expression);
+    }
+    if (node.kind === "CallExpression" && "application" in node.tsonic) {
+      const application = node.tsonic.application;
+      const deferred = application.kind === "deferred" ? application.deferred.invocation : null;
+      const operand = deferred?.rule === "candidate" && deferred.input.kind === "call" ? deferred.input.receiver?.component : undefined;
+      const receiver = application.kind === "decided" ? "kind" in application.decision ? undefined : application.decision.receiver?.node
+        : operand?.kind === "body" ? operand.value.node : undefined;
+      if (receiver !== undefined) {
+        let callee = node.expression;
+        while (callee.kind === "ParenthesizedExpression") {
+          const paid = admit({ kind: "row" });
+          if (paid !== null) return paid;
+          callee = callee.expression;
+        }
+        if (callee.kind === "PropertyAccessExpression" && callee.expression.id === receiver
+          && callee.tsonic.role === "value" && callee.tsonic.selection.kind === "decided") {
+          const member = callee.tsonic.selection.decision.decision;
+          if (member.location.kind === "method" && member.location.call.node === node.id) {
+            if (application.kind === "decided") {
+              const qualifier = "kind" in application.decision ? null : application.decision.receiver;
+              if (qualifier !== null) {
+                const stopped = markQualifier(callee.expression, qualifier);
+                if (stopped !== null) return stopped;
+              }
+            } else if (operand?.kind === "body" && operand.value.body === member.location.call.body
+              && deferred?.rule === "candidate" && deferred.input.candidates.length === 1) {
+              const paid = admit({ kind: "row" });
+              if (paid !== null) return paid;
+              const method = deferred.input.candidates[0]?.api.declaration;
+              if (method !== undefined && method === member.primary) {
+                const qualifier = classQualifier.read(member.location.call, method);
+                const stopped = classQualifier.stop();
+                if (stopped !== null) return stopped;
+                if (qualifier?.node === receiver) {
+                  const shape = markQualifier(callee.expression, qualifier);
+                  if (shape !== null) return shape;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
     if (node.kind !== "ComputedPropertyName" || node.tsonic.kind !== "declaration") continue;
     const checked = originals.get(node.id);
     const originalParent = checked?.parent === null || checked?.parent === undefined ? undefined : originals.get(checked.parent);
@@ -77,22 +160,16 @@ export const verifyDeclarationNames = (
       }
     }
     if (!same) emit("occurrence-role", node, "a declaration name retains its one original checked key fact and causes");
-    const pending: TirNode[] = [node.expression];
-    for (let child = pending.pop(); child !== undefined; child = pending.pop()) {
-      if (eligible.has(child.id)) continue;
-      eligible.add(child.id);
-      if (child.tsonic !== null && (!("role" in child.tsonic) || child.tsonic.role !== "declaration-name-expression"))
-        emit("occurrence-role", child, "every nonexecuting name-expression payload asserts syntax role only");
-      for (const nested of iterateChildrenOfSyntax(child)) pending.push(nested);
-    }
+    markName(node.expression);
   }
   for (const node of nodes) if (node.tsonic !== null && "role" in node.tsonic
     && node.tsonic.role === "declaration-name-expression" && !eligible.has(node.id))
     emit("occurrence-role", node, "a nonexecuting name-expression role cannot replace an executable value or member decision");
+  return null;
 };
 
 export const verifyBodylessParameters = (
-  input: TirVerifierInput, nodes: readonly TirNode[], originals: ReadonlyMap<NodeId, HirNode>, emit: TirOccurrenceEmit,
+  input: TirSemanticVerifierInput, nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, emit: TirOccurrenceEmit,
 ): void => {
   for (const node of nodes) {
     if (node.kind !== "FunctionDeclaration" && node.kind !== "MethodDeclaration" && node.kind !== "MethodSignature"
@@ -111,7 +188,7 @@ export const verifyBodylessParameters = (
         || parameter.parent !== node.id || checked.parent !== original.id || checked.tsonic.parent !== original.tsonic.definition
         || selected.declaration !== checked.tsonic.declaration.definition || selected.local !== null
         || node.kind !== "IndexSignature" && selected.passing === null
-        || selected.initializer !== null || checked.tsonic.initializer !== null || parameter.initializer !== null
+        || selected.initializer !== null || checked.tsonic.initializer !== null || parameter.initializer.kind !== "none"
         || checked.tsonic.declaredType.kind !== "available" || checked.tsonic.declaredType.value === null) valid = false;
       for (const signature of signatures) {
         if (signature === undefined || signature.declaration !== original.tsonic.definition) { valid = false; continue; }
@@ -139,7 +216,7 @@ export const sameParameterSelection = (selected: TypedParameter, checked: HirPar
   && selected.passing === checked.passing && selected.initializer === checked.initializer;
 
 export const verifyQualifiedReferences = (
-  input: TirVerifierInput, body: TirBody | null, structure: TirStructure, emit: TirOccurrenceEmit,
+  input: TirSemanticVerifierInput, body: TirBody | null, structure: TirStructure, emit: TirOccurrenceEmit,
 ): void => {
   for (const record of structure.records) {
     const association = record.association;
@@ -175,7 +252,7 @@ export const verifyQualifiedReferences = (
 };
 
 export const verifyCanonicalTemplates = (
-  input: TirVerifierInput, module: TirModule, moduleNodes: ReadonlyMap<NodeId, TirNode>, emit: TirOccurrenceEmit,
+  input: TirVerifierInput, module: TirModule, moduleNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>, emit: TirOccurrenceEmit,
 ): { readonly originals: ReadonlyMap<BodyId, HirBody>; readonly templates: ReadonlyMap<BodyId, TirBody> } => {
   const originals = new Map<BodyId, HirBody>();
   const order = new Map<BodyId, number>();
@@ -194,51 +271,60 @@ export const verifyCanonicalTemplates = (
     else previous = position;
     const source = originals.get(candidate.body);
     if (source === undefined || source.root.id !== candidate.root.id || source.owner !== candidate.owner ||
-      moduleNodes.get(candidate.root.id) !== candidate.root) {
+      module.tree.kind === "ready-root" && !isLayoutOperandBody(candidate.body) && moduleNodes.get(candidate.root.id) !== candidate.root) {
       emit("nested-template-identity", null, "published template is not the authentic body's canonical shared module subtree");
     }
-  }
-  for (const source of input.source.bodies) if (source !== undefined && !templates.has(source.body)) {
-    emit("template-shared-once", null, "actual source body has no canonical parametric template in the publication");
   }
   return { originals, templates };
 };
 
 export const verifyNestedPublication = (
   input: TirVerifierInput, body: TirBody, semantics: TirSemanticInventory, original: HirBody | undefined,
-  moduleNodes: ReadonlyMap<NodeId, TirNode>, actualNodes: readonly TirNode[],
-  headers: readonly (ParameterDeclaration<CheckedPhase> | null)[], emit: TirOccurrenceEmit,
-): ReadonlySet<NodeId> => {
+  moduleNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>, actualNodes: readonly TirSyntaxOccurrence[],
+  emit: TirOccurrenceEmit,
+): void => {
   const { originals, templates } = verifyCanonicalTemplates(input, input.module, moduleNodes, emit);
-  const ownNodes = new Map<NodeId, TirNode>();
+  if (original !== undefined && body.bindings.kind === "instantiated" && !templates.has(body.body))
+    emit("template-shared-once", null, "actual source body has no canonical parametric template in the publication");
+  const ownNodes = new Map<NodeId, TirSyntaxOccurrence>();
   for (const node of actualNodes) ownNodes.set(node.id, node);
+  verifyNestedTemplates<never>(input, body, semantics, originals, template => ({ kind: "complete", value: templates.get(template) }),
+    ownNodes, emit);
+};
+
+export const verifyNestedTemplates = <Stop extends object>(
+  input: TirSemanticVerifierInput, body: TirBody, semantics: TirSemanticInventory,
+  originals: Pick<ReadonlyMap<BodyId, HirBody>, "get">, templateOf: (body: BodyId) => BindingRead<TirBody | undefined, Stop>,
+  ownNodes: ReadonlyMap<NodeId, TirSyntaxOccurrence> | null, emit: TirOccurrenceEmit,
+): Stop | null => {
   for (const template of semantics.templates) {
     const source = originals.get(template.value.body);
-    const published = templates.get(template.value.body);
+    const read = templateOf(template.value.body);
+    if (read.kind === "resource-stop") return read.stop;
+    const published = read.value;
     const originalPhase = input.nodeOf({ kind: "body", value: { body: body.body, node: template.node.id } })?.tsonic;
     const sourceOwns = source !== undefined && originalPhase !== undefined && originalPhase !== null &&
       ("body" in originalPhase ? originalPhase.body === template.value.body
         : "definition" in originalPhase && originalPhase.definition === source.owner);
     if (source === undefined || published === undefined || !sourceOwns ||
-      body.bindings.kind === "parametric" && ownNodes.get(source.root.id) !== published.root) {
+      body.bindings.kind === "parametric" && ownNodes?.get(source.root.id) !== published.root) {
       emit("nested-template-identity", template.node, "typed template does not retain its real authored body and shared syntax identity");
     }
   }
-  const stops = new Set<NodeId>();
-  if (original !== undefined) for (const nested of original.nestedBodies) {
-    const source = originals.get(nested);
-    if (source !== undefined) stops.add(source.root.id);
-  }
+  return null;
+};
+
+export const verifyOwnBodyEvidence = (
+  body: TirBody, original: HirBody | undefined, nestedRoots: ReadonlySet<NodeId>,
+  headers: readonly (ParameterDeclaration<CheckedPhase> | null)[], emit: TirOccurrenceEmit,
+): ReadonlySet<NodeId> => {
   const owned = new Set<NodeId>();
   if (original !== undefined) {
     const pending: HirNode[] = [original.root];
-    for (const header of headers) if (header !== null) {
-      pending.push(header);
-      if (header.initializer !== null) stops.add(header.initializer.id);
-    }
+    for (const header of headers) if (header !== null) pending.push(header);
     const visited = new Set<object>();
     for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-      if (visited.has(node) || node !== original.root && stops.has(node.id)) continue;
+      if (visited.has(node) || node !== original.root && nestedRoots.has(node.id)) continue;
       visited.add(node);
       owned.add(node.id);
       const children = childrenOfSyntax<CheckedPhase>(node);
@@ -260,21 +346,22 @@ interface TirNodeInterval {
   readonly end: number;
 }
 
-const nodeIntervals = (root: TirNode): ReadonlyMap<NodeId, TirNodeInterval> => {
+const nodeIntervals = (root: TirTypedSyntax): ReadonlyMap<NodeId, TirNodeInterval> => {
   const ranges = new Map<NodeId, TirNodeInterval>();
   const visited = new Set<object>();
-  const pending: ({ readonly kind: "enter"; readonly node: TirNode } | { readonly kind: "exit"; readonly node: TirNode; readonly start: number })[] =
-    [{ kind: "enter", node: root }];
+  const pending: ({ readonly kind: "enter"; readonly subject: TirTypedSyntax } | { readonly kind: "exit"; readonly node: TirSyntaxOccurrence; readonly start: number })[] =
+    [{ kind: "enter", subject: root }];
   let cursor = 0;
   for (let work = pending.pop(); work !== undefined; work = pending.pop()) {
     if (work.kind === "exit") { ranges.set(work.node.id, { start: work.start, end: cursor }); continue; }
-    if (visited.has(work.node)) continue;
-    visited.add(work.node);
-    pending.push({ kind: "exit", node: work.node, start: cursor++ });
-    const children = childrenOfSyntax<TypedPhase>(work.node);
+    const subject = work.subject;
+    if (visited.has(subject.node)) continue;
+    visited.add(subject.node);
+    pending.push({ kind: "exit", node: subject.node, start: cursor++ });
+    const children = Array.from(chapterSyntaxSlots(subject), readChapterSyntaxSlot);
     for (let position = children.length - 1; position >= 0; position--) {
       const child = children[position];
-      if (child !== undefined) pending.push({ kind: "enter", node: child });
+      if (child !== undefined && child !== null && child.kind !== "checked") pending.push({ kind: "enter", subject: child });
     }
   }
   return ranges;
@@ -289,7 +376,7 @@ interface TirControlledBranch {
 export const verifyControlledContexts = (
   body: TirBody, original: HirBody | undefined, structure: TirStructure, semantics: TirSemanticInventory, emit: TirOccurrenceEmit,
 ): void => {
-  const ranges = nodeIntervals(body.root);
+  const ranges = nodeIntervals(tirBodySyntaxOf(body.root));
   const contains = (root: NodeId, node: NodeId): boolean => {
     const parent = ranges.get(root);
     const child = ranges.get(node);
@@ -308,10 +395,7 @@ export const verifyControlledContexts = (
         { root: node.whenFalse.id, when: "false", active: selection.disposition === "dynamic" ? "conditional" : selection.disposition === "false" ? "always" : "never" });
     } else if (node.kind === "BinaryExpression" && (node.tsonic.role === "short-circuit" || node.tsonic.role === "assignment")) {
       selection = node.tsonic.selection;
-      const token = node.operatorToken.kind;
-      const expected = token === "AmpersandAmpersandToken" || token === "AmpersandAmpersandEqualsToken" ? "and"
-        : token === "BarBarToken" || token === "BarBarEqualsToken" ? "or"
-        : token === "QuestionQuestionToken" || token === "QuestionQuestionEqualsToken" ? "coalesce" : null;
+      const expected = shortCircuitOperatorOf(node.operatorToken.kind, node.tsonic.role);
       if (selection === null ? expected !== null : selection.kind === "conditional" || selection.kind !== expected ||
         selection.control !== node.left.id || selection.right !== node.right.id) {
         emit("controlled-demand", node, "selection does not retain its authored control and branch endpoints");
@@ -380,10 +464,15 @@ export const verifyControlledContexts = (
   }
 };
 
-export const verifyBindingSlots = (
-  body: TirBody, nodes: readonly TirNode[], originals: ReadonlyMap<NodeId, HirNode>, sources: ReadonlyMap<BodyId, HirBody>,
-  published: readonly (TirBody | undefined)[], bodyOf: TirVerifierInput["bodyOf"], nodeOf: TirVerifierInput["nodeOf"], emit: TirOccurrenceEmit,
-): void => {
+type BindingRead<Value, Stop extends object> =
+  | { readonly kind: "complete"; readonly value: Value }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export const verifyBindingSlots = <Stop extends object>(
+  body: TirBody, structure: TirStructure, originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, sources: Pick<ReadonlyMap<BodyId, HirBody>, "get">,
+  published: readonly (TirBody | undefined)[] | null, bodyOf: TirSemanticVerifierInput["bodyOf"], nodeOf: TirSemanticVerifierInput["nodeOf"], emit: TirOccurrenceEmit,
+  admit: TirReadyReadAdmission<Stop>,
+): Stop | null => {
   const checkedParameters = new Map<BodyId, { readonly declarations: ReadonlyMap<DefId, HirParam>;
     readonly locals: ReadonlyMap<LocalId, HirParam> }>();
   const checkedParameterRows = (owner: BodyId) => {
@@ -415,83 +504,135 @@ export const verifyBindingSlots = (
   // rows; none or several is missing context, and nothing is read. A null row (a template whose creating closure saved the
   // closure rule) states nothing yet. Publication order does not matter.
   const creators = new Map<BodyId, TirBody | null>();
-  const contains = (root: TirNode): TirNode | null => {
-    const pending: TirNode[] = [root];
-    for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-      if (node.id === body.root.id) return node;
-      pending.push(...childrenOfSyntax<TypedPhase>(node));
-    }
+  const contains = (root: TirTypedSyntax): TirNode | null => {
+    for (const subject of indexChapterSyntax([root], chapterSyntaxSlots, () => true))
+      if (subject.kind === "ordinary" && subject.node.id === body.root.id) return subject.node;
     return null;
   };
-  const creatorOf = (creating: BodyId): TirBody | null => {
+  let environment: string | null = null;
+  const creatorOf = (creating: BodyId): BindingRead<TirBody | null, Stop> => {
+    if (published === null) {
+      emit("capture-qualified", body.root, "a private execution requires its independently prepared capture creator");
+      return { kind: "complete", value: null };
+    }
     const known = creators.get(creating);
-    if (known !== undefined) return known;
-    const environment = bindingVectorKey(body.lexicalBindings);
+    if (known !== undefined) return { kind: "complete", value: known };
     let selected: TirBody | null = null;
     let count = 0;
-    for (const candidate of published) if (candidate !== undefined && candidate.body === creating) {
-      const node = contains(candidate.root);
+    for (let index = 0; index < published.length; index += 1) {
+      const row = admit({ kind: "row" });
+      if (row !== null) return { kind: "resource-stop", stop: row };
+      const candidate = published[index];
+      if (candidate === undefined || candidate.body !== creating) continue;
+      const node = contains(tirBodySyntaxOf(candidate.root));
       const template = node !== null && (node.kind === "ArrowFunction" || node.kind === "FunctionExpression") ? node.tsonic.callable.template : null;
-      if (template !== null && template.body === body.body && bindingVectorKey(template.lexicalBindings) === environment) {
+      if (template === null || template.body !== body.body) continue;
+      if (environment === null) {
+        const field = admit({ kind: "row" });
+        if (field !== null) return { kind: "resource-stop", stop: field };
+        const lexical = body.lexicalBindings;
+        const identity = admit({ kind: "bindings", bindings: lexical });
+        if (identity !== null) return { kind: "resource-stop", stop: identity };
+        environment = bindingVectorKey(lexical);
+      }
+      const field = admit({ kind: "row" });
+      if (field !== null) return { kind: "resource-stop", stop: field };
+      const lexical = template.lexicalBindings;
+      const identity = admit({ kind: "bindings", bindings: lexical });
+      if (identity !== null) return { kind: "resource-stop", stop: identity };
+      if (bindingVectorKey(lexical) === environment) {
         selected = candidate;
         count += 1;
       }
     }
     const creator = count === 1 ? selected : null;
     creators.set(creating, creator);
-    return creator;
+    return { kind: "complete", value: creator };
   };
-  const enclosingRow = (creating: BodyId, from: LocalRef): LogicalCapture | null =>
-    creatorOf(creating)?.captures.find(row => sameLocalReference(row.local, from))?.capture ?? null;
-  const incomingOf = (reference: LocalRef): CaptureSource | null => {
+  const incomingOf = (reference: LocalRef): BindingRead<CaptureSource | null, Stop> => {
     const source = sources.get(reference.body);
     if (source !== undefined) {
       const local = source.locals[reference.local];
-      if (local === undefined) return null;
+      if (local === undefined) return { kind: "complete", value: null };
       if (local.role === "capture") {
-        const capture = local.capturedFrom === null ? null : enclosingRow(reference.body, local.capturedFrom);
-        return capture === null ? null : { kind: "capture", capture };
+        const from = local.capturedFrom;
+        if (from === null) return { kind: "complete", value: null };
+        const creator = creatorOf(reference.body);
+        if (creator.kind === "resource-stop") return creator;
+        const capture = creator.value?.captures.find(row => sameLocalReference(row.local, from))?.capture ?? null;
+        return { kind: "complete", value: capture === null ? null : { kind: "capture", capture } };
       }
       const parameter = local.role === "parameter" ? checkedParameterRows(reference.body)?.locals.get(reference.local) : undefined;
-      if (parameter !== undefined && !Object.is(parameter.local, reference.local)) return null;
-      return parameter === undefined ? { kind: "binding" } : { kind: "parameter", passing: parameter.passing };
+      if (parameter !== undefined && !Object.is(parameter.local, reference.local)) return { kind: "complete", value: null };
+      return { kind: "complete", value: parameter === undefined ? { kind: "binding" } : { kind: "parameter", passing: parameter.passing } };
     }
-    return null;
+    return { kind: "complete", value: null };
   };
   if (body.captures.length !== 0 && body.root.parent !== null) {
     const authored = originals.get(body.root.parent);
     if (authored?.kind === "Parameter" || authored?.kind === "VariableDeclaration" || authored?.kind === "PropertyDeclaration") {
       const creator = nodeOf({ kind: "item", value: { owner: body.owner, node: body.root.parent } });
-      if (creator !== authored || authored.tsonic.initializer !== body.body || authored.initializer !== originals.get(body.root.id))
+      if (creator !== authored || !("initializer" in authored.tsonic) || authored.tsonic.initializer !== body.body || authored.initializer !== originals.get(body.root.id))
         emit("capture-qualified", body.root, "a placed capture must retain its actual creator's separately owned initializer root");
       for (const row of body.captures) {
         const mutable = reassignable(row.local);
         const incoming = incomingOf(row.local);
-        if (row.capture === "captured-value" && (mutable === true || incoming !== null && captureRequiresLocation(false, incoming)))
+        if (incoming.kind === "resource-stop") return incoming.stop;
+        if (row.capture === "captured-value" && (mutable === true || incoming.value !== null && captureRequiresLocation(false, incoming.value)))
           emit("closure-capture-binding", body.root, "a placed body must capture writable outer storage as a location");
       }
     }
   }
-  const parameterOwners = new Map<TirNode, TirBody>();
-  const registerParameter = (parameter: ParameterDeclaration<TypedPhase>, owner: TirBody): void => {
+  const parameterOwners = new Map<TirNode | TirFormal, TirBody>();
+  const registerParameter = (parameter: TirFormal | ParameterDeclaration<TypedPhase>, owner: TirBody): void => {
     parameterOwners.set(parameter, owner);
     const pending: TirNode[] = [parameter.name];
     for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
       parameterOwners.set(name, owner);
-      for (const child of childrenOfSyntax<TypedPhase>(name)) pending.push(child);
+      for (const child of typedSyntaxChildren(name)) pending.push(child);
     }
   };
   for (const parameter of body.params) registerParameter(parameter, body);
-  for (const node of nodes) {
-    if (node.kind !== "FunctionDeclaration" && node.kind !== "MethodDeclaration" && node.kind !== "Constructor"
+  for (const record of structure.records) {
+    const node = record.role?.kind === "ready-callable" ? record.role.node : record.syntax;
+    if (node === null || node.kind !== "FunctionDeclaration" && node.kind !== "MethodDeclaration" && node.kind !== "Constructor"
       && node.kind !== "GetAccessor" && node.kind !== "SetAccessor" && node.kind !== "ArrowFunction" && node.kind !== "FunctionExpression") continue;
     const callable = node.kind === "ArrowFunction" || node.kind === "FunctionExpression" ? node.tsonic.callable : node.tsonic;
     if (callable.template === null || callable.template.body === body.body && node === body.root) continue;
-    const nested = bodyOf({ body: callable.template.body, bindings: body.bindings });
-    if (nested === null || nested.body !== callable.template.body || nested.owner !== callable.definition
-      || instanceKey({ body: nested.body, bindings: nested.bindings }) !== instanceKey({ body: callable.template.body, bindings: body.bindings })
-      || nested.params.length !== node.parameters.nodes.length
-      || node.parameters.nodes.some((parameter, index) => nested.params[index] !== parameter)) continue;
+    const instanceRead = admit({ kind: "row" });
+    if (instanceRead !== null) return instanceRead;
+    let bindings = body.bindings;
+    if (bindings.kind === "instantiated" && body.root.kind === "SourceFile"
+      && (node.kind === "MethodDeclaration" || node.kind === "Constructor" || node.kind === "GetAccessor" || node.kind === "SetAccessor")) {
+      const module = originals.get(body.root.id);
+      const member = originals.get(node.id);
+      const sourceRead = admit({ kind: "artifact", instance: { body: callable.template.body, bindings: { kind: "parametric" } } });
+      if (sourceRead !== null) return sourceRead;
+      const child = sources.get(callable.template.body);
+      if (module?.kind === "SourceFile" && member !== undefined && child !== undefined) {
+        let stopped: Stop | null = null;
+        const template = checkedClassMemberTemplateOf(module, member, child,
+          () => member.parent === null ? null : originals.get(member.parent) ?? null,
+          () => (stopped = admit({ kind: "row" })) === null);
+        if (stopped !== null) return stopped;
+        if (template) bindings = { kind: "parametric" };
+      }
+    }
+    const instance: BodyInstance = { body: callable.template.body, bindings };
+    const lookup = admit({ kind: "artifact", instance });
+    if (lookup !== null) return lookup;
+    const nested = bodyOf(instance);
+    if (nested === null || nested.body !== callable.template.body || nested.owner !== callable.definition) continue;
+    const nestedRead = admit({ kind: "row" });
+    if (nestedRead !== null) return nestedRead;
+    const actual = { body: nested.body, bindings: nested.bindings };
+    const nestedIdentity = admit({ kind: "artifact", instance: actual });
+    if (nestedIdentity !== null) return nestedIdentity;
+    const actualKey = instanceKey(actual);
+    const expected = admit({ kind: "artifact", instance });
+    if (expected !== null) return expected;
+    if (actualKey !== instanceKey(instance) || nested.params.length !== node.parameters.nodes.length
+      || node.parameters.nodes.some((parameter, index) => !Object.is(nested.params[index], parameter))) continue;
     for (const parameter of nested.params) registerParameter(parameter, nested);
   }
   const storage = (reference: LocalRef, type: number | null, node: TirNode): void => {
@@ -504,12 +645,12 @@ export const verifyBindingSlots = (
   const binding = (value: TypedBinding, node: TirNode): void => {
     if (value.declaration.kind === "local") storage(value.declaration.local, value.storage, node);
   };
-  for (const node of nodes) {
+  for (const node of structure.nodes) {
     if (node.kind === "VariableDeclaration") {
-      binding(node.tsonic, node);
+      if ("declaration" in node.tsonic) binding(node.tsonic, node);
     } else if (node.kind === "BindingElement") {
       const phase = node.tsonic;
-      if (phase.role === "binding") binding(phase, node);
+      if (phase.role === "binding" || phase.role === "field-binding") binding(phase, node);
     } else if (node.kind === "Parameter") {
       const original = originals.get(node.id);
       if (original?.kind === "Parameter" && original.tsonic.declaration.kind === "definition") continue;
@@ -536,29 +677,42 @@ export const verifyBindingSlots = (
       else {
         if (actual !== null && named.some(capture => capture.local.body === actual.body))
           emit("capture-qualified", node, "closure captures contain a local from the closure's own body");
-        if ((original?.kind === "ArrowFunction" || original?.kind === "FunctionExpression") &&
-          (named.length !== original.tsonic.captures.length || named.some((capture, position) => {
-            const expected = original.tsonic.captures[position];
+        if (original?.kind === "ArrowFunction" || original?.kind === "FunctionExpression") {
+          const payload = original.tsonic;
+          if (!("captures" in payload))
+            emit("capture-qualified", node, "a nonexecuting field selector cannot supply a closure");
+          else if (named.length !== payload.captures.length || named.some((capture, position) => {
+            const expected = payload.captures[position];
             return expected === undefined || !sameLocalReference(capture.local, expected);
-          }))) emit("capture-qualified", node, "closure captures do not retain the real authored outer-local sequence");
+          })) emit("capture-qualified", node, "closure captures do not retain the real authored outer-local sequence");
+        }
       }
       if (closure.kind === "decided") {
-        if (closure.decision.captures.some(row => {
-          if (row.capture !== "captured-value") return false;
+        for (const row of closure.decision.captures) {
+          if (row.capture !== "captured-value") continue;
           const incoming = incomingOf(row.local);
-          // with no incoming storage known, only the reassignment fact is evidence
-          return incoming === null ? reassignable(row.local) === true : captureRequiresLocation(reassignable(row.local) === true, incoming);
-        }))
-          emit("closure-capture-binding", node, "a binding whose storage another party can write is a captured location");
+          if (incoming.kind === "resource-stop") return incoming.stop;
+          const mutable = reassignable(row.local) === true;
+          if (incoming.value === null ? mutable : captureRequiresLocation(mutable, incoming.value)) {
+            emit("closure-capture-binding", node, "a binding whose storage another party can write is a captured location");
+            break;
+          }
+        }
       } else if (closure.deferred.invocation.rule === "closure") {
-        if (closure.deferred.invocation.input.captures.some(capture => {
+        for (const capture of closure.deferred.invocation.input.captures) {
           const evidence = reassignable(capture.local);
           const incoming = incomingOf(capture.local);
-          return evidence !== null && capture.reassignable !== evidence || incoming !== null && !sameCaptureSource(capture.incoming, incoming);
-        })) emit("closure-capture-binding", node, "saved capture evidence does not state the binding evidence of its captured locals");
+          if (incoming.kind === "resource-stop") return incoming.stop;
+          if (evidence !== null && capture.reassignable !== evidence
+            || incoming.value !== null && !sameCaptureSource(capture.incoming, incoming.value)) {
+            emit("closure-capture-binding", node, "saved capture evidence does not state the binding evidence of its captured locals");
+            break;
+          }
+        }
       }
     }
   }
+  return null;
 };
 
 export const verifyPublishedInstance = (
@@ -569,18 +723,45 @@ export const verifyPublishedInstance = (
   }
 };
 
-export const verifyPublicationInventory = (module: TirModule, selected: TirBody, emit: TirOccurrenceEmit): void => {
-  const keys = new Set<string>();
-  let duplicate = false;
-  let selectedCount = 0;
-  for (const body of module.bodies) {
-    if (body === undefined) { duplicate = true; continue; }
-    if (body === selected) selectedCount++;
-    const key = instanceKey({ body: body.body, bindings: body.bindings });
-    if (keys.has(key)) duplicate = true;
-    keys.add(key);
-  }
-  if (duplicate || selectedCount !== 1) {
-    emit("template-shared-once", null, "canonical publication contains a duplicate artifact key or does not contain the selected body exactly once");
-  }
-};
+export function publicationMembership<Stop extends object>(input: TirVerifierInput, admit: TirReadyReadAdmission<Stop>):
+  (selected: TirBody, emit: TirOccurrenceEmit) => Stop | null {
+  let proof: ReadonlyMap<string, TirBody> | null = null;
+  let proofDuplicate = false;
+  return (selected, emit) => {
+    let current = proof;
+    let duplicate = proofDuplicate;
+    if (current === null) {
+      const setup = admit({ kind: "retain-publication-entry" });
+      if (setup !== null) return setup;
+      const bodies = new Map<string, TirBody>();
+      const inventory = input.module.bodies;
+      for (let position = 0; position < inventory.length; position += 1) {
+        const step = admit({ kind: "row" });
+        if (step !== null) return step;
+        const body = inventory[position];
+        if (body === undefined) { duplicate = true; continue; }
+        const instance = { body: body.body, bindings: body.bindings };
+        const identity = admit({ kind: "artifact", instance });
+        if (identity !== null) return identity;
+        const key = instanceKey(instance);
+        if (bodies.has(key)) { duplicate = true; continue; }
+        const retain = admit({ kind: "retain-publication-entry" });
+        if (retain !== null) return retain;
+        bodies.set(key, body);
+      }
+      current = bodies;
+    }
+    const selectedRow = admit({ kind: "row" });
+    if (selectedRow !== null) return selectedRow;
+    const instance = { body: selected.body, bindings: selected.bindings };
+    const identity = admit({ kind: "artifact", instance });
+    if (identity !== null) return identity;
+    const member = current.get(instanceKey(instance)) === selected;
+    if (duplicate || !member) {
+      emit("template-shared-once", null, "canonical publication contains a duplicate artifact key or does not contain the selected body exactly once");
+    }
+    proof = current;
+    proofDuplicate = duplicate;
+    return null;
+  };
+}

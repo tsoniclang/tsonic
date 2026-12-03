@@ -59,6 +59,7 @@ export function retainPropertyCallCalleeEvidence(checker, propertyAccessExpressi
     retainCallSelectionSeed(checker, callExpression, {
         calleeProvenance: selectionProvenance(sourceSymbol, sourceDeclaration, selectedSymbol, selectedDeclaration),
         receiver: receiverEvidence,
+        ...(evidence.namedMethodApplication === undefined ? {} : { namedMethodApplication: evidence.namedMethodApplication }),
         calleeAccess: Object.freeze({
             kind: "property",
             expression: propertyAccessExpression,
@@ -97,6 +98,7 @@ export function retainElementCallCalleeEvidence(checker, elementAccessExpression
     retainCallSelectionSeed(checker, callExpression, {
         calleeProvenance: selectionProvenance(sourceSymbol, sourceDeclaration, selectedSymbol, selectedDeclaration),
         receiver: receiverEvidence,
+        ...(evidence.namedMethodApplication === undefined ? {} : { namedMethodApplication: evidence.namedMethodApplication }),
         calleeAccess: Object.freeze({
             kind: "element",
             expression: elementAccessExpression,

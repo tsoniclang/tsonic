@@ -1,8 +1,8 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection } from "../ir-types/contract.js";
-import { artifactBindingsKey } from "../ir-types/index.js";
+import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, TypeBinding } from "../ir-types/contract.js";
+import { admitMemberKeyEncoding, artifactBindingsKey } from "../ir-types/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
 import type { EscapeTarget, FactsSite, FactsVerificationContext, RelationalOwner } from "./contract.js";
@@ -39,18 +39,24 @@ export function recordFinding<Rule extends string>(account: DataflowAccount, vio
 export function admitBindingIdentity(bindings: BindingVector, account: DataflowAccount): DataflowStop | null {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
   if (initial !== null) return initial;
-  for (const family of [bindings.classBindings, bindings.methodBindings, bindings.capturedBindings]) {
-    for (const binding of family) {
+  function family(rows: readonly TypeBinding[]): DataflowStop | null {
+    for (let position = 0; position < rows.length; position += 1) {
       const step = chargeWork(account, 1);
       if (step !== null) return step;
+      const binding = rows[position];
       if (binding === undefined) continue;
       const stop = chargeWork(account, binding.parameter.length) ?? chargeResultEntries(account, 1);
       if (stop !== null) return stop;
     }
+    return null;
   }
-  for (const binding of bindings.selfBindings) {
+  const parameters = family(bindings.classBindings) ?? family(bindings.methodBindings) ?? family(bindings.capturedBindings);
+  if (parameters !== null) return parameters;
+  const selves = bindings.selfBindings;
+  for (let position = 0; position < selves.length; position += 1) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
+    const binding = selves[position];
     if (binding === undefined) continue;
     const stop = chargeWork(account, binding.owner.length) ?? chargeResultEntries(account, 1);
     if (stop !== null) return stop;
@@ -82,8 +88,7 @@ export function admitOwnerIdentity(owner: RelationalOwner, account: DataflowAcco
 function admitMemberKey(key: MemberKey, account: DataflowAccount): DataflowStop | null {
   const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (work !== null) return work;
-  return key.kind === "text" ? chargeWork(account, key.value.length)
-    : key.kind === "symbol" ? chargeWork(account, key.declaration.length) : null;
+  return admitMemberKeyEncoding(key, count => chargeWork(account, count) === null) ? null : accountFailure(account);
 }
 
 function admitCalleeIdentity(callee: ResolvedCallee | null, account: DataflowAccount): DataflowStop | null {
@@ -116,18 +121,26 @@ export function admitStorageIdentity(member: MemberStorageSelection, account: Da
   if (initial !== null) return initial;
   const key = admitMemberKey(member.key, account);
   if (key !== null) return key;
-  for (const origin of member.origins) {
+  const origins = member.origins;
+  for (let index = 0; index < origins.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (step !== null) return step;
+    const origin = origins[index];
     if (origin === undefined) continue;
     const stop = origin.kind === "declared" ? chargeWork(account, origin.declaration.length)
       : origin.kind === "class-prototype" ? chargeWork(account, origin.owner.length)
-        : chargeWork(account, origin.owner.kind === "body" ? origin.owner.value.body.length : origin.owner.value.owner.length)
-          ?? admitMemberKey(origin.key, account);
+        : origin.kind === "intrinsic" ? chargeWork(account, origin.symbol.length)
+          : origin.kind === "source-member" ? chargeWork(account, origin.occurrence.body.length)
+            : chargeWork(account, origin.owner.kind === "body" ? origin.owner.value.body.length : origin.owner.value.owner.length)
+              ?? admitMemberKey(origin.key, account);
     if (stop !== null) return stop;
   }
-  for (const declaration of member.selectedDeclarations) {
-    const stop = chargeWork(account, 1 + (declaration?.length ?? 0)) ?? chargeResultEntries(account, 1);
+  const declarations = member.selectedDeclarations;
+  for (let index = 0; index < declarations.length; index += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const declaration = declarations[index];
+    const stop = chargeWork(account, declaration?.length ?? 0) ?? chargeResultEntries(account, 1);
     if (stop !== null) return stop;
   }
   return admitBindingIdentity(member.bindings, account) ?? chargeWork(account, member.primary?.length ?? 0);
@@ -140,16 +153,23 @@ export function admitSelectionIdentity(selection: MemberSelection, account: Data
   const member = selection.decision;
   const bindings = chargeWork(account, (member.getter?.declaration.length ?? 0) + (member.setter?.declaration.length ?? 0));
   if (bindings !== null) return bindings;
+  const location = member.location;
+  if (location.kind === "method") {
+    const call = chargeWork(account, 2);
+    if (call !== null) return call;
+    const qualifier = chargeWork(account, location.call.body.length);
+    if (qualifier !== null) return qualifier;
+  }
   return admitCalleeIdentity(selection.getter, account) ?? admitCalleeIdentity(selection.setter, account);
 }
 
-export function selectedMirBody(execution: Execution, context: FactsVerificationContext,
+export function selectedMirBody(execution: Execution, context: Pick<FactsVerificationContext, "mirBody">,
   account: DataflowAccount): DataflowResult<MirBody | null> {
-  const initial = chargeWork(account, 1);
+  const initial = chargeWork(account, 1) ?? admitArtifactIdentity(execution.instance.bindings, account);
   if (initial !== null) return initial;
   const value = context.mirBody(execution.instance);
   if (value === null || value.body !== execution.instance.body) return { kind: "complete", value: null };
-  const identity = admitArtifactIdentity(execution.instance.bindings, account) ?? admitArtifactIdentity(value.bindings, account);
+  const identity = admitArtifactIdentity(value.bindings, account);
   if (identity !== null) return identity;
   if (artifactBindingsKey(execution.instance.bindings) !== artifactBindingsKey(value.bindings)) return { kind: "complete", value: null };
   for (const entry of value.entries) {

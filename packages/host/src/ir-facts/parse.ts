@@ -1,4 +1,7 @@
 import type { TextParseResult } from "../diag/contract.js";
+import type { ArgumentConversion, NativeArrayPlan } from "../ir-infer/contract.js";
+import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
+import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
   BlockId, BoundProducerId, DefId, LayoutId, LibraryExportIdentity, LibraryModuleIdentity,
   LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef, OpenBoundaryId, OriginsId, PlaceId, ProducerId, ItemNodeRef,
@@ -14,7 +17,7 @@ import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionE
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
-  TypeBinding, MemberStorageSelection,
+  TypeBinding, MemberStorageSelection, ReferenceArgumentField,
 } from "../ir-types/contract.js";
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
 import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, StableReference } from "./cells-data.js";
@@ -23,7 +26,7 @@ import type { Condition } from "./conditions-data.js";
 import type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 import type {
   ArgumentTransport, BindingStorageFact, BodyFacts, BodyObservations, BoundActivation, BoundProducer, BoundRecordField,
-  CallbackEntry, CallbackExchange, DependencyComponent, ExecutionDependency, DependencyInventory, CaptureEffect, CaptureFact, CaptureLocation,
+  CallbackEntry, CallbackExchange, DependencyComponent, ExecutionDependency, DependencyInventory, CaptureBinding, CaptureEffect, CaptureFact,
   ClosedArrayFact, ClosedArrayReason, ConstructionAlternative, CountedLoopFact, EffectPaths,
   ErrorInvalidationFact, ErrorInvalidationReason, ErrorStorageFact, ErrorStorageFacts, EscapeFact, EscapeTarget, ExitContents,
   InitializationFact, InitializationFacts, InstanceRegion, IntegerFact, IntegerRange, InvocationAlternative, InvocationFact,
@@ -49,7 +52,7 @@ type SyntaxValue = Token
   | { readonly kind: "invalid"; readonly offset: number; readonly text: string; readonly family: "string" | "number" | "other";
     readonly prefix: string; readonly positions: readonly number[]; readonly failure: Failure }
   | { readonly kind: "end"; readonly offset: number; readonly text: null };
-interface State { readonly text: string; offset: number; lookahead: SyntaxValue | null }
+interface State { readonly text: string; offset: number; lookahead: SyntaxValue | null; arrayPlan: MirArrayPlanCodec | null }
 interface RecordReader { readonly names: Set<string> }
 type Decoded<Value> = { readonly kind: "value"; readonly value: Value } | { readonly kind: "invalid"; readonly failure: Failure };
 type Decode<Value> = (state: State, input: SyntaxValue) => Decoded<Value>;
@@ -397,12 +400,18 @@ const checkRequirement: Decode<CheckRequirement> = (state, input) => then(label(
       finishRecord<CheckRequirement>(state, values, { kind: "required", failure: failureValue })));
   }
 });
-const accessLocation: Decode<AccessLocation> = (state, input) => then(label(input, ["data","accessor"]), kind => {
+const accessLocation: Decode<AccessLocation> = (state, input) => then(label(input, ["data","static","method","accessor"]), kind => {
   switch (kind) {
     case "data": return then(fields(state, input, "data"), values =>
     then(readField(state, values, "check", checkRequirement), checkValue =>
     then(readField(state, values, "receiver", (state, input) => literal(state, input, ["in-place","by-reference"])), receiverValue =>
       finishRecord<AccessLocation>(state, values, { kind: "data", check: checkValue, receiver: receiverValue }))));
+    case "static": return then(fields(state, input, "static"), values =>
+      then(readField(state, values, "field", itemRef), field =>
+      then(readField(state, values, "qualifier", (state, input) => literal(state, input, ["name", "evaluate"])), qualifier =>
+        finishRecord<AccessLocation>(state, values, { kind, field, qualifier }))));
+    case "method": return then(fields(state, input, "method"), values =>
+      then(readField(state, values, "call", nodeRef), call => finishRecord<AccessLocation>(state, values, { kind, call })));
     case "accessor": return then(fields(state, input, "accessor"), values =>
       finishRecord<AccessLocation>(state, values, { kind: "accessor" }));
   }
@@ -462,16 +471,24 @@ const projectionPath: Decode<ProjectionPath> = (state, input) => then(fields(sta
     then(readField(state, values, "parent", (state, input) => nullable(state, input, path)), parentValue =>
     then(readField(state, values, "projection", projection), projectionValue =>
       finishRecord<ProjectionPath>(state, values, { id: idValue, parent: parentValue, projection: projectionValue })))));
-const captureLocation: Decode<CaptureLocation> = (state, input) => then(fields(state, input, "CaptureLocation"), values =>
+const captureBinding: Decode<CaptureBinding> = (state, input) =>
+  then(label(input, ["CaptureLocation", "CapturedValue"]), kind => then(fields(state, input, kind), values =>
     then(readField(state, values, "index", scalarNumber), indexValue =>
-    then(readField(state, values, "location", bound), locationValue =>
+    kind === "CapturedValue" ? then(readField(state, values, "origins", originsIdentity), origins =>
+      finishRecord<CaptureBinding>(state, values, { index: indexValue, origins }))
+    : then(readField(state, values, "location", bound), locationValue =>
     then(readField(state, values, "cell", (state, input) => numeric(state, input, "cell", value => value)), cell =>
-      finishRecord<CaptureLocation>(state, values, { index: indexValue, location: locationValue, cell })))));
+      finishRecord<CaptureBinding>(state, values, { index: indexValue, location: locationValue, cell }))))));
+const valueArgument: Decode<ValueContext["arguments"][number]> = (state, input) => then(label(input, ["provided", "omitted"]), kind =>
+  then(fields(state, input, kind), values => kind === "omitted"
+    ? finishRecord<ValueContext["arguments"][number]>(state, values, { kind })
+    : then(readField(state, values, "origins", originsIdentity), origins =>
+      finishRecord(state, values, { kind, origins }))));
 const valueContext: Decode<ValueContext> = (state, input) => then(fields(state, input, "ValueContext"), values =>
     then(readField(state, values, "id", contextIdentity), idValue =>
     then(readField(state, values, "receiver", (state, input) => nullable(state, input, originsIdentity)), receiverValue =>
-    then(readField(state, values, "arguments", (state, input) => sequence(state, input, originsIdentity)), argumentsValue =>
-    then(readField(state, values, "captures", (state, input) => sequence(state, input, captureLocation)), capturesValue =>
+    then(readField(state, values, "arguments", (state, input) => sequence(state, input, valueArgument)), argumentsValue =>
+    then(readField(state, values, "captures", (state, input) => sequence(state, input, captureBinding)), capturesValue =>
       finishRecord<ValueContext>(state, values, { id: idValue, receiver: receiverValue, arguments: argumentsValue, captures: capturesValue }))))));
 const boundProducer: Decode<BoundProducer> = (state, input) => then(fields(state, input, "BoundProducer"), values =>
     then(readField(state, values, "id", bound), idValue =>
@@ -621,7 +638,7 @@ const integerFact: Decode<IntegerFact> = (state, input) => then(fields(state, in
 const countedLoop: Decode<CountedLoopFact> = (state, input) => then(fields(state, input, "CountedLoopFact"), values =>
     then(readField(state, values, "statement", node), statementValue =>
     then(readField(state, values, "counterDeclaration", node), counterDeclarationValue =>
-    then(readField(state, values, "start", node), startValue =>
+    then(readField(state, values, "start", nodeRef), startValue =>
     then(readField(state, values, "bound", node), boundValue =>
     then(readField(state, values, "body", node), bodyValue =>
     then(readField(state, values, "direction", (state, input) => literal(state, input, ["ascending"])), directionValue =>
@@ -674,16 +691,21 @@ const escapeFact: Decode<EscapeFact> = (state, input) => then(fields(state, inpu
     then(readField(state, values, "producer", producerIdentity), producerValue =>
     then(readField(state, values, "target", escapeTarget), targetValue =>
       finishRecord<EscapeFact>(state, values, { point: pointValue, node: nodeValue, producer: producerValue, target: targetValue }))))));
-const argumentTransport: Decode<ArgumentTransport> = (state, input) => then(fields(state, input, "ArgumentTransport"), values =>
-    then(readField(state, values, "authoredIndex", (state, input) => nullable(state, input, scalarNumber)), authoredIndexValue =>
+const argumentTransport: Decode<ArgumentTransport> = (state, input) => then(label(input, ["provided", "omitted"]), kind =>
+  then(fields(state, input, kind), values =>
     then(readField(state, values, "parameter", definition), parameterValue =>
     then(readField(state, values, "parameterIndex", scalarNumber), parameterIndexValue =>
+    then(readField(state, values, "formal", producerRef), formalValue => {
+      const common = { parameter: parameterValue, parameterIndex: parameterIndexValue, formal: formalValue };
+      if (kind === "omitted") return finishRecord<ArgumentTransport>(state, values, { kind, ...common });
+      return then(readField(state, values, "authoredIndex", scalarNumber), authoredIndexValue =>
     then(readField(state, values, "repeated", scalarBoolean), repeatedValue =>
     then(readField(state, values, "passing", (state, input) => literal(state, input, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"])), passingValue =>
     then(readField(state, values, "actual", originsIdentity), actualValue =>
-    then(readField(state, values, "formal", producerRef), formalValue =>
     then(readField(state, values, "projection", (state, input) => nullable(state, input, path)), projectionValue =>
-      finishRecord<ArgumentTransport>(state, values, { authoredIndex: authoredIndexValue, parameter: parameterValue, parameterIndex: parameterIndexValue, repeated: repeatedValue, passing: passingValue, actual: actualValue, formal: formalValue, projection: projectionValue }))))))))));
+      finishRecord<ArgumentTransport>(state, values, { kind, ...common, authoredIndex: authoredIndexValue,
+        repeated: repeatedValue, passing: passingValue, actual: actualValue, projection: projectionValue }))))));
+    })))));
 const summaryKey: Decode<SummaryKey> = (state, input) => then(label(input, ["body", "declared"]), kind =>
   then(fields(state, input, kind), values => kind === "body"
     ? then(readField(state, values, "execution", execution), selected =>
@@ -705,9 +727,11 @@ const invocationFact: Decode<InvocationFact> = (state, input) => then(label(inpu
     then(readField(state, values, "alternatives", (state, input) => sequence(state, input, invocationAlternative)), alternativesValue =>
     then(readField(state, values, "boundaries", (state, input) => sequence(state, input, boundary)), boundariesValue =>
       finishRecord<InvocationFact>(state, values, { kind: kind, node: nodeValue, point: pointValue, alternatives: alternativesValue, boundaries: boundariesValue })))))));
+const providedTransport: Decode<ArgumentTransport> = (state, input) =>
+  then(label(input, ["provided"]), () => argumentTransport(state, input));
 const callbackEntry: Decode<CallbackEntry> = (state, input) => then(fields(state, input, "CallbackEntry"), values =>
     then(readField(state, values, "node", node), nodeValue =>
-    then(readField(state, values, "argument", argumentTransport), argumentValue =>
+    then(readField(state, values, "argument", providedTransport), argumentValue =>
     then(readField(state, values, "timing", (state, input) => literal(state, input, ["synchronous","deferred","unknown"])), timingValue =>
     then(readField(state, values, "rejection", (state, input) => nullable(state, input, scalarNumber)), rejectionValue =>
     then(readField(state, values, "inputs", (state, input) => sequence(state, input, callbackInput)), inputsValue =>
@@ -718,7 +742,7 @@ const activation: Decode<BoundActivation> = (state, input) => then(fields(state,
     then(readField(state, values, "activation", bodyInstance), activationValue =>
     then(readField(state, values, "context", contextIdentity), contextValue =>
     then(readField(state, values, "caller", (state, input) => nullable(state, input, contextIdentity)), callerValue =>
-    then(readField(state, values, "entry", (state, input) => nullable(state, input, argumentTransport)), entryValue =>
+    then(readField(state, values, "entry", (state, input) => nullable(state, input, providedTransport)), entryValue =>
       finishRecord<BoundActivation>(state, values, { node: nodeValue, point: pointValue, activation: activationValue, context: contextValue, caller: callerValue, entry: entryValue }))))))));
 const frontier: Decode<ValueFrontier> = (state, input) => then(label(input, ["boundary","origin"]), kind =>
   then(fields(state, input, kind), values =>
@@ -1104,7 +1128,7 @@ const memberKey: Decode<MemberKey> = (state, input) => then(label(input, ["text"
       finishRecord<MemberKey>(state, values, { kind: "symbol", declaration: declarationValue })));
   }
 });
-const memberOrigin: Decode<MemberOrigin> = (state, input) => then(label(input, ["declared","class-prototype","mapped"]), kind => {
+const memberOrigin: Decode<MemberOrigin> = (state, input) => then(label(input, ["declared","class-prototype","intrinsic","source-member","mapped"]), kind => {
   switch (kind) {
     case "declared": return then(fields(state, input, "declared"), values =>
     then(readField(state, values, "declaration", definition), declarationValue =>
@@ -1112,6 +1136,14 @@ const memberOrigin: Decode<MemberOrigin> = (state, input) => then(label(input, [
     case "class-prototype": return then(fields(state, input, "class-prototype"), values =>
     then(readField(state, values, "owner", definition), ownerValue =>
       finishRecord<MemberOrigin>(state, values, { kind: "class-prototype", owner: ownerValue })));
+    case "intrinsic": return then(fields(state, input, "intrinsic"), values =>
+    then(readField(state, values, "symbol", scalarString), symbol =>
+      symbol === "global-this" || symbol === "undefined"
+        ? finishRecord<MemberOrigin>(state, values, { kind: "intrinsic", symbol })
+        : fail(input, ["global-this", "undefined"])));
+    case "source-member": return then(fields(state, input, "source-member"), values =>
+      then(readField(state, values, "occurrence", nodeRef), occurrence =>
+        finishRecord<MemberOrigin>(state, values, { kind: "source-member", occurrence })));
     case "mapped": return then(fields(state, input, "mapped"), values =>
     then(readField(state, values, "owner", sourceRef), ownerValue =>
     then(readField(state, values, "key", memberKey), keyValue =>
@@ -1455,7 +1487,23 @@ const parameterSlot: Decode<ParameterSlot> = (state, input) => then(label(input,
       finishRecord<ParameterSlot>(state, values, { kind: "parameter", index: indexValue })));
   }
 });
-const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","default","omitted","rest"]), kind => {
+const referenceArgumentField: Decode<ReferenceArgumentField> = (state, input) =>
+  then(fields(state, input, "ReferenceArgumentField"), values =>
+    then(readField(state, values, "parent", (state, input) => nullable(state, input, scalarNumber)), parent =>
+      then(readField(state, values, "caller", definition), caller =>
+        then(readField(state, values, "formal", definition), formal =>
+          then(readField(state, values, "callerType", typeIdentity), callerType =>
+            then(readField(state, values, "formalType", typeIdentity), formalType =>
+              finishRecord<ReferenceArgumentField>(state, values, { parent, caller, formal, callerType, formalType })))))));
+const readArrayPlan: Decode<NativeArrayPlan> = (state, input) => {
+  state.arrayPlan ??= createMirArrayPlanCodec();
+  const result = state.arrayPlan.parse(state.text, input.offset);
+  if (result.kind === "invalid-text") return { kind: "invalid", failure: result };
+  state.offset = result.value.end;
+  state.lookahead = null;
+  return accept(result.value.value);
+};
+const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","converted-argument","reference-argument","default","omitted","rest","array-rest"]), kind => {
   switch (kind) {
     case "argument": return then(fields(state, input, "argument"), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
@@ -1463,6 +1511,25 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
     then(readField(state, values, "component", (state, input) => nullable(state, input, scalarNumber)), componentValue =>
     then(readField(state, values, "passing", (state, input) => literal(state, input, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"])), passingValue =>
       finishRecord<ParameterMapping>(state, values, { kind: "argument", parameter: parameterValue, argument: argumentValue, component: componentValue, passing: passingValue }))))));
+    case "converted-argument": return then(fields(state, input, kind), values =>
+      then(readField(state, values, "parameter", scalarNumber), parameter =>
+        then(readField(state, values, "argument", scalarNumber), argument =>
+          then(readField(state, values, "component", (state, input) => nullable(state, input, scalarNumber)), component =>
+            then(readField(state, values, "from", typeIdentity), from =>
+              then(readField(state, values, "to", typeIdentity), to =>
+                then(readField<ArgumentConversion["kind"]>(state, values, "fit",
+                  (state, input) => literal(state, input, ["literal-fit","absence","union-injection"])), fit =>
+                    finishRecord<ParameterMapping>(state, values, {
+                      kind, parameter, argument, component, passing: "by-value", conversion: { from, to, kind: fit },
+                    }))))))));
+    case "reference-argument": return then(fields(state, input, "reference-argument"), values =>
+      then(readField(state, values, "parameter", scalarNumber), parameter =>
+        then(readField(state, values, "argument", scalarNumber), argument =>
+          then(readField(state, values, "caller", typeIdentity), caller =>
+            then(readField(state, values, "formal", typeIdentity), formal =>
+              then(readField(state, values, "fields", (state, input) => sequence(state, input, referenceArgumentField)), fields =>
+                finishRecord<ParameterMapping>(state, values, { kind, parameter, argument, component: null,
+                  passing: "by-value", view: { caller, formal, fields } })))))));
     case "default": return then(fields(state, input, "default"), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
     then(readField(state, values, "initializer", body), initializerValue =>
@@ -1471,11 +1538,13 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
     then(readField(state, values, "type", typeIdentity), typeValue =>
       finishRecord<ParameterMapping>(state, values, { kind: "omitted", parameter: parameterValue, type: typeValue }))));
-    case "rest": return then(fields(state, input, "rest"), values =>
+    case "rest": case "array-rest": return then(fields(state, input, kind), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
     then(readField(state, values, "arguments", (state, input) => sequence(state, input, scalarNumber)), argumentsValue =>
     then(readField(state, values, "passing", (state, input) => literal(state, input, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"])), passingValue =>
-      finishRecord<ParameterMapping>(state, values, { kind: "rest", parameter: parameterValue, arguments: argumentsValue, passing: passingValue })))));
+      kind === "rest" ? finishRecord<ParameterMapping>(state, values, { kind, parameter: parameterValue, arguments: argumentsValue, passing: passingValue })
+        : then(readField(state, values, "plan", readArrayPlan), plan =>
+          finishRecord<ParameterMapping>(state, values, { kind, parameter: parameterValue, arguments: argumentsValue, passing: passingValue, plan }))))));
   }
 });
 
@@ -1511,7 +1580,7 @@ const errorInvalidation: Decode<ErrorInvalidationFact> = (state, input) =>
       }))));
 
 const parse = <Value>(text: string, decode: Decode<Value>): TextParseResult<Value> => {
-  const state: State = { text, offset: 0, lookahead: null };
+  const state: State = { text, offset: 0, lookahead: null, arrayPlan: null };
   const decoded = then(decode(state, peek(state)), value => {
     const next = peek(state);
     return next.kind === "end" ? accept(value) : fail(next, ["end of document"]);

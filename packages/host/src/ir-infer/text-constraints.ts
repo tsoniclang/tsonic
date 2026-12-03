@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationConstraintData, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationConstraintData, ApplicationReceiver, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -92,7 +92,7 @@ export interface LiteralConstraintRecord {
 export interface OperatorConstraintRecord {
   readonly kind: "op";
   readonly occurrence: NodeRef;
-  readonly operator: "+" | "-" | "!" | "~" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
+  readonly operator: "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete" | "*" | "/" | "%" | "**" | "&" | "|" | "^" | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
   readonly operands: readonly (TyId)[];
   readonly result: TyId;
   readonly permissionScope: NodeRef | null;
@@ -103,7 +103,7 @@ export interface MemberConstraintRecord {
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: MemberKey;
-  readonly access: "read" | "write" | "call";
+  readonly access: "read" | "write" | "read-write" | "call";
   readonly result: TyId;
   readonly origins: readonly (MemberOrigin)[];
   readonly bindings: BindingVector;
@@ -114,7 +114,7 @@ export interface IndexConstraintRecord {
   readonly occurrence: NodeRef;
   readonly receiver: TyId;
   readonly key: TyId;
-  readonly access: "read" | "write" | "call";
+  readonly access: "read" | "write" | "read-write";
   readonly result: TyId;
   readonly bindings: BindingVector;
 }
@@ -154,6 +154,7 @@ export interface LiteralConstructionConstraintRecord {
   readonly parts: readonly (LiteralPart)[];
   readonly destination: TyId | null;
   readonly result: TyId;
+  readonly inferredResult: TyId | null;
 }
 
 export interface ElementPartRecord {
@@ -249,7 +250,8 @@ export interface ConstraintsSchemas {
   readonly literalVariableSchema: RecordSchema<LiteralVariableRecord>;
   readonly binderFamilySchema: Schema<"captured" | "class" | "method">;
   readonly flowRoleSchema: Schema<"argument" | "assignment" | "initialization" | "member-write" | "receiver" | "return" | "yield">;
-  readonly accessRoleSchema: Schema<"call" | "read" | "write">;
+  readonly accessRoleSchema: Schema<"read" | "read-write" | "write">;
+  readonly memberAccessRoleSchema: Schema<"call" | "read" | "read-write" | "write">;
   readonly protocolKindSchema: Schema<"argument-passing" | "await" | "delegate" | "dispose" | "iterate" | "pointer" | "spread" | "yield">;
   readonly ruleIdentitySchema: Schema<"candidate" | "construct-literal" | "core" | "domain-fit" | "embed" | "index" | "library" | "literal-fit" | "member" | "memory-equivalent" | "operator" | "protocol" | "refinement" | "closure">;
   readonly constraintSchema: RecordSchema<Constraint>;
@@ -280,14 +282,14 @@ export interface ConstraintsSchemas {
   readonly logicalCaptureSchema: Schema<LogicalCapture>;
   readonly captureSourceSchema: RecordSchema<CaptureSource>;
   readonly defaultRuleSchema: Schema<"binder-declared-default" | "literal-native-default" | "local-producers" | "refuse-unseeded" | "signature-producers">;
-  readonly operatorSchema: Schema<"!" | "!=" | "!==" | "%" | "&" | "*" | "**" | "+" | "-" | "/" | "<" | "<<" | "<=" | "==" | "===" | ">" | ">=" | ">>" | ">>>" | "^" | "delete" | "in" | "instanceof" | "typeof" | "void" | "|" | "~">;
+  readonly operatorSchema: Schema<"!" | "!=" | "!==" | "%" | "&" | "*" | "**" | "+" | "++" | "-" | "--" | "/" | "<" | "<<" | "<=" | "==" | "===" | ">" | ">=" | ">>" | ">>>" | "^" | "delete" | "in" | "instanceof" | "typeof" | "void" | "|" | "~">;
 }
 
 export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, captures: CapturesSchemas, contributions: ContributionsSchemas, data: DataSchemas, errors: ErrorSchemas): ConstraintsSchemas {
   const { hirCandidateListSchema } = captureValues;
   const { hirCoreCaptureSchema } = captures;
   const { constraintRefSchema } = contributions;
-  const { bindingVectorSchema, bodySchema, booleanSchema, candSchema, defSchema, groupSchema, literalValueSchema, localRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, passingModeSchema, tSchema } = data;
+  const { bindingVectorSchema, bodySchema, booleanSchema, candSchema, defSchema, groupSchema, itemNodeRefSchema, literalValueSchema, localRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, passingModeSchema, tSchema } = data;
   const constraintSetSchema = recordSchema<ConstraintSet>("ConstraintSet", "ConstraintSet", read => {
     const group = read("group", () => groupSchema, value => value.group);
     const body = read("body", () => bodySchema, value => value.body);
@@ -312,12 +314,13 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   });
 
   const inferredPartSchema: RecordSchema<InferredPart> = unionSchema<InferredPart>("InferredPart",
-    () => [returnPartSchema, yieldPartSchema, variablePartSchema, fieldPartSchema, parameterInitializerPartSchema], value => {
+    () => [returnPartSchema, yieldPartSchema, variablePartSchema, fieldPartSchema, parameterInitializerPartSchema, enumMemberPartSchema], value => {
     switch (value.kind) {
       case "return": return returnPartSchema.stage(value);
       case "yield": return yieldPartSchema.stage(value);
       case "variable": return variablePartSchema.stage(value);
       case "field": return fieldPartSchema.stage(value);
+      case "enum-member-value": return enumMemberPartSchema.stage(value);
       case "parameter-initializer": return parameterInitializerPartSchema.stage(value);
     }
   });
@@ -337,6 +340,9 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
   const fieldPartSchema = recordSchema<FieldPartRecord>("FieldPart", "field", () => {
     return { fields: [], value: () => ({ kind: "field" }) };
   });
+
+  const enumMemberPartSchema = recordSchema<{ readonly kind: "enum-member-value" }>("enum-member-value", "enum-member-value", () =>
+    ({ fields: [], value: () => ({ kind: "enum-member-value" }) }));
 
   const parameterInitializerPartSchema = recordSchema<ParameterInitializerPartRecord>("ParameterInitializerPart", "parameter-initializer", read => {
     const index = read("index", () => numberSchema, value => value.index);
@@ -388,19 +394,20 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
 
   const flowRoleSchema = enumSchema("FlowRole", ["initialization","assignment","argument","return","receiver","yield","member-write"]);
 
-  const accessRoleSchema = enumSchema("AccessRole", ["read","write","call"]);
+  const accessRoleSchema = enumSchema("AccessRole", ["read","write","read-write"]);
+  const memberAccessRoleSchema = enumSchema("AccessRole", ["read","write","read-write","call"]);
 
   const protocolKindSchema = enumSchema("ProtocolKind", ["iterate","await","yield","delegate","dispose","spread","argument-passing","pointer"]);
 
   const ruleIdentitySchema = enumSchema("RuleIdentity", ["embed","domain-fit","memory-equivalent","member","index","construct-literal","candidate","operator","literal-fit","protocol","refinement","library","core","closure"]);
 
   const constraintSchema: RecordSchema<Constraint> = unionSchema<Constraint>("Constraint",
-    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
+    () => [equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, arrayExtentConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, literalConstructionConstraintSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, closureConstraintSchema], value => {
     switch (value.kind) {
       case "eq": return equalityConstraintSchema.stage(value);
       case "flow": return flowConstraintSchema.stage(value);
       case "literal": return literalConstraintSchema.stage(value);
-      case "op": return operatorConstraintSchema.stage(value);
+      case "op": return value.operator === "array-extent" ? arrayExtentConstraintSchema.stage(value) : operatorConstraintSchema.stage(value);
       case "member": return memberConstraintSchema.stage(value);
       case "index": return indexConstraintSchema.stage(value);
       case "call": return callConstraintSchema.stage(value);
@@ -446,11 +453,20 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     return { fields: [occurrence, operator, operands, result, permissionScope], value: () => ({ kind: "op", occurrence: occurrence.value(), operator: operator.value(), operands: operands.value(), result: result.value(), permissionScope: permissionScope.value() }) };
   });
 
+  const arrayExtentConstraintSchema = recordSchema<ArrayExtentConstraint>("ArrayExtentConstraint", "array-extent", read => {
+    const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
+    const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
+    const operands = read("operands", () => arraySchema(tSchema), value => value.operands);
+    const result = read("result", () => tSchema, value => value.result);
+    return { fields: [occurrence, declaration, operands, result], value: () => ({ kind: "op", operator: "array-extent",
+      occurrence: occurrence.value(), declaration: declaration.value(), operands: operands.value(), result: result.value(), permissionScope: null }) };
+  });
+
   const memberConstraintSchema = recordSchema<MemberConstraintRecord>("MemberConstraint", "member", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const receiver = read("receiver", () => tSchema, value => value.receiver);
     const key = read("key", () => memberKeySchema, value => value.key);
-    const access = read("access", () => accessRoleSchema, value => value.access);
+    const access = read("access", () => memberAccessRoleSchema, value => value.access);
     const result = read("result", () => tSchema, value => value.result);
     const origins = read("origins", () => arraySchema(memberOriginSchema), value => value.origins);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
@@ -483,12 +499,18 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     const captured = read("captured", () => hirCoreCaptureSchema, value => value.captured);
     const permissionScope = read("permissionScope", () => nullableSchema(nodeRefSchema), value => value.permissionScope);
     const callee = read("callee", () => tSchema, value => value.callee);
-    const receiver = read("receiver", () => nullableSchema(tSchema), value => value.receiver);
+    const receiver = read("receiver", () => nullableSchema(applicationReceiverSchema), value => value.receiver);
     const typeArguments = read("typeArguments", () => arraySchema(tSchema), value => value.typeArguments);
     const argumentsField = read("arguments", () => arraySchema(applicationArgumentSchema), value => value.arguments);
     const candidates = read("candidates", () => candSchema, value => value.candidates);
     const result = read("result", () => tSchema, value => value.result);
     return { fields: [captured, permissionScope, callee, receiver, typeArguments, argumentsField, candidates, result], value: () => ({ captured: captured.value(), permissionScope: permissionScope.value(), callee: callee.value(), receiver: receiver.value(), typeArguments: typeArguments.value(), arguments: argumentsField.value(), candidates: candidates.value(), result: result.value() }) };
+  });
+
+  const applicationReceiverSchema = recordSchema<ApplicationReceiver>("ApplicationReceiver", "ApplicationReceiver", read => {
+    const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
+    const type = read("type", () => tSchema, value => value.type);
+    return { fields: [occurrence, type], value: () => ({ occurrence: occurrence.value(), type: type.value() }) };
   });
 
   const applicationArgumentSchema: RecordSchema<ApplicationArgument> = unionSchema<ApplicationArgument>("ApplicationArgument",
@@ -521,7 +543,8 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     const parts = read("parts", () => arraySchema(literalPartSchema), value => value.parts);
     const destination = read("destination", () => nullableSchema(tSchema), value => value.destination);
     const result = read("result", () => tSchema, value => value.result);
-    return { fields: [occurrence, construction, parts, destination, result], value: () => ({ kind: "construct-literal", occurrence: occurrence.value(), construction: construction.value(), parts: parts.value(), destination: destination.value(), result: result.value() }) };
+    const inferredResult = read("inferredResult", () => nullableSchema(tSchema), value => value.inferredResult);
+    return { fields: [occurrence, construction, parts, destination, result, inferredResult], value: () => ({ kind: "construct-literal", occurrence: occurrence.value(), construction: construction.value(), parts: parts.value(), destination: destination.value(), result: result.value(), inferredResult: inferredResult.value() }) };
   });
 
   const constructionKindSchema = enumSchema("ConstructionKind", ["object","array"]);
@@ -632,6 +655,6 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
 
   const defaultRuleSchema = enumSchema("DefaultRule", ["signature-producers","local-producers","binder-declared-default","literal-native-default","refuse-unseeded"]);
 
-  const operatorSchema = enumSchema("Operator", ["+","-","!","~","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]);
-  return { logicalCaptureSchema, captureSourceSchema, closureCaptureSchema, closureConstraintSchema, constraintSetSchema, inferenceGroupSchema, inferredSignaturePartSchema, inferredPartSchema, returnPartSchema, yieldPartSchema, variablePartSchema, fieldPartSchema, parameterInitializerPartSchema, inferenceVariableSchema, signatureVariableSchema, localVariableSchema, binderVariableSchema, literalVariableSchema, binderFamilySchema, flowRoleSchema, accessRoleSchema, protocolKindSchema, ruleIdentitySchema, constraintSchema, equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, applicationConstraintDataSchema, applicationArgumentSchema, valueArgumentSchema, spreadArgumentSchema, literalConstructionConstraintSchema, constructionKindSchema, literalPartSchema, elementPartSchema, propertyPartSchema, spreadPartSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, defaultRuleSchema, operatorSchema };
+  const operatorSchema = enumSchema("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]);
+  return { logicalCaptureSchema, captureSourceSchema, closureCaptureSchema, closureConstraintSchema, constraintSetSchema, inferenceGroupSchema, inferredSignaturePartSchema, inferredPartSchema, returnPartSchema, yieldPartSchema, variablePartSchema, fieldPartSchema, parameterInitializerPartSchema, inferenceVariableSchema, signatureVariableSchema, localVariableSchema, binderVariableSchema, literalVariableSchema, binderFamilySchema, flowRoleSchema, accessRoleSchema, memberAccessRoleSchema, protocolKindSchema, ruleIdentitySchema, constraintSchema, equalityConstraintSchema, flowConstraintSchema, literalConstraintSchema, operatorConstraintSchema, memberConstraintSchema, indexConstraintSchema, callConstraintSchema, constructConstraintSchema, applicationConstraintDataSchema, applicationArgumentSchema, valueArgumentSchema, spreadArgumentSchema, literalConstructionConstraintSchema, constructionKindSchema, literalPartSchema, elementPartSchema, propertyPartSchema, spreadPartSchema, protocolConstraintSchema, refinementConstraintSchema, dischargeConstraintSchema, defaultConstraintSchema, defaultRuleSchema, operatorSchema };
 }

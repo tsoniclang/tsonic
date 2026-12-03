@@ -3,12 +3,13 @@ import type { BodyId, DefId, KeyData, LocalId, LocalRef, TyId } from "../ids/con
 import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, LiteralValue, PassingMode, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { artifactBindingsData, artifactBindingsKey, constantReferenceKey, instanceKey } from "../ir-types/index.js";
-import type { ApplicationDecision, EmbeddingDecision, InferenceDeclaration } from "../ir-infer/contract.js";
+import type { ApplicationDecision, EmbeddingDecision, InferenceDeclaration, NativeArrayConstructionOperation } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
 import type { MirBody, MirConstantValue, MirRule, MirVerification, MirVerificationContext, MirViolationSite } from "./contract.js";
-import { chargeWork, createWireTexts, densePosition, sourceNodes, validOrigin, verifyEdges, verifySelections } from "./verify-control.js";
+import { admitWork, chargeWork, createWireTexts, densePosition, sourceNodes, validOrigin, verifyCompletionControl, verifyEdges, verifySelections } from "./verify-control.js";
 import type { WorkMeter } from "./verify-control.js";
 import { placeLocations, verifyStorage, verifyValues } from "./verify-storage.js";
+import { verifyArrayInitialization } from "./verify-array-initialization.js";
 import { verifyLaws } from "./verify-laws.js";
 import { componentReferences, verifyTypeReferences } from "./verify-types.js";
 import type { SignatureReference, TypeReference } from "./verify-types.js";
@@ -52,8 +53,9 @@ function constantValueKey(value: MirConstantValue): KeyData | null {
     }
     case "observation": return { kind: "record", fields: [["kind", value.kind], ["at", { kind: "record", fields: [["body", value.at.body], ["node", value.at.node]] }]] };
     case "constant": {
-      const selected = value.reference.initializer;
-      return !bindingsPresent(selected.bindings) ? null : { kind: "record", fields: [["kind", value.kind],
+      const { reference } = value;
+      const bindings = reference.context === "enum-member" ? reference.bindings : reference.initializer.bindings;
+      return !bindingsPresent(bindings) ? null : { kind: "record", fields: [["kind", value.kind],
         ["reference", constantReferenceKey(value.reference)]] };
     }
   }
@@ -63,10 +65,11 @@ function sameLocal(left: LocalRef, right: LocalRef): boolean {
   return left.body === right.body && Object.is(left.local, right.local);
 }
 
-export function verifyRows(
+function verifyRows(
   body: MirBody, source: TirBody, types: TypeTable,
-  declarationOf: (definition: DefId) => InferenceDeclaration | null,
-): readonly Violation<MirRule, MirViolationSite>[] {
+  declarationOf: (definition: DefId) => InferenceDeclaration | null, meter: WorkMeter,
+): readonly Violation<MirRule, MirViolationSite>[] | null {
+  if (!admitWork(meter, 1)) return null;
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const bodySite: MirViolationSite = { kind: "body", body: body.body };
   if (body.body !== source.body)
@@ -80,17 +83,28 @@ export function verifyRows(
     detail: [{ kind: "number", value: source.signature }] });
   let receiverCount = 0;
   let receiverStorage: TyId | null = null;
-  for (const local of body.locals) if (local !== undefined && local.role.kind === "receiver") {
-    receiverCount += 1;
-    receiverStorage = local.storage;
+  const locals = body.locals;
+  for (let position = 0; position < locals.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const local = locals[position];
+    if (local !== undefined && local.role.kind === "receiver") {
+      receiverCount += 1;
+      receiverStorage = local.storage;
+    }
   }
-  if (signature !== undefined && (signature.receiver === null ? receiverCount !== 0
-    : receiverCount !== 1 || !Object.is(receiverStorage, signature.receiver)))
+  const implicitReceiver = source.classReceiver;
+  const selectedReceiver = implicitReceiver?.storage ?? signature?.receiver;
+  if (signature !== undefined && (implicitReceiver !== undefined && signature.receiver !== null
+    || (selectedReceiver === null ? receiverCount !== 0 : receiverCount !== 1 || !Object.is(receiverStorage, selectedReceiver))))
     violations.push({ rule: "body-receiver-exact", site: bodySite, detail: [] });
   const parameterModes = new Map<LocalId, PassingMode>();
   let receiverRow: TirBody["params"][number]["tsonic"] | undefined;
   const parameterRows: TirBody["params"][number]["tsonic"][] = [];
-  for (const header of source.params) {
+  const params = source.params;
+  for (let position = 0; position < params.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const header = params[position];
+    if (header === undefined) throw new TypeError("The selected source requires its actual indexed formal.");
     const parameter = header.tsonic;
     if (parameter.local === null || parameter.passing === null) {
       violations.push({ rule: "parameter-source-exact", site: bodySite, detail: [] });
@@ -100,7 +114,9 @@ export function verifyRows(
     if (parameter.role === "this") receiverRow = parameter;
     else parameterRows.push(parameter);
   }
-  for (const [position, local] of body.locals.entries()) {
+  for (let position = 0; position < locals.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const local = locals[position];
     if (local === undefined || !Object.is(local.id, position)) violations.push({ rule: "local-id-dense", site: bodySite,
       detail: [{ kind: "number", value: position }] });
     if (local === undefined) continue;
@@ -118,7 +134,8 @@ export function verifyRows(
     } else {
       const parameter = local.role.kind === "receiver" ? receiverRow : local.role.kind === "parameter"
         ? densePosition(local.role.index, parameterRows.length) ? parameterRows[local.role.index] : undefined : null;
-      const expectedMode = parameter === null ? local.source !== null && local.source.body === source.body
+      const expectedMode = local.role.kind === "receiver" && implicitReceiver !== undefined ? "by-value"
+        : parameter === null ? local.source !== null && local.source.body === source.body
         ? parameterModes.get(local.source.local) ?? "local" : "local" : parameter?.passing;
       if (expectedMode !== undefined && local.mode !== expectedMode) violations.push({ rule: "local-storage-exact", site, detail: [] });
       if (local.source !== null) {
@@ -129,10 +146,15 @@ export function verifyRows(
       }
     }
   }
-  // A local of role `receiver` or `parameter` names the source local of its row: the receiver the row of role `this`,
-  // parameter i the i-th of the other rows. The laws read from that row whether the local is the caller's storage.
-  for (const local of body.locals) {
+  for (let position = 0; position < locals.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const local = locals[position];
     if (local === undefined || local.role.kind !== "receiver" && local.role.kind !== "parameter") continue;
+    if (local.role.kind === "receiver" && implicitReceiver !== undefined) {
+      if (local.source !== null || receiverRow !== undefined)
+        violations.push({ rule: "parameter-source-exact", site: { kind: "local", body: body.body, local: local.id }, detail: [] });
+      continue;
+    }
     const row = local.role.kind === "receiver" ? receiverRow
       : densePosition(local.role.index, parameterRows.length) ? parameterRows[local.role.index] : undefined;
     if (row === undefined || row.local === null || local.source === null || local.source.body !== source.body || !Object.is(local.source.local, row.local.local))
@@ -140,7 +162,10 @@ export function verifyRows(
   }
   const constants = new Set<string>();
   let previous: string | null = null;
-  for (const [position, constant] of body.constants.entries()) {
+  const constantRows = body.constants;
+  for (let position = 0; position < constantRows.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const constant = constantRows[position];
     if (constant === undefined || !Object.is(constant.id, position)) violations.push({ rule: "constant-id-dense", site: bodySite,
       detail: [{ kind: "number", value: position }] });
     if (constant === undefined) continue;
@@ -156,7 +181,10 @@ export function verifyRows(
     if (constant.value.kind === "literal" && constant.value.value.kind === "unique-symbol"
       && declarationOf(constant.value.value.declaration) === null) violations.push({ rule: "definition-resolves", site, detail: [] });
   }
-  for (const [position, place] of body.places.entries()) {
+  const places = body.places;
+  for (let position = 0; position < places.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const place = places[position];
     if (place === undefined || !Object.is(place.id, position)) violations.push({ rule: "place-id-dense", site: bodySite,
       detail: [{ kind: "number", value: position }] });
     if (place === undefined) continue;
@@ -164,7 +192,7 @@ export function verifyRows(
     if (!validOrigin(place.origin)) violations.push({ rule: "origin-valid", site, detail: [] });
     switch (place.base.kind) {
       case "local": {
-        const local = densePosition(place.base.local, body.locals.length) ? body.locals[place.base.local] : undefined;
+        const local = densePosition(place.base.local, locals.length) ? locals[place.base.local] : undefined;
         if (local === undefined || !Object.is(local.id, place.base.local)) violations.push({ rule: "place-root-resolves", site, detail: [] });
         else if (!Object.is(local.storage, place.storage)) violations.push({ rule: "projection-type", site, detail: [] });
         break;
@@ -174,11 +202,14 @@ export function verifyRows(
         break;
       case "place": case "checked":
         if (!densePosition(place.base.place, position)) violations.push({ rule: "place-parent-precedes", site, detail: [] });
-        else if (body.places[place.base.place] === undefined) violations.push({ rule: "place-root-resolves", site, detail: [] });
+        else if (places[place.base.place] === undefined) violations.push({ rule: "place-root-resolves", site, detail: [] });
         break;
     }
   }
-  for (const [position, block] of body.blocks.entries()) {
+  const blocks = body.blocks;
+  for (let position = 0; position < blocks.length; position += 1) {
+    if (!admitWork(meter, 1)) return null;
+    const block = blocks[position];
     if (block === undefined || !Object.is(block.id, position)) violations.push({ rule: "block-id-dense", site: bodySite,
       detail: [{ kind: "number", value: position }] });
   }
@@ -262,6 +293,14 @@ export function decisionReferences(
       }
     }
   };
+  const nativeArrayParts = (selected: NativeArrayConstructionOperation, site: MirViolationSite, path: TextPath): void => {
+    for (let position = 0; position < selected.parts.length; position += 1) {
+      if (!admit(1)) return;
+      const part = selected.parts[position];
+      if (part?.kind === "element") embedding(part.embedding, site, childPath(path, `.parts[${position}].embedding`));
+      if (meter.exhausted) return;
+    }
+  };
   const application = (value: ApplicationDecision, site: MirViolationSite): void => {
     if (!admit(7 + value.parameters.length)) return;
     vector(value.bindings, value.advertised.declaration, site);
@@ -272,7 +311,26 @@ export function decisionReferences(
     types.push({ type: value.result, site }, { type: value.completion.completion, site });
     if (value.completion.yielded !== null) types.push({ type: value.completion.yielded, site });
     if (value.completion.sent !== null) types.push({ type: value.completion.sent, site });
-    for (const parameter of value.parameters) if (parameter.kind === "omitted") types.push({ type: parameter.type, site });
+    for (const parameter of value.parameters) {
+      if (parameter.kind === "omitted") types.push({ type: parameter.type, site });
+      if (parameter.kind === "array-rest") {
+        const plan = parameter.plan;
+        if (!admit(plan.operands.length + 1)) return;
+        types.push({ type: plan.result, site });
+        for (const operand of plan.operands) types.push({ type: operand, site });
+        nativeArrayParts(plan.operation, site, childPath(rootPath, `.parameters[${parameter.parameter}].plan.operation`));
+        if (meter.exhausted) return;
+      }
+      if (parameter.kind !== "reference-argument") continue;
+      if (!admit(3)) return;
+      types.push({ type: parameter.view.caller, site }, { type: parameter.view.formal, site });
+      for (let position = 0; position < parameter.view.fields.length; position += 1) {
+        if (!admit(5)) return;
+        const row = parameter.view.fields[position];
+        if (row === undefined) continue;
+        types.push({ type: row.callerType, site }, { type: row.formalType, site });
+      }
+    }
   };
   const callee = (value: ResolvedCallee, site: MirViolationSite): void => {
     application(value.decision, site);
@@ -321,6 +379,9 @@ export function decisionReferences(
           }
         }
         break;
+      case "exact-array-construction":
+        nativeArrayParts(selected, site, identityPath);
+        break;
       case "protocol":
         if (!admit(5 + selected.steps.length)) return;
         types.push({ type: selected.value, site }, { type: selected.completion, site }, { type: selected.thrown, site });
@@ -338,7 +399,7 @@ export function decisionReferences(
           if (meter.exhausted) return;
         }
         break;
-      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test":
+      case "native-operator": case "bigint-operator": case "string-operator": case "boolean-operator": case "absence-test": case "array-extent":
       case "pointer-address": case "pointer-read": case "pointer-write": case "pointer-offset": case "type-query": case "discard": break;
     }
   };
@@ -351,7 +412,14 @@ export function decisionReferences(
     const value = constant.value;
     if (value.kind === "definition" || value.kind === "metadata") artifact(value.bindings, value.definition, site);
     if (meter.exhausted) return [];
-    if (value.kind === "constant") instance(value.reference.initializer, site);
+    if (value.kind === "constant") {
+      const { reference } = value;
+      if (reference.context === "enum-member") {
+        if (!admit(1)) return [];
+        if (context.declarationOf(reference.member) === null) violations.push({ rule: "definition-resolves", site, detail: [] });
+        artifact(reference.bindings, reference.member, site);
+      } else instance(reference.initializer, site);
+    }
     if (meter.exhausted) return [];
   }
   if (!admit(body.places.length)) return [];
@@ -385,6 +453,13 @@ export function decisionReferences(
     const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, site);
+      else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, site);
+      else if (block.terminator.callee.kind === "virtual") {
+        if (!admit(1)) return [];
+        const slot = block.terminator.callee.slot;
+        types.push({ type: slot.carrier, site });
+        application(slot.decision, site);
+      }
       else callee(block.terminator.callee.resolution, site);
     }
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, site, childPath(blockPath, ".terminator.operation"));
@@ -400,6 +475,7 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   // One account for this body: every pass charges it, and it is not reset between passes.
   const meter: WorkMeter = { spent: 0, maximum: maximumWork, exhausted: false };
   const refusal: MirVerification = { kind: "resource-limit", body: body.body, dimension: "work", maximum: meter.maximum };
+  if (!admitWork(meter, 1)) return refusal;
   const declarations = new Map<DefId, InferenceDeclaration | null>();
   const owners = new Map<BodyId, DefId | null>();
   const declarationOf = (definition: DefId): InferenceDeclaration | null => {
@@ -417,19 +493,24 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
     return selected;
   };
   const input: MirVerificationContext = { selectedNativeFacts: context.selectedNativeFacts, limits: context.limits,
-    source: context.source, bodyOf: context.bodyOf, types: context.types, declarationOf, bodyOwner };
+    source: context.source, bodyOf: context.bodyOf, types: context.types, declarationOf, bodyOwner, requiredEntries: context.requiredEntries };
   const wires = createDecisionWires(createScalarWires());
   const texts = createWireTexts(wires);
-  const nodes = sourceNodes(input.source, texts);
-  const rows = verifyRows(body, input.source, input.types, declarationOf);
-  const places = placeLocations(body);
+  const source = sourceNodes(input.source, texts, meter);
+  if (source === null) return refusal;
+  const { nodes, cleanup } = source;
+  const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
+  if (rows === null) return refusal;
+  const places = placeLocations(body, meter);
+  if (places === null) return refusal;
   const values = verifyValues(body, input, nodes, places, meter);
   if (meter.exhausted) return refusal;
   const types = values.types;
   const signatures = values.signatures;
   const decisions = decisionReferences(body, input, types, signatures, meter);
   if (meter.exhausted) return refusal;
-  const edges = verifyEdges(body);
+  const edges = verifyEdges(body, meter);
+  if (edges === null) return refusal;
   const keyOf = (selected: BodyInstance): string | null => {
     const bindings = selected.bindings;
     const size = bindings.kind === "parametric" ? 0 : bindings.bindings.classBindings.length + bindings.bindings.methodBindings.length
@@ -454,16 +535,26 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
     return target ?? undefined;
   }, meter);
   if (meter.exhausted) return refusal;
-  const storage = verifyStorage(body, places, meter);
+  let control = edges.ordinary;
+  if (cleanup || edges.completion) {
+    const execution = verifyCompletionControl(body, edges.control, nodes, meter);
+    if (execution.kind === "resource-stop") return refusal;
+    if (execution.kind === "invalid")
+      return { kind: "complete", violations: [...rows, ...values.violations, ...edges.violations, ...selections, execution.violation, ...decisions] };
+    control = execution.control;
+  }
+  const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, texts, meter) : [];
   if (meter.exhausted) return refusal;
-  const laws = verifyLaws(body, input, nodes, texts, places, meter);
+  const storage = verifyStorage(body, places, control, meter);
+  if (meter.exhausted) return refusal;
+  const laws = verifyLaws(body, input, nodes, texts, places, control, meter);
   // Past the limit the body is neither accepted nor found invalid: the findings gathered so far are not an answer,
   // and the remaining passes are not run.
   if (meter.exhausted) return refusal;
   const references = verifyTypeReferences(input.types, types, signatures, meter);
   if (meter.exhausted) return refusal;
   const violations: Violation<MirRule, MirViolationSite>[] = [];
-  for (const family of [rows, values.violations, edges, selections, storage, laws, decisions,
+  for (const family of [rows, values.violations, edges.violations, selections, arrays, storage, laws, decisions,
     references]) for (const violation of family) violations.push(violation);
   return { kind: "complete", violations };
 }

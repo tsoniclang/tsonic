@@ -19,6 +19,7 @@ import { before, test } from "node:test";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { PARAMETRIC, SELECTED_BINDINGS, T, TABLE, bodyId, builders, def, signature, typedBody } from "./fixtures/lower-mir/typed.mjs";
 
+const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, exhausted: false });
 const SIG = signature("storage", [["p", T.int32], ["o", T.optInt32, "optional"]], T.void);
 const b = builders("storage");
 const source = typedBody("storage", { signature: SIG, completion: T.void,
@@ -29,7 +30,7 @@ const BODY = bodyId("storage");
 const endpoint = role => ({ declaration: def("storage"), role, signature: SIG, body: BODY });
 const declaration = { scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }, parameterCount: 0,
   endpoints: [endpoint("advertised"), endpoint("api-body")] };
-const contextOf = maximumWork => ({ selectedNativeFacts: nativeFactsFixture(), limits: { maximumWork }, source: source.tir, bodyOf: () => null, types: TABLE,
+const contextOf = maximumWork => ({ selectedNativeFacts: nativeFactsFixture(), limits: { maximumWork }, requiredEntries: [2, 1], source: source.tir, bodyOf: () => null, types: TABLE,
   declarationOf: definition => definition === def("storage") ? declaration : null, bodyOwner: body => body === BODY ? def("storage") : null });
 const site = label => ({ origin: { module: "M[P[p];m]", start: source.at(label), length: 1, derived: [] }, tir: { body: BODY, node: source.at(label) } });
 const AT = site("root");
@@ -74,9 +75,11 @@ let pairOf;
 let withLocal;
 let meetLive;
 let liveIn;
+let verifyEdges;
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true, "MIR storage cases require a guarded admission");
   ({ verifyMir } = await import("../../packages/host/dist/ir-mir/index.js"));
+  ({ verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js"));
   ({ verifyStorage, placeLocations, leafOf, pairOf, withLocal, meetLive, liveIn } = await import("../../packages/host/dist/ir-mir/verify-storage.js"));
 });
 
@@ -89,7 +92,7 @@ const found = body => {
 /** The pass alone under an account of the case: its findings, the units it charged, and whether it ran out. */
 const pass = (body, maximum = Number.MAX_SAFE_INTEGER) => {
   const meter = { spent: 0, maximum, exhausted: false };
-  const findings = verifyStorage(body, placeLocations(body), meter);
+  const findings = verifyStorage(body, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, meter);
   return { findings, units: meter.spent, exhausted: meter.exhausted };
 };
 /** Every limit below `units` is a refusal that reports nothing; `units` itself is the complete answer. */
@@ -249,14 +252,17 @@ async function referenceWorkOf(body, context) {
   const { createWireTexts, sourceNodes } = await import("../../packages/host/dist/ir-mir/verify-control.js");
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
-  const meter = { spent: 0, maximum: 1000000, exhausted: false };
-  const nodes = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())));
-  const values = verifyValues(body, context, nodes, placeLocations(body), meter);
+  const meter = preparationMeter();
+  const { nodes } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter);
+  const values = verifyValues(body, context, nodes, placeLocations(body, meter), meter);
   const types = values.types, signatures = values.signatures;
   decisionReferences(body, context, types, signatures, meter);
   verifyTypeReferences(context.types, types, signatures, meter);
+  assert.notEqual(verifyEdges(body, meter), null);
   assert.equal(meter.exhausted, false);
-  return meter.spent;
+  const candidateRows = 3 * body.locals.length + context.source.params.length + body.constants.length
+    + body.places.length + body.blocks.length;
+  return 2 + candidateRows + meter.spent;
 }
 
 test("storage work: the verifier returns the refusal for a body whose storage pass runs out, and never a finding with it", async () => {
@@ -266,6 +272,44 @@ test("storage work: the verifier returns the refusal for a body whose storage pa
   for (let maximumWork = 0; maximumWork < required; maximumWork += 1)
     assert.deepEqual(verifyMir(body, contextOf(maximumWork)), { kind: "resource-limit", body: BODY, dimension: "work", maximum: maximumWork });
   assert.deepEqual(verifyMir(body, contextOf(required)), { kind: "complete", violations: [finding(0, 0, 2)] });
+});
+
+test("a lowered static load and authored store use the actual declaration and selected storage type", async () => {
+  const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
+  const { verifyValues, placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
+  const { createWireTexts, sourceNodes } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
+  const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
+  const result = await analyzeOptionalSource("export let spare: undefined; export let state: boolean = true; "
+    + "export function read(next: boolean): boolean { state = next; return state; }", {}, ["read"]);
+  assert.equal(result.kind, "ok");
+  const bodies = result.value.modules.flatMap(module => module.bodies).filter(body => body.kind === "selected");
+  const reader = bodies.find(body => body.tir.root.kind === "Block");
+  const constant = bodies.flatMap(body => body.mir.constants).find(row => row.value.kind === "literal" && row.value.value.kind === "boolean");
+  const { mir, tir } = reader;
+  const selected = mir.places.find(place => place.base.kind === "static");
+  const load = mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign"
+    && statement.value.kind === "use" && statement.value.operand.kind === "place" && statement.value.operand.place === selected.id);
+  const store = mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign" && statement.place === selected.id);
+  assert.equal(store.value.operand.kind, "place");
+  const { nodes } = sourceNodes(tir, createWireTexts(createDecisionWires(createScalarWires())), preparationMeter());
+  const context = { ...contextOf(1000000), source: tir, types: result.value.index.types };
+  const check = (body, syntax = nodes) => verifyValues(body, context, syntax, placeLocations(body, preparationMeter()), {
+    spent: 0, maximum: 1000000, exhausted: false,
+  }).violations;
+  const change = operand => ({ ...mir, blocks: mir.blocks.map(block => ({ ...block,
+    statements: block.statements.map(statement => statement === load ? { ...load, value: { kind: "use", operand } } : statement) })) });
+  assert.deepEqual(check(mir), []);
+  const wrongStore = { ...mir, blocks: mir.blocks.map(block => ({ ...block, statements: block.statements.map(statement =>
+    statement === store ? { ...store, place: store.value.operand.place } : statement) })) };
+  assert.equal(check(wrongStore).some(finding => finding.rule === "static-write-exact"), true);
+  for (const findings of [
+    check(change({ kind: "place", place: load.place })),
+    check({ ...change({ kind: "constant", constant: 0 }), constants: [{ ...constant, id: 0 }] }),
+    check(mir, new Map()),
+    check({ ...mir, places: mir.places.map(place => place === selected ? { ...place, storage: result.value.index.types.terms.findIndex(
+      type => type.kind === "intrinsic" && type.intrinsic === "unknown") } : place) }),
+  ]) assert.equal(findings.some(finding => finding.rule === "static-read-exact"), true);
 });
 
 // ---- the locals a place reaches (K-3293, K-3294) ----------------------------------------------------------------

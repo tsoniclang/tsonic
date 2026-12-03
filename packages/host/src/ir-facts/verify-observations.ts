@@ -6,14 +6,14 @@ import type { Violation } from "../diag/contract.js";
 import type { NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { HirNode, HirObservationCapture } from "../ir-hir/contract.js";
 import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { BindingValues, BindingVector } from "../ir-types/contract.js";
-import { bindingVectorKey, rigidBindings, substituteBindingValues } from "../ir-types/index.js";
-import type { FactsRule, FactsSite, ObservationVerificationContext, MetadataKey, VerifyObservations } from "./contract.js";
+import type { ProjectedBindingValues, BindingVector } from "../ir-types/contract.js";
+import { bindingVectorKey, rigidBindings, projectBindingValues } from "../ir-types/index.js";
+import type { FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataRecord, ObservationDescriptorEvidence, ObservationSourceEvidence, ObservationVerificationContext, MetadataKey, VerifyObservations } from "./contract.js";
 import { sameBindings, validIndex } from "./verify-relations.js";
 import { observationBindingInputs } from "./binding-inputs.js";
 import { verifyFactBindings } from "./verify-bindings.js";
 
-function descriptorBindings(node: HirNode | null, occurrence: SourceNodeRef, kind: "value" | "array" | "field",
+function descriptorBindings(node: HirNode | null, evidence: ObservationDescriptorEvidence, kind: "value" | "array" | "field",
   account: DataflowAccount): DataflowResult<BindingVector | null> {
   const initial = chargeWork(account, 1);
   if (initial !== null) return initial;
@@ -21,10 +21,10 @@ function descriptorBindings(node: HirNode | null, occurrence: SourceNodeRef, kin
   if (annotation === undefined || annotation === null || !("core" in annotation)) return { kind: "complete", value: null };
   const value = "value" in annotation ? annotation.value : annotation;
   const memory = "memory" in value ? value.memory : null;
-  if (memory === null || memory.kind !== "available" || memory.value === null || memory.value.kind !== kind
-    || memory.value.bindings.kind !== "available") return { kind: "complete", value: null };
-  const same = sameSource(memory.value.occurrence, occurrence, account);
-  return same.kind !== "complete" ? same : { kind: "complete", value: same.value ? memory.value.bindings.value : null };
+  if (memory === null || memory.kind !== "available" || memory.value === null || memory.value.kind !== kind)
+    return { kind: "complete", value: null };
+  const same = sameSource(memory.value.occurrence, evidence.occurrence, account);
+  return same.kind !== "complete" ? same : { kind: "complete", value: same.value ? evidence.bindings : null };
 }
 
 function descriptorAgrees(key: MetadataKey, expected: BindingVector | undefined,
@@ -57,6 +57,31 @@ function descriptorAgrees(key: MetadataKey, expected: BindingVector | undefined,
     if (stop !== null) return stop;
   }
   return { kind: "complete", value: bindingVectorKey(expected) === bindingVectorKey(rigidBindings(scope)) };
+}
+
+function containingField(layout: MemoryLayout, metadata: Exclude<MetadataRecord, { readonly kind: "data-layout" }>, selected: MemoryField,
+  account: DataflowAccount): DataflowResult<boolean> {
+  const initial = chargeWork(account, 1);
+  if (initial !== null) return initial;
+  if (layout.kind !== "value") return { kind: "complete", value: false };
+  const fields = metadata.fields;
+  const references = layout.fields;
+  for (let position = 0; position < references.length; position += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const id = references[position];
+    if (id === undefined || !validIndex(id, fields.length)) return { kind: "complete", value: false };
+    const row = fields[id];
+    if (row === undefined || row.id !== id) return { kind: "complete", value: false };
+    const occurrence = sameSource(row.occurrence, selected.occurrence, account);
+    if (occurrence.kind !== "complete") return occurrence;
+    if (!occurrence.value) continue;
+    const compares = chargeWork(account, 1);
+    if (compares !== null) return compares;
+    return { kind: "complete", value: row.owner === selected.owner && row.value === selected.value &&
+      row.byteOffset === selected.byteOffset && row.byteAlignment === selected.byteAlignment };
+  }
+  return { kind: "complete", value: false };
 }
 
 export const verifyObservations: VerifyObservations = (observations, input) => {
@@ -121,16 +146,20 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
   }
   const types: TyId[] = [];
   const bindings: BindingVector[] = [];
-  const positions = new Map<NodeId, { readonly type: number | null; readonly bindings: number | null }>();
+  const positions = new Map<NodeId, { readonly type: number | null; readonly bindings: number | null; readonly evidence: ObservationSourceEvidence | null }>();
   for (const [node, capture] of captures) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
     const type = capture.result.kind === "available" && validIndex(capture.result.value, context.types.terms.length) ? types.length : null;
-    const binding = capture.bindings.kind === "available" ? bindings.length : null;
+    const ready = context.observationSourceOf(account, instance, node);
+    if (ready.kind !== "complete") return ready;
+    const evidence = ready.value;
+    const vector = evidence?.bindings ?? null;
+    const binding = vector === null ? null : bindings.length;
     if (type !== null && capture.result.kind === "available") types.push(capture.result.value);
-    if (binding !== null && capture.bindings.kind === "available") bindings.push(capture.bindings.value);
+    if (vector !== null) bindings.push(vector);
     { const stop = chargeResultEntries(account, 2); if (stop !== null) return stop; }
-    positions.set(node, { type, bindings: binding });
+    positions.set(node, { type, bindings: binding, evidence });
   }
   const descriptorPositions = new Map<NodeId, { readonly layout: number | null; readonly field: number | null }>();
   for (const row of observations.rows) {
@@ -138,8 +167,9 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
     if (step !== null) return step;
     const metadata = context.metadataOf(row.layout.metadata);
     const layout = metadata === null || metadata.kind === "data-layout" ? undefined : metadata.layouts[row.layout.layout];
-    const layoutBindingResult: DataflowResult<BindingVector | null> = layout === undefined ? { kind: "complete", value: null }
-      : descriptorBindings(input.nodeOf(layout.occurrence), layout.occurrence, layout.kind, account);
+    const selected = positions.get(row.node)?.evidence;
+    const layoutBindingResult: DataflowResult<BindingVector | null> = layout === undefined || selected?.layout == null ? { kind: "complete", value: null }
+      : descriptorBindings(input.nodeOf(selected.layout.occurrence), selected.layout, layout.kind, account);
     if (layoutBindingResult.kind !== "complete") return layoutBindingResult;
     const layoutBindings = layoutBindingResult.value;
     const layoutPosition = layoutBindings === null ? null : bindings.length;
@@ -147,8 +177,8 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
     const fieldMetadata = row.field === null ? null : context.metadataOf(row.field.metadata);
     const field = row.field === null || fieldMetadata === null || fieldMetadata.kind === "data-layout"
       ? undefined : fieldMetadata.fields[row.field.field];
-    const fieldBindingResult: DataflowResult<BindingVector | null> = field === undefined ? { kind: "complete", value: null }
-      : descriptorBindings(input.nodeOf(field.occurrence), field.occurrence, "field", account);
+    const fieldBindingResult: DataflowResult<BindingVector | null> = field === undefined || selected?.field == null ? { kind: "complete", value: null }
+      : descriptorBindings(input.nodeOf(selected.field.occurrence), selected.field, "field", account);
     if (fieldBindingResult.kind !== "complete") return fieldBindingResult;
     const fieldBindings = fieldBindingResult.value;
     const fieldPosition = fieldBindings === null ? null : bindings.length;
@@ -156,10 +186,12 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
     { const stop = chargeResultEntries(account, 2); if (stop !== null) return stop; }
     descriptorPositions.set(row.node, { layout: layoutPosition, field: fieldPosition });
   }
-  let selected: BindingValues = { types, bindings };
-  if (instance.bindings.kind === "instantiated") {
-    const transformed = substituteBindingValues(input.types, selected, instance.bindings.bindings, input.typeExpansion);
-    if (transformed.kind === "resource-limit") return transformed;
+  let selected: ProjectedBindingValues = { types, signatures: [], bindings };
+  if (instance.bindings.kind === "instantiated" && (types.length !== 0 || bindings.length !== 0)) {
+    const transformed = projectBindingValues(input.types, { types, signatures: [], bindings }, instance.bindings.bindings, input.typeExpansion, {
+      work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count),
+    });
+    if (transformed.kind !== "complete") return transformed;
     selected = transformed.value;
   }
   const seen = new Set<NodeId>();
@@ -177,8 +209,8 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
     const capture = captures.get(row.node);
     const descriptors = descriptorPositions.get(row.node);
     const position = positions.get(row.node);
-    const actualType = position === undefined || position.type === null ? undefined : selected.types[position.type];
-    const actualBindings = position === undefined || position.bindings === null ? undefined : selected.bindings[position.bindings];
+    const actualType = position === undefined || position.type === null ? undefined : selected.types[position.type] ?? undefined;
+    const actualBindings = position === undefined || position.bindings === null ? undefined : selected.bindings[position.bindings] ?? undefined;
     const occurrence: SourceNodeRef = { kind: "body", value: { body: instance.body, node: row.node } };
     const identities = admitBindingIdentity(row.bindings, account)
       ?? (actualBindings === undefined ? null : admitBindingIdentity(actualBindings, account));
@@ -198,13 +230,14 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
       || !sameBindings(metadata.key.bindings, row.layout.metadata.bindings)) {
       { const stop = report("metadata-reference-resolves", site, "An observation retains its actual selected layout record and complete bindings."); if (stop !== null) return stop; }
     }
-    const layoutOccurrence: DataflowResult<boolean> = layout === undefined || capture === undefined || capture.layout.kind !== "available"
-      ? { kind: "complete", value: false } : sameSource(capture.layout.value, layout.occurrence, account);
+    const evidence = position?.evidence;
+    const layoutOccurrence: DataflowResult<boolean> = layout === undefined || evidence?.layout == null
+      ? { kind: "complete", value: false } : sameSource(evidence.layout.occurrence, layout.occurrence, account);
     if (layoutOccurrence.kind !== "complete") return layoutOccurrence;
     const layoutAgreement: DataflowResult<boolean> = descriptors === undefined || descriptors.layout === null
-      ? { kind: "complete", value: false } : descriptorAgrees(row.layout.metadata, selected.bindings[descriptors.layout], context, account);
+      ? { kind: "complete", value: false } : descriptorAgrees(row.layout.metadata, selected.bindings[descriptors.layout] ?? undefined, context, account);
     if (layoutAgreement.kind !== "complete") return layoutAgreement;
-    if (layout !== undefined && (capture === undefined || capture.layout.kind !== "available"
+    if (layout !== undefined && (capture === undefined || evidence?.layout == null
       || !layoutOccurrence.value || input.nodeOf(layout.occurrence) === null
       || descriptors === undefined || descriptors.layout === null || !layoutAgreement.value)) {
       { const stop = report("observation-field-exact", site, "The layout is selected by the actual checked descriptor occurrence, never by its type."); if (stop !== null) return stop; }
@@ -217,22 +250,28 @@ export const verifyObservations: VerifyObservations = (observations, input) => {
       || fieldMetadata.key.definition !== row.field.metadata.definition || !sameBindings(fieldMetadata.key.bindings, row.field.metadata.bindings))) {
       { const stop = report("metadata-reference-resolves", site, "An observation retains its actual selected field record and complete bindings."); if (stop !== null) return stop; }
     }
-    const fieldOccurrence: DataflowResult<boolean> = field === undefined || capture === undefined
-      || capture.field.kind !== "available" || capture.field.value === null ? { kind: "complete", value: false }
-      : sameSource(capture.field.value, field.occurrence, account);
+    const fieldOccurrence: DataflowResult<boolean> = field === undefined || evidence?.field == null ? { kind: "complete", value: false }
+      : sameSource(evidence.field.occurrence, field.occurrence, account);
     if (fieldOccurrence.kind !== "complete") return fieldOccurrence;
     const fieldAgreement: DataflowResult<boolean> = row.field === null || descriptors === undefined || descriptors.field === null
-      ? { kind: "complete", value: false } : descriptorAgrees(row.field.metadata, selected.bindings[descriptors.field], context, account);
+      ? { kind: "complete", value: false } : descriptorAgrees(row.field.metadata, selected.bindings[descriptors.field] ?? undefined, context, account);
     if (fieldAgreement.kind !== "complete") return fieldAgreement;
     if (row.operation === "field-offset") {
       if (row.field === null || field === undefined || fieldMetadata === null || fieldMetadata.kind === "data-layout"
         || !validIndex(row.field.field, fieldMetadata.fields.length) || field.id !== row.field.field
         || fieldMetadata.key.definition !== row.field.metadata.definition || !sameBindings(fieldMetadata.key.bindings, row.field.metadata.bindings)
-        || capture === undefined || capture.field.kind !== "available" || capture.field.value === null
+        || capture === undefined || evidence?.field == null
         || !fieldOccurrence.value || input.nodeOf(field.occurrence) === null
         || descriptors === undefined || descriptors.field === null || !fieldAgreement.value
         || layout !== undefined && field.owner !== layout.source) {
         { const stop = report("observation-field-exact", site, "A field-offset observation retains its exact checked field selection and owner layout."); if (stop !== null) return stop; }
+      } else if (layout !== undefined && metadata !== null && metadata.kind !== "data-layout") {
+        const membership = containingField(layout, metadata, field, account);
+        if (membership.kind !== "complete") return membership;
+        if (!membership.value) {
+          const stop = report("observation-field-exact", site, "The selected field must occur in the actual containing value layout.");
+          if (stop !== null) return stop;
+        }
       }
     } else if (row.field !== null) { const stop = report("observation-field-exact", site, "Only field-offset observations select a field."); if (stop !== null) return stop; }
     const expected = layout === undefined ? undefined : row.operation === "size" ? layout.byteSize

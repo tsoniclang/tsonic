@@ -1,6 +1,9 @@
+import { fixtureTypeWork, admitFixtureTable } from "./fixtures/types-construction.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
 
 async function checked(source) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -9,20 +12,25 @@ async function checked(source) {
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
   const opened = fixture.openAndCapture(snapshot);
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
-  const captured = fixture.front.captureModule(opened.deps, opened.program, module);
+  const captured = captureSingleModule(fixture.front, opened.deps, opened.program, module);
   assert.equal(captured.kind, "ok");
-  const definitions = fixture.front.lowerModuleDefinitions({ module: captured.value, componentRoots: captured.value.types.components.map(component => component.root).filter(root => root.module === captured.value.module) });
+  const definitions = identifySingleModule(fixture.front, { module: captured.value, componentRoots: captured.value.types.components.map(component => component.root).filter(root => root.module === captured.value.module) });
   assert.equal(definitions.kind, "ok");
   const interner = fixture.types.createTypeInterner();
   const deps = fixture.lowerDepsFor(definitions.value, interner, source);
   const exported = fixture.front.lowerModuleExports(deps, captured.value);
   assert.equal(exported.kind, "ok");
-  const result = fixture.front.lowerModule({ ...deps, exportsOf: owner => owner === module ? exported.value : null }, captured.value);
+  const result = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: owner => owner === module ? exported.value : null }, captured.value);
   assert.equal(result.kind, "ok");
   assert.equal(fixture.verifyChecked(result.value, interner).length, 0);
   const table = fixture.types.viewTypes(interner);
   const declarations = await import("../../packages/host/dist/elaborate/declarations.js");
-  const projection = { types: interner, signatureOf: id => {
+  const scopes = fixture.hir.deriveDeclarationScopes(result.value, fixture.hir.indexSyntaxTree(result.value.tree));
+  const projection = { types: interner, typeWork: fixtureTypeWork(fixture.types), nominalOf: scopes.nominalOf,
+    bindingScopeOf: scopes.bindingScopeOf, checkerDiagnosticsOf: owner => {
+    assert.equal(owner, result.value.module);
+    return result.value.checkerDiagnostics;
+  }, signatureOf: id => {
     const signature = table.signatures[id];
     assert.equal(signature !== undefined, true, "the endpoint names a genuine selected signature");
     return signature;
@@ -35,7 +43,9 @@ test("actual alias and interface members retain checked types, declarations and 
     "export type Fields<T> = { value: T; nested: { readonly leaf: boolean; }; method(input: boolean): boolean; get flag(): boolean; set flag(input: boolean | string); };\n"
     + "export interface Keys { [name: string]: boolean; }\n");
   const alias = tree.statements.nodes[0];
-  const typed = declarations.declarationAlias(projection, alias);
+  const selectedAlias = declarations.declarationAlias(projection, alias);
+  assert.equal(selectedAlias.kind, "ok");
+  const typed = selectedAlias.value;
   assert.equal(typed.type.kind, "TypeLiteral");
   assert.equal(typed.tsonic.type, alias.tsonic.type.value);
   assert.deepEqual(typed.typeParameters.nodes[0].tsonic.parameter, alias.typeParameters.nodes[0].tsonic.parameter);
@@ -63,10 +73,106 @@ test("actual alias and interface members retain checked types, declarations and 
   const nested = typed.type.members.nodes[1];
   assert.equal(nested.type.kind, "TypeLiteral");
   assert.equal(nested.type.members.nodes[0].kind, "PropertySignature");
-  const keys = declarations.declarationInterface(projection, tree.statements.nodes[1]);
+  const selectedKeys = declarations.declarationInterface(projection, tree.statements.nodes[1]);
+  assert.equal(selectedKeys.kind, "ok");
+  const keys = selectedKeys.value;
   assert.equal(keys.members.nodes[0].kind, "IndexSignature");
   assert.equal(keys.members.nodes[0].parameters.nodes[0].tsonic.local, null);
   assert.equal(keys.members.nodes[0].parameters.nodes[0].tsonic.passing, null);
+});
+
+test("one declaration projection retains actual namespace-qualified type references, queries and import types", async () => {
+  const { checkQualifiedTypeHolding } = await import("./fixtures/qualified-type-holding.mjs");
+  await checkQualifiedTypeHolding();
+});
+
+test("checked interface fragments retain one nominal group before any application and through final publication", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  for (const [formals, first, second, use] of [
+    ["", "first: boolean;", "second: string;", ""],
+    ["<Item>", "[key: number]: Item;", "tag: boolean;", ""],
+    ["<Item>", "[key: number]: Item;", "tag: boolean;", "export type Use = Pair<boolean>[7];"],
+  ]) for (const fragments of [[first, second], [second, first]]) {
+    const input = analysisInput(fixture, "sdk-minimal", fragments.map(members =>
+      `export interface Pair${formals} { ${members} }`).join("\n") + "\n" + use);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const initial = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const pair = initial.tree.statements.nodes.slice(0, 2);
+    const ids = pair.map(node => node.tsonic.definition);
+    const group = captured.value.nominalOf(ids[0]);
+    assert.equal(group.kind, "merged-interface");
+    assert.equal(captured.value.nominalOf(ids[1]) === group, true);
+    assert.deepEqual(new Set(group.definitions), new Set(ids));
+    if (use === "") assert.equal(captured.value.interfaceDescriptionOf(ids[0]), null);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const published = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const statements = readyModuleStatements(readyModuleRoot(published.tree));
+    assert.equal(statements[0].tsonic.type, statements[1].tsonic.type);
+    const table = result.value.index.types;
+    const instance = table.terms[statements[0].tsonic.type];
+    assert.equal(instance.kind, "merged-interface");
+    assert.deepEqual(instance.definitions, group.definitions);
+    assert.deepEqual(statements.slice(0, 2).map(node => node.tsonic.definition), ids);
+    assert.deepEqual(statements.slice(0, 2).map(node => node.tsonic.members), pair.map(node => node.tsonic.members));
+    assert.deepEqual(instance.arguments.map(type => table.terms[type]), group.slots.map(slot =>
+      ({ kind: "merged-parameter", parameters: slot.parameters })));
+    if (use !== "") assert.deepEqual(table.terms[statements[2].tsonic.type], { kind: "primitive", primitive: "bool" });
+  }
+});
+
+test("different checked modules borrow one completed native group without conflating their local ordinals", async tester => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const input = analysisInput(fixture, "sdk-minimal");
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": "export type Control = boolean;" }, libraries: [
+    { name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent
+      + "\ninterface Shared<Item> { first: Item; } interface Different { one: boolean; }" },
+    { name: "lib.es2015.core.d.ts", text: "interface Different { two: string; } interface Shared<Item> { second: Item; }" },
+  ] });
+  const owner = fixture.packageOf("/checker");
+  const first = fixture.moduleOf(owner, "lib.es5.d.ts");
+  const second = fixture.moduleOf(owner, "lib.es2015.core.d.ts");
+  const capture = pipelineWiring.front.captureModules;
+  tester.mock.method(pipelineWiring.front, "captureModules", (...args) => {
+    const caught = capture(...args);
+    assert.equal(caught.kind, "ok");
+    const [one, different] = caught.value.find(row => row.module === first).types.interfaceGroups;
+    const [another, two] = caught.value.find(row => row.module === second).types.interfaceGroups;
+    assert.equal(one.ordinal, 0);
+    assert.equal(two.ordinal, 1);
+    assert.equal(one === two, false);
+    assert.equal(one.evidence === two.evidence, true);
+    assert.equal(different.evidence === another.evidence, true);
+    assert.equal(one.evidence === different.evidence, false);
+    return caught;
+  });
+  const captured = captureSourceBarrier({ ...input, snapshot });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const named = module => new Map(captured.value.modules.find(row => row.module.module === module).module.tree.statements.nodes
+    .filter(node => node.kind === "InterfaceDeclaration")
+    .map(node => [node.name.text, captured.value.nominalOf(node.tsonic.definition)]));
+  const firstGroups = named(first);
+  const secondGroups = named(second);
+  assert.equal(firstGroups.get("Shared") === secondGroups.get("Shared"), true);
+  assert.equal(firstGroups.get("Different") === secondGroups.get("Different"), true);
+  assert.equal(firstGroups.get("Shared") === firstGroups.get("Different"), false);
+  const { declarationInterface } = await import("../../packages/host/dist/elaborate/declarations.js");
+  const library = captured.value.modules.find(row => row.module.module === first);
+  const actual = library.module.tree.statements.nodes.find(node => node.kind === "InterfaceDeclaration" && node.name.text === "Shared");
+  const deps = { types: captured.value.types, typeWork: fixtureTypeWork(fixture.types),
+    nominalOf: () => firstGroups.get("Different"),
+    bindingScopeOf: () => assert.fail("a crossed fragment must not reach its binding scope") };
+  assert.throws(() => declarationInterface(deps, actual), /must contain the actual checked fragment/u);
+  const typeWork = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 1000 });
+  const refused = declarationInterface({ ...deps, typeWork,
+    nominalOf: () => assert.fail("a stopped projection must not open the nominal reader") }, actual);
+  assert.equal(refused.kind, "refused");
+  assert.equal(refused === fixture.types.typePublicationRefusalOf(typeWork), true);
 });
 
 test("a zero-formal accessor still requires its genuine endpoint and original reader failure", async () => {
@@ -119,16 +225,18 @@ test("twenty thousand checked member annotations project once through the same i
         name: { ...source.name, id: id + 2, parent: id + 1,
           tsonic: { ...source.name.tsonic, declaration: { kind: "definition", definition } } },
         type: node, tsonic: { ...source.tsonic, declaration: { kind: "definition", definition },
-          declaredType: { kind: "available", value: index + 1 } } }] } };
+          declaredType: { kind: "available", value: index + 1 }, inferredTypeBound: null } }] } };
   }
-  const interner = fixture.types.seedTypeInterner({ terms, signatures: [] });
+  const interner = admitFixtureTable(fixture.types, { terms, signatures: [] });
   const table = fixture.types.viewTypes(interner);
   assert.equal(table.terms.length, depth + 1);
   const unused = () => assert.fail("this closed shape graph has no component, nominal or local references");
   assert.equal(fixture.types.verifyTypes({ table, bindings: [], evidence: [], nominalOf: unused,
     nodeExists: unused, localExists: unused }).length, 0, "the deep fixture is a valid complete canonical TypeTable");
-  let completed = declarations.declarationType({ types: interner,
+  const result = declarations.declarationType({ types: interner, typeWork: fixtureTypeWork(fixture.types),
     signatureOf: () => assert.fail("no callable endpoint belongs to this constructed property-only graph") }, node);
+  assert.equal(result.kind, "ok");
+  let completed = result.value;
   for (let index = 0; index < depth; index += 1) {
     assert.equal(completed.kind, "TypeLiteral");
     assert.equal(completed.tsonic.type, index);
@@ -139,4 +247,21 @@ test("twenty thousand checked member annotations project once through the same i
   assert.equal(completed.kind, "BooleanKeyword");
   assert.equal(completed.tsonic.type, depth);
   assert.equal(reads.size, depth + 1);
+});
+
+test("a captured failed annotation returns its original diagnostic before reading a later type child", async () => {
+  const { declarations, projection, tree } = await checked('export type Early = Missing extends boolean ? "first" : "later";');
+  const alias = tree.statements.nodes[0];
+  const check = alias.type.checkType;
+  assert.equal(check.tsonic.type.reason, "checker-error");
+  const diagnostic = projection.checkerDiagnosticsOf(tree.origin.module)[0];
+  const unread = new Proxy({}, { get() { assert.fail("no later child may be read after refusal"); } });
+  const input = { ...alias, type: { ...alias.type, extendsType: unread } };
+  const selected = declarations.declarationAlias(projection, input);
+  assert.equal(selected.kind, "refused");
+  assert.equal(selected.diagnostics.length, 1);
+  assert.equal(selected.diagnostics[0] === diagnostic, true);
+  const missing = { ...check, tsonic: { ...check.tsonic, type: { kind: "unavailable", reason: "not-provided", causes: [] } } };
+  assert.throws(() => declarations.declarationAlias(projection, { ...input, type: { ...input.type, checkType: missing } }),
+    /actual captured type or original error/u);
 });

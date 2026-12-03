@@ -1,22 +1,61 @@
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { Diagnostic } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId } from "../ids/contract.js";
-import type { CheckedPhase, Declaration, HirBindingViews, HirBody, HirModuleBinding } from "../ir-hir/contract.js";
-import type { InferDeps, InferenceLimits } from "../infer/contract.js";
-import type { RulesDeps } from "../rules/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedSourceObjectRead, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
+import { checkedClassStaticFieldOf, checkedSourceObjectFieldsOf } from "../ir-hir/index.js";
+import type { InferDeps, InferenceLimits, StructuralTypingCuts } from "../infer/contract.js";
+import type { MemberRuleContinuation, RulesDeps } from "../rules/contract.js";
+import type { BindingScope, TypePublicationWork } from "../ir-types/contract.js";
+import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { pipelineWiring } from "./wiring.js";
 
 export interface InferenceRun extends HirBindingViews {
+  readonly structuralCuts: StructuralTypingCuts;
+  readonly cuts: CheckedTypingCuts;
+  readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly callableFamilyOf: (definition: DefId) => HirCallableFamilyMember | null;
   readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
   readonly rules: RulesDeps;
   readonly hirBody: (body: BodyId) => HirBody;
   readonly itemOf: (definition: DefId) => Declaration<CheckedPhase>;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope;
   readonly bindings: readonly (readonly HirModuleBinding[])[];
   readonly limits: InferenceLimits;
   readonly graph: DataflowLimits;
+  readonly typeWork: TypePublicationWork;
 }
 
-export function inferDepsOf(run: InferenceRun): InferDeps {
-  return { hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
-    types: run.rules.types, typeExpansion: run.rules.typeExpansion, limits: run.limits, graph: run.graph };
+export function inferDepsOf(run: InferenceRun): InferDeps<MemberRuleContinuation> {
+  let readers: Map<BodyId, CheckedSourceObjectFields> | null = null;
+  let statics: Map<BodyId, Map<NodeId, CheckedClassStaticField>> | null = null;
+  const read: CheckedSourceObjectRead = {
+    bodyOf: run.hirBody, nodeOf: run.checkedNodeOf, itemOf: run.itemOf, bindingOf: run.bindingOf,
+    typeOf: type => readType(run.rules.types, type), admit: (work, records) => admitTypePublicationStep(run.typeWork, work, records) === null,
+  };
+  const sourceFields: InferDeps<MemberRuleContinuation>["sourceFields"] = body => {
+    if (admitTypePublicationStep(run.typeWork) !== null) return null;
+    const previous = readers?.get(body);
+    if (previous !== undefined) return previous;
+    if (admitTypePublicationStep(run.typeWork, 0, readers === null ? 5 : 4) !== null) return null;
+    const selected = checkedSourceObjectFieldsOf(run.hirBody(body), read);
+    (readers ??= new Map()).set(body, selected);
+    return selected;
+  };
+  const staticField: InferDeps<MemberRuleContinuation>["staticField"] = occurrence => {
+    if (!read.admit(1 + occurrence.body.length, 0)) return null;
+    const body = statics?.get(occurrence.body);
+    const previous = body?.get(occurrence.node);
+    if (previous !== undefined) return previous;
+    const selected = checkedClassStaticFieldOf(occurrence, read);
+    if (selected === null || !read.admit(1, statics === null ? 4 : body === undefined ? 3 : 1)) return null;
+    const fields = body ?? new Map<NodeId, CheckedClassStaticField>();
+    if (body === undefined) (statics ??= new Map()).set(occurrence.body, fields);
+    fields.set(occurrence.node, selected);
+    return selected;
+  };
+  return { structuralCuts: run.structuralCuts, cuts: run.cuts, checkedNodeOf: run.checkedNodeOf, callableFamilyOf: run.callableFamilyOf, hirBody: run.hirBody, itemOf: run.itemOf, bindings: run.bindings, bindingOf: run.bindingOf, checkerDiagnosticsOf: run.checkerDiagnosticsOf, rules: pipelineWiring.rules.createRuleTable(run.rules),
+    sourceFields, readySourceField: occurrence => readers?.get(occurrence.body)?.ready(occurrence.node) ?? null,
+    staticField, readyStaticField: occurrence => statics?.get(occurrence.body)?.get(occurrence.node) ?? null,
+    bindingScopeOf: run.bindingScopeOf, types: run.rules.types, typeWork: run.typeWork, typeExpansion: run.rules.typeExpansion,
+    limits: run.limits, graph: run.graph };
 }

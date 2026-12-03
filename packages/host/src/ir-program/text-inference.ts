@@ -1,6 +1,6 @@
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, CheckRequirement, ClosureDecision, ClosureInput, OperationExecution, DeferredDecision, EmbeddingDecision, MemberDecision, ApplicationDecision, ConstructionPartDecision, OperationDecision, RefinementDecision, DeferredInvocation, EmbeddingProof, ParameterMapping, CompletionEndpoint, OperationIdentity, RuleOutcome, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionInput, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, CorrespondenceStep, ProtocolStepDecision, RuleContext, LiteralConstructionPart, CandidateArgument, CandidateEndpoint, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { TextWork } from "./text-values.js";
-import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textNodeRef, textLocalRef, textOrigin, textDiagnostic } from "./text-values.js";
+import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textNodeRef, textLocalRef, textOrigin, textDiagnostic } from "./text-values.js";
 import { textMemberKey, textMemberOrigin, textBindingVector, textTypeComponent, textTypeEvidence, textLiteralValue } from "./text-types.js";
 import { textHirCallableEndpoint, textHirCoreCapture } from "./text-core.js";
 
@@ -48,6 +48,10 @@ export function textCheckRequirement(value: CheckRequirement): TextWork {
 export function textAccessLocation(value: AccessLocation): TextWork {
   return deferred(value, () => {
     switch (value.kind) {
+      case "static":
+        return record(value.kind, [field("field", textItemNodeRef(value.field)), field("qualifier", text(value.qualifier))]);
+      case "method":
+        return record(value.kind, [field("call", textNodeRef(value.call))]);
       case "data":
         return record(value.kind, [
       field("check", textCheckRequirement(value.check)),
@@ -62,7 +66,7 @@ export function textAccessLocation(value: AccessLocation): TextWork {
 export function textOperationExecution(value: OperationExecution): TextWork {
   return deferred(value, () => {
     switch (value.kind) {
-      case "pure":
+      case "pure": case "array-initialization":
         return record(value.kind, []);
       case "invocation":
         return record(value.kind, [
@@ -185,6 +189,16 @@ export function textDeferredInvocation(value: DeferredInvocation): TextWork {
       field("rule", text(value.rule)),
       field("input", textCandidateInput(value.input)),
     ]);
+      case "authored-candidate": {
+        const input = value.input;
+        return record("DeferredInvocation", [
+          field("rule", text(value.rule)),
+          field("input", deferred(input, () => record("AuthoredCandidateInput", [
+            field("context", textRuleContext(input.context)), field("implementation", identity("def", input.implementation)),
+            field("callee", textTypeEvidence(input.callee)), field("arguments", sequence(input.arguments, textCandidateArgument)),
+          ]))),
+        ]);
+      }
       case "operator":
         return record("DeferredInvocation", [
       field("rule", text(value.rule)),
@@ -243,6 +257,27 @@ export function textParameterMapping(value: ParameterMapping): TextWork {
       field("component", (value.component === null ? token("null") : numeric(value.component))),
       field("passing", text(value.passing)),
     ]);
+      case "converted-argument":
+        return record(value.kind, [
+          field("parameter", numeric(value.parameter)), field("argument", numeric(value.argument)),
+          field("component", value.component === null ? token("null") : numeric(value.component)),
+          field("from", numericIdentity("t", value.conversion.from)), field("to", numericIdentity("t", value.conversion.to)),
+          field("fit", text(value.conversion.kind)),
+        ]);
+      case "reference-argument":
+        return record(value.kind, [
+          field("parameter", numeric(value.parameter)),
+          field("argument", numeric(value.argument)),
+          field("caller", numericIdentity("t", value.view.caller)),
+          field("formal", numericIdentity("t", value.view.formal)),
+          field("fields", sequence(value.view.fields, row => record("ReferenceArgumentField", [
+            field("parent", row.parent === null ? token("null") : numeric(row.parent)),
+            field("caller", identity("def", row.caller)),
+            field("formal", identity("def", row.formal)),
+            field("callerType", numericIdentity("t", row.callerType)),
+            field("formalType", numericIdentity("t", row.formalType)),
+          ]))),
+        ]);
       case "default":
         return record(value.kind, [
       field("parameter", numeric(value.parameter)),
@@ -253,11 +288,12 @@ export function textParameterMapping(value: ParameterMapping): TextWork {
       field("parameter", numeric(value.parameter)),
       field("type", numericIdentity("t", value.type)),
     ]);
-      case "rest":
+      case "rest": case "array-rest":
         return record(value.kind, [
       field("parameter", numeric(value.parameter)),
       field("arguments", sequence(value.arguments, entry0 => numeric(entry0))),
       field("passing", text(value.passing)),
+      ...(value.kind === "array-rest" ? [field("plan", textOperationDecision(value.plan))] : []),
     ]);
     }
   });
@@ -298,11 +334,22 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
         return record(value.kind, [
       field("negated", boolean(value.negated)),
     ]);
+      case "array-extent":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)), field("holding", text(value.holding))]);
       case "object-construction":
       case "array-construction":
         return record(value.kind, [
       field("parts", sequence(value.parts, entry0 => textConstructionPartDecision(entry0))),
     ]);
+      case "exact-array-construction":
+        return record(value.kind, [
+          field("extent", text(value.extent)), field("holding", text(value.holding)),
+          field("extentFailure", text(value.extentFailure)), field("allocationFailure", text(value.allocationFailure)),
+          field("parts", sequence(value.parts, part => record(part.kind, part.kind === "spread"
+            ? [field("source", textNodeRef(part.source))]
+            : [field("source", textNodeRef(part.source)), field("component", part.component === null ? token("null") : numeric(part.component)),
+              field("embedding", textEmbeddingDecision(part.embedding))]))),
+        ]);
       case "protocol":
         return record(value.kind, [
       field("protocol", text(value.protocol)),
@@ -403,6 +450,7 @@ export function textIndexInput(value: IndexInput): TextWork {
       field("receiver", textTypeEvidence(value.receiver)),
       field("key", textTypeEvidence(value.key)),
       field("access", text(value.access)),
+      field("result", numericIdentity("t", value.result)),
     ]);
   });
 }
@@ -414,6 +462,7 @@ export function textLiteralConstructionInput(value: LiteralConstructionInput): T
       field("construction", text(value.construction)),
       field("parts", sequence(value.parts, entry0 => textLiteralConstructionPart(entry0))),
       field("destination", (value.destination === null ? token("null") : textTypeEvidence(value.destination))),
+      field("result", textTypeEvidence(value.result)),
     ]);
   });
 }
@@ -633,7 +682,9 @@ export function textCandidateEndpoint(value: CandidateEndpoint): TextWork {
       field("ordinal", numeric(value.ordinal)),
       field("declaration", identity("def", value.declaration)),
       field("advertised", textHirCallableEndpoint(value.advertised)),
+      field("advertisedSignature", numericIdentity("sig", value.advertisedSignature)),
       field("api", textHirCallableEndpoint(value.api)),
+      field("apiSignature", numericIdentity("sig", value.apiSignature)),
       field("bindings", textBindingVector(value.bindings)),
       field("conditionalFailure", (value.conditionalFailure === null ? token("null") : textDiagnostic(value.conditionalFailure))),
     ]);

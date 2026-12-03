@@ -1,43 +1,233 @@
 import { requirePresent } from "../diag/index.js";
 import type { LocalId } from "../ids/contract.js";
-import type { CallExpression, Expression, NewExpression } from "../ir-hir/contract.js";
-import type { MirCallArgument } from "../ir-mir/contract.js";
-import type { TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { CallExpression, Expression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
+import { classQualifierTerminalOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
+import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import { callArgumentOperation } from "../ir-tir/index.js";
+import type { Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
-import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
-import { exposeLocal, held, popOperand, pushOperand, saveHandedOut, temporary } from "./operands.js";
-import { constantOperand, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
+import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
+import { exposeLocal, held, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
+import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
+import { unwindToHandler } from "./bindings.js";
+import { beginNativeArray } from "./array-initialization.js";
 
-export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase> | NewExpression<TypedPhase>): boolean {
-  const selected = node.tsonic;
+export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, selected: TypedApplication): boolean {
   if (selected.operation !== null) return notLoweredYet("a call with a selected operation", node.origin);
   if (selected.application.kind !== "decided") return callerDefect("a deferred call application", node.origin);
   const application = selected.application.decision;
-  const signature = lowering.signatureOf(application.callee.decision.api.signature);
-  if (signature.kind !== (node.kind === "NewExpression" ? "construct" : "call"))
+  const signature = lowering.signatureOf(application.callee.decision.completion.signature);
+  if (signature.kind !== "call")
     return callerDefect("an application has another selected invocation kind", node.origin);
-  if (application.receiver !== null) return notLoweredYet("a call with a receiver", node.origin);
-  const callee = node.expression;
-  const direct = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
-  if (direct && node.kind === "CallExpression" && callee.tsonic.resolution.definition !== application.callee.decision.advertised.declaration)
-    return callerDefect("a direct call target differs from its selected declaration", node.origin);
-  lowering.work.push({ kind: "call", node, application, direct });
-  const arguments_ = node.arguments?.nodes;
-  for (let position = (arguments_?.length ?? 0) - 1; position >= 0; position -= 1) {
+  const callee = unparenthesizedExpression<TypedPhase>(node.expression);
+  const list = node.arguments;
+  if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
+  const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
+    signature: application.callee.decision.completion.signature };
+  if ("kind" in application) {
+    const slot = application.callee;
+    if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== slot.receiver || callee.expression.kind === "SuperKeyword"
+      || callee.tsonic.role !== "value" || callee.tsonic.selection.kind !== "decided")
+      return callerDefect("a virtual call requires its actual selected receiver operand", node.origin);
+    const member = callee.tsonic.selection.decision.decision;
+    if (member.location.kind !== "method" || member.location.call.body !== lowering.body.body
+      || member.location.call.node !== node.id || member.primary !== slot.decision.api.declaration)
+      return callerDefect("a virtual call requires its actual checked method slot", node.origin);
+    lowering.work.push({ kind: "call", node, selected: transport, callee: slot, direct: false });
+    if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+    lowering.work.push({ kind: "expression", node: callee.expression });
+    return true;
+  }
+  const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
+  const qualifier = application.receiver;
+  let effects: Expression<TypedPhase>[] | null = null;
+  if (qualifier !== null) {
+    const member = callee.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
+      && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
+    if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== qualifier.node || signature.receiver !== null
+      || member?.location.kind !== "method" || member.location.call.body !== lowering.body.body || member.location.call.node !== node.id
+      || member.primary !== application.callee.decision.api.declaration)
+      return callerDefect("a static method call must retain its selected qualifier, not an instance receiver", node.origin);
+    if (qualifier.sequenceTerminal !== null) {
+      effects = [];
+      const sequence = effects;
+      const terminal = classQualifierTerminalOf<TypedPhase>(callee.expression, () => true, operand => sequence.push(operand.left));
+      if (effects.length === 0 || terminal?.id !== qualifier.sequenceTerminal || terminal.tsonic.role !== "declaration-name-expression")
+        return callerDefect("a static method qualifier must retain its selected class name and evaluated prefix", node.origin);
+    }
+  }
+  if (directName && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
+    const { advertised, api } = application.callee.decision;
+    const carrier = lowering.typeOf(callee.tsonic.type);
+    if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
+      || carrier.kind !== "callable" || !carrier.calls.includes(advertised.signature)
+      || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
+      return callerDefect("a direct call target differs from its selected declaration", node.origin);
+  }
+  const direct = directName || qualifier !== null;
+  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, direct });
+  if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+  if (effects !== null) for (let position = effects.length - 1; position >= 0; position -= 1) {
+    const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
+    lowering.work.push({ kind: "discard", node: operand, read: null }, { kind: "expression", node: operand });
+  }
+  if (!direct) lowering.work.push({ kind: "expression", node: node.expression });
+  return true;
+}
+
+export function scheduleCallArguments(lowering: Lowering, node: CallExpression<TypedPhase> | NewExpression<TypedPhase>,
+  selected: TirSelectedArguments, signature: Signature, arguments_: readonly Expression<TypedPhase>[] | undefined): boolean {
+  const { parameters } = selected;
+  let { end, authoredEnd } = validateCallArguments(node, selected, signature, arguments_);
+  const rest = parameters.at(-1);
+  let shared = false;
+  if (rest?.kind === "array-rest") {
+    if (arguments_ === undefined) return callerDefect("a rest call has no authored argument vector", node.origin);
+    const fixed = parameters[end - 1];
+    shared = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.component !== null
+      && fixed.argument === authoredEnd && rest.arguments[0] === authoredEnd;
+    if (shared) authoredEnd += 1;
+    lowering.work.push({ kind: "call-rest", node, arguments: arguments_, mapping: rest, shared });
+  }
+  for (let position = authoredEnd - 1; position >= 0; position -= 1) {
     const argument = requirePresent(arguments_?.[position], failure("a call argument list contains a hole", node.origin));
-    if (argument.kind === "SpreadElement") return notLoweredYet("a spread call argument", argument.origin);
-    const mapping = application.callee.decision.parameters[position];
+    const tail = end;
+    for (; end > 0; end -= 1) {
+      const mapping = parameters[end - 1];
+      if ((mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument")
+        || mapping.argument !== position) break;
+    }
+    const count = tail - end;
+    if (argument.kind === "SpreadElement") {
+      if (count === 0 && (!("role" in argument.tsonic) || argument.tsonic.role !== "finite-call-argument"))
+        return notLoweredYet("a spread call argument", argument.origin);
+      for (let index = 0; index < count; index += 1) {
+        const slot = parameters[end + index];
+        if (slot?.kind !== "argument" && slot?.kind !== "converted-argument" || slot.component !== index || slot.passing !== "by-value")
+          return callerDefect("a finite call spread must retain its ordered selected value slots", argument.origin);
+      }
+      lowering.work.push(count === 0 ? { kind: "discard", node: argument, read: null }
+        : { kind: "call-spread", node: argument, invocation: node, selected, first: end, count,
+          shared: shared && position === authoredEnd - 1 });
+      lowering.work.push({ kind: "expression", node: argument.expression });
+      continue;
+    }
+    if (count !== 1) return callerDefect("a call has source arguments absent from its selection", argument.origin);
+    const mapping = parameters[end];
+    if (mapping?.kind === "converted-argument") {
+      const operation = callArgumentOperation(selected, siteOf(lowering.body, node).tir, end);
+      if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
+      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: mapping.conversion.to });
+    }
     lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
       ? "argument-place" : "expression", node: argument });
   }
-  if (!direct) lowering.work.push({ kind: "expression", node: callee });
+  if (end !== 0) return callerDefect("a call argument differs from its actual selected mapping", node.origin);
+  return true;
+}
+
+function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<TypedPhase>, transport: TirSelectedArguments,
+  signature: Signature, arguments_: readonly Expression<TypedPhase>[] | undefined): { readonly end: number; readonly authoredEnd: number } {
+  const { parameters } = transport;
+  if (parameters.length !== transport.arguments.length)
+    return notLoweredYet("a call with unmatched argument and parameter inventories", node.origin);
+  let provided = 0;
+  let authoredEnd = arguments_?.length ?? 0;
+  for (let position = parameters.length - 1; position >= 0; position -= 1) {
+    const selected = requirePresent(transport.arguments[position], failure("a call has no selected argument", node.origin));
+    const mapping = requirePresent(parameters[position], failure("a call has no selected parameter", node.origin));
+    if (selected.parameter !== position || mapping.parameter !== position)
+      return callerDefect("a call argument differs from its actual selected mapping", node.origin);
+    if (mapping.kind === "array-rest") {
+      const formal = signature.parameters[position];
+      if (position !== parameters.length - 1 || formal?.kind !== "rest" || formal.type !== mapping.plan.result
+        || formal.passing !== "by-value" || mapping.passing !== "by-value"
+        || mapping.arguments.length > authoredEnd
+        || (selected.kind === "rest" ? selected.parts.length !== mapping.arguments.length
+          : selected.kind !== "omitted" || selected.value.kind !== "empty-rest" || mapping.arguments.length !== 0))
+        return callerDefect("a rest call requires its actual staged array and final physical formal", node.origin);
+      authoredEnd -= mapping.arguments.length;
+      for (let part = 0; part < mapping.arguments.length; part += 1) {
+        if (mapping.arguments[part] !== authoredEnd + part)
+          return callerDefect("a rest call retains its actual authored suffix", node.origin);
+      }
+      continue;
+    }
+    if (selected.kind === "omitted") {
+      if (provided !== 0) return callerDefect("an omitted call argument precedes a supplied parameter", node.origin);
+      if (mapping.kind === "rest" || selected.value.kind === "empty-rest") return notLoweredYet("a rest call argument", node.origin);
+      if (mapping.kind === "default" && selected.value.kind === "initializer") {
+        if (mapping.initializer !== selected.value.instance.body) return callerDefect("an omitted call argument names another initializer", node.origin);
+      } else if (!(mapping.kind === "omitted" && selected.value.kind === "absence"))
+        return callerDefect("an omitted call argument differs from its selected default", node.origin);
+      if (signature.parameters[position]?.acceptsOmission !== true)
+        return callerDefect("an omitted call argument lacks its selected omission capability", node.origin);
+      continue;
+    }
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument")
+      return notLoweredYet("a call with omitted, rest or expanded arguments", node.origin);
+    const authored = arguments_?.[mapping.argument];
+    const spread = authored?.kind === "SpreadElement";
+    if (spread && (!("role" in authored.tsonic) || authored.tsonic.role !== "finite-call-argument"))
+      return notLoweredYet("a spread call argument", authored.origin);
+    if (spread !== (mapping.component !== null)) return notLoweredYet("a call with omitted, rest or expanded arguments", node.origin);
+    if (authored === undefined || selected.expression !== (spread ? authored.expression.id : authored.id))
+      return callerDefect("a call argument differs from its actual selected mapping", node.origin);
+    provided += 1;
+  }
+  return { end: provided, authoredEnd };
+}
+
+export function beginCallRest(lowering: Lowering, { node, arguments: arguments_, mapping, shared }:
+  Extract<Work, { readonly kind: "call-rest" }>): boolean {
+  return beginNativeArray(lowering, node, mapping.plan, mapping.arguments.length, position => {
+    const argument = mapping.arguments[position];
+    return argument === undefined ? undefined : arguments_[argument];
+  }, shared);
+}
+
+export function finishCallSpread(lowering: Lowering, { node, invocation, selected, first, count, shared }:
+  Extract<Work, { readonly kind: "call-spread" }>): boolean {
+  const source = popOperand(lowering, failure("a call spread completed without its actual operand", node.origin));
+  const tuple = lowering.typeOf(source.storage);
+  if (tuple.kind !== "tuple" || (shared ? tuple.elements.length <= count : tuple.elements.length !== count) || source.operand.kind !== "place")
+    return callerDefect("a finite call spread requires its evaluated tuple place and exact selected slots", node.origin);
+  const site = siteOf(lowering.body, node);
+  for (let index = 0; index < count; index += 1) {
+    const slot = tuple.elements[index];
+    if (slot?.kind !== "required") return callerDefect("a finite call spread requires its actual required tuple slot", node.origin);
+    const mapping = selected.parameters[first + index];
+    if (mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.component !== index)
+      return callerDefect("a finite call spread requires its actual selected projection", node.origin);
+    const place = tupleElementPlace(lowering, source.operand.place, index, slot.type, site);
+    if (place === null) return false;
+    const conversion = mapping.kind === "converted-argument" ? mapping.conversion : null;
+    if (conversion === null) {
+      const value = readPlace(lowering, place, slot.type, site);
+      if (value === null) return false;
+      pushOperand(lowering, value);
+    } else {
+      if (conversion.from !== slot.type) return callerDefect("a tuple slot conversion requires its actual source type", node.origin);
+      const invocationSite = siteOf(lowering.body, invocation);
+      const operation = callArgumentOperation(selected, invocationSite.tir, first + index);
+      if (operation === null) return callerDefect("a tuple slot conversion requires its actual selected operation", node.origin);
+      const destination = temporary(lowering, conversion.to, invocationSite);
+      if (destination === null || !emitStatement(lowering.state, { ...invocationSite, kind: "assign", place: destination, step: null,
+        value: { kind: "convert", operation, operand: { kind: "place", place }, to: conversion.to } }))
+        return false;
+      pushOperand(lowering, held(destination, conversion.to, invocationSite));
+    }
+  }
+  if (shared) pushOperand(lowering, source);
   return true;
 }
 
 export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   let target = node;
   while (target.kind === "ParenthesizedExpression") {
-    if (target.tsonic.conversion.kind !== "identity" || target.tsonic.narrowing !== null)
+    const wrapper = executingValue(target.tsonic, target.origin);
+    if (wrapper.conversion.kind !== "identity" || wrapper.narrowing !== null)
       return callerDefect("a place argument has a value conversion or narrowing", target.origin);
     target = target.expression;
   }
@@ -62,41 +252,27 @@ export function argumentPlace(lowering: Lowering, node: Expression<TypedPhase>):
   return true;
 }
 
-export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly kind: "call" }>): boolean {
-  const { node, application } = pending;
-  const decision = application.callee.decision;
-  const sourceArguments = node.arguments?.nodes;
-  const sourceCount = sourceArguments?.length ?? 0;
-  if (application.arguments.length < sourceCount || decision.parameters.length !== application.arguments.length)
-    return notLoweredYet("a call with unmatched argument and parameter inventories", node.origin);
+export function collectCallArguments(lowering: Lowering, node: NodeHeader, transport: TirSelectedArguments): readonly MirCallArgument[] {
   const arguments_: MirCallArgument[] = [];
-  let argument = sourceCount - 1;
-  let supplied = false;
-  for (let position = application.arguments.length - 1; position >= 0; position -= 1) {
-    const selected = requirePresent(application.arguments[position], failure("a call has no selected argument", node.origin));
-    const mapping = requirePresent(decision.parameters[position], failure("a call has no selected parameter", node.origin));
-    if (selected.parameter !== position || mapping.parameter !== position)
-      return callerDefect("a call argument differs from its actual selected mapping", node.origin);
+  for (let position = transport.arguments.length - 1; position >= 0; position -= 1) {
+    const selected = requirePresent(transport.arguments[position], failure("a call has no selected argument", node.origin));
+    const mapping = requirePresent(transport.parameters[position], failure("a call has no selected parameter", node.origin));
+    if (mapping.kind === "array-rest") {
+      const value = popOperand(lowering, failure("a rest call completed without its staged array", node.origin));
+      if (value.storage !== mapping.plan.result || value.operand.kind !== "place")
+        return callerDefect("a rest call must consume its completed staged array place", node.origin);
+      arguments_.push({ kind: "value", passing: "by-value", operand: value.operand });
+      continue;
+    }
     if (selected.kind === "omitted") {
-      if (supplied) return callerDefect("an omitted call argument precedes a supplied parameter", node.origin);
-      if (mapping.kind === "rest" || selected.value.kind === "empty-rest") return notLoweredYet("a rest call argument", node.origin);
-      if (mapping.kind === "default" && selected.value.kind === "initializer") {
-        if (mapping.initializer !== selected.value.instance.body) return callerDefect("an omitted call argument names another initializer", node.origin);
-      } else if (!(mapping.kind === "omitted" && selected.value.kind === "absence"))
-        return callerDefect("an omitted call argument differs from its selected default", node.origin);
-      const parameter = lowering.signatureOf(decision.api.signature).parameters[position];
-      if (parameter === undefined || !parameter.acceptsOmission)
-        return callerDefect("an omitted call argument lacks its selected omission capability", node.origin);
       arguments_.push({ kind: "omitted" });
       continue;
     }
-    supplied = true;
-    if (selected.kind !== "provided" || mapping.kind !== "argument" || mapping.component !== null)
-      return notLoweredYet("a call with omitted, rest or expanded arguments", node.origin);
-    const authored = requirePresent(sourceArguments?.[argument], failure("a call has a selected argument without its source", node.origin));
-    if (selected.expression !== authored.id || mapping.argument !== argument)
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument")
       return callerDefect("a call argument differs from its actual selected mapping", node.origin);
     const value = popOperand(lowering, failure("a call completed without its argument", node.origin));
+    if (mapping.kind === "reference-argument" && value.storage !== mapping.view.caller)
+      return callerDefect("a reference argument retains its actual caller storage", node.origin);
     if (mapping.passing === "by-value" || mapping.passing === "move")
       arguments_.push({ kind: "value", passing: mapping.passing, operand: value.operand });
     else {
@@ -106,28 +282,45 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
       if (mapping.passing !== "byref-readonly" && mapping.passing !== "borrow-shared") exposeLocal(lowering, place.base.local);
       arguments_.push({ kind: "place", passing: mapping.passing, place: value.operand.place });
     }
-    argument -= 1;
   }
-  if (argument !== -1) return callerDefect("a call has source arguments absent from its selection", node.origin);
   arguments_.reverse();
+  return arguments_;
+}
+
+export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly kind: "call" }>): boolean {
+  const { node, selected, callee } = pending;
+  const decision = callee.decision;
+  const arguments_ = collectCallArguments(lowering, node, selected);
   const target = pending.direct ? null : popOperand(lowering, failure("an indirect call completed without its evaluated target", node.origin));
-  if (!saveHandedOut(lowering)) return false;
+  let receiver: Extract<MirOperand, { readonly kind: "place" }> | null = null;
+  if (!("activation" in callee)) {
+    if (target?.operand.kind !== "place" || target.storage !== callee.carrier)
+      return callerDefect("a virtual method must retain its actual evaluated receiver place", node.origin);
+    receiver = target.operand;
+  }
+  if (!saveBeforeControl(lowering, true, true)) return false;
   const site = siteOf(lowering.body, node);
   const type = lowering.typeOf(decision.result);
-  const result = type.kind === "intrinsic" && type.intrinsic === "void" ? null : temporary(lowering, decision.result, site);
-  if (result === null && !(type.kind === "intrinsic" && type.intrinsic === "void")) return false;
+  const returnsVoid = type.kind === "intrinsic" && type.intrinsic === "void";
   const nextWork = requirePresent(lowering.work.at(-1), failure("a call was evaluated with nothing to consume it", node.origin));
-  const next = newBlock(lowering.state, siteOf(lowering.body, nextWork.node));
+  if (returnsVoid && nextWork.kind !== "discard"
+    && (nextWork.kind !== "complete" || nextWork.node.kind === "ThrowStatement" || lowering.body.completion !== decision.result))
+    return notLoweredYet("a void call with a value consumer", node.origin);
+  const needsDestination = !returnsVoid && nextWork.kind !== "discard";
+  const result = needsDestination ? temporary(lowering, decision.result, site) : null;
+  if (needsDestination && result === null) return false;
+  const next = newBlock(lowering.state, siteOf(lowering.body, workNode(nextWork)));
   if (next === null) return false;
-  terminate(lowering.state, { ...site, kind: "call", callee: target === null ? { kind: "direct", resolution: application.callee }
-    : { kind: "indirect", operand: target.operand, resolution: application.callee }, receiver: null,
-    arguments: arguments_, destination: result, next, unwind: { kind: "escape" }, step: null });
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(lowering.state, { ...site, kind: "call", callee: !("activation" in callee) ? { kind: "virtual", slot: callee }
+    : target === null ? { kind: "direct", resolution: callee } : { kind: "indirect", operand: target.operand, resolution: callee }, receiver,
+    arguments: arguments_, destination: result, next, unwind, step: null });
   enterBlock(lowering.state, next);
   if (result !== null) pushOperand(lowering, held(result, decision.result, site));
   else {
-    const absent = constantOperand(lowering.state, decision.result, { kind: "literal", value: { kind: "absence" } });
-    if (absent === null) return false;
-    pushOperand(lowering, { operand: absent, inPlace: null, storage: decision.result, site });
+    lowering.work.pop();
+    if (nextWork.kind === "complete") lowering.work.push({ ...nextWork, result: "void" });
   }
   return true;
 }

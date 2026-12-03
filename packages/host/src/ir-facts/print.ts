@@ -1,7 +1,9 @@
-import type { LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { ItemNodeRef, LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
+import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
   TypeBinding, MemberStorageSelection,
@@ -9,7 +11,7 @@ import type {
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
 import type {
   ArgumentTransport, BindingStorageFact, BodyFacts, BodyObservations, BoundActivation, BoundProducer, BoundRecordField,
-  CallbackEntry, CallbackExchange, DependencyComponent, ExecutionDependency, DependencyInventory, CaptureEffect, CaptureFact, CaptureLocation,
+  CallbackEntry, CallbackExchange, DependencyComponent, ExecutionDependency, DependencyInventory, CaptureBinding, CaptureEffect, CaptureFact,
   ClosedArrayFact, ClosedArrayReason, ConstructionAlternative, CountedLoopFact, EffectPaths,
   ErrorInvalidationFact, ErrorInvalidationReason, ErrorStorageFact, ErrorStorageFacts, EscapeFact, EscapeTarget, ExitContents,
   InitializationFact, InitializationFacts, InstanceRegion, IntegerFact, IntegerRange, InvocationAlternative, InvocationFact,
@@ -36,6 +38,7 @@ interface Writer {
   readonly text: (...values: readonly string[]) => void;
   readonly scalar: (value: Scalar) => void;
   readonly pending: (() => void)[];
+  arrayPlan: MirArrayPlanCodec | null;
 }
 
 const quoted = (text: string): string => {
@@ -110,7 +113,7 @@ const nullable = <Value>(writer: Writer, value: Value | null, write: (value: Val
 const finish = <Value>(value: Value, write: (writer: Writer, value: Value) => void): string => {
   const parts: string[] = [];
   const writer: Writer = { text: (...values) => { parts.push(...values); },
-    scalar: value => { parts.push(printedScalar(value)); }, pending: [] };
+    scalar: value => { parts.push(printedScalar(value)); }, pending: [], arrayPlan: null };
   writer.pending.push(() => { write(writer, value); });
   for (;;) {
     const next = writer.pending.pop();
@@ -125,7 +128,7 @@ export function* projectSummary(value: Summary): Generator<SummaryProjection, vo
   const output: SummaryProjection[] = [];
   const writer: Writer = { text: (...values) => {
     for (const value of values) output.push(value);
-  }, scalar: value => { output.push(value); }, pending: [] };
+  }, scalar: value => { output.push(value); }, pending: [], arrayPlan: null };
   writer.pending.push(() => { summary(writer, value); });
   for (;;) {
     yield undefined;
@@ -143,10 +146,11 @@ const nodeRef = (writer: Writer, value: NodeRef): void => record(writer, "NodeRe
 const localRef = (writer: Writer, value: LocalRef): void => record(writer, "LocalRef", [
   ["body", () => identity(writer, "body", value.body)], ["local", () => identity(writer, "l", value.local)],
 ]);
+const itemRef = (writer: Writer, value: ItemNodeRef): void => record(writer, "ItemNodeRef", [
+  ["owner", () => identity(writer, "def", value.owner)], ["node", () => identity(writer, "n", value.node)],
+]);
 const sourceRef = (writer: Writer, value: SourceNodeRef): void => record(writer, value.kind, [
-  ["value", () => value.kind === "body" ? nodeRef(writer, value.value) : record(writer, "ItemNodeRef", [
-    ["owner", () => identity(writer, "def", value.value.owner)], ["node", () => identity(writer, "n", value.value.node)],
-  ])],
+  ["value", () => value.kind === "body" ? nodeRef(writer, value.value) : itemRef(writer, value.value)],
 ]);
 const typeBinding = (writer: Writer, value: TypeBinding): void => {
   const common: Field[] = [["parameter", () => identity(writer, "def", value.parameter)]];
@@ -190,7 +194,9 @@ const memberKey = (writer: Writer, value: MemberKey): void => record(writer, val
 const memberOrigin = (writer: Writer, value: MemberOrigin): void => record(writer, value.kind,
   value.kind === "declared" ? [["declaration", () => identity(writer, "def", value.declaration)]]
     : value.kind === "class-prototype" ? [["owner", () => identity(writer, "def", value.owner)]]
-      : [["owner", () => sourceRef(writer, value.owner)], ["key", () => memberKey(writer, value.key)]]);
+      : value.kind === "intrinsic" ? [["symbol", () => scalar(writer, value.symbol)]]
+        : value.kind === "source-member" ? [["occurrence", () => nodeRef(writer, value.occurrence)]]
+          : [["owner", () => sourceRef(writer, value.owner)], ["key", () => memberKey(writer, value.key)]]);
 const endpoint = (writer: Writer, value: HirCallableEndpoint): void => record(writer, "HirCallableEndpoint", [
   ["declaration", () => identity(writer, "def", value.declaration)], ["role", () => scalar(writer, value.role)],
   ["signature", () => identity(writer, "sig", value.signature)],
@@ -202,10 +208,26 @@ const parameterMapping = (writer: Writer, value: ParameterMapping): void => {
   switch (value.kind) {
     case "argument": fields.push(["argument", () => scalar(writer, value.argument)],
       ["component", () => scalar(writer, value.component)], ["passing", () => scalar(writer, value.passing)]); break;
+    case "converted-argument": fields.push(["argument", () => scalar(writer, value.argument)],
+      ["component", () => scalar(writer, value.component)],
+      ["from", () => identity(writer, "t", value.conversion.from)], ["to", () => identity(writer, "t", value.conversion.to)],
+      ["fit", () => scalar(writer, value.conversion.kind)]); break;
+    case "reference-argument": fields.push(["argument", () => scalar(writer, value.argument)],
+      ["caller", () => identity(writer, "t", value.view.caller)], ["formal", () => identity(writer, "t", value.view.formal)],
+      ["fields", () => sequence(writer, value.view.fields, row => record(writer, "ReferenceArgumentField", [
+        ["parent", () => scalar(writer, row.parent)], ["caller", () => identity(writer, "def", row.caller)],
+        ["formal", () => identity(writer, "def", row.formal)], ["callerType", () => identity(writer, "t", row.callerType)],
+        ["formalType", () => identity(writer, "t", row.formalType)],
+      ]))]); break;
     case "default": fields.push(["initializer", () => identity(writer, "body", value.initializer)]); break;
     case "omitted": fields.push(["type", () => identity(writer, "t", value.type)]); break;
     case "rest": fields.push(["arguments", () => sequence(writer, value.arguments, item => scalar(writer, item))],
       ["passing", () => scalar(writer, value.passing)]); break;
+    case "array-rest": fields.push(["arguments", () => sequence(writer, value.arguments, item => scalar(writer, item))],
+      ["passing", () => scalar(writer, value.passing)], ["plan", () => {
+        writer.arrayPlan ??= createMirArrayPlanCodec();
+        writer.arrayPlan.write(value.plan, writer.text);
+      }]); break;
   }
   record(writer, value.kind, fields);
 };
@@ -226,7 +248,9 @@ const checkRequirement = (writer: Writer, value: CheckRequirement): void =>
   record(writer, value.kind, value.kind === "required" ? [["failure", () => scalar(writer, value.failure)]] : []);
 const accessLocation = (writer: Writer, value: AccessLocation): void =>
   record(writer, value.kind, value.kind === "data"
-    ? [["check", () => checkRequirement(writer, value.check)], ["receiver", () => scalar(writer, value.receiver)]] : []);
+    ? [["check", () => checkRequirement(writer, value.check)], ["receiver", () => scalar(writer, value.receiver)]]
+    : value.kind === "static" ? [["field", () => itemRef(writer, value.field)], ["qualifier", () => scalar(writer, value.qualifier)]]
+      : value.kind === "method" ? [["call", () => nodeRef(writer, value.call)]] : []);
 const memberDecision = (writer: Writer, value: MemberDecision): void => record(writer, "MemberDecision", [
   ["key", () => memberKey(writer, value.key)], ["origins", () => sequence(writer, value.origins, item => memberOrigin(writer, item))],
   ["selectedDeclarations", () => sequence(writer, value.selectedDeclarations, item => identity(writer, "def", item))],
@@ -305,13 +329,17 @@ const projectionPath = (writer: Writer, value: ProjectionPath): void => record(w
   ["id", () => identity(writer, "path", value.id)], ["parent", () => nullable(writer, value.parent, item => identity(writer, "path", item))],
   ["projection", () => projection(writer, value.projection)],
 ]);
-const captureLocation = (writer: Writer, value: CaptureLocation): void => record(writer, "CaptureLocation", [
+const captureBinding = (writer: Writer, value: CaptureBinding): void => "origins" in value ? record(writer, "CapturedValue", [
+  ["index", () => scalar(writer, value.index)], ["origins", () => identity(writer, "origins", value.origins)],
+]) : record(writer, "CaptureLocation", [
   ["index", () => scalar(writer, value.index)], ["location", () => identity(writer, "bound", value.location)],
   ["cell", () => identity(writer, "cell", value.cell)],
 ]);
 const valueContext = (writer: Writer, value: ValueContext): void => record(writer, "ValueContext", [
   ["id", () => identity(writer, "context", value.id)], ["receiver", () => nullable(writer, value.receiver, item => identity(writer, "origins", item))],
-  ["arguments", () => sequence(writer, value.arguments, item => identity(writer, "origins", item))], ["captures", () => sequence(writer, value.captures, item => captureLocation(writer, item))],
+  ["arguments", () => sequence(writer, value.arguments, item => record(writer, item.kind, item.kind === "omitted"
+    ? [] : [["origins", () => identity(writer, "origins", item.origins)]]))],
+  ["captures", () => sequence(writer, value.captures, item => captureBinding(writer, item))],
 ]);
 const boundProducer = (writer: Writer, value: BoundProducer): void => record(writer, "BoundProducer", [
   ["id", () => identity(writer, "bound", value.id)], ["producer", () => identity(writer, "producer", value.producer)],
@@ -426,7 +454,7 @@ const integerFact = (writer: Writer, value: IntegerFact): void => record(writer,
 ]);
 const countedLoop = (writer: Writer, value: CountedLoopFact): void => record(writer, "CountedLoopFact", [
   ["statement", () => identity(writer, "n", value.statement)], ["counterDeclaration", () => identity(writer, "n", value.counterDeclaration)],
-  ["start", () => identity(writer, "n", value.start)], ["bound", () => identity(writer, "n", value.bound)],
+  ["start", () => nodeRef(writer, value.start)], ["bound", () => identity(writer, "n", value.bound)],
   ["body", () => identity(writer, "n", value.body)], ["direction", () => scalar(writer, value.direction)],
   ["comparison", () => scalar(writer, value.comparison)], ["step", () => scalar(writer, value.step)],
 ]);
@@ -463,13 +491,15 @@ const escapeFact = (writer: Writer, value: EscapeFact): void => record(writer, "
   ["point", () => mirPoint(writer, value.point)], ["node", () => identity(writer, "n", value.node)], ["producer", () => identity(writer, "producer", value.producer)],
   ["target", () => escapeTarget(writer, value.target)],
 ]);
-const argumentTransport = (writer: Writer, value: ArgumentTransport): void => record(writer, "ArgumentTransport", [
-  ["authoredIndex", () => scalar(writer, value.authoredIndex)], ["parameter", () => identity(writer, "def", value.parameter)],
-  ["parameterIndex", () => scalar(writer, value.parameterIndex)],
-  ["repeated", () => scalar(writer, value.repeated)], ["passing", () => scalar(writer, value.passing)],
-  ["actual", () => identity(writer, "origins", value.actual)], ["formal", () => producerRef(writer, value.formal)],
-  ["projection", () => nullable(writer, value.projection, item => identity(writer, "path", item))],
-]);
+const argumentTransport = (writer: Writer, value: ArgumentTransport): void => {
+  const common: readonly Field[] = [["parameter", () => identity(writer, "def", value.parameter)],
+    ["parameterIndex", () => scalar(writer, value.parameterIndex)], ["formal", () => producerRef(writer, value.formal)]];
+  record(writer, value.kind, value.kind === "omitted" ? common : [...common,
+    ["authoredIndex", () => scalar(writer, value.authoredIndex)], ["repeated", () => scalar(writer, value.repeated)],
+    ["passing", () => scalar(writer, value.passing)], ["actual", () => identity(writer, "origins", value.actual)],
+    ["projection", () => nullable(writer, value.projection, item => identity(writer, "path", item))],
+  ]);
+};
 const summaryKey = (writer: Writer, value: SummaryKey): void => record(writer, value.kind, [
   ["execution", () => value.kind === "body" ? execution(writer, value.execution) : declaredExecution(writer, value.execution)],
 ]);

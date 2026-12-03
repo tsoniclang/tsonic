@@ -212,7 +212,7 @@ export function readMemberKeyText<Root>(cursor: Cursor, finish: (value: MemberKe
 }
 
 export function readMemberOriginText<Root>(cursor: Cursor, finish: (value: MemberOrigin) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["declared","class-prototype","mapped"]), label =>
+  return atomicText(cursor, next => choice(next, ["declared","class-prototype","intrinsic","source-member","mapped"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -224,6 +224,13 @@ export function readMemberOriginText<Root>(cursor: Cursor, finish: (value: Membe
           return fieldText<DefId, Root>(cursor, fields, "owner", (next, done) => atomicText(next, readDefinitionId, done), ownerValue =>
     atomicText(cursor, next => closeRecord(next, fields), () =>
         acceptText({ kind: label, owner: ownerValue }, finish)));
+        case "intrinsic":
+          return fieldText<Extract<MemberOrigin, { readonly kind: "intrinsic" }>["symbol"], Root>(cursor, fields, "symbol",
+            (next, done) => atomicText(next, actual => readStringChoice(actual, ["global-this", "undefined"]), done), symbol =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, symbol }, finish)));
+        case "source-member":
+          return fieldText<NodeRef, Root>(cursor, fields, "occurrence", (next, done) => atomicText(next, readNodeRef, done), occurrence =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, occurrence }, finish)));
         case "mapped":
           return fieldText<SourceNodeRef, Root>(cursor, fields, "owner", (next, done) => atomicText(next, readSourceNodeRef, done), ownerValue =>
     fieldText<MemberKey, Root>(cursor, fields, "key", readMemberKeyText, keyValue =>
@@ -530,12 +537,23 @@ export function readInstance(cursor: Cursor): TextParseResult<BodyInstance> {
 }
 
 export function readConstantReference(cursor: Cursor): TextParseResult<ConstantReference> {
-  const opened = openRecord(cursor, "ConstantReference");
+  const tag = choice(cursor, ["ConstantReference", "EnumConstantReference"]);
+  if (tag.kind === "invalid-text") return tag;
+  const opened = delimiter(cursor, "(");
   if (opened.kind === "invalid-text") return opened;
-  const initializer = readField(cursor, opened.value, "initializer", readInstance);
+  const fields: RecordFields = { given: new Set<string>() };
+  if (tag.value === "EnumConstantReference") {
+    const member = readField(cursor, fields, "member", readDefinitionId);
+    if (member.kind === "invalid-text") return member;
+    const bindings = readField(cursor, fields, "bindings", readArtifactBindings);
+    if (bindings.kind === "invalid-text") return bindings;
+    const closed = closeRecord(cursor, fields);
+    return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { context: "enum-member", member: member.value, bindings: bindings.value } };
+  }
+  const initializer = readField(cursor, fields, "initializer", readInstance);
   if (initializer.kind === "invalid-text") return initializer;
-  const context = readField(cursor, opened.value, "context", next => readStringChoice(next, ["enum-member", "fixed-array-extent", "compile-time"]));
+  const context = readField(cursor, fields, "context", next => readStringChoice(next, ["fixed-array-extent", "compile-time"]));
   if (context.kind === "invalid-text") return context;
-  const closed = closeRecord(cursor, opened.value);
+  const closed = closeRecord(cursor, fields);
   return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { initializer: initializer.value, context: context.value } };
 }

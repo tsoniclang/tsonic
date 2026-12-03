@@ -10,10 +10,10 @@ import type { TextRoot } from "./text-decisions.js";
 import { candidateKey, compareNumber, compareText, constraintKey, emit, makeInventory, nodeKey, ordinal, signatureReferences, termReferences, verifyContributions } from "./verify-contributions.js";
 import type { Inventory } from "./verify-contributions.js";
 import { inferredPartKey } from "./inferred-parts.js";
-import { verifySolution, visitBindings } from "./verify-solution.js";
+import { executableFamilyMatch, verifySolution, visitBindings } from "./verify-solution.js";
 import { callableEndpointKey, hasOverloadEndpoints, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 
-const parts: readonly string[] = ["return", "yield", "variable", "field", "parameter-initializer"];
+const parts: readonly string[] = ["return", "yield", "variable", "field", "parameter-initializer", "enum-member-value"];
 const kinds: readonly string[] = ["signature", "local", "binder", "literal"];
 
 function comparePart(left: InferredSignaturePart, right: InferredSignaturePart): number {
@@ -92,9 +92,14 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
           }
           const selected = candidate.endpoints.value;
           if (declaration === null || selected.advertised.declaration !== candidate.declaration
-            || !declaration.endpoints.has(callableEndpointKey(selected.advertised)) || !declaration.endpoints.has(callableEndpointKey(selected.api))
+            || !declaration.endpoints.has(callableEndpointKey(selected.advertised))
+            || (selected.advertised.declaration === selected.api.declaration ? !declaration.endpoints.has(callableEndpointKey(selected.api))
+              : !executableFamilyMatch(input, selected.advertised, selected.api))
             || selectedEndpointRoleFaults(declaration.overloaded, selected.advertised, selected.api) !== 0)
             emit(output, "endpoint-agreement", bodySite, "candidate");
+          if (!signatureOwnerMatches(input.types, selected.advertised, selected.advertisedSignature)
+            || !signatureOwnerMatches(input.types, selected.api, selected.apiSignature))
+            emit(output, "endpoint-agreement", bodySite, "candidate-signatures");
         }
       }
     }
@@ -103,8 +108,15 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
       const site: InferSite = { kind: "constraint", constraint: reference };
       if (constraint.occurrence.body !== set.body) emit(output, "group-ownership", site, "occurrence");
       if ((constraint.kind === "call" || constraint.kind === "construct") &&
-        !inventory.candidates.has(candidateKey(set.body, constraint.application.candidates)))
+        !inventory.candidates.has(candidateKey(set.body, constraint.application.candidates)) &&
+        (constraint.kind !== "call" ||
+          (input.authoredCallOffersOf(constraint.occurrence, constraint.application.candidates)?.declarations.length ?? 0) < 2))
         emit(output, "candidate-reference", site, "candidates");
+      if ((constraint.kind === "call" || constraint.kind === "construct") && constraint.application.receiver !== null) {
+        const receiver = constraint.application.receiver.occurrence;
+        if (constraint.kind === "construct" || receiver.body !== set.body)
+          emit(output, "constraint-reference", site, "receiver");
+      }
       if (constraint.kind === "discharge") {
         for (const obligation of constraint.obligations)
           if (!ordinal(obligation.index) || !inventory.constraints.has(constraintKey(obligation)))
@@ -119,6 +131,12 @@ export function verifyGroup(input: InferVerificationInput, output: Violation<Inf
     if (!variableIds.has(id)) emit(output, "variable-id-dense", { kind: "variable", group: input.group.id, variable: id }, "id");
   }
   return inventory;
+}
+
+function signatureOwnerMatches(table: TypeTable, endpoint: { readonly signature: SigId; readonly declaration: DefId }, applied: SigId): boolean {
+  if (Object.is(applied, endpoint.signature) || !ordinal(applied)) return true;
+  const signature = table.signatures[applied];
+  return signature === undefined || signature.declaration === endpoint.declaration;
 }
 
 interface ClosureNode {

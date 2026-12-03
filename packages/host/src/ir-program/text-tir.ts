@@ -1,21 +1,29 @@
-import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirApplication, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart } from "../ir-tir/contract.js";
+import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirApplication, TirClassReceiver, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
-import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textLocalRef, textSourceNodeRef } from "./text-values.js";
+import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textSourceNodeRef } from "./text-values.js";
 import { textRefinementDecision, textEmbeddingDecision, textDeferredDecision, textOperationDecision, textMemberDecision, textApplicationDecision } from "./text-inference.js";
 import { textImportTarget } from "./text-core.js";
-import { textBodyInstance } from "./text-types.js";
+import { textArtifactBindings, textBodyInstance } from "./text-types.js";
 
 export function textTypedValue(value: TypedValue): TextWork {
-  return deferred(value, () => {
-    return record("TypedValue", [
+  return deferred(value, () => record("TypedValue", typedValueFields(value)));
+}
+
+export function textClassReceiver(value: TirClassReceiver): TextWork {
+  return deferred(value, () => record("TirClassReceiver", [
+    field("declaration", textItemNodeRef(value.declaration)), field("storage", numericIdentity("t", value.storage)),
+  ]));
+}
+
+export function typedValueFields(value: TypedValue) {
+  return [
       field("type", numericIdentity("t", value.type)),
       field("convertedType", numericIdentity("t", value.convertedType)),
       field("conversion", textConversionDecision(value.conversion)),
       field("narrowing", (value.narrowing === null ? token("null") : textRefinementDecision(value.narrowing))),
       field("evidenceIndex", (value.evidenceIndex === null ? token("null") : numeric(value.evidenceIndex))),
       field("demand", textTirDemand(value.demand)),
-    ]);
-  });
+  ];
 }
 
 export function textConversionDecision(value: ConversionDecision): TextWork {
@@ -63,6 +71,8 @@ export function textTirDemand(value: TirDemand): TextWork {
 export function textTirResolution(value: TirResolution): TextWork {
   return deferred(value, () => {
     switch (value.kind) {
+      case "intrinsic-value":
+        return record(value.kind, [field("intrinsic", text(value.intrinsic))]);
       case "local":
         return record(value.kind, [
       field("local", textLocalRef(value.local)),
@@ -72,6 +82,17 @@ export function textTirResolution(value: TirResolution): TextWork {
       field("definition", identity("def", value.definition)),
       field("aliases", sequence(value.aliases, textSourceNodeRef)),
     ]);
+      case "static":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)),
+          field("aliases", sequence(value.aliases, textSourceNodeRef))]);
+      case "enum-member":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)),
+          field("bindings", textArtifactBindings(value.bindings)), field("aliases", sequence(value.aliases, textSourceNodeRef))]);
+      case "initializer-constant":
+        return record(value.kind, [field("declaration", textItemNodeRef(value.declaration)),
+          field("aliases", sequence(value.aliases, textSourceNodeRef)), field("initializer", textBodyInstance(value.initializer))]);
+      case "layout-descriptor":
+        return record(value.kind, [field("descriptor", textSourceNodeRef(value.descriptor))]);
       case "module":
         return record(value.kind, [
       field("target", textImportTarget(value.target)),
@@ -102,11 +123,25 @@ export function textTargetAccess(value: TargetAccess): TextWork {
   });
 }
 
+export function textVirtualCallee(value: TirVirtualCallee): TextWork {
+  return deferred(value, () => record("TirVirtualCallee", [
+    field("decision", textApplicationDecision(value.decision)),
+    field("receiver", numericIdentity("n", value.receiver)),
+    field("carrier", numericIdentity("t", value.carrier)),
+  ]));
+}
+
 export function textTirApplication(value: TirApplication): TextWork {
   return deferred(value, () => {
+    if ("kind" in value) return record("TirVirtualApplication", [
+      field("callee", textVirtualCallee(value.callee)), field("arguments", sequence(value.arguments, textTirArgument)),
+    ]);
     return record("TirApplication", [
       field("callee", textResolvedCallee(value.callee)),
-      field("receiver", (value.receiver === null ? token("null") : numericIdentity("n", value.receiver))),
+      field("receiver", value.receiver === null ? token("null") : record("ClassCallQualifier", [
+        field("node", numericIdentity("n", value.receiver.node)),
+        field("sequenceTerminal", value.receiver.sequenceTerminal === null ? token("null") : numericIdentity("n", value.receiver.sequenceTerminal)),
+      ])),
       field("arguments", sequence(value.arguments, entry0 => textTirArgument(entry0))),
     ]);
   });

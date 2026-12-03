@@ -1,26 +1,32 @@
 import type { TypedBinding, TypedBindingPattern, TypedParameter, TypedCallable, TypedClass, TypedHeritage, TypedInterface, TypedAlias, TypedStorageDeclaration, TypedEnum, TypedImport, TypedModuleReference, TypedImportBinding, TypedExportAssignment, TypedExportBinding, TypedNamespaceExport, TypedIndexDeclaration, TypedStaticBlock, TypedType, TypedPredicate, TypedSourceFile, TypedNamespace, TypedExport, TypedTypeParameter, TypedBodyTemplate } from "../ir-tir/contract.js";
-import type { TextWork } from "./text-values.js";
-import type { TypedBindingElement } from "../ir-tir/contract.js";
+import type { TextField, TextWork } from "./text-values.js";
+import type { TypedBindingElement, TypedClassField, TypedPatternVariable } from "../ir-tir/contract.js";
 import { token, text, numericIdentity, identity, field, record, sequence, deferred, boolean, textLocalRef, textSourceNodeRef } from "./text-values.js";
 import { textDeclarationTarget, textHirCallableEndpoint, textHirAttribute, textImportTarget } from "./text-core.js";
 import { textTypeParameter, textBindingVector } from "./text-types.js";
+import { textMemberSelection } from "./text-tir.js";
 
 export function textTypedBindingElement(value: TypedBindingElement): TextWork {
   return deferred(value, () => {
     switch (value.role) {
-      case "binding": return record("TypedBindingElement", [
+      case "binding": case "field-binding": return record("TypedBindingElement", [
         field("declaration", textDeclarationTarget(value.declaration)),
         field("storage", numericIdentity("t", value.storage)),
         field("initializer", value.initializer === null ? token("null") : identity("body", value.initializer)),
         field("role", text(value.role)),
+        ...(value.role === "field-binding" ? [
+          field("field", textMemberSelection(value.field)),
+          field("present", value.present === null ? token("null") : numericIdentity("t", value.present)),
+        ] : []),
       ]);
-      case "hole": return record("TypedBindingElement", [field("role", text(value.role))]);
+      case "hole": case "pattern": return record("TypedBindingElement", [field("role", text(value.role))]);
     }
   });
 }
 
-export function textTypedBinding(value: TypedBinding): TextWork {
+export function textTypedBinding(value: TypedBinding | TypedPatternVariable): TextWork {
   return deferred(value, () => {
+    if ("role" in value) return record("TypedPatternVariable", []);
     return record("TypedBinding", [
       field("declaration", textDeclarationTarget(value.declaration)),
       field("storage", numericIdentity("t", value.storage)),
@@ -105,14 +111,20 @@ export function textTypedAlias(value: TypedAlias): TextWork {
 }
 
 export function textTypedStorageDeclaration(value: TypedStorageDeclaration): TextWork {
-  return deferred(value, () => {
-    return record("TypedStorageDeclaration", [
+  return deferred(value, () => record("TypedStorageDeclaration", storageFields(value)));
+}
+
+function storageFields(value: TypedStorageDeclaration): readonly TextField[] {
+  return [
       field("definition", identity("def", value.definition)),
       field("storage", numericIdentity("t", value.storage)),
       field("initializer", (value.initializer === null ? token("null") : identity("body", value.initializer))),
       field("attributes", sequence(value.attributes, entry0 => textHirAttribute(entry0))),
-    ]);
-  });
+  ];
+}
+
+export function textTypedClassField(value: TypedClassField): TextWork {
+  return deferred(value, () => record("TypedClassField", [...storageFields(value), field("placement", text(value.placement))]));
 }
 
 export function textTypedEnum(value: TypedEnum): TextWork {

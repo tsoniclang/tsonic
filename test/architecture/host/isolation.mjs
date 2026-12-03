@@ -1,13 +1,38 @@
-import { spawnSync } from "node:child_process";
+import { fork, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { hostCatalogue, publicEntry, sourceOwner } from "./catalogue.mjs";
-import { createInspectionDeps, inspectHost } from "./inspect.mjs";
-import { parseSources, readImportGraph } from "./import-graph.mjs";
+
+function admitted() {
+  return process.env.TSONIC_TEST_ADMISSION !== undefined && process.env.TSONIC_TEST_ADMISSION_OWNER !== undefined;
+}
+
+function checkSourceInFreshProcess(request) {
+  if (!admitted()) throw new Error("Isolation requires the admitted aggregate process-group guard.");
+  return new Promise((resolve, reject) => {
+    const check = fork(new URL("./isolation-check.mjs", import.meta.url), [], {
+      execArgv: [], serialization: "advanced", stdio: ["ignore", "inherit", "inherit", "ipc"],
+    });
+    let response;
+    let failure;
+    check.once("message", result => { response = result; });
+    check.on("error", error => { failure = error; });
+    check.once("close", (status, signal) => {
+      if (failure !== undefined) reject(failure);
+      else if (status !== 0 || response === undefined)
+        reject(new Error(`Isolated source check did not complete (${signal ?? status}).`));
+      else resolve(response);
+    });
+    check.send(request, error => {
+      if (!error) return;
+      failure = error;
+      check.kill();
+    });
+  });
+}
 
 export function isolationDeps(toolingRoot, quarantineRoots) {
-  const inspectionDeps = createInspectionDeps(quarantineRoots);
   const root = realpathSync(toolingRoot);
   const compiler = resolve(root, "node_modules/@typescript/native-preview/bin/tsgo.js");
   const version = JSON.parse(readFileSync(resolve(root, "node_modules/@typescript/native-preview/package.json"), "utf8")).version;
@@ -27,13 +52,14 @@ export function isolationDeps(toolingRoot, quarantineRoots) {
   });
   return ({
     compiler, platform, nodeTypes: resolve(root, "node_modules/@types"), sdkEntry: resolve(root, "packages/tsts/dist/src/index.d.ts"),
-    admitted: () => process.env.TSONIC_TEST_ADMISSION !== undefined && process.env.TSONIC_TEST_ADMISSION_OWNER !== undefined,
+    admitted,
     canonical: realpathSync, readText: path => readFileSync(path, "utf8"),
     writeText: (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text, { flag: "wx" }); },
     fresh: directory => { mkdirSync(directory, { recursive: true }); return mkdtempSync(resolve(directory, "module-")); },
     discard: directory => rmSync(directory, { recursive: true }), enumerate,
-    graph: files => readImportGraph(parseSources(files), files),
-    inspect: (root, files) => inspectHost(inspectionDeps, { root, files, catalogue: hostCatalogue, loadedFiles: [], configurations: [] }),
+    graph: files => checkSourceInFreshProcess({ kind: "graph", files }),
+    inspect: (root, files, configurations) =>
+      checkSourceInFreshProcess({ kind: "inspect", root, files, configurations, quarantineRoots }),
     run: (directory, config) => {
       const result = spawnSync(process.execPath, [compiler, "--project", config, "--listFiles", "--pretty", "false"], {
         cwd: directory, encoding: "utf8", maxBuffer: 4_194_304, timeout: 90_000,
@@ -91,20 +117,14 @@ export async function compileIsolated(deps, module, inputs) {
   const stage = deps.fresh(output);
   if (!deps.canonical(stage).startsWith(`${root}${sep}`)) throw new Error("Isolation stage escaped its source root.");
   const diagnostics = [];
-  const sourceText = new Map([...sources, ...production].map(path => [path, deps.readText(original(path))]));
   const expectedInventory = new Set();
   const loadedInventory = new Set();
   const provenance = [];
-  const sourceInventory = ([...sourceText].map(([path, text]) => ({ path: original(path),
-    hash: createHash("sha256").update(text).digest("hex") })));
   const findings = [];
   const sdk = module.name === "front" || inputs.interfaceSources.includes(hostCatalogue.find(candidate => candidate.name === "front").contract);
   const platform = [...deps.platform.language,
     ...(sdk || ["driver", "orchestration", "cli"].includes(module.kind) ? deps.platform.node : []),
     ...(sdk ? deps.platform.sdk : [])];
-  const report = status => ({ status, diagnostics: (diagnostics), findings: (findings),
-    expectedInventory: ([...expectedInventory].sort()), loadedInventory: ([...loadedInventory].sort()),
-    provenance: (provenance), sourceInventory });
   const compile = (directory, files, outDir) => {
     const config = resolve(directory, "tsconfig.json");
     const node = sdk || ["driver", "orchestration", "cli"].includes(module.kind);
@@ -131,10 +151,14 @@ export async function compileIsolated(deps, module, inputs) {
     return result.status === 0 && findings.length === 0;
   };
   try {
-    const originalFindings = deps.inspect(root, [...sources, ...production]);
+    const { findings: originalFindings, sources: sourceText, graph: originalGraph } = await deps.inspect(root, [...sources, ...production], []);
+    const sourceInventory = [...sourceText].map(([path, text]) => ({ path: original(path),
+      hash: createHash("sha256").update(text).digest("hex") }));
+    const report = status => ({ status, diagnostics, findings,
+      expectedInventory: [...expectedInventory].sort(), loadedInventory: [...loadedInventory].sort(),
+      provenance, sourceInventory });
     findings.push(...originalFindings);
     if (findings.length > 0) return report("failed");
-    const originalGraph = deps.graph(sourceText);
     for (const edge of originalGraph) if (sources.includes(edge.source) && edge.target !== null &&
       !sources.includes(edge.target) && !inputs.interfaceSources.includes(edge.target))
       findings.push(({ code: "forbidden-import", path: edge.source, line: edge.line, column: edge.column }));
@@ -161,8 +185,8 @@ export async function compileIsolated(deps, module, inputs) {
         return report("failed");
       }
       const declarations = new Map(actual.map(path => [path, deps.readText(resolve(emitted, path))]));
-      publicDeclarations = reachable(inputs.interfaceSources.map(path => path.replace(/\.ts$/u, ".d.ts")), deps.graph(declarations));
-      const declarationFindings = deps.inspect(emitted, publicDeclarations);
+      publicDeclarations = reachable(inputs.interfaceSources.map(path => path.replace(/\.ts$/u, ".d.ts")), await deps.graph(declarations));
+      const { findings: declarationFindings } = await deps.inspect(emitted, publicDeclarations, []);
       findings.push(...declarationFindings);
       if (findings.length > 0) return report("failed");
     }

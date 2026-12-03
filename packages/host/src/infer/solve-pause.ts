@@ -1,0 +1,202 @@
+import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
+import { throwInvariant } from "../diag/index.js";
+import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
+import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
+  ConstructionEvidence, InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
+import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
+
+const authority: { readonly owner: "infer" } = { owner: "infer" };
+
+export type Reached =
+  | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly method: BoundMethodCallee | null }
+  | { readonly kind: "index"; readonly constraint: Extract<Constraint, { readonly kind: "index" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin }
+  | { readonly kind: "op"; readonly constraint: Extract<Constraint, { readonly kind: "op" }>; readonly evidence: readonly InferenceValue[] }
+  | { readonly kind: "eq"; readonly constraint: Extract<Constraint, { readonly kind: "eq" }>; readonly evidence: readonly InferenceValue[] }
+  | { readonly kind: "call"; readonly constraint: Extract<Constraint, { readonly kind: "call" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly scope: BindingScope;
+      readonly authored: AuthoredExecutableOffers | null }
+  | ({ readonly kind: "construct"; readonly constraint: Extract<Constraint, { readonly kind: "construct" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly bindings: BindingVector } & CheckedConstruction)
+  | { readonly kind: "construct-literal"; readonly constraint: Extract<Constraint, { readonly kind: "construct-literal" }>;
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly bindings: BindingVector }
+  | { readonly kind: "default"; readonly constraint: DefaultConstraint; readonly evidence: readonly InferenceValue[] }
+  | { readonly kind: "literal"; readonly constraint: Extract<Constraint, { readonly kind: "literal" }>; readonly evidence: readonly InferenceValue[] }
+  | { readonly kind: "flow"; readonly constraint: Extract<Constraint, { readonly kind: "flow" }>; readonly evidence: readonly InferenceValue[] };
+
+export interface FiledBound {
+  readonly bound: VariableBound;
+  readonly flow: { readonly set: ConstraintSet; readonly index: number } | null;
+}
+
+export interface Enumerated {
+  readonly contribution: AtomicContribution;
+  readonly index: number;
+  readonly reached: Reached;
+  readonly set: ConstraintSet;
+}
+
+export interface ReadyMemberInventory {
+  readonly occurrence: NodeRef;
+  readonly inventory: MemberInventory;
+}
+
+export interface StorageDependencies {
+  readonly conditional: Map<number, number>;
+  readonly targets: Set<number>;
+  readonly componentOf: readonly number[];
+  readonly successors: readonly (readonly number[])[];
+  readonly unresolved: number[];
+  readonly remaining: number[];
+  readonly waiting: ReadonlyMap<number, Set<number>>;
+  readonly defaultable: Set<number>;
+  readonly reserve: (entries: number) => boolean;
+}
+
+export interface SolveFrame<Deps, Generated> {
+  readonly deps: Deps;
+  readonly group: InferenceGroup;
+  readonly generated: Generated;
+  readonly unit: UnitRequest;
+  readonly owned: readonly InferenceVariable[];
+  readonly defaults: ReadonlyMap<number, DefaultConstraint> | null;
+  readonly enumerated: Enumerated[];
+  readonly storage: StorageDependencies | null;
+  readonly positions: UnitAnswerPosition[];
+  readonly emissions: UnitDiagnostic[];
+  readonly bounds: FiledBound[][];
+  readonly decisions: Map<ConstraintSet["body"], Map<number, ConstraintDecision>>;
+  readonly sourceErrors: Map<string, { readonly node: NodeRef; readonly errors: ErrorValue[] }>;
+  readonly remainingBounds: number[];
+  readonly remainingReads: number[];
+  readonly readers: number[][];
+  readonly contributionBounds: ReadonlySet<number>[];
+  readonly ready: { readonly kind: "contribution" | "variable" | "storage-default"; readonly index: number }[];
+  readonly variables: (FinalVariable | undefined)[];
+  readonly checks: RecordedCheck[];
+  readonly memberInventories: ReadyMemberInventory[];
+  constructionEvidence: Map<BodyId, Map<NodeId, ConstructionEvidence>> | null;
+  diagnostics: Diagnostic[];
+  work: number;
+  completed: number;
+}
+
+type MemberNeeds = readonly [MemberRuleNeed, ...MemberRuleNeed[]];
+
+export interface PendingMember<State> {
+  readonly position: number;
+  readonly index: number;
+  readonly requests: MemberNeeds;
+  readonly rule: State;
+  readonly inventory: MemberInventory | null;
+}
+
+export interface MemberSolvePause<Suspension> {
+  readonly kind: "member";
+  readonly occurrence: NodeRef;
+  readonly requests: MemberNeeds;
+  readonly suspension: Suspension;
+}
+
+export type OfferRequest = { readonly kind: "declaredSignatureOf"; readonly request: SignatureRequest }
+  | { readonly kind: "form-cut"; readonly definition: DefId; readonly at: NodeRef };
+
+export interface OfferSolvePause<Suspension> {
+  readonly kind: "offer";
+  readonly occurrence: NodeRef;
+  readonly requests: readonly [OfferRequest];
+  readonly suspension: Suspension;
+}
+
+export type ConstructionSolveRequest = Extract<OfferRequest, { readonly kind: "form-cut" }>
+  | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest }
+  | { readonly kind: "construction-signature"; readonly request: SignatureRequest };
+
+export interface ConstructionSolvePause<Suspension> {
+  readonly kind: "construction";
+  readonly occurrence: NodeRef;
+  readonly requests: readonly [ConstructionSolveRequest];
+  readonly suspension: Suspension;
+}
+
+type PendingSolve<Deps, Generated, State, Offer> = { issued: object | null } & (
+  { readonly kind: "member"; readonly frame: SolveFrame<Deps, Generated>; readonly pending: PendingMember<State> }
+  | { readonly kind: "offer" | "construction"; readonly deps: Deps; readonly continuation: Offer });
+
+export class SolveSuspension<Deps, Generated, State, Offer = never> {
+  readonly #state: PendingSolve<Deps, Generated, State, Offer>;
+
+  private constructor(key: typeof authority, state: PendingSolve<Deps, Generated, State, Offer>) {
+    if (key !== authority) badPause();
+    this.#state = state;
+  }
+
+  static issue<Deps, Generated, State, Offer, Pause extends object>(key: typeof authority,
+    state: PendingSolve<Deps, Generated, State, Offer>, wrap: (suspension: SolveSuspension<Deps, Generated, State, Offer>) => Pause): Pause {
+    if (key !== authority) return badPause();
+    const pause = wrap(new SolveSuspension(authority, state));
+    state.issued = pause;
+    return pause;
+  }
+
+  static take<Deps, Generated, State, Offer>(key: typeof authority, kind: "member" | "offer" | "construction",
+    suspension: SolveSuspension<Deps, Generated, State, Offer>, pause: object, deps: Deps): PendingSolve<Deps, Generated, State, Offer> {
+    if (key !== authority) return badPause();
+    if (typeof suspension !== "object" || suspension === null || !(#state in suspension))
+      return badPause(kind);
+    const state = suspension.#state;
+    if (state.issued !== pause || state.kind !== kind || (state.kind === "member" ? state.frame.deps : state.deps) !== deps)
+      return badPause(kind);
+    state.issued = null;
+    return state;
+  }
+}
+
+export function issueMemberSolve<Deps, Generated, State>(frame: SolveFrame<Deps, Generated>, pending: PendingMember<State>,
+  occurrence: NodeRef): MemberSolvePause<SolveSuspension<Deps, Generated, State>> {
+  const state: PendingSolve<Deps, Generated, State, never> = { kind: "member", frame, pending, issued: null };
+  return SolveSuspension.issue(authority, state,
+    (suspension: SolveSuspension<Deps, Generated, State>) => ({ kind: "member", occurrence, requests: pending.requests, suspension }));
+}
+
+export function takeMemberSolve<Deps, Generated, State>(deps: Deps,
+  pause: MemberSolvePause<SolveSuspension<Deps, Generated, State>>) {
+  const state = SolveSuspension.take(authority, "member", pause.suspension, pause, deps);
+  if (state.kind !== "member") return badPause("member");
+  return state;
+}
+
+export function issueOfferSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: OfferRequest,
+  continuation: Continuation): OfferSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
+  const state: PendingSolve<Deps, never, never, Continuation> = { kind: "offer", deps, continuation, issued: null };
+  return SolveSuspension.issue(authority, state,
+    (suspension: SolveSuspension<Deps, never, never, Continuation>) => ({ kind: "offer", occurrence, requests: [request], suspension }));
+}
+
+export function takeOfferSolve<Deps, Continuation>(deps: Deps,
+  pause: OfferSolvePause<SolveSuspension<Deps, never, never, Continuation>>): Continuation {
+  const state = SolveSuspension.take(authority, "offer", pause.suspension, pause, deps);
+  return state.kind === "offer" ? state.continuation : badPause("offer");
+}
+
+export function issueConstructionSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: ConstructionSolveRequest,
+  continuation: Continuation): ConstructionSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
+  const state: PendingSolve<Deps, never, never, Continuation> = { kind: "construction", deps, continuation, issued: null };
+  return SolveSuspension.issue(authority, state,
+    (suspension: SolveSuspension<Deps, never, never, Continuation>) => ({ kind: "construction", occurrence, requests: [request], suspension }));
+}
+
+export function takeConstructionSolve<Deps, Continuation>(deps: Deps,
+  pause: ConstructionSolvePause<SolveSuspension<Deps, never, never, Continuation>>): Continuation {
+  const state = SolveSuspension.take(authority, "construction", pause.suspension, pause, deps);
+  return state.kind === "construction" ? state.continuation : badPause("construction");
+}
+
+function badPause(kind?: "member" | "offer" | "construction"): never {
+  return throwInvariant({ owner: "infer", query: null, origin: null,
+    message: kind === undefined ? "ResumeSolveGroup: only the actual solve can issue a suspension."
+      : kind === "member" ? "ResumeSolveGroup: resume the active member contribution once in its actual solve."
+      : kind === "offer" ? "ResumeSolveGroup: resume the active authored offer once in its own solve."
+      : "ResumeSolveGroup: resume the active constructor selection once in its own solve." });
+}

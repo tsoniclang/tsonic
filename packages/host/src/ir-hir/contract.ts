@@ -1,15 +1,36 @@
-import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, NominalDefinition, PassingMode, SignatureEndpoint, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
-import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirExportViews, HirBindingResolution } from "./binding-data.js";
+import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, ItemNodeRef, LocalId, LocalRef, LibraryModuleIdentity, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { Diagnostic, ErrorValue, TextParseResult, UnitRef, Violation } from "../diag/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
+import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
+import type { TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
 
 export type IsModuleBindingKind = (kind: string, hasName: boolean) => boolean;
+export type IsTypeOnlyExportStar = (node: HirNode | null | undefined) => boolean;
 export type ResolveModuleBinding = (views: HirBindingViews, occurrence: SourceNodeRef) => HirBindingResolution;
+export type ResolveAdmittedModuleBinding = <Stop extends object>(views: HirBindingViews, occurrence: SourceNodeRef,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "complete"; readonly value: HirBindingResolution }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type CreateModuleBindingViews = (tables: readonly (readonly HirModuleBinding[])[]) => HirBindingViews;
-export type ProjectExportDeclarations = (views: HirExportViews, entry: HirModuleExport) => HirBindingResolution;
+export type ResolveModuleExport = (views: HirBindingViews, entry: HirModuleExport) => HirBindingResolution;
+
+export interface CheckedTypingCut {
+  readonly module: ModuleId;
+  readonly node: HirNode;
+  readonly report: UnitRef;
+  readonly error: ErrorValue;
+  readonly diagnostics: readonly [Diagnostic];
+}
+
+export interface CheckedTypingCuts {
+  readonly syntax: (node: HirNode) => CheckedTypingCut | null;
+  readonly body: (body: BodyId) => CheckedTypingCut | null;
+  readonly declaration: (definition: DefId) => CheckedTypingCut | null;
+  readonly parameterInitializer: (definition: DefId, index: number) => CheckedTypingCut | null;
+}
 
 export interface TextRange {
   readonly pos: number;
@@ -251,6 +272,7 @@ export type SyntaxKind =
   | "SpreadElement"
   | "ClassExpression"
   | "OmittedExpression"
+  | "ExcludedExpression"
   | "ExpressionWithTypeArguments"
   | "AsExpression"
   | "NonNullExpression"
@@ -460,6 +482,8 @@ export interface ModifierList<P extends Phase> extends NodeList<ModifierLike<P>>
 
 export interface Phase {
   readonly Token: object | null;
+  readonly DefaultInitializer: object | null;
+  readonly CallArguments: { readonly loc: TextRange };
   readonly Identifier: object | null;
   readonly PrivateIdentifier: object | null;
   readonly QualifiedName: object | null;
@@ -477,7 +501,7 @@ export interface Phase {
   readonly WithStatement: object | null;
   readonly SwitchStatement: object | null;
   readonly CaseBlock: object | null;
-  readonly CaseOrDefaultClause: object | null;
+  readonly CaseClause: object | null;
   readonly ThrowStatement: object | null;
   readonly TryStatement: object | null;
   readonly CatchClause: object | null;
@@ -525,6 +549,7 @@ export interface Phase {
   readonly SemicolonClassElement: object | null;
   readonly ClassStaticBlockDeclaration: object | null;
   readonly OmittedExpression: object | null;
+  readonly ExcludedExpression: null;
   readonly KeywordExpression: object | null;
   readonly StringLiteral: object | null;
   readonly NumericLiteral: object | null;
@@ -654,6 +679,8 @@ export interface Phase {
 
 export interface SyntaxPhase extends Phase {
   readonly Token: null;
+  readonly DefaultInitializer: Expression<SyntaxPhase> | null;
+  readonly CallArguments: NodeList<Expression<SyntaxPhase>>;
   readonly Identifier: null;
   readonly PrivateIdentifier: null;
   readonly QualifiedName: null;
@@ -671,7 +698,7 @@ export interface SyntaxPhase extends Phase {
   readonly WithStatement: null;
   readonly SwitchStatement: null;
   readonly CaseBlock: null;
-  readonly CaseOrDefaultClause: null;
+  readonly CaseClause: null;
   readonly ThrowStatement: null;
   readonly TryStatement: null;
   readonly CatchClause: null;
@@ -980,14 +1007,14 @@ export interface CaseClause<P extends Phase> extends NodeHeader {
   readonly kind: "CaseClause";
   readonly expression: Expression<P>;
   readonly statements: NodeList<Statement<P>>;
-  readonly tsonic: P["CaseOrDefaultClause"];
+  readonly tsonic: P["CaseClause"];
 }
 
 export interface DefaultClause<P extends Phase> extends NodeHeader {
   readonly kind: "DefaultClause";
   readonly expression: null;
   readonly statements: NodeList<Statement<P>>;
-  readonly tsonic: P["CaseOrDefaultClause"];
+  readonly tsonic: null;
 }
 
 export type CaseOrDefaultClause<P extends Phase> = CaseClause<P> | DefaultClause<P>;
@@ -1073,7 +1100,7 @@ export interface ParameterDeclaration<P extends Phase> extends NodeHeader {
   readonly name: BindingName<P>;
   readonly questionToken: QuestionToken<P> | null;
   readonly type: TypeNode<P> | null;
-  readonly initializer: Expression<P> | null;
+  readonly initializer: P["DefaultInitializer"];
   readonly tsonic: P["ParameterDeclaration"];
 }
 
@@ -1082,9 +1109,11 @@ export interface BindingElement<P extends Phase> extends NodeHeader {
   readonly dotDotDotToken: DotDotDotToken<P> | null;
   readonly propertyName: PropertyName<P> | null;
   readonly name: BindingName<P> | null;
-  readonly initializer: Expression<P> | null;
+  readonly initializer: P["DefaultInitializer"];
   readonly tsonic: P["BindingElement"];
 }
+
+export type DefaultInitializerOwner<P extends Phase> = ParameterDeclaration<P> | BindingElement<P>;
 
 export interface MissingDeclaration<P extends Phase> extends NodeHeader {
   readonly kind: "MissingDeclaration";
@@ -1092,17 +1121,23 @@ export interface MissingDeclaration<P extends Phase> extends NodeHeader {
   readonly tsonic: P["MissingDeclaration"];
 }
 
-export interface FunctionDeclaration<P extends Phase> extends NodeHeader {
-  readonly kind: "FunctionDeclaration";
+export interface FunctionDeclarationFields<P extends Phase> extends NodeHeader {
   readonly modifiers: ModifierList<P> | null;
   readonly typeParameters: NodeList<TypeParameterDeclaration<P>> | null;
-  readonly parameters: NodeList<ParameterDeclaration<P>>;
   readonly type: TypeNode<P> | null;
   readonly fullSignature: TypeNode<P> | null;
   readonly asteriskToken: AsteriskToken<P> | null;
-  readonly body: BlockOrExpression<P> | null;
   readonly name: Identifier<P> | null;
+}
+
+export interface FunctionDeclarationHeader<P extends Phase> extends FunctionDeclarationFields<P> {
+  readonly kind: "FunctionDeclaration";
   readonly tsonic: P["FunctionDeclaration"];
+}
+
+export interface FunctionDeclaration<P extends Phase> extends FunctionDeclarationHeader<P> {
+  readonly parameters: NodeList<ParameterDeclaration<P>>;
+  readonly body: BlockOrExpression<P> | null;
 }
 
 export interface ClassDeclaration<P extends Phase> extends NodeHeader {
@@ -1378,6 +1413,14 @@ export interface OmittedExpression<P extends Phase> extends NodeHeader {
   readonly tsonic: P["OmittedExpression"];
 }
 
+export type ExcludedExpressionForm = "JsxElement" | "JsxSelfClosingElement" | "JsxFragment" | "DynamicImport";
+
+export interface ExcludedExpression<P extends Phase> extends NodeHeader {
+  readonly kind: "ExcludedExpression";
+  readonly form: ExcludedExpressionForm;
+  readonly tsonic: P["ExcludedExpression"];
+}
+
 export interface KeywordExpression<P extends Phase, K extends KeywordExpressionSyntaxKind = KeywordExpressionSyntaxKind> extends NodeHeader {
   readonly kind: K;
   readonly tsonic: P["KeywordExpression"];
@@ -1430,9 +1473,11 @@ export interface BinaryExpression<P extends Phase> extends NodeHeader {
   readonly tsonic: P["BinaryExpression"];
 }
 
+export type PrefixUnaryOperatorToken = "PlusToken" | "MinusToken" | "TildeToken" | "ExclamationToken" | "PlusPlusToken" | "MinusMinusToken";
+
 export interface PrefixUnaryExpression<P extends Phase> extends NodeHeader {
   readonly kind: "PrefixUnaryExpression";
-  readonly operator: "PlusToken" | "MinusToken" | "TildeToken" | "ExclamationToken" | "PlusPlusToken" | "MinusMinusToken";
+  readonly operator: PrefixUnaryOperatorToken;
   readonly operand: Expression<P>;
   readonly tsonic: P["PrefixUnaryExpression"];
 }
@@ -1517,12 +1562,14 @@ export interface ElementAccessExpression<P extends Phase> extends NodeHeader {
   readonly tsonic: P["ElementAccessExpression"];
 }
 
+export type SyntaxCallArguments<P extends Phase> = P["CallArguments"];
+
 export interface CallExpression<P extends Phase> extends NodeHeader {
   readonly kind: "CallExpression";
   readonly expression: Expression<P>;
   readonly questionDotToken: QuestionDotToken<P> | null;
   readonly typeArguments: NodeList<TypeNode<P>> | null;
-  readonly arguments: NodeList<Expression<P>>;
+  readonly arguments: SyntaxCallArguments<P>;
   readonly tsonic: P["CallExpression"];
 }
 
@@ -2196,16 +2243,22 @@ export interface JSDocNameReference<P extends Phase> extends NodeHeader {
   readonly tsonic: P["JSDocNameReference"];
 }
 
-export interface SourceFile<P extends Phase> extends NodeHeader {
-  readonly kind: "SourceFile";
-  readonly statements: NodeList<Statement<P>>;
+export interface SourceFileFields<P extends Phase> extends NodeHeader {
   readonly endOfFileToken: EndOfFile<P>;
   readonly languageVariant: "Standard" | "JSX";
   readonly scriptKind: "Unknown" | "JS" | "JSX" | "TS" | "TSX" | "External" | "JSON" | "Deferred";
   readonly commentDirectives: readonly CommentDirective[];
   readonly pragmas: readonly Pragma[];
   readonly checkJsDirective: CheckJsDirective | null;
+}
+
+export interface SourceFileHeader<P extends Phase> extends SourceFileFields<P> {
+  readonly kind: "SourceFile";
   readonly tsonic: P["SourceFile"];
+}
+
+export interface SourceFile<P extends Phase> extends SourceFileHeader<P> {
+  readonly statements: NodeList<Statement<P>>;
 }
 
 export interface CommentDirective {
@@ -2359,6 +2412,7 @@ export interface JSDocParameterOrPropertyTag<P extends Phase, K extends "JSDocPa
 }
 
 export type Expression<P extends Phase> =
+  | ExcludedExpression<P>
   | Identifier<P>
   | PrivateIdentifier<P>
   | ClassExpression<P>
@@ -2409,7 +2463,7 @@ export type Expression<P extends Phase> =
   | JsxText<P>
   | SyntheticReferenceExpression<P>;
 
-export type Statement<P extends Phase> =
+export type NonFunctionStatement<P extends Phase> =
   | EmptyStatement<P>
   | IfStatement<P>
   | DoStatement<P>
@@ -2429,7 +2483,6 @@ export type Statement<P extends Phase> =
   | Block<P>
   | VariableStatement<P>
   | MissingDeclaration<P>
-  | FunctionDeclaration<P>
   | ClassDeclaration<P>
   | InterfaceDeclaration<P>
   | TypeAliasDeclaration<P>
@@ -2442,6 +2495,8 @@ export type Statement<P extends Phase> =
   | ModuleDeclaration<P>
   | ImportEqualsDeclaration<P>
   | ExportDeclaration<P>;
+
+export type Statement<P extends Phase> = NonFunctionStatement<P> | FunctionDeclaration<P>;
 
 export type TypeNode<P extends Phase> =
   | KeywordTypeNode<P>
@@ -2480,6 +2535,7 @@ export type TypeNode<P extends Phase> =
   | JSDocTypeLiteral<P>;
 
 export type BlockOrExpression<P extends Phase> =
+  | ExcludedExpression<P>
   | Block<P>
   | Identifier<P>
   | PrivateIdentifier<P>
@@ -2532,6 +2588,7 @@ export type BlockOrExpression<P extends Phase> =
   | SyntheticReferenceExpression<P>;
 
 export type NodeBody<P extends Phase> =
+  | ExcludedExpression<P>
   | Block<P>
   | Identifier<P>
   | PrivateIdentifier<P>
@@ -2626,6 +2683,7 @@ export type JSDocFullName<P extends Phase> =
   | ModuleDeclaration<P>;
 
 export type ForInitializer<P extends Phase> =
+  | ExcludedExpression<P>
   | Identifier<P>
   | PrivateIdentifier<P>
   | ClassExpression<P>
@@ -2800,6 +2858,7 @@ export type ImportAttributeName<P extends Phase> =
   | StringLiteral<P>;
 
 export type LeftHandSideExpression<P extends Phase> =
+  | ExcludedExpression<P>
   | Identifier<P>
   | PrivateIdentifier<P>
   | ClassExpression<P>
@@ -3284,11 +3343,11 @@ export type ExportSpecifierList<P extends Phase> = NodeList<ExportSpecifier<P>>;
 
 export type TypeArgumentList<P extends Phase> = NodeList<KeywordTypeNode<P> | UnionTypeNode<P> | IntersectionTypeNode<P> | ConditionalTypeNode<P> | TypeOperatorNode<P> | InferTypeNode<P> | ArrayTypeNode<P> | IndexedAccessTypeNode<P> | TypeReferenceNode<P> | LiteralTypeNode<P> | ThisTypeNode<P> | TypePredicateNode<P> | TypeQueryNode<P> | MappedTypeNode<P> | TypeLiteralNode<P> | TupleTypeNode<P> | NamedTupleMember<P> | OptionalTypeNode<P> | RestTypeNode<P> | ParenthesizedTypeNode<P> | FunctionTypeNode<P> | ConstructorTypeNode<P> | TemplateLiteralTypeNode<P> | TemplateLiteralTypeSpan<P> | JSDocTypeExpression<P> | JSDocNonNullableType<P> | JSDocNullableType<P> | JSDocAllType<P> | JSDocVariadicType<P> | JSDocOptionalType<P> | JSDocSignature<P> | JSDocNameReference<P> | ImportTypeNode<P> | JSDocTypeLiteral<P>>;
 
-export type ArgumentList<P extends Phase> = NodeList<Identifier<P> | PrivateIdentifier<P> | ClassExpression<P> | OmittedExpression<P> | KeywordExpression<P> | StringLiteral<P> | NumericLiteral<P> | BigIntLiteral<P> | RegularExpressionLiteral<P> | NoSubstitutionTemplateLiteral<P> | BinaryExpression<P> | PrefixUnaryExpression<P> | PostfixUnaryExpression<P> | YieldExpression<P> | ArrowFunction<P> | FunctionExpression<P> | AsExpression<P> | SatisfiesExpression<P> | ConditionalExpression<P> | PropertyAccessExpression<P> | ElementAccessExpression<P> | CallExpression<P> | NewExpression<P> | MetaProperty<P> | NonNullExpression<P> | SpreadElement<P> | TemplateExpression<P> | TaggedTemplateExpression<P> | ParenthesizedExpression<P> | ArrayLiteralExpression<P> | ObjectLiteralExpression<P> | DeleteExpression<P> | TypeOfExpression<P> | VoidExpression<P> | AwaitExpression<P> | TypeAssertion<P> | ExpressionWithTypeArguments<P> | PartiallyEmittedExpression<P> | JsxElement<P> | JsxAttributes<P> | JsxNamespacedName<P> | JsxOpeningElement<P> | JsxSelfClosingElement<P> | JsxFragment<P> | JsxOpeningFragment<P> | JsxClosingFragment<P> | JsxExpression<P> | JsxText<P> | SyntheticReferenceExpression<P>>;
+export type ArgumentList<P extends Phase> = NodeList<Expression<P>>;
 
 export type TemplateSpanList<P extends Phase> = NodeList<TemplateSpan<P>>;
 
-export type ElementList<P extends Phase> = NodeList<Identifier<P> | PrivateIdentifier<P> | ClassExpression<P> | OmittedExpression<P> | KeywordExpression<P> | StringLiteral<P> | NumericLiteral<P> | BigIntLiteral<P> | RegularExpressionLiteral<P> | NoSubstitutionTemplateLiteral<P> | BinaryExpression<P> | PrefixUnaryExpression<P> | PostfixUnaryExpression<P> | YieldExpression<P> | ArrowFunction<P> | FunctionExpression<P> | AsExpression<P> | SatisfiesExpression<P> | ConditionalExpression<P> | PropertyAccessExpression<P> | ElementAccessExpression<P> | CallExpression<P> | NewExpression<P> | MetaProperty<P> | NonNullExpression<P> | SpreadElement<P> | TemplateExpression<P> | TaggedTemplateExpression<P> | ParenthesizedExpression<P> | ArrayLiteralExpression<P> | ObjectLiteralExpression<P> | DeleteExpression<P> | TypeOfExpression<P> | VoidExpression<P> | AwaitExpression<P> | TypeAssertion<P> | ExpressionWithTypeArguments<P> | PartiallyEmittedExpression<P> | JsxElement<P> | JsxAttributes<P> | JsxNamespacedName<P> | JsxOpeningElement<P> | JsxSelfClosingElement<P> | JsxFragment<P> | JsxOpeningFragment<P> | JsxClosingFragment<P> | JsxExpression<P> | JsxText<P> | SyntheticReferenceExpression<P>>;
+export type ElementList<P extends Phase> = NodeList<Expression<P>>;
 
 export type PropertyDefinitionList<P extends Phase> = NodeList<GetAccessorDeclaration<P> | SetAccessorDeclaration<P> | MethodDeclaration<P> | SpreadAssignment<P> | PropertyAssignment<P> | ShorthandPropertyAssignment<P> | JsxSpreadAttribute<P>>;
 
@@ -3685,6 +3744,7 @@ export type JSDocTypeLiteralNode<P extends Phase> = JSDocTypeLiteral<P>;
 export type JSDocParameterOrPropertyTagNode<P extends Phase> = JSDocParameterOrPropertyTag<P>;
 
 export type SyntaxNode<P extends Phase> =
+  | ExcludedExpression<P>
   | Token<P>
   | Identifier<P>
   | PrivateIdentifier<P>
@@ -3889,8 +3949,14 @@ export type ImportTarget =
   | { readonly target: "project"; readonly module: ModuleId }
   | { readonly target: "library"; readonly module: LibraryModuleIdentity };
 
+export interface IntrinsicValueResolution {
+  readonly kind: "intrinsic-value";
+  readonly intrinsic: "undefined";
+}
+
 export type HirResolution =
   | { readonly kind: "local"; readonly local: LocalRef }
+  | IntrinsicValueResolution
   | HirBindingTarget
   | Extract<CapturedFact<never>, { readonly kind: "unavailable" }>;
 
@@ -3953,14 +4019,36 @@ export interface HirCandidate {
   readonly contributions: readonly HirInferenceContribution[];
 }
 
-export interface HirApplication {
-  readonly kind: "call" | "construct" | "accessor-get" | "accessor-set";
+export interface HirDeclaredOffer {
+  readonly declaration: DefId;
+  readonly signature: SigId;
+}
+
+export interface HirAuthoredOffers {
+  readonly declarations: readonly HirDeclaredOffer[];
+  readonly selected: number;
+}
+
+export interface HirConstructSelection {
+  readonly targetClass: ItemNodeRef;
+  readonly instance: TyId;
+  readonly offer: SigId;
+  readonly originalSignature: SigId;
+  readonly originalOwner: ItemNodeRef;
+}
+
+interface HirApplicationFields {
   readonly receiver: NodeId | null;
   readonly arguments: readonly HirArgument[];
   readonly typeArguments: readonly TyId[];
   readonly candidates: CapturedFact<CandidateListId>;
   readonly resolvedSignature: CapturedFact<SigId | null>;
 }
+
+export type HirApplication = HirApplicationFields &
+  ({ readonly kind: "construct"; readonly selection: HirConstructSelection | null }
+    | { readonly kind: "base-initialization"; readonly selection: HirConstructSelection | null }
+    | { readonly kind: "call" | "accessor-get" | "accessor-set"; readonly authoredOffers: HirAuthoredOffers | null });
 
 export interface HirCandidateList {
   readonly id: CandidateListId;
@@ -3979,7 +4067,8 @@ export type HirProtocolFact =
 export interface HirStoragePlace {
   readonly base:
     | { readonly kind: "root"; readonly resolution: HirResolution }
-    | { readonly kind: "place"; readonly node: NodeId };
+    | { readonly kind: "place"; readonly node: NodeId }
+    | { readonly kind: "receiver"; readonly node: NodeId };
   readonly step:
     | { readonly kind: "member"; readonly key: MemberKey; readonly origins: readonly MemberOrigin[] }
     | { readonly kind: "index"; readonly expression: NodeId }
@@ -3988,6 +4077,100 @@ export interface HirStoragePlace {
   readonly read: CapturedFact<TyId>;
   readonly write: CapturedFact<TyId | null>;
 }
+
+export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
+export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
+export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) =>
+  { readonly read: TyId | null; readonly write: TyId } | null;
+export type CheckedVariableStorageOf = (declaration: VariableDeclaration<CheckedPhase>) => TyId | null;
+
+export interface CheckedSourceRead extends HirBindingViews {
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly admit: (work: number, records: number) => boolean;
+}
+
+export interface CheckedSourceStorageRead extends CheckedSourceRead {
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+}
+
+export interface CheckedSourceTypeRead extends CheckedSourceRead {
+  readonly typeOf: (type: TyId) => TypeTerm | undefined;
+}
+
+export interface CheckedSourceObjectRead extends CheckedSourceStorageRead, CheckedSourceTypeRead {}
+
+export interface CheckedClassStaticField {
+  readonly occurrence: NodeRef;
+  readonly receiver: NodeRef;
+  readonly carrier: TyId;
+  readonly field: ItemNodeRef;
+  readonly qualifier: "name" | "evaluate";
+}
+
+export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
+export interface CheckedClassCallQualifier {
+  readonly node: NodeId;
+  readonly sequenceTerminal: NodeId | null;
+}
+export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
+  read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
+export type ClassQualifierTerminalOf = <P extends Phase>(expression: Expression<P>, admit: () => boolean,
+  sequence: (operand: BinaryExpression<P>) => void) => Identifier<P> | null;
+export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
+export type CheckedClassFieldPlacementOf = (
+  field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
+) => ClassFieldPlacement | null;
+export type VisitCheckedClassInitializers = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  phase: "all-instance-fields" | "unless-derived",
+  admit: (work: number) => Stop | null,
+  visit: (member: PropertyDeclaration<CheckedPhase>, declaration: DefId, body: BodyId, root: Expression<CheckedPhase>) => Stop | false | null,
+) => Stop | false | null;
+export type CheckedClassMemberTemplateOf = (
+  module: SourceFile<CheckedPhase>, member: HirNode, body: HirBody,
+  itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
+) => boolean | null;
+
+export type CheckedClassReceiverOwnerOf = (
+  body: HirBody, itemOf: (definition: DefId) => HirNode | null, admit: (work: number) => boolean,
+) => ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase> | false | null;
+
+export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
+  read: CheckedSourceObjectRead,
+) => "reference" | "reference-optional" | null;
+
+export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirCallableEndpoint, result: TyId,
+  read: CheckedSourceObjectRead,
+) => "reference" | "reference-optional" | null;
+
+export interface ReferenceArgumentRequest {
+  readonly argument: NodeRef;
+  readonly caller: TyId;
+  readonly endpoint: HirCallableEndpoint;
+  readonly ordinal: number;
+  readonly formal: SignatureParameter;
+}
+
+export interface CheckedReferenceArgumentSite extends ReferenceArgumentRequest {
+  readonly body: HirBody;
+}
+
+export type CheckedReferenceArgumentViewOf = (site: CheckedReferenceArgumentSite, read: CheckedSourceObjectRead) => ReferenceArgumentView | null;
+
+export type CheckedSourceObjectFieldReader = (access: PropertyAccessExpression<CheckedPhase>) => SourceObjectField | null;
+export interface CheckedSourceObjectFields {
+  readonly field: CheckedSourceObjectFieldReader;
+  readonly presence: (operand: HirNode, access: "read" | "write") => SourceObjectFieldPresence | null;
+  readonly ready: (node: NodeId) => SourceObjectField | null;
+}
+export type CheckedSourceObjectFieldsOf = (body: HirBody, read: CheckedSourceObjectRead) => CheckedSourceObjectFields;
+
+export type CheckedBindingKeyOf = (element: BindingElement<CheckedPhase>) => MemberKey | null;
+
+export type CheckedSourceBindingFieldOf = (body: HirBody, element: BindingElement<CheckedPhase>, key: MemberKey, field: DefId,
+  read: CheckedSourceObjectRead,
+) => SourceObjectField | null;
 
 export interface HirMemoryGeometryCapture {
   readonly source: CapturedFact<TyId>;
@@ -4001,15 +4184,20 @@ export interface HirMemoryGeometryCapture {
   readonly stride: CapturedFact<bigint>;
 }
 
-export type HirMemoryLayoutCapture = {
+interface HirMemoryLayoutOccurrence {
   readonly occurrence: SourceNodeRef;
   readonly bindings: CapturedFact<BindingVector>;
-} & (
-  | { readonly kind: "data-layout"; readonly declaration: CapturedFact<DefId>;
-      readonly fingerprint: CapturedFact<string>; readonly byteOrder: CapturedFact<"little" | "big">;
-      readonly addressWidth: CapturedFact<32 | 64> }
+}
+
+export type HirMemoryLayoutCapture = HirAuthoredMemoryLayoutCapture | (HirMemoryLayoutOccurrence & {
+  readonly kind: "data-layout"; readonly declaration: CapturedFact<DefId>;
+  readonly fingerprint: CapturedFact<string>; readonly byteOrder: CapturedFact<"little" | "big">;
+  readonly addressWidth: CapturedFact<32 | 64>;
+});
+
+export type HirAuthoredMemoryLayoutCapture = HirMemoryLayoutOccurrence & (
   | { readonly kind: "value"; readonly geometry: HirMemoryGeometryCapture;
-      readonly fieldsExpression: SourceNodeRef | null; readonly fields: CapturedFact<readonly SourceNodeRef[]> }
+      readonly fieldExpressions: readonly SourceNodeRef[]; readonly fields: CapturedFact<readonly SourceNodeRef[]> }
   | { readonly kind: "array"; readonly geometry: HirMemoryGeometryCapture;
       readonly extentExpression: SourceNodeRef | null; readonly length: CapturedFact<bigint>;
       readonly runtimeBase: CapturedFact<"number" | "bigint">;
@@ -4022,11 +4210,6 @@ export interface HirMemoryFieldCapture {
   readonly bindings: CapturedFact<BindingVector>;
   readonly source: CapturedFact<TyId>;
   readonly selector: SourceNodeRef;
-  readonly selection: CapturedFact<SourceNodeRef>;
-  readonly key: CapturedFact<MemberKey>;
-  readonly origins: CapturedFact<readonly MemberOrigin[]>;
-  readonly selectedDeclarations: CapturedFact<readonly DefId[]>;
-  readonly primary: CapturedFact<DefId | null>;
   readonly value: CapturedFact<TyId>;
   readonly fieldLayoutExpression: SourceNodeRef | null;
   readonly fieldLayout: CapturedFact<SourceNodeRef>;
@@ -4048,11 +4231,105 @@ export interface HirObservationCapture {
   readonly value: CapturedFact<bigint>;
 }
 
-export type HirUnaryOperator = "+" | "-" | "!" | "~" | "typeof" | "void" | "delete";
+export type LayoutCallRole = "value-layout" | "array-layout" | "field-layout" | "size" | "alignment" | "stride" | "field-offset";
+
+export type LayoutDescriptorKind = "value" | "array" | "field";
+export interface LayoutSelectorSyntax<P extends Phase> {
+  readonly arrow: ArrowFunction<P>;
+  readonly formal: ParameterDeclaration<P>;
+  readonly access: PropertyAccessExpression<P>;
+  readonly receiver: Identifier<P>;
+}
+export type ReadLayoutSelector = <P extends Phase, Stop extends object>(input: Expression<P>,
+  admit: (work: number, created: number) => Stop | null) =>
+  { readonly kind: "complete"; readonly value: LayoutSelectorSyntax<P> }
+  | { readonly kind: "invalid"; readonly fault: { readonly kind: "invalid-selector"; readonly at: NodeId } }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type LayoutDescriptorOperand = "datalayout" | "bytesize" | "bytealignment" | "stride" | "fields" |
+  "elementlayout" | "length" | "select" | "byteoffset" | "fieldlayout";
+interface LayoutGeometrySyntax<P extends Phase> {
+  readonly datalayout: Expression<P>;
+  readonly bytesize: Expression<P>;
+  readonly bytealignment: Expression<P>;
+  readonly stride: Expression<P>;
+}
+export type LayoutDescriptorSyntax<P extends Phase> = { readonly descriptor: ObjectLiteralExpression<P> } & (
+  | ({ readonly kind: "value"; readonly fields: ArrayLiteralExpression<P> } & LayoutGeometrySyntax<P>)
+  | ({ readonly kind: "array"; readonly elementlayout: Expression<P>; readonly length: Expression<P> } & LayoutGeometrySyntax<P>)
+  | { readonly kind: "field"; readonly select: LayoutSelectorSyntax<P>; readonly byteoffset: Expression<P>;
+      readonly bytealignment: Expression<P>; readonly fieldlayout: Expression<P> }
+);
+export type LayoutDescriptorSyntaxFault =
+  | { readonly kind: "not-inline" | "invalid-property" | "not-inline-fields" | "invalid-field-entry" | "invalid-selector"; readonly at: NodeId }
+  | { readonly kind: "unknown-property"; readonly at: NodeId; readonly name: string }
+  | { readonly kind: "duplicate-property" | "missing-property"; readonly at: NodeId; readonly name: LayoutDescriptorOperand };
+export type ReadLayoutDescriptor = <P extends Phase, Stop extends object>(input: Expression<P>, kind: LayoutDescriptorKind,
+  admit: (work: number, created: number) => Stop | null, field: (operand: Expression<P>) => Stop | null) =>
+  { readonly kind: "complete"; readonly value: LayoutDescriptorSyntax<P> }
+  | { readonly kind: "invalid"; readonly fault: LayoutDescriptorSyntaxFault }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type CheckedLayoutRoleOf = (call: CallExpression<CheckedPhase>) => LayoutCallRole | null;
+export type CheckedLayoutGeometryOperands = (capture: HirAuthoredMemoryLayoutCapture | HirMemoryFieldCapture) => readonly SourceNodeRef[];
+
+export type CheckedLayoutConstructionOf = (node: HirNode) =>
+  HirAuthoredMemoryLayoutCapture | HirMemoryFieldCapture | null;
+
+export interface CheckedLayoutSourceDeps<Stop extends object> extends HirBindingViews {
+  readonly admit: (work: number, records: number) => Stop | null;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
+  readonly localDeclarationOf: (local: LocalRef) => SourceNodeRef | null;
+  readonly parentOf: (node: HirNode) => HirNode | null;
+  readonly itemOf: (node: HirNode) => ItemNodeRef | null;
+}
+
+export interface CheckedLayoutSource {
+  readonly definition: DefId;
+  readonly capture: HirMemoryLayoutCapture | HirMemoryFieldCapture;
+  readonly node: HirNode;
+}
+
+export type ResolveCheckedLayout = <Stop extends object>(deps: CheckedLayoutSourceDeps<Stop>, reference: SourceNodeRef) =>
+  | { readonly kind: "complete"; readonly value: CheckedLayoutSource | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface CheckedLayoutAlias {
+  readonly read: NodeRef;
+  readonly descriptor: SourceNodeRef;
+}
+
+export type ResolveCheckedLayoutAlias = <Stop extends object>(deps: CheckedLayoutSourceDeps<Stop>, body: HirBody) =>
+  | { readonly kind: "complete"; readonly value: CheckedLayoutAlias | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface CheckedImmutableInitializerDeps<Stop extends object> {
+  readonly admit: (work: number, records: number) => Stop | null;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly parentOf: (node: HirNode) => HirNode | null;
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+}
+
+export interface CheckedImmutableInitializer {
+  readonly declaration: VariableDeclaration<CheckedPhase>;
+  readonly body: HirBody;
+}
+
+export type CheckedImmutableInitializerOf = <Stop extends object>(
+  deps: CheckedImmutableInitializerDeps<Stop>, item: ItemNodeRef,
+) => { readonly kind: "complete"; readonly value: CheckedImmutableInitializer | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type HirUnaryOperator = "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete";
 export type HirBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" | "&" | "|" | "^"
   | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
 export type HirAssignmentOperator = "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "&="
   | "|=" | "^=" | "<<=" | ">>=" | ">>>=" | "&&=" | "||=" | "??=";
+export type BinaryOperatorOf = (token: BinaryOperator) => HirBinaryOperator | null;
+export type CompoundAssignmentOperatorOf = (token: BinaryOperator) => HirBinaryOperator | null;
+export type ShortCircuitOperatorOf = (token: BinaryOperator, role: "short-circuit" | "assignment") => "and" | "or" | "coalesce" | null;
+export type PrefixOperatorOf = (token: PrefixUnaryOperatorToken) => "+" | "-" | "!" | "~" | "++" | "--";
 
 export interface HirCapturedType {
   readonly type: CapturedFact<TyId>;
@@ -4066,11 +4343,18 @@ export interface HirFieldMarkerCapture {
   readonly readonly: boolean;
 }
 
+export interface HirMarkerApplication {
+  readonly role: "struct" | "field";
+  readonly occurrence: NodeRef;
+  readonly declaration: DefId;
+}
+
 export interface HirMarkersCapture {
   readonly struct: { readonly valueType: boolean; readonly fields: CapturedFact<readonly HirFieldMarkerCapture[]> } | null;
   readonly field: HirFieldMarkerCapture | null;
   readonly defaultValue: { readonly typeNode: SourceNodeRef; readonly type: CapturedFact<TyId> } | null;
   readonly jsString: boolean;
+  readonly application: CapturedFact<HirMarkerApplication | null>;
 }
 
 export type HirPointerTypeCapture =
@@ -4218,6 +4502,7 @@ export type CheckedName = HirCoreCarrier & (
       readonly views: HirCheckerViews; readonly place: CapturedFact<HirStoragePlace>;
       readonly access: "write" | "read-write" }
   | { readonly role: "declaration-name"; readonly declaration: DeclarationTarget }
+  | { readonly role: "enum-qualifier"; readonly resolution: HirResolution; readonly nominal: DefId }
   | { readonly role: "binding-name"; readonly binding: SourceNodeRef }
   | { readonly role: "property-name"; readonly key: CapturedFact<MemberKey>;
       readonly origins: CapturedFact<readonly MemberOrigin[]> }
@@ -4246,12 +4531,13 @@ export type CheckedKeyword = HirCoreCarrier & (
 
 export type CheckedInstantiation = HirCoreCarrier & (
   | { readonly role: "value"; readonly value: CheckedValue }
-  | { readonly role: "heritage"; readonly type: CapturedFact<TyId>; readonly definition: CapturedFact<DefId> }
+  | { readonly role: "heritage"; readonly type: CapturedFact<TyId>; readonly declarations: CapturedFact<readonly DefId[]> }
 );
 
 export type CheckedAggregate = HirCoreCarrier & (
   | { readonly role: "value"; readonly value: CheckedValue }
   | { readonly role: "assignment-pattern"; readonly views: HirCheckerViews }
+  | { readonly role: "layout-quote"; readonly call: NodeRef; readonly views: HirCheckerViews }
 );
 
 export interface CheckedApplication extends CheckedValue, HirCoreCarrier {
@@ -4262,6 +4548,8 @@ export type CheckedMember = HirCoreCarrier & (
   | { readonly role: "value"; readonly value: CheckedValue;
       readonly origins: CapturedFact<readonly MemberOrigin[]>;
       readonly accessor: CapturedFact<HirApplication | null> }
+  | { readonly role: "enum-member"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
+  | { readonly role: "array-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "assignment-target"; readonly views: HirCheckerViews;
       readonly place: CapturedFact<HirStoragePlace>; readonly access: "write" | "read-write";
       readonly origins: CapturedFact<readonly MemberOrigin[]>;
@@ -4296,6 +4584,19 @@ export interface CheckedDeclaration extends CheckedDeclarationFacts {
   readonly definition: DefId;
 }
 
+export interface CheckedCallableType extends CheckedType, CheckedDeclaration {}
+
+export interface CheckedFieldSelector extends CheckedDeclaration {
+  readonly role: "layout-selector";
+  readonly call: NodeRef;
+  readonly views: HirCheckerViews;
+  readonly formal: ItemNodeRef;
+  readonly selection: NodeRef;
+  readonly ownerType: TyId;
+  readonly valueType: TyId;
+  readonly member: MemberStorageSelection;
+}
+
 export interface CheckedCallable extends CheckedDeclaration {
   readonly parameters: readonly TypeParameter[];
   readonly signatures: readonly HirCallableEndpoint[];
@@ -4304,13 +4605,7 @@ export interface CheckedCallable extends CheckedDeclaration {
 
 export interface CheckedClass extends CheckedDeclaration {
   readonly parameters: readonly TypeParameter[];
-  readonly heritage: readonly HirHeritage[];
   readonly members: readonly DefId[];
-}
-
-export interface HirHeritage {
-  readonly role: "extends" | "implements";
-  readonly type: TyId;
 }
 
 export interface CheckedClassExpression extends CheckedExpression, CheckedClass {}
@@ -4323,10 +4618,47 @@ export interface CheckedTypeAlias extends CheckedDeclaration {
 export interface CheckedVariable extends CheckedDeclarationFacts {
   readonly declaration: DeclarationTarget;
   readonly declaredType: CapturedFact<TyId | null>;
+  readonly inferredTypeBound: CapturedFact<TyId | InferredStorageBound> | null;
   readonly initializer: BodyId | null;
 }
 
+export interface CheckedPatternVariable extends HirCoreCarrier {
+  readonly parent: DefId;
+  readonly declaredType: CapturedFact<TyId | null>;
+}
+
+export interface InferredStorageBound {
+  readonly type: TyId;
+  readonly alias: DefId;
+  readonly sources: readonly LocalId[] | null;
+}
+
+export interface InferredStorageCandidate {
+  readonly local: LocalRef;
+  readonly type: TyId;
+  readonly initializer: Expression<CheckedPhase>;
+}
+
+export type CollectInferredStorageSources = (
+  candidates: readonly InferredStorageCandidate[],
+  nodes: Iterable<HirNode>,
+  nodeCount: number,
+  bodies: readonly HirBody[],
+  signatureOf: (signature: SigId) => Signature | null,
+  admit: (work: number) => boolean,
+) => readonly (readonly LocalId[] | null)[] | null;
+
+export interface EnumValueSource {
+  readonly definition: DefId;
+  readonly body: BodyId;
+}
+
+export interface CheckedEnumMember extends CheckedVariable {
+  readonly valueSource: EnumValueSource | null;
+}
+
 export interface CheckedEnum extends CheckedDeclaration {
+  readonly nominal: DefId;
   readonly members: readonly DefId[];
 }
 
@@ -4383,6 +4715,8 @@ export interface CheckedTypeParameter extends CheckedDeclaration {
 
 export interface CheckedPhase extends Phase {
   readonly Token: null;
+  readonly DefaultInitializer: Expression<CheckedPhase> | null;
+  readonly CallArguments: NodeList<Expression<CheckedPhase>>;
   readonly Identifier: CheckedName;
   readonly PrivateIdentifier: CheckedName;
   readonly QualifiedName: CheckedName;
@@ -4400,7 +4734,7 @@ export interface CheckedPhase extends Phase {
   readonly WithStatement: null;
   readonly SwitchStatement: null;
   readonly CaseBlock: null;
-  readonly CaseOrDefaultClause: null;
+  readonly CaseClause: null;
   readonly ThrowStatement: null;
   readonly TryStatement: null;
   readonly CatchClause: null;
@@ -4409,7 +4743,7 @@ export interface CheckedPhase extends Phase {
   readonly ExpressionStatement: null;
   readonly Block: null;
   readonly VariableStatement: null;
-  readonly VariableDeclaration: CheckedVariable;
+  readonly VariableDeclaration: CheckedVariable | CheckedPatternVariable;
   readonly VariableDeclarationList: CheckedBindingList;
   readonly BindingPattern: CheckedBinding;
   readonly ParameterDeclaration: CheckedVariable;
@@ -4421,7 +4755,7 @@ export interface CheckedPhase extends Phase {
   readonly HeritageClause: null;
   readonly InterfaceDeclaration: CheckedClass;
   readonly TypeAliasDeclaration: CheckedTypeAlias;
-  readonly EnumMember: CheckedVariable;
+  readonly EnumMember: CheckedEnumMember;
   readonly EnumDeclaration: CheckedEnum;
   readonly ModuleBlock: null;
   readonly NotEmittedStatement: null;
@@ -4458,7 +4792,7 @@ export interface CheckedPhase extends Phase {
   readonly PrefixUnaryExpression: CheckedUnary;
   readonly PostfixUnaryExpression: CheckedUnary;
   readonly YieldExpression: CheckedProtocol;
-  readonly ArrowFunction: CheckedClosure;
+  readonly ArrowFunction: CheckedClosure | CheckedFieldSelector;
   readonly FunctionExpression: CheckedClosure;
   readonly AsExpression: CheckedExpression;
   readonly SatisfiesExpression: CheckedExpression;
@@ -4507,8 +4841,8 @@ export interface CheckedPhase extends Phase {
   readonly OptionalTypeNode: CheckedType;
   readonly RestTypeNode: CheckedType;
   readonly ParenthesizedTypeNode: CheckedType;
-  readonly FunctionTypeNode: CheckedType;
-  readonly ConstructorTypeNode: CheckedType;
+  readonly FunctionTypeNode: CheckedCallableType;
+  readonly ConstructorTypeNode: CheckedCallableType;
   readonly TemplateHead: null;
   readonly TemplateMiddle: null;
   readonly TemplateTail: null;
@@ -4577,6 +4911,8 @@ export interface CheckedPhase extends Phase {
 
 export type HirNode = SyntaxNode<CheckedPhase>;
 
+export type CheckedGroupingFrontierOf = (node: HirNode) => boolean;
+
 export interface HirLocal {
   readonly id: LocalId;
   readonly declaration: SourceNodeRef;
@@ -4615,10 +4951,17 @@ export interface HirBody {
   readonly nestedBodies: readonly BodyId[];
 }
 
+export type CheckedCallableBodyOf = (owner: HirNode, body: HirBody) => CheckedCallable | "not-callable" | "wrong-body";
+export type CheckedApiBodyOrdinalOf = (owner: CheckedCallable, body: BodyId) =>
+  number | "missing-endpoint" | "duplicate-endpoint" | "wrong-endpoint";
+
 export interface HirDeclarationEntry {
   readonly definition: DefId;
   readonly node: NodeId;
 }
+
+export type CheckedParameterHeadersOf = (callable: HirNode, body: HirBody,
+  definitionAt: (node: NodeId) => DefId | undefined) => readonly ParameterDeclaration<CheckedPhase>[] | null;
 
 export type DeclarationKind = "VariableDeclaration" | "Parameter" | "BindingElement" | "MissingDeclaration" | "FunctionDeclaration" | "ClassDeclaration" | "ClassExpression" | "InterfaceDeclaration" | "TypeAliasDeclaration" | "JSTypeAliasDeclaration" | "EnumMember" | "EnumDeclaration" | "ImportDeclaration" | "JSImportDeclaration" | "NamespaceImport" | "ExportAssignment" | "NamespaceExportDeclaration" | "NamespaceExport" | "ExportSpecifier" | "CallSignature" | "ConstructSignature" | "Constructor" | "GetAccessor" | "SetAccessor" | "IndexSignature" | "MethodSignature" | "MethodDeclaration" | "PropertySignature" | "PropertyDeclaration" | "SemicolonClassElement" | "ClassStaticBlockDeclaration" | "NoSubstitutionTemplateLiteral" | "BinaryExpression" | "ArrowFunction" | "FunctionExpression" | "CallExpression" | "ObjectLiteralExpression" | "SpreadAssignment" | "PropertyAssignment" | "ShorthandPropertyAssignment" | "MappedType" | "TypeLiteral" | "NamedTupleMember" | "FunctionType" | "ConstructorType" | "JsxAttributes" | "JsxAttribute" | "JSDocSignature" | "SourceFile" | "ModuleDeclaration" | "ImportEqualsDeclaration" | "ExportDeclaration" | "ImportClause" | "ImportSpecifier" | "TypeParameter" | "JSDocTypeLiteral";
 
@@ -4635,6 +4978,27 @@ export interface HirDiagnosticRoot {
   readonly obligations: readonly ProofObligation[];
 }
 
+export type ModuleEvaluation = "eager" | "erased" | "deferred";
+
+export interface HirModuleLink {
+  readonly declaration: NodeId;
+  readonly evaluation: ModuleEvaluation;
+}
+
+export interface HirCallableFamily {
+  readonly implementation: DefId;
+  readonly headers: readonly DefId[];
+}
+
+export type HirCallableFamilyMember =
+  | { readonly kind: "header"; readonly ordinal: number; readonly family: HirCallableFamily }
+  | { readonly kind: "implementation"; readonly family: HirCallableFamily };
+
+export type IsCallableFamilyPair = (
+  advertised: HirCallableEndpoint, header: HirCallableFamilyMember | null,
+  api: HirCallableEndpoint, implementation: HirCallableFamilyMember | null,
+) => boolean;
+
 export interface HirModule {
   readonly module: ModuleId;
   readonly tree: SourceFile<CheckedPhase>;
@@ -4642,18 +5006,20 @@ export interface HirModule {
   readonly bodies: readonly HirBody[];
   readonly exports: readonly HirModuleExport[];
   readonly bindings: readonly HirModuleBinding[];
+  readonly moduleLinks: readonly HirModuleLink[];
+  readonly callableFamilies: readonly HirCallableFamily[];
   readonly checkerDiagnostics: readonly Diagnostic[];
   readonly obligations: readonly HirDiagnosticRoot[];
 }
 
-export type HirRule = "core-capture-reference" | "core-capture-kind" | "literal-type-child" | "node-in-body-range" | "module-owner" | "definition-unique" | "definition-parent" | "definition-reference" | "ordinal-domain"
+export type HirRule = "core-capture-reference" | "core-capture-kind" | "literal-type-child" | "inferred-type-bound" | "node-in-body-range" | "module-owner" | "definition-unique" | "definition-parent" | "definition-reference" | "ordinal-domain"
   | "body-owner" | "body-unique" | "identity-path-exact" | "node-dense-preorder" | "node-reference" | "lexical-parent"
   | "origin-range" | "local-dense" | "local-reference" | "capture-owner" | "parameter-order"
   | "scope-parent" | "literal-exact" | "type-reference" | "signature-reference" | "candidate-original-order"
   | "candidate-endpoints" | "binding-vector-complete" | "contribution-parameter" | "protocol-kind"
   | "diagnostic-reference" | "diagnostic-root-owner" | "obligation-complete" | "obligation-order" | "stable-order"
-  | "cross-owner-qualified" | "candidate-list-dense" | "candidate-list-reference"
-  | "place-base-acyclic" | "place-access-base-in-receiver"
+  | "cross-owner-qualified" | "candidate-list-dense" | "candidate-list-reference" | "export-type-only-star" | "module-link"
+  | "place-base-acyclic" | "place-access-base-in-receiver" | "intrinsic-value-use"
   | "memory-capture-owner" | "memory-capture-reference" | "memory-layout-acyclic" | "observation-capture-owner" | "binding-capture-owner";
 
 export type HirSite =
@@ -4664,6 +5030,52 @@ export type HirSite =
 
 export type PrintHir = (module: HirModule) => string;
 export type ParseHir = (text: string) => TextParseResult<HirModule>;
+
+export type CheckedUnopenedDeclaration =
+  | FunctionDeclaration<CheckedPhase> | InterfaceDeclaration<CheckedPhase> | TypeAliasDeclaration<CheckedPhase>;
+
+export interface CheckedWireRequest {
+  readonly role: "source-file" | "unopened-declaration" | "expression" | "layout-descriptor" | "layout-selector";
+  readonly ordinal: number;
+  readonly offset: number;
+}
+
+export interface CheckedWireImage {
+  readonly sourceFileOf: (ordinal: number) => SourceFile<CheckedPhase> | null;
+  readonly declarationOf: (ordinal: number) => CheckedUnopenedDeclaration | null;
+  readonly expressionOf: (ordinal: number) => Expression<CheckedPhase> | null;
+  readonly layoutDescriptorOf: (ordinal: number) => ObjectLiteralExpression<CheckedPhase> | null;
+  readonly layoutSelectorOf: (ordinal: number) => ArrowFunction<CheckedPhase> | null;
+}
+
+export interface ParsedCheckedDeclarations {
+  readonly end: number;
+  readonly finish: (requests: readonly CheckedWireRequest[]) => TextParseResult<ClosedCheckedDeclarations>;
+}
+
+export interface ClosedCheckedDeclarations {
+  readonly materialize: () => CheckedWireImage;
+}
+
+export interface PrintedCheckedDeclarations {
+  readonly text: string;
+  readonly wireOf: (node: HirNode) => number | undefined;
+}
+
+export type ParseCheckedDeclarations = (text: string, offset: number) => TextParseResult<ParsedCheckedDeclarations>;
+export type PrintCheckedDeclarations = (roots: readonly HirNode[]) => PrintedCheckedDeclarations;
+
+export interface HirDeclarationScopes {
+  readonly module: HirModule;
+  readonly bindingScopeOf: (definition: DefId) => BindingScope | null;
+  readonly nominalOf: (definition: DefId) => NominalDefinition | null;
+}
+export type DeriveDeclarationScopes = (module: HirModule, nodes: readonly HirNode[]) => HirDeclarationScopes;
+export interface NativeArrayAnnotation {
+  readonly type: TyId;
+  readonly element: TyId | null;
+  readonly declarations: readonly DefId[];
+}
 export interface HirVerificationContext {
   readonly moduleOf: (module: ModuleId) => HirModule | null;
   readonly types: TypeTable;
@@ -4672,24 +5084,45 @@ export interface HirVerificationContext {
   readonly bindingScopeOf: (definition: DefId) => BindingScope | null;
   readonly bindingScopeAt: (node: SourceNodeRef) => BindingScope | null;
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
+  readonly nativeArrayAnnotationOf: (module: ModuleId, node: NodeId) => NativeArrayAnnotation | null;
   readonly nodeOf: (node: SourceNodeRef) => HirNode | null;
   readonly localExists: (local: LocalRef) => boolean;
 }
 export type VerifyHir = (module: HirModule, context: HirVerificationContext) => readonly Violation<HirRule, HirSite>[];
-export type WalkSyntaxTree = <P extends Phase>(
+export type OrdinarySyntaxPhase<P extends Phase> = Phase & {
+  readonly DefaultInitializer: Expression<P> | null;
+  readonly CallArguments: NodeList<Expression<P>>;
+};
+
+export type WalkSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   root: SyntaxNode<P>,
   stopBefore: readonly NodeId[],
 ) => readonly SyntaxNode<P>[];
 
-export type IndexSyntaxTree = <P extends Phase>(
+export type IndexSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   root: SourceFile<P>,
 ) => readonly SyntaxNode<P>[];
 
-export type ChildrenOfSyntax = <P extends Phase>(
+export type UnparenthesizedExpression = <P extends Phase>(node: Expression<P>) => Expression<P>;
+
+export type CheckedContextualTupleAssertionOf = <Stop extends object>(
+  node: AsExpression<CheckedPhase> | TypeAssertion<CheckedPhase>,
+  isTuple: (type: TyId) => boolean,
+  admit: () => Stop | null,
+) => { readonly kind: "complete"; readonly value: { readonly product: TyId; readonly literal: NodeId } | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type VisitCheckedInferredTupleProducts = <Stop extends object>(
+  declaration: VariableDeclaration<CheckedPhase>,
+  admit: (work: number, records: number) => Stop | null,
+  visit: (literal: ArrayLiteralExpression<CheckedPhase>) => Stop | null,
+) => Stop | null;
+
+export type ChildrenOfSyntax = <P extends OrdinarySyntaxPhase<P>>(
   node: SyntaxNode<P>,
 ) => readonly SyntaxNode<P>[];
 
-export type IterateChildrenOfSyntax = <P extends Phase>(
+export type IterateChildrenOfSyntax = <P extends OrdinarySyntaxPhase<P>>(
   node: SyntaxNode<P>,
 ) => Generator<SyntaxNode<P>, void, undefined>;
 
@@ -4698,4 +5131,763 @@ export interface SyntaxChild<P extends Phase> {
   readonly fields: readonly (string | number)[];
 }
 
-export type IterateSyntaxChildEdges = <P extends Phase>(node: SyntaxNode<P>) => Generator<SyntaxChild<P>, void, undefined>;
+export type IterateSyntaxChildEdges = <P extends OrdinarySyntaxPhase<P>>(node: SyntaxNode<P>) => Generator<SyntaxChild<P>, void, undefined>;
+
+export interface SyntaxChildSlot<P extends Phase> {
+  readonly fields: readonly (string | number)[];
+  readonly read: () => SyntaxNode<P>;
+}
+
+export type IterateSyntaxChildSlots = <P extends Phase, Slot>(node: SyntaxNode<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot,
+  initializer: (node: DefaultInitializerOwner<P>, field: "initializer") => Iterable<Slot>,
+  argumentsOf: (node: CallExpression<P>, field: "arguments") => Iterable<Slot>) => Iterable<Slot>;
+
+export type IterateSourceFileHeaderSlots = <P extends Phase, Slot>(node: SourceFileHeader<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot, statements: (field: "statements") => Iterable<Slot>) => Iterable<Slot>;
+
+export type IterateParameterHeaderSlots = <P extends Phase, Slot>(node: ParameterDeclaration<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot, initializer: (field: "initializer") => Iterable<Slot>) => Iterable<Slot>;
+
+export type IterateFunctionHeaderSlots = <P extends Phase, Slot>(node: FunctionDeclarationHeader<P> | FunctionExpression<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot, parameters: (field: "parameters") => Iterable<Slot>,
+  body: (field: "body") => Iterable<Slot>) => Iterable<Slot>;
+
+export interface PreparedSourceFileHeader<P extends Phase, Slot> {
+  readonly slots: Iterable<Slot>;
+  readonly finish: <Statements>(statements: Statements, endOfFile: (value: EndOfFile<P>) => EndOfFile<P>) =>
+    SourceFileFields<P> & { readonly statements: Statements };
+}
+
+export interface PreparedFunctionHeader<P extends Phase, Slot> {
+  readonly slots: Iterable<Slot>;
+  readonly finish: <Formals, Body>(parameters: Formals, body: Body,
+    modifier: (value: ModifierLike<P>) => ModifierLike<P>, parameter: (value: TypeParameterDeclaration<P>) => TypeParameterDeclaration<P>,
+    type: (value: TypeNode<P>) => TypeNode<P>, name: (value: Identifier<P>) => Identifier<P>,
+    asterisk: (value: AsteriskToken<P>) => AsteriskToken<P>) =>
+    FunctionDeclarationFields<P> & { readonly parameters: Formals; readonly body: Body };
+}
+
+export type PrepareSourceFileHeader = <P extends Phase, Slot>(node: SourceFileHeader<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot, statements: (field: "statements") => Iterable<Slot>) =>
+  PreparedSourceFileHeader<P, Slot>;
+
+export type PrepareFunctionHeader = <P extends Phase, Slot, Stop>(node: FunctionDeclarationFields<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot, parameters: (field: "parameters") => Iterable<Slot>,
+  body: (field: "body") => Iterable<Slot>, admitList: (field: "modifiers" | "typeParameters" | "parameters") => Stop | null) =>
+  SyntaxCopyResult<PreparedFunctionHeader<P, Slot>, Stop>;
+
+export interface BlockSyntaxReceipt<P extends Phase> {
+  readonly kind: "block";
+  readonly ordinal: number;
+  readonly header: NodeHeader;
+  readonly multiLine: boolean;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly statements: (read: (node: Statement<P>) => Statement<P>) => NodeList<Statement<P>>;
+}
+
+export interface BinarySyntaxReceipt<P extends Phase> {
+  readonly kind: "binary";
+  readonly ordinal: number;
+  readonly header: NodeHeader;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly modifiers: (read: (node: ModifierLike<P>) => ModifierLike<P>) => ModifierList<P> | null;
+  readonly left: () => Expression<P>;
+  readonly type: () => TypeNode<P> | null;
+  readonly operator: () => BinaryOperatorToken<P>;
+  readonly right: () => Expression<P>;
+}
+
+export type SingleExpressionSyntax<P extends Phase> = AwaitExpression<P> | ComputedPropertyName<P> | DeleteExpression<P>
+  | ExpressionStatement<P> | ExternalModuleReference<P> | JsxSpreadAttribute<P> | NonNullExpression<P>
+  | ParenthesizedExpression<P> | PartiallyEmittedExpression<P> | SpreadAssignment<P> | SpreadElement<P>
+  | ThrowStatement<P> | TypeOfExpression<P> | VoidExpression<P>;
+
+export interface SingleExpressionReceipt<P extends Phase> {
+  readonly kind: "single-expression";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly expression: () => Expression<P>;
+}
+
+export interface ReturnSyntaxReceipt<P extends Phase> {
+  readonly kind: "return";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly expression: () => Expression<P> | null;
+}
+
+export type UnarySyntax<P extends Phase> = PrefixUnaryExpression<P> | PostfixUnaryExpression<P>;
+export type AnnotatedExpressionSyntax<P extends Phase> = AsExpression<P> | SatisfiesExpression<P>;
+
+export interface UnarySyntaxReceipt<P extends Phase> {
+  readonly kind: "unary";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly operand: () => Expression<P>;
+}
+
+export interface AnnotatedExpressionSyntaxReceipt<P extends Phase> {
+  readonly kind: "annotated-expression";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly expression: () => Expression<P>;
+  readonly type: () => TypeNode<P>;
+}
+
+export interface ConditionalSyntaxReceipt<P extends Phase> {
+  readonly kind: "conditional";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly condition: () => Expression<P>;
+  readonly question: () => QuestionToken<P>;
+  readonly whenTrue: () => Expression<P>;
+  readonly colon: () => ColonToken<P>;
+  readonly whenFalse: () => Expression<P>;
+}
+
+export interface IfSyntaxReceipt<P extends Phase> {
+  readonly kind: "if";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly expression: () => Expression<P>;
+  readonly thenStatement: () => Statement<P>;
+  readonly elseStatement: () => Statement<P> | null;
+}
+
+export interface AccessSyntaxFields<P extends Phase> {
+  readonly expression: () => Expression<P>;
+  readonly questionDotToken: () => QuestionDotToken<P> | null;
+}
+
+export interface PropertySyntaxReceipt<P extends Phase> extends AccessSyntaxFields<P> {
+  readonly kind: "property-access";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly name: () => MemberName<P>;
+}
+
+export interface ElementSyntaxReceipt<P extends Phase> extends AccessSyntaxFields<P> {
+  readonly kind: "element-access";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly argument: () => Expression<P>;
+}
+
+export interface ArraySyntaxReceipt<P extends Phase> {
+  readonly kind: "array-literal";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly elements: (read: (node: Expression<P>) => Expression<P>) => NodeList<Expression<P>>;
+}
+
+export interface ObjectSyntaxReceipt<P extends Phase> {
+  readonly kind: "object-literal";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly properties: (read: (node: ObjectLiteralElementLike<P>) => ObjectLiteralElementLike<P>) => NodeList<ObjectLiteralElementLike<P>>;
+}
+
+export interface VariableStatementSyntaxReceipt<P extends Phase> {
+  readonly kind: "variable-statement";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly modifiers: (read: (node: ModifierLike<P>) => ModifierLike<P>) => ModifierList<P> | null;
+  readonly declarationList: () => VariableDeclarationList<P>;
+}
+
+export interface VariableDeclarationSyntaxFields<P extends Phase> {
+  readonly name: () => BindingName<P>;
+  readonly exclamationToken: () => ExclamationToken<P> | null;
+  readonly type: () => TypeNode<P> | null;
+  readonly initializer: () => Expression<P> | null;
+}
+
+export interface VariableDeclarationSyntaxReceipt<P extends Phase> extends VariableDeclarationSyntaxFields<P> {
+  readonly kind: "variable-declaration";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+}
+
+export interface VariableListSyntaxReceipt<P extends Phase> {
+  readonly kind: "variable-list";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly declarations: (read: (node: VariableDeclaration<P>) => VariableDeclaration<P>) => NodeList<VariableDeclaration<P>>;
+}
+
+export interface BindingPatternSyntaxReceipt<P extends Phase> {
+  readonly kind: "binding-pattern";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly elements: (read: (node: BindingElement<P>) => BindingElement<P>) => NodeList<BindingElement<P>>;
+}
+
+export interface BindingElementSyntaxFields<P extends Phase> {
+  readonly dotDotDotToken: () => DotDotDotToken<P> | null;
+  readonly propertyName: () => PropertyName<P> | null;
+  readonly name: () => BindingName<P> | null;
+}
+
+export interface BindingElementSyntaxReceipt<P extends Phase> extends BindingElementSyntaxFields<P> {
+  readonly kind: "binding-element";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+}
+
+export type ControlSyntax<P extends Phase> = DoStatement<P> | WhileStatement<P> | WithStatement<P>
+  | ForStatement<P> | ForInOrOfStatement<P> | BreakStatement<P> | ContinueStatement<P>
+  | SwitchStatement<P> | CaseBlock<P> | CaseOrDefaultClause<P> | TryStatement<P> | CatchClause<P> | LabeledStatement<P>;
+
+export type ControlSyntaxReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | { readonly kind: "tested-statement"; readonly statement: () => Statement<P>; readonly expression: () => Expression<P> }
+  | { readonly kind: "for"; readonly initializer: () => ForInitializer<P> | null; readonly condition: () => Expression<P> | null;
+      readonly incrementor: () => Expression<P> | null; readonly statement: () => Statement<P> }
+  | { readonly kind: "for-in-or-of"; readonly awaitModifier: () => AwaitKeyword<P> | null;
+      readonly initializer: () => ForInitializer<P>; readonly expression: () => Expression<P>; readonly statement: () => Statement<P> }
+  | { readonly kind: "jump"; readonly label: () => Identifier<P> | null }
+  | { readonly kind: "switch"; readonly expression: () => Expression<P>; readonly caseBlock: () => CaseBlock<P> }
+  | { readonly kind: "case-block"; readonly clauses: (read: (node: CaseOrDefaultClause<P>) => CaseOrDefaultClause<P>) =>
+      NodeList<CaseOrDefaultClause<P>> }
+  | { readonly kind: "case-clause"; readonly expression: () => Expression<P> | null;
+      readonly statements: (read: (node: Statement<P>) => Statement<P>) => NodeList<Statement<P>> }
+  | { readonly kind: "try"; readonly tryBlock: () => Block<P>; readonly catchClause: () => CatchClause<P> | null;
+      readonly finallyBlock: () => Block<P> | null }
+  | { readonly kind: "catch"; readonly variableDeclaration: () => VariableDeclaration<P> | null; readonly block: () => Block<P> }
+  | { readonly kind: "labeled"; readonly label: () => Identifier<P>; readonly statement: () => Statement<P> }
+);
+
+export type DeclarationStructureSyntax<P extends Phase> = ClassDeclaration<P> | ClassExpression<P> | InterfaceDeclaration<P>
+  | HeritageClause<P> | TypeAliasDeclaration<P> | EnumDeclaration<P> | EnumMember<P> | ModuleBlock<P> | MissingDeclaration<P>
+  | CallSignatureDeclaration<P> | ConstructSignatureDeclaration<P> | ConstructorDeclaration<P> | GetAccessorDeclaration<P>
+  | SetAccessorDeclaration<P> | IndexSignatureDeclaration<P> | MethodSignatureDeclaration<P> | MethodDeclaration<P>
+  | PropertySignatureDeclaration<P> | PropertyDeclaration<P> | ClassStaticBlockDeclaration<P> | JSDocSignature<P>;
+
+export interface ModifiedSyntaxFields<P extends Phase> {
+  readonly modifiers: (read: (value: ModifierLike<P>) => ModifierLike<P>) => ModifierList<P> | null;
+}
+
+export interface TypeParametersSyntaxFields<P extends Phase> {
+  readonly typeParameters: (read: (value: TypeParameterDeclaration<P>) => TypeParameterDeclaration<P>) =>
+    NodeList<TypeParameterDeclaration<P>> | null;
+}
+
+export interface AggregateSyntaxFields<P extends Phase> extends ModifiedSyntaxFields<P>, TypeParametersSyntaxFields<P> {
+  readonly heritageClauses: (read: (value: HeritageClause<P>) => HeritageClause<P>) => NodeList<HeritageClause<P>> | null;
+}
+
+export type DeclarationStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | ({ readonly kind: "class"; readonly name: () => Identifier<P> | null;
+      readonly members: (read: (value: ClassElement<P>) => ClassElement<P>) => NodeList<ClassElement<P>> } & AggregateSyntaxFields<P>)
+  | ({ readonly kind: "interface"; readonly name: () => Identifier<P>;
+      readonly members: (read: (value: TypeElement<P>) => TypeElement<P>) => NodeList<TypeElement<P>> } & AggregateSyntaxFields<P>)
+  | { readonly kind: "heritage"; readonly types: (read: (value: ExpressionWithTypeArguments<P>) => ExpressionWithTypeArguments<P>) =>
+      NodeList<ExpressionWithTypeArguments<P>> }
+  | ({ readonly kind: "type-alias"; readonly name: () => Identifier<P>; readonly type: () => TypeNode<P> }
+      & ModifiedSyntaxFields<P> & TypeParametersSyntaxFields<P>)
+  | ({ readonly kind: "enum"; readonly name: () => Identifier<P>;
+      readonly members: (read: (value: EnumMember<P>) => EnumMember<P>) => NodeList<EnumMember<P>> } & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "enum-member"; readonly name: () => PropertyName<P>; readonly postfix: () => QuestionToken<P> | ExclamationToken<P> | null;
+      readonly initializer: () => Expression<P> | null } & ModifiedSyntaxFields<P>)
+  | { readonly kind: "module-block"; readonly statements: (read: (value: Statement<P>) => Statement<P>) => NodeList<Statement<P>> }
+  | ({ readonly kind: "missing-declaration" } & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "bare-signature" } & SignatureSyntaxFields<P>)
+  | ({ readonly kind: "modified-signature" } & CallableSyntaxFields<P>)
+  | ({ readonly kind: "constructor"; readonly asterisk: () => AsteriskToken<P> | null;
+      readonly body: () => BlockOrExpression<P> | null } & CallableSyntaxFields<P>)
+  | ({ readonly kind: "method"; readonly asterisk: () => AsteriskToken<P> | null;
+      readonly body: () => BlockOrExpression<P> | null } & CallableSyntaxFields<P> & MemberNameSyntaxFields<P>)
+  | ({ readonly kind: "method-signature" } & CallableSyntaxFields<P> & MemberNameSyntaxFields<P>)
+  | ({ readonly kind: "property-member"; readonly type: () => TypeNode<P> | null;
+      readonly initializer: () => Expression<P> | null } & MemberNameSyntaxFields<P> & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "static-block"; readonly body: () => Block<P> } & ModifiedSyntaxFields<P>)
+);
+
+export type WrappedTypeSyntax<P extends Phase> = TypeOperatorNode<P> | OptionalTypeNode<P> | RestTypeNode<P> | ParenthesizedTypeNode<P>
+  | JSDocTypeExpression<P> | JSDocNonNullableType<P> | JSDocNullableType<P> | JSDocVariadicType<P> | JSDocOptionalType<P>;
+export type TypeStructureSyntax<P extends Phase> = WrappedTypeSyntax<P> | ArrayTypeNode<P> | UnionTypeNode<P> | IntersectionTypeNode<P>
+  | TupleTypeNode<P> | TypeLiteralNode<P> | ConditionalTypeNode<P> | IndexedAccessTypeNode<P> | TypeReferenceNode<P> | TypeQueryNode<P>
+  | LiteralTypeNode<P> | InferTypeNode<P> | NamedTupleMember<P> | TypePredicateNode<P> | MappedTypeNode<P> | TypeParameterDeclaration<P>
+  | ImportAttribute<P> | ImportAttributes<P> | FunctionTypeNode<P> | ConstructorTypeNode<P> | TemplateLiteralTypeNode<P> | TemplateLiteralTypeSpan<P>;
+
+export type TypeStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | { readonly kind: "type-wrapper"; readonly value: () => TypeNode<P> }
+  | { readonly kind: "type-vector"; readonly values: (read: (node: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> }
+  | { readonly kind: "type-members"; readonly members: (read: (node: TypeElement<P>) => TypeElement<P>) => NodeList<TypeElement<P>> }
+  | { readonly kind: "conditional-type"; readonly check: () => TypeNode<P>; readonly extends: () => TypeNode<P>;
+      readonly whenTrue: () => TypeNode<P>; readonly whenFalse: () => TypeNode<P> }
+  | { readonly kind: "indexed-type"; readonly object: () => TypeNode<P>; readonly index: () => TypeNode<P> }
+  | { readonly kind: "named-type"; readonly name: () => EntityName<P>;
+      readonly arguments: (read: (node: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null }
+  | { readonly kind: "literal-type"; readonly literal: () => LiteralTypeChild<P> }
+  | { readonly kind: "infer-type"; readonly parameter: () => TypeParameterDeclaration<P> }
+  | { readonly kind: "named-tuple"; readonly dots: () => DotDotDotToken<P> | null; readonly name: () => Identifier<P>;
+      readonly question: () => QuestionToken<P> | null; readonly type: () => TypeNode<P> }
+  | { readonly kind: "type-predicate"; readonly asserts: () => AssertsKeyword<P> | null;
+      readonly name: () => TypePredicateParameterName<P>; readonly type: () => TypeNode<P> | null }
+  | { readonly kind: "import-attribute"; readonly name: () => ImportAttributeName<P>; readonly value: () => Expression<P> }
+  | { readonly kind: "import-attributes"; readonly attributes: (read: (value: ImportAttribute<P>) => ImportAttribute<P>) => NodeList<ImportAttribute<P>> }
+  | { readonly kind: "mapped-type"; readonly readonlyToken: () => ReadonlyKeyword<P> | PlusToken<P> | MinusToken<P> | null;
+      readonly parameter: () => TypeParameterDeclaration<P>; readonly nameType: () => TypeNode<P> | null;
+      readonly question: () => QuestionToken<P> | PlusToken<P> | MinusToken<P> | null; readonly type: () => TypeNode<P> | null;
+      readonly members: (read: (value: TypeElement<P>) => TypeElement<P>) => NodeList<TypeElement<P>> | null }
+  | ({ readonly kind: "callable-type" } & CallableSyntaxFields<P>)
+  | ({ readonly kind: "type-parameter"; readonly name: () => Identifier<P>; readonly constraint: () => TypeNode<P> | null;
+      readonly expression: () => Expression<P> | null; readonly defaultType: () => TypeNode<P> | null } & ModifiedSyntaxFields<P>)
+  | { readonly kind: "template-type"; readonly head: () => TemplateHead<P>;
+      readonly spans: (read: (value: TemplateLiteralTypeSpan<P>) => TemplateLiteralTypeSpan<P>) => NodeList<TemplateLiteralTypeSpan<P>> }
+  | { readonly kind: "template-type-span"; readonly type: () => TypeNode<P>; readonly literal: () => TemplateMiddleOrTail<P> }
+);
+
+export interface SignatureSyntaxFields<P extends Phase> extends TypeParametersSyntaxFields<P> {
+  readonly parameters: (read: (value: ParameterDeclaration<P>) => ParameterDeclaration<P>) => NodeList<ParameterDeclaration<P>>;
+  readonly type: () => TypeNode<P> | null;
+  readonly full: () => TypeNode<P> | null;
+}
+
+export interface CallableSyntaxFields<P extends Phase> extends SignatureSyntaxFields<P>, ModifiedSyntaxFields<P> {}
+
+export type ExpressionStructureSyntax<P extends Phase> = QualifiedName<P> | YieldExpression<P> | ArrowFunction<P>
+  | MetaProperty<P> | TemplateExpression<P> | TemplateSpan<P> | TaggedTemplateExpression<P>
+  | PropertyAssignment<P> | ShorthandPropertyAssignment<P> | TypeAssertion<P> | ExpressionWithTypeArguments<P> | SyntheticReferenceExpression<P> | Decorator<P>;
+
+export interface MemberNameSyntaxFields<P extends Phase> {
+  readonly name: () => PropertyName<P>;
+  readonly postfix: () => QuestionToken<P> | ExclamationToken<P> | null;
+}
+
+export interface PropertyAssignmentFields<P extends Phase> extends ModifiedSyntaxFields<P>, MemberNameSyntaxFields<P> {
+  readonly type: () => TypeNode<P> | null;
+}
+
+export type ExpressionStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | { readonly kind: "qualified-name"; readonly left: () => EntityName<P>; readonly right: () => Identifier<P> }
+  | { readonly kind: "yield"; readonly asterisk: () => AsteriskToken<P> | null; readonly expression: () => Expression<P> | null }
+  | ({ readonly kind: "arrow"; readonly asterisk: () => AsteriskToken<P> | null;
+      readonly arrow: () => EqualsGreaterThanToken<P>; readonly body: () => BlockOrExpression<P> | null } & CallableSyntaxFields<P>)
+  | { readonly kind: "meta-property"; readonly name: () => Identifier<P> }
+  | { readonly kind: "template-expression"; readonly head: () => TemplateHead<P>;
+      readonly spans: (read: (value: TemplateSpan<P>) => TemplateSpan<P>) => NodeList<TemplateSpan<P>> }
+  | { readonly kind: "template-span"; readonly expression: () => Expression<P>; readonly literal: () => TemplateMiddleOrTail<P> }
+  | { readonly kind: "tagged-template"; readonly tag: () => Expression<P>; readonly question: () => QuestionDotToken<P> | null;
+      readonly args: (read: (value: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null; readonly template: () => TemplateLiteral<P> }
+  | ({ readonly kind: "property-assignment"; readonly initializer: () => Expression<P> } & PropertyAssignmentFields<P>)
+  | ({ readonly kind: "shorthand-assignment"; readonly equals: () => EqualsToken<P> | null;
+      readonly initializer: () => Expression<P> | null } & PropertyAssignmentFields<P>)
+  | { readonly kind: "type-assertion"; readonly type: () => TypeNode<P>; readonly expression: () => Expression<P> }
+  | { readonly kind: "expression-type-arguments"; readonly expression: () => Expression<P>;
+      readonly args: (read: (value: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null }
+  | { readonly kind: "synthetic-reference"; readonly expression: () => Expression<P>; readonly thisArg: () => Expression<P> }
+  | { readonly kind: "decorator"; readonly expression: () => LeftHandSideExpression<P> }
+);
+
+export type ModuleStructureSyntax<P extends Phase> = ImportDeclaration<P> | ExportDeclaration<P> | ImportEqualsDeclaration<P>
+  | ModuleDeclaration<P> | ImportTypeNode<P> | ImportClause<P> | ImportSpecifier<P> | ExportSpecifier<P>
+  | NamespaceImport<P> | NamespaceExport<P> | NamespaceExportDeclaration<P> | NamedImports<P> | NamedExports<P> | ExportAssignment<P>;
+
+export type ModuleStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | ({ readonly kind: "import-declaration"; readonly clause: () => ImportClause<P> | null;
+      readonly specifier: () => Expression<P>; readonly attributes: () => ImportAttributes<P> | null } & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "export-declaration"; readonly clause: () => NamedExportBindings<P> | null;
+      readonly specifier: () => Expression<P> | null; readonly attributes: () => ImportAttributes<P> | null } & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "import-equals"; readonly name: () => Identifier<P>; readonly reference: () => ModuleReference<P> } & ModifiedSyntaxFields<P>)
+  | ({ readonly kind: "namespace"; readonly asterisk: () => AsteriskToken<P> | null; readonly name: () => ModuleName<P>;
+      readonly body: () => NodeBody<P> | null } & ModifiedSyntaxFields<P>)
+  | { readonly kind: "import-type"; readonly argument: () => TypeNode<P>; readonly attributes: () => ImportAttributes<P> | null;
+      readonly qualifier: () => EntityName<P> | null;
+      readonly args: (read: (value: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null }
+  | { readonly kind: "import-clause"; readonly name: () => Identifier<P> | null; readonly bindings: () => NamedImportBindings<P> | null }
+  | { readonly kind: "import-specifier"; readonly property: () => ModuleExportName<P> | null; readonly name: () => Identifier<P> }
+  | { readonly kind: "export-specifier"; readonly property: () => ModuleExportName<P> | null; readonly name: () => ModuleExportName<P> }
+  | { readonly kind: "namespace-import"; readonly name: () => Identifier<P> }
+  | { readonly kind: "namespace-export"; readonly name: () => ModuleExportName<P> }
+  | ({ readonly kind: "namespace-export-declaration"; readonly name: () => Identifier<P> } & ModifiedSyntaxFields<P>)
+  | { readonly kind: "named-imports"; readonly elements: (read: (value: ImportSpecifier<P>) => ImportSpecifier<P>) => NodeList<ImportSpecifier<P>> }
+  | { readonly kind: "named-exports"; readonly elements: (read: (value: ExportSpecifier<P>) => ExportSpecifier<P>) => NodeList<ExportSpecifier<P>> }
+  | ({ readonly kind: "export-assignment"; readonly type: () => TypeNode<P> | null; readonly expression: () => Expression<P> } & ModifiedSyntaxFields<P>)
+);
+
+export type JsxStructureSyntax<P extends Phase> = JsxElement<P> | JsxAttributes<P> | JsxNamespacedName<P>
+  | JsxOpeningElement<P> | JsxSelfClosingElement<P> | JsxFragment<P> | JsxAttribute<P> | JsxClosingElement<P> | JsxExpression<P>;
+
+export type JsxStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | { readonly kind: "jsx-element"; readonly opening: () => JsxOpeningElement<P>; readonly closing: () => JsxClosingElement<P>;
+      readonly children: (read: (value: JsxChild<P>) => JsxChild<P>) => NodeList<JsxChild<P>> }
+  | { readonly kind: "jsx-attributes";
+      readonly properties: (read: (value: JsxAttributeLike<P>) => JsxAttributeLike<P>) => NodeList<JsxAttributeLike<P>> }
+  | { readonly kind: "jsx-name"; readonly namespace: () => Identifier<P>; readonly name: () => Identifier<P> }
+  | { readonly kind: "jsx-opening"; readonly name: () => JsxTagNameExpression<P>; readonly attributes: () => JsxAttributes<P>;
+      readonly args: (read: (value: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null }
+  | { readonly kind: "jsx-fragment"; readonly opening: () => JsxOpeningFragment<P>; readonly closing: () => JsxClosingFragment<P>;
+      readonly children: (read: (value: JsxChild<P>) => JsxChild<P>) => NodeList<JsxChild<P>> }
+  | { readonly kind: "jsx-attribute"; readonly name: () => JsxAttributeName<P>; readonly initializer: () => JsxAttributeValue<P> | null }
+  | { readonly kind: "jsx-closing"; readonly name: () => JsxTagNameExpression<P> }
+  | { readonly kind: "jsx-expression"; readonly dots: () => DotDotDotToken<P> | null; readonly expression: () => Expression<P> | null }
+);
+
+export type DocumentationStructureSyntax<P extends Phase> = SyntaxList<P> | JSDoc<P> | JSDocTag<P>
+  | JSDocNameReference<P> | JSDocLink<P> | JSDocLinkPlain<P> | JSDocLinkCode<P> | JSDocTypeLiteral<P>;
+
+export interface DocTagSyntaxFields<P extends Phase> {
+  readonly tagName: () => Identifier<P>;
+  readonly comment: (read: (value: JSDocComment<P>) => JSDocComment<P>) => NodeList<JSDocComment<P>> | null;
+}
+
+export type DocumentationStructureReceipt<P extends Phase> = {
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+} & (
+  | { readonly kind: "syntax-list"; readonly children: (read: (value: SyntaxNode<P>) => SyntaxNode<P>) => readonly SyntaxNode<P>[] }
+  | { readonly kind: "documentation"; readonly content: (read: (value: JSDocComment<P>) => JSDocComment<P>) => NodeList<JSDocComment<P>>;
+      readonly tags: (read: (value: JSDocTag<P>) => JSDocTag<P>) => NodeList<JSDocTag<P>> | null }
+  | { readonly kind: "doc-reference"; readonly name: () => EntityName<P> }
+  | { readonly kind: "doc-link"; readonly name: () => EntityName<P> | null }
+  | { readonly kind: "doc-literal"; readonly tags: (read: (value: JSDocTag<P>) => JSDocTag<P>) => readonly JSDocTag<P>[] | null }
+  | ({ readonly kind: "doc-tag" } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-syntax-type-tag"; readonly type: () => SyntaxNode<P> } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-type-tag"; readonly type: () => TypeNode<P> } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-optional-type-tag"; readonly type: () => TypeNode<P> | null } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-template"; readonly constraint: () => SyntaxNode<P>;
+      readonly parameters: (read: (value: TypeParameterDeclaration<P>) => TypeParameterDeclaration<P>) => NodeList<TypeParameterDeclaration<P>> } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-see"; readonly name: () => TypeNode<P> } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-heritage"; readonly name: () => ExpressionWithTypeArguments<P> } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-import"; readonly clause: () => ImportClause<P> | null;
+      readonly specifier: () => Expression<P>; readonly attributes: () => ImportAttributes<P> | null } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-callback"; readonly type: () => TypeNode<P>; readonly name: () => JSDocFullName<P> | null } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-typedef"; readonly type: () => SyntaxNode<P> | null; readonly name: () => JSDocFullName<P> | null } & DocTagSyntaxFields<P>)
+  | ({ readonly kind: "doc-parameter"; readonly name: () => EntityName<P>; readonly type: () => TypeNode<P> | null } & DocTagSyntaxFields<P>)
+);
+
+interface ApplicationSyntaxHeader<P extends Phase> {
+  readonly kind: "application";
+  readonly ordinal: number;
+  readonly header: NodeHeader;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly expression: () => Expression<P>;
+  readonly questionDotToken: () => QuestionDotToken<P> | null;
+  readonly typeArguments: (read: (node: TypeNode<P>) => TypeNode<P>) => NodeList<TypeNode<P>> | null;
+}
+
+export type ApplicationSyntaxReceipt<P extends Phase> = ApplicationSyntaxHeader<P> & (
+  | { readonly form: "call"; readonly arguments: () => SyntaxCallArguments<P> }
+  | { readonly form: "new"; readonly arguments: (read: SyntaxExpressionImage<P>) => NodeList<Expression<P>> | null }
+);
+
+export interface SyntaxArgumentListReceipt<P extends Phase> {
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly copy: (read: SyntaxExpressionImage<P>) => NodeList<Expression<P>>;
+}
+
+export type PrepareSyntaxArgumentList = <P extends Phase>(value: NodeList<Expression<P>>) => SyntaxArgumentListReceipt<P>;
+
+export interface ParameterSyntaxReceipt<P extends Phase> {
+  readonly kind: "formal-header";
+  readonly ordinal: number;
+  readonly header: NodeHeader;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly modifiers: (read: (node: ModifierLike<P>) => ModifierLike<P>) => ModifierList<P> | null;
+  readonly dotDotDotToken: () => DotDotDotToken<P> | null;
+  readonly name: () => BindingName<P>;
+  readonly questionToken: () => QuestionToken<P> | null;
+  readonly type: () => TypeNode<P> | null;
+}
+
+export interface SourceFileSyntaxReceipt<P extends Phase> {
+  readonly kind: "source-header";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly finish: (statement: (value: Statement<P>) => Statement<P>) =>
+    SourceFileFields<P> & { readonly statements: NodeList<Statement<P>> };
+}
+
+export interface FunctionSyntaxReceipt<P extends Phase> {
+  readonly kind: "function-header";
+  readonly ordinal: number;
+  readonly slots: Iterable<SyntaxChildSlot<P>>;
+  readonly finish: (formal: (value: ParameterDeclaration<P>) => ParameterDeclaration<P>,
+    body: (value: BlockOrExpression<P>) => BlockOrExpression<P>, modifier: (value: ModifierLike<P>) => ModifierLike<P>,
+    typeParameter: (value: TypeParameterDeclaration<P>) => TypeParameterDeclaration<P>, type: (value: TypeNode<P>) => TypeNode<P>,
+    name: (value: Identifier<P>) => Identifier<P>) => FunctionDeclarationFields<P> &
+    { readonly parameters: NodeList<ParameterDeclaration<P>>; readonly body: BlockOrExpression<P> | null };
+}
+
+export type RetainedSyntaxNode<P extends Phase> = Block<P> | BinaryExpression<P> | ReturnStatement<P> | SingleExpressionSyntax<P>
+  | CallOrNewExpression<P> | ParameterDeclaration<P> | SourceFile<P> | FunctionDeclaration<P> | FunctionExpression<P>
+  | UnarySyntax<P> | AnnotatedExpressionSyntax<P> | ConditionalExpression<P> | IfStatement<P>
+  | PropertyAccessExpression<P> | ElementAccessExpression<P> | ArrayLiteralExpression<P> | ObjectLiteralExpression<P>
+  | VariableStatement<P> | VariableDeclaration<P> | VariableDeclarationList<P> | BindingPattern<P> | BindingElement<P> | ControlSyntax<P>
+  | DeclarationStructureSyntax<P> | TypeStructureSyntax<P> | ExpressionStructureSyntax<P> | ModuleStructureSyntax<P> | JsxStructureSyntax<P>
+  | DocumentationStructureSyntax<P>;
+export type SyntaxStructureReceipt<P extends Phase> = BlockSyntaxReceipt<P> | BinarySyntaxReceipt<P> | ReturnSyntaxReceipt<P>
+  | SingleExpressionReceipt<P> | ApplicationSyntaxReceipt<P> | ParameterSyntaxReceipt<P> | SourceFileSyntaxReceipt<P> | FunctionSyntaxReceipt<P>
+  | UnarySyntaxReceipt<P> | AnnotatedExpressionSyntaxReceipt<P> | ConditionalSyntaxReceipt<P> | IfSyntaxReceipt<P>
+  | PropertySyntaxReceipt<P> | ElementSyntaxReceipt<P> | ArraySyntaxReceipt<P> | ObjectSyntaxReceipt<P>
+  | VariableStatementSyntaxReceipt<P> | VariableDeclarationSyntaxReceipt<P> | VariableListSyntaxReceipt<P>
+  | BindingPatternSyntaxReceipt<P> | BindingElementSyntaxReceipt<P> | ControlSyntaxReceipt<P> | DeclarationStructureReceipt<P>
+  | TypeStructureReceipt<P> | ExpressionStructureReceipt<P> | ModuleStructureReceipt<P> | JsxStructureReceipt<P> | DocumentationStructureReceipt<P>;
+export type SyntaxChildListField = "modifiers" | "typeParameters" | "parameters" | "typeArguments" | "arguments" | "statements"
+  | "elements" | "properties" | "declarations" | "clauses" | "types" | "members" | "heritageClauses" | "attributes" | "templateSpans" | "children"
+  | "comment" | "tags" | "jsDocPropertyTags";
+export type PrepareSyntaxStructure = <P extends Phase, Stop>(
+  node: SyntaxNode<P>, ordinal: number, reserve: (node: RetainedSyntaxNode<P>) => Stop | null,
+  admitList: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null,
+) => SyntaxCopyResult<SyntaxStructureReceipt<P> | null, Stop>;
+
+export interface SyntaxRootSlot<P extends Phase> {
+  readonly path: string;
+  readonly read: () => SyntaxNode<P>;
+}
+
+export interface SyntaxForest<P extends Phase> {
+  readonly nodes: () => Iterable<SyntaxNode<P>>;
+  readonly wireOf: (node: SyntaxNode<P>) => number | undefined;
+  readonly firstRootSize: number;
+  readonly copy: <Stop, Image>(start: () => SyntaxCopyResult<SyntaxPhaseCopy<P, Stop, Image>, Stop>,
+    beforeNode: (node: SyntaxNode<P>) => Stop | null, image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
+}
+
+
+export type SyntaxCopyResult<Value, Stop> =
+  | { readonly kind: "copied"; readonly value: Value }
+  | { readonly kind: "refused"; readonly stop: Stop };
+
+export type PreparedSyntaxSlot<Value, Image> = (image: Image) => Value;
+
+export interface SyntaxPhaseCopy<P extends Phase, Stop, Image> {
+  readonly ArrayLiteralExpression: (value: P["ArrayLiteralExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ArrayLiteralExpression"], Image>, Stop>;
+  readonly ArrayTypeNode: (value: P["ArrayTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ArrayTypeNode"], Image>, Stop>;
+  readonly ArrowFunction: (value: P["ArrowFunction"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ArrowFunction"], Image>, Stop>;
+  readonly AsExpression: (value: P["AsExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["AsExpression"], Image>, Stop>;
+  readonly AwaitExpression: (value: P["AwaitExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["AwaitExpression"], Image>, Stop>;
+  readonly BigIntLiteral: (value: P["BigIntLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["BigIntLiteral"], Image>, Stop>;
+  readonly BinaryExpression: (value: P["BinaryExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["BinaryExpression"], Image>, Stop>;
+  readonly BindingElement: (value: P["BindingElement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["BindingElement"], Image>, Stop>;
+  readonly BindingPattern: (value: P["BindingPattern"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["BindingPattern"], Image>, Stop>;
+  readonly CallExpression: (value: P["CallExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["CallExpression"], Image>, Stop>;
+  readonly CallSignatureDeclaration: (value: P["CallSignatureDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["CallSignatureDeclaration"], Image>, Stop>;
+  readonly CaseClause: (value: P["CaseClause"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["CaseClause"], Image>, Stop>;
+  readonly ClassDeclaration: (value: P["ClassDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ClassDeclaration"], Image>, Stop>;
+  readonly ClassExpression: (value: P["ClassExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ClassExpression"], Image>, Stop>;
+  readonly ClassStaticBlockDeclaration: (value: P["ClassStaticBlockDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ClassStaticBlockDeclaration"], Image>, Stop>;
+  readonly ComputedPropertyName: (value: P["ComputedPropertyName"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ComputedPropertyName"], Image>, Stop>;
+  readonly ConditionalExpression: (value: P["ConditionalExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ConditionalExpression"], Image>, Stop>;
+  readonly ConditionalTypeNode: (value: P["ConditionalTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ConditionalTypeNode"], Image>, Stop>;
+  readonly ConstructSignatureDeclaration: (value: P["ConstructSignatureDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ConstructSignatureDeclaration"], Image>, Stop>;
+  readonly ConstructorDeclaration: (value: P["ConstructorDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ConstructorDeclaration"], Image>, Stop>;
+  readonly ConstructorTypeNode: (value: P["ConstructorTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ConstructorTypeNode"], Image>, Stop>;
+  readonly Decorator: (value: P["Decorator"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["Decorator"], Image>, Stop>;
+  readonly DeleteExpression: (value: P["DeleteExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["DeleteExpression"], Image>, Stop>;
+  readonly ElementAccessExpression: (value: P["ElementAccessExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ElementAccessExpression"], Image>, Stop>;
+  readonly EnumDeclaration: (value: P["EnumDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["EnumDeclaration"], Image>, Stop>;
+  readonly EnumMember: (value: P["EnumMember"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["EnumMember"], Image>, Stop>;
+  readonly ExportAssignment: (value: P["ExportAssignment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ExportAssignment"], Image>, Stop>;
+  readonly ExportDeclaration: (value: P["ExportDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ExportDeclaration"], Image>, Stop>;
+  readonly ExportSpecifier: (value: P["ExportSpecifier"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ExportSpecifier"], Image>, Stop>;
+  readonly ExpressionWithTypeArguments: (value: P["ExpressionWithTypeArguments"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ExpressionWithTypeArguments"], Image>, Stop>;
+  readonly ForInOrOfStatement: (value: P["ForInOrOfStatement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ForInOrOfStatement"], Image>, Stop>;
+  readonly FunctionDeclaration: (value: P["FunctionDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["FunctionDeclaration"], Image>, Stop>;
+  readonly FunctionExpression: (value: P["FunctionExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["FunctionExpression"], Image>, Stop>;
+  readonly FunctionTypeNode: (value: P["FunctionTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["FunctionTypeNode"], Image>, Stop>;
+  readonly GetAccessorDeclaration: (value: P["GetAccessorDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["GetAccessorDeclaration"], Image>, Stop>;
+  readonly HeritageClause: (value: P["HeritageClause"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["HeritageClause"], Image>, Stop>;
+  readonly Identifier: (value: P["Identifier"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["Identifier"], Image>, Stop>;
+  readonly ImportAttribute: (value: P["ImportAttribute"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportAttribute"], Image>, Stop>;
+  readonly ImportClause: (value: P["ImportClause"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportClause"], Image>, Stop>;
+  readonly ImportDeclaration: (value: P["ImportDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportDeclaration"], Image>, Stop>;
+  readonly ImportEqualsDeclaration: (value: P["ImportEqualsDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportEqualsDeclaration"], Image>, Stop>;
+  readonly ImportSpecifier: (value: P["ImportSpecifier"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportSpecifier"], Image>, Stop>;
+  readonly ImportTypeNode: (value: P["ImportTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ImportTypeNode"], Image>, Stop>;
+  readonly IndexSignatureDeclaration: (value: P["IndexSignatureDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["IndexSignatureDeclaration"], Image>, Stop>;
+  readonly IndexedAccessTypeNode: (value: P["IndexedAccessTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["IndexedAccessTypeNode"], Image>, Stop>;
+  readonly InferTypeNode: (value: P["InferTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["InferTypeNode"], Image>, Stop>;
+  readonly InterfaceDeclaration: (value: P["InterfaceDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["InterfaceDeclaration"], Image>, Stop>;
+  readonly IntersectionTypeNode: (value: P["IntersectionTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["IntersectionTypeNode"], Image>, Stop>;
+  readonly JSDocAllType: (value: P["JSDocAllType"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocAllType"], Image>, Stop>;
+  readonly JSDocNameReference: (value: P["JSDocNameReference"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocNameReference"], Image>, Stop>;
+  readonly JSDocNonNullableType: (value: P["JSDocNonNullableType"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocNonNullableType"], Image>, Stop>;
+  readonly JSDocNullableType: (value: P["JSDocNullableType"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocNullableType"], Image>, Stop>;
+  readonly JSDocOptionalType: (value: P["JSDocOptionalType"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocOptionalType"], Image>, Stop>;
+  readonly JSDocSignature: (value: P["JSDocSignature"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocSignature"], Image>, Stop>;
+  readonly JSDocTypeExpression: (value: P["JSDocTypeExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocTypeExpression"], Image>, Stop>;
+  readonly JSDocTypeLiteral: (value: P["JSDocTypeLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocTypeLiteral"], Image>, Stop>;
+  readonly JSDocVariadicType: (value: P["JSDocVariadicType"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JSDocVariadicType"], Image>, Stop>;
+  readonly JsxAttributes: (value: P["JsxAttributes"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxAttributes"], Image>, Stop>;
+  readonly JsxClosingFragment: (value: P["JsxClosingFragment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxClosingFragment"], Image>, Stop>;
+  readonly JsxElement: (value: P["JsxElement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxElement"], Image>, Stop>;
+  readonly JsxExpression: (value: P["JsxExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxExpression"], Image>, Stop>;
+  readonly JsxFragment: (value: P["JsxFragment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxFragment"], Image>, Stop>;
+  readonly JsxNamespacedName: (value: P["JsxNamespacedName"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxNamespacedName"], Image>, Stop>;
+  readonly JsxOpeningElement: (value: P["JsxOpeningElement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxOpeningElement"], Image>, Stop>;
+  readonly JsxOpeningFragment: (value: P["JsxOpeningFragment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxOpeningFragment"], Image>, Stop>;
+  readonly JsxSelfClosingElement: (value: P["JsxSelfClosingElement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxSelfClosingElement"], Image>, Stop>;
+  readonly JsxText: (value: P["JsxText"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["JsxText"], Image>, Stop>;
+  readonly KeywordExpression: (value: P["KeywordExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["KeywordExpression"], Image>, Stop>;
+  readonly KeywordTypeNode: (value: P["KeywordTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["KeywordTypeNode"], Image>, Stop>;
+  readonly LiteralTypeNode: (value: P["LiteralTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["LiteralTypeNode"], Image>, Stop>;
+  readonly MappedTypeNode: (value: P["MappedTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["MappedTypeNode"], Image>, Stop>;
+  readonly MetaProperty: (value: P["MetaProperty"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["MetaProperty"], Image>, Stop>;
+  readonly MethodDeclaration: (value: P["MethodDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["MethodDeclaration"], Image>, Stop>;
+  readonly MethodSignatureDeclaration: (value: P["MethodSignatureDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["MethodSignatureDeclaration"], Image>, Stop>;
+  readonly ModuleDeclaration: (value: P["ModuleDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ModuleDeclaration"], Image>, Stop>;
+  readonly NamedTupleMember: (value: P["NamedTupleMember"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NamedTupleMember"], Image>, Stop>;
+  readonly NamespaceExport: (value: P["NamespaceExport"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NamespaceExport"], Image>, Stop>;
+  readonly NamespaceExportDeclaration: (value: P["NamespaceExportDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NamespaceExportDeclaration"], Image>, Stop>;
+  readonly NamespaceImport: (value: P["NamespaceImport"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NamespaceImport"], Image>, Stop>;
+  readonly NewExpression: (value: P["NewExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NewExpression"], Image>, Stop>;
+  readonly NoSubstitutionTemplateLiteral: (value: P["NoSubstitutionTemplateLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NoSubstitutionTemplateLiteral"], Image>, Stop>;
+  readonly NonNullExpression: (value: P["NonNullExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NonNullExpression"], Image>, Stop>;
+  readonly NumericLiteral: (value: P["NumericLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["NumericLiteral"], Image>, Stop>;
+  readonly ObjectLiteralExpression: (value: P["ObjectLiteralExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ObjectLiteralExpression"], Image>, Stop>;
+  readonly OmittedExpression: (value: P["OmittedExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["OmittedExpression"], Image>, Stop>;
+  readonly OptionalTypeNode: (value: P["OptionalTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["OptionalTypeNode"], Image>, Stop>;
+  readonly ParameterDeclaration: (value: P["ParameterDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ParameterDeclaration"], Image>, Stop>;
+  readonly ParenthesizedExpression: (value: P["ParenthesizedExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ParenthesizedExpression"], Image>, Stop>;
+  readonly ParenthesizedTypeNode: (value: P["ParenthesizedTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ParenthesizedTypeNode"], Image>, Stop>;
+  readonly PartiallyEmittedExpression: (value: P["PartiallyEmittedExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PartiallyEmittedExpression"], Image>, Stop>;
+  readonly PostfixUnaryExpression: (value: P["PostfixUnaryExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PostfixUnaryExpression"], Image>, Stop>;
+  readonly PrefixUnaryExpression: (value: P["PrefixUnaryExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PrefixUnaryExpression"], Image>, Stop>;
+  readonly PrivateIdentifier: (value: P["PrivateIdentifier"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PrivateIdentifier"], Image>, Stop>;
+  readonly PropertyAccessExpression: (value: P["PropertyAccessExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PropertyAccessExpression"], Image>, Stop>;
+  readonly PropertyAssignment: (value: P["PropertyAssignment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PropertyAssignment"], Image>, Stop>;
+  readonly PropertyDeclaration: (value: P["PropertyDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PropertyDeclaration"], Image>, Stop>;
+  readonly PropertySignatureDeclaration: (value: P["PropertySignatureDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["PropertySignatureDeclaration"], Image>, Stop>;
+  readonly QualifiedName: (value: P["QualifiedName"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["QualifiedName"], Image>, Stop>;
+  readonly RegularExpressionLiteral: (value: P["RegularExpressionLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["RegularExpressionLiteral"], Image>, Stop>;
+  readonly RestTypeNode: (value: P["RestTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["RestTypeNode"], Image>, Stop>;
+  readonly SatisfiesExpression: (value: P["SatisfiesExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SatisfiesExpression"], Image>, Stop>;
+  readonly SetAccessorDeclaration: (value: P["SetAccessorDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SetAccessorDeclaration"], Image>, Stop>;
+  readonly ShorthandPropertyAssignment: (value: P["ShorthandPropertyAssignment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ShorthandPropertyAssignment"], Image>, Stop>;
+  readonly SourceFile: (value: P["SourceFile"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SourceFile"], Image>, Stop>;
+  readonly SpreadAssignment: (value: P["SpreadAssignment"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SpreadAssignment"], Image>, Stop>;
+  readonly SpreadElement: (value: P["SpreadElement"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SpreadElement"], Image>, Stop>;
+  readonly StringLiteral: (value: P["StringLiteral"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["StringLiteral"], Image>, Stop>;
+  readonly SyntheticReferenceExpression: (value: P["SyntheticReferenceExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["SyntheticReferenceExpression"], Image>, Stop>;
+  readonly TaggedTemplateExpression: (value: P["TaggedTemplateExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TaggedTemplateExpression"], Image>, Stop>;
+  readonly TemplateExpression: (value: P["TemplateExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TemplateExpression"], Image>, Stop>;
+  readonly TemplateLiteralTypeNode: (value: P["TemplateLiteralTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TemplateLiteralTypeNode"], Image>, Stop>;
+  readonly TemplateLiteralTypeSpan: (value: P["TemplateLiteralTypeSpan"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TemplateLiteralTypeSpan"], Image>, Stop>;
+  readonly ThisTypeNode: (value: P["ThisTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["ThisTypeNode"], Image>, Stop>;
+  readonly TupleTypeNode: (value: P["TupleTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TupleTypeNode"], Image>, Stop>;
+  readonly TypeAliasDeclaration: (value: P["TypeAliasDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeAliasDeclaration"], Image>, Stop>;
+  readonly TypeAssertion: (value: P["TypeAssertion"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeAssertion"], Image>, Stop>;
+  readonly TypeLiteralNode: (value: P["TypeLiteralNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeLiteralNode"], Image>, Stop>;
+  readonly TypeOfExpression: (value: P["TypeOfExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeOfExpression"], Image>, Stop>;
+  readonly TypeOperatorNode: (value: P["TypeOperatorNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeOperatorNode"], Image>, Stop>;
+  readonly TypeParameterDeclaration: (value: P["TypeParameterDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeParameterDeclaration"], Image>, Stop>;
+  readonly TypePredicateNode: (value: P["TypePredicateNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypePredicateNode"], Image>, Stop>;
+  readonly TypeQueryNode: (value: P["TypeQueryNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeQueryNode"], Image>, Stop>;
+  readonly TypeReferenceNode: (value: P["TypeReferenceNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["TypeReferenceNode"], Image>, Stop>;
+  readonly UnionTypeNode: (value: P["UnionTypeNode"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["UnionTypeNode"], Image>, Stop>;
+  readonly VariableDeclaration: (value: P["VariableDeclaration"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["VariableDeclaration"], Image>, Stop>;
+  readonly VariableDeclarationList: (value: P["VariableDeclarationList"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["VariableDeclarationList"], Image>, Stop>;
+  readonly VoidExpression: (value: P["VoidExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["VoidExpression"], Image>, Stop>;
+  readonly YieldExpression: (value: P["YieldExpression"]) => SyntaxCopyResult<PreparedSyntaxSlot<P["YieldExpression"], Image>, Stop>;
+}
+
+export interface SyntaxImage<P extends Phase> {
+  readonly nodeOf: (node: SyntaxNode<P>) => SyntaxNode<P> | null;
+  readonly statementOf: (node: Statement<P>) => Statement<P> | null;
+  readonly typeNodeOf: (node: TypeNode<P>) => TypeNode<P> | null;
+  readonly modifierOf: (node: ModifierLike<P>) => ModifierLike<P> | null;
+  readonly sourceFileOf: (node: SourceFile<P>) => SourceFile<P> | null;
+  readonly bodyRootOf: (node: SyntaxNode<P>) => BodyRoot<P> | null;
+  readonly parameterOf: (node: ParameterDeclaration<P>) => ParameterDeclaration<P> | null;
+}
+
+export type SyntaxExpressionImage<P extends Phase> = (expression: Expression<P>) => Expression<P>;
+
+export type SyntaxInitializerImage<P extends Phase, Image> = (
+  owner: DefaultInitializerOwner<P>, expression: SyntaxExpressionImage<P>, image: Image,
+) => P["DefaultInitializer"];
+
+export type SyntaxCallArgumentsImage<P extends Phase> = (
+  call: CallExpression<P>, expression: SyntaxExpressionImage<P>,
+) => SyntaxCallArguments<P>;
+
+export interface SyntaxMaterialization<P extends Phase, Image> {
+  readonly postorder: Iterable<SyntaxNode<P>>;
+  readonly wireOf: (node: SyntaxNode<P>) => number | undefined;
+  readonly copyInitializer: SyntaxInitializerImage<P, Image>;
+  readonly copyCallArguments: SyntaxCallArgumentsImage<P>;
+  readonly structure: (node: RetainedSyntaxNode<P>) => SyntaxStructureReceipt<P>;
+}
+
+export type CopySyntaxForest = <Stop, Image>(
+  syntax: SyntaxForest<CheckedPhase>, phase: SyntaxPhaseCopy<CheckedPhase, Stop, Image>,
+  beforeNode: (node: HirNode) => Stop | null, image: Image,
+) => SyntaxCopyResult<SyntaxImage<CheckedPhase>, Stop>;
+
+export type FinishSyntaxCopy<P extends Phase, Stop, Image> = (image: Image) => SyntaxCopyResult<SyntaxImage<P>, Stop>;
+
+export type PrepareSyntaxCopy = <P extends Phase, Stop, Image>(
+  phase: SyntaxPhaseCopy<P, Stop, Image>, beforeNode: (node: SyntaxNode<P>) => Stop | null,
+  discover: (prepare: (node: SyntaxNode<P>, ordinal: number) => Stop | null) => SyntaxCopyResult<SyntaxMaterialization<P, Image>, Stop>,
+) => SyntaxCopyResult<FinishSyntaxCopy<P, Stop, Image>, Stop>;
+
+export interface CheckedProjection<Stop> {
+  readonly admit: (work: number, createdRecords: number) => Stop | null;
+  readonly syntaxNode: (node: HirNode) => Stop | null;
+  readonly type: (type: TyId) => SyntaxCopyResult<TyId, Stop>;
+  readonly signature: (signature: SigId) => SyntaxCopyResult<SigId, Stop>;
+  readonly bindings: (bindings: BindingVector) => SyntaxCopyResult<BindingVector, Stop>;
+  readonly parameter: (parameter: TypeParameter) => SyntaxCopyResult<TypeParameter, Stop>;
+  readonly component: (component: TypeComponent) => SyntaxCopyResult<TypeComponent, Stop>;
+  readonly core: (capture: HirCoreCapture) => SyntaxCopyResult<HirCoreCapture, Stop>;
+}
+
+export interface CheckedModuleImage {
+  readonly module: HirModule;
+  readonly syntax: SyntaxImage<CheckedPhase>;
+}
+
+export interface CheckedContentImage<Stop> {
+  readonly syntax: SyntaxImage<CheckedPhase>;
+  readonly projectModule: (module: HirModule) => SyntaxCopyResult<CheckedModuleImage, Stop>;
+}
+
+export type CopyCheckedContent = <Stop>(
+  forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
+) => SyntaxCopyResult<CheckedContentImage<Stop>, Stop>;
+
+export type ProjectCheckedContent = <Stop, SupplyStop>(
+  candidate: Iterable<SyntaxRootSlot<CheckedPhase>> | null,
+  walk: SyntaxWalkAdmission<CheckedPhase, Stop>, project: CheckedProjection<Stop>,
+  independent: (candidate: SyntaxImage<CheckedPhase> | null) =>
+    SyntaxCopyResult<Iterable<SyntaxRootSlot<CheckedPhase>> | null, Stop | SupplyStop>,
+) => SyntaxCopyResult<CheckedContentImage<Stop> | null, Stop | SupplyStop>;
+
+export type CopyCheckedModule = <Stop>(
+  module: HirModule, forest: SyntaxForest<CheckedPhase>, project: CheckedProjection<Stop>,
+) => SyntaxCopyResult<CheckedModuleImage, Stop>;
+
+export interface SyntaxWalkAdmission<P extends Phase, Stop> {
+  readonly root: () => Stop | null;
+  readonly edge: () => Stop | null;
+  readonly node: (node: SyntaxNode<P>) => Stop | null;
+  readonly initializer: (node: DefaultInitializerOwner<P>) => Stop | null;
+  readonly structure: (node: RetainedSyntaxNode<P>) => Stop | null;
+  readonly list: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null;
+}
+
+export type WalkSyntaxForest = <P extends OrdinarySyntaxPhase<P>, Stop>(
+  roots: Iterable<SyntaxRootSlot<P>>,
+  admission: SyntaxWalkAdmission<P, Stop>,
+) => { readonly kind: "complete"; readonly value: SyntaxForest<P> } | Stop;

@@ -7,7 +7,7 @@ import { hirArrayData as arrayData, hirFieldData as fieldData, hirIdentityData a
   hirNullableData as nullableData, hirRecordData as recordData, hirScalarData as scalarData,
   hirBodyIdData as bodyData, hirCandidateIdData as candidateIdData, hirDefIdData as definitionData,
   hirLocalIdData as localIdData, hirNodeIdData as nodeIdData, hirNodeRefData as nodeRefData,
-  hirSourceRefData as sourceRefData, hirLocalRefData as localRefData, hirOriginData as originData,
+  hirSourceRefData as sourceRefData, hirItemRefData as itemRefData, hirLocalRefData as localRefData, hirOriginData as originData,
   hirSigIdData as signatureData, hirTyIdData as typeData } from "./walk.js";
 import { hirSyntaxData } from "./text-syntax.js";
 import { causeData } from "./text-causes.js";
@@ -78,6 +78,8 @@ function memberOriginData(value: Types.MemberOrigin): HirDataWork {
   switch (value.kind) {
     case "declared": return recordData(value.kind, value, () => [fieldData("declaration", definitionData(value.declaration))]);
     case "class-prototype": return recordData(value.kind, value, () => [fieldData("owner", definitionData(value.owner))]);
+    case "intrinsic": return recordData(value.kind, value, () => [fieldData("symbol", scalarData(value.symbol))]);
+    case "source-member": return recordData(value.kind, value, () => [fieldData("occurrence", nodeRefData(value.occurrence))]);
     case "mapped": return recordData(value.kind, value, () => [fieldData("owner", sourceRefData(value.owner)), fieldData("key", memberKeyData(value.key))]);
   }
 }
@@ -180,6 +182,7 @@ function importTargetData(value: Hir.ImportTarget): HirDataWork {
 function resolutionData(value: Hir.HirResolution): HirDataWork {
   switch (value.kind) {
     case "local": return recordData(value.kind, value, () => [fieldData("local", localRefData(value.local))], { kind: "HirResolution", value });
+    case "intrinsic-value": return recordData(value.kind, value, () => [fieldData("intrinsic", scalarData(value.intrinsic))], { kind: "HirResolution", value });
     case "unavailable": return recordData(value.kind, value, () => [fieldData("reason", scalarData(value.reason)), fieldData("causes", arrayData(value.causes, causeData))], { kind: "HirResolution", value });
     default: return bindingTargetData(value);
   }
@@ -223,10 +226,30 @@ function candidateData(value: Hir.HirCandidate): HirDataWork {
 }
 
 function applicationData(value: Hir.HirApplication): HirDataWork {
-  return recordData(value.kind, value, () => [fieldData("receiver", nullableData(value.receiver, nodeIdData)),
+  const { kind } = value;
+  return recordData(kind, value, () => [fieldData("receiver", nullableData(value.receiver, nodeIdData)),
     fieldData("arguments", arrayData(value.arguments, argumentData)), fieldData("typeArguments", arrayData(value.typeArguments, typeData)),
     fieldData("candidates", capturedData(value.candidates, candidateIdData)),
-    fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData)))]);
+    fieldData("resolvedSignature", capturedData(value.resolvedSignature, slot => nullableData(slot, signatureData))),
+    kind === "construct" || kind === "base-initialization" ? fieldData("selection", nullableData(value.selection, constructSelectionData))
+      : fieldData("authoredOffers", nullableData(value.authoredOffers, authoredOffersData))]);
+}
+
+function constructSelectionData(value: Hir.HirConstructSelection): HirDataWork {
+  return recordData("HirConstructSelection", value, () => [
+    fieldData("targetClass", itemRefData(value.targetClass)), fieldData("instance", typeData(value.instance)),
+    fieldData("offer", signatureData(value.offer)), fieldData("originalSignature", signatureData(value.originalSignature)),
+    fieldData("originalOwner", itemRefData(value.originalOwner)),
+  ]);
+}
+
+function authoredOffersData(value: Hir.HirAuthoredOffers): HirDataWork {
+  return recordData("HirAuthoredOffers", value, () => [
+    fieldData("declarations", arrayData(value.declarations, row => recordData("HirDeclaredOffer", row, () => [
+      fieldData("declaration", definitionData(row.declaration)), fieldData("signature", signatureData(row.signature)),
+    ]))),
+    fieldData("selected", scalarData(value.selected)),
+  ]);
 }
 
 function candidateListData(value: Hir.HirCandidateList): HirDataWork {
@@ -250,7 +273,7 @@ function protocolData(value: Hir.HirProtocolFact): HirDataWork {
 function placeBaseData(value: Hir.HirStoragePlace["base"]): HirDataWork {
   switch (value.kind) {
     case "root": return recordData(value.kind, value, () => [fieldData("resolution", resolutionData(value.resolution))]);
-    case "place": return recordData(value.kind, value, () => [fieldData("node", nodeIdData(value.node))]);
+    case "place": case "receiver": return recordData(value.kind, value, () => [fieldData("node", nodeIdData(value.node))]);
   }
 }
 
@@ -286,16 +309,13 @@ function memoryData(value: Hir.HirMemoryLayoutCapture | Hir.HirMemoryFieldCaptur
       fieldData("declaration", capturedData(value.declaration, definitionData)), fieldData("fingerprint", capturedData(value.fingerprint, scalarData)),
       fieldData("byteOrder", capturedData(value.byteOrder, scalarData)), fieldData("addressWidth", capturedData(value.addressWidth, scalarData))]);
     case "value": return recordData(value.kind, value, () => [...memoryFields(value), fieldData("geometry", geometryData(value.geometry)),
-      fieldData("fieldsExpression", nullableData(value.fieldsExpression, sourceRefData)), fieldData("fields", capturedData(value.fields, refs => arrayData(refs, sourceRefData)))]);
+      fieldData("fieldExpressions", arrayData(value.fieldExpressions, sourceRefData)), fieldData("fields", capturedData(value.fields, refs => arrayData(refs, sourceRefData)))]);
     case "array": return recordData(value.kind, value, () => [...memoryFields(value), fieldData("geometry", geometryData(value.geometry)),
       fieldData("extentExpression", nullableData(value.extentExpression, sourceRefData)), fieldData("length", capturedData(value.length, scalarData)),
       fieldData("runtimeBase", capturedData(value.runtimeBase, scalarData)), fieldData("elementExpression", nullableData(value.elementExpression, sourceRefData)),
       fieldData("element", capturedData(value.element, sourceRefData))]);
     case "field": return recordData(value.kind, value, () => [...memoryFields(value), fieldData("source", capturedData(value.source, typeData)),
-      fieldData("selector", sourceRefData(value.selector)), fieldData("selection", capturedData(value.selection, sourceRefData)),
-      fieldData("key", capturedData(value.key, memberKeyData)), fieldData("origins", capturedData(value.origins, refs => arrayData(refs, memberOriginData))),
-      fieldData("selectedDeclarations", capturedData(value.selectedDeclarations, refs => arrayData(refs, definitionData))),
-      fieldData("primary", capturedData(value.primary, slot => nullableData(slot, definitionData))), fieldData("value", capturedData(value.value, typeData)),
+      fieldData("selector", sourceRefData(value.selector)), fieldData("value", capturedData(value.value, typeData)),
       fieldData("fieldLayoutExpression", nullableData(value.fieldLayoutExpression, sourceRefData)), fieldData("fieldLayout", capturedData(value.fieldLayout, sourceRefData)),
       fieldData("byteOffsetExpression", nullableData(value.byteOffsetExpression, sourceRefData)), fieldData("byteOffset", capturedData(value.byteOffset, scalarData)),
       fieldData("byteAlignmentExpression", nullableData(value.byteAlignmentExpression, sourceRefData)), fieldData("byteAlignment", capturedData(value.byteAlignment, scalarData))]);
@@ -327,6 +347,9 @@ function markersData(value: Hir.HirMarkersCapture): HirDataWork {
     fieldData("defaultValue", nullableData(value.defaultValue, record => recordData("Record", record, () => [
       fieldData("typeNode", sourceRefData(record.typeNode)), fieldData("type", capturedData(record.type, typeData)),
     ]))), fieldData("jsString", scalarData(value.jsString)),
+    fieldData("application", capturedData(value.application, application => nullableData(application, marker =>
+      recordData("HirMarkerApplication", marker, () => [fieldData("role", scalarData(marker.role)),
+        fieldData("occurrence", nodeRefData(marker.occurrence)), fieldData("declaration", definitionData(marker.declaration))])))),
   ]);
 }
 
@@ -518,6 +541,7 @@ function nameFields(value: Hir.CheckedName): readonly HirDataField[] {
     case "assignment-target": return [fieldData("resolution", resolutionData(value.resolution)), fieldData("views", viewsData(value.views)),
       fieldData("place", capturedData(value.place, placeData)), fieldData("access", scalarData(value.access))];
     case "declaration-name": return [fieldData("declaration", declarationTargetData(value.declaration))];
+    case "enum-qualifier": return [fieldData("resolution", resolutionData(value.resolution)), fieldData("nominal", definitionData(value.nominal))];
     case "property-name": return propertyFields(value);
     case "type-name": return [fieldData("resolution", resolutionData(value.resolution))];
     case "binding-name": return [fieldData("binding", sourceRefData(value.binding))];
@@ -566,7 +590,8 @@ function instantiationData(value: Hir.CheckedInstantiation): HirDataWork {
   switch (value.role) {
     case "value": return recordData("CheckedInstantiation", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)), fieldData("value", valueData(value.value))]);
     case "heritage": return recordData("CheckedInstantiation", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)),
-      fieldData("type", capturedData(value.type, typeData)), fieldData("definition", capturedData(value.definition, definitionData))]);
+      fieldData("type", capturedData(value.type, typeData)),
+      fieldData("declarations", capturedData(value.declarations, ids => arrayData(ids, definitionData)))]);
   }
 }
 
@@ -574,6 +599,8 @@ function aggregateData(value: Hir.CheckedAggregate): HirDataWork {
   switch (value.role) {
     case "value": return recordData("CheckedAggregate", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)), fieldData("value", valueData(value.value))]);
     case "assignment-pattern": return recordData("CheckedAggregate", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)), fieldData("views", viewsData(value.views))]);
+    case "layout-quote": return recordData("CheckedAggregate", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)),
+      fieldData("call", nodeRefData(value.call)), fieldData("views", viewsData(value.views))]);
   }
 }
 
@@ -582,16 +609,19 @@ function applicationNodeData(value: Hir.CheckedApplication): HirDataWork {
 }
 
 function memberFields(value: Hir.CheckedMember): readonly HirDataField[] {
+  if (value.role === "enum-member" || value.role === "array-extent")
+    return [fieldData("value", valueData(value.value)), fieldData("selectedMember", itemRefData(value.selectedMember))];
+  const origins = fieldData("origins", capturedData(value.origins, origins => arrayData(origins, memberOriginData)));
+  const accessor = fieldData("accessor", capturedData(value.accessor, selected => nullableData(selected, applicationData)));
   switch (value.role) {
-    case "value": return [fieldData("value", valueData(value.value))];
-    case "assignment-target": return [fieldData("views", viewsData(value.views)), fieldData("place", capturedData(value.place, placeData)), fieldData("access", scalarData(value.access))];
+    case "value": return [fieldData("value", valueData(value.value)), origins, accessor];
+    case "assignment-target": return [fieldData("views", viewsData(value.views)), fieldData("place", capturedData(value.place, placeData)),
+      fieldData("access", scalarData(value.access)), origins, accessor];
   }
 }
 
 function memberData(value: Hir.CheckedMember): HirDataWork {
-  return recordData("CheckedMember", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)), ...memberFields(value),
-    fieldData("origins", capturedData(value.origins, origins => arrayData(origins, memberOriginData))),
-    fieldData("accessor", capturedData(value.accessor, accessor => nullableData(accessor, applicationData)))]);
+  return recordData("CheckedMember", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)), ...memberFields(value)]);
 }
 
 function protocolNodeData(value: Hir.CheckedProtocol): HirDataWork {
@@ -600,6 +630,16 @@ function protocolNodeData(value: Hir.CheckedProtocol): HirDataWork {
 
 function closureData(value: Hir.CheckedClosure): HirDataWork {
   return recordData("CheckedClosure", value, () => [...valueFields(value), ...coreFields(value), fieldData("body", bodyData(value.body)), fieldData("captures", arrayData(value.captures, localRefData))]);
+}
+
+function fieldSelectorData(value: Hir.CheckedFieldSelector): HirDataWork {
+  return recordData("CheckedFieldSelector", value, () => [...declarationFields(value), fieldData("role", scalarData(value.role)),
+    fieldData("call", nodeRefData(value.call)), fieldData("views", viewsData(value.views)), fieldData("formal", itemRefData(value.formal)), fieldData("selection", nodeRefData(value.selection)),
+    fieldData("ownerType", typeData(value.ownerType)), fieldData("valueType", typeData(value.valueType)), fieldData("member",
+      recordData("MemberStorageSelection", value.member, () => [fieldData("key", memberKeyData(value.member.key)),
+        fieldData("origins", arrayData(value.member.origins, memberOriginData)),
+        fieldData("selectedDeclarations", arrayData(value.member.selectedDeclarations, definitionData)),
+        fieldData("primary", nullableData(value.member.primary, definitionData)), fieldData("bindings", bindingsData(value.member.bindings))]))]);
 }
 
 function checkedTypeData(value: Hir.CheckedType): HirDataWork {
@@ -623,12 +663,8 @@ function callableData(value: Hir.CheckedCallable): HirDataWork {
     fieldData("signatures", arrayData(value.signatures, endpointData)), fieldData("body", nullableData(value.body, bodyData))]);
 }
 
-function heritageData(value: Hir.HirHeritage): HirDataWork {
-  return recordData("HirHeritage", value, () => [fieldData("role", scalarData(value.role)), fieldData("type", typeData(value.type))]);
-}
-
 function classFields(value: Hir.CheckedClass): readonly HirDataField[] {
-  return [fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("heritage", arrayData(value.heritage, heritageData)), fieldData("members", arrayData(value.members, definitionData))];
+  return [fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("members", arrayData(value.members, definitionData))];
 }
 
 function classData(value: Hir.CheckedClass): HirDataWork { return recordData("CheckedClass", value, () => [...declarationFields(value), ...classFields(value)]); }
@@ -641,12 +677,31 @@ function typeAliasData(value: Hir.CheckedTypeAlias): HirDataWork {
   return recordData("CheckedTypeAlias", value, () => [...declarationFields(value), fieldData("parameters", arrayData(value.parameters, parameterData)), fieldData("type", capturedData(value.type, typeData))]);
 }
 
-function variableData(value: Hir.CheckedVariable): HirDataWork {
-  return recordData("CheckedVariable", value, () => [...declarationFactsFields(value), fieldData("declaration", declarationTargetData(value.declaration)),
-    fieldData("declaredType", capturedData(value.declaredType, slot => nullableData(slot, typeData))), fieldData("initializer", nullableData(value.initializer, bodyData))]);
+function variableFields(value: Hir.CheckedVariable) {
+  return [...declarationFactsFields(value), fieldData("declaration", declarationTargetData(value.declaration)),
+    fieldData("declaredType", capturedData(value.declaredType, slot => nullableData(slot, typeData))),
+    fieldData("inferredTypeBound", nullableData(value.inferredTypeBound, bound => capturedData(bound, operand =>
+      typeof operand === "number" ? typeData(operand) : recordData("InferredStorageBound", operand,
+        () => [fieldData("type", typeData(operand.type)), fieldData("alias", definitionData(operand.alias)),
+          fieldData("sources", nullableData(operand.sources, sources => arrayData(sources, localIdData)))])))),
+    fieldData("initializer", nullableData(value.initializer, bodyData))];
 }
 
-function enumData(value: Hir.CheckedEnum): HirDataWork { return recordData("CheckedEnum", value, () => [...declarationFields(value), fieldData("members", arrayData(value.members, definitionData))]); }
+function variableData(value: Hir.CheckedVariable): HirDataWork {
+  return recordData("CheckedVariable", value, () => variableFields(value));
+}
+
+function enumMemberData(value: Hir.CheckedEnumMember): HirDataWork {
+  return recordData("CheckedEnumMember", value, () => [...variableFields(value), fieldData("valueSource",
+    nullableData(value.valueSource, source => recordData("EnumValueSource", source, () => [
+      fieldData("definition", definitionData(source.definition)), fieldData("body", bodyData(source.body)),
+    ])))]);
+}
+
+function enumData(value: Hir.CheckedEnum): HirDataWork {
+  return recordData("CheckedEnum", value, () => [...declarationFields(value), fieldData("nominal", definitionData(value.nominal)),
+    fieldData("members", arrayData(value.members, definitionData))]);
+}
 function namespaceData(value: Hir.CheckedNamespace): HirDataWork { return recordData("CheckedNamespace", value, () => [...declarationFields(value), fieldData("members", arrayData(value.members, definitionData))]); }
 
 function importData(value: Hir.CheckedImport): HirDataWork {
@@ -691,7 +746,7 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
     case "WhileStatement": case "ForStatement": case "BreakStatement": case "ContinueStatement":
     case "ReturnStatement": case "WithStatement": case "SwitchStatement": case "CaseBlock":
     case "CaseClause": case "DefaultClause": case "ThrowStatement": case "TryStatement":
-    case "CatchClause": case "DebuggerStatement": case "LabeledStatement": case "ExpressionStatement":
+    case "CatchClause": case "DebuggerStatement": case "ExcludedExpression": case "LabeledStatement": case "ExpressionStatement":
     case "Block": case "VariableStatement": case "MissingDeclaration": case "HeritageClause":
     case "ModuleBlock": case "NotEmittedStatement": case "NotEmittedTypeElement": case "ExternalModuleReference":
     case "NamedImports": case "NamedExports": case "SemicolonClassElement": case "TemplateSpan":
@@ -742,7 +797,13 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
       return scalarData(node.tsonic);
     case "ForInStatement": case "ForOfStatement":
       return iterationData(node.tsonic);
-    case "VariableDeclaration": case "Parameter": case "EnumMember": case "PropertySignature":
+    case "EnumMember": return enumMemberData(node.tsonic);
+    case "VariableDeclaration": {
+      const value = node.tsonic;
+      return "declaration" in value ? variableData(value) : recordData("CheckedPatternVariable", value, () =>
+        [...coreFields(value), fieldData("parent", definitionData(value.parent)), fieldData("declaredType", capturedData(value.declaredType, slot => nullableData(slot, typeData)))]);
+    }
+    case "Parameter": case "PropertySignature":
     case "PropertyDeclaration":
       return variableData(node.tsonic);
     case "VariableDeclarationList":
@@ -787,7 +848,9 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
       return unaryData(node.tsonic);
     case "YieldExpression": case "SpreadElement": case "AwaitExpression":
       return protocolNodeData(node.tsonic);
-    case "ArrowFunction": case "FunctionExpression":
+    case "ArrowFunction":
+      return "role" in node.tsonic ? fieldSelectorData(node.tsonic) : closureData(node.tsonic);
+    case "FunctionExpression":
       return closureData(node.tsonic);
     case "PropertyAccessExpression": case "ElementAccessExpression":
       return memberData(node.tsonic);
@@ -799,8 +862,8 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
     case "InferType": case "ArrayType": case "IndexedAccessType": case "TypeReference":
     case "LiteralType": case "ThisType": case "TypePredicate": case "TypeQuery":
     case "MappedType": case "TypeLiteral": case "TupleType": case "NamedTupleMember":
-    case "OptionalType": case "RestType": case "ParenthesizedType": case "FunctionType":
-    case "ConstructorType": case "TemplateLiteralType": case "TemplateLiteralTypeSpan": case "JSDocTypeExpression":
+    case "OptionalType": case "RestType": case "ParenthesizedType":
+    case "TemplateLiteralType": case "TemplateLiteralTypeSpan": case "JSDocTypeExpression":
     case "JSDocNonNullableType": case "JSDocNullableType": case "JSDocAllType": case "JSDocVariadicType":
     case "JSDocOptionalType": case "JSDocSignature": case "JSDocNameReference": case "ImportType":
     case "JSDocTypeLiteral": case "AnyKeyword": case "BigIntKeyword": case "BooleanKeyword":
@@ -808,6 +871,11 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
     case "StringKeyword": case "SymbolKeyword": case "UndefinedKeyword": case "UnknownKeyword":
     case "VoidKeyword":
       return checkedTypeData(node.tsonic);
+    case "FunctionType": case "ConstructorType": {
+      const value = node.tsonic;
+      return recordData("CheckedCallableType", value, () => [...declarationFields(value),
+        fieldData("type", capturedData(value.type, typeData)), fieldData("referencedDefinitions", arrayData(value.referencedDefinitions, definitionData))]);
+    }
     case "ExpressionWithTypeArguments":
       return instantiationData(node.tsonic);
     case "SourceFile":
@@ -889,7 +957,8 @@ function bindingTargetData(value: Hir.HirBindingTarget): HirDataWork {
 }
 
 export function hirModuleExportData(value: Hir.HirModuleExport): HirDataWork {
-  return recordData("HirModuleExport", value, () => [fieldData("name", scalarData(value.name)), fieldData("target", hirExportTargetData(value.target))]);
+  return recordData("HirModuleExport", value, () => [fieldData("name", scalarData(value.name)), fieldData("target", hirExportTargetData(value.target)),
+    fieldData("typeOnlyStar", nullableData(value.typeOnlyStar, sourceRefData))]);
 }
 
 export function hirModuleBindingData(value: Hir.HirModuleBinding): HirDataWork {
@@ -900,10 +969,20 @@ export function hirItemsData(value: readonly Hir.HirDeclarationEntry[]): HirData
 export function hirDiagnosticsData(value: readonly Diag.Diagnostic[]): HirDataWork { return arrayData(value, diagnosticData); }
 export function hirObligationsData(value: readonly Hir.HirDiagnosticRoot[]): HirDataWork { return arrayData(value, diagnosticRootData); }
 
+function callableFamilyData(value: Hir.HirCallableFamily): HirDataWork {
+  return recordData("HirCallableFamily", value, () => [
+    fieldData("implementation", definitionData(value.implementation)),
+    fieldData("headers", arrayData(value.headers, definitionData)),
+  ]);
+}
+
 export function hirModuleData(value: Hir.HirModule): HirRecordWork {
   return recordData("HirModule", value, () => [fieldData("module", identityData("mod", value.module)), fieldData("tree", hirNodeData(value.tree)),
     fieldData("items", hirItemsData(value.items)), fieldData("bodies", arrayData(value.bodies, hirBodyData)),
     fieldData("exports", arrayData(value.exports, hirModuleExportData)), fieldData("bindings", arrayData(value.bindings, hirModuleBindingData)),
+    fieldData("moduleLinks", arrayData(value.moduleLinks, link => recordData("HirModuleLink", link, () => [
+      fieldData("declaration", identityData("n", link.declaration)), fieldData("evaluation", scalarData(link.evaluation))]))),
+    fieldData("callableFamilies", arrayData(value.callableFamilies, callableFamilyData)),
     fieldData("checkerDiagnostics", hirDiagnosticsData(value.checkerDiagnostics)), fieldData("obligations", hirObligationsData(value.obligations))]);
 }
 

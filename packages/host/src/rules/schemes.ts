@@ -1,15 +1,20 @@
-import type { Result } from "../diag/contract.js";
-import type { GroupId, NodeRef, TyId } from "../ids/contract.js";
+import type { ErrorValue, Result } from "../diag/contract.js";
+import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
-  AtomicContribution, ConstraintScheme, ContributionKey, FlowConstraint, InferenceValue, OperatorConstraint, VariableBound,
+  AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
+  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, TypeEvidence } from "../ir-types/contract.js";
-import { internType, readType } from "../ir-types/index.js";
+import type { CategoryEvidence, MemberOrigin, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
+  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
-import { decideEmbedding } from "./embed.js";
+import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
+import { MemberSuspension } from "./member-pause.js";
+import type { MemberDestination, MemberOwner, MemberStep } from "./member-pause.js";
 
 export function variableOf(deps: RulesDeps, type: TyId, occurrence: NodeRef, group: GroupId | null): number | null {
   const term = readType(deps.types, type);
@@ -44,8 +49,10 @@ function resultCategory(operands: readonly TypeEvidence[]): CategoryEvidence {
   return operands.every(operand => operand.category.kind === "known" && operand.category.category === category) ? first : { kind: "dynamic" };
 }
 
-function resultEvidence(type: TyId, occurrence: NodeRef, operands: readonly TypeEvidence[]): TypeEvidence {
-  const category = resultCategory(operands);
+function resultEvidence(deps: RulesDeps, type: TyId, occurrence: NodeRef, operands: readonly TypeEvidence[]): TypeEvidence {
+  const selected = readType(deps.types, type);
+  const category: CategoryEvidence = selected.kind === "primitive" && selected.primitive === "bool"
+    ? { kind: "known", category: "boolean" } : resultCategory(operands);
   return {
     type, component: { kind: "body", value: occurrence }, category,
     numeric: { producer: occurrence, kind: "operation", category, authored: null },
@@ -57,7 +64,88 @@ function bound(key: ContributionKey, variable: number, kind: VariableBound["kind
   return { contribution: key, variable, kind, value: value.value, error: value.error };
 }
 
-export function operatorScheme(deps: RulesDeps): ConstraintScheme<OperatorConstraint> {
+export function decideIndex(deps: RulesDeps, input: IndexInput): IndexDecision {
+  const selected = selectIndex(deps, input);
+  if (selectedIndexResult(selected) !== input.result)
+    return notDecidedYet("an indexed view other than its selected array storage", input.context.origin);
+  return selected;
+}
+
+function selectedIndexResult(index: IndexDecision): TyId {
+  const result = index.read ?? index.write;
+  return result ?? callerDefect("a selected native index must reach its element storage", null);
+}
+
+function selectIndex(deps: RulesDeps, input: Omit<IndexInput, "result">): IndexDecision {
+  const receiver = readType(deps.types, input.receiver.type);
+  if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
+    return notDecidedYet("the selected indexing law of a non-array receiver", input.context.origin);
+  const key = readType(deps.types, input.key.type);
+  if (key.kind !== "primitive" || !isNativeIntegerPrimitive(key.primitive))
+    return notDecidedYet("an array index without a selected native integer", input.context.origin);
+  if (input.access !== "read" && receiver.kind === "array" && receiver.readonly)
+    return notDecidedYet("an indexed view other than its selected array storage", input.context.origin);
+  const holding = nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, receiver.kind);
+  if (holding === null) return notDecidedYet("an index without its actual selected receiver holding", input.context.origin);
+  return { carrier: receiver.kind, holding, receiver: input.receiver.type, key: input.key.type,
+    read: input.access === "write" ? null : receiver.element, write: input.access === "read" ? null : receiver.element,
+    failure: receiver.kind === "array" ? deps.selectedNativeFacts.arrayIndexFailure : deps.selectedNativeFacts.fixedArrayIndexFailure,
+    writeCheck: input.access === "read" ? null : deps.selectedNativeFacts.destinationCheck };
+}
+
+export function indexScheme(deps: RulesDeps): IndexContributionScheme {
+  return {
+    enumerate: ({ constraint, group, reference }) => {
+      const reads = new Set<number>();
+      for (const type of [constraint.receiver, constraint.key]) {
+        const variable = variableOf(deps, type, constraint.occurrence, group);
+        if (variable !== null) reads.add(variable);
+      }
+      const result = variableOf(deps, constraint.result, constraint.occurrence, group);
+      return one({ node: constraint.occurrence, candidate: null, role: { kind: "index" } },
+        [...reads].sort((left, right) => left - right), result === null ? [] : [result], reference);
+    },
+    evaluate: ({ constraint, evidence, reads, origin, contribution }) => {
+      const operands = positions(deps, evidence, [constraint.receiver, constraint.key, constraint.result], constraint.occurrence);
+      const resolve = (value: InferenceValue | undefined): InferenceValue => {
+        if (value === undefined) return callerDefect("an index requires both actual operand positions", origin);
+        const variable = variableOf(deps, value.value.type, constraint.occurrence, null);
+        if (variable === null) return value;
+        const final = reads.find(read => read.variable === variable);
+        if (final === undefined) return callerDefect("an index requires the final value of each declared read", origin);
+        validateValue(deps, final);
+        return { value: { ...final.value, component: value.value.component }, error: final.error };
+      };
+      const receiver = resolve(operands[0]);
+      const key = resolve(operands[1]);
+      const variable = variableOf(deps, constraint.result, constraint.occurrence, null);
+      const error = mergeErrors([receiver, key]);
+      if (error !== null) return ok(selectionError(internType(deps.types, { kind: "error" }), error,
+        constraint.occurrence, contribution.key, variable));
+      const input = { context: { occurrence: contribution.key.node, bindings: constraint.bindings, origin },
+        receiver: receiver.value, key: key.value, access: constraint.access };
+      const index = variable === null ? decideIndex(deps, { ...input, result: constraint.result }) : selectIndex(deps, input);
+      return ok({ bounds: variable === null ? [] : [bound(contribution.key, variable, "producer", {
+        value: resultEvidence(deps, selectedIndexResult(index), constraint.occurrence, []), error: null,
+      })], decision: { kind: "index", index }, selectedCandidate: null });
+    },
+  };
+}
+
+function selectArrayExtent(deps: RulesDeps, constraint: ArrayExtentConstraint, operands: readonly TypeEvidence[]): OperationDecision {
+  const selected = operands[0];
+  if (operands.length !== 1 || selected === undefined) return callerDefect("an array extent requires its actual sole receiver", null);
+  const receiver = readType(deps.types, selected.type);
+  if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
+    return notDecidedYet("an extent without its actual native array receiver", null);
+  const result = nativeArrayExtentOf(deps.selectedNativeFacts.arrayExtents, receiver.kind);
+  const holding = nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, receiver.kind);
+  if (result === null || holding === null) return notDecidedYet("the actual selected native array extent and holding laws", null);
+  return { kind: "selected", operation: { kind: "array-extent", declaration: constraint.declaration, holding },
+    operands: [selected.type], result: internType(deps.types, { kind: "primitive", primitive: result }), execution: { kind: "pure" } };
+}
+
+export function operatorScheme(deps: RulesDeps): OperatorContributionScheme {
   return {
     enumerate: input => {
       const value = input.constraint;
@@ -88,13 +176,15 @@ export function operatorScheme(deps: RulesDeps): ConstraintScheme<OperatorConstr
             category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error })],
         decision: { kind: "error", error }, selectedCandidate: null,
       });
-      const operation = decideOperator(deps, value.operator, operands.map(operand => operand.value), value.occurrence, null);
+      const evidence = operands.map(operand => operand.value);
+      const operation = value.operator === "array-extent" ? selectArrayExtent(deps, value, evidence)
+        : decideOperator(deps, value.operator, evidence, value.occurrence, null, input.reference);
       if (variable === null && value.result !== operation.result)
         return notDecidedYet(`an operator ${value.operator} whose result type is not the decided one, at ${where(value.occurrence)}`, null);
       const key = input.contribution.key;
       return ok({
         bounds: variable === null ? [] : [bound(key, variable, "producer",
-          { value: resultEvidence(operation.result, value.occurrence, operands.map(operand => operand.value)), error: null })],
+          { value: resultEvidence(deps, operation.result, value.occurrence, evidence), error: null })],
         decision: { kind: "op", operation },
         selectedCandidate: null,
       });
@@ -102,40 +192,372 @@ export function operatorScheme(deps: RulesDeps): ConstraintScheme<OperatorConstr
   };
 }
 
-export function flowScheme(deps: RulesDeps): ConstraintScheme<FlowConstraint> {
+export function narrowOptionalRead(deps: RulesDeps, occurrence: NodeRef, source: TyId, checked: TyId, presence: SourceObjectFieldPresence | null): NarrowedRefinement | null {
+  if (source === checked) return null;
+  if (presence?.storage !== source || presence.present !== checked) {
+    const domain = optionalValueDomainOf(readType(deps.types, source), type => readType(deps.types, type));
+    if (domain.kind !== "optional-value" || domain.present !== checked) return null;
+  }
+  const root = { kind: "body", value: occurrence } satisfies TypeEvidence["component"];
+  return { kind: "narrowed", source, result: checked, failure: deps.selectedNativeFacts.absentAccessFailure,
+    proof: { steps: [{ from: { root, path: [{ kind: "optional-value" }] }, to: { root, path: [] },
+      rule: "identity", premises: [] }], conclusion: 0 } };
+}
+
+function hasMethodOrigin(origins: readonly MemberOrigin[], declaration: DefId,
+  admit: (work: number) => TypePublicationStop | null): boolean | TypePublicationStop {
+  for (let position = 0; position < origins.length; position += 1) {
+    const read = admit(1);
+    if (read !== null) return read;
+    const origin = origins[position];
+    if (origin?.kind !== "declared") continue;
+    const actual = origin.declaration;
+    const key = admit(1 + declaration.length + actual.length);
+    if (key !== null) return key;
+    if (actual === declaration) return true;
+  }
+  return false;
+}
+
+function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspension, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
+  const { phase, origin, destination } = MemberSuspension.consume(owner, paused);
+  const admit = (read = 1, records = 0) => admitTypePublicationStep(work.typeWork, read, records);
+  if (phase.kind === "method-inventory" || phase.kind === "method-type") {
+    const stop = admit();
+    if (stop !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, origin, work.unit) };
+  }
+  const answer = answers[0];
+  if (phase.kind === "inventory" || phase.kind === "method-inventory") {
+    if (answers.length !== 1 || answer?.kind !== "membersOf" || answer.value.receiver !== phase.receiver)
+      return callerDefect("a member read must resume with its actual receiver inventory", origin);
+    const inventory = answer.value;
+    if (inventory.completeness.kind !== "complete")
+      return notDecidedYet("a read through an open member inventory", origin);
+    let lower = 0;
+    let upper = inventory.members.length;
+    while (lower < upper) {
+      if (phase.kind === "method-inventory") {
+        const row = admit();
+        if (row !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, row, origin, work.unit) };
+      }
+      const middle = lower + Math.floor((upper - lower) / 2);
+      const member = inventory.members[middle];
+      if (member === undefined) return callerDefect("a receiver inventory must retain every canonical member", origin);
+      const comparison = phase.kind === "method-inventory" || member.key.kind === "number" || phase.key.kind === "number"
+        ? compareAdmittedMemberKeys(member.key, phase.key, units => admitTypePublicationStep(work.typeWork, units) === null)
+        : compareMemberKeys(member.key, phase.key);
+      if (comparison === null) {
+        const stop = admitTypePublicationStep(work.typeWork, 0);
+        if (stop === null) return callerDefect("an unadmitted member key must retain its original stop", origin);
+        return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, origin, work.unit) };
+      }
+      if (comparison < 0) lower = middle + 1;
+      else if (comparison > 0) upper = middle;
+      else {
+        if (phase.kind === "method-inventory") {
+          const { method } = phase;
+          if (member.kind !== "method" || member.optional)
+            return callerDefect("a method designator requires its actual required method inventory entry", origin);
+          const found = hasMethodOrigin(member.readOrigins, method.declaration, admit);
+          if (typeof found !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, found, origin, work.unit) };
+          if (!found) return callerDefect("a method designator must retain its original callable declaration", origin);
+          const retain = admit(2, 8);
+          if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+          return MemberSuspension.pause(owner, { kind: "method-type",
+            request: { receiver: inventory.receiver, member: middle, access: "read" }, inventory: member, method },
+          destination, origin);
+        }
+        if (member.kind !== "property") return notDecidedYet("an accessor or method member access", origin);
+        if (phase.access !== "write" && !member.readOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
+          return callerDefect("a member read must retain its original readable declaration", origin);
+        if (phase.access !== "read" && !member.writeOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
+          return callerDefect("a member write must retain its original writable declaration", origin);
+        return MemberSuspension.pause(owner, { kind: "type", request: { receiver: inventory.receiver, member: middle, access: phase.access },
+          inventory: member, storage: phase.storage }, destination, origin);
+      }
+    }
+    return callerDefect("the original member key is missing from its complete receiver inventory", origin);
+  }
+  const { access, member } = phase.request;
+  if (answers.length !== 1 || answer?.kind !== "memberTypeOf")
+    return callerDefect("a member read must resume with its actual selected member type", origin);
+  if (typeof member === "number" && (answer.request.receiver !== phase.request.receiver || answer.request.member !== member
+    || answer.request.access !== access || answer.value.access !== access))
+    return callerDefect("a member read must resume with its actual selected member type", origin);
+  const expected = memberTypeRequestData(phase.request);
+  if (typeof member !== "number") {
+    const actual = memberTypeRequestData(answer.request);
+    if (actual.length !== expected.length || expected.some((part, index) => actual[index] !== part) || answer.value.access !== access)
+      return callerDefect("a member read must resume with its actual qualified selected member type", origin);
+  }
+  const key = answer.origin.request.key;
+  if (answer.origin.position.kind !== "result" || answer.origin.request.query !== "memberTypeOf" || !Array.isArray(key)
+    || key.length !== expected.length || expected.some((part, index) => key[index] !== part))
+    return callerDefect("a member type requires its actual completed result position", origin);
+  const read = answer.value.access === "write" ? null : answer.value.read;
+  const write = answer.value.access === "read" ? null : answer.value.write;
+  if (access !== "write" && read === null)
+    return callerDefect("a selected readable member requires its actual read type", origin);
+  if (access !== "read" && write === null)
+    return callerDefect("a selected writable member requires its actual write type", origin);
+  const selected = access === "write" ? write : read;
+  if (selected === null) return callerDefect("a selected member must retain its reached type", origin);
+  const term = readType(deps.types, selected);
+  if ((term.kind === "error") !== (answer.error !== null))
+    return callerDefect("a member access must retain the cause of its own actual type answer", origin);
+  if (answer.error !== null)
+    return finishMember(deps, destination, { kind: "error", causes: [{ kind: "unit", unit: answer.origin }] });
+  if (phase.kind === "checked-type")
+    return notDecidedYet("the actual selected native receiver representation of this member access", origin);
+  if (phase.kind === "method-type") {
+    if (destination.kind !== "contribution" || read === null || write !== null || term.kind !== "callable")
+      return callerDefect("a method designator requires its actual bound callable type, not storage", origin);
+    const variable = variableOf(deps, destination.result, destination.occurrence, null);
+    if (variable === null && destination.result !== read)
+      return callerDefect("a closed method designator must agree with its actual bound callable type", origin);
+    const retain = admit(4, variable === null ? 10 : 14);
+    if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+    const { method, inventory } = phase;
+    const member: MemberDecision = { key: inventory.key, origins: inventory.origins,
+      selectedDeclarations: [method.declaration], primary: method.declaration, bindings: method.bindings,
+      read, write: null, getter: null, setter: null, location: { kind: "method", call: method.call } };
+    return { kind: "done", value: ok({ kind: "contribution", value: {
+      bounds: variable === null ? [] : [{ contribution: destination.key, variable, kind: "producer", error: null,
+        value: { type: read, component: { kind: "body", value: destination.occurrence },
+          category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null } }],
+      decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
+    } }) };
+  }
+  const { inventory, storage } = phase;
+  if (storage === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
+    return notDecidedYet("the actual selected native receiver representation of this member access", origin);
+  const staticField = "staticField" in storage ? storage.staticField : null;
+  const objectField = "field" in storage ? storage.field : null;
+  const definition = "staticField" in storage ? storage.staticField.field.owner : storage.field.field;
+  const decision: MemberDecision = { key: inventory.key, origins: inventory.origins,
+    selectedDeclarations: [definition], primary: definition, bindings: storage.bindings,
+    read, write, getter: null, setter: null,
+    location: staticField === null ? { kind: "data", receiver: "by-reference", check: { kind: "none" } }
+      : { kind: "static", field: staticField.field, qualifier: staticField.qualifier } };
+  if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "decided", decision } }) };
+  const variable = variableOf(deps, destination.result, destination.occurrence, null);
+  const refinement = access === "read" && destination.checkedRead !== null
+    ? narrowOptionalRead(deps, destination.occurrence, selected, destination.checkedRead, objectField?.presence ?? null) : null;
+  const value = resultEvidence(deps, refinement === null ? selected : refinement.result, destination.occurrence, []);
+  return { kind: "done", value: ok({ kind: "contribution", value: {
+    bounds: variable === null ? [] : [bound(destination.key, variable, "producer", { value, error: null })],
+    decision: { kind: "member", member: decision, refinement }, selectedCandidate: null,
+  } }) };
+}
+
+function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
+  destination: MemberDestination, work: RuleWork): MemberStep {
+  const { access, receiver, key, origins, context } = input;
+  if (access === "call") return notDecidedYet("a member call decision", context.origin);
+  const origin = origins[0];
+  if (origins.length !== 1 || origin?.kind !== "declared")
+    return notDecidedYet("a member access without one original declared member origin", context.origin);
+  const term = readType(deps.types, receiver.type);
+  if (term.kind === "open" || term.kind === "error")
+    return callerDefect("member selection requires a finalized receiver whose original errors were handled", context.origin);
+  const field = storage !== null && "field" in storage ? storage.field : undefined;
+  const held = term.kind === "shape" || term.kind === "declared" && term.facet === "instance" && term.definition === field?.declaration
+    || term.kind === "self" && field?.kind === "class-receiver" && field.declaration === term.owner
+      && receiverEvidence.component.kind === "body" && receiverEvidence.component.value.body === field.at.body
+      && receiverEvidence.component.value.node === field.at.node;
+  if (field !== undefined && (!held || field.receiver !== receiver.type || field.field !== origin.declaration
+    || field.occurrence.body !== context.occurrence.body || field.occurrence.node !== context.occurrence.node))
+    return callerDefect("a compiler-owned object access requires its exact occurrence, receiver and field", context.origin);
+  if (storage !== null && "staticField" in storage) {
+    const selected = storage.staticField;
+    const source = receiverEvidence.component;
+    if (term.kind !== "declared" || term.facet !== "value" || selected.field.owner !== origin.declaration
+      || selected.carrier !== receiver.type || selected.occurrence.body !== context.occurrence.body || selected.occurrence.node !== context.occurrence.node
+      || source.kind !== "body" || source.value.body !== selected.receiver.body || source.value.node !== selected.receiver.node)
+      return callerDefect("a static field requires its exact checked class access, qualifier and declaration", context.origin);
+  }
+  if (term.kind === "array") {
+    const header = admitTypePublicationStep(work.typeWork);
+    if (header !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, header, context.origin, work.unit) };
+    const receiverSource = receiverEvidence.component;
+    if (receiverSource.kind !== "body")
+      return callerDefect("a native member requires the actual qualified checked receiver operand", context.origin);
+    const source = receiverSource.value;
+    const occurrence = context.occurrence;
+    const accessBody = occurrence.body;
+    const receiverBody = source.body;
+    const declaration = origin.declaration;
+    const kind = "checked-selection";
+    const keyFields = 8;
+    const keyWidth = kind.length + accessBody.length + receiverBody.length + declaration.length + access.length;
+    const selectorAndRefs = 3;
+    const requestAndPhase = 2;
+    const pauseAndContinuation = 6;
+    const paid = admitTypePublicationStep(work.typeWork, keyFields + keyWidth,
+      selectorAndRefs + requestAndPhase + pauseAndContinuation);
+    if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
+    return MemberSuspension.pause(owner, { kind: "checked-type", request: { receiver: receiver.type, access,
+      member: { kind, occurrence: { body: accessBody, node: occurrence.node }, receiver: { body: receiverBody, node: source.node },
+        declaration, origin: context.origin } } }, destination, context.origin);
+  }
+  return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, declaration: origin.declaration, access,
+    storage },
+    destination, context.origin);
+}
+
+function finishMember(deps: RulesDeps, destination: MemberDestination, error: ErrorValue): MemberStep {
+  if (destination.kind === "member") return { kind: "done", value: ok({ kind: "member", value: { kind: "error", error } }) };
+  const { occurrence, key, result } = destination;
+  return { kind: "done", value: ok({ kind: "contribution", value: selectionError(internType(deps.types, { kind: "error" }),
+    error, occurrence, key, variableOf(deps, result, occurrence, null)) }) };
+}
+
+function selectionError(type: TyId, error: NonNullable<InferenceValue["error"]>, occurrence: NodeRef,
+  key: ContributionKey, variable: number | null): ContributionOutcome {
+  const value: InferenceValue = { error, value: { type, component: { kind: "body", value: occurrence },
+    category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null } };
+  return { bounds: variable === null ? [] : [bound(key, variable, "producer", value)],
+    decision: { kind: "error", error }, selectedCandidate: null };
+}
+
+export function memberRules(deps: RulesDeps): Pick<RuleTable<MemberSuspension>, "member" | "resumeMember"> & {
+  readonly scheme: MemberContributionScheme<MemberSuspension>;
+} {
+  const owner: MemberOwner = { kind: "member-rules" };
+  return { member: (input, storage, work) => decideMember(deps, owner, input, input.receiver, storage, { kind: "member" }, work),
+    resumeMember: (paused, answers, work) => resumeMember(deps, owner, paused, answers, work), scheme: memberScheme(deps, owner) };
+}
+
+function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionScheme<MemberSuspension> {
+  return {
+    enumerate: input => {
+      const { constraint, group, reference } = input;
+      const receiver = variableOf(deps, constraint.receiver, constraint.occurrence, group);
+      const result = variableOf(deps, constraint.result, constraint.occurrence, group);
+      return one({ node: constraint.occurrence, candidate: null, role: { kind: "member" } },
+        receiver === null ? [] : [receiver], result === null ? [] : [result], reference);
+    },
+    evaluate: (input, work) => {
+      const { constraint, method } = input;
+      if (method !== null) {
+        const stop = admitTypePublicationStep(work.typeWork, 2);
+        if (stop !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, input.origin, work.unit) };
+      }
+      const [receiver] = positions(deps, input.evidence, [constraint.receiver, constraint.result], constraint.occurrence);
+      if (receiver === undefined) return callerDefect("a member read requires its actual receiver evidence", null);
+      const variable = variableOf(deps, receiver.value.type, constraint.occurrence, null);
+      const selected = variable === null ? receiver : input.reads.find(value => value.variable === variable);
+      if (selected === undefined) return callerDefect("a member read requires the actual value of its receiver variable", null);
+      validateValue(deps, selected);
+      if (selected.error !== null) return { kind: "done", value: ok({ kind: "contribution", value:
+        selectionError(selected.value.type, selected.error, constraint.occurrence, input.contribution.key,
+          variableOf(deps, constraint.result, constraint.occurrence, null)) }) };
+      if (method !== null) {
+        if (constraint.access !== "call" || constraint.occurrence.body !== method.call.body || constraint.occurrence.node === method.call.node
+          || input.storage !== null || input.checkedRead !== null)
+          return callerDefect("a method designator requires its actual enclosing call and non-storage role", input.origin);
+        const selection = hasMethodOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
+        if (typeof selection !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, selection, input.origin, work.unit) };
+        if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
+        const retain = admitTypePublicationStep(work.typeWork, 1, 8);
+        if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
+        return MemberSuspension.pause(owner, { kind: "method-inventory", receiver: selected.value.type, key: constraint.key, method },
+          { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
+            checkedRead: null }, input.origin);
+      }
+      return decideMember(deps, owner, {
+        context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin }, receiver: selected.value,
+        key: constraint.key, origins: constraint.origins, access: constraint.access }, receiver.value, input.storage,
+      { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
+        checkedRead: input.checkedRead }, work);
+    },
+  };
+}
+
+function detectedFlow(deps: RulesDeps, flow: FlowConstraint, from: TyId, to: TyId, origin: Origin,
+  reason: Extract<EmbeddingDecision, { readonly kind: "refused" }>["reason"], work: RuleWork): Result<DetectedFlowContribution> {
+  const identityRecords = 4;
+  const diagnosticRecords = 11;
+  const outcomeRecords = 8;
+  const room = admitTypePublicationStep(work.typeWork, 3, identityRecords + diagnosticRecords + outcomeRecords);
+  if (room !== null) return refuseTypeConstruction(work.typeWork, room, origin, work.unit);
+  const { error, emission } = incompatibleFlow(deps, from, to, flow.role, flow.occurrence, origin, reason, work.unit);
+  return { kind: "ok", value: { bounds: [], selectedCandidate: null, emission, decision: {
+    kind: "error", error,
+  } }, diagnostics: [emission.diagnostic] };
+}
+
+export function flowScheme(deps: RulesDeps): FlowContributionScheme {
   return {
     enumerate: input => {
       const value = input.constraint;
       const from = variableOf(deps, value.from, value.occurrence, input.group);
       const to = variableOf(deps, value.to, value.occurrence, input.group);
-      if (from !== null && to !== null) return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },
-        [from], from === to ? [] : [to], input.reference);
-      const bounds = from !== null ? [from] : to !== null ? [to] : [];
-      return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } }, [], bounds, input.reference);
+      if (value.role === "assignment" || value.role === "member-write") {
+        const reads = [from, to].filter((variable): variable is number => variable !== null);
+        return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },
+          [...new Set(reads)].sort((left, right) => left - right), [], input.reference);
+      }
+      if (from !== null && to === null) {
+        const variable = input.variables[from];
+        if (variable === undefined || variable.id !== from)
+          return callerDefect("a flow requires its actual qualified source variable", null);
+        if (variable.kind !== "local" || variable.local !== null)
+          return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } }, [], [from], input.reference);
+      }
+      return one({ node: value.occurrence, candidate: null, role: { kind: "flow" } },
+        from === null ? [] : [from], to === null || from === to ? [] : [to], input.reference);
     },
-    evaluate: input => {
+    evaluate: (input, work) => {
       const value = input.constraint;
       const [fromEvidence, toEvidence] = positions(deps, input.evidence, [value.from, value.to], value.occurrence);
       const from = variableOf(deps, value.from, value.occurrence, null);
       const to = variableOf(deps, value.to, value.occurrence, null);
       const key = input.contribution.key;
-      if (from !== null && to !== null) {
-        const resolved = input.reads.find(variable => variable.variable === from);
-        if (resolved === undefined) return callerDefect("an open-to-open flow requires its actual final source read", null);
-        if (from === to) return ok({ bounds: [], decision: resolved.error === null
-          ? { kind: "flow", embedding: { kind: "identity" } } : { kind: "error", error: resolved.error }, selectedCandidate: null });
-        return ok({ bounds: [bound(key, to, "producer", resolved)], decision: null, selectedCandidate: null });
-      }
-      if (from !== null && toEvidence !== undefined)
+      if (from !== null && to === null && input.contribution.bounds[0] === from && toEvidence !== undefined)
         return ok({ bounds: [bound(key, from, "demand", toEvidence)], decision: null, selectedCandidate: null });
-      if (to !== null && fromEvidence !== undefined)
-        return ok({ bounds: [bound(key, to, "producer", fromEvidence)], decision: null, selectedCandidate: null });
-      const error = mergeErrors(input.evidence);
+      const source = from === null ? fromEvidence : input.reads.find(variable => variable.variable === from);
+      if (source === undefined || fromEvidence === undefined || toEvidence === undefined)
+        return callerDefect("a flow requires its actual finalized source and destination evidence", null);
+      const write = value.role === "assignment" || value.role === "member-write";
+      if (to !== null && !write) {
+        if (from === to) return ok({ bounds: [], decision: source.error === null
+          ? { kind: "flow", embedding: { kind: "identity" } } : { kind: "error", error: source.error }, selectedCandidate: null });
+        return ok({ bounds: [bound(key, to, "producer", source)], decision: null, selectedCandidate: null });
+      }
+      const destination = to === null ? toEvidence : input.reads.find(variable => variable.variable === to);
+      if (destination === undefined) return callerDefect("a write fit requires its actual finalized destination", null);
+      validateValue(deps, destination);
+      const error = mergeErrors([source, destination]);
       if (error !== null) return ok({ bounds: [], decision: { kind: "error", error }, selectedCandidate: null });
-      if (fromEvidence === undefined || toEvidence === undefined)
-        return callerDefect("a closed flow requires its actual source and destination evidence", null);
-      const embedding = decideEmbedding(deps, fromEvidence.value, toEvidence.value, value.role, value.occurrence, null);
-      return ok({ bounds: [], decision: { kind: "flow", embedding }, selectedCandidate: null });
+      const fromType = source.value.type;
+      const toType = destination.value.type;
+      const { classBindings, methodBindings, capturedBindings, selfBindings } = value.bindings;
+      if (fromType !== toType && classBindings.length + methodBindings.length + capturedBindings.length + selfBindings.length !== 0) {
+        const room = admitTypePublicationStep(work.typeWork, 1, 1);
+        if (room !== null) return refuseTypeConstruction(work.typeWork, room, input.origin, work.unit);
+        const support = hasLexicalTypeDependency(deps.types, [fromType, toType], input.scopeOf(), work.typeWork);
+        if (support.kind !== "complete") return refuseTypeConstruction(work.typeWork, support, input.origin, work.unit);
+        if (support.value) {
+          if (input.optionalTarget !== null)
+            return notDecidedYet("a binding-dependent optional reference destination", input.origin);
+          const retained = admitTypePublicationStep(work.typeWork, 3, 10);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, input.origin, work.unit);
+          return ok({ bounds: [], selectedCandidate: null, decision: { kind: "deferred", deferred: { result: toType,
+            invocation: { rule: "embed", input: {
+              context: { occurrence: value.occurrence, origin: input.origin, bindings: value.bindings },
+              role: value.role, from: { ...source.value, component: fromEvidence.value.component },
+              to: { ...destination.value, component: toEvidence.value.component },
+            } },
+          } } });
+        }
+      }
+      const embedding = decideEmbedding(deps, { ...source.value, component: fromEvidence.value.component },
+        { ...destination.value, component: toEvidence.value.component }, value.role, value.occurrence, input.origin, work, input.optionalTarget);
+      if (embedding.kind === "refused") return embedding;
+      if (embedding.value.kind === "refused")
+        return detectedFlow(deps, value, source.value.type, destination.value.type, input.origin, embedding.value.reason, work);
+      return ok({ bounds: [], decision: { kind: "flow", embedding: embedding.value }, selectedCandidate: null });
     },
   };
 }

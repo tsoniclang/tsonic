@@ -1,15 +1,19 @@
 import type { TypedName, TypedPropertyKey, TypedDecorator, TypedIteration, TypedControlTransfer, TypedVariableList, TypedClassValue, TypedOmission, TypedKeyword, TypedString, TypedNumber, TypedBigInt, TypedBinary, TypedPrefix, TypedUpdate, TypedProtocolValue, TypedClosure, TypedConditional, TypedMember, TypedApplication, TypedSpread, TypedTemplate, TypedConstruction, TypedObjectSpread, TypedProperty, TypedShorthand, TypedUnary, TypedInstantiation } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, integer, textNodeRef, textSourceNodeRef } from "./text-values.js";
-import { textConversionDecision, textTirDemand, textTirResolution, textTargetAccess, textTirApplication, textTirProtocol, textTypedOperation, textTirSelection, textMemberSelection } from "./text-tir.js";
+import { textConversionDecision, textTirDemand, textTirResolution, textTargetAccess, textTirApplication, textTirProtocol, textTypedOperation, textTirSelection, textMemberSelection, textTypedValue, typedValueFields } from "./text-tir.js";
 import { textRefinementDecision, textRuleOutcome, textConstructionPartDecision, textApplicationDecision, textClosureDecision } from "./text-inference.js";
 import { textMemberKey, textExactRational, textBindingVector } from "./text-types.js";
 import { textCapturedFact, textDeclarationTarget, textImportTarget } from "./text-core.js";
-import type { DeclarationNameExpression } from "../ir-tir/contract.js";
+import type { DeclarationNameExpression, TypedCase, TypedElement, TypedLayoutApplication, TypedValueOccurrence } from "../ir-tir/contract.js";
 import { textTypedClass, textTypedCallable } from "./text-phase-declarations.js";
 
-function textNameExpression(value: DeclarationNameExpression): TextWork {
+export function textNameExpression(value: DeclarationNameExpression): TextWork {
   return record("DeclarationNameExpression", [field("role", text(value.role))]);
+}
+
+export function textTypedValueOccurrence(value: TypedValueOccurrence): TextWork {
+  return "role" in value ? textNameExpression(value) : textTypedValue(value);
 }
 
 export function textTypedName(value: TypedName): TextWork {
@@ -53,6 +57,8 @@ export function textTypedName(value: TypedName): TextWork {
     ]);
       case "binding-name":
         return record("TypedName", [field("role", text(value.role)), field("binding", textSourceNodeRef(value.binding))]);
+      case "enum-qualifier":
+        return record("TypedName", [field("role", text(value.role)), field("nominal", identity("def", value.nominal))]);
       case "property-name":
         return record("TypedName", [
       field("role", text(value.role)),
@@ -108,6 +114,10 @@ export function textTypedIteration(value: TypedIteration): TextWork {
       field("protocol", textRuleOutcome(value.protocol, entry0 => textTirProtocol(entry0))),
     ]);
   });
+}
+
+export function textTypedCase(value: TypedCase): TextWork {
+  return deferred(value, () => record("TypedCase", [field("operation", textRuleOutcome(value.operation, textTypedOperation))]));
 }
 
 export function textTypedControlTransfer(value: TypedControlTransfer): TextWork {
@@ -432,8 +442,12 @@ export function textTypedUpdate(value: TypedUpdate): TextWork {
 }
 
 export function textTypedProtocolValue(value: TypedProtocolValue): TextWork {
+  return protocolValueText("TypedProtocolValue", value);
+}
+
+function protocolValueText(label: "TypedProtocolValue" | "TypedSpread", value: TypedProtocolValue): TextWork {
   return deferred(value, () => {
-    return record("TypedProtocolValue", [
+    return record(label, [
       field("type", numericIdentity("t", value.type)),
       field("convertedType", numericIdentity("t", value.convertedType)),
       field("conversion", textConversionDecision(value.conversion)),
@@ -478,7 +492,7 @@ export function textTypedMember(value: TypedMember): TextWork {
   return deferred(value, () => {
     if (value.role === "declaration-name-expression") return textNameExpression(value);
     switch (value.role) {
-      case "value":
+      case "value": case "enum-member": case "array-extent":
         return record("TypedMember", [
       field("type", numericIdentity("t", value.type)),
       field("convertedType", numericIdentity("t", value.convertedType)),
@@ -487,7 +501,9 @@ export function textTypedMember(value: TypedMember): TextWork {
       field("evidenceIndex", (value.evidenceIndex === null ? token("null") : numeric(value.evidenceIndex))),
       field("demand", textTirDemand(value.demand)),
       field("role", text(value.role)),
-      field("selection", textRuleOutcome(value.selection, entry0 => textMemberSelection(entry0))),
+      value.role === "enum-member" ? field("resolution", textTirResolution(value.resolution))
+        : value.role === "array-extent" ? field("operation", textRuleOutcome(value.operation, textTypedOperation))
+        : field("selection", textRuleOutcome(value.selection, textMemberSelection)),
     ]);
       case "assignment-target":
         return record("TypedMember", [
@@ -499,9 +515,29 @@ export function textTypedMember(value: TypedMember): TextWork {
   });
 }
 
-export function textTypedApplication(value: TypedApplication): TextWork {
+export function textTypedElement(value: TypedElement): TextWork {
+  if (!("index" in value)) return textTypedMember(value);
   return deferred(value, () => {
-    return record("TypedApplication", [
+    const selected = value.index;
+    return record("TypedIndex", [
+      field("role", text(value.role)),
+      field("index", record("IndexDecision", [
+        field("carrier", text(selected.carrier)), field("holding", text(selected.holding)),
+        field("receiver", numericIdentity("t", selected.receiver)),
+        field("key", numericIdentity("t", selected.key)),
+        field("read", selected.read === null ? token("null") : numericIdentity("t", selected.read)),
+        field("write", selected.write === null ? token("null") : numericIdentity("t", selected.write)),
+        field("failure", text(selected.failure)),
+        field("writeCheck", selected.writeCheck === null ? token("null") : text(selected.writeCheck)),
+      ])),
+      ...(value.role === "value" ? typedValueFields(value) : [field("access", textTargetAccess(value.access))]),
+    ]);
+  });
+}
+
+export function textTypedApplication(value: TypedApplication | TypedLayoutApplication): TextWork {
+  return deferred(value, () => {
+    return record("layout" in value ? "TypedLayoutApplication" : "TypedApplication", [
       field("type", numericIdentity("t", value.type)),
       field("convertedType", numericIdentity("t", value.convertedType)),
       field("conversion", textConversionDecision(value.conversion)),
@@ -509,23 +545,15 @@ export function textTypedApplication(value: TypedApplication): TextWork {
       field("evidenceIndex", (value.evidenceIndex === null ? token("null") : numeric(value.evidenceIndex))),
       field("demand", textTirDemand(value.demand)),
       field("application", textRuleOutcome(value.application, entry0 => textTirApplication(entry0))),
-      field("operation", (value.operation === null ? token("null") : textRuleOutcome(value.operation, entry0 => textTypedOperation(entry0)))),
+      "layout" in value ? field("layout", text(value.layout))
+        : field("operation", value.operation === null ? token("null") : textRuleOutcome(value.operation, textTypedOperation)),
     ]);
   });
 }
 
 export function textTypedSpread(value: TypedSpread): TextWork {
-  return deferred(value, () => {
-    return record("TypedSpread", [
-      field("type", numericIdentity("t", value.type)),
-      field("convertedType", numericIdentity("t", value.convertedType)),
-      field("conversion", textConversionDecision(value.conversion)),
-      field("narrowing", (value.narrowing === null ? token("null") : textRefinementDecision(value.narrowing))),
-      field("evidenceIndex", (value.evidenceIndex === null ? token("null") : numeric(value.evidenceIndex))),
-      field("demand", textTirDemand(value.demand)),
-      field("protocol", textRuleOutcome(value.protocol, entry0 => textTirProtocol(entry0))),
-    ]);
-  });
+  return "role" in value ? record(value.role === "finite-call-argument" ? "FiniteCallSpread" : "NativeArrayRange", [])
+    : protocolValueText("TypedSpread", value);
 }
 
 export function textTypedTemplate(value: TypedTemplate): TextWork {

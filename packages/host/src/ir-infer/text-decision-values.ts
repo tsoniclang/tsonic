@@ -1,5 +1,6 @@
 import type { AccessLocation, ApplicationDecision, CheckRequirement, CompletionEndpoint, CorrespondenceStep, DischargeObligationProof, DischargeProof, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, ParameterMapping, RefinementDecision } from "./contract.js";
-import type { CheckFailure, HandleActivation, ReceiverAccess } from "../ir-types/contract.js";
+import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
+import type { ArgumentConversion, NativeArrayPlan } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import { arraySchema, enumSchema, nullableSchema, recordSchema, unionSchema } from "./text-data.js";
@@ -122,10 +123,11 @@ export interface DecisionValuesSchemas {
   readonly handleActivationSchema: Schema<HandleActivation>;
 }
 
-export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas, constraints: ConstraintsSchemas, data: DataSchemas, evidence: EvidenceSchemas): DecisionValuesSchemas {
+export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas, constraints: ConstraintsSchemas, data: DataSchemas, evidence: EvidenceSchemas,
+  nativeArrayPlanSchema: () => RecordSchema<NativeArrayPlan>): DecisionValuesSchemas {
   const { hirCallableEndpointSchema } = captureValues;
   const { ruleIdentitySchema } = constraints;
-  const { bindingVectorSchema, bodySchema, defSchema, memberKeySchema, memberOriginSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
+  const { bindingVectorSchema, bodySchema, defSchema, itemNodeRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
   const { typeComponentSchema } = evidence;
   const embeddingDecisionSchema: RecordSchema<EmbeddingDecision> = unionSchema<EmbeddingDecision>("EmbeddingDecision",
     () => [identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema], value => {
@@ -169,9 +171,11 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const accessLocationSchema: RecordSchema<AccessLocation> = unionSchema<AccessLocation>("AccessLocation",
-    () => [dataLocationSchema, accessorLocationSchema], value => {
+    () => [dataLocationSchema, staticLocationSchema, methodLocationSchema, accessorLocationSchema], value => {
     switch (value.kind) {
       case "data": return dataLocationSchema.stage(value);
+      case "static": return staticLocationSchema.stage(value);
+      case "method": return methodLocationSchema.stage(value);
       case "accessor": return accessorLocationSchema.stage(value);
     }
   });
@@ -184,6 +188,16 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
 
   const accessorLocationSchema = recordSchema<AccessorLocationRecord>("AccessorLocation", "accessor", () => {
     return { fields: [], value: () => ({ kind: "accessor" }) };
+  });
+  const methodLocationSchema = recordSchema<Extract<AccessLocation, { readonly kind: "method" }>>("MethodLocation", "method", read => {
+    const call = read("call", () => nodeRefSchema, value => value.call);
+    return { fields: [call], value: () => ({ kind: "method", call: call.value() }) };
+  });
+  const staticQualifierSchema = enumSchema<"name" | "evaluate">("StaticQualifier", ["name", "evaluate"]);
+  const staticLocationSchema = recordSchema<AccessLocation & { readonly kind: "static" }>("StaticLocation", "static", read => {
+    const field = read("field", () => itemNodeRefSchema, value => value.field);
+    const qualifier = read("qualifier", () => staticQualifierSchema, value => value.qualifier);
+    return { fields: [field, qualifier], value: () => ({ kind: "static", field: field.value(), qualifier: qualifier.value() }) };
   });
 
   const receiverAccessSchema = enumSchema<ReceiverAccess>("ReceiverAccess", ["in-place","by-reference"]);
@@ -243,12 +257,15 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const parameterMappingSchema: RecordSchema<ParameterMapping> = unionSchema<ParameterMapping>("ParameterMapping",
-    () => [argumentMappingSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema], value => {
+    () => [argumentMappingSchema, convertedArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, arrayRestMappingSchema], value => {
     switch (value.kind) {
       case "argument": return argumentMappingSchema.stage(value);
+      case "converted-argument": return convertedArgumentSchema.stage(value);
+      case "reference-argument": return referenceArgumentSchema.stage(value);
       case "default": return defaultMappingSchema.stage(value);
       case "omitted": return omittedMappingSchema.stage(value);
       case "rest": return restMappingSchema.stage(value);
+      case "array-rest": return arrayRestMappingSchema.stage(value);
     }
   });
 
@@ -259,6 +276,42 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     const passing = read("passing", () => passingModeSchema, value => value.passing);
     return { fields: [parameter, argument, component, passing], value: () => ({ kind: "argument", parameter: parameter.value(), argument: argument.value(), component: component.value(), passing: passing.value() }) };
   });
+  const convertedArgumentSchema = recordSchema<Extract<ParameterMapping, { readonly kind: "converted-argument" }>>(
+    "ConvertedArgumentMapping", "converted-argument", read => {
+      const parameter = read("parameter", () => numberSchema, value => value.parameter);
+      const argument = read("argument", () => numberSchema, value => value.argument);
+      const component = read("component", () => nullableSchema(numberSchema), value => value.component);
+      const from = read("from", () => tSchema, value => value.conversion.from);
+      const to = read("to", () => tSchema, value => value.conversion.to);
+      const fit = read("fit", () => enumSchema<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection"]), value => value.conversion.kind);
+      return { fields: [parameter, argument, component, from, to, fit], value: () => ({ kind: "converted-argument", passing: "by-value",
+        parameter: parameter.value(), argument: argument.value(), component: component.value(),
+        conversion: { from: from.value(), to: to.value(), kind: fit.value() } }) };
+    });
+
+  const referenceFieldSchema = recordSchema<ReferenceArgumentField>("ReferenceArgumentField", "ReferenceArgumentField", read => {
+    const parent = read("parent", () => nullableSchema(numberSchema), row => row.parent);
+    const caller = read("caller", () => defSchema, row => row.caller);
+    const formal = read("formal", () => defSchema, row => row.formal);
+    const callerType = read("callerType", () => tSchema, row => row.callerType);
+    const formalType = read("formalType", () => tSchema, row => row.formalType);
+    return { fields: [parent, caller, formal, callerType, formalType], value: () => ({
+      parent: parent.value(), caller: caller.value(), formal: formal.value(), callerType: callerType.value(), formalType: formalType.value(),
+    }) };
+  });
+
+  const referenceArgumentSchema = recordSchema<Extract<ParameterMapping, { readonly kind: "reference-argument" }>>(
+    "ReferenceArgumentMapping", "reference-argument", read => {
+      const parameter = read("parameter", () => numberSchema, row => row.parameter);
+      const argument = read("argument", () => numberSchema, row => row.argument);
+      const caller = read("caller", () => tSchema, row => row.view.caller);
+      const formal = read("formal", () => tSchema, row => row.view.formal);
+      const fields = read("fields", () => arraySchema(referenceFieldSchema), row => row.view.fields);
+      return { fields: [parameter, argument, caller, formal, fields], value: () => ({
+        kind: "reference-argument", parameter: parameter.value(), argument: argument.value(), component: null, passing: "by-value",
+        view: { caller: caller.value(), formal: formal.value(), fields: fields.value() },
+      }) };
+    });
 
   const defaultMappingSchema = recordSchema<DefaultMappingRecord>("DefaultMapping", "default", read => {
     const parameter = read("parameter", () => numberSchema, value => value.parameter);
@@ -276,7 +329,18 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     const parameter = read("parameter", () => numberSchema, value => value.parameter);
     const argumentsField = read("arguments", () => arraySchema(numberSchema), value => value.arguments);
     const passing = read("passing", () => passingModeSchema, value => value.passing);
-    return { fields: [parameter, argumentsField, passing], value: () => ({ kind: "rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value() }) };
+    return { fields: [parameter, argumentsField, passing], value: () => ({
+      kind: "rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value(),
+    }) };
+  });
+  const arrayRestMappingSchema = recordSchema<Extract<ParameterMapping, { readonly kind: "array-rest" }>>("ArrayRestMapping", "array-rest", read => {
+    const parameter = read("parameter", () => numberSchema, value => value.parameter);
+    const argumentsField = read("arguments", () => arraySchema(numberSchema), value => value.arguments);
+    const passing = read("passing", () => passingModeSchema, value => value.passing);
+    const plan = read("plan", nativeArrayPlanSchema, value => value.plan);
+    return { fields: [parameter, argumentsField, passing, plan], value: () => ({
+      kind: "array-rest", parameter: parameter.value(), arguments: argumentsField.value(), passing: passing.value(), plan: plan.value(),
+    }) };
   });
 
   const completionEndpointSchema = recordSchema<CompletionEndpoint>("CompletionEndpoint", "CompletionEndpoint", read => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccount, accountFailure, chargeWork, remainingWork } from "../../packages/host/dist/dataflow/index.js";
 import { executionKey } from "../../packages/host/dist/ir-types/index.js";
-import { iterateChildrenOfSyntax } from "../../packages/host/dist/ir-hir/index.js";
+import { bodyOccurrenceSlots, indexChapterSyntax, tirBodySyntaxOf } from "../../packages/host/dist/ir-tir/index.js";
 import { lowerToMir } from "../../packages/host/dist/lower-mir/index.js";
 import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
@@ -27,15 +27,14 @@ function prepared(name) {
   const signatureOf = signature => TABLE.signatures[signature];
   const lowered = lowerToMir({ typeOf, signatureOf, limits: { maximumRecords: 10000 },
     defs: { completionSelector: T.int32, exceptionStorage: T.unknown },
-    unit: { request: unit, position: { kind: "result" } } }, program.tir, []);
+    unit: { request: unit, position: { kind: "result" } } }, program.tir, [], [execution.provided]);
   assert.equal(lowered.kind, "ok");
   assert.deepEqual(verifyMir(lowered.value, verificationContext(program)), { kind: "complete", violations: [] });
   const nodes = new Map();
-  const pending = [program.tir.root, ...program.tir.params];
-  for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    nodes.set(node.id, node);
-    for (const child of iterateChildrenOfSyntax(node)) pending.push(child);
-  }
+  const roots = [tirBodySyntaxOf(program.tir.root), ...program.tir.params.map(node => ({ kind: "formal", node }))];
+  const nested = new Set(program.tir.nestedBodies);
+  for (const subject of indexChapterSyntax(roots, node => bodyOccurrenceSlots(node, id => nested.has(id)), () => true))
+    if (subject.kind !== "checked") nodes.set(subject.node.id, subject.node);
   const verification = { types: TABLE, limits, diagnostics: [],
     tirBody: instance => instance.body === program.tir.body ? program.tir : null,
     mirBody: instance => instance.body === lowered.value.body ? lowered.value : null,
@@ -61,7 +60,7 @@ test("real LowerMir output is discovered, scheduled, analyzed and handoff-verifi
   const current = prepared("integrated.scalar.add");
   const account = createAccount(flowLimits);
   const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, callableEntriesAt: unexpected, calleeAt: unexpected,
-    initializerAt: unexpected, operationEntriesAt: unexpected, dispatchEntriesAt: unexpected },
+    initializerAt: unexpected, operationEntriesAt: unexpected },
   { execution: current.execution, tir: current.program.tir });
   assert.equal(required.kind, "complete");
   assert.deepEqual(required.value.dependencies, []);
@@ -107,4 +106,61 @@ test("the integrated convergence boundary preserves the original stop before rea
   assert.equal(result, original);
   assert.equal(result, accountFailure(account));
   assert.equal(convergeComponent({ resources: { account, conditionRefusal } }, input), result);
+});
+
+test("two real calls to the same outside execution retain and charge only one dependency key", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { admitSummaryIdentity, summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const fixture = await loadFrontFixture();
+  const source = "function pass(value: boolean): boolean { return value; } "
+    + "export function caller(value: boolean): boolean { return pass(pass(value)); }";
+  let selected;
+  const converge = pipelineWiring.summaries.convergeComponent;
+  pipelineWiring.summaries.convergeComponent = (deps, input) => {
+    const body = fixture.ids.decodeBodyId(input.members[0].execution.instance.body).value;
+    const definition = fixture.ids.decodeDefId(body.owner).value;
+    if (definition.segments.at(-1)?.name === "caller") selected = { deps, input };
+    return converge(deps, input);
+  };
+  try {
+    const result = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", source, ["caller"]));
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  } finally {
+    pipelineWiring.summaries.convergeComponent = converge;
+  }
+  assert.ok(selected);
+  const { deps, input } = selected;
+  const member = { kind: "body", execution: input.members[0].execution };
+  const component = input.inventory.components[input.component];
+  const operation = input.inventory.operations[component.members[0]];
+  const rows = component.rows.map(index => input.inventory.dependencies[index]);
+  assert.equal(input.members.length, 1);
+  assert.equal(input.outside.length, 1);
+  assert.equal(rows.filter(row => row.reason === "call").length, 2);
+  const outside = input.outside[0];
+  assert.equal(rows.every(row => summaryKey(row.target) === summaryKey(outside.key)), true);
+  const identities = createAccount(flowLimits);
+  const memberReads = operation.execution === member.execution ? [operation] : [operation, member];
+  for (const key of [...memberReads, ...rows.flatMap(row => [{ kind: "body", execution: row.dependent }, row.target]),
+    outside.key, outside.answer.value.key]) assert.equal(admitSummaryIdentity(key, identities), null);
+  const exact = 6 + 2 + 1 + 1 + 1 + InvocationAccount.stateOf(identities).entries;
+  const run = account => convergeComponent({ ...deps, resources: { ...deps.resources, account } }, { ...input, maximumIterations: 0 });
+  const enough = createAccount({ ...flowLimits, maximumResultEntries: exact });
+  assert.equal(run(enough) === input.iterationRefusal, true, "only one retained entry for the repeated outside key");
+  assert.equal(accountFailure(enough) === input.iterationRefusal, true);
+  const { work } = InvocationAccount.stateOf(enough);
+  for (const [field, dimension, limit] of [["maximumWork", "work", work], ["maximumResultEntries", "result-entries", exact]]) {
+    for (let maximum = 0; maximum < limit; maximum += 1) {
+      const limited = createAccount({ ...flowLimits, [field]: maximum });
+      const stopped = run(limited);
+      assert.deepEqual(stopped, { kind: "resource-limit", dimension, maximum });
+      assert.equal(stopped === accountFailure(limited), true);
+      assert.equal(run(limited) === stopped, true);
+    }
+    assert.equal(run(createAccount({ ...flowLimits, [field]: limit })) === input.iterationRefusal, true);
+  }
 });

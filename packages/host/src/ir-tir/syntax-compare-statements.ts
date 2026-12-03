@@ -4,8 +4,7 @@ import { sameNodeKind, sameNodeList } from "./syntax-compare-common.js";
 export function sameBindingElement(left: Hir.BindingElement<Hir.Phase>, right: Hir.BindingElement<Hir.Phase>): boolean {
   return ((left.dotDotDotToken === null) === (right.dotDotDotToken === null)) &&
     (left.propertyName === null ? right.propertyName === null : right.propertyName !== null && sameNodeKind(left.propertyName, right.propertyName)) &&
-    (left.name === null ? right.name === null : right.name !== null && sameNodeKind(left.name, right.name)) &&
-    (left.initializer === null ? right.initializer === null : right.initializer !== null && sameNodeKind(left.initializer, right.initializer));
+    (left.name === null ? right.name === null : right.name !== null && sameNodeKind(left.name, right.name));
 }
 
 export function sameBindingPattern(left: Hir.BindingPattern<Hir.Phase, "ArrayBindingPattern" | "ObjectBindingPattern">, right: Hir.BindingPattern<Hir.Phase, "ArrayBindingPattern" | "ObjectBindingPattern">): boolean {
@@ -164,13 +163,12 @@ export function sameNamespaceExportDeclaration(left: Hir.NamespaceExportDeclarat
   return (left.modifiers === null ? right.modifiers === null : right.modifiers !== null && sameNodeList(left.modifiers, right.modifiers));
 }
 
-export function sameParameterDeclaration(left: Hir.ParameterDeclaration<Hir.Phase>, right: Hir.ParameterDeclaration<Hir.Phase>): boolean {
+export function sameParameterDeclarationHeader(left: Hir.ParameterDeclaration<Hir.Phase>, right: Hir.ParameterDeclaration<Hir.Phase>): boolean {
   return (left.modifiers === null ? right.modifiers === null : right.modifiers !== null && sameNodeList(left.modifiers, right.modifiers)) &&
     ((left.dotDotDotToken === null) === (right.dotDotDotToken === null)) &&
     sameNodeKind(left.name, right.name) &&
     ((left.questionToken === null) === (right.questionToken === null)) &&
-    (left.type === null ? right.type === null : right.type !== null && sameNodeKind(left.type, right.type)) &&
-    (left.initializer === null ? right.initializer === null : right.initializer !== null && sameNodeKind(left.initializer, right.initializer));
+    (left.type === null ? right.type === null : right.type !== null && sameNodeKind(left.type, right.type));
 }
 
 export function samePropertyDeclaration(left: Hir.PropertyDeclaration<Hir.Phase>, right: Hir.PropertyDeclaration<Hir.Phase>): boolean {

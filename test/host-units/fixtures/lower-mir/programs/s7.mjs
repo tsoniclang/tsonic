@@ -12,18 +12,18 @@
 import { N } from "../names.mjs";
 import { EMPTY_BINDINGS, SELECTED_BINDINGS, T, bodyId, builders, callee, declareType, def, direct, native, selection, signature, typedBody, value, decided } from "../typed.mjs";
 
-const member = (key, type) => ({ key: { kind: "text", value: key }, origins: [], readOrigins: [], writeOrigins: [], kind: "property",
-  read: type, write: type, optional: false, readonly: false });
-const DERIVED = declareType("derived", { kind: "shape", members: [member("v", T.int32), member("seen", T.int32)], indexes: [], calls: [], constructs: [] });
+const member = (key, type) => {
+  const origin = { kind: "declared", declaration: def(`Derived.${key}`) };
+  return { key: { kind: "text", value: key }, origins: [origin], readOrigins: [origin], writeOrigins: [origin],
+    kind: "property", read: type, write: type, optional: false, readonly: false };
+};
+const DERIVED = declareType("derived", { kind: "shape", members: [member("seen", T.int32), member("v", T.int32)], indexes: [], calls: [], constructs: [] });
 const V_INIT = bodyId("Derived.v", "initializer");
 const SEEN_INIT = bodyId("Derived.seen", "initializer");
-const COUNT_INIT = bodyId("Derived.count", "initializer");
-const STATIC_BLOCK = bodyId("Derived", "static-block");
 const SIG_BASE_CTOR = signature("Base.constructor", [], T.void, DERIVED);
 const SIG_DERIVED_CTOR = signature("Derived.constructor", [], DERIVED);
 const SIG_S7 = signature("s7", [], T.int32);
 const SIG_INIT = signature("initializer:int32", [], T.int32);
-const SIG_BLOCK = signature("static-block", [], T.void);
 const MUL = native("*", "int32", [T.int32, T.int32], T.int32);
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
 
@@ -51,21 +51,5 @@ export function s7(order) {
     { instance: { body: SEEN_INIT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_INIT },
   ];
 
-  // The module body: the class declaration at its position, with static members in member order
-  // (section 5 part 1 rows 5 and 6). Only the two static members matter to lowering.
-  const m = builders("module", "module");
-  const moduleBody = typedBody("module", { role: "module", signature: SIG_BLOCK, completion: T.void,
-    root: m.block({ $: "class Derived", kind: "ClassDeclaration", modifiers: null, name: m.propertyName("Derived"), typeParameters: null,
-      heritageClauses: null, members: { $list: true, nodes: [
-        { $: "static count", kind: "PropertyDeclaration", modifiers: null, name: m.propertyName("count"), postfixToken: null, type: null, initializer: null,
-          tsonic: { definition: def("Derived.count"), storage: T.int32, initializer: COUNT_INIT, attributes: [] } },
-        { $: "static block", kind: "ClassStaticBlockDeclaration", modifiers: null, body: m.block(),
-          tsonic: { template: { body: STATIC_BLOCK, lexicalBindings: EMPTY_BINDINGS, dependence: "parametric" } } },
-      ] },
-      tsonic: { definition: def("Derived"), parameters: [], type: DERIVED, heritage: [], members: [def("Derived.count"), def("Derived.static-block")], attributes: [] } }) });
-  const moduleInternal = [
-    { instance: { body: COUNT_INIT, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_INIT },
-    { instance: { body: STATIC_BLOCK, bindings: SELECTED_BINDINGS }, captures: [], signature: SIG_BLOCK },
-  ];
-  return { program, internal, moduleBody, moduleInternal, V_INIT, SEEN_INIT, COUNT_INIT, STATIC_BLOCK };
+  return { program, internal, V_INIT, SEEN_INIT };
 }

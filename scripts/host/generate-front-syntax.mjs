@@ -5,15 +5,15 @@
 // Run `node scripts/host/generate-front-syntax.mjs --write` after a change to any of the three inputs.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseSources } from "../../test/architecture/host/import-graph.mjs";
 
 export const frontSyntaxPath = "packages/host/src/front/syntax-capture.ts";
 
 /** The text of syntax-capture.ts for the repository at `root`, and the inputs it could not use (both lists empty when complete). */
-export function generateFrontSyntax(root) {
+export async function generateFrontSyntax(root) {
 const hirText = readFileSync(resolve(root, "packages/host/src/ir-hir/contract.ts"), "utf8");
-const childrenText = readFileSync(resolve(root, "packages/host/src/ir-hir/children.ts"), "utf8");
+const { iterateNullableSyntaxSlots } = await import(pathToFileURL(resolve(root, "packages/host/dist/ir-hir/children.js")).href);
 const castsText = readFileSync(resolve(root, "packages/tsts/dist/src/internal/ast/generated/casts.d.ts"), "utf8");
 const casts = new Set([...castsText.matchAll(/export declare function As(\w+)\(/g)].map(m => m[1]));
 const parsed = parseSources(new Map([["hir.ts", hirText]]));
@@ -35,24 +35,35 @@ const literalValues = type => {
 const kindsOfType = type => {
   if (type === undefined) return [];
   const nonNull = shape.getNonNullableType(type);
+  if (nonNull === undefined) return [];
   if (shape.isUnion(nonNull)) return shape.getUnionOrIntersectionTypes(nonNull).flatMap(kindsOfType);
-  const kind = shape.getPropertyInfos(nonNull).find(property => property.name === "kind");
-  return kind === undefined ? [] : literalValues(kind.type);
+  const structured = shape.getStructuredInventory(nonNull, () => null);
+  if (structured.kind !== "complete") throw new TypeError("A generation target requires its actual owning property inventory.");
+  const inventory = structured.value.properties;
+  for (;;) {
+    const row = inventory.next();
+    if (row.kind !== "complete") throw new TypeError("An admitted generation field requires its actual effective property.");
+    if (row.value === null) return [];
+    if (row.value.name === "kind") return literalValues(row.value.type);
+  }
 };
 const unionNode = ast.typeNode(decls.get("SyntaxNode"));
 const members = ast.children(unionNode).filter(Boolean);
 const header = new Set(["id", "origin", "parent", "flags", "loc", "kind", "tsonic"]);
 
-// HIR child order per kind, from children.ts.
-const childOrder = new Map();
-let pendingLabels = [];
-for (const block of childrenText.split(/\n(?=\s+case ")/)) {
-  const labels = [...pendingLabels, ...[...block.matchAll(/case "(\w+)":/g)].map(m => m[1])];
-  const fields = [...block.matchAll(/\["(\w+)", node\.(\w+)\]/g)].map(m => m[1]);
-  if (fields.length === 0 && !/return /u.test(block)) { pendingLabels = labels; continue; }
-  pendingLabels = [];
-  for (const label of labels) if (!childOrder.has(label)) childOrder.set(label, fields);
-}
+const inheritedProperties = declaration => {
+  const base = ast.heritageElements(declaration, "extends").flatMap(heritage => {
+    const name = ast.as.AsExpressionWithTypeArguments(heritage)?.Expression;
+    const parent = name === undefined ? undefined : decls.get(ast.text(name));
+    return parent === undefined ? [] : inheritedProperties(parent);
+  });
+  return [...base, ...ast.members(declaration).filter(ast.is.IsPropertySignatureDeclaration)];
+};
+const childOrder = (kind, fields) => {
+  const list = Object.assign([null], { nodes: [null] });
+  const seed = Object.fromEntries(fields.map(field => [field, list]));
+  return [...new Set(Array.from(iterateNullableSyntaxSlots({ ...seed, kind }), slot => slot.fields[0]))];
+};
 const unordered = [];
 
 const prefix = typeText => typeText.replace(/("[^"]*")|\b([A-Z]\w*)\b/g, (match, quoted, name) => quoted !== undefined ? quoted
@@ -85,17 +96,19 @@ const scalarByKind = {
   "PrefixUnaryExpression.operator": "prefixOperator(context, node)",
   "PostfixUnaryExpression.operator": "postfixOperator(context, node)",
   "TypeOperatorNode.operator": "typeOperator(context, node)",
-  "HeritageClause.token": "heritageToken(context, node)",
-  "ImportAttributes.token": "attributesToken(context, node)",
-  "MetaProperty.keywordToken": "metaKeyword(context, node)",
+  "HeritageClause.token": "heritageToken(context, view.Token)",
+  "ImportAttributes.token": "attributesToken(context, view.Token)",
+  "MetaProperty.keywordToken": "metaKeyword(context, view.KeywordToken)",
   "ModuleDeclaration.keyword": "moduleKeyword(context, node)",
   "ImportClause.phaseModifier": "phaseModifier(context, node, view.PhaseModifier)",
   "SourceFile.languageVariant": "languageVariant(view.LanguageVariant)",
   "SourceFile.scriptKind": "scriptKind(view.ScriptKind)",
   "SourceFile.commentDirectives": "commentDirectives(context, view.CommentDirectives)",
-  "SourceFile.pragmas": "pragmas(view.Pragmas)",
-  "SourceFile.checkJsDirective": "checkJsDirective(view.CheckJsDirective)",
+  "SourceFile.pragmas": "context.pragmas",
+  "SourceFile.checkJsDirective": "context.checkJsDirective",
   "SyntaxList.children": "view.Children.map(child => one(context, child, id, isSyntax))",
+  "NumericLiteral.text": "numericSyntaxText(context, node, header.origin)",
+  "BigIntLiteral.text": "numericSyntaxText(context, node, header.origin)",
   "JSDocText.text": "jsDocText(view.text)",
   "JSDocLink.text": "jsDocText(view.text)",
   "JSDocLinkPlain.text": "jsDocText(view.text)",
@@ -111,9 +124,10 @@ const expanded = members.flatMap(member => {
 });
 for (const member of expanded) {
   const name = text(member).replace(/<.*$/su, "");
+  if (name === "ExcludedExpression") continue;
   const declaration = decls.get(name);
   const kinds = [...new Set(kindsOfType(shape.getTypeFromTypeNode(member)?.type))].sort();
-  const props = ast.members(declaration).filter(m => ast.is.IsPropertySignatureDeclaration(m));
+  const props = inheritedProperties(declaration);
   const fields = props.filter(p => !header.has(ast.text(ast.name(p))));
   if (fields.length === 0) {
     cases.push({ labels: kinds, body: kinds.length === 1
@@ -123,16 +137,24 @@ for (const member of expanded) {
   }
   const castName = { ForInStatement: "ForInOrOfStatement", ForOfStatement: "ForInOrOfStatement", CaseClause: "CaseOrDefaultClause", DefaultClause: "CaseOrDefaultClause" }[name] ?? name;
   if (!casts.has(castName) && name !== "SourceFile") missingCasts.push(name);
-  const order = childOrder.get(kinds[0]) ?? [];
-  if (!childOrder.has(kinds[0])) unordered.push(kinds[0]);
   const byName = new Map(fields.map(p => [ast.text(ast.name(p)), p]));
+  const order = childOrder(kinds[0], [...byName.keys()]);
   const ordered = [...order.filter(f => byName.has(f)), ...[...byName.keys()].filter(f => !order.includes(f))];
   const lines = [name === "SourceFile" ? "      const view = context.file;" : `      const view = context.ast.as.As${castName}(node);`, `      if (view === undefined) return defect("the checker gave no ${name} view of a ${kinds[0]} node");`,
     `      const id = context.next(node);`, `      const header = headerOf(context, node, id, parent);`];
   const assigned = [];
   for (const field of ordered) {
     const property = byName.get(field);
-    const typeNode = ast.typeNode(property);
+    const authoredType = ast.typeNode(property);
+    const aliased = /^([A-Za-z][A-Za-z0-9]*)<P>$/u.exec(text(authoredType))?.[1];
+    const alias = aliased === undefined ? undefined : decls.get(aliased);
+    const slotType = alias !== undefined && ast.is.IsTypeAliasDeclaration(alias) ? ast.typeNode(alias) : authoredType;
+    const syntaxSlot = /^P\["([A-Za-z][A-Za-z0-9]*)"\]$/u.exec(text(slotType))?.[1];
+    const specialized = syntaxSlot === undefined ? undefined
+      : ast.members(decls.get("SyntaxPhase")).find(member => ast.text(ast.name(member)) === syntaxSlot);
+    if (syntaxSlot !== undefined && specialized === undefined)
+      throw new Error(`no SyntaxPhase slot ${syntaxSlot} for ${name}.${field}`);
+    const typeNode = specialized === undefined ? authoredType : ast.typeNode(specialized);
     const typeText = text(typeNode);
     const nullable = /\|\s*null$/u.test(typeText);
     const sdk = sdkName(field);
@@ -148,10 +170,14 @@ for (const member of expanded) {
       expression = `${nullable ? "oneOrNull" : "one"}(context, view.${sdk}, id, ${guardOf(typeNode, `${name}.${field}`)})`;
     } else if (scalarSource[field] !== undefined) expression = scalarSource[field]();
     else throw new Error(`no source for scalar ${name}.${field}: ${typeText}`);
-    if (/(^one|^oneOrNull|^list|^listOrNull|^modifierList)\(/u.test(expression) && !order.includes(field)) throw new Error(`node field ${name}.${field} has no place in HIR's child order`);
+    if (/(^one|^oneOrNull|^list|^listOrNull|^modifierList)\(/u.test(expression) && !order.includes(field)) unordered.push(`${name}.${field}`);
     lines.push(`      const ${field}_ = ${expression};`);
     assigned.push(`${field}: ${field}_`);
   }
+  if (name === "LiteralTypeNode") lines.push(
+    "      const numeric = authoredNumericType(context, node);",
+    "      if (numeric !== null) context.numericLiterals.set(node, numeric);",
+  );
   for (const kind of kinds) cases.push({ labels: [kind], body: [...lines, `      return { kind: "${kind}", ...header, ${assigned.join(", ")}, tsonic: null };`], kinds: [kind] });
 }
 
@@ -161,29 +187,40 @@ const helpers = [
   "",
   "interface SyntaxBuildContext extends SyntaxCaptureContext {",
   "  readonly next: (node: SyntaxNodeOf) => NodeId;",
-  "  readonly completed: ReadonlyMap<SyntaxNodeOf, Hir.SyntaxNode<Hir.SyntaxPhase>>;",
+  "  readonly completed: readonly (Hir.SyntaxNode<Hir.SyntaxPhase> | undefined)[];",
   "  previousChild: number;",
   "}",
   "",
-  "export function captureNode(context: SyntaxCaptureContext, root: SyntaxNodeOf, parent: NodeId | null): Hir.SyntaxNode<Hir.SyntaxPhase> {",
-  "  const { nodes, ids, parents } = context.numbering;",
+  "interface CapturedSyntax {",
+  "  readonly tree: Hir.SyntaxNode<Hir.SyntaxPhase>;",
+  "  readonly syntaxOf: (id: NodeId) => Hir.SyntaxNode<Hir.SyntaxPhase> | undefined;",
+  "}",
+  "",
+  "export function captureNode(context: SyntaxCaptureContext, root: SyntaxNodeOf, parent: NodeId | null): CapturedSyntax {",
+  "  const { nodes, ids, parents, excluded } = context.numbering;",
   "  if (nodes[0] !== root) return defect(\"syntax assembly requires the actual numbered root\");",
-  "  const completed = new Map<SyntaxNodeOf, Hir.SyntaxNode<Hir.SyntaxPhase>>();",
-  "  const next = (node: SyntaxNodeOf): NodeId => ids.get(node) ?? defect(\"a syntax node has no admitted identity\");",
+  "  const completed: (Hir.SyntaxNode<Hir.SyntaxPhase> | undefined)[] = new Array(nodes.length);",
+  "  const next = (node: SyntaxNodeOf): NodeId => {",
+  "    const id = ids.get(node);",
+  "    return id !== undefined && nodes[id] === node ? id : defect(\"a syntax node has no admitted identity\");",
+  "  };",
   "  for (let index = nodes.length - 1; index >= 0; index -= 1) {",
   "    const node = nodes[index];",
   "    if (node === undefined) return defect(\"the admitted syntax inventory has a hole\");",
   "    const id = next(node);",
   "    const owner = node === root ? parent : parents.get(node);",
   "    if (owner === undefined) return defect(\"a syntax node has no admitted parent\");",
-  "    completed.set(node, buildNode({ ...context, next, completed, previousChild: id }, node, owner));",
+  "    const form = excluded?.get(node);",
+  "    completed[id] = form === undefined ? buildNode({ ...context, next, completed, previousChild: id }, node, owner)",
+  "      : { kind: \"ExcludedExpression\", ...headerOf(context, node, id, owner), form, tsonic: null };",
   "  }",
-  "  return completed.get(root) ?? defect(\"syntax assembly did not complete its numbered root\");",
+  "  const tree = completed[next(root)] ?? defect(\"syntax assembly did not complete its numbered root\");",
+  "  return { tree, syntaxOf: id => completed[id] };",
   "}",
   "",
   "function one<T extends Hir.SyntaxNode<Hir.SyntaxPhase>>(context: SyntaxBuildContext, child: SyntaxNodeOf | undefined, parent: NodeId, guard: Guard<T>): T {",
   "  if (child === undefined) return defect(\"the checker's tree lacks a child that HIR's schema requires\");",
-  "  const node = context.completed.get(child) ?? defect(\"a syntax child is not completed before its containing node\");",
+  "  const node = context.completed[context.next(child)] ?? defect(\"a syntax child is not completed before its containing node\");",
   "  if (node.parent !== parent || node.id <= context.previousChild) return defect(\"syntax children disagree with the admitted parent or preorder\");",
   "  context.previousChild = node.id;",
   "  return guard(node) ? node : defect(\`a \${node.kind} node stands where HIR's schema does not admit it\`);",
@@ -214,7 +251,7 @@ out.push(`// Written with the help of a one-off script from the HIR contract; ed
 out.push(`import type * as Hir from "../ir-hir/contract.js";`);
 out.push(`import type { NodeId } from "../ids/contract.js";`);
 out.push(`import type { SdkNodeList, SyntaxCaptureContext, SyntaxNodeOf } from "./syntax-support.js";`);
-out.push(`import { attributesToken, checkJsDirective, commentDirectives, defect, headerOf, heritageToken, jsDocText, languageVariant, metaKeyword, moduleKeyword, phaseModifier, postfixOperator, pragmas, prefixOperator, rangeOf, scriptKind, tokenFlags, typeOperator } from "./syntax-support.js";`);
+out.push(`import { authoredNumericType, attributesToken, commentDirectives, defect, headerOf, heritageToken, jsDocText, languageVariant, metaKeyword, moduleKeyword, numericSyntaxText, phaseModifier, postfixOperator, prefixOperator, rangeOf, scriptKind, tokenFlags, typeOperator } from "./syntax-support.js";`);
 out.push(...helpers);
 out.push(``);
 for (const guard of guards.values()) {
@@ -226,7 +263,7 @@ for (const guard of guards.values()) {
 out.push(`/** The kinds of HIR's expression syntax. */`);
 out.push(`export const expressionKinds: readonly string[] = [${[...new Set(kindsOfType(shape.getTypeFromTypeNode(ast.typeNode(decls.get("Expression")))?.type))].sort().map(kind => `"${kind}"`).join(", ")}];`);
 out.push(`function isSyntax(node: Hir.SyntaxNode<Hir.SyntaxPhase>): node is Hir.SyntaxNode<Hir.SyntaxPhase> { return isSyntaxKinds.includes(node.kind); }`);
-out.push(`const isSyntaxKinds: readonly string[] = [${[...new Set(cases.flatMap(entry => entry.kinds))].sort().map(kind => `"${kind}"`).join(", ")}];`);
+out.push(`const isSyntaxKinds: readonly string[] = [${[...new Set(["ExcludedExpression", ...cases.flatMap(entry => entry.kinds)])].sort().map(kind => `"${kind}"`).join(", ")}];`);
 out.push(``);
 out.push(`/** One node of the checker's tree, converted with everything below it; its identity is the next preorder position. */`);
 out.push(`function buildNode(context: SyntaxBuildContext, node: SyntaxNodeOf, parent: NodeId | null): Hir.SyntaxNode<Hir.SyntaxPhase> {`);
@@ -253,7 +290,7 @@ return { text: `${out.join("\n")}\n`, unordered, missingCasts };
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL("../../", import.meta.url));
-  const generated = generateFrontSyntax(root);
+  const generated = await generateFrontSyntax(root);
   if (generated.unordered.length > 0 || generated.missingCasts.length > 0)
     throw new Error(`kinds with fields and no child order: ${generated.unordered.join(" ")}; missing casts: ${generated.missingCasts.join(" ")}`);
   if (process.argv.includes("--write")) writeFileSync(resolve(root, frontSyntaxPath), generated.text);

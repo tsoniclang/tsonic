@@ -1,19 +1,63 @@
-import type { KeyData } from "../ids/contract.js";
+import type { DefId, KeyData, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, SelfBinding, TypeBinding } from "./data.js";
-import type { DeclaredExecution, RigidBindings, SignatureRequest } from "./contract.js";
-import type { IndexSignature, MemberKey, MemberOrigin, MemberStorageSelection } from "./data.js";
+import type { DeclaredExecution, MemberTypeRequestData, ReadBindingVectorKey, RigidBindings, SignatureRequest, TypeTableAdmissionStop } from "./contract.js";
+import type { IndexInventoryEntry, MemberKey, MemberOrigin, MemberStorageSelection } from "./data.js";
 export { tyId as typeIdentifier, sigId as signatureIdentifier } from "../ids/index.js";
 
-const typeBindingData = (binding: TypeBinding | undefined): KeyData => binding === undefined ? null : binding.kind === "rigid"
-  ? [binding.kind, binding.parameter]
-  : [binding.kind, binding.parameter, binding.type];
+type BindingRow = readonly ["rigid", DefId] | readonly ["bound", DefId, TyId] | null;
+export type BindingReader = (family: keyof BindingVector, row: BindingRow) => void;
 
-const selfBindingData = (binding: SelfBinding | undefined): KeyData => binding === undefined ? null : binding.kind === "rigid"
-  ? [binding.kind, binding.owner] : [binding.kind, binding.owner, binding.type];
+function typeBindingData(binding: TypeBinding | undefined): BindingRow {
+  if (binding === undefined) return null;
+  const { kind, parameter } = binding;
+  return kind === "rigid" ? [kind, parameter] : [kind, parameter, binding.type];
+}
 
-export const bindingVectorData = (vector: BindingVector): KeyData => [Array.from(vector.classBindings, typeBindingData),
-  Array.from(vector.methodBindings, typeBindingData), Array.from(vector.capturedBindings, typeBindingData), Array.from(vector.selfBindings, selfBindingData)];
+function selfBindingData(binding: SelfBinding | undefined): BindingRow {
+  if (binding === undefined) return null;
+  const { kind, owner } = binding;
+  return kind === "rigid" ? [kind, owner] : [kind, owner, binding.type];
+}
+
+function readBindingFamily<Row, Stop extends TypeTableAdmissionStop>(rows: readonly Row[], project: (row: Row | undefined) => BindingRow,
+  family: keyof BindingVector, admitRow: () => Stop | null, read: BindingReader): Stop | null {
+  for (let position = 0; position < rows.length; position += 1) {
+    const stop = admitRow();
+    if (stop !== null) return stop;
+    read(family, project(rows[position]));
+  }
+  return null;
+}
+
+export function readBindingRows<Stop extends TypeTableAdmissionStop>(vector: BindingVector, admitRow: () => Stop | null,
+  read: BindingReader): Stop | null {
+  return readBindingFamily(vector.classBindings, typeBindingData, "classBindings", admitRow, read) ??
+    readBindingFamily(vector.methodBindings, typeBindingData, "methodBindings", admitRow, read) ??
+    readBindingFamily(vector.capturedBindings, typeBindingData, "capturedBindings", admitRow, read) ??
+    readBindingFamily(vector.selfBindings, selfBindingData, "selfBindings", admitRow, read);
+}
+
+function projectBindingVector<Stop extends TypeTableAdmissionStop>(vector: BindingVector, admitRow: () => Stop | null,
+  read: BindingReader | null): readonly BindingRow[][] | Stop {
+  const classBindings: BindingRow[] = [], methodBindings: BindingRow[] = [], capturedBindings: BindingRow[] = [], selfBindings: BindingRow[] = [];
+  const rows = { classBindings, methodBindings, capturedBindings, selfBindings };
+  const stop = readBindingRows(vector, admitRow, (family, row) => {
+    read?.(family, row);
+    rows[family].push(row);
+  });
+  return stop ?? [classBindings, methodBindings, capturedBindings, selfBindings];
+}
+
+export const bindingVectorData = (vector: BindingVector): KeyData => projectBindingVector<never>(vector, () => null, null);
+
+export function readBindingKey<Stop extends TypeTableAdmissionStop>(vector: BindingVector, admitRow: () => Stop | null,
+  read: BindingReader | null): { readonly kind: "complete"; readonly key: string } | Stop {
+  const result = projectBindingVector(vector, admitRow, read);
+  return "kind" in result ? result : { kind: "complete", key: encodeKey(result) };
+}
+
+export const readBindingVectorKey: ReadBindingVectorKey = (vector, admitRow) => readBindingKey(vector, admitRow, null);
 
 export const artifactBindingsData = (bindings: ArtifactBindings): KeyData =>
   bindings.kind === "parametric" ? [bindings.kind] : [bindings.kind, bindingVectorData(bindings.bindings)];
@@ -34,10 +78,23 @@ export const signatureRequestData = (request: SignatureRequest): readonly KeyDat
 
 export const signatureRequestKeyOf = (request: SignatureRequest): string => encodeKey(signatureRequestData(request));
 
+export const memberTypeRequestData: MemberTypeRequestData = request => {
+  const { receiver, member, access } = request;
+  if (access !== "read" && access !== "write" && access !== "read-write")
+    throw new TypeError("ir-types: a member type request requires its exact access.");
+  if (typeof member === "number") return [receiver, member, access];
+  if (member.kind !== "checked-selection")
+    throw new TypeError("ir-types: a member type request requires its exact qualified selector.");
+  return [receiver, member.kind, member.occurrence.body, member.occurrence.node,
+    member.receiver.body, member.receiver.node, member.declaration, access];
+};
+
 const instanceData = (instance: BodyInstance): KeyData => [instance.body, artifactBindingsData(instance.bindings)];
 
 export const instanceKeyOf = (instance: BodyInstance): string => encodeKey(instanceData(instance));
-export const constantReferenceKeyOf = (reference: ConstantReference): string => encodeKey([instanceData(reference.initializer), reference.context]);
+export const constantReferenceKeyOf = (reference: ConstantReference): string => reference.context === "enum-member"
+  ? encodeKey([reference.context, reference.member, artifactBindingsData(reference.bindings)])
+  : encodeKey([instanceData(reference.initializer), reference.context]);
 
 export const sameInstanceAs = (left: BodyInstance, right: BodyInstance): boolean => instanceKeyOf(left) === instanceKeyOf(right);
 
@@ -59,6 +116,8 @@ function memberOriginData(origin: MemberOrigin): KeyData {
   switch (origin.kind) {
     case "declared": return [origin.kind, origin.declaration];
     case "class-prototype": return [origin.kind, origin.owner];
+    case "intrinsic": return [origin.kind, origin.symbol];
+    case "source-member": return [origin.kind, origin.occurrence.body, origin.occurrence.node];
     case "mapped": return [origin.kind, origin.owner.kind,
       origin.owner.kind === "body" ? origin.owner.value.body : origin.owner.value.owner,
       origin.owner.value.node, memberKeyData(origin.key)];
@@ -81,7 +140,7 @@ export function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export function compareIndexSignatures(left: IndexSignature, right: IndexSignature): number {
+export function compareIndexSignatures(left: IndexInventoryEntry, right: IndexInventoryEntry): number {
   const first = left.origin;
   const second = right.origin;
   return compareText(first.kind, second.kind)

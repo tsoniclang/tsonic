@@ -1,8 +1,9 @@
 import { lazyReader, literalReader, nullableReader, sequenceReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
-import type { TirRecordCodec } from "./text-layouts.js";
-import type { CapturedFact } from "../ir-hir/contract.js";
-import type { DeclarationNameExpression } from "./contract.js";
+import type { TirRecordCodec, TirRecordFields } from "./text-layouts.js";
+import type { CapturedFact, LayoutCallRole } from "../ir-hir/contract.js";
+import type { DeclarationNameExpression, TirClassConstruction, TirEnumResolution, TypedCall, TypedCase, TypedClassConstruction, TypedLayoutApplication, TypedValueOccurrence } from "./contract.js";
+import type { TypedElement, TypedIndex } from "./contract.js";
 import type {
   BackedConversionIdentity, ConversionDecision, ConversionIdentity, MemberSelection, TargetAccess, TirApplication, TirDemand, TirProtocol, TirResolution, TirSelection, TypedApplication, TypedBigInt, TypedBinary, TypedConditional, TypedConstruction, TypedControlTransfer, TypedDecorator, TypedInstantiation, TypedIteration, TypedKeyword, TypedMember, TypedName, TypedNumber, TypedObjectSpread, TypedOmission, TypedOperation, TypedOperationOf, TypedPrefix, TypedProperty, TypedPropertyKey, TypedProtocolValue, TypedShorthand, TypedSpread, TypedString, TypedTemplate, TypedUnary, TypedUpdate, TypedValue
 } from "./contract.js";
@@ -16,7 +17,7 @@ import type {
   DeclarationTarget, ImportTarget
 } from "../ir-hir/contract.js";
 import type {
-  ApplicationDecision, ConstructionPartDecision, OperationDecision, RefinementDecision, RuleOutcome
+  ApplicationDecision, ConstructionPartDecision, IndexDecision, OperationDecision, RefinementDecision, RuleOutcome
 } from "../ir-infer/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork } from "./text-layouts.js";
@@ -35,6 +36,7 @@ export interface PhaseValuesTextReads {
   readonly work_O_ApplicationDecision_: TirRecordCodec<RuleOutcome<ApplicationDecision>>;
   readonly work_O_MemberSelection_: TirRecordCodec<RuleOutcome<MemberSelection>>;
   readonly work_O_TirApplication_: TirRecordCodec<RuleOutcome<TirApplication>>;
+  readonly classConstruction: TirRecordCodec<TirClassConstruction>;
   readonly work_O_TirProtocol_: TirRecordCodec<RuleOutcome<TirProtocol>>;
   readonly work_O_TypedOperation_: TirRecordCodec<RuleOutcome<TypedOperation>>;
   readonly work_OperationDecision: TirRecordCodec<OperationDecision>;
@@ -44,6 +46,7 @@ export interface PhaseValuesTextReads {
   readonly work_TargetAccess: TirRecordCodec<TargetAccess>;
   readonly work_TirDemand: TirRecordCodec<TirDemand>;
   readonly work_TirResolution: TirRecordCodec<TirResolution>;
+  readonly enumResolution: TirRecordCodec<TirEnumResolution>;
   readonly work_TirSelection: TirRecordCodec<TirSelection>;
 }
 
@@ -52,6 +55,7 @@ export interface PhaseValuesTextModel {
   readonly work_TypedOperation_conversion: TirRecordCodec<TypedOperationOf<ConversionIdentity>>;
   readonly work_TypedOperation_backed: TirRecordCodec<TypedOperationOf<BackedConversionIdentity>>;
   readonly work_TypedValue: TirRecordCodec<TypedValue>;
+  readonly work_TypedValueOccurrence: TirRecordCodec<TypedValueOccurrence>;
   readonly work_TypedName_value: TirRecordCodec<TypedName & { readonly role: "value" }>;
   readonly work_TypedName_shorthand_value: TirRecordCodec<TypedName & { readonly role: "shorthand-value" }>;
   readonly work_TypedName_assignment_target: TirRecordCodec<TypedName & { readonly role: "assignment-target" }>;
@@ -96,6 +100,8 @@ export interface PhaseValuesTextModel {
   readonly work_TypedMember_value: TirRecordCodec<TypedMember & { readonly role: "value" }>;
   readonly work_TypedMember_assignment_target: TirRecordCodec<TypedMember & { readonly role: "assignment-target" }>;
   readonly work_TypedApplication: TirRecordCodec<TypedApplication>;
+  readonly work_TypedCall: TirRecordCodec<TypedCall>;
+  readonly classConstruction: TirRecordCodec<TypedClassConstruction>;
   readonly work_TypedProtocolValue: TirRecordCodec<TypedProtocolValue>;
   readonly work_TypedSpread: TirRecordCodec<TypedSpread>;
   readonly work_TypedObjectSpread: TirRecordCodec<TypedObjectSpread>;
@@ -108,6 +114,7 @@ export interface PhaseValuesTextModel {
   readonly work_TypedShorthand: TirRecordCodec<TypedShorthand>;
   readonly work_TypedOmission: TirRecordCodec<TypedOmission>;
   readonly work_TypedIteration: TirRecordCodec<TypedIteration>;
+  readonly work_TypedCase: TirRecordCodec<TypedCase>;
   readonly work_TypedControlTransfer: TirRecordCodec<TypedControlTransfer>;
   readonly work_TypedDecorator: TirRecordCodec<TypedDecorator>;
   readonly work_TypedName: TirRecordCodec<TypedName>;
@@ -119,6 +126,7 @@ export interface PhaseValuesTextModel {
   readonly work_TypedBinary: TirRecordCodec<TypedBinary>;
   readonly work_TypedPrefix: TirRecordCodec<TypedPrefix>;
   readonly work_TypedMember: TirRecordCodec<TypedMember>;
+  readonly work_TypedElement: TirRecordCodec<TypedElement>;
   readonly work_TypedConstruction: TirRecordCodec<TypedConstruction>;
   readonly work_TypedInstantiation: TirRecordCodec<TypedInstantiation>;
 }
@@ -137,13 +145,14 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     .field("decision", "OperationDecision", value => read.work_OperationDecision_backed.write(value.decision), lazyReader(() => read.work_OperationDecision_backed.reader))
     .field("permissionScope", "?n", value => nullableWork(value.permissionScope, actual => referenceWork("n", actual)), nullableReader(nodeReader))
     .finish((field_decision, field_permissionScope) => ({ decision: field_decision, permissionScope: field_permissionScope })));
-  const work_TypedValue: TirRecordCodec<TypedValue> = defineRecord<TypedValue>("TypedValue", "TypedValue", null, "TypedValue", null, null, fields => fields
+  const typedValueFields = <Value extends TypedValue, Fields extends readonly unknown[]>(fields: TirRecordFields<Value, Fields>) => fields
     .field("type", "t", value => referenceWork("t", value.type), typeReader)
     .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
     .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
     .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
     .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
-    .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
+    .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader));
+  const work_TypedValue: TirRecordCodec<TypedValue> = defineRecord<TypedValue>("TypedValue", "TypedValue", null, "TypedValue", null, null, fields => typedValueFields(fields)
     .finish((field_type, field_convertedType, field_conversion, field_narrowing, field_evidenceIndex, field_demand) => ({
       type: field_type, convertedType: field_convertedType, conversion: field_conversion, narrowing: field_narrowing,
       evidenceIndex: field_evidenceIndex, demand: field_demand,
@@ -153,6 +162,9 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       .field("role", "'declaration-name-expression", value => scalarWork("'declaration-name-expression", value.role),
         literalReader<DeclarationNameExpression["role"]>("'declaration-name-expression", ["declaration-name-expression"]))
       .finish(role => ({ role })));
+  const work_TypedValueOccurrence = unionRecord<TypedValueOccurrence>("TypedValueOccurrence",
+    value => "role" in value ? declarationNameExpression.write(value) : work_TypedValue.write(value),
+    () => [work_TypedValue.reader, declarationNameExpression.reader]);
   const keyAvailable = defineRecord<Extract<CapturedFact<MemberKey>, { readonly kind: "available" }>>(
     "C<MemberKey>#available", "C<MemberKey>", { field: "kind", value: "available" }, "available", null, null, fields => fields
       .field("value", "MemberKey", value => read.work_MemberKey.write(value.value), lazyReader(() => read.work_MemberKey.reader))
@@ -204,6 +216,11 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     .field("declaration", "DeclarationTarget", value => read.work_DeclarationTarget.write(value.declaration), lazyReader(() => read.work_DeclarationTarget.reader))
     .field("storage", "?t", value => nullableWork(value.storage, actual => referenceWork("t", actual)), nullableReader(typeReader))
     .finish((field_role, field_declaration, field_storage) => ({ role: field_role, declaration: field_declaration, storage: field_storage })));
+  const enumQualifier = defineRecord<Extract<TypedName, { readonly role: "enum-qualifier" }>>("TypedName@enum-qualifier", "TypedName",
+    { field: "role", value: "enum-qualifier" }, "TypedName", null, null, fields => fields
+      .field("role", "'enum-qualifier", value => scalarWork("'enum-qualifier", value.role), literalReader<"enum-qualifier">("'enum-qualifier", ["enum-qualifier"]))
+      .field("nominal", "def", value => referenceWork("def", value.nominal), definitionReader)
+      .finish((role, nominal) => ({ role, nominal })));
   const work_TypedName_property_name: TirRecordCodec<TypedName & { readonly role: "property-name" }> = defineRecord<TypedName & { readonly role: "property-name" }>("TypedName@property-name", "TypedName", { field: "role", value: "property-name" }, "TypedName", null, null, fields => fields
     .field("role", "'property-name", value => scalarWork("'property-name", value.role), literalReader<(TypedName & { readonly role: "property-name" })["role"]>("'property-name", ["property-name"]))
     .field("key", "MemberKey", value => read.work_MemberKey.write(value.key), lazyReader(() => read.work_MemberKey.reader))
@@ -505,25 +522,70 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       type: field_type, convertedType: field_convertedType, conversion: field_conversion, narrowing: field_narrowing,
       evidenceIndex: field_evidenceIndex, demand: field_demand, role: field_role, selection: field_selection,
     })));
+  const enumMember = defineRecord<Extract<TypedMember, { readonly role: "enum-member" }>>("TypedMember@enum-member", "TypedMember",
+    { field: "role", value: "enum-member" }, "TypedMember", null, null, fields => fields
+      .field("type", "t", value => referenceWork("t", value.type), typeReader)
+      .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
+      .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
+      .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
+      .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
+      .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
+      .field("role", "'enum-member", value => scalarWork("'enum-member", value.role), literalReader<"enum-member">("'enum-member", ["enum-member"]))
+      .field("resolution", "TirResolution", value => read.enumResolution.write(value.resolution), lazyReader(() => read.enumResolution.reader))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role, resolution) => ({
+        type, convertedType, conversion, narrowing, evidenceIndex, demand, role, resolution,
+      })));
+  const arrayExtent = defineRecord<Extract<TypedMember, { readonly role: "array-extent" }>>("TypedMember@array-extent", "TypedMember",
+    { field: "role", value: "array-extent" }, "TypedMember", null, null, fields => fields
+      .field("type", "t", value => referenceWork("t", value.type), typeReader)
+      .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
+      .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
+      .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
+      .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
+      .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
+      .field("role", "'array-extent", value => scalarWork("'array-extent", value.role), literalReader<"array-extent">("'array-extent", ["array-extent"]))
+      .field("operation", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.operation), lazyReader(() => read.work_O_TypedOperation_.reader))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation) => ({
+        type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation,
+      })));
   const work_TypedMember_assignment_target: TirRecordCodec<TypedMember & { readonly role: "assignment-target" }> = defineRecord<TypedMember & { readonly role: "assignment-target" }>("TypedMember@assignment-target", "TypedMember", { field: "role", value: "assignment-target" }, "TypedMember", null, null, fields => fields
     .field("role", "'assignment-target", value => scalarWork("'assignment-target", value.role), literalReader<(TypedMember & { readonly role: "assignment-target" })["role"]>("'assignment-target", ["assignment-target"]))
     .field("selection", "O<MemberSelection>", value => read.work_O_MemberSelection_.write(value.selection), lazyReader(() => read.work_O_MemberSelection_.reader))
     .field("access", "TargetAccess", value => read.work_TargetAccess.write(value.access), lazyReader(() => read.work_TargetAccess.reader))
     .finish((field_role, field_selection, field_access) => ({ role: field_role, selection: field_selection, access: field_access })));
-  const work_TypedApplication: TirRecordCodec<TypedApplication> = defineRecord<TypedApplication>("TypedApplication", "TypedApplication", null, "TypedApplication", null, null, fields => fields
+  const applicationFields = <Value extends TypedApplication | TypedLayoutApplication>(fields: TirRecordFields<Value, readonly []>) => fields
     .field("type", "t", value => referenceWork("t", value.type), typeReader)
     .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
     .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
     .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
     .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
     .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
-    .field("application", "O<TirApplication>", value => read.work_O_TirApplication_.write(value.application), lazyReader(() => read.work_O_TirApplication_.reader))
+    .field("application", "O<TirApplication>", value => read.work_O_TirApplication_.write(value.application), lazyReader(() => read.work_O_TirApplication_.reader));
+  const work_TypedApplication: TirRecordCodec<TypedApplication> = defineRecord<TypedApplication>("TypedApplication", "TypedApplication", null, "TypedApplication", null, null, fields => applicationFields(fields)
     .field("operation", "?O<TypedOperation>", value => nullableWork(value.operation, actual => read.work_O_TypedOperation_.write(actual)), nullableReader(lazyReader(() => read.work_O_TypedOperation_.reader)))
     .finish((field_type, field_convertedType, field_conversion, field_narrowing, field_evidenceIndex, field_demand, field_application, field_operation) => ({
       type: field_type, convertedType: field_convertedType, conversion: field_conversion, narrowing: field_narrowing,
       evidenceIndex: field_evidenceIndex, demand: field_demand, application: field_application, operation: field_operation,
     })));
-  const work_TypedProtocolValue: TirRecordCodec<TypedProtocolValue> = defineRecord<TypedProtocolValue>("TypedProtocolValue", "TypedProtocolValue", null, "TypedProtocolValue", null, null, fields => fields
+  const layoutApplication = defineRecord<TypedLayoutApplication>("TypedLayoutApplication", "TypedLayoutApplication", null,
+    "TypedLayoutApplication", null, null, fields => applicationFields(fields)
+      .field("layout", "LayoutCallRole", value => scalarWork("LayoutCallRole", value.layout),
+        literalReader<LayoutCallRole>("LayoutCallRole", ["value-layout", "array-layout", "field-layout", "size", "alignment", "stride", "field-offset"]))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, application, layout) => ({
+        type, convertedType, conversion, narrowing, evidenceIndex, demand, application, layout,
+      })));
+  const classConstruction = defineRecord<TypedClassConstruction>("TypedClassConstruction", "TypedClassConstruction", null,
+    "TypedClassConstruction", null, null, fields => typedValueFields(fields)
+      .field("classConstruction", "TirClassConstruction", value => read.classConstruction.write(value.classConstruction),
+        lazyReader(() => read.classConstruction.reader))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, classConstruction) =>
+        ({ type, convertedType, conversion, narrowing, evidenceIndex, demand, classConstruction })));
+  const work_TypedCall = unionRecord<TypedCall>("TypedCall",
+    value => "role" in value ? declarationNameExpression.write(value)
+      : "classConstruction" in value ? classConstruction.write(value)
+      : "layout" in value ? layoutApplication.write(value) : work_TypedApplication.write(value),
+    () => [work_TypedApplication.reader, declarationNameExpression.reader, layoutApplication.reader, classConstruction.reader]);
+  const protocolValue = (label: "TypedProtocolValue" | "TypedSpread") => defineRecord<TypedProtocolValue>(label, label, null, label, null, null, fields => fields
     .field("type", "t", value => referenceWork("t", value.type), typeReader)
     .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
     .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
@@ -535,18 +597,17 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       type: field_type, convertedType: field_convertedType, conversion: field_conversion, narrowing: field_narrowing,
       evidenceIndex: field_evidenceIndex, demand: field_demand, protocol: field_protocol,
     })));
-  const work_TypedSpread: TirRecordCodec<TypedSpread> = defineRecord<TypedSpread>("TypedSpread", "TypedSpread", null, "TypedSpread", null, null, fields => fields
-    .field("type", "t", value => referenceWork("t", value.type), typeReader)
-    .field("convertedType", "t", value => referenceWork("t", value.convertedType), typeReader)
-    .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
-    .field("narrowing", "?RefinementDecision", value => nullableWork(value.narrowing, actual => read.work_RefinementDecision.write(actual)), nullableReader(lazyReader(() => read.work_RefinementDecision.reader)))
-    .field("evidenceIndex", "?number", value => nullableWork(value.evidenceIndex, actual => scalarWork("number", actual)), nullableReader(numberReader))
-    .field("demand", "TirDemand", value => read.work_TirDemand.write(value.demand), lazyReader(() => read.work_TirDemand.reader))
-    .field("protocol", "O<TirProtocol>", value => read.work_O_TirProtocol_.write(value.protocol), lazyReader(() => read.work_O_TirProtocol_.reader))
-    .finish((field_type, field_convertedType, field_conversion, field_narrowing, field_evidenceIndex, field_demand, field_protocol) => ({
-      type: field_type, convertedType: field_convertedType, conversion: field_conversion, narrowing: field_narrowing,
-      evidenceIndex: field_evidenceIndex, demand: field_demand, protocol: field_protocol,
-    })));
+  const work_TypedProtocolValue = protocolValue("TypedProtocolValue");
+  const spreadProtocol = protocolValue("TypedSpread");
+  const finiteSpread = defineRecord<Extract<TypedSpread, { readonly role: "finite-call-argument" }>>(
+    "FiniteCallSpread", "FiniteCallSpread", null, "FiniteCallSpread", null, null,
+    fields => fields.finish(() => ({ role: "finite-call-argument" })));
+  const arraySpread = defineRecord<Extract<TypedSpread, { readonly role: "native-array-range" }>>(
+    "NativeArrayRange", "NativeArrayRange", null, "NativeArrayRange", null, null,
+    fields => fields.finish(() => ({ role: "native-array-range" })));
+  const work_TypedSpread = unionRecord<TypedSpread>("TypedSpread",
+    value => "role" in value ? value.role === "finite-call-argument" ? finiteSpread.write(value) : arraySpread.write(value) : spreadProtocol.write(value),
+    () => [spreadProtocol.reader, finiteSpread.reader, arraySpread.reader]);
   const work_TypedObjectSpread: TirRecordCodec<TypedObjectSpread> = defineRecord<TypedObjectSpread>("TypedObjectSpread", "TypedObjectSpread", null, "TypedObjectSpread", null, null, fields => fields
     .field("construction", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.construction), lazyReader(() => read.work_O_TypedOperation_.reader))
     .finish((field_construction) => ({ construction: field_construction })));
@@ -615,6 +676,9 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
   const work_TypedIteration: TirRecordCodec<TypedIteration> = defineRecord<TypedIteration>("TypedIteration", "TypedIteration", null, "TypedIteration", null, null, fields => fields
     .field("protocol", "O<TirProtocol>", value => read.work_O_TirProtocol_.write(value.protocol), lazyReader(() => read.work_O_TirProtocol_.reader))
     .finish((field_protocol) => ({ protocol: field_protocol })));
+  const work_TypedCase: TirRecordCodec<TypedCase> = defineRecord<TypedCase>("TypedCase", "TypedCase", null, "TypedCase", null, null, fields => fields
+    .field("operation", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.operation), lazyReader(() => read.work_O_TypedOperation_.reader))
+    .finish(operation => ({ operation })));
   const work_TypedControlTransfer: TirRecordCodec<TypedControlTransfer> = defineRecord<TypedControlTransfer>("TypedControlTransfer", "TypedControlTransfer", null, "TypedControlTransfer", null, null, fields => fields
     .field("target", "NodeRef", value => read.work_NodeRef.write(value.target), lazyReader(() => read.work_NodeRef.reader))
     .finish((field_target) => ({ target: field_target })));
@@ -633,8 +697,9 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       case "label": return work_TypedName_label.write(value);
       case "private-name": return work_TypedName_private_name.write(value);
       case "binding-name": return work_TypedName_binding_name.write(value);
+      case "enum-qualifier": return enumQualifier.write(value);
     }
-  }, () => [declarationNameExpression.reader, work_TypedName_value.reader, work_TypedName_shorthand_value.reader, work_TypedName_assignment_target.reader, work_TypedName_declaration_name.reader, work_TypedName_property_name.reader, work_TypedName_type_name.reader, work_TypedName_label.reader, work_TypedName_private_name.reader, work_TypedName_binding_name.reader]);
+  }, () => [declarationNameExpression.reader, work_TypedName_value.reader, work_TypedName_shorthand_value.reader, work_TypedName_assignment_target.reader, work_TypedName_declaration_name.reader, work_TypedName_property_name.reader, work_TypedName_type_name.reader, work_TypedName_label.reader, work_TypedName_private_name.reader, work_TypedName_binding_name.reader, enumQualifier.reader]);
   const work_TypedPropertyKey: TirRecordCodec<TypedPropertyKey> = unionRecord<TypedPropertyKey>("TypedPropertyKey", (value: TypedPropertyKey): TirTypedRecordWork => {
     switch (value.kind) {
       case "declaration": return keyDeclaration.write(value);
@@ -699,9 +764,36 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     if (value.role === "declaration-name-expression") return declarationNameExpression.write(value);
     switch (value.role) {
       case "value": return work_TypedMember_value.write(value);
+      case "enum-member": return enumMember.write(value);
+      case "array-extent": return arrayExtent.write(value);
       case "assignment-target": return work_TypedMember_assignment_target.write(value);
     }
-  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader]);
+  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, arrayExtent.reader]);
+  const indexDecision = defineRecord<IndexDecision>("IndexDecision", "IndexDecision", null, "IndexDecision", null, null, fields => fields
+    .field("carrier", "IndexCarrier", value => scalarWork("IndexCarrier", value.carrier), literalReader<IndexDecision["carrier"]>("IndexCarrier", ["array", "fixed-array"]))
+    .field("holding", "ReceiverAccess", value => scalarWork("ReceiverAccess", value.holding), literalReader<IndexDecision["holding"]>("ReceiverAccess", ["in-place", "by-reference"]))
+    .field("receiver", "t", value => referenceWork("t", value.receiver), typeReader)
+    .field("key", "t", value => referenceWork("t", value.key), typeReader)
+    .field("read", "?t", value => nullableWork(value.read, actual => referenceWork("t", actual)), nullableReader(typeReader))
+    .field("write", "?t", value => nullableWork(value.write, actual => referenceWork("t", actual)), nullableReader(typeReader))
+    .field("failure", "CheckFailure", value => scalarWork("CheckFailure", value.failure), literalReader<IndexDecision["failure"]>("CheckFailure", ["unwind", "abort"]))
+    .field("writeCheck", "?DestinationCheck", value => nullableWork(value.writeCheck, timing => scalarWork("DestinationCheck", timing)),
+      nullableReader(literalReader<NonNullable<IndexDecision["writeCheck"]>>("DestinationCheck", ["before-value", "after-value"])))
+    .finish((carrier, holding, receiver, key, read, write, failure, writeCheck) => ({ carrier, holding, receiver, key, read, write, failure, writeCheck })));
+  const indexValue = defineRecord<Extract<TypedIndex, { readonly role: "value" }>>("TypedIndex@value", "TypedIndex", { field: "role", value: "value" }, "TypedIndex", null, null, fields => typedValueFields(fields
+    .field("role", "'value", value => scalarWork("'value", value.role), literalReader<"value">("'value", ["value"]))
+    .field("index", "IndexDecision", value => indexDecision.write(value.index), lazyReader(() => indexDecision.reader)))
+    .finish((role, index, type, convertedType, conversion, narrowing, evidenceIndex, demand) =>
+      ({ role, index, type, convertedType, conversion, narrowing, evidenceIndex, demand })));
+  const indexTarget = defineRecord<Extract<TypedIndex, { readonly role: "assignment-target" }>>("TypedIndex@assignment-target", "TypedIndex", { field: "role", value: "assignment-target" }, "TypedIndex", null, null, fields => fields
+    .field("role", "'assignment-target", value => scalarWork("'assignment-target", value.role), literalReader<"assignment-target">("'assignment-target", ["assignment-target"]))
+    .field("index", "IndexDecision", value => indexDecision.write(value.index), lazyReader(() => indexDecision.reader))
+    .field("access", "TargetAccess", value => read.work_TargetAccess.write(value.access), lazyReader(() => read.work_TargetAccess.reader))
+    .finish((role, index, access) => ({ role, index, access })));
+  const work_TypedElement = unionRecord<TypedElement>("TypedElement", value =>
+    "index" in value ? value.role === "value" ? indexValue.write(value) : indexTarget.write(value) : work_TypedMember.write(value),
+  () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader,
+    indexValue.reader, indexTarget.reader]);
   const work_TypedConstruction: TirRecordCodec<TypedConstruction> = unionRecord<TypedConstruction>("TypedConstruction", (value: TypedConstruction): TirTypedRecordWork => {
     switch (value.role) {
       case "value": return work_TypedConstruction_value.write(value);
@@ -714,5 +806,5 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       case "heritage": return work_TypedInstantiation_heritage.write(value);
     }
   }, () => [work_TypedInstantiation_value.reader, work_TypedInstantiation_heritage.reader]);
-  return { work_TypedOperation_conversion, work_TypedOperation_backed, work_TypedOperation, work_TypedValue, work_TypedName_value, work_TypedName_shorthand_value, work_TypedName_assignment_target, work_TypedName_binding_name, work_TypedName_declaration_name, work_TypedName_property_name, work_TypedName_type_name, work_TypedName_label, work_TypedName_private_name, work_TypedPropertyKey_constant, work_TypedPropertyKey_computed, work_TypedString_value, work_TypedString_property_name, work_TypedString_declaration_name, work_TypedString_type_literal, work_TypedString_module_specifier, work_TypedString_export_name, work_TypedString_attribute_value, work_TypedNumber_value, work_TypedNumber_property_name, work_TypedNumber_declaration_name, work_TypedNumber_type_literal, work_TypedBigInt_value, work_TypedBigInt_property_name, work_TypedBigInt_declaration_name, work_TypedBigInt_type_literal, work_TypedKeyword_value, work_TypedKeyword_receiver, work_TypedKeyword_super, work_TypedKeyword_type_literal, work_TypedBinary_arithmetic, work_TypedBinary_comparison, work_TypedBinary_short_circuit, work_TypedBinary_assignment, work_TypedBinary_sequence, work_TypedUnary, work_TypedPrefix_value, work_TypedPrefix_update, work_TypedPrefix_type_literal, work_TypedUpdate, work_TypedConditional, work_TypedMember_value, work_TypedMember_assignment_target, work_TypedApplication, work_TypedProtocolValue, work_TypedSpread, work_TypedObjectSpread, work_TypedConstruction_value, work_TypedConstruction_assignment_pattern, work_TypedTemplate, work_TypedInstantiation_value, work_TypedInstantiation_heritage, work_TypedProperty, work_TypedShorthand, work_TypedOmission, work_TypedIteration, work_TypedControlTransfer, work_TypedDecorator, work_TypedName, work_TypedPropertyKey, work_TypedString, work_TypedNumber, work_TypedBigInt, work_TypedKeyword, work_TypedBinary, work_TypedPrefix, work_TypedMember, work_TypedConstruction, work_TypedInstantiation };
+  return { classConstruction, work_TypedElement, work_TypedCase, work_TypedOperation_conversion, work_TypedOperation_backed, work_TypedOperation, work_TypedValue, work_TypedValueOccurrence, work_TypedName_value, work_TypedName_shorthand_value, work_TypedName_assignment_target, work_TypedName_binding_name, work_TypedName_declaration_name, work_TypedName_property_name, work_TypedName_type_name, work_TypedName_label, work_TypedName_private_name, work_TypedPropertyKey_constant, work_TypedPropertyKey_computed, work_TypedString_value, work_TypedString_property_name, work_TypedString_declaration_name, work_TypedString_type_literal, work_TypedString_module_specifier, work_TypedString_export_name, work_TypedString_attribute_value, work_TypedNumber_value, work_TypedNumber_property_name, work_TypedNumber_declaration_name, work_TypedNumber_type_literal, work_TypedBigInt_value, work_TypedBigInt_property_name, work_TypedBigInt_declaration_name, work_TypedBigInt_type_literal, work_TypedKeyword_value, work_TypedKeyword_receiver, work_TypedKeyword_super, work_TypedKeyword_type_literal, work_TypedBinary_arithmetic, work_TypedBinary_comparison, work_TypedBinary_short_circuit, work_TypedBinary_assignment, work_TypedBinary_sequence, work_TypedUnary, work_TypedPrefix_value, work_TypedPrefix_update, work_TypedPrefix_type_literal, work_TypedUpdate, work_TypedConditional, work_TypedMember_value, work_TypedMember_assignment_target, work_TypedApplication, work_TypedCall, work_TypedProtocolValue, work_TypedSpread, work_TypedObjectSpread, work_TypedConstruction_value, work_TypedConstruction_assignment_pattern, work_TypedTemplate, work_TypedInstantiation_value, work_TypedInstantiation_heritage, work_TypedProperty, work_TypedShorthand, work_TypedOmission, work_TypedIteration, work_TypedControlTransfer, work_TypedDecorator, work_TypedName, work_TypedPropertyKey, work_TypedString, work_TypedNumber, work_TypedBigInt, work_TypedKeyword, work_TypedBinary, work_TypedPrefix, work_TypedMember, work_TypedConstruction, work_TypedInstantiation };
 };

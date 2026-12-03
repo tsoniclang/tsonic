@@ -1,25 +1,283 @@
-import type { UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
+import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { GroupConstraints, GroupSolution } from "../infer/contract.js";
-import type { InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput } from "../ir-infer/contract.js";
+import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
+import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
+import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
+import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
+import type { ArtifactBindings, BodyInstance, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
+import { admitTypePublicationStep } from "../ir-types/index.js";
+import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
+import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { ElaborateDeps, SelectedCallTarget } from "../elaborate/contract.js";
+import { admitArtifactIdentity } from "../ir-facts/index.js";
+import type { ReplayTirCandidate } from "../ir-program/contract.js";
+import { pipelineWiring } from "./wiring.js";
 
-export interface InferencePublication extends GroupSolution {
+export interface InferencePublication extends Omit<GroupSolution, "memberInventories"> {
   readonly group: InferenceGroup;
   readonly constraints: GroupConstraints;
   readonly signatureVariables: ReadonlyMap<string, Extract<InferenceVariable, { readonly kind: "signature" }>>;
+  readonly memberInventories: ReadonlyMap<BodyId, ReadonlyMap<NodeId, MemberInventory>>;
+  readonly placed: ReadonlyMap<BodyId, PlacedSignature>;
 }
 
 export type InferenceViews = Pick<InferVerificationInput,
-  "types" | "bindingScopes" | "declarationOf" | "nominalOf" | "nodeExists" | "localExists">;
+  "types" | "selectedNativeFacts" | "bindingScopes" | "declarationOf" | "nominalOf" | "nodeExists" | "localExists">;
+
+export interface CompletedPlacement {
+  readonly requests: PlacementPaused["requests"];
+  readonly answers: readonly PlacementAnswer[];
+}
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
 }
 
+export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: DataflowAccount, checked: HirBody, instance: BodyInstance,
+  declaredSignature: (request: SignatureRequest) => Result<Signature>, unit: UnitRequest,
+  bodyOf: (body: BodyId) => HirBody | null, offerDeps: AuthoredOfferDeps, refuseDeclaration: (definition: DefId) => Extract<Result<never>, { kind: "refused" }>): ReplayTirCandidate {
+  return (invocation, result) => {
+    const header = chargeWork(account, 1);
+    if (header !== null) return header;
+    const { input } = invocation;
+    const { occurrence, origin } = input.context;
+    const call = deps.nodeOf({ kind: "body", value: occurrence });
+    if (occurrence.body !== instance.body || call?.kind !== "CallExpression" || call.origin !== origin
+      || call.tsonic.application.kind !== "available")
+      return fail("A binding-dependent call must retain its original checked occurrence.");
+    const authored = call.tsonic.application.value;
+    if (authored.arguments.length !== input.arguments.length || authored.kind !== "call")
+      return fail("A binding-dependent call must retain its actual checked arguments.");
+    const referenceArgument: ReadReferenceArgument = request => checkedReferenceArgumentViewOf({ ...request, body: checked }, {
+      bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
+      admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+    });
+    const complete = (decision: ApplicationDecision, target: SelectedCallTarget): ReturnType<ReplayTirCandidate> => {
+      if (decision.result !== result) return fail("A bound candidate must retain the originally verified result carrier.");
+      const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { target, argumentAt: position => {
+        const argument = input.arguments[position];
+        if (argument === undefined) return undefined;
+        if (argument.kind === "value") return { kind: "value", expression: argument.occurrence.node };
+        const tuple = argument.tuple;
+        return { kind: "spread", expression: argument.occurrence.node, tuple: tuple === null ? null
+          : { length: tuple.length, typeAt: position => tuple[position]?.type } };
+      } }, origin, unit);
+      return applied.kind === "refused" ? applied : { kind: "complete", value: applied.value };
+    };
+    const checkArguments = (): DataflowStop | null => {
+      for (let position = 0; position < input.arguments.length; position += 1) {
+        const rowRead = chargeWork(account, 1);
+        if (rowRead !== null) return rowRead;
+        const argument = input.arguments[position];
+        const original = authored.arguments[position];
+        if (argument === undefined || argument.occurrence.body !== instance.body || original?.expression !== argument.occurrence.node
+          || original.kind !== argument.kind || invocation.rule === "authored-candidate" && (argument.kind !== "value" || argument.tuple !== null))
+          return fail("A binding-dependent call must transport its actual authored argument roles.");
+      }
+      return null;
+    };
+    if (invocation.rule === "authored-candidate") {
+      const { implementation } = invocation.input;
+      const paid = chargeWork(account, 1 + implementation.length);
+      if (paid !== null) return paid;
+      const family = offerDeps.callableFamilyOf(implementation);
+      const offers = authored.authoredOffers;
+      if (authored.receiver !== null || offers === null || family?.kind !== "implementation" || family.family.implementation !== implementation
+        || family.family.headers.length !== offers.declarations.length || offers.declarations.length < 2)
+        return fail("A binding-dependent ordered call retains its actual checked offer family.");
+      const argumentsStop = checkArguments();
+      if (argumentsStop !== null) return argumentsStop;
+      type Selection = { readonly kind: "done"; readonly value: Result<ApplicationDecision> }
+        | { readonly kind: "waiting"; readonly request: OfferRequest; readonly resume: (answer: Signature) => Selection };
+      const price = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
+      if (price !== null) return price;
+      const pressure = deps.rules.authoredCandidate(invocation.input, referenceArgument, { typeWork: deps.typeWork, unit });
+      let selection = pipelineWiring.infer.selectAuthoredOffer<ApplicationDecision, Selection>(offerDeps,
+        { offers, family: family.family }, pressure, occurrence, origin, unit,
+        (request, resume) => ({ kind: "waiting", request, resume }), application => application, value => ({ kind: "done", value }));
+      while (selection.kind === "waiting") {
+        const { request, resume } = selection;
+        if (request.kind === "form-cut") return refuseDeclaration(request.definition);
+        const selected = declaredSignature(request.request);
+        if (selected.kind === "refused") return selected;
+        selection = resume(selected.value);
+      }
+      return selection.value.kind === "refused" ? selection.value : complete(selection.value.value, { kind: "ordinary", qualifier: null });
+    }
+    const candidateInput = invocation.input;
+    const list = authored.candidates;
+    const candidate = candidateInput.candidates[0];
+    if (candidateInput.kind !== "call" || candidateInput.candidates.length !== 1
+      || candidate === undefined || list.kind !== "available")
+      return fail("A binding-dependent call must retain its actual candidate and operands.");
+    const savedReceiver = candidateInput.receiver;
+    if (authored.receiver === null ? savedReceiver !== null : savedReceiver?.component.kind !== "body"
+      || savedReceiver.component.value.body !== occurrence.body || savedReceiver.component.value.node !== authored.receiver)
+      return fail("A binding-dependent call must retain its actual checked receiver operand.");
+    let matched = false;
+    for (let position = 0; position < checked.candidateLists.length; position += 1) {
+      const rowRead = chargeWork(account, 1);
+      if (rowRead !== null) return rowRead;
+      const row = checked.candidateLists[position];
+      if (row === undefined) return fail("A checked candidate inventory must be dense.");
+      if (row.id !== list.value) continue;
+      const candidateRead = chargeWork(account, 1);
+      if (candidateRead !== null) return candidateRead;
+      const original = row.candidates[candidate.ordinal];
+      matched = original?.ordinal === candidate.ordinal && original.declaration === candidate.declaration;
+      break;
+    }
+    if (!matched) return fail("A binding-dependent call must select its actual checked candidate.");
+    const argumentsStop = checkArguments();
+    if (argumentsStop !== null) return argumentsStop;
+    const { advertised, api } = candidate;
+    let target: SelectedCallTarget = { kind: "ordinary", qualifier: null };
+    if (savedReceiver !== null && authored.receiver !== null) {
+      const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+      if (paid !== null) return paid;
+      const term = deps.typeOf(savedReceiver.type);
+      if (term.kind === "declared" && term.facet === "value") {
+        let stopped: DataflowStop | null = null;
+        const qualifier = checkedClassCallQualifierOf(occurrence, api.declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf,
+          typeOf: deps.typeOf, bindingOf: deps.bindingOf,
+          admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null });
+        if (stopped !== null) return stopped;
+        if (qualifier === null) return fail("A replayed static call must retain its actual class qualifier.");
+        target = { kind: "ordinary", qualifier };
+      } else if (term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
+        const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
+        if (operand === null || operand.kind === "SuperKeyword")
+          return fail("A replayed virtual call requires the actual non-super receiver.");
+        target = { kind: "virtual", node: authored.receiver, carrier: savedReceiver.type };
+      } else return fail("A replayed call must retain its actual selected receiver carrier.");
+    }
+    const split = advertised.declaration !== api.declaration;
+    if (advertised.declaration !== candidate.declaration || (!split
+      && (advertised.signature !== api.signature || advertised.role !== api.role || advertised.body !== api.body)))
+      return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
+    if (split) {
+      const admission = chargeWork(account, 2);
+      if (admission !== null) return admission;
+      if (!isCallableFamilyPair(advertised, offerDeps.callableFamilyOf(advertised.declaration), api, offerDeps.callableFamilyOf(api.declaration)))
+        return fail("A binding-dependent overload must retain its actual checked family.");
+    }
+    const bindings: ArtifactBindings = { kind: "instantiated", bindings: candidate.bindings };
+    const place = (endpoint: HirCallableEndpoint): Result<Signature> | DataflowStop => {
+      const endpointRead = chargeWork(account, 1);
+      if (endpointRead !== null) return endpointRead;
+      const declaration = deps.itemOf(endpoint.declaration);
+      if (declaration.kind !== "FunctionDeclaration" && declaration.kind !== "MethodDeclaration" && declaration.kind !== "MethodSignature"
+        || (savedReceiver === null) !== (declaration.kind === "FunctionDeclaration")
+        || declaration.kind === "MethodSignature" && target.kind !== "virtual")
+        return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
+      let ordinal = 0;
+      for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
+        const rowRead = chargeWork(account, 1);
+        if (rowRead !== null) return rowRead;
+        const original = declaration.tsonic.signatures[position];
+        if (original === undefined) return fail("A checked signature inventory must be dense.");
+        if (original.role !== endpoint.role) continue;
+        if (original.declaration === endpoint.declaration && original.signature === endpoint.signature && original.body === endpoint.body) {
+          const cost = chargeWork(account, endpoint.declaration.length) ?? admitArtifactIdentity(bindings, account) ?? chargeResultEntries(account, 1);
+          if (cost !== null) return cost;
+          const selected = declaredSignature({ definition: endpoint.declaration, endpoint: endpoint.role, ordinal, bindings });
+          if (selected.kind === "ok" && selected.value.declaration !== endpoint.declaration)
+            return fail("A replayed endpoint must retain its independently selected declaration.");
+          return selected;
+        }
+        ordinal += 1;
+      }
+      return fail("A binding-dependent call must resume the exact original checked endpoint.");
+    };
+    const placedHeader = place(advertised);
+    if (placedHeader.kind !== "ok") return placedHeader;
+    if (placedHeader.value.result !== result)
+      return fail("A replayed candidate must retain the independently selected advertised result.");
+    const implementation = split ? place(api) : placedHeader;
+    if (implementation.kind !== "ok") return implementation;
+    const settled = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
+      advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
+      referenceArgument,
+      { typeWork: deps.typeWork, unit });
+    if (settled.kind === "refused") return settled;
+    if (settled.value.kind !== "decided")
+      return fail("A bound candidate must produce a completed selected application.");
+    return complete(settled.value.decision, target);
+  };
+}
+
+function sameSignatureOwner(expected: SourceNodeRef | null, actual: SourceNodeRef | null): boolean {
+  if (expected === null || actual === null) return expected === actual;
+  return expected.value.node === actual.value.node && (expected.kind === "body"
+    ? actual.kind === "body" && expected.value.body === actual.value.body
+    : actual.kind === "item" && expected.value.owner === actual.value.owner);
+}
+
+function verifyPlacement(request: PlacementPaused["requests"][number], answer: PlacementAnswer, body: HirBody,
+  views: InferenceViews): PlacedSignature {
+  const ready = request.kind === "declaredSignatureOf" && answer.kind === "declaredSignatureOf"
+    ? { request: request.request, signature: answer.value }
+    : request.kind === "placeSignature" && answer.kind === "placeSignature" ? answer.value : null;
+  if (ready === null || views.types.signatures[ready.signature.id] !== ready.signature)
+    return fail("An inference placement answer must be the actual placed signature of its unique body.");
+  if (request.kind === "placeSignature") {
+    const placement = request.placement;
+    if (placement.kind === "endpoint") {
+      if (ready.request !== placement.request) return fail("An endpoint placement must retain its exact requested endpoint.");
+    } else {
+      if (placement.instance.body !== body.body) return fail("A placement must retain its actual checked body.");
+      if (placement.kind === "execution-body") {
+        const owner = ready.signature.owner;
+        if (ready.request !== null || ready.signature.declaration !== null || owner?.kind !== "body"
+          || owner.value.body !== body.body || owner.value.node !== body.root.id)
+          return fail("An execution-only placement must retain its own signature without an endpoint request.");
+        return ready;
+      }
+      if (ready.request?.bindings !== placement.instance.bindings)
+        return fail("A callable placement must retain its actual complete bindings.");
+    }
+  }
+  const endpoint = ready.request;
+  if (endpoint === null || endpoint.definition !== body.owner || ready.signature.declaration !== body.owner)
+    return fail("An endpoint placement must retain the signature and request of its actual checked declaration.");
+  const declaration = views.declarationOf(endpoint.definition);
+  if (declaration !== null) {
+    let ordinal = 0;
+    for (const candidate of declaration.endpoints) {
+      if (candidate.role !== endpoint.endpoint || ordinal++ !== endpoint.ordinal) continue;
+      const checked = views.types.signatures[candidate.signature];
+      if (candidate.declaration === endpoint.definition && candidate.body === body.body && checked !== undefined
+        && checked.declaration === endpoint.definition && checked.kind === ready.signature.kind) {
+        if (!sameSignatureOwner(checked.owner, ready.signature.owner))
+          return fail("A placed signature must retain its actual checked signature owner occurrence.");
+        return ready;
+      }
+      break;
+    }
+  }
+  return fail("A placement request must name its actual checked endpoint role, ordinal and body.");
+}
+
 export function completeInference(group: InferenceGroup, constraints: GroupConstraints, result: GroupSolution,
-  views: InferenceViews): InferencePublication {
-  const violations = verifyInference({ ...views, group, constraints: constraints.constraints, ...result });
+  views: InferenceViews, placements: CompletedPlacement, bodyOf: (body: BodyId) => HirBody,
+  readySourceField: InferVerificationInput["readySourceField"], authoredCallOffersOf: InferVerificationInput["authoredCallOffersOf"],
+  readyStaticField: InferVerificationInput["readyStaticField"]): InferencePublication {
+  if (placements.answers.length !== group.bodies.length || placements.requests.length !== group.bodies.length)
+    return fail("Inference verification needs the actual placement request and answer of every group body.");
+  const placed = new Map<BodyId, PlacedSignature>();
+  for (const [position, body] of group.bodies.entries()) {
+    const request = placements.requests[position];
+    const answer = placements.answers[position];
+    if (request === undefined || answer === undefined || placed.has(body))
+      return fail("An inference placement requires its actual matched request and answer once.");
+    const checked = bodyOf(body);
+    if (checked.body !== body) return fail("An inference placement must retain its checked body identity.");
+    placed.set(body, verifyPlacement(request, answer, checked, views));
+  }
+  const violations = verifyInference({ ...views, group, constraints: constraints.constraints, ...result,
+    placedSignatureOf: body => placed.get(body)?.signature.id ?? null, readySourceField, readyStaticField, authoredCallOffersOf });
   if (violations.length !== 0) return fail(`The completed inference group violates ${violations[0]?.rule}.`);
   const signatureVariables = new Map<string, Extract<InferenceVariable, { readonly kind: "signature" }>>();
   let count = 0;
@@ -45,7 +303,15 @@ export function completeInference(group: InferenceGroup, constraints: GroupConst
   }
   if (declared.size !== count || results !== 1)
     return fail("An inference publication needs every actual finalized-variable position and one result.");
-  return { group, constraints, ...result, signatureVariables };
+  const { memberInventories: ready, ...typing } = result;
+  const memberInventories = new Map<BodyId, Map<NodeId, MemberInventory>>();
+  for (const { occurrence, inventory } of ready) {
+    let body = memberInventories.get(occurrence.body);
+    if (body === undefined) { body = new Map(); memberInventories.set(occurrence.body, body); }
+    if (body.has(occurrence.node)) return fail("A member occurrence has two selected inventories.");
+    body.set(occurrence.node, inventory);
+  }
+  return { group, constraints, ...typing, placed, signatureVariables, memberInventories };
 }
 
 export function projectInferredPart(unit: UnitRequest, publication: InferencePublication, request: InferredPartRequest,

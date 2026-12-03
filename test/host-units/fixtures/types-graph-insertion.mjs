@@ -1,3 +1,4 @@
+import { insertFixtureType } from "./types-construction.mjs";
 import assert from "node:assert/strict";
 import { encodePackageId, encodeModuleId, encodeDefId } from "../../../packages/host/dist/ids/index.js";
 
@@ -9,8 +10,8 @@ export async function graphInsertionCases(suite, types) {
   const limits = { maximumWork: 10000000, maximumCreatedRecords: 10000000 };
   const create = () => {
     const arena = types.createTypeInterner();
-    const bool = types.internType(arena, { kind: "primitive", primitive: "bool" });
-    const string = types.internType(arena, { kind: "string" });
+    const bool = insertFixtureType(types, arena, { kind: "primitive", primitive: "bool" });
+    const string = insertFixtureType(types, arena, { kind: "string" });
     return { arena, bool, string, table: types.viewTypes(arena) };
   };
   const run = (arena, terms, signatures = [], work = types.createTypePublicationWork(limits)) => {
@@ -22,6 +23,39 @@ export async function graphInsertionCases(suite, types) {
     origins: [{ kind: "declared", declaration: definition("next") }], readOrigins: [{ kind: "declared", declaration: definition("next") }],
     writeOrigins: [], kind: "property", read, write: null, optional: false, readonly: true }],
     indexes: [], calls: signature === null ? [] : [signature], constructs: [] });
+
+  await suite.test("an already committed batch borrows grounded term and callable keys at every admission cut", () => {
+    const current = create();
+    const fixed = { kind: "primitive", primitive: "bool" };
+    const signature = (parameter, result) => ({ declaration: definition("call"), owner: null, composition: null, kind: "call",
+      typeParameters: [], receiver: null, parameters: [{ declaration: definition("argument"), kind: "required",
+        type: parameter, passing: "by-value", initializer: null, acceptsOmission: false }], result });
+    const seeded = run(current.arena, [], [signature(current.bool, current.string)]).result;
+    assert.equal(seeded.kind, "complete");
+    const original = current.table.signatures[0];
+    const base = current.table.terms.length;
+    const cases = [
+      { rows: [fixed], signatures: [], mapping: { types: [current.bool], signatures: [] } },
+      { rows: [fixed, { kind: "string" }], signatures: [signature(base, base + 1)],
+        mapping: { types: [current.bool, current.string], signatures: [original.id] } },
+    ];
+    for (const { rows, signatures, mapping } of cases) {
+      const complete = run(current.arena, rows, signatures);
+      assert.deepEqual(complete.result, { kind: "complete", value: mapping });
+      for (const dimension of ["work", "created-records"]) {
+        const maximumReached = dimension === "work" ? usedPublicationWork(complete.work) : usedPublicationRecords(complete.work);
+        for (let maximum = 0; maximum < maximumReached; ++maximum) {
+          const work = types.createTypePublicationWork({ ...limits, [dimension === "work" ? "maximumWork" : "maximumCreatedRecords"]: maximum });
+          const result = run(current.arena, rows, signatures, work).result;
+          assert.deepEqual(result, { kind: "resource-limit", dimension, maximum });
+          assert.strictEqual(types.admitTypePublicationStep(work), result);
+          assert.equal(current.table.terms.length, base);
+          assert.strictEqual(current.table.signatures[0], original);
+          assert.equal(current.table.signatures.length, 1);
+        }
+      }
+    }
+  });
 
   await suite.test("a finite cyclic type/signature graph joins the populated arena without retagging issued rows", () => {
     const current = create();
@@ -57,9 +91,9 @@ export async function graphInsertionCases(suite, types) {
     assert.equal(types.exportTypes(current.arena, limits).kind, "complete");
   });
 
-  await suite.test("redirected staged keys deduplicate acyclic rows while separate live cycles are not bisimulation-merged", () => {
+  await suite.test("redirected staged keys and equivalent recursive batches reuse already admitted representatives", () => {
     const current = create();
-    const existing = types.internType(current.arena, { kind: "array", element: current.bool, readonly: false });
+    const existing = insertFixtureType(types, current.arena, { kind: "array", element: current.bool, readonly: false });
     const first = run(current.arena, [{ kind: "primitive", primitive: "bool" },
       { kind: "array", element: 3, readonly: false }, { kind: "array", element: 3, readonly: false }]).result;
     assert.equal(first.kind, "complete");
@@ -67,11 +101,10 @@ export async function graphInsertionCases(suite, types) {
     const left = run(current.arena, [shape(current.table.terms.length)]).result;
     const right = run(current.arena, [shape(current.table.terms.length)]).result;
     assert.equal(left.kind === "complete" && right.kind === "complete", true);
-    assert.equal(left.value.types[0] !== right.value.types[0], true, "exact-key live IDs are not replaced with graph bisimulation");
+    assert.equal(left.value.types[0] === right.value.types[0], true, "no second representative is issued for the equivalent cycle");
     const published = types.exportTypes(current.arena, limits);
     assert.equal(published.kind, "complete");
-    assert.equal(published.value.types[left.value.types[0]], published.value.types[right.value.types[0]],
-      "whole-graph publication retains its existing canonical partition");
+    assert.equal(new Set(published.value.types).size, current.table.terms.length, "final publication only permutes admitted IDs");
   });
 
   await suite.test("every work and record prefix refuses atomically and keeps the first original stop unread", () => {

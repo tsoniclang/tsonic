@@ -10,6 +10,7 @@ import { before, test } from "node:test";
 import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 import { EMPTY_BINDINGS, PARAMETRIC, SELECTED_BINDINGS, T, TABLE, bodyId, builders, def, narrowed, signature, typedBody, value } from "./fixtures/lower-mir/typed.mjs";
 
+const preparationMeter = () => ({ spent: 0, maximum: Number.MAX_SAFE_INTEGER, exhausted: false });
 const SIG_LAWS = signature("laws", [["a", T.int32Array], ["i", T.int32], ["o", T.optInt32, "optional"]], T.int32);
 const SIG_FIXED = signature("laws.fixed", [["a", T.int32Fixed4], ["i", T.int32], ["o", T.optInt32, "optional"]], T.int32);
 const SIG_USE = signature("laws.use", [["v", T.int32]], T.void);
@@ -166,7 +167,7 @@ before(async () => {
     endpoints: [endpoint(name, "advertised", sig), endpoint(name, "api-body", sig)] });
   const declared = new Map([["laws", SIG_USE], ["laws.use", SIG_USE], ["laws.bump", SIG_BUMP], ["laws.two", SIG_TWO], ["laws.acquire", SIG_USE],
     ["laws.next", SIG_USE], ["laws.done", SIG_USE], ["laws.value", SIG_USE], ["laws.await", SIG_USE], ["laws.pure", SIG_USE]].map(([name, sig]) => [def(name), declaration(name, sig)]));
-  context = { selectedNativeFacts: nativeFactsFixture(), limits: { maximumWork: 100000 }, source: source.tir, bodyOf: () => null, types: TABLE, declarationOf: definition => declared.get(definition) ?? null,
+  context = { selectedNativeFacts: nativeFactsFixture(), limits: { maximumWork: 100000 }, requiredEntries: [3, 2], source: source.tir, bodyOf: () => null, types: TABLE, declarationOf: definition => declared.get(definition) ?? null,
     bodyOwner: body => body === BODY ? def("laws") : body === bodyId("laws.use") ? def("laws.use") : body === bodyId("laws.bump") ? def("laws.bump") : body === bodyId("laws.two") ? def("laws.two") : null };
   fixedContext = { ...context, source: fixedSource.tir };
 });
@@ -330,9 +331,7 @@ test("a narrowed view has the type its node's narrowing selected", () => {
   const view = storage => changed(body => { body.places.push(place(11, { kind: "checked", place: 2, projection: { kind: "refined" }, tir: site("o!").tir }, storage)); });
   assert.deepEqual(all(view(T.int32)), []);
   assert.deepEqual(all(view(T.bool)), ["projection-type"]);
-  // R2 M-1: one node can be both an element and narrowed (`if (xs[0] !== null) use(xs[0].v)`). The narrowed view of
-  // the checked element a[i] is a second checked place of the node a[i], of another kind and with another parent.
-  assert.deepEqual(all(changed(body => { body.places.push(place(11, { kind: "checked", place: 10, projection: { kind: "refined" }, tir: site("a[i]").tir }, T.int32)); })), []);
+  assert.deepEqual(all(changed(body => { body.places.push(place(11, { kind: "checked", place: 10, projection: { kind: "refined" }, tir: site("a[i]").tir }, T.int32)); })), ["projection-type"]);
 });
 
 test("law 4: an index is a constant or a local written once", () => {
@@ -356,7 +355,7 @@ test("law 4: every way the index local's cell can be written is a write", () => 
   assert.deepEqual(all(changed(body => {
     body.places.push(place(11, { kind: "checked", place: 7, projection: { kind: "refined" }, tir: site("o!").tir }, T.int32));
     body.blocks[7].statements.unshift({ ...site("i"), kind: "assign", place: 11, value: { kind: "use", operand: p(1) }, step: null });
-  })), ["index-operand-stable", "checked-place-available", "checked-place-available"]);
+  })), ["projection-type", "index-operand-stable", "checked-place-available", "checked-place-available"]);
   // R1, R2: the index local handed by place to a call that may write it. The count is of the body, so where the
   // call stands does not matter; here it stands before the check, so that law 3 has nothing to report.
   const handed = passing => changed(body => {
@@ -488,7 +487,7 @@ test("law 3: a fixed extent does not survive a write or lifetime restart of its 
 
 test("law 3: fixed inner bounds retain the actual enclosing checked-location dependency", async () => {
   const { verifyLaws } = await import("../../packages/host/dist/ir-mir/verify-laws.js");
-  const { createWireTexts, sourceNodes } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createWireTexts, sourceNodes, verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js");
   const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
@@ -532,7 +531,7 @@ test("law 3: fixed inner bounds retain the actual enclosing checked-location dep
       base: { kind: "checked", place: 0, projection: { kind: "index", operand: p(1) }, tir: at("outer").tir } },
     { origin, id: 5, storage: T.int32,
       base: { kind: "checked", place: 4, projection: { kind: "index", operand: p(2) }, tir: at("inner").tir } });
-    const given = { ...context, source: program.tir, bodyOwner: key => key === own ? def(name) : context.bodyOwner(key),
+    const given = { ...context, requiredEntries: [3], source: program.tir, bodyOwner: key => key === own ? def(name) : context.bodyOwner(key),
       declarationOf: key => key === def(name) ? { scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] },
         parameterCount: 0, endpoints: [endpoint(name, "advertised", selectedSignature), endpoint(name, "api-body", selectedSignature)] } : context.declarationOf(key) };
     const parsed = parseMir(printMir(body));
@@ -541,7 +540,7 @@ test("law 3: fixed inner bounds retain the actual enclosing checked-location dep
     assert.deepEqual(found(body, given).map(finding => finding.rule), storage === T.int32Fixed4Grid ? [] : ["checked-place-available"]);
     const sparse = structuredClone(body);
     sparse.places[0] = undefined;
-    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts), texts, placeLocations(sparse),
+    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts, preparationMeter()).nodes, texts, placeLocations(sparse, preparationMeter()), verifyEdges(sparse, preparationMeter()).ordinary,
       { spent: 0, maximum: 100000, exhausted: false }));
   }
 });
@@ -712,17 +711,20 @@ async function referenceWorkOf(body, context) {
   const { verifyValues, placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
   const { decisionReferences } = await import("../../packages/host/dist/ir-mir/verify.js");
   const { verifyTypeReferences } = await import("../../packages/host/dist/ir-mir/verify-types.js");
-  const { createWireTexts, sourceNodes } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createWireTexts, sourceNodes, verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js");
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
-  const meter = { spent: 0, maximum: 1000000, exhausted: false };
-  const nodes = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())));
-  const values = verifyValues(body, context, nodes, placeLocations(body), meter);
+  const meter = preparationMeter();
+  const { nodes } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter);
+  const values = verifyValues(body, context, nodes, placeLocations(body, meter), meter);
   const types = values.types, signatures = values.signatures;
   decisionReferences(body, context, types, signatures, meter);
   verifyTypeReferences(context.types, types, signatures, meter);
+  assert.notEqual(verifyEdges(body, meter), null);
   assert.equal(meter.exhausted, false);
-  return meter.spent;
+  const candidateRows = 3 * body.locals.length + context.source.params.length + body.constants.length
+    + body.places.length + body.blocks.length;
+  return 2 + candidateRows + meter.spent;
 }
 
 test("the work limit: a body is verified up to its limit and refused past it, never accepted and never found invalid", async () => {
@@ -892,12 +894,12 @@ test("the work limit is one boundary for every body: below it a refusal, from it
 test("law 3 under every limit: once the account refuses, the law pass charges nothing more (K-3350)", async () => {
   const dist = "../../packages/host/dist/ir-mir";
   const { verifyLaws } = await import(`${dist}/verify-laws.js`);
-  const { createWireTexts, sourceNodes } = await import(`${dist}/verify-control.js`);
+  const { createWireTexts, sourceNodes, verifyEdges } = await import(`${dist}/verify-control.js`);
   const { placeLocations } = await import(`${dist}/verify-storage.js`);
   const { createDecisionWires } = await import(`${dist}/text-decisions.js`);
   const { createScalarWires } = await import(`${dist}/text.js`);
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const nodes = sourceNodes(context.source, texts);
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
   // A meter that records every charge: the account is a plain record whose `spent` the pass adds to.
   const recording = maximum => {
     const meter = { maximum, exhausted: false, charges: 0, afterRefusal: 0, total: 0,
@@ -920,16 +922,17 @@ test("law 3 under every limit: once the account refuses, the law pass charges no
   const scan = [three, ...boundaryBodies(), ...fixedBoundaryBodies()];
   for (const [position, body] of scan.entries()) {
     const given = position < 3 ? context : fixedContext;
-    const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts);
-    const places = placeLocations(body);
+    const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter()).nodes;
+    const places = placeLocations(body, preparationMeter());
+    const control = verifyEdges(body, preparationMeter()).ordinary;
     const unlimited = recording(1000000);
-    verifyLaws(body, given, selectedNodes, texts, places, unlimited);
+    verifyLaws(body, given, selectedNodes, texts, places, control, unlimited);
     // The law pass's own need on this body; below it every limit refuses inside the pass, and no charge follows.
     const need = unlimited.total;
     assert.equal(need > 0, true, `body ${position}`);
     for (let maximum = 0; maximum <= need; maximum += 1) {
       const meter = recording(maximum);
-      verifyLaws(body, given, selectedNodes, texts, places, meter);
+      verifyLaws(body, given, selectedNodes, texts, places, control, meter);
       assert.equal(meter.exhausted, maximum < need, `body ${position} under ${maximum}`);
       assert.equal(meter.afterRefusal, 0, `body ${position} under ${maximum}: a charge after the refusal`);
     }
@@ -941,12 +944,12 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
   const { readFileSync } = await import("node:fs");
   const runtime = new URL("../../packages/host/dist/ir-mir/verify-laws.js", import.meta.url);
   const { verifyLaws } = await import(runtime.href);
-  const { createWireTexts, sourceNodes } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createWireTexts, sourceNodes, verifyEdges } = await import("../../packages/host/dist/ir-mir/verify-control.js");
   const { placeLocations } = await import("../../packages/host/dist/ir-mir/verify-storage.js");
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const nodes = sourceNodes(context.source, texts);
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
   const lines = readFileSync(runtime, "utf8").split("\n");
   const debuggerSession = new Session();
   debuggerSession.connect();
@@ -990,16 +993,17 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
     const bodies = [...boundaryBodies(), ring, ...fixedBoundaryBodies()];
     for (const [position, body] of bodies.entries()) {
       const given = position < 3 ? context : fixedContext;
-      const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts);
-      const places = placeLocations(body);
+      const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter()).nodes;
+      const places = placeLocations(body, preparationMeter());
       const unlimited = { spent: 0, maximum: 1000000, exhausted: false };
-      verifyLaws(body, given, selectedNodes, texts, places, unlimited);
+      const control = verifyEdges(body, preparationMeter()).ordinary;
+      verifyLaws(body, given, selectedNodes, texts, places, control, unlimited);
       const required = unlimited.spent;
       assert.equal(required, [8, 10, 1, 12, 15][position]);
       for (let maximum = 0; maximum <= required; maximum += 1) {
         const observation = { meter: { spent: 0, maximum, exhausted: false }, afterRefusal: [] };
         active = observation;
-        const findings = verifyLaws(body, given, selectedNodes, texts, places, observation.meter);
+        const findings = verifyLaws(body, given, selectedNodes, texts, places, control, observation.meter);
         active = null;
         assert.equal(observation.meter.exhausted, maximum < required, `body ${position} under ${maximum}`);
         assert.deepEqual(observation.afterRefusal, [], `body ${position} under ${maximum}: no private work after refusal`);
@@ -1018,12 +1022,12 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
 test("law 3: an index chain shared by two checked places is walked once in a mutable span, and a walk in a later span is charged (K-3349)", async () => {
   const dist = "../../packages/host/dist/ir-mir";
   const { verifyLaws } = await import(`${dist}/verify-laws.js`);
-  const { createWireTexts, sourceNodes } = await import(`${dist}/verify-control.js`);
+  const { createWireTexts, sourceNodes, verifyEdges } = await import(`${dist}/verify-control.js`);
   const { placeLocations } = await import(`${dist}/verify-storage.js`);
   const { createDecisionWires } = await import(`${dist}/text-decisions.js`);
   const { createScalarWires } = await import(`${dist}/text.js`);
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const nodes = sourceNodes(context.source, texts);
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
   const recording = maximum => ({ maximum, exhausted: false, afterRefusal: 0, total: 0,
     get spent() { return this.total; }, set spent(value) { if (this.exhausted) this.afterRefusal += 1; this.total = value; } });
   // rows[i][j] over a local rows: X = rows[i] (chain i), Y = X[j] (chain j then the node of i, shared with X).
@@ -1049,7 +1053,7 @@ test("law 3: an index chain shared by two checked places is walked once in a mut
   });
   const need = body => {
     const meter = recording(1000000);
-    verifyLaws(body, context, nodes, texts, placeLocations(body), meter);
+    verifyLaws(body, context, nodes, texts, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, meter);
     return meter.total;
   };
   // ACQUIRE only reads: one mutable span; the second check of X and the check of Y stop at the shared node of i.
@@ -1064,7 +1068,7 @@ test("law 3: an index chain shared by two checked places is walked once in a mut
   const total = need(writing);
   for (let maximum = 0; maximum <= total; maximum += 1) {
     const meter = recording(maximum);
-    verifyLaws(writing, context, nodes, texts, placeLocations(writing), meter);
+    verifyLaws(writing, context, nodes, texts, placeLocations(writing, preparationMeter()), verifyEdges(writing, preparationMeter()).ordinary, meter);
     assert.equal(meter.exhausted, maximum < total, `under ${maximum}`);
     assert.equal(meter.afterRefusal, 0, `under ${maximum}: a charge after the refusal`);
   }
@@ -1510,7 +1514,7 @@ test("law 7 uses selected omission capability independently of required or optio
     const signatures = [...context.types.signatures];
     signatures[SIG_LAWS] = { ...original, parameters: original.parameters.map((parameter, index) =>
       index === 2 ? { ...parameter, kind, acceptsOmission } : parameter) };
-    const selected = { ...context, types: { ...context.types, signatures } };
+    const selected = { ...context, requiredEntries: acceptsOmission ? [3, 2] : [3], types: { ...context.types, signatures } };
     const graph = good();
     if (!acceptsOmission) graph.entries.pop();
     assert.equal(found(graph, selected).some(finding => finding.rule === "entries-exact"), false);
@@ -1523,7 +1527,7 @@ test("law 7 uses selected omission capability independently of required or optio
     index === 2 ? { ...parameter, kind: "rest", acceptsOmission: true } : parameter) };
   const graph = good();
   graph.entries = [{ provided: 2, block: 0 }];
-  assert.equal(found(graph, { ...context, types: { ...context.types, signatures } })
+  assert.equal(found(graph, { ...context, requiredEntries: [2], types: { ...context.types, signatures } })
     .some(finding => finding.rule === "entries-exact"), false);
 });
 

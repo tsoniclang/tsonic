@@ -1,301 +1,453 @@
-import type { ChildrenOfSyntax, IterateChildrenOfSyntax, IterateSyntaxChildEdges, Phase, SyntaxNode, NodeList, SyntaxChild } from "./contract.js";
+import {
+  throwInvariant,
+} from "../diag/index.js";
+import type {
+  CaseClause, ChildrenOfSyntax, DefaultClause, DefaultInitializerOwner, IterateChildrenOfSyntax, IterateSyntaxChildEdges,
+  IterateSyntaxChildSlots, OrdinarySyntaxPhase, Phase, PrepareSyntaxStructure, RetainedSyntaxNode,
+  SyntaxChild, SyntaxChildListField, SyntaxChildSlot, SyntaxNode, NodeList, Expression, CallExpression,
+} from "./contract.js";
+import {
+  children, emptyChildren, missingStructure, prependSlots, sameSlot,
+} from "./child-slot-storage.js";
+import {
+  blockFields, binaryFields, prepareBlockStructure, prepareBinaryStructure, isSingleExpressionSyntax,
+  singleExpressionSlots, prepareSingleExpression, returnSlots, prepareReturnStructure, isControlSyntax,
+  testedStatementSlots, forSlots, forInOrOfSlots, jumpSlots, switchSlots, caseClauseSlots, trySlots, catchSlots,
+  labeledSlots, prepareControl, unarySlots, prepareUnary, annotatedExpressionSlots, prepareAnnotatedExpression,
+  conditionalSlots, prepareConditional, ifSlots, prepareIf, propertySlots, elementSlots, prepareProperty,
+  prepareElement, arraySlots, objectSlots, prepareArray, prepareObject, variableStatementSlots,
+  prepareVariableStatement, variableDeclarationSlots, prepareVariableDeclaration, variableListSlots,
+  prepareVariableList, bindingPatternSlots, prepareBindingPattern, bindingElementSlots, prepareBindingElement,
+  applicationSlots, prepareApplicationStructure,
+} from "./control-slots.js";
+import {
+  isTypeStructure, wrappedTypeSlots, arrayTypeSlots, conditionalTypeSlots, indexedTypeSlots, namedTypeSlots,
+  literalTypeSlots, inferTypeSlots, namedTupleSlots, typePredicateSlots, importAttributeSlots, mappedTypeSlots,
+  typeParameterSlots, templateHeadSlots, templateTypeSpanSlots, rawSignatureSlots, prepareTypeStructure,
+} from "./type-slots.js";
+import {
+  isExpressionStructure, qualifiedNameSlots, yieldSlots, arrowSlots, metaPropertySlots, templateSpanSlots,
+  taggedTemplateSlots, propertyAssignmentSlots, initializerSlots, shorthandSlots, assertionSlots,
+  expressionArgumentsSlots, syntheticReferenceSlots, decoratorSlots, prepareExpressionStructure,
+} from "./expression-slots.js";
+import {
+  isModuleStructure, importDeclarationSlots, exportDeclarationSlots, importEqualsSlots, namespaceSlots,
+  importTypeSlots, importClauseSlots, importExportSpecifierSlots, namespaceNameSlots, exportAssignmentSlots,
+  prepareModuleStructure,
+} from "./module-slots.js";
+import {
+  isJsxStructure, jsxElementSlots, jsxFragmentSlots, jsxNameSlots, jsxTagSlots, jsxOpeningSlots, jsxAttributeSlots,
+  jsxExpressionSlots, prepareJsxStructure,
+} from "./jsx-slots.js";
+import {
+  isDocumentationStructure, docReferenceSlots, docLinkSlots, docTagSlots, docTypeSlots, docOptionalTypeSlots,
+  docTemplateSlots, docSeeSlots, docHeritageSlots, docImportSlots, docCallbackSlots, docTypedefSlots,
+  docParameterSlots, prepareDocumentationStructure,
+} from "./documentation-slots.js";
+import {
+  isDeclarationStructure, declarationSlots, classNameSlots, declarationNameSlots, aliasTypeSlots, enumMemberSlots,
+  memberNameSlots, memberAsteriskSlots, memberBodySlots, propertyMemberSlots, staticBlockSlots, prepareDeclaration,
+} from "./declaration-slots.js";
+import {
+  iterateSourceFileHeaderSlots, prepareSourceFileStructure, iterateParameterHeaderSlots, prepareParameterStructure,
+  iterateFunctionHeaderSlots, prepareFunctionStructure,
+} from "./header-slots.js";
+export type { SyntaxChildSlot } from "./contract.js";
+export { iterateFunctionHeaderSlots, iterateParameterHeaderSlots, iterateSourceFileHeaderSlots, prepareFunctionHeader, prepareSourceFileHeader } from "./header-slots.js";
 
-const emptyChildren: readonly never[] = ([]);
-
-type ChildProjection<PhaseType extends Phase, Value> = (
-  node: SyntaxNode<PhaseType>, field: string, index: number | null, list: boolean,
-) => Value;
-
-function* children<PhaseType extends Phase, Value>(
-  project: ChildProjection<PhaseType, Value>,
-  ...parts: readonly (readonly [string, SyntaxNode<PhaseType> | NodeList<SyntaxNode<PhaseType>> | readonly SyntaxNode<PhaseType>[] | null])[]
-): Generator<Value, void, undefined> {
-  for (const [field, part] of parts) {
-    if (part === null) continue;
-    if ("kind" in part) yield project(part, field, null, false);
-    else if ("nodes" in part) {
-      for (const [index, node] of part.nodes.entries()) yield project(node, field, index, true);
-    } else {
-      for (const [index, node] of part.entries()) yield project(node, field, index, false);
-    }
+export const prepareSyntaxStructure: PrepareSyntaxStructure = <P extends Phase, Stop>(
+  node: SyntaxNode<P>, ordinal: number, reserve: (node: RetainedSyntaxNode<P>) => Stop | null,
+  admitList: (node: RetainedSyntaxNode<P>, field: SyntaxChildListField) => Stop | null,
+) => {
+  if (isTypeStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareTypeStructure<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
   }
-}
-
-export const iterateChildrenOfSyntax: IterateChildrenOfSyntax = function* <PhaseType extends Phase>(
-  node: SyntaxNode<PhaseType>,
-): Generator<SyntaxNode<PhaseType>, void, undefined> {
-  yield* projectSyntax(node, child => child);
+  if (isExpressionStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareExpressionStructure<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
+  }
+  if (isModuleStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareModuleStructure<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
+  }
+  if (isJsxStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareJsxStructure<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
+  }
+  if (isDocumentationStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareDocumentationStructure<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
+  }
+  if (isDeclarationStructure<P>(node)) {
+    const stop = reserve(node);
+    return stop === null ? prepareDeclaration<P, Stop>(node, ordinal, field => admitList(node, field)) : { kind: "refused", stop };
+  }
+  if (node.kind !== "Block" && node.kind !== "BinaryExpression" && node.kind !== "ReturnStatement" &&
+      node.kind !== "CallExpression" && node.kind !== "NewExpression" && node.kind !== "Parameter" &&
+      node.kind !== "SourceFile" && node.kind !== "FunctionDeclaration" && node.kind !== "FunctionExpression" &&
+      node.kind !== "PrefixUnaryExpression" && node.kind !== "PostfixUnaryExpression" && node.kind !== "AsExpression" &&
+      node.kind !== "SatisfiesExpression" && node.kind !== "ConditionalExpression" && node.kind !== "IfStatement" &&
+      node.kind !== "PropertyAccessExpression" && node.kind !== "ElementAccessExpression" &&
+      node.kind !== "ArrayLiteralExpression" && node.kind !== "ObjectLiteralExpression" &&
+      node.kind !== "VariableStatement" && node.kind !== "VariableDeclaration" && node.kind !== "VariableDeclarationList" &&
+      node.kind !== "ObjectBindingPattern" && node.kind !== "ArrayBindingPattern" && node.kind !== "BindingElement" &&
+      !isControlSyntax<P>(node) && !isSingleExpressionSyntax<P>(node))
+    return { kind: "copied", value: null };
+  const stop = reserve(node);
+  if (stop !== null) return { kind: "refused", stop };
+  if (node.kind === "Block") return { kind: "copied", value: prepareBlockStructure<P>(node, ordinal) };
+  if (node.kind === "ReturnStatement") return { kind: "copied", value: prepareReturnStructure<P>(node, ordinal) };
+  if (node.kind === "BinaryExpression") return prepareBinaryStructure<P, Stop>(node, ordinal, () => admitList(node, "modifiers"));
+  if (node.kind === "CallExpression" || node.kind === "NewExpression")
+    return prepareApplicationStructure<P, Stop>(node, ordinal, field => admitList(node, field));
+  if (node.kind === "Parameter") return prepareParameterStructure<P, Stop>(node, ordinal, () => admitList(node, "modifiers"));
+  if (node.kind === "SourceFile") {
+    const listStop = admitList(node, "statements");
+    return listStop === null ? { kind: "copied", value: prepareSourceFileStructure<P>(node, ordinal) } : { kind: "refused", stop: listStop };
+  }
+  if (node.kind === "FunctionDeclaration" || node.kind === "FunctionExpression")
+    return prepareFunctionStructure<P, Stop>(node, ordinal, field => admitList(node, field));
+  if (node.kind === "PrefixUnaryExpression" || node.kind === "PostfixUnaryExpression") return { kind: "copied", value: prepareUnary<P>(node, ordinal) };
+  if (node.kind === "AsExpression" || node.kind === "SatisfiesExpression") return { kind: "copied", value: prepareAnnotatedExpression<P>(node, ordinal) };
+  if (node.kind === "ConditionalExpression") return { kind: "copied", value: prepareConditional<P>(node, ordinal) };
+  if (node.kind === "IfStatement") return { kind: "copied", value: prepareIf<P>(node, ordinal) };
+  if (node.kind === "PropertyAccessExpression") return { kind: "copied", value: prepareProperty<P>(node, ordinal) };
+  if (node.kind === "ElementAccessExpression") return { kind: "copied", value: prepareElement<P>(node, ordinal) };
+  if (node.kind === "ArrayLiteralExpression") {
+    const list = admitList(node, "elements");
+    return list === null ? { kind: "copied", value: prepareArray<P>(node, ordinal) } : { kind: "refused", stop: list };
+  }
+  if (node.kind === "ObjectLiteralExpression") {
+    const list = admitList(node, "properties");
+    return list === null ? { kind: "copied", value: prepareObject<P>(node, ordinal) } : { kind: "refused", stop: list };
+  }
+  if (node.kind === "VariableStatement") return prepareVariableStatement<P, Stop>(node, ordinal, () => admitList(node, "modifiers"));
+  if (node.kind === "VariableDeclaration") return { kind: "copied", value: prepareVariableDeclaration<P>(node, ordinal) };
+  if (node.kind === "VariableDeclarationList") {
+    const list = admitList(node, "declarations");
+    return list === null ? { kind: "copied", value: prepareVariableList<P>(node, ordinal) } : { kind: "refused", stop: list };
+  }
+  if (node.kind === "ObjectBindingPattern" || node.kind === "ArrayBindingPattern") {
+    const list = admitList(node, "elements");
+    return list === null ? { kind: "copied", value: prepareBindingPattern<P>(node, ordinal) } : { kind: "refused", stop: list };
+  }
+  if (node.kind === "BindingElement") return { kind: "copied", value: prepareBindingElement<P>(node, ordinal) };
+  if (isControlSyntax<P>(node)) return prepareControl<P, Stop>(node, ordinal, field => admitList(node, field));
+  if (!isSingleExpressionSyntax<P>(node)) return throwInvariant(missingStructure);
+  return { kind: "copied", value: prepareSingleExpression<P>(node, ordinal) };
 };
 
-export const childrenOfSyntax: ChildrenOfSyntax = <PhaseType extends Phase>(
+export const iterateChildrenOfSyntax: IterateChildrenOfSyntax = function* <PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
+  node: SyntaxNode<PhaseType>,
+): Generator<SyntaxNode<PhaseType>, void, undefined> {
+  for (const slot of iterateNullableSyntaxSlots(node)) yield slot.read();
+};
+
+export const childrenOfSyntax: ChildrenOfSyntax = <PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
   node: SyntaxNode<PhaseType>,
 ): readonly SyntaxNode<PhaseType>[] => [...iterateChildrenOfSyntax(node)];
 
-export function syntaxChildEdges<PhaseType extends Phase>(
+export function syntaxChildEdges<PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
   node: SyntaxNode<PhaseType>,
 ): readonly SyntaxChild<PhaseType>[] {
   return [...iterateSyntaxChildEdges(node)];
 }
 
-export const iterateSyntaxChildEdges: IterateSyntaxChildEdges = function* <PhaseType extends Phase>(
+export const iterateSyntaxChildEdges: IterateSyntaxChildEdges = function* <PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
   node: SyntaxNode<PhaseType>,
 ): Generator<SyntaxChild<PhaseType>, void, undefined> {
-  yield* projectSyntax(node, (child, field, index, list) => ({ node: child,
-    fields: index === null ? [field] : list ? [field, "nodes", index] : [field, index] }));
+  for (const slot of iterateNullableSyntaxSlots(node)) yield { node: slot.read(), fields: slot.fields };
 };
 
-function projectSyntax<PhaseType extends Phase, Value>(
-  node: SyntaxNode<PhaseType>, project: ChildProjection<PhaseType, Value>,
-): Iterable<Value> {
+export function iterateNullableSyntaxSlots<P extends OrdinarySyntaxPhase<P>>(node: SyntaxNode<P>): Iterable<SyntaxChildSlot<P>> {
+  return iterateSyntaxChildSlots<P, SyntaxChildSlot<P>>(node, sameSlot, function* (parameter, field) {
+    const initializer = parameter.initializer;
+    if (initializer !== null) yield { fields: [field], read: () => initializer };
+  }, call => children<P, { readonly arguments: NodeList<Expression<P>> }>(["arguments", "list", () => call.arguments]));
+}
+
+export const iterateSyntaxChildSlots: IterateSyntaxChildSlots = function* <P extends Phase, Slot>(node: SyntaxNode<P>,
+  ordinary: (slot: SyntaxChildSlot<P>) => Slot,
+  initializer: (node: DefaultInitializerOwner<P>, field: "initializer") => Iterable<Slot>,
+  argumentsOf: (node: CallExpression<P>, field: "arguments") => Iterable<Slot>,
+) {
+  if (node.kind === "Parameter") {
+    yield* iterateParameterHeaderSlots(node, ordinary, field => initializer(node, field));
+  } else if (node.kind === "BindingElement") {
+    for (const slot of bindingElementSlots<P>({ dotDotDotToken: () => node.dotDotDotToken, propertyName: () => node.propertyName,
+      name: () => node.name })) yield ordinary(slot);
+    yield* initializer(node, "initializer");
+  } else if (node.kind === "CallExpression") {
+    yield* applicationSlots<P, Slot>(node, value => value, value => value,
+      () => children<P, typeof node>(["typeArguments", "list", () => node.typeArguments]), ordinary, () => argumentsOf(node, "arguments"));
+  } else {
+    for (const slot of ordinarySlots(node)) yield ordinary(slot);
+  }
+};
+
+function ordinarySlots<PhaseType extends Phase>(
+  node: Exclude<SyntaxNode<PhaseType>, { readonly kind: "Parameter" | "BindingElement" | "CallExpression" }>,
+): Iterable<SyntaxChildSlot<PhaseType>> {
+  if (isSingleExpressionSyntax<PhaseType>(node)) return singleExpressionSlots<PhaseType>(node, child => child);
   switch (node.kind) {
     case "QualifiedName":
-      return children<PhaseType, Value>(project, ["left", node.left], ["right", node.right]);
-    case "ComputedPropertyName":
+      return qualifiedNameSlots<PhaseType>(() => node.left, () => node.right);
     case "Decorator":
+      return decoratorSlots<PhaseType>(() => node.expression);
     case "ReturnStatement":
-    case "ThrowStatement":
-    case "ExpressionStatement":
-    case "ExternalModuleReference":
-    case "NonNullExpression":
-    case "SpreadElement":
-    case "ParenthesizedExpression":
-    case "SpreadAssignment":
-    case "DeleteExpression":
-    case "TypeOfExpression":
-    case "VoidExpression":
-    case "AwaitExpression":
-    case "PartiallyEmittedExpression":
-    case "JsxSpreadAttribute":
-      return children<PhaseType, Value>(project, ["expression", node.expression]);
+      return returnSlots<PhaseType>(node, child => child);
     case "IfStatement":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["thenStatement", node.thenStatement], ["elseStatement", node.elseStatement]);
+      return ifSlots<PhaseType>(() => node.expression, () => node.thenStatement, () => node.elseStatement);
     case "DoStatement":
-      return children<PhaseType, Value>(project, ["statement", node.statement], ["expression", node.expression]);
     case "WhileStatement":
     case "WithStatement":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["statement", node.statement]);
+      return testedStatementSlots<PhaseType>(node.kind === "DoStatement", () => node.statement, () => node.expression);
     case "ForStatement":
-      return children<PhaseType, Value>(project, ["initializer", node.initializer], ["condition", node.condition], ["incrementor", node.incrementor], ["statement", node.statement]);
+      return forSlots<PhaseType>(() => node.initializer, () => node.condition, () => node.incrementor, () => node.statement);
     case "ForInStatement":
     case "ForOfStatement":
-      return children<PhaseType, Value>(project, ["awaitModifier", node.awaitModifier], ["initializer", node.initializer], ["expression", node.expression], ["statement", node.statement]);
+      return forInOrOfSlots<PhaseType>(() => node.awaitModifier, () => node.initializer, () => node.expression, () => node.statement);
     case "BreakStatement":
     case "ContinueStatement":
-      return children<PhaseType, Value>(project, ["label", node.label]);
+      return jumpSlots<PhaseType>(() => node.label);
     case "SwitchStatement":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["caseBlock", node.caseBlock]);
+      return switchSlots<PhaseType>(() => node.expression, () => node.caseBlock);
     case "CaseBlock":
-      return children<PhaseType, Value>(project, ["clauses", node.clauses]);
+      return children<PhaseType, typeof node>(["clauses", "list", () => node.clauses]);
     case "CaseClause":
     case "DefaultClause":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["statements", node.statements]);
+      return caseClauseSlots<PhaseType>(node, () => undefined,
+        () => children<PhaseType, CaseClause<PhaseType> | DefaultClause<PhaseType>>(["statements", "list", () => node.statements]));
     case "TryStatement":
-      return children<PhaseType, Value>(project, ["tryBlock", node.tryBlock], ["catchClause", node.catchClause], ["finallyBlock", node.finallyBlock]);
+      return trySlots<PhaseType>(() => node.tryBlock, () => node.catchClause, () => node.finallyBlock);
     case "CatchClause":
-      return children<PhaseType, Value>(project, ["variableDeclaration", node.variableDeclaration], ["block", node.block]);
+      return catchSlots<PhaseType>(() => node.variableDeclaration, () => node.block);
     case "LabeledStatement":
-      return children<PhaseType, Value>(project, ["label", node.label], ["statement", node.statement]);
+      return labeledSlots<PhaseType>(() => node.label, () => node.statement);
     case "Block":
+      return blockFields<PhaseType>(node, (field, list) => children<PhaseType, typeof node>([field, "list", () => list]));
     case "ModuleBlock":
-      return children<PhaseType, Value>(project, ["statements", node.statements]);
+      return children<PhaseType, typeof node>(["statements", "list", () => node.statements]);
     case "VariableStatement":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["declarationList", node.declarationList]);
+      return variableStatementSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => node.declarationList);
     case "VariableDeclaration":
-      return children<PhaseType, Value>(project, ["name", node.name], ["exclamationToken", node.exclamationToken], ["type", node.type], ["initializer", node.initializer]);
+      return variableDeclarationSlots<PhaseType>({ name: () => node.name, exclamationToken: () => node.exclamationToken,
+        type: () => node.type, initializer: () => node.initializer });
     case "VariableDeclarationList":
-      return children<PhaseType, Value>(project, ["declarations", node.declarations]);
+      return variableListSlots<PhaseType>(node, (field, list) => children<PhaseType, typeof node>([field, "list", () => list]));
     case "ObjectBindingPattern":
     case "ArrayBindingPattern":
-      return children<PhaseType, Value>(project, ["elements", node.elements]);
-    case "Parameter":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["dotDotDotToken", node.dotDotDotToken], ["name", node.name],
-        ["questionToken", node.questionToken], ["type", node.type], ["initializer", node.initializer]);
-    case "BindingElement":
-      return children<PhaseType, Value>(project, ["dotDotDotToken", node.dotDotDotToken], ["propertyName", node.propertyName], ["name", node.name], ["initializer", node.initializer]);
+      return bindingPatternSlots<PhaseType>(node, (field, list) => children<PhaseType, typeof node>([field, "list", () => list]));
     case "MissingDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers]);
+      return children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]);
     case "FunctionDeclaration":
     case "FunctionExpression":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["asteriskToken", node.asteriskToken], ["name", node.name],
-        ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature], ["body", node.body]);
+      return iterateFunctionHeaderSlots(node, sameSlot<PhaseType>,
+        field => children<PhaseType, typeof node>([field, "list", () => node.parameters]),
+        field => children<PhaseType, typeof node>([field, "nullable", () => node.body]));
     case "ClassDeclaration":
     case "ClassExpression":
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => classNameSlots<PhaseType>(() => node.name),
+        () => children<PhaseType, typeof node>(["typeParameters", "list", () => node.typeParameters], ["heritageClauses", "list", () => node.heritageClauses],
+          ["members", "list", () => node.members]));
     case "InterfaceDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["typeParameters", node.typeParameters],
-        ["heritageClauses", node.heritageClauses], ["members", node.members]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => declarationNameSlots<PhaseType>(() => node.name),
+        () => children<PhaseType, typeof node>(["typeParameters", "list", () => node.typeParameters], ["heritageClauses", "list", () => node.heritageClauses],
+          ["members", "list", () => node.members]));
     case "HeritageClause":
-      return children<PhaseType, Value>(project, ["types", node.types]);
+      return children<PhaseType, typeof node>(["types", "list", () => node.types]);
     case "TypeAliasDeclaration":
     case "JSTypeAliasDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["typeParameters", node.typeParameters], ["type", node.type]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => declarationNameSlots<PhaseType>(() => node.name),
+        () => children<PhaseType, typeof node>(["typeParameters", "list", () => node.typeParameters]),
+        () => aliasTypeSlots<PhaseType>(() => node.type));
     case "EnumMember":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["postfixToken", node.postfixToken], ["initializer", node.initializer]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => enumMemberSlots<PhaseType>(() => node.name, () => node.postfixToken, () => node.initializer));
     case "EnumDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["members", node.members]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => declarationNameSlots<PhaseType>(() => node.name),
+        () => children<PhaseType, typeof node>(["members", "list", () => node.members]));
     case "ImportDeclaration":
     case "JSImportDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["importClause", node.importClause], ["moduleSpecifier", node.moduleSpecifier], ["attributes", node.attributes]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        importDeclarationSlots<PhaseType>(() => node.importClause, () => node.moduleSpecifier, () => node.attributes));
     case "NamespaceImport":
     case "NamespaceExport":
+      return namespaceNameSlots<PhaseType>(() => node.name);
     case "JSDocNameReference":
+      return docReferenceSlots<PhaseType>(() => node.name);
     case "JSDocLink":
     case "JSDocLinkPlain":
     case "JSDocLinkCode":
-      return children<PhaseType, Value>(project, ["name", node.name]);
+      return docLinkSlots<PhaseType>(() => node.name);
     case "NamedImports":
     case "NamedExports":
-      return children<PhaseType, Value>(project, ["elements", node.elements]);
+      return children<PhaseType, typeof node>(["elements", "list", () => node.elements]);
     case "ExportAssignment":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["type", node.type], ["expression", node.expression]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        exportAssignmentSlots<PhaseType>(() => node.type, () => node.expression));
     case "NamespaceExportDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), namespaceNameSlots<PhaseType>(() => node.name));
     case "ExportSpecifier":
     case "ImportSpecifier":
-      return children<PhaseType, Value>(project, ["propertyName", node.propertyName], ["name", node.name]);
+      return importExportSpecifierSlots<PhaseType>(() => node.propertyName, () => node.name);
     case "CallSignature":
     case "ConstructSignature":
     case "JSDocSignature":
-      return children<PhaseType, Value>(project, ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature]);
-    case "FunctionType":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature]);
+      return rawSignatureSlots<PhaseType>(node);
+    case "FunctionType": case "ConstructorType": case "IndexSignature":
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), rawSignatureSlots<PhaseType>(node));
     case "Constructor":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["typeParameters", node.typeParameters], ["parameters", node.parameters],
-        ["type", node.type], ["fullSignature", node.fullSignature], ["asteriskToken", node.asteriskToken], ["body", node.body]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), () => rawSignatureSlots<PhaseType>(node),
+        () => memberAsteriskSlots<PhaseType>(() => node.asteriskToken), () => memberBodySlots<PhaseType>(() => node.body));
     case "GetAccessor":
     case "SetAccessor":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["asteriskToken", node.asteriskToken], ["name", node.name], ["postfixToken", node.postfixToken],
-        ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature], ["body", node.body]);
-    case "IndexSignature":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature]);
-    case "MethodSignature":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["postfixToken", node.postfixToken],
-        ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature]);
     case "MethodDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["asteriskToken", node.asteriskToken], ["name", node.name], ["postfixToken", node.postfixToken],
-        ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature], ["body", node.body]);
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), () => memberAsteriskSlots<PhaseType>(() => node.asteriskToken),
+        () => memberNameSlots<PhaseType>(() => node.name, () => node.postfixToken), () => rawSignatureSlots<PhaseType>(node), () => memberBodySlots<PhaseType>(() => node.body));
+    case "MethodSignature":
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => memberNameSlots<PhaseType>(() => node.name, () => node.postfixToken), () => rawSignatureSlots<PhaseType>(node));
     case "PropertySignature":
     case "PropertyDeclaration":
+      return declarationSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => memberNameSlots<PhaseType>(() => node.name, () => node.postfixToken), () => propertyMemberSlots<PhaseType>(() => node.type, () => node.initializer));
     case "PropertyAssignment":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["postfixToken", node.postfixToken], ["type", node.type], ["initializer", node.initializer]);
+      return propertyAssignmentSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => node.name, () => node.postfixToken, () => node.type, initializerSlots<PhaseType>(() => node.initializer));
     case "ClassStaticBlockDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["body", node.body]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), staticBlockSlots<PhaseType>(() => node.body));
     case "BinaryExpression":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["left", node.left], ["type", node.type], ["operatorToken", node.operatorToken], ["right", node.right]);
+      return binaryFields<PhaseType>(node, () => node.modifiers, {
+        modifiers: (field, list) => children<PhaseType, typeof node>([field, "list", () => list]),
+        left: value => value, right: value => value, type: value => value, operator: value => value,
+      });
     case "PrefixUnaryExpression":
     case "PostfixUnaryExpression":
-      return children<PhaseType, Value>(project, ["operand", node.operand]);
+      return unarySlots<PhaseType>(() => node.operand);
     case "YieldExpression":
-      return children<PhaseType, Value>(project, ["asteriskToken", node.asteriskToken], ["expression", node.expression]);
+      return yieldSlots<PhaseType>(() => node.asteriskToken, () => node.expression);
     case "ArrowFunction":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["typeParameters", node.typeParameters], ["parameters", node.parameters],
-        ["type", node.type], ["fullSignature", node.fullSignature], ["asteriskToken", node.asteriskToken], ["equalsGreaterThanToken", node.equalsGreaterThanToken], ["body", node.body]);
+      return arrowSlots<PhaseType>(prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), rawSignatureSlots<PhaseType>(node)),
+      () => node.asteriskToken, () => node.equalsGreaterThanToken, () => node.body);
     case "AsExpression":
     case "SatisfiesExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["type", node.type]);
+      return annotatedExpressionSlots<PhaseType>(() => node.expression, () => node.type);
     case "ConditionalExpression":
-      return children<PhaseType, Value>(project, ["condition", node.condition], ["questionToken", node.questionToken], ["whenTrue", node.whenTrue], ["colonToken", node.colonToken], ["whenFalse", node.whenFalse]);
+      return conditionalSlots<PhaseType>({ condition: () => node.condition, question: () => node.questionToken, whenTrue: () => node.whenTrue,
+        colon: () => node.colonToken, whenFalse: () => node.whenFalse });
     case "PropertyAccessExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["questionDotToken", node.questionDotToken], ["name", node.name]);
+      return propertySlots<PhaseType>({ expression: () => node.expression, questionDotToken: () => node.questionDotToken }, () => node.name);
     case "ElementAccessExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["questionDotToken", node.questionDotToken], ["argumentExpression", node.argumentExpression]);
-    case "CallExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["questionDotToken", node.questionDotToken], ["typeArguments", node.typeArguments], ["arguments", node.arguments]);
+      return elementSlots<PhaseType>({ expression: () => node.expression, questionDotToken: () => node.questionDotToken }, () => node.argumentExpression);
     case "NewExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["typeArguments", node.typeArguments], ["arguments", node.arguments]);
+      return applicationSlots<PhaseType, SyntaxChildSlot<PhaseType>>(node, value => value, value => value,
+        () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]),
+        sameSlot, () => children<PhaseType, typeof node>(["arguments", "list", () => node.arguments]));
     case "MetaProperty":
-      return children<PhaseType, Value>(project, ["name", node.name]);
+      return metaPropertySlots<PhaseType>(() => node.name);
     case "TemplateExpression":
     case "TemplateLiteralType":
-      return children<PhaseType, Value>(project, ["head", node.head], ["templateSpans", node.templateSpans]);
+      return templateHeadSlots<PhaseType>(() => node.head, () => children<PhaseType, typeof node>(["templateSpans", "list", () => node.templateSpans]));
     case "TemplateSpan":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["literal", node.literal]);
+      return templateSpanSlots<PhaseType>(() => node.expression, () => node.literal);
     case "TaggedTemplateExpression":
-      return children<PhaseType, Value>(project, ["tag", node.tag], ["questionDotToken", node.questionDotToken], ["typeArguments", node.typeArguments], ["template", node.template]);
+      return taggedTemplateSlots<PhaseType>(() => node.tag, () => node.questionDotToken,
+        () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]), () => node.template);
     case "ArrayLiteralExpression":
-      return children<PhaseType, Value>(project, ["elements", node.elements]);
+      return arraySlots<PhaseType>(node, (field, list) => children<PhaseType, typeof node>([field, "list", () => list]));
     case "ObjectLiteralExpression":
-      return children<PhaseType, Value>(project, ["properties", node.properties]);
+      return objectSlots<PhaseType>(node, (field, list) => children<PhaseType, typeof node>([field, "list", () => list]));
     case "ShorthandPropertyAssignment":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["postfixToken", node.postfixToken], ["type", node.type],
-        ["equalsToken", node.equalsToken], ["objectAssignmentInitializer", node.objectAssignmentInitializer]);
+      return propertyAssignmentSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        () => node.name, () => node.postfixToken, () => node.type, shorthandSlots<PhaseType>(() => node.equalsToken, () => node.objectAssignmentInitializer));
     case "TypeAssertionExpression":
-      return children<PhaseType, Value>(project, ["type", node.type], ["expression", node.expression]);
+      return assertionSlots<PhaseType>(() => node.type, () => node.expression);
     case "UnionType":
     case "IntersectionType":
-      return children<PhaseType, Value>(project, ["types", node.types]);
+      return children<PhaseType, typeof node>(["types", "list", () => node.types]);
     case "ConditionalType":
-      return children<PhaseType, Value>(project, ["checkType", node.checkType], ["extendsType", node.extendsType], ["trueType", node.trueType], ["falseType", node.falseType]);
-    case "TypeOperator":
+      return conditionalTypeSlots<PhaseType>(() => node.checkType, () => node.extendsType, () => node.trueType, () => node.falseType);
     case "JSDocTypeExpression":
     case "JSDocNonNullableType":
     case "JSDocNullableType":
     case "JSDocVariadicType":
     case "JSDocOptionalType":
+    case "TypeOperator":
     case "OptionalType":
     case "RestType":
     case "ParenthesizedType":
-      return children<PhaseType, Value>(project, ["type", node.type]);
+      return wrappedTypeSlots<PhaseType>(() => node.type);
     case "InferType":
-      return children<PhaseType, Value>(project, ["typeParameter", node.typeParameter]);
+      return inferTypeSlots<PhaseType>(() => node.typeParameter);
     case "ArrayType":
-      return children<PhaseType, Value>(project, ["elementType", node.elementType]);
+      return arrayTypeSlots<PhaseType>(() => node.elementType);
     case "IndexedAccessType":
-      return children<PhaseType, Value>(project, ["objectType", node.objectType], ["indexType", node.indexType]);
+      return indexedTypeSlots<PhaseType>(() => node.objectType, () => node.indexType);
     case "TypeReference":
-      return children<PhaseType, Value>(project, ["typeName", node.typeName], ["typeArguments", node.typeArguments]);
+      return namedTypeSlots<PhaseType>("typeName", () => node.typeName,
+        () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]));
     case "ExpressionWithTypeArguments":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["typeArguments", node.typeArguments]);
+      return expressionArgumentsSlots<PhaseType>(() => node.expression, () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]));
     case "LiteralType":
-      return children<PhaseType, Value>(project, ["literal", node.literal]);
+      return literalTypeSlots<PhaseType>(() => node.literal);
     case "TypePredicate":
-      return children<PhaseType, Value>(project, ["assertsModifier", node.assertsModifier], ["parameterName", node.parameterName], ["type", node.type]);
+      return typePredicateSlots<PhaseType>(() => node.assertsModifier, () => node.parameterName, () => node.type);
     case "ImportAttribute":
-      return children<PhaseType, Value>(project, ["name", node.name], ["value", node.value]);
+      return importAttributeSlots<PhaseType>(() => node.name, () => node.value);
     case "ImportAttributes":
-      return children<PhaseType, Value>(project, ["attributes", node.attributes]);
+      return children<PhaseType, typeof node>(["attributes", "list", () => node.attributes]);
     case "TypeQuery":
-      return children<PhaseType, Value>(project, ["exprName", node.exprName], ["typeArguments", node.typeArguments]);
+      return namedTypeSlots<PhaseType>("exprName", () => node.exprName,
+        () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]));
     case "MappedType":
-      return children<PhaseType, Value>(project, ["readonlyToken", node.readonlyToken], ["typeParameter", node.typeParameter], ["nameType", node.nameType],
-        ["questionToken", node.questionToken], ["type", node.type], ["members", node.members]);
+      return mappedTypeSlots<PhaseType>(() => node.readonlyToken, () => node.typeParameter, () => node.nameType, () => node.questionToken,
+        () => node.type, () => children<PhaseType, typeof node>(["members", "list", () => node.members]));
     case "TypeLiteral":
-      return children<PhaseType, Value>(project, ["members", node.members]);
+      return children<PhaseType, typeof node>(["members", "list", () => node.members]);
     case "TupleType":
-      return children<PhaseType, Value>(project, ["elements", node.elements]);
+      return children<PhaseType, typeof node>(["elements", "list", () => node.elements]);
     case "NamedTupleMember":
-      return children<PhaseType, Value>(project, ["dotDotDotToken", node.dotDotDotToken], ["name", node.name], ["questionToken", node.questionToken], ["type", node.type]);
-    case "ConstructorType":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["typeParameters", node.typeParameters], ["parameters", node.parameters], ["type", node.type], ["fullSignature", node.fullSignature]);
+      return namedTupleSlots<PhaseType>(() => node.dotDotDotToken, () => node.name, () => node.questionToken, () => node.type);
     case "TemplateLiteralTypeSpan":
-      return children<PhaseType, Value>(project, ["type", node.type], ["literal", node.literal]);
+      return templateTypeSpanSlots<PhaseType>(() => node.type, () => node.literal);
     case "JsxElement":
-      return children<PhaseType, Value>(project, ["openingElement", node.openingElement], ["children", node.children], ["closingElement", node.closingElement]);
+      return jsxElementSlots<PhaseType>(() => node.openingElement, () => children<PhaseType, typeof node>(["children", "list", () => node.children]), () => node.closingElement);
     case "JsxAttributes":
-      return children<PhaseType, Value>(project, ["properties", node.properties]);
+      return children<PhaseType, typeof node>(["properties", "list", () => node.properties]);
     case "JsxNamespacedName":
-      return children<PhaseType, Value>(project, ["namespace", node.namespace], ["name", node.name]);
+      return jsxNameSlots<PhaseType>(() => node.namespace, () => node.name);
     case "JsxOpeningElement":
     case "JsxSelfClosingElement":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["typeArguments", node.typeArguments], ["attributes", node.attributes]);
+      return jsxOpeningSlots<PhaseType>(() => node.tagName, () => children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]), () => node.attributes);
     case "JsxFragment":
-      return children<PhaseType, Value>(project, ["openingFragment", node.openingFragment], ["children", node.children], ["closingFragment", node.closingFragment]);
+      return jsxFragmentSlots<PhaseType>(() => node.openingFragment, () => children<PhaseType, typeof node>(["children", "list", () => node.children]), () => node.closingFragment);
     case "JsxAttribute":
-      return children<PhaseType, Value>(project, ["name", node.name], ["initializer", node.initializer]);
+      return jsxAttributeSlots<PhaseType>(() => node.name, () => node.initializer);
     case "JsxClosingElement":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName]);
+      return jsxTagSlots<PhaseType>(() => node.tagName);
     case "JsxExpression":
-      return children<PhaseType, Value>(project, ["dotDotDotToken", node.dotDotDotToken], ["expression", node.expression]);
+      return jsxExpressionSlots<PhaseType>(() => node.dotDotDotToken, () => node.expression);
     case "SyntaxList":
-      return children<PhaseType, Value>(project, ["children", node.children]);
+      return children<PhaseType, typeof node>(["children", "array", () => node.children]);
     case "JSDoc":
-      return children<PhaseType, Value>(project, ["comment", node.comment], ["tags", node.tags]);
+      return children<PhaseType, typeof node>(["comment", "list", () => node.comment], ["tags", "list", () => node.tags]);
     case "JSDocTypeTag":
-    case "JSDocReturnTag":
     case "JSDocSatisfiesTag":
-    case "JSDocThrowsTag":
     case "JSDocThisTag":
     case "JSDocOverloadTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["typeExpression", node.typeExpression], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docTypeSlots<PhaseType>(() => node.typeExpression),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
+    case "JSDocReturnTag":
+    case "JSDocThrowsTag":
+      return docTagSlots<PhaseType>(() => node.tagName, docOptionalTypeSlots<PhaseType>(() => node.typeExpression),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocUnknownTag":
     case "JSDocPublicTag":
     case "JSDocPrivateTag":
@@ -303,41 +455,54 @@ function projectSyntax<PhaseType extends Phase, Value>(
     case "JSDocReadonlyTag":
     case "JSDocOverrideTag":
     case "JSDocDeprecatedTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, [], () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocSeeTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["nameExpression", node.nameExpression], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docSeeSlots<PhaseType>(() => node.nameExpression),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocTemplateTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["constraint", node.constraint], ["typeParameters", node.typeParameters], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docTemplateSlots<PhaseType>(() => node.constraint,
+        () => children<PhaseType, typeof node>(["typeParameters", "list", () => node.typeParameters])),
+      () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocImplementsTag":
     case "JSDocAugmentsTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["className", node.className], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docHeritageSlots<PhaseType>(() => node.className),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocImportTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["importClause", node.importClause], ["moduleSpecifier", node.moduleSpecifier],
-        ["attributes", node.attributes], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docImportSlots<PhaseType>(() => node.importClause, () => node.moduleSpecifier, () => node.attributes),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocCallbackTag":
+      return docTagSlots<PhaseType>(() => node.tagName, docCallbackSlots<PhaseType>(() => node.typeExpression, () => node.name),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "JSDocTypedefTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["typeExpression", node.typeExpression], ["name", node.name], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docTypedefSlots<PhaseType>(() => node.typeExpression, () => node.name),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "SourceFile":
-      return children<PhaseType, Value>(project, ["statements", node.statements], ["endOfFileToken", node.endOfFileToken]);
+      return iterateSourceFileHeaderSlots(node, sameSlot<PhaseType>, field => children<PhaseType, typeof node>([field, "list", () => node.statements]));
     case "ModuleDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["asteriskToken", node.asteriskToken], ["name", node.name], ["body", node.body]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        namespaceSlots<PhaseType>(() => node.asteriskToken, () => node.name, () => node.body));
     case "ImportEqualsDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["moduleReference", node.moduleReference]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        importEqualsSlots<PhaseType>(() => node.name, () => node.moduleReference));
     case "ExportDeclaration":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["exportClause", node.exportClause], ["moduleSpecifier", node.moduleSpecifier], ["attributes", node.attributes]);
+      return prependSlots<PhaseType>(children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]),
+        exportDeclarationSlots<PhaseType>(() => node.exportClause, () => node.moduleSpecifier, () => node.attributes));
     case "ImportType":
-      return children<PhaseType, Value>(project, ["argument", node.argument], ["attributes", node.attributes], ["qualifier", node.qualifier], ["typeArguments", node.typeArguments]);
+      return prependSlots<PhaseType>(importTypeSlots<PhaseType>(() => node.argument, () => node.attributes, () => node.qualifier),
+        children<PhaseType, typeof node>(["typeArguments", "list", () => node.typeArguments]));
     case "ImportClause":
-      return children<PhaseType, Value>(project, ["name", node.name], ["namedBindings", node.namedBindings]);
+      return importClauseSlots<PhaseType>(() => node.name, () => node.namedBindings);
     case "TypeParameter":
-      return children<PhaseType, Value>(project, ["modifiers", node.modifiers], ["name", node.name], ["constraint", node.constraint], ["expression", node.expression], ["defaultType", node.defaultType]);
+      return typeParameterSlots<PhaseType>(() => children<PhaseType, typeof node>(["modifiers", "list", () => node.modifiers]), () => node.name,
+        () => node.constraint, () => node.expression, () => node.defaultType);
     case "SyntheticReferenceExpression":
-      return children<PhaseType, Value>(project, ["expression", node.expression], ["thisArg", node.thisArg]);
+      return syntheticReferenceSlots<PhaseType>(() => node.expression, () => node.thisArg);
     case "JSDocTypeLiteral":
-      return children<PhaseType, Value>(project, ["jsDocPropertyTags", node.jsDocPropertyTags]);
+      return children<PhaseType, typeof node>(["jsDocPropertyTags", "array", () => node.jsDocPropertyTags]);
     case "JSDocParameterTag":
     case "JSDocPropertyTag":
-      return children<PhaseType, Value>(project, ["tagName", node.tagName], ["name", node.name], ["typeExpression", node.typeExpression], ["comment", node.comment]);
+      return docTagSlots<PhaseType>(() => node.tagName, docParameterSlots<PhaseType>(() => node.name, () => node.typeExpression),
+        () => children<PhaseType, typeof node>(["comment", "list", () => node.comment]));
     case "AnyKeyword":
     case "BigIntKeyword":
     case "BooleanKeyword":
@@ -502,6 +667,7 @@ function projectSyntax<PhaseType extends Phase, Value>(
     case "NotEmittedTypeElement":
     case "SemicolonClassElement":
     case "OmittedExpression":
+    case "ExcludedExpression":
     case "StringLiteral":
     case "NumericLiteral":
     case "BigIntLiteral":

@@ -1,4 +1,4 @@
-import type { CandidateArgument, CandidateEndpoint, CandidateInput, ClosureCaptureEvidence, ClosureInput, CoreInput, DomainFitInput, EmbedInput, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperatorInput, ProtocolInput, RefinementInput, RuleContext } from "./contract.js";
+import type { AuthoredCandidateInput, CandidateArgument, CandidateEndpoint, CandidateInput, ClosureCaptureEvidence, ClosureInput, CoreInput, DomainFitInput, EmbedInput, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperatorInput, ProtocolInput, RefinementInput, RuleContext } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
@@ -191,6 +191,7 @@ export interface RuleInputsSchemas {
   readonly constructionPropertySchema: RecordSchema<ConstructionPropertyRecord>;
   readonly constructionSpreadSchema: RecordSchema<ConstructionSpreadRecord>;
   readonly candidateInputSchema: RecordSchema<CandidateInput>;
+  readonly authoredCandidateInputSchema: RecordSchema<AuthoredCandidateInput>;
   readonly callInputSchema: RecordSchema<CallInputRecord>;
   readonly constructInputSchema: RecordSchema<ConstructInputRecord>;
   readonly getterInputSchema: RecordSchema<GetterInputRecord>;
@@ -220,8 +221,8 @@ export interface RuleInputsSchemas {
 export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, captures: CapturesSchemas, constraints: ConstraintsSchemas, data: DataSchemas, evidence: EvidenceSchemas): RuleInputsSchemas {
   const { diagnosticSchema, hirCallableEndpointSchema } = captureValues;
   const { hirCoreCaptureSchema } = captures;
-  const { accessRoleSchema, captureSourceSchema, constructionKindSchema, flowRoleSchema, operatorSchema } = constraints;
-  const { bindingVectorSchema, booleanSchema, defSchema, literalValueSchema, localRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, originSchema } = data;
+  const { accessRoleSchema, memberAccessRoleSchema, captureSourceSchema, constructionKindSchema, flowRoleSchema, operatorSchema } = constraints;
+  const { bindingVectorSchema, booleanSchema, defSchema, literalValueSchema, localRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, originSchema, sigSchema, tSchema } = data;
   const { typeEvidenceSchema } = evidence;
   const ruleContextSchema = recordSchema<RuleContext>("RuleContext", "RuleContext", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
@@ -256,7 +257,7 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const context = read("context", () => ruleContextSchema, value => value.context);
     const receiver = read("receiver", () => typeEvidenceSchema, value => value.receiver);
     const key = read("key", () => memberKeySchema, value => value.key);
-    const access = read("access", () => accessRoleSchema, value => value.access);
+    const access = read("access", () => memberAccessRoleSchema, value => value.access);
     const origins = read("origins", () => arraySchema(memberOriginSchema), value => value.origins);
     return { fields: [context, receiver, key, access, origins], value: () => ({ context: context.value(), receiver: receiver.value(), key: key.value(), access: access.value(), origins: origins.value() }) };
   });
@@ -266,7 +267,8 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const receiver = read("receiver", () => typeEvidenceSchema, value => value.receiver);
     const key = read("key", () => typeEvidenceSchema, value => value.key);
     const access = read("access", () => accessRoleSchema, value => value.access);
-    return { fields: [context, receiver, key, access], value: () => ({ context: context.value(), receiver: receiver.value(), key: key.value(), access: access.value() }) };
+    const result = read("result", () => tSchema, value => value.result);
+    return { fields: [context, receiver, key, access, result], value: () => ({ context: context.value(), receiver: receiver.value(), key: key.value(), access: access.value(), result: result.value() }) };
   });
 
   const literalConstructionInputSchema = recordSchema<LiteralConstructionInput>("LiteralConstructionInput", "LiteralConstructionInput", read => {
@@ -274,7 +276,8 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const construction = read("construction", () => constructionKindSchema, value => value.construction);
     const parts = read("parts", () => arraySchema(literalConstructionPartSchema), value => value.parts);
     const destination = read("destination", () => nullableSchema(typeEvidenceSchema), value => value.destination);
-    return { fields: [context, construction, parts, destination], value: () => ({ context: context.value(), construction: construction.value(), parts: parts.value(), destination: destination.value() }) };
+    const result = read("result", () => typeEvidenceSchema, value => value.result);
+    return { fields: [context, construction, parts, destination, result], value: () => ({ context: context.value(), construction: construction.value(), parts: parts.value(), destination: destination.value(), result: result.value() }) };
   });
 
   const literalConstructionPartSchema: RecordSchema<LiteralConstructionPart> = unionSchema<LiteralConstructionPart>("LiteralConstructionPart",
@@ -303,6 +306,15 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const value = read("value", () => typeEvidenceSchema, value => value.value);
     return { fields: [occurrence, value], value: () => ({ kind: "spread", occurrence: occurrence.value(), value: value.value() }) };
+  });
+
+  const authoredCandidateInputSchema = recordSchema<AuthoredCandidateInput>("AuthoredCandidateInput", "AuthoredCandidateInput", read => {
+    const context = read("context", () => ruleContextSchema, value => value.context);
+    const implementation = read("implementation", () => defSchema, value => value.implementation);
+    const callee = read("callee", () => typeEvidenceSchema, value => value.callee);
+    const argumentsField = read("arguments", () => arraySchema(candidateArgumentSchema), value => value.arguments);
+    return { fields: [context, implementation, callee, argumentsField], value: () => ({ context: context.value(),
+      implementation: implementation.value(), callee: callee.value(), arguments: argumentsField.value() }) };
   });
 
   const candidateInputSchema: RecordSchema<CandidateInput> = unionSchema<CandidateInput>("CandidateInput",
@@ -381,10 +393,15 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const ordinal = read("ordinal", () => numberSchema, value => value.ordinal);
     const declaration = read("declaration", () => defSchema, value => value.declaration);
     const advertised = read("advertised", () => hirCallableEndpointSchema, value => value.advertised);
+    const advertisedSignature = read("advertisedSignature", () => sigSchema, value => value.advertisedSignature);
     const api = read("api", () => hirCallableEndpointSchema, value => value.api);
+    const apiSignature = read("apiSignature", () => sigSchema, value => value.apiSignature);
     const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
     const conditionalFailure = read("conditionalFailure", () => nullableSchema(diagnosticSchema), value => value.conditionalFailure);
-    return { fields: [ordinal, declaration, advertised, api, bindings, conditionalFailure], value: () => ({ ordinal: ordinal.value(), declaration: declaration.value(), advertised: advertised.value(), api: api.value(), bindings: bindings.value(), conditionalFailure: conditionalFailure.value() }) };
+    return { fields: [ordinal, declaration, advertised, advertisedSignature, api, apiSignature, bindings, conditionalFailure],
+      value: () => ({ ordinal: ordinal.value(), declaration: declaration.value(), advertised: advertised.value(),
+        advertisedSignature: advertisedSignature.value(), api: api.value(), apiSignature: apiSignature.value(),
+        bindings: bindings.value(), conditionalFailure: conditionalFailure.value() }) };
   });
 
   const operatorInputSchema = recordSchema<OperatorInput>("OperatorInput", "OperatorInput", read => {
@@ -550,5 +567,5 @@ export function createRuleInputsSchemas(captureValues: CaptureValuesSchemas, cap
     const captures = read("captures", () => arraySchema(closureCaptureEvidenceSchema), value => value.captures);
     return { fields: [context, callable, captures], value: () => ({ context: context.value(), callable: callable.value(), captures: captures.value() }) };
   });
-  return { closureCaptureEvidenceSchema, closureInputSchema, ruleContextSchema, embedInputSchema, domainFitInputSchema, memoryEquivalentInputSchema, memberInputSchema, indexInputSchema, literalConstructionInputSchema, literalConstructionPartSchema, constructionElementSchema, constructionPropertySchema, constructionSpreadSchema, candidateInputSchema, callInputSchema, constructInputSchema, getterInputSchema, setterInputSchema, candidateArgumentSchema, candidateValueSchema, candidateSpreadSchema, candidateEndpointSchema, operatorInputSchema, literalFitInputSchema, protocolInputSchema, iterateInputSchema, awaitInputSchema, yieldInputSchema, delegateInputSchema, disposeInputSchema, spreadInputSchema, passingInputSchema, pointerInputSchema, refinementInputSchema, libraryInputSchema, coreInputSchema };
+  return { closureCaptureEvidenceSchema, closureInputSchema, ruleContextSchema, embedInputSchema, domainFitInputSchema, memoryEquivalentInputSchema, memberInputSchema, indexInputSchema, literalConstructionInputSchema, literalConstructionPartSchema, constructionElementSchema, constructionPropertySchema, constructionSpreadSchema, candidateInputSchema, authoredCandidateInputSchema, callInputSchema, constructInputSchema, getterInputSchema, setterInputSchema, candidateArgumentSchema, candidateValueSchema, candidateSpreadSchema, candidateEndpointSchema, operatorInputSchema, literalFitInputSchema, protocolInputSchema, iterateInputSchema, awaitInputSchema, yieldInputSchema, delegateInputSchema, disposeInputSchema, spreadInputSchema, passingInputSchema, pointerInputSchema, refinementInputSchema, libraryInputSchema, coreInputSchema };
 }

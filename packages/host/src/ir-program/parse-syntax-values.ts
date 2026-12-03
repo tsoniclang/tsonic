@@ -1,15 +1,16 @@
 import type { Identifier, CaseBlock, CatchClause, Block, VariableDeclaration, VariableDeclarationList, ParameterDeclaration, BindingElement, HeritageClause, EnumMember, ExportSpecifier, TemplateSpan, ExpressionWithTypeArguments, ImportAttribute, ImportAttributes, TemplateHead, TemplateLiteralTypeSpan, JsxAttributes, JsxOpeningElement, JsxOpeningFragment, JsxClosingFragment, JsxClosingElement, SourceFile, ImportClause, ImportSpecifier, TypeParameterDeclaration, EntityName, Expression, LeftHandSideExpression, Statement, ForInitializer, CaseOrDefaultClause, BindingName, TypeNode, PropertyName, BlockOrExpression, ClassElement, TypeElement, ModuleExportName, MemberName, TemplateMiddleOrTail, TemplateLiteral, ObjectLiteralElementLike, LiteralTypeChild, TypePredicateParameterName, ImportAttributeName, JsxChild, JsxAttributeLike, JsxTagNameExpression, JsxAttributeName, JsxAttributeValue, JSDocComment, JSDocTag, JSDocFullName, NodeBody, ModuleName, ModuleReference, NamedExportBindings, NamedImportBindings, ModifierLike, BodyRoot, AwaitKeyword, ExclamationToken, DotDotDotToken, QuestionToken, AsteriskToken, BinaryOperatorToken, EqualsGreaterThanToken, ColonToken, QuestionDotToken, EqualsToken, AssertsKeyword, ReadonlyKeyword, PlusToken, MinusToken, EndOfFile, SyntaxNode, NodeHeader, NodeList, SyntaxFlag, TextRange } from "../ir-hir/contract.js";
-import type { TypedPhase } from "../ir-tir/contract.js";
+import type { TirBodyRoot, TirCallArguments, TirFormal, TirDefaultInitializer, TirLayoutOperand, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedPhase } from "../ir-tir/contract.js";
+import type { ArrowFunction, ObjectLiteralExpression } from "../ir-hir/contract.js";
 import type { TextParseResult } from "../diag/contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
-import type { NodeId, Origin } from "../ids/contract.js";
-import type { CheckJsDirective, CommentDirective, CommentRange, Pragma, PragmaArgument, PragmaArgumentEntry, PragmaArguments } from "../ir-hir/contract.js";
+import type { NodeId, NodeRef, Origin } from "../ids/contract.js";
+import type { CheckJsDirective, CheckedPhase, CheckedUnopenedDeclaration, CheckedWireRequest, CommentDirective, CommentRange, Pragma, PragmaArgument, PragmaArgumentEntry, PragmaArguments } from "../ir-hir/contract.js";
 import type { SyntaxKind } from "../ir-hir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
 import type { DecodedName } from "./parse-values.js";
 import { acceptText, arrayText, atomicText, closeRecord, delimiter, fieldText, invalid, nullable, nullableText, openRecord, readField, readNodeId, readNumber, readStringChoice, whitespace } from "./parse-values.js";
-import { readOrigin } from "./parse-diagnostics.js";
+import { readNodeRef, readOrigin } from "./parse-diagnostics.js";
 import { choice, namePart, nameStart, quoted, readBoolean, readString } from "./parse-values.js";
 
 export interface SyntaxWire {
@@ -21,19 +22,44 @@ export interface SyntaxValue<Value> {
   readonly resolve: () => Value;
 }
 
+export type OrdinaryDefinitionKind = Exclude<SyntaxNode<TypedPhase>["kind"], "Parameter" | "ExcludedExpression">;
+export type TypedDefinitionKind = OrdinaryDefinitionKind | "TirModuleRoot" | "TirReadyCallable" | "TirFormal";
+export type TypedWireKind = SyntaxKind | "TirModuleRoot" | "TirReadyCallable" | "TirFormal";
+
 export interface SyntaxDependency extends SyntaxWire {
-  readonly kinds: readonly SyntaxKind[];
+  readonly kinds: readonly TypedWireKind[];
   readonly expected: readonly string[];
+  readonly bodylessFunction: boolean;
 }
 
 export interface SyntaxPort<Value> {
-  readonly kinds: readonly SyntaxKind[];
+  readonly kinds: readonly TypedWireKind[];
   readonly expected: readonly string[];
+  readonly bodylessFunction: boolean;
   readonly track: (dependency: SyntaxDependency) => void;
   readonly read: (wire: SyntaxWire) => Value | undefined;
 }
 
+export interface CheckedSyntaxPort<Value> {
+  readonly role: CheckedWireRequest["role"];
+  readonly track: (request: CheckedWireRequest) => void;
+  readonly read: (ordinal: number) => Value | null;
+}
+
+export interface ChapterReadPorts {
+  readonly moduleRoot: SyntaxPort<TirModuleRoot>;
+  readonly readyCallable: SyntaxPort<TirReadyCallable>;
+  readonly formal: SyntaxPort<TirFormal>;
+  readonly bodyRoot: SyntaxPort<TirBodyRoot>;
+  readonly readyStatement: SyntaxPort<Extract<TirModuleStatement, { readonly kind: "ready-statement" }>["node"]>;
+  readonly checkedSourceFile: CheckedSyntaxPort<SourceFile<CheckedPhase>>;
+  readonly checkedDeclaration: CheckedSyntaxPort<CheckedUnopenedDeclaration>;
+  readonly checkedExpression: CheckedSyntaxPort<Expression<CheckedPhase>>;
+}
+
 export interface SyntaxReadPorts {
+  readonly layoutDescriptor: CheckedSyntaxPort<ObjectLiteralExpression<CheckedPhase>>;
+  readonly layoutSelector: CheckedSyntaxPort<ArrowFunction<CheckedPhase>>;
   readonly Identifier: SyntaxPort<Identifier<TypedPhase>>;
   readonly CaseBlock: SyntaxPort<CaseBlock<TypedPhase>>;
   readonly CatchClause: SyntaxPort<CatchClause<TypedPhase>>;
@@ -140,13 +166,14 @@ export function resolveSyntaxAlternatives<Value>(
 }
 
 export function syntaxAlternatives<Value>(ports: readonly [SyntaxPort<Value>, ...SyntaxPort<Value>[]]): SyntaxPort<Value> {
-  const kinds: SyntaxKind[] = [];
+  const kinds: TypedWireKind[] = [];
   const expected: string[] = [];
   for (const port of ports) {
     for (const kind of port.kinds) if (!kinds.includes(kind)) kinds.push(kind);
     for (const item of port.expected) if (!expected.includes(item)) expected.push(item);
   }
-  return { kinds, expected, track: ports[0].track, read: wire => resolveSyntaxAlternatives(ports, wire) };
+  return { kinds, expected, bodylessFunction: ports.every(port => port.bodylessFunction),
+    track: ports[0].track, read: wire => resolveSyntaxAlternatives(ports, wire) };
 }
 
 export function readSyntaxRecord<Root>(cursor: Cursor, finish: (fields: RecordFields, header: NodeHeader) => TextStep<Root>): TextStep<Root> {
@@ -174,10 +201,10 @@ export function syntaxArray<Value>(values: readonly SyntaxValue<Value>[]): Synta
   };
 }
 
-export function readSyntaxWire(cursor: Cursor): TextParseResult<SyntaxWire> {
+function readPhaseWire(cursor: Cursor, phase: "n:" | "c:"): TextParseResult<SyntaxWire> {
   whitespace(cursor);
   const offset = cursor.offset;
-  const prefix = delimiter(cursor, "n:");
+  const prefix = delimiter(cursor, phase);
   if (prefix.kind === "invalid-text") return prefix;
   const positionOffset = cursor.offset;
   const position = readNumber(cursor);
@@ -186,6 +213,10 @@ export function readSyntaxWire(cursor: Cursor): TextParseResult<SyntaxWire> {
     return invalid(cursor, positionOffset, ["wire position"]);
   }
   return { kind: "parsed", value: { position: position.value, offset } };
+}
+
+export function readSyntaxWire(cursor: Cursor): TextParseResult<SyntaxWire> {
+  return readPhaseWire(cursor, "n:");
 }
 
 const missingSyntaxReference: InvariantFailure = ({
@@ -199,10 +230,49 @@ export function readSyntaxReference<Value, Root>(
   finish: (value: SyntaxValue<Value>) => TextStep<Root>,
 ): TextStep<Root> {
   return atomicText(cursor, readSyntaxWire, wire => {
-    const dependency: SyntaxDependency = { ...wire, kinds: port.kinds, expected: port.expected };
+    const dependency: SyntaxDependency = { ...wire, kinds: port.kinds, expected: port.expected, bodylessFunction: port.bodylessFunction };
     port.track(dependency);
     return acceptText({ resolve: () => requirePresent(port.read(wire), missingSyntaxReference) }, finish);
   });
+}
+
+export function readCheckedReference<Value, Root>(cursor: Cursor, port: CheckedSyntaxPort<Value>,
+  finish: (value: SyntaxValue<Value>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => readPhaseWire(next, "c:"), wire => {
+    port.track({ role: port.role, ordinal: wire.position, offset: wire.offset });
+    return acceptText({ resolve: () => requirePresent(port.read(wire.position) ?? undefined, missingSyntaxReference) }, finish);
+  });
+}
+
+export function readDefaultInitializer<Root>(cursor: Cursor, typed: SyntaxReadPorts, chapter: ChapterReadPorts,
+  finish: (value: SyntaxValue<TirDefaultInitializer>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => choice(next, ["none", "checked-default", "ready-default"]), kind =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set() };
+      if (kind === "none") return finishSyntaxRecord(cursor, fields, syntaxValue({ kind }), finish);
+      if (kind === "checked-default")
+        return fieldText<SyntaxValue<Expression<CheckedPhase>>, Root>(cursor, fields, "root", (next, done) => readCheckedReference(next, chapter.checkedExpression, done),
+          root => finishSyntaxRecord(cursor, fields, mapSyntaxValue(root, actual => ({ kind, root: actual })), finish));
+      return fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "root", (next, done) => readSyntaxReference(next, typed.Expression, done),
+        root => finishSyntaxRecord(cursor, fields, mapSyntaxValue(root, actual => ({ kind, root: actual })), finish));
+    }));
+}
+
+export function readChapterStatement<Root>(cursor: Cursor, ports: ChapterReadPorts,
+  finish: (value: SyntaxValue<TirModuleStatement>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => choice(next, ["ready-statement", "checked-declaration", "ready-callable"]), kind =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set() };
+      if (kind === "checked-declaration")
+        return fieldText<SyntaxValue<CheckedUnopenedDeclaration>, Root>(cursor, fields, "node", (next, done) => readCheckedReference(next, ports.checkedDeclaration, done),
+          node => finishSyntaxRecord(cursor, fields, mapSyntaxValue(node, actual => ({ kind, node: actual })), finish));
+      if (kind === "ready-callable")
+        return fieldText<SyntaxValue<TirReadyCallable>, Root>(cursor, fields, "node", (next, done) => readSyntaxReference(next, ports.readyCallable, done),
+          node => finishSyntaxRecord(cursor, fields, mapSyntaxValue(node, actual => ({ kind, node: actual })), finish));
+      return fieldText<SyntaxValue<Extract<TirModuleStatement, { readonly kind: "ready-statement" }>["node"]>, Root>(
+        cursor, fields, "node", (next, done) => readSyntaxReference(next, ports.readyStatement, done),
+        node => finishSyntaxRecord(cursor, fields, mapSyntaxValue(node, actual => ({ kind, node: actual })), finish));
+    }));
 }
 
 export function readSyntaxArray<Value, Root>(
@@ -222,17 +292,49 @@ export function readNullableSyntax<Value, Root>(
     acceptText(value === null ? syntaxValue<Value | null>(null) : value, finish));
 }
 
-export function readSyntaxList<Value extends SyntaxNode<TypedPhase>, Root>(
+export function readSyntaxList<Value, Root>(
   cursor: Cursor,
   readValue: TextReader<SyntaxValue<Value>>,
   label: "NodeList" | "ModifierList",
   finish: (value: SyntaxValue<NodeList<Value>>) => TextStep<Root>,
 ): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, label), fields =>
-    fieldText<TextRange, Root>(cursor, fields, "loc", (next, done) => atomicText(next, readTextRange, done), loc =>
-      fieldText<SyntaxValue<readonly Value[]>, Root>(cursor, fields, "nodes", (next, done) => readSyntaxArray(next, readValue, done), nodes =>
-        atomicText(cursor, next => closeRecord(next, fields), () =>
-          acceptText(mapSyntaxValue(nodes, values => ({ loc, nodes: values })), finish)))));
+  return atomicText(cursor, next => openRecord(next, label), fields => readSyntaxListFields(cursor, fields, readValue, finish));
+}
+
+function readSyntaxListFields<Value, Root>(cursor: Cursor, fields: RecordFields, readValue: TextReader<SyntaxValue<Value>>,
+  finish: (value: SyntaxValue<NodeList<Value>>) => TextStep<Root>,
+): TextStep<Root> {
+  return fieldText<TextRange, Root>(cursor, fields, "loc", (next, done) => atomicText(next, readTextRange, done), loc =>
+    fieldText<SyntaxValue<readonly Value[]>, Root>(cursor, fields, "nodes", (next, done) => readSyntaxArray(next, readValue, done), nodes =>
+      finishSyntaxRecord(cursor, fields, mapSyntaxValue(nodes, values => ({ loc, nodes: values })), finish)));
+}
+
+export function readCallArgumentList<Root>(cursor: Cursor, ports: SyntaxReadPorts,
+  finish: (value: SyntaxValue<TirCallArguments>) => TextStep<Root>,
+): TextStep<Root> {
+  const expression: TextReader<SyntaxValue<Expression<TypedPhase>>> = (next, done) => readSyntaxReference(next, ports.Expression, done);
+  const operand: TextReader<SyntaxValue<TirLayoutOperand>> = <Output>(next: Cursor,
+    done: (value: SyntaxValue<TirLayoutOperand>) => TextStep<Output>): TextStep<Output> =>
+    atomicText<RecordFields, Output>(next, entry => openRecord(entry, "TirLayoutOperand"), fields =>
+      fieldText<NodeRef, Output>(next, fields, "source", (entry, accept) => atomicText(entry, readNodeRef, accept), source =>
+        fieldText<SyntaxValue<Expression<TypedPhase>>, Output>(next, fields, "root", expression, root =>
+          finishSyntaxRecord(next, fields, mapSyntaxValue(root, actual => ({ source, root: actual })), done))));
+  return atomicText(cursor, next => choice(next, ["NodeList", "layout-quote", "field-offset-quote"]), kind =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set() };
+      if (kind === "NodeList") return readSyntaxListFields(cursor, fields, expression, finish);
+      return fieldText<TextRange, Root>(cursor, fields, "loc", (next, done) => atomicText(next, readTextRange, done), loc =>
+        kind === "field-offset-quote"
+          ? fieldText<SyntaxValue<Expression<TypedPhase>>, Root>(cursor, fields, "layout", expression, layout =>
+            fieldText<SyntaxValue<ArrowFunction<CheckedPhase>>, Root>(cursor, fields, "selector",
+              (next, done) => readCheckedReference(next, ports.layoutSelector, done), selector =>
+                finishSyntaxRecord(cursor, fields, { resolve: () => ({ kind, loc, layout: layout.resolve(), selector: selector.resolve() }) }, finish)))
+          : fieldText<SyntaxValue<ObjectLiteralExpression<CheckedPhase>>, Root>(cursor, fields, "descriptor",
+          (next, done) => readCheckedReference(next, ports.layoutDescriptor, done), descriptor =>
+            fieldText<SyntaxValue<readonly TirLayoutOperand[]>, Root>(cursor, fields, "operands",
+              (next, done) => readSyntaxArray(next, operand, done), operands =>
+                finishSyntaxRecord(cursor, fields, { resolve: () => ({ kind, loc, descriptor: descriptor.resolve(), operands: operands.resolve() }) }, finish))));
+    }));
 }
 
 export function readTextRange(cursor: Cursor): TextParseResult<TextRange> {

@@ -1,12 +1,12 @@
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
 import type {
-  BlockId, BodyId, BoundProducerId, DefId, LayoutId, LibraryExportIdentity, LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef,
+  BlockId, BodyId, BoundProducerId, DefId, KeyData, LayoutId, LibraryExportIdentity, LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef,
   OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
 } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, Execution, MemberStorageSelection, NominalDefinition, PassingMode, SignatureRequest, TypeExpansionLimits, TypeInterner, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, DeclarationRequest, Execution, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, SelectedNativeFacts, SignatureRequest, TypeExpansionLimits, TypeInterner, TypeTable } from "../ir-types/contract.js";
 import type { DeclarationTarget, HirBody, HirNode } from "../ir-hir/contract.js";
-import type { MemberSelection, ResolvedCallee, TirBody } from "../ir-tir/contract.js";
-import type { MirBody } from "../ir-mir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirBody, TirSyntaxOccurrence } from "../ir-tir/contract.js";
+import type { MirBody, MirTerminator } from "../ir-mir/contract.js";
 import type { CallbackInput } from "../snapshot/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import type { Condition, ConditionLimits } from "./conditions-data.js";
@@ -14,24 +14,41 @@ import type { MirPoint, RelationalOwner, StoreEdge, SummaryKey } from "./relatio
 import type { EscapeTarget, PointerBackingOperation, Summary, SummaryWrite } from "./summary-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { DependencyInventory } from "./dependency-data.js";
-import type { SummaryPosition } from "./initialization-data.js";
+import type { BoundInitializationRow, InitializationApplicationInput, StaticInitializationCell, StaticInitializationEffect, SummaryPosition } from "./initialization-data.js";
 export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue, AppliedProducerValue, AppliedSubject,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
 export type { CallbackExchange, CaptureEffect, EffectPaths, EscapeTarget, ParameterEffect, ParameterSlot, PointerBackingOperation,
   Summary, SummaryAnswer, SummaryBacking, SummaryCompletion, SummaryRelations, SummaryResultCell, SummaryRetention, SummaryWrite } from "./summary-data.js";
-import type { ProducerRef, RelationalArena } from "./arena-data.js";
-export type { BoundProducer, CaptureLocation, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueContext } from "./arena-data.js";
+import type { ProducerRef, ProjectionPath, RelationalArena } from "./arena-data.js";
+export type { BoundProducer, CaptureBinding, CaptureLocation, CapturedValue, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueArgument, ValueContext } from "./arena-data.js";
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
-export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow, StableReference } from "./cells-data.js";
+export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
+  ModuleStaticCellRef, StableReference } from "./cells-data.js";
 export type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
+export type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationApplication,
+  InitializationApplicationInput, InitializationBinding, StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
 export type { DependencyComponent, DependencyInventory, ExecutionDependency, RequiredOperations } from "./dependency-data.js";
 
 export type ConditionOr = (left: Condition, right: Condition, limits: ConditionLimits) => DataflowResult<Condition>;
 export type ConditionAnd = (left: Condition, right: Condition, limits: ConditionLimits) => DataflowResult<Condition>;
 export type ConditionEquals = (left: Condition, right: Condition, limits: ConditionLimits) => DataflowResult<boolean>;
 export type ConditionSubstitute = (condition: Condition, events: readonly Condition[], limits: ConditionLimits) => DataflowResult<Condition>;
+export type BindInitialization = (input: InitializationApplicationInput, limits: ConditionLimits) => DataflowResult<readonly BoundInitializationRow[]>;
+export type StaticInitializationOf = (summary: Summary, writtenOnEntry: (identity: string) => boolean,
+  limits: ConditionLimits) => DataflowResult<StaticInitializationEffect>;
+export type StaticInitializationCellOf = (summary: Summary, position: number, account: DataflowAccount) => DataflowResult<StaticInitializationCell | null>;
+export type StaticDeclarationKey = (declaration: DeclarationRequest, account: DataflowAccount) => DataflowResult<string>;
 export type AdmitSummaryIdentity = (key: SummaryKey, account: DataflowAccount) => DataflowStop | null;
+export type AdmitArtifactIdentity = (bindings: ArtifactBindings, account: DataflowAccount) => DataflowStop | null;
+export type AdmitBindingIdentity = (bindings: BindingVector, account: DataflowAccount) => DataflowStop | null;
+export type AdmitStorageIdentity = (member: MemberStorageSelection, account: DataflowAccount) => DataflowStop | null;
+export type AdmitSelectionIdentity = (selection: MemberSelection, account: DataflowAccount) => DataflowStop | null;
+export type FieldProjectionIdentityData = (member: MemberSelection) => KeyData;
+export type ArgumentTransportKey = (transport: ArgumentTransport | null, account: DataflowAccount) => DataflowResult<string>;
+export type CompareBoundActivations = (left: BoundActivation, leftInstance: string, leftTransport: string,
+  right: BoundActivation, rightInstance: string, rightTransport: string) => number;
+export type CompareConstructionAlternatives = (left: ConstructionAlternative, leftBody: string, right: ConstructionAlternative, rightBody: string) => number;
 
 export interface AnalysisLimits {
   readonly maximumProjectionDepth: number;
@@ -105,13 +122,35 @@ export type RefinementReason =
   | { readonly kind: "invalidated"; readonly sites: readonly [RefinementInvalidation, ...RefinementInvalidation[]] }
   | { readonly kind: "guard-not-proven"; readonly detail: string };
 
-export type RefinementFact = {
+export interface ProvenRefinementFact {
+  readonly kind: "proven";
   readonly node: NodeId;
   readonly guards: readonly NodeId[];
-} & (
-  | { readonly kind: "proven" }
-  | { readonly kind: "unproven"; readonly reason: RefinementReason }
-);
+}
+
+export type RefinementFact = ProvenRefinementFact
+  | { readonly kind: "unproven"; readonly node: NodeId; readonly guards: readonly NodeId[]; readonly reason: RefinementReason };
+
+export interface RefinementSources {
+  readonly sourceOf: (node: NodeId) => TirSyntaxOccurrence | undefined;
+  readonly summaryAt: (block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowResult<Summary | null>;
+}
+
+export interface FieldRefinementInputs extends RefinementSources {
+  readonly callBindings: CallFieldBindings;
+}
+
+export interface CallFieldBindings {
+  readonly lexical: BindingVector;
+  readonly scopeOf: (definition: DefId) => BindingScope | null;
+}
+
+export type ProjectCallFields = (account: DataflowAccount, paths: readonly ProjectionPath[], path: ProjectionPathId,
+  view: ReferenceArgumentView | null, bindings: CallFieldBindings,
+  apply: (field: MemberSelection) => DataflowStop | null) => DataflowResult<boolean>;
+
+export type FieldRefinementsOf = (account: DataflowAccount, mir: MirBody, provided: number,
+  inputs: FieldRefinementInputs) => DataflowResult<readonly RefinementFact[]>;
 
 export interface IntegerRange {
   readonly minimum: bigint;
@@ -127,13 +166,27 @@ export interface IntegerFact {
 export interface CountedLoopFact {
   readonly statement: NodeId;
   readonly counterDeclaration: NodeId;
-  readonly start: NodeId;
+  readonly start: NodeRef;
   readonly bound: NodeId;
   readonly body: NodeId;
   readonly direction: "ascending";
   readonly comparison: "exclusive-upper-bound";
   readonly step: 1;
 }
+
+export interface CountedLoopInputs extends RefinementSources {
+  readonly mirBody: (instance: BodyInstance) => MirBody | null;
+  readonly nativeFacts: SelectedNativeFacts;
+}
+
+export interface CountedLoopProofs {
+  readonly loops: readonly CountedLoopFact[];
+  readonly ranges: readonly { readonly node: NodeId; readonly range: IntegerRange }[];
+  readonly refinements: readonly ProvenRefinementFact[];
+}
+
+export type CountedLoopsOf = (account: DataflowAccount, mir: MirBody, provided: number,
+  inputs: CountedLoopInputs) => DataflowResult<CountedLoopProofs>;
 
 export interface RefinementFacts {
   readonly refinements: readonly RefinementFact[];
@@ -192,16 +245,18 @@ export interface EscapeFact {
   readonly target: EscapeTarget;
 }
 
-export interface ArgumentTransport {
-  readonly authoredIndex: number | null;
+export type ArgumentTransport = {
   readonly parameter: DefId;
   readonly parameterIndex: number;
+  readonly formal: ProducerRef;
+} & ({ readonly kind: "omitted" } | {
+  readonly kind: "provided";
+  readonly authoredIndex: number;
   readonly repeated: boolean;
   readonly passing: PassingMode;
   readonly actual: OriginsId;
-  readonly formal: ProducerRef;
   readonly projection: ProjectionPathId | null;
-}
+});
 
 export type SummaryIdentity = (key: SummaryKey) => string;
 export type SummaryPositionKey = (at: SummaryPosition) => string;
@@ -425,6 +480,17 @@ export interface BodyObservations {
   readonly rows: readonly ObservationFact[];
 }
 
+export interface ObservationDescriptorEvidence {
+  readonly occurrence: SourceNodeRef;
+  readonly bindings: BindingVector;
+}
+
+export interface ObservationSourceEvidence {
+  readonly layout: ObservationDescriptorEvidence | null;
+  readonly field: ObservationDescriptorEvidence | null;
+  readonly bindings: BindingVector | null;
+}
+
 export interface RawLocationFact {
   readonly node: NodeId;
   readonly operation: "to-raw" | "reinterpret";
@@ -519,8 +585,10 @@ export type FactsRule =
   | "capture-locations-exact" | "context-arguments-total" | "node-resolves" | "place-resolves"
   | "mir-point-resolves" | "stores-order" | "locals-order" | "captures-order" | "initialization-order"
   | "live-segments-order" | "live-segments-bounds" | "points-order" | "point-refs-resolve"
-  | "refinements-order" | "reads-order" | "subjects-order" | "writes-order" | "escapes-order"
-  | "integer-facts-order" | "integer-facts-domain-exact" | "integer-range-valid" | "integer-proofs-consistent"
+  | "refinements-order" | "refinement-role-exact" | "reads-order" | "subjects-order" | "writes-order" | "escapes-order"
+  | "integer-facts-order" | "integer-facts-domain-exact" | "integer-range-valid" | "integer-proofs-consistent" | "integer-proof-exact"
+  | "index-bound-proof-exact"
+  | "field-refinement-proof-exact"
   | "counted-loops-order" | "counted-loop-endpoints-resolve" | "counted-loop-conditions-exact"
   | "invocations-order" | "callbacks-order" | "activations-order" | "frontiers-order" | "constructions-order"
   | "regions-order" | "suspensions-order" | "errors-order" | "error-invalidations-order"
@@ -596,10 +664,12 @@ export interface MetadataVerificationContext extends BindingVerificationContext 
 export interface ObservationVerificationContext extends BindingVerificationContext {
   readonly bodyOwner: (body: BodyId) => DefId | null;
   readonly metadataOf: (key: MetadataKey) => MetadataRecord | null;
+  readonly observationSourceOf: (account: DataflowAccount, instance: BodyInstance, node: NodeId) => DataflowResult<ObservationSourceEvidence | null>;
 }
 
 export interface FactsVerificationContext extends MetadataVerificationContext, ObservationVerificationContext {
   readonly limits: AnalysisLimits;
+  readonly nativeFacts: SelectedNativeFacts;
   readonly tirBody: (instance: BodyInstance) => TirBody;
   readonly mirBody: (instance: BodyInstance) => MirBody | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;

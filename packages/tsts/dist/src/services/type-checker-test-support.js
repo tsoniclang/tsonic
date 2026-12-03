@@ -13,6 +13,34 @@ export function requireApplicableCallInfo(evidence) {
     assert.ok(evidence?.kind === "applicable", "The original valid call requires an actual applicable checker candidate.");
     return evidence;
 }
+export function propertyRows(shape, type) {
+    const selected = shape.getStructuredInventory(type, () => null);
+    assert.equal(selected.kind, "complete", "An actual property query has its owning checker.");
+    const inventory = selected.value.properties;
+    const rows = [];
+    while (true) {
+        const row = inventory.next();
+        assert.equal(row.kind, "complete");
+        if (row.value === null)
+            return rows;
+        rows.push(row.value);
+    }
+}
+export function aliasApplication(shape, type) {
+    const result = shape.acquireTypeAliasApplication(type, () => null);
+    assert.notEqual(result.kind, "refused");
+    return result.kind === "complete" ? result.value : undefined;
+}
+export function propertyAccess(checker, node) {
+    const result = checker.acquireResolvedPropertyAccess(node, () => null);
+    assert.notEqual(result.kind, "refused");
+    return result.kind === "complete" ? result.value : undefined;
+}
+export function elementAccess(checker, node) {
+    const result = checker.acquireResolvedElementAccess(node, () => null);
+    assert.notEqual(result.kind, "refused");
+    return result.kind === "complete" ? result.value : undefined;
+}
 export function createProgram(sourceText, settings = {}) {
     const fileName = settings.fileName ?? "index.ts";
     const sourcePath = `/src/${fileName}`;

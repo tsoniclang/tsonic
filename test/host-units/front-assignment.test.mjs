@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { lowerSingleCheckedModule, captureSingleModule, identifySingleModule, loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 
 async function captured(source = "export function choose(a:boolean,b:boolean=(a=true)):boolean{return a;}") {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
@@ -8,10 +8,10 @@ async function captured(source = "export function choose(a:boolean,b:boolean=(a=
   const opened = fixture.openAndCapture(fixture.projectSnapshot({ sourceFiles: { "main.ts": source },
     libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] }));
   const module = fixture.moduleOf(fixture.packageOf("/project"), "src/main.ts");
-  const result = fixture.front.captureModule(opened.deps, opened.program, module);
+  const result = captureSingleModule(fixture.front, opened.deps, opened.program, module);
   assert.equal(result.kind, "ok");
   const raw = result.value;
-  const definitions = fixture.front.lowerModuleDefinitions({ module: raw,
+  const definitions = identifySingleModule(fixture.front, { module: raw,
     componentRoots: raw.types.components.map(component => component.root).filter(root => root.module === module) });
   assert.equal(definitions.kind, "ok");
   const lower = (input = raw) => {
@@ -19,7 +19,7 @@ async function captured(source = "export function choose(a:boolean,b:boolean=(a=
     const deps = fixture.lowerDepsFor(definitions.value, types, source);
     const exports = fixture.front.lowerModuleExports(deps, input);
     assert.equal(exports.kind, "ok");
-    const checked = fixture.front.lowerModule({ ...deps, exportsOf: owner => owner === module ? exports.value : null }, input);
+    const checked = lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: owner => owner === module ? exports.value : null }, input);
     assert.equal(checked.kind, "ok");
     return { checked: checked.value, types };
   };
@@ -32,7 +32,10 @@ async function withStorageReader(opened, reader) {
   return OpenedProgram.create({ ...checked, getSourceFileQueries(file) {
     const queries = checked.getSourceFileQueries(file);
     return { ...queries, checker: { ...queries.checker,
-      getResolvedStorageInfo: node => reader(node, queries.checker) } };
+      acquireResolvedStorage(node, admit) {
+        const actual = queries.checker.acquireResolvedStorage(node, admit);
+        return actual.kind === "complete" ? reader(node, actual) : actual;
+      } } };
   } }, OpenedProgram.table(opened.program), OpenedProgram.modules(opened.program).modules.map(origin =>
     OpenedProgram.file(opened.program, origin.kind === "snapshot" ? origin.module : origin.document.module)),
   OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
@@ -89,7 +92,7 @@ test("plain assignment storage rejects crossed, foreign, duplicate and unused ca
     { ...row.fact.value, declaration: { ...row.fact.value.declaration, module: foreign } },
     { ...row.fact.value, symbol: null },
   ]) assert.throws(() => lower({ ...raw, storage: [{ ...row, fact: { kind: "available", value: selected } }] }),
-    /actual expression, declaration and qualified local/u);
+    /actual expression and qualified local or static declaration/u);
   assert.throws(() => lower({ ...raw, storage: [{ ...row, node: { ...row.node, module: foreign } }] }), /actual module and unique syntax order/u);
   assert.throws(() => lower({ ...raw, storage: [row, row] }), /actual module and unique syntax order/u);
   assert.throws(() => lower({ ...raw, storage: [{ node: { module: raw.module, node: raw.tree.id }, fact: { kind: "available", value: null } }, row] }),
@@ -108,8 +111,8 @@ test("plain assignment storage rejects crossed, foreign, duplicate and unused ca
 test("an absent actual storage answer stays unavailable rather than gaining writable storage", async () => {
   const { fixture, opened, module, lower } = await captured();
   let reads = 0;
-  const guarded = await withStorageReader(opened, () => { reads += 1; return undefined; });
-  const result = fixture.front.captureModule(opened.deps, guarded, module);
+  const guarded = await withStorageReader(opened, () => { reads += 1; return { kind: "unavailable" }; });
+  const result = captureSingleModule(fixture.front, opened.deps, guarded, module);
   assert.equal(result.kind, "ok");
   assert.equal(reads, 1);
   assert.deepEqual(result.value.storage.map(row => row.fact), [{ kind: "unavailable", reason: "not-provided", causes: [] }]);
@@ -122,7 +125,7 @@ test("a declaration-only computed name does not acquire executing assignment sto
   const { fixture, opened, module } = await captured('declare let key:"flag";export interface Shape{[key=key]:boolean}');
   let reads = 0;
   const guarded = await withStorageReader(opened, () => { reads += 1; assert.fail("a declaration name is not an executing storage query"); });
-  const result = fixture.front.captureModule(opened.deps, guarded, module);
+  const result = captureSingleModule(fixture.front, opened.deps, guarded, module);
   assert.equal(result.kind, "ok");
   assert.equal(reads, 0);
   assert.deepEqual(result.value.storage, []);
@@ -153,43 +156,55 @@ test("the actual SDK readonly local answer retains its original error associatio
 });
 
 test("plain assignment capture admits every fact and edge before publishing its actual storage answer", async () => {
-  const { fixture, opened, module } = await captured();
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
-  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 64], ["maximumCapturedEdgesPerModule", 5]]) {
+  const run = async (dimension, maximum) => {
+    const { fixture, opened, module } = await captured();
+    return { module, result: captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
+      ...opened.deps.navigationCapture, [dimension]: maximum } }, opened.program, module) };
+  };
+  const authored = 3;
+  for (const [dimension, exact] of [["maximumCapturedFactsPerModule", 73 + 1 + 2 * authored], ["maximumCapturedEdgesPerModule", 67 + authored]]) {
     for (let maximum = 0; maximum < exact; maximum += 1) {
-      const result = fixture.front.captureModule({ ...opened.deps, navigationCapture: {
-        ...opened.deps.navigationCapture, [dimension]: maximum } }, opened.program, module);
+      const { module, result } = await run(dimension, maximum);
       assert.deepEqual(result, { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
         limit: `front.${dimension}`, maximum, site: { kind: "file", path: "/project/src/main.ts" },
         unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })] });
     }
-    const result = fixture.front.captureModule({ ...opened.deps, navigationCapture: {
-      ...opened.deps.navigationCapture, [dimension]: exact } }, opened.program, module);
+    const { result } = await run(dimension, exact);
     assert.equal(result.kind, "ok");
     assert.equal(result.value.storage.length, 1);
     assert.equal(result.value.storage[0].fact.kind, "available");
+    const callable = result.value.tree.statements.nodes[0];
+    assert.deepEqual(result.value.annotations.map(row => row.node),
+      [...callable.parameters.nodes.map(formal => formal.type.id), callable.type.id]);
+    for (const row of result.value.annotations)
+      assert.deepEqual(result.value.types.types[row.type].authoredTypeNode, { module: result.value.module, node: row.node });
   }
 });
 
 test("capture refuses before the actual storage query and preserves an original ready-reader failure", async () => {
-  const { fixture, opened, module } = await captured();
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
   const original = new Error("the actual storage query failed");
   let reads = 0;
-  const guarded = await withStorageReader(opened, () => { reads += 1; throw original; });
-  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 27], ["maximumCapturedEdgesPerModule", 2]]) {
+  const run = async (dimension, maximum) => {
+    const { fixture, opened, module } = await captured();
+    const guarded = await withStorageReader(opened, () => { reads += 1; throw original; });
+    return { module, result: captureSingleModule(fixture.front, { ...opened.deps, navigationCapture: {
+      ...opened.deps.navigationCapture, [dimension]: maximum } }, guarded, module) };
+  };
+  const authoredBeforeStorage = 2;
+  for (const [dimension, firstRead] of [["maximumCapturedFactsPerModule", 36 + 1 + 2 * authoredBeforeStorage],
+    ["maximumCapturedEdgesPerModule", 43 + authoredBeforeStorage]]) {
     for (let maximum = 0; maximum < firstRead; maximum += 1) {
       reads = 0;
-      const result = fixture.front.captureModule({ ...opened.deps, navigationCapture: {
-        ...opened.deps.navigationCapture, [dimension]: maximum } }, guarded, module);
+      const { module, result } = await run(dimension, maximum);
       assert.deepEqual(result, { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "front",
         limit: `front.${dimension}`, maximum, site: { kind: "file", path: "/project/src/main.ts" },
         unit: { request: { query: "captureModule", key: module }, position: { kind: "result" } } })] });
       assert.equal(reads, 0, `${dimension} refuses before the query at ${maximum}`);
     }
     reads = 0;
-    assert.throws(() => fixture.front.captureModule({ ...opened.deps, navigationCapture: {
-      ...opened.deps.navigationCapture, [dimension]: firstRead } }, guarded, module), error => error === original);
+    await assert.rejects(run(dimension, firstRead), error => error === original);
     assert.equal(reads, 1);
   }
 });

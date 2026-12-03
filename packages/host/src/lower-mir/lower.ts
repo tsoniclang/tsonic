@@ -1,19 +1,27 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
-import type { BodyId, LocalId, LocalRef, PlaceId } from "../ids/contract.js";
-import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, ReturnStatement, Statement, ThrowStatement } from "../ir-hir/contract.js";
-import type { MirBody, MirLocalRole, MirUnwind } from "../ir-mir/contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
+import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, PropertyAccessExpression, Statement } from "../ir-hir/contract.js";
+import { shortCircuitOperatorOf } from "../ir-hir/index.js";
+import type { MirBody, MirLocalRole, MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
-import type { TirBody, TirLocal, TypedBinary, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
-import type { LiteralValue } from "../ir-types/contract.js";
+import type { TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
+import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
+import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
+import type { CheckFailure } from "../ir-types/contract.js";
+import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
-import type { ControlScope, Lowering, Work } from "./model.js";
-import { callerDefect, failure, localFromSource, notLoweredYet, rawType, siteOf } from "./model.js";
-import { held, popOperand, pushOperand, saveHandedOut, saveReads, temporary } from "./operands.js";
-import { breaks, continues, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endLabel, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterShortCircuit, enterWhile, loopCondition, nextFor } from "./control.js";
-import { argumentPlace, enterCall, finishCall } from "./calls.js";
-import { declareLocal, declarations, endLocalBlock, enterLocalBlock, initializeLocal, nextDeclaration, prepareFunctionLocals } from "./bindings.js";
-import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, terminate } from "./state.js";
+import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, Lowering, Work } from "./model.js";
+import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
+import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
+import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
+import { conditionStep, shortCircuitSelection } from "./condition.js";
+import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest } from "./calls.js";
+import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
+import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
+import { placeCheckAvailable, placeCheckStamp } from "./state.js";
+import { beginNativeArray, nativeArray } from "./array-initialization.js";
+import { beginConstruction, finishConstruction } from "./class-construction.js";
 
 // The lowering of one typed body into its MIR graph.
 //
@@ -39,7 +47,7 @@ import { addEntry, constantOperand, createState, emitStatement, enterBlock, fini
 // answer before it makes the next record and the walk ends at the first refusal with the one diagnostic. No record
 // is made after a refusal.
 //
-export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly InternalBodyInput[]): Result<MirBody> {
+export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly InternalBodyInput[], provided: readonly number[]): Result<MirBody> {
   // The caller sets the limit; a value that is not a count is the caller's defect, as for the MIR verifier's limit.
   const maximumRecords = deps.limits.maximumRecords;
   if (!Number.isSafeInteger(maximumRecords) || maximumRecords < 0 || Object.is(maximumRecords, -0))
@@ -49,11 +57,11 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
     return callerDefect("LowerMir requires the selected complete body instance, not its parametric template", root.origin);
   if (body.asynchronous || body.generator) return notLoweredYet("an asynchronous body or a generator", root.origin);
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
-    signatureOf: deps.signatureOf, internal, internalOf: null, body, work: [], operands: [],
-    exposed: new Set(), reads: new Map(), branches: [], selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
-    outerLocals: new Map(), scope: null };
-  const mir = enter(lowering, root) && walk(lowering) ? finish(deps, lowering) : null;
-  return mir === null ? { kind: "refused", diagnostics: [sizeLimit(deps, body)] } : { kind: "ok", value: mir, diagnostics: [] };
+    signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
+    exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
+    outerLocals: new Map(), scope: null, protection: null };
+  const mir = enter(lowering, root) && walk(lowering) ? finish(lowering, provided) : null;
+  return mir === null ? lowering.refusal ?? { kind: "refused", diagnostics: [sizeLimit(deps, body)] } : { kind: "ok", value: mir, diagnostics: [] };
 }
 
 /**
@@ -79,14 +87,23 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
     return callerDefect("a module initializer has callable parameters", root.origin);
   if (body.captures.length > state.limits.maximumRecords - state.records) return false;
   const capturedLocals = body.captures.length === 0 ? null : captureIndex(body, root);
+  const classReceiver = body.classReceiver;
+  if (classReceiver !== undefined) {
+    if (root.kind === "SourceFile" || lowering.signatureOf(body.signature).receiver !== null)
+      return callerDefect("a class receiver belongs to a body without an authored receiver formal", root.origin);
+    const local = newLocal(state, classReceiver.storage, { kind: "receiver" }, "by-value", null, root.origin);
+    if (local === null) return false;
+    lowering.receiver = local;
+  }
   let parameters = 0;
   for (const header of body.params) {
     const row = header.tsonic;
     const parameterLocal = executionParameterLocal(header, body.body);
     if (row.passing === null)
       return callerDefect("a parameter requires its actual executing body local and passing", header.origin);
-    if (row.role === "rest") return notLoweredYet("a parameter of role rest", root.origin);
-    if (header.initializer !== null && row.initializer === null)
+    if (row.role === "rest" && (row.passing !== "by-value" || row.initializer !== null || header.initializer.kind !== "none"
+      || lowering.typeOf(row.storage).kind !== "array")) return notLoweredYet("a parameter of role rest", root.origin);
+    if (header.initializer.kind !== "none" && row.initializer === null)
       return notLoweredYet("a parameter initializer without its placed execution", header.origin);
     if (row.role === "this" && lowering.receiver !== null) return callerDefect("two selected receiver parameter rows", root.origin);
     const role: MirLocalRole = row.role === "this" ? { kind: "receiver" } : { kind: "parameter", index: parameters };
@@ -113,10 +130,9 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
   if (first === null) return false;
   enterBlock(state, first);
   if (!prepareFunctionLocals(lowering)) return false;
-  addEntry(state, { provided: parameters, block: first });
   if (root.kind === "SourceFile") lowering.work.push({ kind: "module", node: root, position: 0 });
   else if (root.kind === "Block") lowering.work.push({ kind: "statement", node: root });
-  else lowering.work.push({ kind: "complete", node: root }, { kind: "expression", node: root });
+  else lowering.work.push({ kind: "complete", node: root, result: "value" }, { kind: "expression", node: root });
   return true;
 }
 
@@ -151,31 +167,52 @@ function walk(lowering: Lowering): boolean {
     const done = next.kind === "module" ? moduleStatement(lowering, next)
       : next.kind === "statement" ? statement(lowering, next.node)
       : next.kind === "expression" ? expression(lowering, next.node)
+      : next.kind === "condition-branch" || next.kind === "condition-leaf" || next.kind === "condition-right"
+        || next.kind === "condition-restore" ? conditionStep(lowering, next)
+      : next.kind === "condition-finish" ? finishCondition(lowering, next)
         : next.kind === "conditional" ? enterConditional(lowering, next.node)
-          : next.kind === "short-circuit" ? enterShortCircuit(lowering, next.node)
+          : next.kind === "short-circuit" ? enterShortCircuit(lowering, next.node, null)
             : next.kind === "short-circuit-end" ? endShortCircuit(lowering, next)
           : next.kind === "conditional-true" ? endConditionalTrue(lowering, next)
             : next.kind === "conditional-false" ? endConditionalFalse(lowering, next)
-              : next.kind === "selected-end" ? endSelected(lowering, next.node)
+              : next.kind === "selected-end" ? endSelected(lowering, next)
         : next.kind === "declaration" ? declareLocal(lowering, next.node, next.lexical)
+          : next.kind === "class-initialization" ? classInitialization(lowering, next)
           : next.kind === "declarations" ? nextDeclaration(lowering, next)
-          : next.kind === "block-end" ? endLocalBlock(lowering, next.node, next.scope)
+          : next.kind === "pattern-value" ? finishPatternValue(lowering, next.node)
+          : next.kind === "tuple-value" ? tupleValue(lowering, next)
+          : next.kind === "native-array" ? nativeArray(lowering, next)
+          : next.kind === "scope-end" ? endLocalScope(lowering, next.node, next.scope)
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
         : next.kind === "call" ? finishCall(lowering, next)
+        : next.kind === "construct" ? finishConstruction(lowering, next)
+        : next.kind === "call-rest" ? beginCallRest(lowering, next)
+        : next.kind === "call-spread" ? finishCallSpread(lowering, next)
+        : next.kind === "field-read" ? fieldRead(lowering, next)
+        : next.kind === "field-assignment" ? fieldAssignment(lowering, next)
+        : next.kind === "index-receiver" ? indexReceiver(lowering, next)
+        : next.kind === "index-key" ? indexKey(lowering, next)
+        : next.kind === "void-result" ? pushLiteral(lowering, next.node, next.storage, { kind: "absence" })
         : next.kind === "operation" ? operation(lowering, next)
           : next.kind === "narrow" ? narrow(lowering, next.node, next.narrowing)
             : next.kind === "label-end" ? endLabel(lowering, next.node, next.scope)
-              : next.kind === "for" ? enterFor(lowering, next.node)
+              : next.kind === "for" ? enterFor(lowering, next)
                 : next.kind === "for-end" ? endFor(lowering, next)
                   : next.kind === "for-next" ? nextFor(lowering, next)
-                    : next.kind === "discard" ? discard(lowering, next.node)
+                    : next.kind === "discard" ? discard(lowering, next)
                       : next.kind === "store" ? store(lowering, next)
                         : next.kind === "if" ? enterIf(lowering, next.node)
+                          : next.kind === "switch" ? enterSwitch(lowering, next.node)
+                            : next.kind === "switch-test" ? finishSwitchTest(lowering, next)
+                            : next.kind === "switch-clause" ? nextSwitchClause(lowering, next)
                           : next.kind === "if-then-end" ? endThen(lowering, next)
                             : next.kind === "if-else-end" ? endElse(lowering, next)
+                              : next.kind === "protected-end" ? endProtected(lowering, next)
+                                : next.kind === "handler-end" ? endHandler(lowering, next)
+                                  : next.kind === "cleanup-end" ? endCleanup(lowering, next)
                               : next.kind === "while-condition" || next.kind === "for-condition" || next.kind === "do-condition" ? loopCondition(lowering, next)
                                 : next.kind === "while-end" ? endWhile(lowering, next)
-                                  : next.kind === "do-end" ? endDo(lowering, next) : complete(lowering, next.node);
+                                  : next.kind === "do-end" ? endDo(lowering, next) : complete(lowering, next);
     if (!done) return false;
   }
   return true;
@@ -183,36 +220,58 @@ function walk(lowering: Lowering): boolean {
 
 function moduleStatement(lowering: Lowering, pending: Extract<Work, { readonly kind: "module" }>): boolean {
   if (pending.position === pending.node.statements.nodes.length) return true;
-  const node = requirePresent(pending.node.statements.nodes[pending.position], failure("a module statement list has a hole", pending.node.origin));
+  const slot = requirePresent(pending.node.statements.nodes[pending.position], failure("a module statement list has a hole", pending.node.origin));
   lowering.work.push({ ...pending, position: pending.position + 1 });
+  if (slot.kind !== "ready-statement") return true;
+  const node = slot.node;
   if (node.kind !== "FunctionDeclaration" && node.kind !== "ImportDeclaration" && node.kind !== "ExportDeclaration")
     lowering.work.push({ kind: "statement", node });
   return true;
 }
 
+function classInitialization(lowering: Lowering, pending: Extract<Work, { readonly kind: "class-initialization" }>): boolean {
+  const slots = pending.node.members.nodes;
+  if (lowering.state.current === null || pending.position === slots.length) return true;
+  const member = requirePresent(slots[pending.position], failure("a class member list has a hole", pending.node.origin));
+  lowering.work.push({ ...pending, position: pending.position + 1 });
+  if (member.kind === "ClassStaticBlockDeclaration")
+    return executePlacedBlock(lowering, member, member.tsonic.template.body);
+  if (member.kind !== "PropertyDeclaration") return true;
+  const phase = member.tsonic;
+  if (phase.placement !== "static" || phase.initializer === null) return true;
+  const destination = placeOfStatic(lowering.state, phase.definition, phase.storage, member.origin);
+  return destination !== null && initializePlace(lowering, member, destination, phase.storage, phase.initializer);
+}
+
 /** Ends a body whose last block is still open, and assembles the graph. Null: refused. */
-function finish(deps: LowerMirDeps, lowering: Lowering): MirBody | null {
+function finish(lowering: Lowering, entries: readonly number[]): MirBody | null {
   const { state, body } = lowering;
   if (state.current !== null) {
-    const completion = deps.typeOf(body.completion);
+    const completion = lowering.typeOf(body.completion);
     if (completion.kind !== "intrinsic" || completion.intrinsic !== "void")
       return callerDefect("the end of a body that completes with a value is reached", body.root.origin);
     terminate(state, { ...siteOf(body, body.root), kind: "return", value: null });
   }
-  if (!omittedEntries(lowering)) return null;
+  if (!omittedEntries(lowering, entries)) return null;
   return finishBody(state);
 }
 
-function omittedEntries(lowering: Lowering): boolean {
+function omittedEntries(lowering: Lowering, entries: readonly number[]): boolean {
   const { state, body } = lowering;
   const signature = lowering.signatureOf(body.signature);
-  let provided = signature.parameters.length;
-  let next = requirePresent(state.entries[0], failure("a completed body has no full entry", body.root.origin)).block;
-  for (let position = body.params.length - 1; position >= 0; position -= 1) {
+  let provided = fixedFormalCount(signature);
+  let next = requirePresent(state.blocks[0], failure("a completed body has no initial block", body.root.origin)).id;
+  if (entries.length === 0) return callerDefect("a selected body requires at least one offered entry", body.root.origin);
+  let positionInEntries = 0;
+  if (Object.is(entries[0], provided)) {
+    addEntry(state, { provided, block: next });
+    positionInEntries += 1;
+  }
+  for (let position = body.params.length - 1; position >= 0 && positionInEntries < entries.length; position -= 1) {
     const header = requirePresent(body.params[position], failure("a parameter vector has a hole", body.root.origin));
     const row = header.tsonic;
+    if (row.role === "this" || row.role === "rest") continue;
     const parameterLocal = executionParameterLocal(header, body.body);
-    if (row.role === "this") continue;
     provided -= 1;
     const formal = requirePresent(signature.parameters[provided], failure("a parameter has no selected formal", header.origin));
     if (!formal.acceptsOmission) break;
@@ -226,15 +285,16 @@ function omittedEntries(lowering: Lowering): boolean {
     } else {
       const destination = placeOfLocal(state, local);
       if (destination === null) return false;
-      const absence = constantOperand(state, row.storage, { kind: "literal", value: { kind: "absence" } });
-      if (absence === null) return false;
-      if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: { kind: "use", operand: absence }, step: null })) return false;
+      if (!initializeAbsence(lowering, header, destination, row.storage)) return false;
     }
     terminate(state, { ...site, kind: "goto", target: next });
-    addEntry(state, { provided, block: entry });
+    if (Object.is(entries[positionInEntries], provided)) {
+      addEntry(state, { provided, block: entry });
+      positionInEntries += 1;
+    }
     next = entry;
   }
-  return true;
+  return positionInEntries === entries.length || callerDefect("required entries must be unique, admissible and in decreasing provided order", body.root.origin);
 }
 
 function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
@@ -248,7 +308,8 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
         lowering.work.push({ kind: "statement", node: node.statement });
         return true;
       }
-      const scope: Extract<ControlScope, { readonly kind: "label" }> = { kind: "label", node, exit: null, continuation: null, locals: lowering.scope };
+      const scope: Extract<ControlScope, { readonly kind: "label" }> = { kind: "label", node, exit: null, continuation: null,
+        locals: lowering.scope, protection: lowering.protection };
       lowering.labels.set(target.node, scope);
       lowering.work.push({ kind: "label-end", node, scope }, { kind: "statement", node: node.statement });
       return true;
@@ -256,35 +317,36 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
     case "BreakStatement": return breaks(lowering, node);
     case "ContinueStatement": return continues(lowering, node);
     case "DoStatement": return enterDo(lowering, node);
-    case "ForStatement":
-      if (node.initializer !== null && node.initializer.kind === "MissingDeclaration") return callerDefect("a missing declaration in for initialization", node.origin);
-      if (node.initializer?.kind === "VariableDeclarationList"
-        && (node.initializer.flags.includes("Let") || node.initializer.flags.includes("Const")))
-        return notLoweredYet("for initialization by declarations", node.origin);
-      lowering.work.push({ kind: "for", node });
-      if (node.initializer?.kind === "VariableDeclarationList") return declarations(lowering, node.initializer);
-      if (node.initializer !== null) lowering.work.push({ kind: "discard", node }, { kind: "expression", node: node.initializer });
+    case "ForStatement": {
+      const initializer = node.initializer;
+      if (initializer?.kind === "MissingDeclaration") return callerDefect("a missing declaration in for initialization", node.origin);
+      const headerScope = initializer?.kind === "VariableDeclarationList" && (initializer.flags.includes("Let") || initializer.flags.includes("Const"))
+        ? beginLocalScope(lowering) : null;
+      lowering.work.push({ kind: "for", node, headerScope });
+      if (initializer?.kind === "VariableDeclarationList") return declarations(lowering, initializer);
+      if (initializer !== null) lowering.work.push({ kind: "discard", node, read: null }, { kind: "expression", node: initializer });
       return true;
-    case "IfStatement":
-      lowering.work.push({ kind: "if", node }, { kind: "expression", node: node.expression });
+    }
+    case "IfStatement": return scheduleCondition(lowering, node.expression, { kind: "if", node });
+    case "SwitchStatement":
+      lowering.work.push({ kind: "switch", node }, { kind: "expression", node: node.expression });
       return true;
     case "WhileStatement": return enterWhile(lowering, node);
-    case "EmptyStatement": case "TypeAliasDeclaration": case "InterfaceDeclaration": return true;
+    case "EmptyStatement": case "TypeAliasDeclaration": case "InterfaceDeclaration": case "EnumDeclaration": return true;
+    case "ClassDeclaration": lowering.work.push({ kind: "class-initialization", node, position: 0 }); return true;
     case "ExpressionStatement":
-      lowering.work.push({ kind: "discard", node }, { kind: "expression", node: node.expression });
+      lowering.work.push({ kind: "discard", node, read: null }, { kind: "expression", node: node.expression });
       return true;
     case "VariableStatement": return declarations(lowering, node.declarationList);
     case "Block": return enterLocalBlock(lowering, node);
     case "ReturnStatement":
-      if (node.expression === null) {
-        terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "return", value: null });
-        return true;
-      }
-      lowering.work.push({ kind: "complete", node }, { kind: "expression", node: node.expression });
+      if (node.expression === null) return finishReturn(lowering, node, null);
+      lowering.work.push({ kind: "complete", node, result: "value" }, { kind: "expression", node: node.expression });
       return true;
     case "ThrowStatement":
-      lowering.work.push({ kind: "complete", node }, { kind: "expression", node: node.expression });
+      lowering.work.push({ kind: "complete", node, result: "value" }, { kind: "expression", node: node.expression });
       return true;
+    case "TryStatement": return enterProtected(lowering, node);
     default:
       return notLoweredYet(`the statement ${node.kind}`, node.origin);
   }
@@ -301,31 +363,94 @@ function value(lowering: Lowering, payload: TypedValue, node: NodeHeader): void 
     case "deferred": return callerDefect("a deferred conversion", node.origin);
   }
   if (payload.narrowing !== null && payload.narrowing.kind === "narrowed") lowering.work.push({ kind: "narrow", node, narrowing: payload.narrowing });
-  if (payload.demand.kind !== "always" && (payload.demand.kind === "never"
-    || lowering.selections.get(payload.demand.control) !== payload.demand.when))
-    return notLoweredYet("a value demanded under a selection", node.origin);
+  checkDemand(lowering, payload, node);
+}
+
+function enumOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, resolution: TirEnumResolution): boolean {
+  return namedConstantOperand(lowering, node, payload, { context: "enum-member",
+    member: resolution.declaration.owner, bindings: resolution.bindings });
+}
+
+function namedConstantOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue, reference: ConstantReference): boolean {
+  value(lowering, payload, node);
+  const storage = rawType(payload);
+  const operand = constantOperand(lowering.state, storage, { kind: "constant", reference });
+  if (operand === null) return false;
+  pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site: siteOf(lowering.body, node) });
+  return true;
+}
+
+function layoutOperand(lowering: Lowering, node: NodeHeader, payload: TypedValue): boolean {
+  value(lowering, payload, node);
+  const storage = rawType(payload);
+  const site = siteOf(lowering.body, node);
+  const operand = constantOperand(lowering.state, storage, { kind: "observation", at: site.tir });
+  if (operand === null) return false;
+  pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site });
+  return true;
 }
 
 function literal(lowering: Lowering, node: NodeHeader, payload: TypedValue, selected: LiteralValue): boolean {
-  value(lowering, payload, node);
-  const storage = rawType(payload);
+  let storage = rawType(payload);
+  const conversion = payload.conversion;
+  const plan = conversion.kind === "convert" ? conversion.operation : null;
+  const operation = plan?.decision.operation;
+  if ((selected.kind === "number" || selected.kind === "bigint") && payload.narrowing === null && plan !== null
+    && operation?.kind === "conversion" && operation.embedding.kind === "conversion" && operation.embedding.conversion === "literal-fit") {
+    const target = lowering.typeOf(payload.convertedType);
+    if (target.kind === "primitive" && isNativeIntegerPrimitive(target.primitive)) {
+      const { decision, permissionScope } = plan;
+      if (decision.execution.kind !== "pure" || operation.embedding.check.kind !== "none" || permissionScope !== null
+        || operation.from !== storage || operation.to !== payload.convertedType
+        || decision.result !== payload.convertedType || decision.operands.length !== 1 || decision.operands[0] !== storage)
+        return callerDefect("an integer literal must retain its actual pure materialization", node.origin);
+      checkDemand(lowering, payload, node);
+      storage = payload.convertedType;
+    } else value(lowering, payload, node);
+  } else value(lowering, payload, node);
+  if (lowering.work.at(-1)?.kind === "discard") {
+    lowering.work.pop();
+    return true;
+  }
+  return pushLiteral(lowering, node, storage, selected);
+}
+
+function pushLiteral(lowering: Lowering, node: NodeHeader, storage: TyId, selected: LiteralValue): boolean {
   const operand = constantOperand(lowering.state, storage, { kind: "literal", value: selected });
   if (operand === null) return false;
-  pushOperand(lowering, { operand, inPlace: null, storage, site: siteOf(lowering.body, node) });
+  pushOperand(lowering, { kind: "plain", operand, pendingRead: false, storage, site: siteOf(lowering.body, node) });
   return true;
+}
+
+function directStaticValue(node: Expression<TypedPhase>) {
+  if (node.kind !== "Identifier" || node.tsonic.role !== "value") return null;
+  const value = node.tsonic;
+  const resolution = value.resolution;
+  return resolution.kind === "static" && resolution.aliases.length === 0 && value.demand.kind === "always"
+    && value.conversion.kind === "identity" && value.type === value.convertedType && value.narrowing === null
+    ? { definition: resolution.declaration.owner, storage: value.type } : null;
 }
 
 function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   const { state, body } = lowering;
   switch (node.kind) {
+    case "ArrayLiteralExpression": {
+      const phase = node.tsonic;
+      if (phase.role !== "value" || phase.construction.kind !== "decided")
+        return callerDefect("an array literal requires its actual selected construction", node.origin);
+      value(lowering, phase, node);
+      if (phase.construction.decision.decision.operation.kind === "exact-array-construction")
+        return beginNativeArray(lowering, node, phase.construction.decision.decision, node.elements.nodes.length,
+          position => node.elements.nodes[position], false);
+      return tupleValue(lowering, { kind: "tuple-value", node, operation: phase.construction.decision, position: 0 });
+    }
     case "ConditionalExpression": {
       const selection = node.tsonic.selection;
       if (selection.kind !== "conditional" || selection.control !== node.condition.id
         || selection.whenTrue !== node.whenTrue.id || selection.whenFalse !== node.whenFalse.id)
         return callerDefect("a conditional selection differs from its actual operands", node.origin);
       value(lowering, node.tsonic, node);
-      lowering.work.push({ kind: "conditional", node }, { kind: "expression", node: node.condition });
-      return true;
+      return scheduleCondition(lowering, node.condition, { kind: "conditional", node });
     }
     case "ThisKeyword": {
       const payload = node.tsonic;
@@ -335,7 +460,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       if (local === null) return notLoweredYet("a receiver without its selected receiver row", node.origin);
       const place = placeOfLocal(state, local);
       if (place === null) return false;
-      pushOperand(lowering, { operand: { kind: "place", place }, inPlace: local, storage: rawType(payload), site: siteOf(body, node) });
+      pushOperand(lowering, { kind: "local-read", operand: { kind: "place", place }, root: place, local, pendingRead: true, storage: rawType(payload), site: siteOf(body, node) });
       return true;
     }
     case "TrueKeyword":
@@ -365,15 +490,79 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "Identifier": {
       const payload = node.tsonic;
       if (payload.role !== "value") return notLoweredYet(`an identifier of role ${payload.role}`, node.origin);
-      value(lowering, payload, node);
       const resolution = payload.resolution;
+      if (resolution.kind === "intrinsic-value") {
+        const type = lowering.typeOf(rawType(payload));
+        if (type.kind !== "intrinsic" || type.intrinsic !== "absence")
+          return callerDefect("an intrinsic undefined read must retain its native absence type", node.origin);
+        return literal(lowering, node, payload, { kind: "absence" });
+      }
+      if (resolution.kind === "enum-member") return enumOperand(lowering, node, payload, resolution);
+      if (resolution.kind === "initializer-constant")
+        return namedConstantOperand(lowering, node, payload, { context: "compile-time", initializer: resolution.initializer });
+      value(lowering, payload, node);
+      if (resolution.kind === "static") return staticRead(lowering, node, resolution.declaration.owner, rawType(payload));
       if (resolution.kind === "error") return callerDefect("an error resolution", node.origin);
       if (resolution.kind !== "local") return notLoweredYet(`a name resolved to a ${resolution.kind}`, node.origin);
       const local = localFromSource(lowering, resolution.local);
       if (local === undefined) return notLoweredYet("a local that is not a parameter of the body", node.origin);
       const place = placeOfLocal(state, local);
       if (place === null) return false;
-      pushOperand(lowering, { operand: { kind: "place", place }, inPlace: local, storage: rawType(payload), site: siteOf(body, node) });
+      pushOperand(lowering, { kind: "local-read", operand: { kind: "place", place }, root: place, local, pendingRead: true, storage: rawType(payload), site: siteOf(body, node) });
+      return true;
+    }
+    case "ElementAccessExpression": {
+      const payload = node.tsonic;
+      if (!("index" in payload) || payload.role !== "value" || node.questionDotToken !== null)
+        return notLoweredYet("an element read without its selected native index", node.origin);
+      const storage = rawType(payload);
+      if (payload.index.read !== storage || payload.index.write !== null || payload.index.writeCheck !== null)
+        return callerDefect("an indexed read differs from its selected storage", node.origin);
+      value(lowering, payload, node);
+      return enterIndex(lowering, { kind: "index-receiver", node, decision: payload.index, storage, assignment: null });
+    }
+    case "PropertyAccessExpression": {
+      const payload = node.tsonic;
+      if (payload.role === "enum-member") return enumOperand(lowering, node, payload, payload.resolution);
+      if (payload.role === "array-extent") {
+        const operation = payload.operation.kind === "decided" ? payload.operation.decision : null;
+        const selection = operation?.decision.operation;
+        if (operation === null || selection?.kind !== "array-extent" || node.questionDotToken !== null)
+          return callerDefect("an array extent has no actual selected native read", node.origin);
+        value(lowering, payload, node);
+        const direct = selection.holding === "in-place" ? directStaticValue(node.expression) : null;
+        lowering.work.push({ kind: "operation", node, operation, form: "unary" });
+        if (direct === null) lowering.work.push({ kind: "expression", node: node.expression });
+        else {
+          const place = placeOfStatic(state, direct.definition, direct.storage, node.expression.origin);
+          if (place === null) return false;
+          pushOperand(lowering, held(place, direct.storage, siteOf(body, node.expression)));
+        }
+        return true;
+      }
+      if (payload.role !== "value") return notLoweredYet(`a property access of role ${payload.role}`, node.origin);
+      if (node.questionDotToken !== null) return notLoweredYet("a selected optional field read", node.origin);
+      if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
+      const member = payload.selection.decision;
+      const access = member.decision.location;
+      if (access.kind === "accessor") return notLoweredYet("a selected accessor invocation", node.origin);
+      if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
+      if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
+      const storage = rawType(payload);
+      if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
+      value(lowering, payload, node);
+      if (access.kind === "static")
+        return scheduleStaticMember(lowering, node, access.qualifier, { kind: "field-read", node, member, storage,
+          receiver: { kind: "static", definition: access.field.owner } });
+      const receiver = node.expression;
+      const direct = access.receiver === "in-place" ? directStaticValue(receiver) : null;
+      if (direct !== null) {
+        const staticRoot = placeOfStatic(state, direct.definition, direct.storage, receiver.origin);
+        return staticRoot !== null && fieldRead(lowering, { kind: "field-read", node, member, storage,
+          receiver: { kind: "in-place", staticRoot } });
+      }
+      lowering.work.push({ kind: "field-read", node, member, storage, receiver: access.receiver === "in-place"
+        ? { kind: "in-place", staticRoot: null } : { kind: "by-reference" } }, { kind: "expression", node: receiver });
       return true;
     }
     case "ParenthesizedExpression":
@@ -381,25 +570,21 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     case "AsExpression":
     case "SatisfiesExpression":
     case "TypeAssertionExpression":
-      value(lowering, node.tsonic, node);
+      value(lowering, executingValue(node.tsonic, node.origin), node);
       lowering.work.push({ kind: "expression", node: node.expression });
       return true;
     case "BinaryExpression": {
       const payload = node.tsonic;
       if (payload.role === "assignment") return assignment(lowering, node, payload);
       if (payload.role === "short-circuit") {
-        const selected = payload.selection;
-        const expected = node.operatorToken.kind === "AmpersandAmpersandToken" ? "and"
-          : node.operatorToken.kind === "BarBarToken" ? "or" : node.operatorToken.kind === "QuestionQuestionToken" ? "coalesce" : null;
-        if (selected.kind === "conditional" || selected.kind !== expected || selected.control !== node.left.id || selected.right !== node.right.id)
-          return callerDefect("a short-circuit selection differs from its actual operands", node.origin);
+        shortCircuitSelection(node);
         value(lowering, payload, node);
         lowering.work.push({ kind: "short-circuit", node }, { kind: "expression", node: node.left });
         return true;
       }
       if (payload.role === "sequence") {
         value(lowering, payload, node);
-        lowering.work.push({ kind: "expression", node: node.right }, { kind: "discard", node: node.left }, { kind: "expression", node: node.left });
+        lowering.work.push({ kind: "expression", node: node.right }, { kind: "discard", node: node.left, read: null }, { kind: "expression", node: node.left });
         return true;
       }
       value(lowering, payload, node);
@@ -411,66 +596,252 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     }
     case "PrefixUnaryExpression": {
       const payload = node.tsonic;
+      if (payload.role === "update") return update(lowering, node, node.operand, payload, false);
       if (payload.role !== "value") return notLoweredYet(`a prefix expression of role ${payload.role}`, node.origin);
       return unary(lowering, node, node.operand, payload);
     }
+    case "PostfixUnaryExpression": return update(lowering, node, node.operand, node.tsonic, true);
     case "TypeOfExpression":
     case "VoidExpression": return unary(lowering, node, node.expression, node.tsonic);
-    case "CallExpression": case "NewExpression":
+    case "NewExpression": {
       value(lowering, node.tsonic, node);
-      return enterCall(lowering, node);
+      return beginConstruction(lowering, node, node.tsonic.classConstruction);
+    }
+    case "CallExpression": {
+      const selected = node.tsonic;
+      if ("classConstruction" in selected) {
+        value(lowering, selected, node);
+        return beginConstruction(lowering, node, selected.classConstruction);
+      }
+      if (!("application" in selected)) return callerDefect("a nonexecuting declaration name in an executable call", node.origin);
+      if ("layout" in selected) {
+        const observation = layoutObservationOf(node);
+        return observation === null ? notLoweredYet("a layout descriptor used as a runtime value", node.origin)
+          : layoutOperand(lowering, node, observation);
+      }
+      value(lowering, selected, node);
+      return enterCall(lowering, node, selected);
+    }
     default:
       return notLoweredYet(`the expression ${node.kind}`, node.origin);
   }
 }
 
-function unary(lowering: Lowering, node: NodeHeader, operand: Expression<TypedPhase>, payload: TypedUnary): boolean {
+function tupleValue(lowering: Lowering, pending: Extract<Work, { readonly kind: "tuple-value" }>): boolean {
+  const { node, position } = pending;
+  const { decision } = pending.operation;
+  if (decision.operation.kind !== "array-construction" || decision.execution.kind !== "pure"
+    || decision.operands.length !== node.elements.nodes.length || decision.operation.parts.length !== node.elements.nodes.length)
+    return callerDefect("a tuple literal requires its actual pure ordered construction", node.origin);
+  if (position < node.elements.nodes.length) {
+    const element = node.elements.nodes[position];
+    const part = decision.operation.parts[position];
+    if (element === undefined || part?.part !== position || part.source.body !== lowering.body.body || part.source.node !== element.id)
+      return callerDefect("a tuple slot requires its actual typed operand in source order", node.origin);
+    lowering.work.push({ ...pending, position: position + 1 }, { kind: "expression", node: element });
+    return true;
+  }
+  const type = lowering.typeOf(decision.result);
+  if (type.kind !== "tuple" || type.elements.length !== position)
+    return callerDefect("a tuple literal must build its actual selected product storage", node.origin);
+  const elements: MirOperand[] = [];
+  for (let index = position - 1; index >= 0; index -= 1) {
+    const part = popOperand(lowering, failure("a tuple slot is missing its evaluated value", node.origin));
+    const slot = type.elements[index];
+    if (slot?.kind !== "required" || part.storage !== slot.type || decision.operands[index] !== slot.type)
+      return callerDefect("a tuple construction operand must retain its initialized slot type", node.origin);
+    elements[index] = part.operand;
+  }
+  const site = siteOf(lowering.body, node);
+  const place = temporary(lowering, decision.result, site);
+  if (place === null || !emitStatement(lowering.state, { ...site, kind: "assign", place,
+    value: { kind: "aggregate", type: decision.result, aggregate: { kind: "tuple", elements } }, step: null })) return false;
+  pushOperand(lowering, held(place, decision.result, site));
+  return true;
+}
+
+function unary(lowering: Lowering, node: NodeHeader & { readonly kind: "PrefixUnaryExpression" | "TypeOfExpression" | "VoidExpression" },
+  operand: Expression<TypedPhase>, payload: TypedUnary): boolean {
   value(lowering, payload, node);
   if (payload.operation.kind !== "decided") return callerDefect("a deferred operation", node.origin);
-  lowering.work.push({ kind: "operation", node, operation: payload.operation.decision, form: "unary" }, { kind: "expression", node: operand });
+  const operation = payload.operation.decision;
+  if (node.kind === "VoidExpression") {
+    const { decision } = operation;
+    if (decision.operation.kind !== "discard" || decision.execution.kind !== "pure")
+      return callerDefect("void without its selected discard operation", node.origin);
+    if (lowering.work.at(-1)?.kind !== "discard")
+      lowering.work.push({ kind: "void-result", node, storage: decision.result }, { kind: "discard", node, read: null });
+  } else lowering.work.push({ kind: "operation", node, operation, form: "unary" });
+  lowering.work.push({ kind: "expression", node: operand });
+  return true;
+}
+
+function transparentLocation(expression: Expression<TypedPhase>): Expression<TypedPhase> | null {
+  while (expression.kind === "ParenthesizedExpression") {
+    const selected = executingValue(expression.tsonic, expression.origin);
+    if (selected.conversion.kind !== "identity" || selected.narrowing !== null) return null;
+    expression = expression.expression;
+  }
+  return expression;
+}
+
+function assignmentTarget(expression: Expression<TypedPhase>): Expression<TypedPhase> {
+  return transparentLocation(expression) ?? callerDefect("an assignment target has a value conversion or narrowing", expression.origin);
+}
+
+function update(lowering: Lowering, node: NodeHeader, operand: Expression<TypedPhase>,
+  payload: TypedUnary & { readonly storage: TyId }, postfix: boolean): boolean {
+  const leaf = assignmentTarget(operand);
+  const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
+  if (target?.role !== "assignment-target" || target.access.kind !== "read-write"
+    || target.access.narrowing !== null || target.access.storage !== payload.storage || target.access.read !== payload.storage
+    || payload.operation.kind !== "decided") return callerDefect("an update without a selected direct read-write root", node.origin);
+  let local: LocalId | null = null;
+  let place: PlaceId | null;
+  if (target.resolution.kind === "static" && target.resolution.aliases.length === 0) {
+    place = placeOfStatic(lowering.state, target.resolution.declaration.owner, payload.storage, leaf.origin);
+  } else if (target.resolution.kind === "local") {
+    const placed = localFromSource(lowering, target.resolution.local);
+    if (placed === undefined) return callerDefect("an update local not placed in the body", node.origin);
+    local = placed;
+    place = placeOfLocal(lowering.state, local);
+  } else return notLoweredYet("an update without its direct local or static storage", leaf.origin);
+  if (place === null) return false;
+  value(lowering, payload, node);
+  const site = siteOf(lowering.body, leaf);
+  if (postfix || local === null) {
+    const old = readPlace(lowering, place, payload.storage, site);
+    if (old === null) return false;
+    if (postfix) pushOperand(lowering, { ...old, site: siteOf(lowering.body, node) });
+    pushOperand(lowering, old);
+  } else pushOperand(lowering, { kind: "local-read", operand: { kind: "place", place }, root: place, local, storage: payload.storage, pendingRead: true, site });
+  lowering.work.push({ kind: "store", node, local, place, result: postfix ? "old" : "new", checked: null, storageRoot: place },
+    { kind: "operation", node, operation: payload.operation.decision, form: "unary" });
   return true;
 }
 
 function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payload: Extract<TypedBinary, { readonly role: "assignment" }>): boolean {
-  if (payload.selection !== null) return notLoweredYet("a conditional assignment", node.origin);
-  let target = node.left;
-  while (target.kind === "ParenthesizedExpression") {
-    if (target.tsonic.conversion.kind !== "identity" || target.tsonic.narrowing !== null)
-      return callerDefect("an assignment target has a value conversion or narrowing", target.origin);
-    target = target.expression;
-  }
-  if (target.kind !== "Identifier") return notLoweredYet(`an assignment target of kind ${target.kind}`, target.origin);
+  const logical = shortCircuitOperatorOf(node.operatorToken.kind, "assignment");
+  const selection = payload.selection;
+  if (selection === null ? logical !== null : selection.kind === "conditional" || selection.kind !== logical
+    || selection.control !== node.left.id || selection.right !== node.right.id || payload.calculation !== null)
+    return callerDefect("a conditional assignment differs from its actual selected control", node.origin);
+  const target = assignmentTarget(node.left);
+  if (target.kind !== "Identifier" && target.kind !== "PropertyAccessExpression" && target.kind !== "ElementAccessExpression")
+    return notLoweredYet(`an assignment target of kind ${target.kind}`, target.origin);
   const selected = target.tsonic;
   if (selected.role !== "assignment-target") return callerDefect("an assignment without a selected target", target.origin);
-  if (selected.resolution.kind === "error") return callerDefect("an error resolution", target.origin);
-  if (selected.resolution.kind !== "local") return notLoweredYet(`an assignment resolved to a ${selected.resolution.kind}`, target.origin);
-  const local = localFromSource(lowering, selected.resolution.local);
-  if (local === undefined) return notLoweredYet("an assignment to a local not placed in the body", target.origin);
   if (selected.access.storage !== payload.storage) return callerDefect("an assignment with inconsistent selected storage", target.origin);
-  if (payload.calculation !== null && payload.calculation.kind !== "decided") return callerDefect("a deferred assignment operation", node.origin);
-  if (payload.calculation !== null && selected.access.kind !== "read-write") return callerDefect("a calculated assignment without a selected read", target.origin);
+  const calculated = payload.calculation;
+  if (calculated !== null && calculated.kind !== "decided") return callerDefect("a deferred assignment operation", node.origin);
+  const calculation = calculated === null ? null : calculated.decision;
+  if ((calculation !== null || selection !== null) && selected.access.kind !== "read-write")
+    return callerDefect(selection === null ? "a calculated assignment without a selected read" : "a conditional assignment without a selected read", target.origin);
   if (selected.access.kind === "read-write" && selected.access.narrowing !== null) return notLoweredYet("a narrowed assignment read", target.origin);
   const read = selected.access.kind === "read-write" ? selected.access.read : selected.access.storage;
-  value(lowering, payload, node);
-  const place = placeOfLocal(lowering.state, local);
+  if (target.kind === "ElementAccessExpression") {
+    if (!("index" in selected) || target.questionDotToken !== null) return notLoweredYet("an element assignment without its selected native index", target.origin);
+    const { index } = selected;
+    if (index.write !== payload.storage || index.read !== (selected.access.kind === "write" ? null : read) || index.writeCheck === null)
+      return callerDefect("an index assignment differs from its actual selected access", target.origin);
+    return enterIndex(lowering, { kind: "index-receiver", node: target, decision: index, storage: payload.storage, assignment: node });
+  }
+  if (target.kind === "PropertyAccessExpression") {
+    if (!("selection" in selected) || selected.selection.kind !== "decided")
+      return callerDefect("a field assignment requires its actual selected member", target.origin);
+    const member = selected.selection.decision;
+    const location = member.decision.location;
+    if (target.questionDotToken !== null || location.kind === "accessor" || location.kind === "method"
+      || location.kind === "data" && location.check.kind !== "none"
+      || member.getter !== null || member.setter !== null)
+      return notLoweredYet("a field assignment without a selected direct storage location", target.origin);
+    if (member.decision.write !== selected.access.storage || selected.access.kind === "read-write" && member.decision.read !== read)
+      return callerDefect("a field assignment differs from its actual selected field type", target.origin);
+    if (location.kind === "static")
+      return scheduleStaticMember(lowering, target, location.qualifier, { kind: "field-assignment", node, target, member,
+        storage: selected.access.storage, read, value: payload, conditional: selection !== null, calculation,
+        receiver: { kind: "static", definition: location.field.owner } });
+    const direct = location.receiver === "in-place" ? directStaticValue(target.expression) : null;
+    const staticRoot = direct === null ? null : placeOfStatic(lowering.state, direct.definition, direct.storage, target.expression.origin);
+    if (direct !== null && staticRoot === null) return false;
+    const pending: Extract<Work, { readonly kind: "field-assignment" }> = { kind: "field-assignment", node, target, member,
+      storage: selected.access.storage, read, value: payload, conditional: selection !== null, calculation,
+      receiver: location.receiver === "in-place" ? { kind: "in-place", staticRoot } : { kind: "by-reference" } };
+    if (staticRoot !== null) return fieldAssignment(lowering, pending);
+    lowering.work.push(pending, { kind: "expression", node: target.expression });
+    return true;
+  }
+  if (!("resolution" in selected)) return callerDefect("a name assignment requires its selected resolution", target.origin);
+  if (selected.resolution.kind === "error") return callerDefect("an error resolution", target.origin);
+  let local: LocalId | null = null;
+  let place: PlaceId | null;
+  if (selected.resolution.kind === "static") {
+    if (selection !== null || selected.resolution.aliases.length !== 0 || (selected.access.kind === "write") !== (payload.calculation === null))
+      return notLoweredYet("a static assignment without its direct selected access", target.origin);
+    place = placeOfStatic(lowering.state, selected.resolution.declaration.owner, selected.access.storage, target.origin);
+  } else if (selected.resolution.kind === "local") {
+    const placed = localFromSource(lowering, selected.resolution.local);
+    if (placed === undefined) return notLoweredYet("an assignment to a local not placed in the body", target.origin);
+    local = placed;
+    place = placeOfLocal(lowering.state, placed);
+  } else return notLoweredYet(`an assignment resolved to a ${selected.resolution.kind}`, target.origin);
   if (place === null) return false;
-  lowering.work.push({ kind: "store", node, local, place });
-  if (payload.calculation !== null) {
-    pushOperand(lowering, { operand: { kind: "place", place }, inPlace: local,
-      storage: read, site: siteOf(lowering.body, target) });
-    lowering.work.push({ kind: "operation", node, operation: payload.calculation.decision, form: "binary" });
+  return scheduleAssignment(lowering, node, target, place, local, payload, read, calculation, selection !== null);
+}
+
+function scheduleAssignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, target: NodeHeader, place: PlaceId, local: LocalId | null,
+  payload: TypedValue, read: TyId, calculation: TypedOperation | null, conditional: boolean, checked: CheckedWrite | null = null, storageRoot: PlaceId = place): boolean {
+  value(lowering, payload, node);
+  const write: Extract<Work, { readonly kind: "store" }> = { kind: "store", node, local, place, result: "new", checked, storageRoot };
+  if (calculation !== null || conditional) {
+    const actual = readPlace(lowering, place, read, siteOf(lowering.body, target));
+    if (actual === null) return false;
+    pushOperand(lowering, actual);
+    if (conditional) return enterShortCircuit(lowering, node, write);
+  }
+  lowering.work.push(write);
+  if (calculation !== null) {
+    lowering.work.push({ kind: "operation", node, operation: calculation, form: "binary" });
   }
   lowering.work.push({ kind: "expression", node: node.right });
   return true;
 }
 
 function store(lowering: Lowering, pending: Extract<Work, { readonly kind: "store" }>): boolean {
-  const right = popOperand(lowering, failure("an assignment completed without its value", pending.node.origin));
-  const reads = lowering.preservedLocals.has(pending.local) ? lowering.exposed : lowering.reads.get(pending.local);
-  if (reads !== undefined && !saveReads(lowering, reads)) return false;
+  let right = popOperand(lowering, failure("an assignment completed without its value", pending.node.origin));
+  let discard = false;
+  if (pending.result === "new" && right.kind === "shared-field") {
+    discard = lowering.work.at(-1)?.kind === "discard";
+    if (!discard) {
+      const saved = saveRead(lowering, right);
+      if (saved === null) return false;
+      right = saved;
+    }
+  }
+  const checked = pending.checked;
+  if (checked !== null) {
+    if (checked.stamp === null || !placeCheckAvailable(lowering.state, checked.stamp)) {
+      if (right.pendingRead && right.operand.kind === "place") {
+        const saved = right.anchor === undefined ? readPlace(lowering, right.operand.place, right.storage, right.site) : saveRead(lowering, right);
+        if (saved === null) return false;
+        right = saved;
+      }
+      if (!emitPlaceCheck(lowering, checked.target, checked.place, checked.failure, pending.node)) return false;
+    }
+    if (!saveBeforeControl(lowering, true, true)) return false;
+  }
+  if (!saveBeforeStore(lowering, pending.storageRoot, pending.local)) return false;
   if (!emitStatement(lowering.state, { ...siteOf(lowering.body, pending.node), kind: "assign", place: pending.place,
     value: { kind: "use", operand: right.operand }, step: null })) return false;
-  pushOperand(lowering, { ...right, site: siteOf(lowering.body, pending.node) });
+  if (discard) lowering.work.pop();
+  else if (pending.result === "new") {
+    const result: {
+      readonly storage: TyId; readonly pendingRead: false; readonly site: ReturnType<typeof siteOf>;
+    } = { storage: right.storage, pendingRead: false, site: siteOf(lowering.body, pending.node) };
+    pushOperand(lowering, right.kind === "local-read"
+      ? { ...result, kind: "local-read", operand: right.operand, root: right.root, local: right.local }
+      : { ...result, kind: "plain", operand: right.operand });
+  }
   return true;
 }
 
@@ -481,6 +852,8 @@ function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonl
   const right = popOperand(lowering, failure("an operation was reached without its final operand", node.origin));
   const left = pendingOperation.form === "binary" ? popOperand(lowering, failure("an operation was reached without its left operand", node.origin)) : null;
   const site = siteOf(body, node);
+  if (selected.decision.operation.kind === "array-extent" && selected.decision.operation.holding === "in-place" && right.operand.kind !== "place")
+    return callerDefect("an in-place array extent must read its actual retained place", node.origin);
   const execution = selected.decision.execution;
   if (execution.kind === "pure") {
     const result = temporary(lowering, selected.decision.result, site);
@@ -492,18 +865,18 @@ function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonl
     pushOperand(lowering, held(result, selected.decision.result, site));
     return true;
   }
-  // A control point. Operands evaluated earlier and still waiting are saved first where it could write them; its
-  // own operands are read by the control point itself, before its effect.
-  if (execution.writesStorage && !saveHandedOut(lowering)) return false;
+  if (execution.kind !== "invocation") return callerDefect("array initialization cannot execute as an ordinary operation", node.origin);
+  if (!saveBeforeControl(lowering, execution.writesStorage, execution.failure !== "none")) return false;
   const result = temporary(lowering, selected.decision.result, site);
   if (result === null) return false;
   // The block the control point continues to starts the evaluation of whatever is pending next.
   // A value is always pushed above the work that consumes it, so that work is pending.
   const pending = requirePresent(lowering.work.at(-1), failure("a value was evaluated with nothing to consume it", node.origin));
-  const next = newBlock(state, siteOf(body, pending.node));
+  const next = newBlock(state, siteOf(body, workNode(pending)));
   if (next === null) return false;
-  // No handler encloses anything this lowering admits: an unwinding failure leaves the body.
-  const unwind: MirUnwind = execution.failure === "none" ? { kind: "none" } : execution.failure === "abort" ? { kind: "abort" } : { kind: "escape" };
+  const unwind: MirUnwind | null = execution.failure === "none" ? { kind: "none" }
+    : execution.failure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
+  if (unwind === null) return false;
   terminate(state, { ...site, kind: "invoke", operation: selected, operands: left === null ? [right.operand] : [left.operand, right.operand],
     destination: result, next, unwind, step: null });
   enterBlock(state, next);
@@ -512,9 +885,16 @@ function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonl
 }
 
 function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<NonNullable<TypedValue["narrowing"]>, { readonly kind: "narrowed" }>): boolean {
-  const raw = popOperand(lowering, failure("a narrowing was reached without its value", node.origin));
+  let raw = popOperand(lowering, failure("a narrowing was reached without its value", node.origin));
   const { state, body } = lowering;
   const site = siteOf(body, node);
+  const consumer = lowering.work.at(-1);
+  if (raw.kind === "shared-field" && consumer?.kind !== "discard") {
+    const saved = saveRead(lowering, raw);
+    if (saved === null) return false;
+    raw = saved;
+  }
+  if (!saveBeforeControl(lowering, false, true)) return false;
   let parent: PlaceId;
   if (raw.operand.kind === "place") parent = raw.operand.place;
   else {
@@ -525,23 +905,221 @@ function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<NonNulla
   }
   const checked = newPlace(state, { kind: "checked", place: parent, projection: { kind: "refined" }, tir: site.tir }, decision.result, node.origin);
   if (checked === null) return false;
-  const pending = requirePresent(lowering.work.at(-1), failure("a narrowed value was evaluated with nothing to consume it", node.origin));
-  const next = newBlock(state, siteOf(body, pending.node));
+  const pending = requirePresent(consumer, failure("a narrowed value was evaluated with nothing to consume it", node.origin));
+  const next = newBlock(state, siteOf(body, workNode(pending)));
   if (next === null) return false;
-  terminate(state, { ...site, kind: "check", place: checked, next, unwind: { kind: decision.failure === "abort" ? "abort" : "escape" } });
+  const unwind: MirUnwind | null = decision.failure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(state, { ...site, kind: "check", place: checked, next, unwind });
   enterBlock(state, next);
-  pushOperand(lowering, { operand: { kind: "place", place: checked }, inPlace: raw.inPlace, storage: decision.result, site });
+  const refined = { operand: { kind: "place", place: checked } satisfies MirOperand, pendingRead: false, storage: decision.result, site };
+  pushOperand(lowering, raw.kind === "local-read"
+    ? { ...refined, kind: "local-read", root: raw.root, local: raw.local }
+    : { ...refined, kind: "plain" });
   return true;
 }
 
-function discard(lowering: Lowering, node: NodeHeader): boolean {
-  popOperand(lowering, failure("an expression completed without its value", node.origin));
+function scheduleStaticMember(lowering: Lowering, access: PropertyAccessExpression<TypedPhase>, qualifier: "name" | "evaluate",
+  pending: Extract<Work, { readonly kind: "field-read" | "field-assignment" }>): boolean {
+  if (qualifier === "name") return pending.kind === "field-read" ? fieldRead(lowering, pending) : fieldAssignment(lowering, pending);
+  const receiver = access.expression;
+  lowering.work.push(pending, { kind: "discard", node: receiver, read: null }, { kind: "expression", node: receiver });
   return true;
 }
 
-function complete(lowering: Lowering, node: ReturnStatement<TypedPhase> | ThrowStatement<TypedPhase> | Expression<TypedPhase>): boolean {
+function staticRead(lowering: Lowering, node: NodeHeader, definition: DefId, storage: TyId): boolean {
+  const place = placeOfStatic(lowering.state, definition, storage, node.origin);
+  if (place === null) return false;
+  const site = siteOf(lowering.body, node);
+  const saved = temporary(lowering, storage, site);
+  if (saved === null || !emitStatement(lowering.state, { ...site, kind: "assign", place: saved,
+    value: { kind: "use", operand: { kind: "place", place } }, step: null })) return false;
+  pushOperand(lowering, held(saved, storage, site));
+  return true;
+}
+
+function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, { readonly kind: "field-read" }>["member"], storage: TyId,
+  receiver: Exclude<FieldReceiver, { readonly kind: "static" }>, access: "read" | "write"): { readonly place: PlaceId; readonly base: PlaceId; readonly source: Evaluated | null } | null {
+  const staticRoot = receiver.kind === "in-place" ? receiver.staticRoot : null;
+  let source: Evaluated | null = null;
+  let base: PlaceId;
+  if (receiver.kind === "by-reference") {
+    const value = popOperand(lowering, failure("a field access was reached without its receiver", node.origin));
+    const holder = holdReceiver(lowering, value);
+    if (holder === null) return null;
+    base = holder;
+  } else if (staticRoot !== null) base = staticRoot;
+  else {
+    source = popOperand(lowering, failure("a field access was reached without its receiver", node.origin));
+    if (source.kind === "shared-field" && access === "read") {
+      source = saveRead(lowering, source);
+      if (source === null) return null;
+    }
+    if (source.operand.kind !== "place") return callerDefect("an in-place field read requires an evaluated storage place", node.origin);
+    base = source.operand.place;
+  }
+  const site = siteOf(lowering.body, node);
+  const place = newPlace(lowering.state,
+    { kind: "place", place: base, projection: { kind: "field", member }, tir: site.tir }, storage, node.origin);
+  return place === null ? null : { place, base, source };
+}
+
+function fieldAssignment(lowering: Lowering, pending: Extract<Work, { readonly kind: "field-assignment" }>): boolean {
+  const { state } = lowering;
+  if (pending.receiver.kind === "static") {
+    const place = placeOfStatic(state, pending.receiver.definition, pending.storage, pending.target.origin);
+    return place !== null && scheduleAssignment(lowering, pending.node, pending.target, place, null,
+      pending.value, pending.read, pending.calculation, pending.conditional);
+  }
+  const selected = fieldPlace(lowering, pending.target, pending.member, pending.storage, pending.receiver, "write");
+  if (selected === null) return false;
+  let local: LocalId | null = null;
+  let checked: CheckedWrite | null = null;
+  let storageRoot = selected.place;
+  if (pending.receiver.kind === "in-place") {
+    const parent = state.places[selected.base]?.base;
+    if (parent?.kind === "local" || parent?.kind === "static") {
+      storageRoot = selected.base;
+      local = parent.kind === "local" ? parent.local : null;
+    } else if (parent?.kind === "checked" && parent.projection.kind === "refined") {
+      const root = state.places[parent.place]?.base;
+      const target = transparentLocation(pending.target.expression);
+      const payload = target?.kind === "NonNullExpression" ? executingValue(target.tsonic, target.origin) : null;
+      if (root?.kind !== "local" || target === null || parent.tir.node !== target.id || payload?.narrowing?.kind !== "narrowed")
+        return notLoweredYet("an in-place field assignment without its directly narrowed local", pending.target.origin);
+      local = root.local;
+      storageRoot = parent.place;
+      checked = { target, place: selected.base, failure: payload.narrowing.failure,
+        stamp: placeCheckStamp(state, lowering.preservedLocals, local, "mutable-storage") };
+    } else return notLoweredYet("an in-place field assignment through enclosing projections", pending.target.origin);
+  }
+  return scheduleAssignment(lowering, pending.node, pending.target, selected.place, local,
+    pending.value, pending.read, pending.calculation, pending.conditional, checked, storageRoot);
+}
+
+function fieldRead(lowering: Lowering, { node, member, storage, receiver }: Extract<Work, { readonly kind: "field-read" }>): boolean {
+  if (receiver.kind === "static") return staticRead(lowering, node, receiver.definition, storage);
+  const selected = fieldPlace(lowering, node, member, storage, receiver, "read");
+  if (selected === null) return false;
+  const { place, base, source } = selected;
+  const result = { operand: { kind: "place", place } satisfies MirOperand, pendingRead: true, storage, site: siteOf(lowering.body, node) };
+  pushOperand(lowering, receiver.kind === "by-reference" || receiver.staticRoot !== null ? { ...result, kind: "shared-field", root: base }
+    : source?.kind === "local-read" ? { ...result, kind: "local-read", root: source.root, local: source.local }
+      : { ...result, kind: "plain" });
+  return true;
+}
+
+function emitPlaceCheck(lowering: Lowering, node: NodeHeader, place: PlaceId, selectedFailure: CheckFailure, continuation: NodeHeader): boolean {
+  if (!saveBeforeControl(lowering, false, true)) return false;
+  const { body, state } = lowering;
+  const next = newBlock(state, siteOf(body, continuation));
+  if (next === null) return false;
+  const unwind: MirUnwind | null = selectedFailure === "abort" ? { kind: "abort" } : unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(state, { ...siteOf(body, node), kind: "check", place, next, unwind });
+  enterBlock(state, next);
+  return true;
+}
+
+function enterIndex(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>): boolean {
+  const { node, decision } = pending;
+  if (decision.holding === "in-place") {
+    const receiver = transparentLocation(node.expression);
+    if (receiver?.kind === "Identifier" && receiver.tsonic.role === "value" && receiver.tsonic.resolution.kind === "static") {
+      const direct = directStaticValue(receiver);
+      if (direct === null || direct.storage !== decision.receiver)
+        return notLoweredYet("an in-place index without its actual static place", receiver.origin);
+      const base = placeOfStatic(lowering.state, direct.definition, direct.storage, receiver.origin);
+      return base !== null && enterIndexKey(lowering, pending, base);
+    }
+  }
+  lowering.work.push(pending, { kind: "expression", node: node.expression });
+  return true;
+}
+
+function enterIndexKey(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>, base: PlaceId): boolean {
+  lowering.work.push({ ...pending, kind: "index-key", base }, { kind: "expression", node: pending.node.argumentExpression });
+  return true;
+}
+
+function indexReceiver(lowering: Lowering, pending: Extract<Work, { readonly kind: "index-receiver" }>): boolean {
+  const { node, decision } = pending;
+  const actual = popOperand(lowering, failure("an index completed without its evaluated receiver", node.origin));
+  if (actual.storage !== decision.receiver) return callerDefect("an index receiver differs from its selected storage", node.origin);
+  let base: PlaceId | null;
+  if (decision.holding === "by-reference") base = holdReceiver(lowering, actual);
+  else {
+    if (actual.operand.kind !== "place") return callerDefect("an in-place index requires its actual storage", node.origin);
+    const storage = lowering.state.places[actual.operand.place]?.base;
+    if (storage?.kind !== "local" && storage?.kind !== "static")
+      return notLoweredYet("an in-place index with enclosing projected storage", node.origin);
+    base = actual.operand.place;
+  }
+  return base !== null && enterIndexKey(lowering, pending, base);
+}
+
+function indexKey(lowering: Lowering, { node, decision, assignment, storage, base }: Extract<Work, { readonly kind: "index-key" }>): boolean {
+  const { body, state } = lowering;
+  const actual = popOperand(lowering, failure("an index completed without its evaluated key", node.origin));
+  if (actual.storage !== decision.key) return callerDefect("an index key differs from its selected operand", node.origin);
+  let operand: MirOperand = actual.operand;
+  if (operand.kind === "place") {
+    const held = holdReceiver(lowering, actual);
+    if (held === null) return false;
+    operand = { kind: "place", place: held };
+  }
+  const site = siteOf(body, node);
+  const place = newPlace(state, { kind: "checked", place: base, projection: { kind: "index", operand }, tir: site.tir }, storage, node.origin);
+  if (place === null) return false;
+  if (assignment === null) {
+    const consumer = requirePresent(lowering.work.at(-1), failure("an indexed read has no executing consumer", node.origin));
+    if (!emitPlaceCheck(lowering, node, place, decision.failure, workNode(consumer))) return false;
+    const payload = { pendingRead: true, operand: { kind: "place", place } satisfies MirOperand, storage, site };
+    const backing = state.places[base]?.base;
+    pushOperand(lowering, decision.holding === "in-place" && backing?.kind === "local"
+      ? { ...payload, kind: "local-read", root: base, local: backing.local } : { ...payload, kind: "shared-field", root: base });
+    return true;
+  }
+  const payload = assignment.tsonic;
+  if (payload.role !== "assignment" || payload.calculation?.kind === "deferred")
+    return callerDefect("an index store has no actual selected assignment", assignment.origin);
+  const early = decision.read !== null || decision.writeCheck === "before-value";
+  if (early && !emitPlaceCheck(lowering, node, place, decision.failure, assignment.right)) return false;
+  const backing = state.places[base]?.base;
+  const local = backing?.kind === "local" ? backing.local : null;
+  const stamp = early ? placeCheckStamp(state, lowering.preservedLocals, local,
+    decision.carrier === "fixed-array" ? "fixed-local-extent" : "mutable-storage") : null;
+  return scheduleAssignment(lowering, assignment, node, place, decision.holding === "in-place" ? local : null, payload, decision.read ?? storage,
+    payload.calculation?.decision ?? null, payload.selection !== null, { target: node, place, failure: decision.failure, stamp },
+    decision.holding === "in-place" ? base : place);
+}
+
+function discard(lowering: Lowering, pending: Discard): boolean {
+  return observePendingRead(lowering, popOperand(lowering, failure("an expression completed without its value", pending.node.origin)), pending.read);
+}
+
+function complete(lowering: Lowering, { node, result: transport }: Extract<Work, { readonly kind: "complete" }>): boolean {
+  if (transport === "void") return finishReturn(lowering, node, null);
   const result = popOperand(lowering, failure("a completion was reached without its value", node.origin));
-  terminate(lowering.state, node.kind === "ThrowStatement" ? { ...siteOf(lowering.body, node), kind: "throw", operand: result.operand, unwind: { kind: "escape" } }
-    : { ...siteOf(lowering.body, node), kind: "return", value: result.operand });
+  const site = siteOf(lowering.body, node);
+  if (node.kind === "ThrowStatement") {
+    const unwind = unwindToHandler(lowering, node);
+    if (unwind === null) return false;
+    terminate(lowering.state, { ...site, kind: "throw", operand: result.operand, unwind });
+  } else return finishReturn(lowering, node, result);
+  return true;
+}
+
+function finishReturn(lowering: Lowering, node: NodeHeader, result: Evaluated | null): boolean {
+  let cleanup = lowering.protection;
+  while (cleanup !== null && cleanup.cleanup === null) cleanup = cleanup.outer;
+  if (cleanup !== null) {
+    const heldResult = result?.pendingRead !== true ? result : result.kind === "plain"
+      ? readPlace(lowering, result.operand.place, result.storage, result.site) : saveRead(lowering, result);
+    if (result !== null && heldResult === null) return false;
+    if (!leaveProtectedScopes(lowering, null, null, node, "control")) return false;
+    result = heldResult;
+  }
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "return", value: result?.operand ?? null });
   return true;
 }

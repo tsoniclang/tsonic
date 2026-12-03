@@ -5,21 +5,23 @@ import type {
   BindingVector, LiteralValue, MemberKey, MemberOrigin, TypeComponent, TypeEvidence
 } from "../ir-types/contract.js";
 import type {
-  LocalRef, NodeRef, Origin
+  ItemNodeRef, LocalRef, NodeRef, Origin
 } from "../ids/contract.js";
 import type {
   HirCallableEndpoint, HirCoreCapture
 } from "../ir-hir/contract.js";
 import type {
-  CandidateArgument, CandidateEndpoint, CandidateInput, CaptureSource, ClosureCaptureEvidence, ClosureInput, ConstructionPartDecision, CoreInput, CorrespondenceStep, DeferredDecision, DeferredInvocation, DomainFitInput, EmbedInput, EmbeddingDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperationIdentity, OperatorInput, ProtocolInput, ProtocolStepDecision, RefinementInput, RuleContext
+  AuthoredCandidateInput, CandidateArgument, CandidateEndpoint, CandidateInput, CaptureSource, ClosureCaptureEvidence, ClosureInput, ConstructionPartDecision, CoreInput, CorrespondenceStep, DeferredDecision, DeferredInvocation, DomainFitInput, EmbedInput, EmbeddingDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralConstructionPart, LiteralFitInput, MemberInput, MemoryEquivalentInput, OperationIdentity, OperatorInput, ProtocolInput, ProtocolStepDecision, RefinementInput, RuleContext
 } from "../ir-infer/contract.js";
 import type {
   Diagnostic
 } from "../diag/contract.js";
 import type { TirTextKernel, TirTypedRecordWork } from "./text-layouts.js";
+import type { NativeArrayConstructionOperation, NativeArrayConstructionPart } from "../ir-infer/contract.js";
 import { scalarWork, referenceWork, nullableWork, sequenceWork, withBindingOwner } from "./text-layouts.js";
 
 export interface RuleInputsTextReads {
+  readonly work_ItemNodeRef: TirRecordCodec<ItemNodeRef>;
   readonly work_BindingVector: TirRecordCodec<BindingVector>;
   readonly work_ConstructionPartDecision: TirRecordCodec<ConstructionPartDecision>;
   readonly work_Diagnostic: TirRecordCodec<Diagnostic>;
@@ -91,17 +93,18 @@ export interface RuleInputsTextModel {
   readonly work_ClosureCaptureEvidence: TirRecordCodec<ClosureCaptureEvidence>;
   readonly work_DeferredInvocation_rule_closure: TirRecordCodec<DeferredInvocation & { readonly rule: "closure" }>;
   readonly work_OperationIdentity: TirRecordCodec<OperationIdentity>;
+  readonly exactArray: TirRecordCodec<NativeArrayConstructionOperation>;
   readonly work_DeferredInvocation: TirRecordCodec<DeferredInvocation>;
 }
 
 export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsTextReads): RuleInputsTextModel => {
-  const { defineRecord, booleanReader, definitionReader, numberReader, typeReader } = kernel;
+  const { defineRecord, booleanReader, definitionReader, numberReader, signatureReader, typeReader } = kernel;
   const work_OperationIdentity_native_operator: TirRecordCodec<OperationIdentity & { readonly kind: "native-operator" }> = defineRecord<OperationIdentity & { readonly kind: "native-operator" }>("OperationIdentity#native-operator", "OperationIdentity", { field: "kind", value: "native-operator" }, "native-operator", null, null, fields => fields
-    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "native-operator" })["operator"]>("Operator", ["+","-","!","~","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
+    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "native-operator" })["operator"]>("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
     .field("carrier", "NativePrimitive", value => scalarWork("NativePrimitive", value.carrier), literalReader<(OperationIdentity & { readonly kind: "native-operator" })["carrier"]>("NativePrimitive", ["bool","char","int8","uint8","int16","uint16","int32","uint32","int64","uint64","int128","uint128","native-int","native-uint","float16","float32","float64","decimal"]))
     .finish((field_operator, field_carrier) => ({ kind: "native-operator", operator: field_operator, carrier: field_carrier })));
   const work_OperationIdentity_bigint_operator: TirRecordCodec<OperationIdentity & { readonly kind: "bigint-operator" }> = defineRecord<OperationIdentity & { readonly kind: "bigint-operator" }>("OperationIdentity#bigint-operator", "OperationIdentity", { field: "kind", value: "bigint-operator" }, "bigint-operator", null, null, fields => fields
-    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "bigint-operator" })["operator"]>("Operator", ["+","-","!","~","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
+    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperationIdentity & { readonly kind: "bigint-operator" })["operator"]>("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
     .finish((field_operator) => ({ kind: "bigint-operator", operator: field_operator })));
   const work_OperationIdentity_string_operator: TirRecordCodec<OperationIdentity & { readonly kind: "string-operator" }> = defineRecord<OperationIdentity & { readonly kind: "string-operator" }>("OperationIdentity#string-operator", "OperationIdentity", { field: "kind", value: "string-operator" }, "string-operator", null, null, fields => fields
     .field("operator", "StringOperator", value => scalarWork("StringOperator", value.operator), literalReader<(OperationIdentity & { readonly kind: "string-operator" })["operator"]>("StringOperator", ["+","==","!=","===","!==","<","<=",">",">="]))
@@ -112,12 +115,41 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
   const work_OperationIdentity_absence_test: TirRecordCodec<OperationIdentity & { readonly kind: "absence-test" }> = defineRecord<OperationIdentity & { readonly kind: "absence-test" }>("OperationIdentity#absence-test", "OperationIdentity", { field: "kind", value: "absence-test" }, "absence-test", null, null, fields => fields
     .field("negated", "boolean", value => scalarWork("boolean", value.negated), booleanReader)
     .finish((field_negated) => ({ kind: "absence-test", negated: field_negated })));
+  type ArrayExtent = Extract<OperationIdentity, { readonly kind: "array-extent" }>;
+  const arrayExtent = defineRecord<ArrayExtent>("OperationIdentity#array-extent", "OperationIdentity", { field: "kind", value: "array-extent" },
+    "array-extent", null, null, fields => fields
+      .field("declaration", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.declaration), lazyReader(() => read.work_ItemNodeRef.reader))
+      .field("holding", "ReceiverAccess", value => scalarWork("ReceiverAccess", value.holding), literalReader<ArrayExtent["holding"]>("ReceiverAccess", ["in-place", "by-reference"]))
+      .finish((declaration, holding) => ({ kind: "array-extent", declaration, holding })));
   const work_OperationIdentity_object_construction: TirRecordCodec<OperationIdentity & { readonly kind: "object-construction" | "array-construction" }> = defineRecord<OperationIdentity & { readonly kind: "object-construction" | "array-construction" }>("OperationIdentity#object-construction", "OperationIdentity", { field: "kind", value: "object-construction" }, "object-construction", null, null, fields => fields
     .field("parts", "[ConstructionPartDecision]", value => sequenceWork("[ConstructionPartDecision]", value.parts, actual => read.work_ConstructionPartDecision.write(actual)), sequenceReader("[ConstructionPartDecision]", lazyReader(() => read.work_ConstructionPartDecision.reader)))
     .finish((field_parts) => ({ kind: "object-construction", parts: field_parts })));
   const work_OperationIdentity_array_construction: TirRecordCodec<OperationIdentity & { readonly kind: "object-construction" | "array-construction" }> = defineRecord<OperationIdentity & { readonly kind: "object-construction" | "array-construction" }>("OperationIdentity#array-construction", "OperationIdentity", { field: "kind", value: "array-construction" }, "array-construction", null, null, fields => fields
     .field("parts", "[ConstructionPartDecision]", value => sequenceWork("[ConstructionPartDecision]", value.parts, actual => read.work_ConstructionPartDecision.write(actual)), sequenceReader("[ConstructionPartDecision]", lazyReader(() => read.work_ConstructionPartDecision.reader)))
     .finish((field_parts) => ({ kind: "array-construction", parts: field_parts })));
+  const nativeElement = defineRecord<Extract<NativeArrayConstructionPart, { readonly kind: "element" }>>("NativeArrayConstructionPart#element", "NativeArrayConstructionPart", { field: "kind", value: "element" }, "element", null, null,
+    fields => fields
+      .field("source", "NodeRef", value => read.work_NodeRef.write(value.source), lazyReader(() => read.work_NodeRef.reader))
+      .field("component", "?number", value => nullableWork(value.component, actual => scalarWork("number", actual)), nullableReader(numberReader))
+      .field("embedding", "EmbeddingDecision", value => read.work_EmbeddingDecision.write(value.embedding), lazyReader(() => read.work_EmbeddingDecision.reader))
+      .finish((source, component, embedding) => ({ kind: "element", source, component, embedding })));
+  const nativeSpread = defineRecord<Extract<NativeArrayConstructionPart, { readonly kind: "spread" }>>("NativeArrayConstructionPart#spread", "NativeArrayConstructionPart", { field: "kind", value: "spread" }, "spread", null, null,
+    fields => fields
+      .field("source", "NodeRef", value => read.work_NodeRef.write(value.source), lazyReader(() => read.work_NodeRef.reader))
+      .finish(source => ({ kind: "spread", source })));
+  const nativePart = unionRecord<NativeArrayConstructionPart>("NativeArrayConstructionPart",
+    value => value.kind === "element" ? nativeElement.write(value) : nativeSpread.write(value),
+    () => [nativeElement.reader, nativeSpread.reader]);
+  const exactArray = defineRecord<NativeArrayConstructionOperation>("OperationIdentity#exact-array-construction", "OperationIdentity",
+    { field: "kind", value: "exact-array-construction" }, "exact-array-construction", null, null, fields => fields
+      .field("extent", "NativeIntegerPrimitive", value => scalarWork("NativeIntegerPrimitive", value.extent),
+        literalReader<NativeArrayConstructionOperation["extent"]>("NativeIntegerPrimitive", ["int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64", "int128", "uint128", "native-int", "native-uint"]))
+      .field("holding", "ReceiverAccess", value => scalarWork("ReceiverAccess", value.holding), literalReader<NativeArrayConstructionOperation["holding"]>("ReceiverAccess", ["in-place", "by-reference"]))
+      .field("extentFailure", "CheckFailure", value => scalarWork("CheckFailure", value.extentFailure), literalReader<NativeArrayConstructionOperation["extentFailure"]>("CheckFailure", ["unwind", "abort"]))
+      .field("allocationFailure", "CheckFailure", value => scalarWork("CheckFailure", value.allocationFailure), literalReader<NativeArrayConstructionOperation["allocationFailure"]>("CheckFailure", ["unwind", "abort"]))
+      .field("parts", "[NativeArrayConstructionPart]", value => sequenceWork("[NativeArrayConstructionPart]", value.parts, part => nativePart.write(part)),
+        sequenceReader("[NativeArrayConstructionPart]", lazyReader(() => nativePart.reader)))
+      .finish((extent, holding, extentFailure, allocationFailure, parts) => ({ kind: "exact-array-construction", extent, holding, extentFailure, allocationFailure, parts })));
   const work_OperationIdentity_protocol: TirRecordCodec<OperationIdentity & { readonly kind: "protocol" }> = defineRecord<OperationIdentity & { readonly kind: "protocol" }>("OperationIdentity#protocol", "OperationIdentity", { field: "kind", value: "protocol" }, "protocol", null, null, fields => fields
     .field("protocol", "ProtocolKind", value => scalarWork("ProtocolKind", value.protocol), literalReader<(OperationIdentity & { readonly kind: "protocol" })["protocol"]>("ProtocolKind", ["iterate","await","yield","delegate","dispose","spread","argument-passing","pointer"]))
     .field("asynchronous", "boolean", value => scalarWork("boolean", value.asynchronous), booleanReader)
@@ -194,6 +226,11 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("rule", "'candidate", value => scalarWork("'candidate", value.rule), literalReader<(DeferredInvocation & { readonly rule: "candidate" })["rule"]>("'candidate", ["candidate"]))
     .field("input", "CandidateInput", value => work_CandidateInput.write(value.input), lazyReader(() => work_CandidateInput.reader))
     .finish((field_rule, field_input) => ({ rule: field_rule, input: field_input })));
+  const authoredCandidateInvocation = defineRecord<Extract<DeferredInvocation, { readonly rule: "authored-candidate" }>>(
+    "DeferredInvocation@rule=authored-candidate", "DeferredInvocation", { field: "rule", value: "authored-candidate" }, "DeferredInvocation", null, null, fields => fields
+      .field("rule", "'authored-candidate", value => scalarWork("'authored-candidate", value.rule), literalReader<"authored-candidate">("'authored-candidate", ["authored-candidate"]))
+      .field("input", "AuthoredCandidateInput", value => authoredCandidateInput.write(value.input), lazyReader(() => authoredCandidateInput.reader))
+      .finish((rule, input) => ({ rule, input })));
   const work_DeferredInvocation_rule_operator: TirRecordCodec<DeferredInvocation & { readonly rule: "operator" }> = defineRecord<DeferredInvocation & { readonly rule: "operator" }>("DeferredInvocation@rule=operator", "DeferredInvocation", { field: "rule", value: "operator" }, "DeferredInvocation", null, null, fields => fields
     .field("rule", "'operator", value => scalarWork("'operator", value.rule), literalReader<(DeferredInvocation & { readonly rule: "operator" })["rule"]>("'operator", ["operator"]))
     .field("input", "OperatorInput", value => work_OperatorInput.write(value.input), lazyReader(() => work_OperatorInput.reader))
@@ -243,21 +280,29 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
     .field("receiver", "TypeEvidence", value => read.work_TypeEvidence.write(value.receiver), lazyReader(() => read.work_TypeEvidence.reader))
     .field("key", "MemberKey", value => read.work_MemberKey.write(value.key), lazyReader(() => read.work_MemberKey.reader))
-    .field("access", "AccessRole", value => scalarWork("AccessRole", value.access), literalReader<(MemberInput)["access"]>("AccessRole", ["read","write","call"]))
+    .field("access", "AccessRole", value => scalarWork("AccessRole", value.access), literalReader<MemberInput["access"]>("AccessRole", ["read","write","read-write","call"]))
     .field("origins", "[MemberOrigin]", value => sequenceWork("[MemberOrigin]", value.origins, actual => read.work_MemberOrigin.write(actual)), sequenceReader("[MemberOrigin]", lazyReader(() => read.work_MemberOrigin.reader)))
     .finish((field_context, field_receiver, field_key, field_access, field_origins) => ({ context: field_context, receiver: field_receiver, key: field_key, access: field_access, origins: field_origins })));
   const work_IndexInput: TirRecordCodec<IndexInput> = defineRecord<IndexInput>("IndexInput", "IndexInput", null, "IndexInput", null, null, fields => fields
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
     .field("receiver", "TypeEvidence", value => read.work_TypeEvidence.write(value.receiver), lazyReader(() => read.work_TypeEvidence.reader))
     .field("key", "TypeEvidence", value => read.work_TypeEvidence.write(value.key), lazyReader(() => read.work_TypeEvidence.reader))
-    .field("access", "AccessRole", value => scalarWork("AccessRole", value.access), literalReader<(IndexInput)["access"]>("AccessRole", ["read","write","call"]))
-    .finish((field_context, field_receiver, field_key, field_access) => ({ context: field_context, receiver: field_receiver, key: field_key, access: field_access })));
+    .field("access", "AccessRole", value => scalarWork("AccessRole", value.access), literalReader<IndexInput["access"]>("AccessRole", ["read","write","read-write"]))
+    .field("result", "t", value => referenceWork("t", value.result), typeReader)
+    .finish((field_context, field_receiver, field_key, field_access, field_result) => ({ context: field_context, receiver: field_receiver, key: field_key, access: field_access, result: field_result })));
   const work_LiteralConstructionInput: TirRecordCodec<LiteralConstructionInput> = defineRecord<LiteralConstructionInput>("LiteralConstructionInput", "LiteralConstructionInput", null, "LiteralConstructionInput", null, null, fields => fields
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
     .field("construction", "ConstructionKind", value => scalarWork("ConstructionKind", value.construction), literalReader<(LiteralConstructionInput)["construction"]>("ConstructionKind", ["object","array"]))
     .field("parts", "[LiteralConstructionPart]", value => sequenceWork("[LiteralConstructionPart]", value.parts, actual => read.work_LiteralConstructionPart.write(actual)), sequenceReader("[LiteralConstructionPart]", lazyReader(() => read.work_LiteralConstructionPart.reader)))
     .field("destination", "?TypeEvidence", value => nullableWork(value.destination, actual => read.work_TypeEvidence.write(actual)), nullableReader(lazyReader(() => read.work_TypeEvidence.reader)))
-    .finish((field_context, field_construction, field_parts, field_destination) => ({ context: field_context, construction: field_construction, parts: field_parts, destination: field_destination })));
+    .field("result", "TypeEvidence", value => read.work_TypeEvidence.write(value.result), lazyReader(() => read.work_TypeEvidence.reader))
+    .finish((field_context, field_construction, field_parts, field_destination, field_result) => ({ context: field_context, construction: field_construction, parts: field_parts, destination: field_destination, result: field_result })));
+  const authoredCandidateInput = defineRecord<AuthoredCandidateInput>("AuthoredCandidateInput", "AuthoredCandidateInput", null, "AuthoredCandidateInput", null, null, fields => fields
+    .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
+    .field("implementation", "def", value => referenceWork("def", value.implementation), definitionReader)
+    .field("callee", "TypeEvidence", value => read.work_TypeEvidence.write(value.callee), lazyReader(() => read.work_TypeEvidence.reader))
+    .field("arguments", "[CandidateArgument]", value => sequenceWork("[CandidateArgument]", value.arguments, actual => work_CandidateArgument.write(actual)), sequenceReader("[CandidateArgument]", lazyReader(() => work_CandidateArgument.reader)))
+    .finish((context, implementation, callee, arguments_) => ({ context, implementation, callee, arguments: arguments_ })));
   const work_CandidateInput: TirRecordCodec<CandidateInput> = defineRecord<CandidateInput>("CandidateInput", "CandidateInput", null, "CandidateInput", null, null, fields => fields
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
     .field("kind", "ApplicationKind", value => scalarWork("ApplicationKind", value.kind), literalReader<(CandidateInput)["kind"]>("ApplicationKind", ["call","construct","accessor-get","accessor-set"]))
@@ -280,16 +325,19 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("ordinal", "number", value => scalarWork("number", value.ordinal), numberReader)
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .field("advertised", "HirCallableEndpoint", value => read.work_HirCallableEndpoint.write(value.advertised), lazyReader(() => read.work_HirCallableEndpoint.reader))
+    .field("advertisedSignature", "sig", value => referenceWork("sig", value.advertisedSignature), signatureReader)
     .field("api", "HirCallableEndpoint", value => read.work_HirCallableEndpoint.write(value.api), lazyReader(() => read.work_HirCallableEndpoint.reader))
+    .field("apiSignature", "sig", value => referenceWork("sig", value.apiSignature), signatureReader)
     .field("bindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.bindings), value.advertised.declaration), lazyReader(() => read.work_BindingVector.reader))
     .field("conditionalFailure", "?Diagnostic", value => nullableWork(value.conditionalFailure, actual => read.work_Diagnostic.write(actual)), nullableReader(lazyReader(() => read.work_Diagnostic.reader)))
-    .finish((field_ordinal, field_declaration, field_advertised, field_api, field_bindings, field_conditionalFailure) => ({
-      ordinal: field_ordinal, declaration: field_declaration, advertised: field_advertised, api: field_api, bindings: field_bindings,
+    .finish((field_ordinal, field_declaration, field_advertised, field_advertisedSignature, field_api, field_apiSignature, field_bindings, field_conditionalFailure) => ({
+      ordinal: field_ordinal, declaration: field_declaration, advertised: field_advertised, advertisedSignature: field_advertisedSignature,
+      api: field_api, apiSignature: field_apiSignature, bindings: field_bindings,
       conditionalFailure: field_conditionalFailure,
     })));
   const work_OperatorInput: TirRecordCodec<OperatorInput> = defineRecord<OperatorInput>("OperatorInput", "OperatorInput", null, "OperatorInput", null, null, fields => fields
     .field("context", "RuleContext", value => work_RuleContext.write(value.context), lazyReader(() => work_RuleContext.reader))
-    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperatorInput)["operator"]>("Operator", ["+","-","!","~","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
+    .field("operator", "Operator", value => scalarWork("Operator", value.operator), literalReader<(OperatorInput)["operator"]>("Operator", ["+","-","!","~","++","--","typeof","void","delete","*","/","%","**","&","|","^","<<",">>",">>>","<","<=",">",">=","==","!=","===","!==","in","instanceof"]))
     .field("operands", "[TypeEvidence]", value => sequenceWork("[TypeEvidence]", value.operands, actual => read.work_TypeEvidence.write(actual)), sequenceReader("[TypeEvidence]", lazyReader(() => read.work_TypeEvidence.reader)))
     .field("permissionScope", "?NodeRef", value => nullableWork(value.permissionScope, actual => read.work_NodeRef.write(actual)), nullableReader(lazyReader(() => read.work_NodeRef.reader)))
     .finish((field_context, field_operator, field_operands, field_permissionScope) => ({ context: field_context, operator: field_operator, operands: field_operands, permissionScope: field_permissionScope })));
@@ -375,8 +423,10 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "string-operator": return work_OperationIdentity_string_operator.write(value);
       case "boolean-operator": return work_OperationIdentity_boolean_operator.write(value);
       case "absence-test": return work_OperationIdentity_absence_test.write(value);
+      case "array-extent": return arrayExtent.write(value);
       case "object-construction": return work_OperationIdentity_object_construction.write(value);
       case "array-construction": return work_OperationIdentity_array_construction.write(value);
+      case "exact-array-construction": return exactArray.write(value);
       case "protocol": return work_OperationIdentity_protocol.write(value);
       case "conversion": return work_OperationIdentity_conversion.write(value);
       case "library": return work_OperationIdentity_library.write(value);
@@ -388,7 +438,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "type-query": return work_OperationIdentity_type_query.write(value);
       case "discard": return work_OperationIdentity_discard.write(value);
     }
-  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
+  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, arrayExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
   const work_DeferredInvocation: TirRecordCodec<DeferredInvocation> = unionRecord<DeferredInvocation>("DeferredInvocation", (value: DeferredInvocation): TirTypedRecordWork => {
     switch (value.rule) {
       case "embed": return work_DeferredInvocation_rule_embed.write(value);
@@ -398,6 +448,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "index": return work_DeferredInvocation_rule_index.write(value);
       case "construct-literal": return work_DeferredInvocation_rule_construct_literal.write(value);
       case "candidate": return work_DeferredInvocation_rule_candidate.write(value);
+      case "authored-candidate": return authoredCandidateInvocation.write(value);
       case "operator": return work_DeferredInvocation_rule_operator.write(value);
       case "literal-fit": return work_DeferredInvocation_rule_literal_fit.write(value);
       case "protocol": return work_DeferredInvocation_rule_protocol.write(value);
@@ -406,6 +457,6 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "core": return work_DeferredInvocation_rule_core.write(value);
       case "closure": return work_DeferredInvocation_rule_closure.write(value);
     }
-  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
-  return { work_ClosureCaptureEvidence, work_ClosureInput, work_DeferredInvocation_rule_closure, work_OperationIdentity_native_operator, work_OperationIdentity_bigint_operator, work_OperationIdentity_string_operator, work_OperationIdentity_boolean_operator, work_OperationIdentity_absence_test, work_OperationIdentity_object_construction, work_OperationIdentity_array_construction, work_OperationIdentity_protocol, work_OperationIdentity_conversion, work_OperationIdentity_library, work_OperationIdentity_core, work_OperationIdentity_pointer_address, work_OperationIdentity_pointer_read, work_OperationIdentity_pointer_write, work_OperationIdentity_pointer_offset, work_OperationIdentity_type_query, work_OperationIdentity_discard, work_CorrespondenceStep, work_DeferredDecision, work_DeferredInvocation_rule_embed, work_DeferredInvocation_rule_domain_fit, work_DeferredInvocation_rule_memory_equivalent, work_DeferredInvocation_rule_member, work_DeferredInvocation_rule_index, work_DeferredInvocation_rule_construct_literal, work_DeferredInvocation_rule_candidate, work_DeferredInvocation_rule_operator, work_DeferredInvocation_rule_literal_fit, work_DeferredInvocation_rule_protocol, work_DeferredInvocation_rule_refinement, work_DeferredInvocation_rule_library, work_DeferredInvocation_rule_core, work_RuleContext, work_EmbedInput, work_DomainFitInput, work_MemoryEquivalentInput, work_MemberInput, work_IndexInput, work_LiteralConstructionInput, work_CandidateInput, work_CandidateArgument, work_CandidateEndpoint, work_OperatorInput, work_LiteralFitInput, work_ProtocolInput, work_RefinementInput, work_LibraryInput, work_CoreInput, work_OperationIdentity, work_DeferredInvocation };
+  }, () => [work_DeferredInvocation_rule_embed.reader, work_DeferredInvocation_rule_domain_fit.reader, work_DeferredInvocation_rule_memory_equivalent.reader, work_DeferredInvocation_rule_member.reader, work_DeferredInvocation_rule_index.reader, work_DeferredInvocation_rule_construct_literal.reader, work_DeferredInvocation_rule_candidate.reader, authoredCandidateInvocation.reader, work_DeferredInvocation_rule_operator.reader, work_DeferredInvocation_rule_literal_fit.reader, work_DeferredInvocation_rule_protocol.reader, work_DeferredInvocation_rule_refinement.reader, work_DeferredInvocation_rule_library.reader, work_DeferredInvocation_rule_core.reader, work_DeferredInvocation_rule_closure.reader]);
+  return { work_ClosureCaptureEvidence, work_ClosureInput, work_DeferredInvocation_rule_closure, work_OperationIdentity_native_operator, work_OperationIdentity_bigint_operator, work_OperationIdentity_string_operator, work_OperationIdentity_boolean_operator, work_OperationIdentity_absence_test, work_OperationIdentity_object_construction, work_OperationIdentity_array_construction, work_OperationIdentity_protocol, work_OperationIdentity_conversion, work_OperationIdentity_library, work_OperationIdentity_core, work_OperationIdentity_pointer_address, work_OperationIdentity_pointer_read, work_OperationIdentity_pointer_write, work_OperationIdentity_pointer_offset, work_OperationIdentity_type_query, work_OperationIdentity_discard, work_CorrespondenceStep, work_DeferredDecision, work_DeferredInvocation_rule_embed, work_DeferredInvocation_rule_domain_fit, work_DeferredInvocation_rule_memory_equivalent, work_DeferredInvocation_rule_member, work_DeferredInvocation_rule_index, work_DeferredInvocation_rule_construct_literal, work_DeferredInvocation_rule_candidate, work_DeferredInvocation_rule_operator, work_DeferredInvocation_rule_literal_fit, work_DeferredInvocation_rule_protocol, work_DeferredInvocation_rule_refinement, work_DeferredInvocation_rule_library, work_DeferredInvocation_rule_core, work_RuleContext, work_EmbedInput, work_DomainFitInput, work_MemoryEquivalentInput, work_MemberInput, work_IndexInput, work_LiteralConstructionInput, work_CandidateInput, work_CandidateArgument, work_CandidateEndpoint, work_OperatorInput, work_LiteralFitInput, work_ProtocolInput, work_RefinementInput, work_LibraryInput, work_CoreInput, work_OperationIdentity, exactArray, work_DeferredInvocation };
 };

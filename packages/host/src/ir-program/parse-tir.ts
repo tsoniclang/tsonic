@@ -1,13 +1,14 @@
-import type { DefId, BodyId, NodeId, LocalId, TyId, SigId, SourceNodeRef, LocalRef } from "../ids/contract.js";
+import type { DefId, BodyId, ItemNodeRef, NodeId, LocalId, TyId, SigId, SourceNodeRef, LocalRef } from "../ids/contract.js";
 import type { BindingVector, ArtifactBindings, BodyInstance, TypeEvidence } from "../ir-types/contract.js";
-import type { BodyRoot, ImportTarget, HirLexicalScope, ParameterDeclaration } from "../ir-hir/contract.js";
+import type { ImportTarget, HirLexicalScope } from "../ir-hir/contract.js";
 import type { BodyCaptureRow, FlowRole, EmbeddingDecision, MemberDecision, ApplicationDecision, OperationDecision, OperationIdentity, DeferredDecision, RefinementDecision } from "../ir-infer/contract.js";
-import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TypedPhase, TirLocal, TirBody } from "../ir-tir/contract.js";
+import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
-import type { SyntaxValue, SyntaxReadPorts } from "./parse-syntax-values.js";
+import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirOrdinaryApplication, TirVirtualCallee } from "../ir-tir/contract.js";
+import type { ChapterReadPorts, SyntaxValue } from "./parse-syntax-values.js";
 import { delimiter, readString, readNumber, choice, readBoolean, readStringChoice, readSignatureId, openRecord, closeRecord, readDefinitionId, readBodyId, readTypeId, readNodeId, readLocalId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeEvidenceText, readBindings, readArtifactBindings, readInstance } from "./parse-types.js";
-import { readSourceNodeRef, readLocalRef } from "./parse-diagnostics.js";
+import { readItemNodeRef, readSourceNodeRef, readLocalRef } from "./parse-diagnostics.js";
 import { readHirLexicalScopeText, readImportTargetText } from "./parse-core.js";
 import { readBodyCaptureRowText, readDeferredDecisionText, readEmbeddingDecisionText, readMemberDecisionText, readApplicationDecisionText, readBackedIdentityText, readConversionIdentityText, readOperationDecisionWith, readOperationIdentityText, readRefinementDecisionText } from "./parse-inference.js";
 import { resolveSyntaxValue, finishSyntaxRecord, readSyntaxReference } from "./parse-syntax-values.js";
@@ -62,11 +63,27 @@ export function readTirDemandText<Root>(cursor: Cursor, finish: (value: TirDeman
     }));
 }
 
+function readEnumResolutionFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TirEnumResolution) => TextStep<Root>): TextStep<Root> {
+  return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+    fieldText<ArtifactBindings, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readArtifactBindings, done), bindings =>
+      fieldText<readonly SourceNodeRef[], Root>(cursor, fields, "aliases",
+        (next, done) => arrayText(next, (entry, accept) => atomicText(entry, readSourceNodeRef, accept), done), aliases =>
+          atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: "enum-member", declaration, bindings, aliases }, finish)))));
+}
+
+export function readEnumResolutionText<Root>(cursor: Cursor, finish: (value: TirEnumResolution) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "enum-member"), fields => readEnumResolutionFields(cursor, fields, finish));
+}
+
 export function readTirResolutionText<Root>(cursor: Cursor, finish: (value: TirResolution) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["local","definition","module","error"]), label =>
+  return atomicText(cursor, next => choice(next, ["local","definition","static","enum-member","initializer-constant","layout-descriptor","module","error","intrinsic-value"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
+        case "intrinsic-value":
+          return fieldText<"undefined", Root>(cursor, fields, "intrinsic",
+            (next, done) => atomicText(next, value => readStringChoice(value, ["undefined"]), done), intrinsic =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, intrinsic }, finish)));
         case "local":
           return fieldText<LocalRef, Root>(cursor, fields, "local", (next, done) => atomicText(next, readLocalRef, done), localValue =>
     atomicText(cursor, next => closeRecord(next, fields), () =>
@@ -76,6 +93,22 @@ export function readTirResolutionText<Root>(cursor: Cursor, finish: (value: TirR
     fieldText<readonly SourceNodeRef[], Root>(cursor, fields, "aliases", (next, done) => arrayText(next, (next, done) => atomicText(next, readSourceNodeRef, done), done), aliasesValue =>
       atomicText(cursor, next => closeRecord(next, fields), () =>
           acceptText({ kind: label, definition: definitionValue, aliases: aliasesValue }, finish))));
+        case "static":
+          return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+            fieldText<readonly SourceNodeRef[], Root>(cursor, fields, "aliases",
+              (next, done) => arrayText(next, (entry, accept) => atomicText(entry, readSourceNodeRef, accept), done), aliases =>
+                atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration, aliases }, finish))));
+        case "enum-member":
+          return readEnumResolutionFields(cursor, fields, finish);
+        case "initializer-constant":
+          return fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+            fieldText<readonly SourceNodeRef[], Root>(cursor, fields, "aliases",
+              (next, done) => arrayText(next, (entry, accept) => atomicText(entry, readSourceNodeRef, accept), done), aliases =>
+                fieldText<BodyInstance, Root>(cursor, fields, "initializer", (next, done) => atomicText(next, readInstance, done), initializer =>
+                  atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, declaration, aliases, initializer }, finish)))));
+        case "layout-descriptor":
+          return fieldText<SourceNodeRef, Root>(cursor, fields, "descriptor", (next, done) => atomicText(next, readSourceNodeRef, done), descriptor =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, descriptor }, finish)));
         case "module":
           return fieldText<ImportTarget, Root>(cursor, fields, "target", readImportTargetText, targetValue =>
     atomicText(cursor, next => closeRecord(next, fields), () =>
@@ -108,13 +141,37 @@ export function readTargetAccessText<Root>(cursor: Cursor, finish: (value: Targe
     }));
 }
 
+function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirOrdinaryApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "ClassCallQualifier"), fields =>
+    fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
+      fieldText<NodeId | null, Root>(cursor, fields, "sequenceTerminal",
+        (next, done) => nullableText(next, (next, done) => atomicText(next, readNodeId, done), done), sequenceTerminal =>
+        atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node, sequenceTerminal }, finish)))));
+}
+
+export function readVirtualCalleeText<Root>(cursor: Cursor, finish: (value: TirVirtualCallee) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TirVirtualCallee"), fields =>
+    fieldText<ApplicationDecision, Root>(cursor, fields, "decision", readApplicationDecisionText, decision =>
+      fieldText<NodeId, Root>(cursor, fields, "receiver", (next, done) => atomicText(next, readNodeId, done), receiver =>
+        fieldText<TyId, Root>(cursor, fields, "carrier", (next, done) => atomicText(next, readTypeId, done), carrier =>
+          atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ decision, receiver, carrier }, finish))))));
+}
+
 export function readTirApplicationText<Root>(cursor: Cursor, finish: (value: TirApplication) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TirApplication"), fields =>
-    fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, calleeValue =>
-    fieldText<NodeId | null, Root>(cursor, fields, "receiver", (next, done) => nullableText(next, (next, done) => atomicText(next, readNodeId, done), done), receiverValue =>
-      fieldText<readonly (TirArgument)[], Root>(cursor, fields, "arguments", (next, done) => arrayText(next, readTirArgumentText, done), argumentsValue =>
-        atomicText(cursor, next => closeRecord(next, fields), () =>
-            acceptText({ callee: calleeValue, receiver: receiverValue, arguments: argumentsValue }, finish))))));
+  return atomicText(cursor, next => choice(next, ["TirApplication", "TirVirtualApplication"]), kind =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set<string>() };
+      const arguments_ = (done: (value: readonly TirArgument[]) => TextStep<Root>) =>
+        fieldText<readonly TirArgument[], Root>(cursor, fields, "arguments", (next, accept) => arrayText(next, readTirArgumentText, accept), value =>
+          atomicText(cursor, next => closeRecord(next, fields), () => done(value)));
+      return kind === "TirVirtualApplication"
+        ? fieldText<TirVirtualCallee, Root>(cursor, fields, "callee", readVirtualCalleeText, callee =>
+          arguments_(arguments_ => acceptText({ kind: "virtual", callee, arguments: arguments_ }, finish)))
+        : fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, callee =>
+          fieldText<TirOrdinaryApplication["receiver"], Root>(cursor, fields, "receiver",
+            (next, done) => nullableText(next, readClassCallQualifier, done), receiver =>
+              arguments_(arguments_ => acceptText({ callee, receiver, arguments: arguments_ }, finish))));
+    }));
 }
 
 export function readTirProtocolText<Root>(cursor: Cursor, finish: (value: TirProtocol) => TextStep<Root>): TextStep<Root> {
@@ -249,15 +306,22 @@ export function readTirRestPartText<Root>(cursor: Cursor, finish: (value: TirRes
 }
 
 export function readTypedValueText<Root>(cursor: Cursor, finish: (value: TypedValue) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TypedValue"), fields =>
-    fieldText<TyId, Root>(cursor, fields, "type", (next, done) => atomicText(next, readTypeId, done), typeValue =>
+  return atomicText(cursor, next => openRecord(next, "TypedValue"), fields => readTypedValueFields(cursor, fields, finish));
+}
+
+export function readTypedValueFields<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedValue) => TextStep<Root>): TextStep<Root> {
+  return readTypedValuePayload(cursor, fields, value => atomicText(cursor, next => closeRecord(next, fields), () => acceptText(value, finish)));
+}
+
+export function readTypedValuePayload<Root>(cursor: Cursor, fields: RecordFields, finish: (value: TypedValue) => TextStep<Root>): TextStep<Root> {
+  return fieldText<TyId, Root>(cursor, fields, "type", (next, done) => atomicText(next, readTypeId, done), typeValue =>
     fieldText<TyId, Root>(cursor, fields, "convertedType", (next, done) => atomicText(next, readTypeId, done), convertedTypeValue =>
       fieldText<ConversionDecision, Root>(cursor, fields, "conversion", readConversionDecisionText, conversionValue =>
         fieldText<RefinementDecision | null, Root>(cursor, fields, "narrowing", (next, done) => nullableText(next, readRefinementDecisionText, done), narrowingValue =>
           fieldText<number | null, Root>(cursor, fields, "evidenceIndex", (next, done) => nullableText(next, (next, done) => atomicText(next, readNumber, done), done), evidenceIndexValue =>
             fieldText<TirDemand, Root>(cursor, fields, "demand", readTirDemandText, demandValue =>
-              atomicText(cursor, next => closeRecord(next, fields), () =>
-                  acceptText({ type: typeValue, convertedType: convertedTypeValue, conversion: conversionValue, narrowing: narrowingValue, evidenceIndex: evidenceIndexValue, demand: demandValue }, finish)))))))));
+              acceptText({ type: typeValue, convertedType: convertedTypeValue, conversion: conversionValue, narrowing: narrowingValue,
+                evidenceIndex: evidenceIndexValue, demand: demandValue }, finish)))))));
 }
 
 export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal) => TextStep<Root>): TextStep<Root> {
@@ -273,9 +337,26 @@ export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal)
                     acceptText({ id: idValue, declaration: declarationValue, name: nameValue, role: roleValue, capturedFrom: capturedFromValue, mutable: mutableValue, storage: storageValue }, finish))))))))));
 }
 
-export function readTirBodyText<Root>(cursor: Cursor, ports: SyntaxReadPorts, finish: (value: SyntaxValue<TirBody>) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TirBody"), fields =>
-    fieldText<BodyId, Root>(cursor, fields, "body", (next, done) => atomicText(next, readBodyId, done), bodyValue =>
+export function readClassReceiverText<Root>(cursor: Cursor, finish: (value: TirClassReceiver) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TirClassReceiver"), fields =>
+    fieldText<ItemNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readItemNodeRef, done), declaration =>
+    fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storage =>
+    atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ declaration, storage }, finish)))));
+}
+
+export function readTirBodyText<Root>(cursor: Cursor, chapter: ChapterReadPorts, finish: (value: SyntaxValue<TirBody>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => choice(next, ["TirBody", "TirClassBody"]), label =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set() };
+      const read = (classReceiver: TirClassReceiver | undefined) => readBodyFields(cursor, fields, chapter, classReceiver, finish);
+      return label === "TirClassBody" ? fieldText<TirClassReceiver, Root>(cursor, fields, "classReceiver", readClassReceiverText, read)
+        : read(undefined);
+    }));
+}
+
+function readBodyFields<Root>(cursor: Cursor, fields: RecordFields, chapter: ChapterReadPorts, classReceiver: TirClassReceiver | undefined,
+  finish: (value: SyntaxValue<TirBody>) => TextStep<Root>): TextStep<Root> {
+  return fieldText<BodyId, Root>(cursor, fields, "body", (next, done) => atomicText(next, readBodyId, done), bodyValue =>
     fieldText<DefId, Root>(cursor, fields, "owner", (next, done) => atomicText(next, readDefinitionId, done), ownerValue =>
     fieldText<ArtifactBindings, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readArtifactBindings, done), bindingsValue =>
     fieldText<BindingVector, Root>(cursor, fields, "lexicalBindings", (next, done) => atomicText(next, readBindings, done), lexicalBindingsValue =>
@@ -284,9 +365,9 @@ export function readTirBodyText<Root>(cursor: Cursor, ports: SyntaxReadPorts, fi
     fieldText<TyId, Root>(cursor, fields, "completion", (next, done) => atomicText(next, readTypeId, done), completionValue =>
     fieldText<TyId | null, Root>(cursor, fields, "yielded", (next, done) => nullableText(next, (next, done) => atomicText(next, readTypeId, done), done), yieldedValue =>
     fieldText<TyId | null, Root>(cursor, fields, "sent", (next, done) => nullableText(next, (next, done) => atomicText(next, readTypeId, done), done), sentValue =>
-    fieldText<readonly SyntaxValue<ParameterDeclaration<TypedPhase>>[], Root>(cursor, fields, "params", (next, done) => arrayText(next, (current, accept) => readSyntaxReference(current, ports.ParameterDeclaration, accept), done), paramsValue =>
+    fieldText<readonly SyntaxValue<TirFormal>[], Root>(cursor, fields, "params", (next, done) => arrayText(next, (current, accept) => readSyntaxReference(current, chapter.formal, accept), done), paramsValue =>
     fieldText<readonly (TirLocal)[], Root>(cursor, fields, "locals", (next, done) => arrayText(next, readTirLocalText, done), localsValue =>
-    fieldText<SyntaxValue<BodyRoot<TypedPhase>>, Root>(cursor, fields, "root", (next, done) => readSyntaxReference(next, ports.BodyRoot, done), rootValue =>
+    fieldText<SyntaxValue<TirBodyRoot>, Root>(cursor, fields, "root", (next, done) => readSyntaxReference(next, chapter.bodyRoot, done), rootValue =>
     fieldText<readonly (BodyId)[], Root>(cursor, fields, "nestedBodies", (next, done) => arrayText(next, (next, done) => atomicText(next, readBodyId, done), done), nestedBodiesValue =>
     fieldText<readonly (BodyCaptureRow)[], Root>(cursor, fields, "captures", (next, done) => arrayText(next, readBodyCaptureRowText, done), capturesValue =>
     fieldText<readonly (HirLexicalScope)[], Root>(cursor, fields, "scopes", (next, done) => arrayText(next, readHirLexicalScopeText, done), scopesValue =>
@@ -294,6 +375,6 @@ export function readTirBodyText<Root>(cursor: Cursor, ports: SyntaxReadPorts, fi
     fieldText<boolean, Root>(cursor, fields, "asynchronous", (next, done) => atomicText(next, readBoolean, done), asynchronousValue =>
     fieldText<boolean, Root>(cursor, fields, "generator", (next, done) => atomicText(next, readBoolean, done), generatorValue =>
     finishSyntaxRecord<TirBody, Root>(cursor, fields, {
-      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue })),
-    }, finish))))))))))))))))))));
+      resolve: () => resolveSyntaxValue(rootValue, root => ({ body: bodyValue, owner: ownerValue, bindings: bindingsValue, lexicalBindings: lexicalBindingsValue, dependence: dependenceValue, signature: signatureValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, ...(classReceiver === undefined ? {} : { classReceiver }), params: paramsValue.map(parameter => parameter.resolve()), locals: localsValue, root: root, nestedBodies: nestedBodiesValue, captures: capturesValue, scopes: scopesValue, evidence: evidenceValue, asynchronous: asynchronousValue, generator: generatorValue })),
+    }, finish)))))))))))))))))));
 }

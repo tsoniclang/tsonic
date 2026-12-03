@@ -19,6 +19,7 @@ export interface SummaryLimits {
 }
 
 export interface DeclaredSummaryDeps {
+  readonly account: DataflowAccount;
   readonly signature: Signature;
   readonly parameters: readonly ParameterMapping[];
   readonly source: SourceNodeRef;
@@ -32,7 +33,7 @@ export type DeclaredSummaryInput = { readonly execution: DeclaredExecution } & (
   | { readonly kind: "unknown"; readonly scope: BindingScope; readonly bindingDependent: boolean; readonly suspends: boolean }
 );
 
-export type BindDeclaredSummary = (deps: DeclaredSummaryDeps, input: DeclaredSummaryInput) => Result<Summary>;
+export type BindDeclaredSummary = (deps: DeclaredSummaryDeps, input: DeclaredSummaryInput) => DataflowResult<Result<Summary>>;
 
 export interface ComponentDeps {
   readonly account: DataflowAccount;
@@ -47,9 +48,9 @@ export interface DependencyDeps {
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
-  readonly initializerAt: (at: NodeRef, initializer: BodyId | BodyInstance) => SummaryKey | null;
+  readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;
+    readonly callee: ResolvedCallee }) => SummaryKey | null;
   readonly operationEntriesAt: (at: NodeRef, operation: TypedOperation) => readonly SummaryKey[] | null;
-  readonly dispatchEntriesAt: (at: NodeRef) => readonly SummaryKey[] | null;
 }
 
 export interface DependencyInput {
@@ -90,6 +91,8 @@ export interface ConvergenceInput {
 
 export interface StableBody {
   readonly execution: Execution;
+  readonly key: string;
+  readonly identity: string;
   readonly result: UnitResult<BodyRoundValue | ErrorValue>;
 }
 
