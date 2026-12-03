@@ -1123,6 +1123,76 @@ test("parameter property accesses use the exact authored constructor slot and na
   assert.equal(readDecision.write, null);
 });
 
+test("an inferred immutable allocation supplies its own checked field holding", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base {}
+    class Child extends Base { flag:boolean = true; }
+    export function read():boolean {
+      const peer = new Child();
+      const child = (new Child());
+      const alias = child;
+      return alias.flag;
+    }
+  `, ["read"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [, owner, callable] = module.tree.statements.nodes;
+  const body = checked.bodies.get(callable.tsonic.body);
+  const [peer, child, , returned] = body.root.statements.nodes;
+  const peerDeclaration = peer.declarationList.declarations.nodes[0];
+  const childDeclaration = child.declarationList.declarations.nodes[0];
+  assert.equal(childDeclaration.type, null);
+  const allocation = childDeclaration.tsonic.initializer;
+  const placed = checked.bodies.get(allocation);
+  const crossed = checked.bodies.get(peerDeclaration.tsonic.initializer);
+  const access = returned.expression;
+  const field = module.items.find(row => row.node === owner.members.nodes[0].id).definition;
+  const bodyOf = id => checked.bodies.get(id) ?? null;
+  const readers = { bodyOf, nodeOf: checked.nodeOf, bindingOf,
+    itemOf: definition => checked.nodeOf(checked.declarationSourceOf(definition)),
+    typeOf: type => fixture.types.readType(types, type) };
+  let work = 0;
+  let records = 0;
+  let placedAt = 0;
+  const measure = fixture.hir.checkedSourceObjectFieldsOf(body, {
+    ...readers,
+    admit: (units, retained) => { work += units; records += retained; return true; },
+    bodyOf: id => { if (id === allocation) placedAt = work; return bodyOf(id); },
+  });
+  assert.equal(measure.field(access)?.field, field);
+  assert.equal(measure.ready(access.id)?.declaration, owner.tsonic.definition);
+  assert.ok(placedAt > 0 && records > 0);
+  for (const substitute of [crossed, { ...placed, root: crossed.root }]) {
+    const opposite = fixture.hir.checkedSourceObjectFieldsOf(body, {
+      ...readers, admit: () => true, bodyOf: id => id === allocation ? substitute : bodyOf(id),
+    });
+    assert.equal(opposite.field(access), null);
+    assert.equal(opposite.ready(access.id), null);
+  }
+  for (const [maximumWork, maximumRecords] of [[placedAt - 1, records], [work, records - 1], [work, records]]) {
+    let remainingWork = maximumWork;
+    let remainingRecords = maximumRecords;
+    let stopped = false;
+    const proof = fixture.hir.checkedSourceObjectFieldsOf(body, {
+      ...readers,
+      bodyOf: id => { if (maximumWork < placedAt) assert.notEqual(id, allocation); return bodyOf(id); },
+      admit: (units, retained) => {
+        if (stopped || units > remainingWork || retained > remainingRecords) { stopped = true; return false; }
+        remainingWork -= units;
+        remainingRecords -= retained;
+        return true;
+      },
+    });
+    const complete = maximumWork === work && maximumRecords === records;
+    assert.equal(proof.field(access)?.field ?? null, complete ? field : null);
+    assert.equal(proof.ready(access.id)?.field ?? null, complete ? field : null);
+  }
+});
+
 test("class construction captures the actual class independently of its selected constructor", async () => {
   const fixture = await loadFrontFixture();
   const source = `

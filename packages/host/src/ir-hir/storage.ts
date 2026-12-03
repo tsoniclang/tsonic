@@ -321,6 +321,28 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           break;
         }
         const initializer = admittedOperand(root, admit);
+        if (initializer?.kind === "NewExpression") {
+          if (root.parent !== declaration.id || !admit(1 + initializerBody.length, 0)) return null;
+          const placed = read.bodyOf(initializerBody);
+          if (placed?.body !== initializerBody || placed.owner !== localRow.declaration.value.owner || placed.root !== root
+            || !admit(2, 0)) return null;
+          const payload = initializer.tsonic;
+          const fact = payload.application;
+          const result = payload.views.read;
+          const application = fact.kind === "available" ? fact.value : null;
+          const selection = application?.kind === "construct" ? application.selection : null;
+          if (selection === null || selection.instance !== type || result.kind !== "available" || result.value !== type
+            || !ordinaryObjectRepresentation(payload.core)) return null;
+          const target = selection.targetClass;
+          if (!admit(2 + target.owner.length, 0)) return null;
+          const term = read.typeOf(type);
+          if (term?.kind !== "declared" || term.definition !== target.owner || term.facet !== "instance" || term.extent !== null) return null;
+          const owner = read.itemOf(target.owner);
+          if (owner?.kind !== "ClassDeclaration" || owner.id !== target.node || owner.tsonic.definition !== target.owner
+            || !ordinaryObjectRepresentation(owner.tsonic.core) || excludesRuntimeDeclaration(owner, read) !== false
+            || !retain(target.owner, owner, null)) return null;
+          break;
+        }
         if (initializer?.kind === "PropertyAccessExpression") {
           if (initializer.tsonic.role !== "value" || initializer.tsonic.value.views.read.kind !== "available" ||
             initializer.tsonic.value.views.read.value !== type || root.parent !== declaration.id ||
