@@ -31,7 +31,8 @@ import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportSta
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedParameterPropertyPlacementOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
-import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource,
+import type { CheckedFieldKeyOf } from "./contract.js";
+import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource, checkedFieldKeyOf as fieldKey,
   checkedImmutableInitializerOf as immutableInitializer, checkedIterationOwnerOf as iterationOwner,
   checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
@@ -82,6 +83,7 @@ export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf 
 export const checkedSourceObjectFieldsOf: CheckedSourceObjectFieldsOf = objectFields;
 export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = bindingField;
 export const checkedBindingKeyOf: CheckedBindingKeyOf = bindingKey;
+export const checkedFieldKeyOf: CheckedFieldKeyOf = fieldKey;
 export const checkedCallableBodyOf: CheckedCallableBodyOf = callableBody;
 export const checkedApiBodyOrdinalOf: CheckedApiBodyOrdinalOf = apiBodyOrdinal;
 export const checkedParameterHeadersOf: CheckedParameterHeadersOf = parameterHeaders;

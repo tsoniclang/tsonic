@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassMemberTemplateOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedFieldKeyOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
@@ -397,6 +397,23 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
           signatureOf: signature => readSignature(source.types, signature),
           staticModuleBindingsOf: module => moduleExecutions.get(module)?.instance.bindings ?? null,
           staticTypeOf: reference => reference.kind === "item" ? typed.staticStorageOf(reference.value) : null,
+          sourceOriginOf: (meter, reference) => {
+            const owner = reference.kind === "body" ? reference.value.body : reference.value.owner;
+            const paid = chargeWork(meter, 1 + owner.length);
+            return paid ?? { kind: "complete", value: sources.nodeOf(reference)?.origin ?? null };
+          },
+          initializerFieldKeyOf: (meter, field) => {
+            const paid = chargeWork(meter, 1 + field.owner.length);
+            if (paid !== null) return paid;
+            const actual = sources.nodeOf({ kind: "item", value: field });
+            if (actual?.kind !== "PropertyDeclaration" || actual.tsonic.declaration.kind !== "definition"
+              || actual.tsonic.declaration.definition !== field.owner || actual.tsonic.initializer === null
+              || checkedClassFieldPlacementOf(actual, () => chargeWork(meter, 1) === null) !== "instance")
+              return accountFailure(meter) ?? fail("A placed initializer requires its actual qualified instance field.");
+            const key = checkedFieldKeyOf(actual, (work, records) =>
+              (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null);
+            return accountFailure(meter) ?? { kind: "complete", value: key };
+          },
           carrierHoldingOf: (meter, carrier) => {
             const setup = chargeWork(meter, 1);
             if (setup !== null) return setup;

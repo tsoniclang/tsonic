@@ -168,10 +168,10 @@ export function* summaryBindingInputs(summary: Summary, context: FactsVerificati
   }
   for (const point of summary.initialization.points) {
     yield null;
-    if (point.kind === "need" || point.kind === "before") yield* positionBindingInputs(point.at, root, context);
+    if (point.kind === "need" || point.kind === "receiver-need" || point.kind === "before") yield* positionBindingInputs(point.at, root, context);
     if (point.kind === "before") yield* appendOwnerBindings(point.subject.owner, root, context);
     if (point.kind === "completed") yield* appendOwnerBindings(point.handle.owner, root, context);
-    if (point.kind === "need") for (const via of point.witness.via) {
+    if (point.kind === "need" || point.kind === "receiver-need") for (const via of point.witness.via) {
       yield null;
       yield* appendOwnerBindings({ kind: "summary", key: via.key }, root, context);
     }

@@ -9,7 +9,7 @@ import type { ApplicationDecision, AppliedClassBase, ClassHeritage, ClassHeritag
 import type { ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BindingVector, BodyInstance, Execution, MemberInventory, ReachedClass, Signature, SignatureRequest, TypeBinding, TypeExpansionLimits } from "../ir-types/contract.js";
+import type { BindingVector, BodyEntry, BodyInstance, Execution, MemberInventory, ReachedClass, Signature, SignatureRequest, TypeBinding, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingScope, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
@@ -17,7 +17,7 @@ import type { SourceBarrier } from "./source-barrier.js";
 export type DispatchIndex = Map<string, Map<NodeId, ExecutionDispatchSelection>>;
 export type ClassPlacementIndex = Map<string, Execution>;
 
-const placementKey = (caller: Execution, at: NodeRef, entry: Pick<Execution, "instance" | "provided">): string =>
+const placementKey = (caller: Execution, at: NodeRef, entry: BodyEntry): string =>
   encodeKey([executionKey(caller), at.node, instanceKey(entry.instance), entry.provided]);
 
 export function retainClassPlacement(account: DataflowAccount, index: ClassPlacementIndex | null, caller: Execution, at: NodeRef,

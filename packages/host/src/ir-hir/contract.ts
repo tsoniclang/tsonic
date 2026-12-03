@@ -4240,6 +4240,7 @@ export interface CheckedSourceObjectFields {
 export type CheckedSourceObjectFieldsOf = (body: HirBody, read: CheckedSourceObjectRead) => CheckedSourceObjectFields;
 
 export type CheckedBindingKeyOf = (element: BindingElement<CheckedPhase>) => MemberKey | null;
+export type CheckedFieldKeyOf = (field: PropertyDeclaration<CheckedPhase>, admit: (work: number, records: number) => boolean) => MemberKey | null;
 
 export type CheckedSourceBindingFieldOf = (body: HirBody, element: BindingElement<CheckedPhase>, key: MemberKey, field: DefId,
   read: CheckedSourceObjectRead,

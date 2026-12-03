@@ -1,5 +1,5 @@
 import type {
-  ConstantKeyOfMir, IsMirCompletionControl, LocalOwnershipOfMir, ParseMir, PrepareMirExecutionGraph, PrintMir, ProjectMirConstantKey, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VerifyMir, VisitMirControlEdges, VisitMirStorageExposures,
+  ConstantKeyOfMir, HasMirValueReadAt, IsMirCompletionControl, LocalOwnershipOfMir, ParseMir, PrepareMirExecutionGraph, PrintMir, ProjectMirConstantKey, ProjectMirConstantOrdinals, ProjectMirValues, TransferMirCompletion, VerifyMir, VisitMirControlEdges, VisitMirStorageExposures,
 } from "./contract.js";
 import type { CreateMirArrayPlanCodec } from "./contract.js";
 import { ownershipOfMode } from "./local-ownership.js";
@@ -12,7 +12,7 @@ import { projectMirConstantKey as constantKeyProjection, projectMirConstantOrdin
 import { projectMirValues as valuesProjection } from "./project-values.js";
 import { isCompletionControl, visitControlEdges } from "./verify-control.js";
 import { prepareExecutionGraph, transferCompletion } from "./completion.js";
-import { visitStorageExposures } from "./storage-exposures.js";
+import { hasValueReadAt, visitStorageExposures } from "./storage-exposures.js";
 
 export const printMir: PrintMir = body => printBody(body);
 export const parseMir: ParseMir = text => parseBody(text);
@@ -28,6 +28,7 @@ export const projectMirConstantOrdinals: ProjectMirConstantOrdinals = constantOr
 export const projectMirValues: ProjectMirValues = valuesProjection;
 export const visitMirControlEdges: VisitMirControlEdges = visitControlEdges;
 export const visitMirStorageExposures: VisitMirStorageExposures = visitStorageExposures;
+export const hasMirValueReadAt: HasMirValueReadAt = hasValueReadAt;
 export const isMirCompletionControl: IsMirCompletionControl = isCompletionControl;
 export const transferMirCompletion: TransferMirCompletion = transferCompletion;
 export const prepareMirExecutionGraph: PrepareMirExecutionGraph = prepareExecutionGraph;

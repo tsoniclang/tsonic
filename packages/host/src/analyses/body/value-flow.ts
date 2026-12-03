@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../da
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, LocalId, OriginsId, PlaceId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedSummary, RelationalArena } from "../../ir-facts/contract.js";
+import type { AppliedSummary, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
@@ -393,7 +393,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     const retained = chargeResultEntries(deps.account, 1);
     return retained ?? { kind: "complete", value: withValues(state, state.origins, state.contents, fields) };
   };
-  const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
+  const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId, summary: Summary,
     created: CreatedReturn | null, application: AppliedSummary | null,
     receiverFields: ProjectedReceiverCall | null): DataflowResult<CurrentValues> => {
     if (projected !== null && receiverFields !== null && application !== null) {
@@ -414,7 +414,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const result = projected.apply(bound.value, operation.destination, created, application, arena, "return");
       return result.kind === "complete" ? keepFields(state, result.value) : result;
     }
-    const fields = projected.initialize(bound.value, operation);
+    const fields = projected.initialize(bound.value, operation, block, summary);
     return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
   };
   return {
@@ -592,7 +592,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
               destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, createdReturn?.producer ?? null, arena, receiverFields);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator, createdReturn, result.value.value, receiverFields);
+            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, result.value.value, receiverFields);
             if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
           }
           if (unwind !== null) {
@@ -642,7 +642,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (contents.kind !== "complete") return outgoing;
         if (chargeResultEntries(account, 1) !== null) return outgoing;
         next = withValues(next, next.origins, contents.value);
-        const returned = afterReturn(next, terminator, null, null, null);
+        const returned = afterReturn(next, terminator, block, selected, null, null, null);
         if (returned.kind === "complete") edge(terminator.next, returned.value);
       }
       return outgoing;

@@ -1,5 +1,5 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
-  CheckedClassBaseSourceOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
+  CheckedClassBaseSourceOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -1268,6 +1268,19 @@ function checkedWrittenBindingKey(written: PropertyName<CheckedPhase>): MemberKe
 export const checkedBindingKeyOf: CheckedBindingKeyOf = element => {
   if (element.name?.kind !== "Identifier" || element.dotDotDotToken !== null) return null;
   return element.propertyName === null ? { kind: "text", value: element.name.text } : checkedWrittenBindingKey(element.propertyName);
+};
+
+export const checkedFieldKeyOf: CheckedFieldKeyOf = (field, admit) => {
+  if (!admit(1, 0)) return null;
+  const name = field.name;
+  if (isStaticTextPropertyName(name)) {
+    if (!admit(1, 1)) return null;
+    const text = name.text;
+    return admit(text.length, 0) ? { kind: "text", value: text } : null;
+  }
+  if (!admit(1, 0)) return null;
+  if (name.kind === "ComputedPropertyName") return name.tsonic.key.kind === "available" ? name.tsonic.key.value : null;
+  return checkedWrittenBindingKey(name);
 };
 
 export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, element, key, definition, read) => {

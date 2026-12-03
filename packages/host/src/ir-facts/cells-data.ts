@@ -46,6 +46,7 @@ export interface ModuleStaticCellRef extends LogicalCellRef {
 
 export type ProjectedCellSource =
   | { readonly kind: "write"; readonly place: PlaceId }
+  | { readonly kind: "initializer"; readonly place: PlaceId; readonly summary: SummaryKey }
   | { readonly kind: "application"; readonly summary: SummaryKey; readonly cell: number };
 
 export interface ProjectedCellOccurrence {

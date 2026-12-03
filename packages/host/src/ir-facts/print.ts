@@ -413,6 +413,7 @@ const cellOccurrence = (writer: Writer, value: LogicalCellOccurrence): void => {
       ["point", () => mirPoint(writer, value.point)],
       ["source", () => record(writer, source.kind, source.kind === "write"
         ? [["place", () => identity(writer, "p", source.place)]]
+        : source.kind === "initializer" ? [["place", () => identity(writer, "p", source.place)], ["summary", () => summaryKey(writer, source.summary)]]
         : [["summary", () => summaryKey(writer, source.summary)], ["cell", () => identity(writer, "cell", source.cell)]])],
     ]);
   }
@@ -704,6 +705,11 @@ const initializationPoint = (writer: Writer, value: InitializationPoint): void =
     case "return": case "unwind": record(writer, value.kind, []); break;
     case "need": record(writer, value.kind, [
       ["at", () => summaryPosition(writer, value.at)], ["cell", () => scalar(writer, value.cell)],
+      ["witness", () => initializationWitness(writer, value.witness)],
+    ]); break;
+    case "receiver-need": record(writer, value.kind, [
+      ["at", () => summaryPosition(writer, value.at)], ["path", () => identity(writer, "path", value.path)],
+      ["place", () => nullable(writer, value.place, place => identity(writer, "p", place))],
       ["witness", () => initializationWitness(writer, value.witness)],
     ]); break;
     case "before": record(writer, value.kind, [

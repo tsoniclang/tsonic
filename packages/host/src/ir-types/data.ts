@@ -43,7 +43,7 @@ export interface BodyInstance {
  * caller provided, which selects the instance's entry. Never an entry ordinal, a first entry or a default of zero.
  * `provided` is data here: whether the instance has an entry for it is checked by the consumer that reads the entry.
  */
-interface BodyEntry {
+export interface BodyEntry {
   readonly instance: BodyInstance;
   readonly provided: number;
 }

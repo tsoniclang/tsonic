@@ -566,12 +566,19 @@ const logicalCell: Decode<LogicalCell> = (state, input) => {
         : stableReference(state, input)), anchor =>
     then(readField(state, values, "slot", createdSlot), slot => finishRecord<LogicalCell>(state, values, { kind: "created", anchor, slot }))));
 };
-const projectedSource: Decode<ProjectedCellSource> = (state, input) => then(label(input, ["write", "application"]), kind =>
-  then(fields(state, input, kind), values => kind === "write"
-    ? then(readField(state, values, "place", place), place => finishRecord<ProjectedCellSource>(state, values, { kind, place }))
-    : then(readField(state, values, "summary", summaryKey), summary =>
-      then(readField(state, values, "cell", (state, input) => numeric(state, input, "cell", value => value)), cell =>
-        finishRecord<ProjectedCellSource>(state, values, { kind, summary, cell })))));
+const projectedSource: Decode<ProjectedCellSource> = (state, input) => then(label(input, ["write", "initializer", "application"]), kind =>
+  then(fields(state, input, kind), values => {
+    switch (kind) {
+      case "write": return then(readField(state, values, "place", place), place =>
+        finishRecord<ProjectedCellSource>(state, values, { kind, place }));
+      case "initializer": return then(readField(state, values, "place", place), place =>
+        then(readField(state, values, "summary", summaryKey), summary =>
+          finishRecord<ProjectedCellSource>(state, values, { kind, place, summary })));
+      case "application": return then(readField(state, values, "summary", summaryKey), summary =>
+        then(readField(state, values, "cell", (state, input) => numeric(state, input, "cell", value => value)), cell =>
+          finishRecord<ProjectedCellSource>(state, values, { kind, summary, cell })));
+    }
+  }));
 const cellOccurrence: Decode<LogicalCellOccurrence> = (state, input) => then(label(input, ["entry", "statement", "projected", "declared"]), kind => {
   switch (kind) {
     case "entry": return then(fields(state, input, kind), values =>
@@ -989,7 +996,7 @@ const initializationWitness: Decode<InitializationWitness> = (state, input) => t
     then(readField(state, fields, "row", scalarNumber), row => finishRecord(state, fields, { key, row })))))), via =>
   finishRecord<InitializationWitness>(state, values, { read, via }))));
 const initializationPoint: Decode<InitializationPoint> = (state, input) =>
-  then(label(input, ["need", "before", "return", "unwind", "completed"]), kind =>
+  then(label(input, ["need", "receiver-need", "before", "return", "unwind", "completed"]), kind =>
   then(fields(state, input, kind), values => {
     switch (kind) {
       case "return": case "unwind": return finishRecord<InitializationPoint>(state, values, { kind });
@@ -997,6 +1004,11 @@ const initializationPoint: Decode<InitializationPoint> = (state, input) =>
         then(readField(state, values, "cell", scalarNumber), cell =>
         then(readField(state, values, "witness", initializationWitness), witness =>
         finishRecord<InitializationPoint>(state, values, { kind, at, cell, witness }))));
+      case "receiver-need": return then(readField(state, values, "at", summaryPosition), at =>
+        then(readField(state, values, "path", path), path =>
+        then(readField(state, values, "place", (state, input) => nullable(state, input, place)), place =>
+        then(readField(state, values, "witness", initializationWitness), witness =>
+        finishRecord<InitializationPoint>(state, values, { kind, at, path, place, witness })))));
       case "before": return then(readField(state, values, "at", summaryPosition), at =>
         then(readField(state, values, "subject", boundReference), subject =>
         finishRecord<InitializationPoint>(state, values, { kind, at, subject })));

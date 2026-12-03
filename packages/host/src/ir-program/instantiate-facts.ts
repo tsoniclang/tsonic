@@ -165,7 +165,12 @@ function occurrence(scan: ProjectionInventory, value: LogicalCellOccurrence): Re
         return { kind: "copied", value: rewrite => ({ kind: "projected", execution: execution(rewrite), point: { block, statement },
           source: { kind: "write", place } }) };
       });
-      return record(scan, 2, () => after(prepareSummaryKey(scan, source.summary, null), summary => {
+      return record<LogicalCellOccurrence>(scan, 2, () => after<SummaryKey, LogicalCellOccurrence>(prepareSummaryKey(scan, source.summary, null), summary => {
+        if (source.kind === "initializer") {
+          const { place } = source;
+          return { kind: "copied", value: rewrite => ({ kind: "projected", execution: execution(rewrite), point: { block, statement },
+            source: { kind: "initializer", place, summary: summary(rewrite) } }) };
+        }
         const cell = source.cell;
         return { kind: "copied", value: rewrite => ({ kind: "projected", execution: execution(rewrite), point: { block, statement },
           source: { kind: "application", summary: summary(rewrite), cell } }) };
@@ -309,11 +314,11 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
         return { kind: "copied", value: rewrite => ({ kind: "completed", handle: handle(rewrite), exit }) };
       });
     }
-    case "need": {
-      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 4);
+    case "need": case "receiver-need": {
+      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, point.kind === "need" ? 4 : 5);
       if (header !== null) return { kind: "refused", stop: header };
-      return after(summaryPosition(scan, point.at), at => record(scan, 2, () => {
-        const { cell, witness } = point;
+      return after(summaryPosition(scan, point.at), at => record<InitializationPoint>(scan, 2, () => {
+        const { witness } = point;
         const reference = witness.read;
         const via = prepareProjectionRows(scan, witness.via, read => record(scan, 2, () => {
           const use = read();
@@ -322,7 +327,13 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
             return { kind: "copied", value: rewrite => ({ key: key(rewrite), row }) };
           });
         }));
-        return { kind: "copied", value: rewrite => ({ kind: "need", at: at(rewrite), cell, witness: { read: reference, via: via(rewrite) } }) };
+        if (point.kind === "need") {
+          const { cell } = point;
+          return { kind: "copied", value: rewrite => ({ kind: "need", at: at(rewrite), cell, witness: { read: reference, via: via(rewrite) } }) };
+        }
+        const { path, place } = point;
+        return { kind: "copied", value: rewrite => ({ kind: "receiver-need", at: at(rewrite), path, place,
+          witness: { read: reference, via: via(rewrite) } }) };
       }));
     }
   }

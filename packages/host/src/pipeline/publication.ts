@@ -249,13 +249,15 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
         return fail("A projected completion belongs to the actual original execution.");
       const { occurrence } = fact.row;
       let operation = occurrence.source;
-      if (operation.kind === "application") {
+      if (operation.kind !== "write") {
         const identity = admitSummaryIdentity(operation.summary, account) ?? admit(1);
         if (identity !== null) return identity;
         const selected = analysis.verification.summaryOf(operation.summary);
         const transported = selected === null ? null : image.summaryOf(selected);
-        if (transported === null) return fail("Applied projected contents retain the actual independently selected callee image.");
-        operation = { kind: "application", summary: transported.key, cell: operation.cell };
+        if (transported === null) return fail("Placed projected contents retain the actual independently selected callee image.");
+        operation = operation.kind === "initializer"
+          ? { kind: "initializer", summary: transported.key, place: operation.place }
+          : { kind: "application", summary: transported.key, cell: operation.cell };
       }
       rows.push({ row: { ...fact.row, occurrence: { ...occurrence, execution: final, source: operation } },
         onReturn: fact.onReturn, onUnwind: fact.onUnwind });

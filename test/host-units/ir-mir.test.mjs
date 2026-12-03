@@ -671,7 +671,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
 }
 
 test("MIR public index has exactly the current wire, verification and projection ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "isMirCompletionControl", "localOwnershipOfMir", "parseMir", "prepareMirExecutionGraph",
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "parseMir", "prepareMirExecutionGraph",
     "printMir", "projectMirConstantKey", "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
     "visitMirStorageExposures"],
   "exact public value inventory");

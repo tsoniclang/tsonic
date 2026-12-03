@@ -6,11 +6,15 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { verifyDependencyInventory } from "../../packages/host/dist/ir-facts/index.js";
+import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
+import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+import { nativeInt32Input } from "./fixtures/native-int32-input.mjs";
+import { conditionRefusal } from "./fixtures/facts-verification.mjs";
 
 async function captureDispatch() {
   const fixture = await loadFrontFixture();
@@ -185,7 +189,8 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const actualPath = facts.arena.projections.find(row => row.projection.kind === "field"
     && row.projection.member.decision.primary === select.decision.primary).id;
   const account = createAccount(input.limits.dataflow);
-  const projections = projectedFields(caller.mir, account, null, new Set([select]), member => {
+  const projections = projectedFields(caller.mir, account, null, field =>
+    ({ kind: "complete", value: field.owner === select.decision.primary ? select : null }), member => {
     assert.equal(member === select, true);
     return actualPath;
   });
@@ -196,10 +201,13 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const before = field.rebind(null, receiverPlace, "empty");
   assert.equal(before.kind, "complete");
   assert.deepEqual(field.readAt(before.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
-  const crossed = field.initialize(before.value, sibling);
+  const placement = operation => caller.mir.blocks.find(block => block.terminator === operation).id;
+  const completed = operation => result.value.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === operation.callee.execution.instance.body);
+  const crossed = field.initialize(before.value, sibling, placement(sibling), completed(sibling));
   assert.equal(crossed.kind, "complete");
   assert.deepEqual(field.readAt(crossed.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
-  const ready = field.initialize(crossed.value, initialize);
+  const ready = field.initialize(crossed.value, initialize, placement(initialize), completed(initialize));
   assert.equal(ready.kind, "complete");
   assert.deepEqual(field.readAt(ready.value, receiverPlace, select), { kind: "complete", value: "initialized" });
   const meter = InvocationAccount.stateOf(account);
@@ -285,7 +293,7 @@ test("the same base constructor dispatches through the actual lexical or reached
     class Derived extends Base {
       flag: boolean = true;
       constructor() { super(); }
-      override read(): boolean { return this.flag; }
+      override read(): boolean { const untouched: boolean = true; return this.flag; }
     }
     export function run(): boolean {
       new Base();
@@ -316,6 +324,25 @@ test("the same base constructor dispatches through the actual lexical or reached
   const selected = verification.dispatchAt(account, applied.dependent, applied.at);
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.signature, verification.tirBody(applied.target.execution.instance).signature);
+  const required = verification.summaryOf(applied.target);
+  const point = required.initialization.points.find(row => row.kind === "receiver-need");
+  const graph = verification.mirBody(applied.target.execution.instance);
+  const { block, statement } = point.at.point;
+  const matched = hasMirValueReadAt(graph, block, statement, point.place, () => null);
+  assert.deepEqual(matched, { kind: "complete", value: true });
+  const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 1 });
+  const originalStop = chargeWork(stopped, 1);
+  const cold = new Proxy(graph, { get() { assert.fail("A stopped direct read proof must not open the graph."); } });
+  assert.equal(hasMirValueReadAt(cold, block, statement, point.place, () => chargeWork(stopped, 1)) === originalStop, true);
+  const unrelated = graph.blocks.find(block => block.statements.some(row => row.kind === "storage-live"));
+  const wrongPoint = { ...point, at: { ...point.at, point: {
+    block: unrelated.id, statement: unrelated.statements.findIndex(row => row.kind === "storage-live"),
+  } } };
+  const resources = { account: createAccount(input.limits.dataflow), conditionRefusal };
+  const crossedRead = verifyInitialization({ ...required, initialization: { ...required.initialization,
+    points: required.initialization.points.map(row => row === point ? wrongPoint : row) } }, verification, resources);
+  assert.equal(crossedRead.kind, "complete");
+  assert.equal(crossedRead.violations.some(row => row.rule === "initialization-cells-resolve"), true);
   const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at) {
     const proof = verification.dispatchAt(meter, caller, at);
     return caller === applied.dependent && proof.kind === "complete" && proof.value !== null
@@ -331,6 +358,131 @@ test("the same base constructor dispatches through the actual lexical or reached
   assert.equal(body.mir.entries.length, 1);
   assert.deepEqual(body.facts.map(row => row.origins.activations.find(activation => activation.node === application.id).activation.body),
     [baseRead.tsonic.body, derivedRead.tsonic.body]);
+});
+
+test("the reached override reports its original field read when the field is initialized after base", async () => {
+  const fixture = await loadFrontFixture();
+  const source = fieldWrite => `
+    class Base {
+      observed: boolean;
+      constructor() { this.observed = this.read(); }
+      read(): boolean { return false; }
+    }
+    class Derived extends Base {
+      flag: boolean = true;
+      constructor() { super(); }
+      override read(): boolean { ${fieldWrite} return this.flag; }
+    }
+    export function run(): boolean {
+      const value = new Derived();
+      return value.observed;
+    }
+  `;
+  const inputFor = fieldWrite => {
+    const input = analysisInput(fixture, "sdk-minimal", source(fieldWrite), ["run"]);
+    return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts, derivedFieldInitialization: "after-base" } } };
+  };
+  const input = inputFor("");
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const derived = checked.tree.statements.nodes[1];
+  const read = derived.members.nodes[2].body.statements.nodes[0].expression;
+  assert.equal(read.kind, "PropertyAccessExpression");
+  const refused = analyzeHostProgram(input);
+  assert.equal(refused.kind, "refused");
+  assert.equal("value" in refused, false);
+  assert.deepEqual(refused.diagnostics.map(row => [row.code.rendered, row.site]),
+    [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: read.origin }]]);
+  const early = analyzeHostProgram(inputFor("this.flag = false;"));
+  assert.equal(early.kind, "ok", JSON.stringify(early.diagnostics));
+});
+
+test("virtual writes use the receiver allocated directly or returned by its actual producer", async () => {
+  const fixture = await loadFrontFixture();
+  for (const receiver of ["new Box()", "make()"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box {
+        flag: boolean;
+        set(): boolean { this.flag = true; return this.flag; }
+      }
+      function make(): Box { return new Box(); }
+      export function run(): boolean { return (${receiver}).set(); }
+    `, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [call] = body.mir.blocks.filter(block => block.terminator.kind === "call" && block.terminator.callee.kind === "virtual");
+    const [facts] = body.facts;
+    const application = facts.arena.cells.find(row => row.occurrence.kind === "projected"
+      && row.occurrence.point.block === call.id && row.occurrence.source.kind === "application");
+    assert.equal(application.role.anchor.kind, "held");
+    const bound = facts.arena.boundProducers[application.role.anchor.producer];
+    assert.equal(facts.arena.producers[bound.producer].kind, receiver === "make()" ? "call-result" : "allocation");
+  }
+});
+
+test("S-7 selects the native constructor and static initialization orders on the same authored program", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Base { constructor() { this.init(); } init(): void {} }
+    class Derived extends Base {
+      v: Native = 1; seen: Native = 0;
+      static count: Native = 0; static { Derived.count = 5; }
+      init(): void { this.seen = this.v; }
+    }
+    export function s7(): Native { const d = new Derived(); return d.seen * 10 + d.v + Derived.count; }
+  `;
+  for (const derivedFieldInitialization of ["before-base", "after-base"]) {
+    const raw = await nativeInt32Input(fixture, source, true, ["s7"]);
+    const integerOverflow = ["add", "multiply"].map(operation => ({ carrier: "int32", operation, result: "int32", law: "wrap" }));
+    const input = { ...raw, snapshot: { ...raw.snapshot,
+      nativeFacts: { ...raw.snapshot.nativeFacts, derivedFieldInitialization, integerOverflow } } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const [base, derived] = checked.tree.statements.nodes.filter(node => node.kind === "ClassDeclaration");
+    const [constructor] = base.members.nodes;
+    const [field, seen, count, staticBlock, init] = derived.members.nodes;
+    const expectedRead = init.body.statements.nodes[0].expression.right;
+    const result = analyzeHostProgram(input);
+    if (derivedFieldInitialization === "after-base") {
+      assert.equal(result.kind, "refused");
+      assert.equal("value" in result, false);
+      assert.deepEqual(result.diagnostics.map(row => [row.code.rendered, row.site]),
+        [["TSONIC_READ_BEFORE_INITIALIZATION", { kind: "source", origin: expectedRead.origin }]]);
+      continue;
+    }
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const dependency = result.value.index.dependencyInventory.dependencies.find(row =>
+      row.reason === "dispatch" && row.dependent.instance.body === constructor.tsonic.body);
+    assert.equal(dependency.target.execution.instance.body, init.tsonic.body);
+    const chapter = result.value.modules.find(module => module.module === checked.module);
+    const instance = chapter.bodies.find(body => body.kind === "selected" && body.instance.body === dependency.target.execution.instance.body);
+    const [facts] = instance.facts;
+    assert.equal(facts.initialization.reads.some(row => row.node === expectedRead.id), true);
+    const selected = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
+    const read = selected.initialization.points.find(row => row.kind === "receiver-need");
+    assert.deepEqual(read.witness.read, { kind: "body", value: { body: init.tsonic.body, node: expectedRead.id } });
+    const allocation = chapter.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "class-allocate"));
+    const construction = allocation.mir.blocks.map(block => block.terminator)
+      .filter(row => row.kind === "call" && row.callee.kind === "construction")
+      .map(row => row.callee.execution.instance.body);
+    assert.deepEqual(construction, [field.tsonic.initializer, seen.tsonic.initializer, constructor.tsonic.body]);
+    const created = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === allocation.instance.body);
+    const stored = created.resultCells.find(row => created.arena.projections[row.path].projection.member.decision.primary === field.tsonic.declaration.definition);
+    const storeSource = created.arena.cells[stored.cell].occurrence.source;
+    assert.equal(storeSource.kind, "initializer");
+    assert.equal(storeSource.summary.execution.instance.body, field.tsonic.initializer);
+    const wire = printProgramIndex(result.value.index);
+    const decoded = parseProgramIndex(wire);
+    assert.equal(decoded.kind, "parsed", decoded.message);
+    assert.equal(printProgramIndex(decoded.value) === wire, true);
+    const moduleBody = chapter.bodies.find(body => body.kind === "selected" && body.tir.root.kind === "SourceFile");
+    const calls = moduleBody.mir.blocks.map(block => block.terminator).filter(row => row.kind === "call" && row.callee.kind === "body");
+    assert.deepEqual(calls.map(row => row.callee.instance.body), [count.tsonic.initializer, staticBlock.tsonic.body]);
+  }
 });
 
 test("a same-carrier allocation cannot replace the authored receiver before dispatch", async tester => {

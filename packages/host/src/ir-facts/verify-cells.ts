@@ -5,7 +5,7 @@ import type { BoundProducerId, OriginsId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import { bindingVectorKey, executionKey } from "../ir-types/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { MirBody, MirStatement } from "../ir-mir/contract.js";
+import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
 import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, validIndex } from "./verify-relations.js";
@@ -171,6 +171,39 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     }
     return false;
   };
+  const heldCallReceiver = (role: ProjectedCell, call: Extract<MirTerminator, { readonly kind: "call" }>, mir: MirBody,
+    returns: boolean): boolean | DataflowStop => {
+    if (call.receiver?.kind !== "place" || call.callee.kind !== "construction" && call.callee.kind !== "virtual"
+      || role.anchor.kind === "result" && !returns) return false;
+    const physical = call.receiver.place;
+    const paid = chargeWork(account, 2);
+    if (paid !== null) return paid;
+    const place = mir.places[call.receiver.place];
+    const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
+    const localRole = local?.role.kind;
+    if (localRole !== "receiver" && localRole !== "temporary") return false;
+    return anchorMatches(role.anchor, identity => {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
+      const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
+      if (localRole === "receiver") return role.anchor.kind === "held" && producer?.kind === "receiver" && producer.path === null;
+      const allocation = producer?.kind === "allocation" && producer.at.kind === "node" && producer.at.node.kind === "body"
+        ? producer.at.node.value : null;
+      if (call.callee.kind === "construction") return producer?.path === null && allocation?.body === call.tir.body && allocation.node === call.tir.node;
+      const origin = allocation ?? (producer?.kind === "call-result" ? producer.at : null);
+      if (producer?.path !== null || origin?.body !== call.tir.body) return false;
+      for (const block of mir.blocks) {
+        const work = chargeWork(account, 1);
+        if (work !== null) return work;
+        const selected = block.terminator;
+        if (selected.kind !== "call" && selected.kind !== "class-allocate") continue;
+        if ((allocation === null) === (selected.kind === "call") && selected.destination === physical
+          && selected.tir.body === origin.body && selected.tir.node === origin.node) return true;
+      }
+      return false;
+    });
+  };
   const verifyProjected = (role: ProjectedCell, occurrence: ProjectedCellOccurrence): boolean | DataflowStop => {
     const selected = body(occurrence.execution);
     if (selected.kind !== "complete") return selected;
@@ -205,7 +238,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     }
     if (point.statement !== null) return false;
     const call = block.terminator;
-    if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction") return false;
+    if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction" && call.callee.kind !== "virtual") return false;
     const placement = call.callee.kind === "construction"
       ? context.classPlacementAt(account, occurrence.execution, call.tir, call.callee.execution) : null;
     if (placement !== null && placement.kind !== "complete") return placement;
@@ -216,6 +249,21 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     const chosen = admitSummaryIdentity(source.summary, account) ?? chargeWork(account, 4);
     if (chosen !== null) return chosen;
     if (summaryKey(actual.value.key) !== summaryKey(source.summary)) return false;
+    if (source.kind === "initializer") {
+      if (!actual.value.returns || call.callee.kind !== "construction" || call.destination !== source.place || call.receiver?.kind !== "place")
+        return false;
+      const place = mir.places[source.place];
+      const base = place?.base;
+      const binding = call.callee.execution.instance.bindings;
+      const signature = context.types.signatures[actual.value.signature];
+      if (place?.id !== source.place || base?.kind !== "place" || base.place !== call.receiver.place || base.projection.kind !== "initialization-field"
+        || base.projection.placement !== call.callee.placement || member.decision.primary !== base.projection.field.owner
+        || member.decision.write !== place.storage || signature?.result !== place.storage || binding.kind !== "instantiated") return false;
+      const qualified = admitBindingIdentity(binding.bindings, account) ?? admitSelectionIdentity(member, account);
+      if (qualified !== null) return qualified;
+      if (bindingVectorKey(binding.bindings) !== bindingVectorKey(member.decision.bindings)) return false;
+      return heldCallReceiver(role, call, mir, actual.value.returns);
+    }
     const cells = actual.value.arena.cells;
     const sourceCell = validIndex(source.cell, cells.length) ? cells[source.cell] : undefined;
     if (sourceCell?.id !== source.cell || sourceCell.role.kind !== "projected") return false;
@@ -226,23 +274,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (sourceCell.role.anchor.kind === "held") {
       const selected = receiverProducer(actual.value.arena, sourceCell.role.anchor.producer);
       if (selected !== true) return selected;
-      if (call.receiver?.kind !== "place" || call.callee.kind !== "construction"
-        || role.anchor.kind === "result" && !actual.value.returns) return false;
-      const paid = chargeWork(account, 2);
-      if (paid !== null) return paid;
-      const place = mir.places[call.receiver.place];
-      const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
-      const localRole = local?.role.kind;
-      if (localRole !== "receiver" && localRole !== "temporary") return false;
-      return anchorMatches(role.anchor, identity => {
-        const read = chargeWork(account, 2);
-        if (read !== null) return read;
-        const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
-        const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
-        return localRole === "receiver" ? role.anchor.kind === "held" && producer?.kind === "receiver" && producer.path === null
-          : producer?.kind === "allocation" && producer.path === null && producer.at.kind === "node" && producer.at.node.kind === "body"
-            && producer.at.node.value.body === call.tir.body && producer.at.node.value.node === call.tir.node;
-      });
+      return heldCallReceiver(role, call, mir, actual.value.returns);
     }
     if (!actual.value.returns || sourceCell.role.anchor.value !== actual.value.result || call.destination === null) return false;
     return anchorMatches(role.anchor, identity => {
@@ -287,13 +319,15 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
         if (identity !== null) return identity;
         const anchor = role.anchor.kind === "held" ? expectedRole.anchor.kind === "held" && expectedRole.anchor.producer === role.anchor.producer
           : expectedRole.anchor.kind === "result" && expectedRole.anchor.value === role.anchor.value;
-        let source = occurrence.source.kind === "write"
-          ? expectedOccurrence.source.kind === "write" && expectedOccurrence.source.place === occurrence.source.place
-          : expectedOccurrence.source.kind === "application" && expectedOccurrence.source.cell === occurrence.source.cell;
-        if (source && occurrence.source.kind === "application" && expectedOccurrence.source.kind === "application") {
-          const keys = admitSummaryIdentity(expectedOccurrence.source.summary, account) ?? admitSummaryIdentity(occurrence.source.summary, account);
+        const selectedSource = occurrence.source;
+        const originalSource = expectedOccurrence.source;
+        let source = selectedSource.kind === "application"
+          ? originalSource.kind === "application" && originalSource.cell === selectedSource.cell
+          : originalSource.kind !== "application" && selectedSource.kind === originalSource.kind && originalSource.place === selectedSource.place;
+        if (source && selectedSource.kind !== "write" && originalSource.kind !== "write") {
+          const keys = admitSummaryIdentity(originalSource.summary, account) ?? admitSummaryIdentity(selectedSource.summary, account);
           if (keys !== null) return keys;
-          source = summaryKey(expectedOccurrence.source.summary) === summaryKey(occurrence.source.summary);
+          source = summaryKey(originalSource.summary) === summaryKey(selectedSource.summary);
         }
         exact = anchor && source && role.path === expectedRole.path && occurrence.point.block === expectedOccurrence.point.block
           && occurrence.point.statement === expectedOccurrence.point.statement && executionKey(expectedOccurrence.execution) === selectedKey;
