@@ -4917,7 +4917,7 @@ test("Checked for-of retains its original next result, separate reads and option
   assert.equal(loop.kind, "ForOfStatement");
   assert.equal(loop.initializer.declarations.nodes[0].initializer, null);
   assert.equal(loop.tsonic.iteration.kind, "available");
-  const { subject, mechanism } = loop.tsonic.iteration.value;
+  const { subject, iterable, mechanism } = loop.tsonic.iteration.value;
   assert.equal(subject, loop.expression.id);
   assert.equal(mechanism.kind, "synchronous-iterator-protocol");
   const { acquire, next, resultArms, close } = mechanism.execution;
@@ -4926,6 +4926,26 @@ test("Checked for-of retains its original next result, separate reads and option
   assert.deepEqual(resultArms.map(arm => [arm.done.kind, arm.mayComplete, arm.value !== null]),
     [["read", true, false], ["read", false, true]]);
   assert.equal(close.kind, "optional");
+  const { membersOf } = await import("../../packages/host/dist/decls/index.js");
+  const table = fixture.types.viewTypes(interner);
+  const cursor = table.signatures[acquire.signature].result;
+  const deps = { ...captured.value, typeExpansion: input.limits.instantiation.typeExpansion,
+    bindingScopeOf: definition => captured.value.descriptions.get(definition).generics };
+  const selectedMember = (receiver, reference) => {
+    const inventory = membersOf(deps, receiver).value;
+    assert.equal(inventory.kind, "ok");
+    const matching = inventory.value.members.filter(member =>
+      member.readOrigins.some(origin => origin.kind === "declared" && origin.declaration === reference.owner));
+    assert.equal(matching.length, 1);
+    return matching[0];
+  };
+  assert.equal(selectedMember(iterable, acquire.member).kind, "method");
+  assert.equal(selectedMember(cursor, next.member).kind, "method");
+  assert.equal(selectedMember(cursor, close.call.member).optional, true);
+  for (const arm of resultArms) {
+    if (arm.done.kind === "read") assert.equal(selectedMember(arm.type, arm.done.member.declaration).kind, "property");
+    if (arm.value !== null) assert.equal(selectedMember(arm.type, arm.value.declaration).kind, "property");
+  }
   const { createInstantiationMeter, admitCheckedProjection } =
     await import("../../packages/host/dist/ir-program/work.js");
   const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");

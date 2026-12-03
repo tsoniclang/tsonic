@@ -6697,12 +6697,18 @@ function iteratorDeclaration(scope: CaptureScope, declaration: Node): RawNodeRef
   return throwInvariant(invariant("A selected iterator member retains its actual checked declaration occurrence."));
 }
 
-function captureIteratorCall(scope: CaptureScope, root: RawNodeRef, call: CheckedSelectedIterator["acquire"]): RawIteratorCall | null {
+function retainIteratorReceiver(scope: CaptureScope, receiver: Type): boolean {
+  const application = readInterfaceApplication(scope, receiver);
+  return application === undefined || application !== null && retainInterfaceDescription(scope, application) !== null;
+}
+
+function captureIteratorCall(scope: CaptureScope, root: RawNodeRef, call: CheckedSelectedIterator["acquire"], receiver: Type): RawIteratorCall | null {
   if (!admit(scope, "edges", 3) || !admit(scope, "facts")) return null;
   const member = iteratorDeclaration(scope, call.memberDeclaration);
   if (member === null) return null;
   const declaration = iteratorDeclaration(scope, call.declaration);
   if (declaration === null) return null;
+  if (!retainIteratorReceiver(scope, receiver)) return null;
   const signature = rawSignature(scope, call.signature, root, "call");
   return signature === null ? null : { member, declaration, signature };
 }
@@ -6731,9 +6737,9 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
   const iterator = acquisition.resultType;
   if (acquisition.receiverType !== iterable || step.receiverType !== iterator)
     return throwInvariant(invariant("A selected iterator step must receive the actual acquired iterator."));
-  const acquire = captureIteratorCall(scope, root, acquisition);
+  const acquire = captureIteratorCall(scope, root, acquisition, iterable);
   if (acquire === null) return null;
-  const next = captureIteratorCall(scope, root, step);
+  const next = captureIteratorCall(scope, root, step, iterator);
   if (next === null) return null;
   if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
   const offered = execution.resultArms;
@@ -6745,20 +6751,23 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
     const arm = offered[index];
     if (arm === undefined) return throwInvariant(invariant("A selected next result must retain its actual dense arms."));
     const path = component(scope, root, { kind: "union-member", index }, position);
-    if (path === null) return null;
-    const type = rawType(scope, () => withoutTypeCause(arm.type), path, null);
-    if (type === null || !admit(scope, "edges") || !admit(scope, "facts")) return null;
+    if (path === null || !admit(scope, "facts")) return null;
+    const receiver = arm.type;
+    const type = enqueueRawType(scope, withoutTypeCause(receiver), path, null, null, null);
+    if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
     const done = arm.done;
     let test: RawIteratorResultArm["done"];
     if (done.kind === "absent") test = { kind: "absent" };
     else {
       if (!admit(scope, "edges", 2)) return null;
+      if (!retainIteratorReceiver(scope, receiver)) return null;
       const member = captureIteratorRead(scope, root, path, done.member);
       if (member === null) return null;
       test = { kind: "read", member, optional: done.optional };
     }
     if (!admit(scope, "edges", 2)) return null;
     const element = arm.value;
+    if (element !== null && done.kind === "absent" && !retainIteratorReceiver(scope, receiver)) return null;
     const value = element === null ? null : captureIteratorRead(scope, root, path, element);
     if (element !== null && value === null) return null;
     const row: RawIteratorResultArm = { type, done: test, mayComplete: arm.mayComplete, value };
@@ -6773,7 +6782,7 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
   const operation = close.call;
   if (operation.receiverType !== iterator)
     return throwInvariant(invariant("A selected iterator close must receive the actual acquired iterator."));
-  const call = captureIteratorCall(scope, root, operation);
+  const call = captureIteratorCall(scope, root, operation, iterator);
   return call === null ? null : { kind: "selected", acquire, next, resultArms, close: { kind: close.kind, call } };
 }
 
