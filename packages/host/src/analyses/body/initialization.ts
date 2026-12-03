@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { Cause, Diagnostic, DiagnosticCode, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitPosition, UnitRef } from "../../diag/contract.js";
 import { hostDiagnosticCode, requirePresent } from "../../diag/index.js";
-import type { NodeId, NodeRef, Origin } from "../../ids/contract.js";
+import type { NodeId, NodeRef, Origin, PlaceId } from "../../ids/contract.js";
 import type { InitializationPoint, InitializationRow, InitializationTable, MirPoint, Summary } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity } from "../../ir-facts/index.js";
 import type { MirBody, MirTerminator } from "../../ir-mir/contract.js";
@@ -13,28 +13,42 @@ import { bodyFrontier, readLocal } from "./places.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 
 export interface UninitializedRead {
-  readonly local: number;
+  readonly storage: number;
+  readonly kind: "local" | "field";
   readonly origin: Origin;
   readonly declaration: Origin | null;
 }
 
 export function recordUninitializedRead(deps: BodyRoundDeps, mir: MirBody, reads: Map<NodeId, UninitializedRead> | null,
   node: NodeId, local: number, origin: Origin): DataflowResult<Map<NodeId, UninitializedRead>> {
+  return recordStorageRead(deps, mir, reads, node, local, origin);
+}
+
+export function recordUninitializedField(deps: BodyRoundDeps, reads: Map<NodeId, UninitializedRead> | null,
+  node: NodeId, place: PlaceId, origin: Origin): DataflowResult<Map<NodeId, UninitializedRead>> {
+  return recordStorageRead(deps, null, reads, node, place, origin);
+}
+
+function recordStorageRead(deps: BodyRoundDeps, mir: MirBody | null, reads: Map<NodeId, UninitializedRead> | null, node: NodeId,
+  storage: number, origin: Origin): DataflowResult<Map<NodeId, UninitializedRead>> {
   const admission = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 1);
   if (admission !== null) return admission;
+  const kind = mir === null ? "field" : "local";
   if (reads !== null) {
     const previous = reads.get(node);
     if (previous !== undefined) {
-      if (previous.local !== local) return bodyFrontier("One actual read occurrence retains the same lowered storage local.");
+      if (previous.kind !== kind || previous.storage !== storage)
+        return bodyFrontier(kind === "local" ? "One actual read occurrence retains the same lowered storage local."
+          : "One actual read occurrence retains the same lowered field place.");
       return { kind: "complete", value: reads };
     }
   }
   const growth = chargeResultEntries(deps.account, reads === null ? 3 : 2);
   if (growth !== null) return growth;
-  const storage = requirePresent(mir.locals[local], { owner: "analyses/body", query: null, origin,
-    message: "An unmet own-storage read retains its actual lowered local." });
+  const declaration = mir === null ? null : requirePresent(mir.locals[storage], { owner: "analyses/body", query: null, origin,
+    message: "An unmet own-storage read retains its actual lowered local." }).origin;
   const retained = reads ?? new Map();
-  retained.set(node, { local, origin, declaration: storage.origin });
+  retained.set(node, { kind, storage, origin, declaration });
   return { kind: "complete", value: retained };
 }
 

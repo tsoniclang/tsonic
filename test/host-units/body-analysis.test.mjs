@@ -153,7 +153,7 @@ const analysisLimits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 
 const scope = { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] };
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const runtimeFiles = ["index", "round", "storage", "source", "proof", "calls", "open-calls", "values", "value-flow", "places",
-  "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects"]
+  "projected-fields", "projection-effects", "static-calls", "captures", "initialization", "writes", "exits", "created-results", "summary-subjects"]
   .map(name => resolve(repository, `packages/host/dist/analyses/body/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) =>
@@ -3413,6 +3413,96 @@ test("placed calls apply read and write effects to the actual symbolic class rec
     assert.equal(accountFailure(account)?.dimension, dimension);
   }
   assert.equal(run(createAccount({ maximumWork: work, maximumResultEntries: entries })).kind, "complete");
+});
+
+test("scalar fields of local allocations follow held references, not allocation sites", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const fixture = await loadFrontFixture();
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const branch = same => `
+    let first:Box; first = new Box();
+    let second:Box; second = new Box();
+    let target:Box; target = first;
+    let observer:Box; observer = ${same ? "first" : "second"};
+    if (choice) { target = second; observer = ${same ? "second" : "first"}; }
+    target.flag = true;
+    return observer.flag;
+  `;
+  const compile = (field, body) => {
+    const text = `class Box { ${field} } export function check(choice:boolean):boolean { ${body} }`;
+    const input = analysisInput(fixture, "sdk-minimal", text, ["check"]);
+    return { result: analyzeHostProgram(input), text, input };
+  };
+
+  let observed;
+  pipelineWiring.summaries.convergeComponent = (deps, component) => {
+    const result = converge(deps, component);
+    const member = component.members.find(row => row.tir.root.kind === "Block" && row.tir.params.length === 1);
+    if (member !== undefined && result.kind === "complete") {
+      const completed = result.value.find(row => row.execution === member.execution)?.result;
+      if (completed?.kind === "ok" && completed.value.facts !== undefined)
+        observed = { member, facts: completed.value.facts, environment: deps.environment, outside: component.outside };
+    }
+    return result;
+  };
+  let selected;
+  try {
+    selected = compile("flag:boolean = true;", "let item:Box; item = new Box(); return item.flag;");
+  } finally {
+    pipelineWiring.summaries.convergeComponent = converge;
+  }
+  assert.equal(selected.result.kind, "ok", JSON.stringify(selected.result.diagnostics));
+  assert.ok(observed);
+  const { member, facts, environment, outside } = observed;
+  const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
+  const complete = createAccount(selected.input.limits.dataflow);
+  const reproduced = replay(complete);
+  assert.equal(reproduced.kind, "complete");
+  assert.equal(reproduced.value.diagnostics.length, 0);
+  assert.deepEqual(reproduced.value.value.facts, facts);
+  const { work, entries } = InvocationAccount.stateOf(complete);
+  for (const [limit, dimension] of [[{ maximumWork: work - 1, maximumResultEntries: entries }, "work"],
+    [{ maximumWork: work, maximumResultEntries: entries - 1 }, "result-entries"]]) {
+    const account = createAccount(limit);
+    const stop = replay(account);
+    assert.equal(stop, accountFailure(account));
+    assert.equal(stop.dimension, dimension);
+    assert.equal(replay(account), stop);
+  }
+  assert.equal(replay(createAccount({ maximumWork: work, maximumResultEntries: entries })).kind, "complete");
+
+  const same = compile("flag:boolean;", branch(true)).result;
+  assert.equal(same.kind, "ok", JSON.stringify(same.diagnostics));
+  const instance = same.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.params.length === 1);
+  const returned = instance.tir.root.statements.nodes.at(-1).expression;
+  const read = instance.mir.places.find(row => row.base.kind === "place" && row.base.tir.node === returned.id);
+  const [executed] = instance.facts;
+  assert.equal(executed.initialization.reads.some(row => row.node === returned.id && row.place === read.id && row.assigned), true);
+  assert.equal(executed.origins.writes.some(row => row.destination === "member" && row.targets.length === 2), true);
+  assert.equal(executed.arena.cells.length, 0, "the scalar field of a body-local referent is not the holder's cell");
+
+  for (const [body, readText] of [
+    [branch(false), "observer.flag"],
+    ["let item:Box; item = new Box(); return item.flag;", "item.flag"],
+    [`let item:Box; item = new Box(); item.flag = true;
+      while (choice) { item = new Box(); choice = false; }
+      return item.flag;`, "item.flag"],
+    [`let item:Box; item = new Box(); item.peer = true; return item.flag;`, "item.flag"],
+  ]) {
+    const denied = compile("flag:boolean; peer:boolean;", body);
+    assert.equal(denied.result.kind, "refused");
+    assert.equal(denied.result.diagnostics.length, 1);
+    const [diagnostic] = denied.result.diagnostics;
+    assert.equal(diagnostic.code.rendered, "TSONIC_READ_BEFORE_INITIALIZATION");
+    assert.equal(diagnostic.site.kind, "source");
+    assert.equal(denied.text.slice(diagnostic.site.origin.start, diagnostic.site.origin.start + diagnostic.site.origin.length), readText);
+  }
 });
 
 test("a module static destination is written only by a returning placed initializer", async () => {
