@@ -3351,6 +3351,70 @@ test("an optional string without a default starts its omitted entry with native 
   await checkOptionalReferenceNoInitializer();
 });
 
+test("placed calls apply read and write effects to the actual symbolic class receiver", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { summaryKey } = await import("../../packages/host/dist/ir-facts/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      flag:boolean = false;
+      constructor() {
+        const written = (this.flag = true);
+        const seen = this.flag;
+        written; seen;
+      }
+    }
+    export function make():boolean { new Box(); return true; }
+  `, ["make"]);
+  const converge = pipelineWiring.summaries.convergeComponent;
+  const boundary = new Error("the normal constructor summary is verified before applying it to a fresh allocation");
+  let observed;
+  pipelineWiring.summaries.convergeComponent = (deps, component) => {
+    const result = converge(deps, component);
+    const member = component.members.find(row => deps.environment.signatureOf(row.tir.signature).kind === "construct");
+    if (member === undefined) return result;
+    assert.equal(result.kind, "complete");
+    const selected = result.value.find(row => row.execution === member.execution)?.result;
+    assert.equal(selected?.kind, "ok");
+    assert.ok(selected.value.summary);
+    observed = { ...selected.value, member, environment: deps.environment, outside: component.outside };
+    throw boundary;
+  };
+  try {
+    assert.throws(() => analyzeHostProgram(input), error => error === boundary);
+  } finally {
+    pipelineWiring.summaries.convergeComponent = converge;
+  }
+  const { member, summary, facts, environment, outside } = observed;
+  const [receiver] = summary.parameters;
+  assert.deepEqual(receiver.slot, { kind: "receiver" });
+  assert.equal(receiver.reads.kind, "complete");
+  assert.equal(receiver.writes.kind, "complete");
+  assert.equal(receiver.reads.paths.length, 1);
+  assert.deepEqual(receiver.reads.paths, receiver.writes.paths);
+  const path = summary.arena.projections[receiver.reads.paths[0]];
+  assert.equal(path.parent, null);
+  assert.equal(path.projection.kind, "field");
+  assert.deepEqual(path.projection.member.decision.key, { kind: "text", value: "flag" });
+  const origin = summary.arena.origins[summary.arena.contexts[0].receiver];
+  assert.equal(summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer].kind, "receiver");
+  const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
+    summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
+  const complete = createAccount(input.limits.dataflow);
+  assert.equal(run(complete).kind, "complete");
+  const { work, entries } = InvocationAccount.stateOf(complete);
+  for (const [maximumWork, maximumResultEntries, dimension] of [[work - 1, entries, "work"], [work, entries - 1, "result-entries"]]) {
+    const account = createAccount({ maximumWork, maximumResultEntries });
+    assert.equal(run(account), accountFailure(account));
+    assert.equal(accountFailure(account)?.dimension, dimension);
+  }
+  assert.equal(run(createAccount({ maximumWork: work, maximumResultEntries: entries })).kind, "complete");
+});
+
 test("a module static destination is written only by a returning placed initializer", async () => {
   const { analyzeOptionalSource } = await import("./fixtures/optional-default.mjs");
   const { pipelineWiring } = await import("../../packages/host/dist/pipeline/wiring.js");

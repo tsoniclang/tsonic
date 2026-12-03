@@ -759,6 +759,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         return bodyFrontier("An applied field requires its actual selected capture.");
       return null;
     }
+    if (role === "receiver") return null;
     const mapping = operation.callee.kind === "direct" ? operation.callee.resolution.decision.parameters[index] : undefined;
     if (mapping?.kind !== "reference-argument" && mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.passing !== "by-value")
       return bodyFrontier("An applied field requires its actual selected by-value argument.");
@@ -788,9 +789,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         if (paid !== null) return paid;
         if ("slot" in source) {
           const { slot } = source;
-          if (slot.kind !== "parameter")
-            return bodyFrontier("An applied field access requires its actual selected by-value argument.");
-          view = callFieldView(operation, "parameter", slot.index);
+          view = callFieldView(operation, slot.kind, slot.kind === "receiver" ? 0 : slot.index);
         } else view = callFieldView(operation, "capture", source.index);
       } else {
         const admission = chargeWork(deps.account, 3);

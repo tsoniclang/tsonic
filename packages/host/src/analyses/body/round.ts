@@ -1256,8 +1256,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (environment.kind !== "complete") return environment;
       contexts.push({ id: context, receiver, arguments: arguments_, captures: environment.value });
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
-        (access, parameter) => projectionEffects === null ? bodyFrontier("An applied field access has no verified caller reference producer.")
-          : projectionEffects.call(terminator, access, parameter, summary, arena), createdReturn);
+        (access, parameter) => {
+          if (projectionEffects === null) {
+            if (!referenceReceiver || !("slot" in parameter.source) || parameter.source.slot.kind !== "receiver")
+              return bodyFrontier("An applied field access has no verified caller reference producer.");
+            const setup = chargeResultEntries(account, 3);
+            if (setup !== null) return setup;
+            projectionEffects = createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
+              arena.projections, admitRelations, admitDepth, callBindings);
+          }
+          return projectionEffects.call(terminator, access, parameter, summary, arena);
+        }, createdReturn);
       if (applied.kind !== "complete") return applied;
       const boundary = transport?.forCall(terminator, summary) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;

@@ -395,8 +395,9 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const parameter of value.parameters) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
-    if ((parameter.source.reads.paths.length !== 0 || parameter.source.writes.paths.length !== 0) && parameter.source.slot.kind !== "parameter")
-      return frontier(operation, "BodyAnalysis requires the actual parameter subobject read/write transport for these applied effects.");
+    if ((parameter.source.reads.paths.length !== 0 || parameter.source.writes.paths.length !== 0) && parameter.source.slot.kind === "receiver"
+      && ((operation.callee.kind !== "body" && operation.callee.kind !== "construction") || operation.receiver?.kind !== "place"))
+      return frontier(operation, "An applied receiver field effect requires its actual physical caller receiver.");
     if (parameter.source.reads.paths.length !== 0) {
       const stopped = onProjectionEffect("read", parameter);
       if (stopped !== null) return stopped;
