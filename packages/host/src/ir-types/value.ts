@@ -98,7 +98,11 @@ export const constantReferenceKeyOf = (reference: ConstantReference): string => 
 
 export const sameInstanceAs = (left: BodyInstance, right: BodyInstance): boolean => instanceKeyOf(left) === instanceKeyOf(right);
 
-export const executionKeyOf = (execution: Execution): string => encodeKey(["execution", instanceData(execution.instance), execution.provided]);
+export const executionKeyOf = (execution: Execution): string => {
+  const { instance, provided, reachedClass } = execution;
+  return encodeKey(reachedClass === undefined ? ["execution", instanceData(instance), provided]
+    : ["receiver-execution", instanceData(instance), provided, reachedClass.type, bindingVectorData(reachedClass.bindings)]);
+};
 
 export const declaredExecutionKeyOf = (execution: DeclaredExecution): string => {
   return encodeKey(["declared-execution", ...signatureRequestData(execution.request), execution.provided]);

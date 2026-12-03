@@ -76,6 +76,7 @@ function contextFor(input, lookup) {
       tirBody: instance => lookup("tirBody", instance),
       mirBody: instance => lookup("mirBody", instance),
       dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
+      classPlacementAt: () => ({ kind: "complete", value: null }), classPlacementCoverage: null,
       bodyOwner: body => lookup("bodyOwner", body),
       signatureIdOf: request => lookup("signatureIdOf", [request.definition, request.endpoint, request.ordinal, request.bindings]),
       declarationSourceOf: definition => lookup("declarationSourceOf", definition),

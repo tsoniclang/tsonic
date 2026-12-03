@@ -156,7 +156,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
   const lowerAdmittedRuntime = (identity: string): Result<MirBody> => {
     const previous = mir.get(identity);
     if (previous !== undefined) return { kind: "ok", diagnostics: [], value: previous };
-    const entries = typed.required.provided.get(identity);
+    const entries = typed.required.entriesByInstance.get(identity)?.provided;
     if (entries === undefined)
       return fail("A runtime MIR demand needs the actual independently required execution entries.");
     const lowered = lower(readyBodyByKey(identity), identity, entries);
@@ -290,6 +290,8 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     mirBody: instance => mir.get(instanceKey(instance)) ?? null,
     dispatchAt: typed.required.dispatchAt,
     dispatchCoverage: typed.required.dispatchCoverage,
+    classPlacementAt: typed.required.classPlacementAt,
+    classPlacementCoverage: typed.required.classPlacementCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
     diagnostics: source.modules.flatMap(module => module.module.checkerDiagnostics),
     bindingDependentOf: definition => bindingDependence.get(definition) ?? null,

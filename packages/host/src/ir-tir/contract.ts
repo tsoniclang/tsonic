@@ -1,6 +1,6 @@
 import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, Execution, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyEntrySelection, BodyInstance, ExactRational, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { AppliedAccessorSelection, ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
@@ -105,7 +105,7 @@ export type TirApplication = TirOrdinaryApplication | TirVirtualApplication;
 
 export type TirClassConstructionStep =
   | { readonly kind: "initialize-field"; readonly declaration: ItemNodeRef; readonly initializer: BodyInstance }
-  | { readonly kind: "invoke-constructor"; readonly execution: Execution };
+  | { readonly kind: "invoke-constructor"; readonly execution: BodyEntrySelection };
 
 export interface TirClassConstruction {
   readonly decision: ClassConstructionDecision;

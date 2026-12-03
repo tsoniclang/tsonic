@@ -453,6 +453,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
     summaryOf: () => { throw new Error("A call-free actual body has no Summary demand"); },
     declaredAt: () => null,
     dispatchAt: () => ({ kind: "complete", value: null }),
+    classPlacementAt: () => ({ kind: "complete", value: null }),
     account, limits: analysisLimits, unit };
   return { program, execution, input, deps, bindingScope: program.bindingScope };
 }
@@ -475,6 +476,7 @@ function checkedPair(current, result) {
     tirBody: instance => readyBody(instance)?.program.tir ?? null,
     mirBody: instance => readyBody(instance)?.input.mir ?? null,
     dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
+    classPlacementAt: () => ({ kind: "complete", value: null }), classPlacementCoverage: null,
     bodyOwner: body => ready.find(row => row.program.tir.body === body)?.program.tir.owner ?? null,
     definitionExists: definition => readyOwner(definition) !== undefined || ready.some(row =>
       row.program.tir.params.some(header => header.tsonic.declaration === definition)),

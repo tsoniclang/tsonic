@@ -243,6 +243,10 @@ export type ReadLexicalTypeSupport = <Stop extends TypeTableAdmissionStop>(table
 
 export type RigidBindings = (scope: BindingScope) => BindingVector;
 
+export type PrepareClassBindings = <Stop extends object>(caller: BindingVector, scopeOf: (definition: DefId) => BindingScope,
+  admit: (work?: number, entries?: number) => Stop | null, invalid: (message: string) => never) =>
+  (instance: TyId, definition: DefId, arguments_: readonly TyId[]) => BindingVector | Stop;
+
 export type ProjectBindingScope = <Stop extends object>(vector: BindingVector, scope: BindingScope,
   admit: (work: number, entries: number) => Stop | null) =>
   | { readonly kind: "complete"; readonly value: BindingVector | null }

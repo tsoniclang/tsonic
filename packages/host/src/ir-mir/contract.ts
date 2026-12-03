@@ -13,7 +13,7 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
@@ -238,7 +238,7 @@ export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
-  | { readonly kind: "construction"; readonly placement: number; readonly execution: Execution }
+  | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge

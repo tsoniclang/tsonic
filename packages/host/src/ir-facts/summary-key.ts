@@ -34,7 +34,7 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const dispatched = callee.kind === "virtual" ? context.dispatchAt(account, caller, call.tir) : null;
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
-  const instance = virtual?.instance ?? (callee.kind === "body" ? callee.instance
+  const instance = virtual?.execution.instance ?? (callee.kind === "body" ? callee.instance
     : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };
   const arguments_ = call.arguments;
@@ -54,9 +54,12 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
     provided += 1;
   }
-  if (virtual !== null && virtual.provided !== provided) return { kind: "complete", value: null };
-  const held = chargeResultEntries(account, 2);
-  return held ?? qualifiedBodySummary({ kind: "body", execution: { instance, provided } }, context, account);
+  if (virtual !== null && virtual.execution.provided !== provided) return { kind: "complete", value: null };
+  const held = chargeResultEntries(account, virtual === null ? 2 : 1);
+  if (held !== null) return held;
+  const summary = qualifiedBodySummary({ kind: "body", execution: virtual?.execution ?? { instance, provided } }, context, account);
+  return virtual !== null && summary.kind === "complete" && summary.value?.signature !== virtual.signature
+    ? { kind: "complete", value: null } : summary;
 }
 
 export function selectedBodySummary(execution: Execution, context: FactsVerificationContext,

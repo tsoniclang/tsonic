@@ -5,7 +5,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
-import type { DispatchCoverage, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
+import type { ExecutionClassPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirArgument, TirBody } from "../ir-tir/contract.js";
@@ -17,8 +17,8 @@ import type { DeclaredParameterTransport } from "../summaries/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { DispatchIndex } from "./receiver-dispatch.js";
-import { dispatchReader, resolveVirtualDispatch, retainDispatch } from "./receiver-dispatch.js";
+import type { ClassPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
+import { classPlacementReader, dispatchReader, resolveVirtualDispatch, retainClassPlacement, retainDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -36,15 +36,22 @@ export type ReadyDeclaredExecution = DeclaredParameterTransport & {
   readonly guarantee: AdmittedNativeGuarantee | null;
 };
 
+interface RequiredInstanceEntries {
+  readonly provided: readonly number[];
+  readonly operationOrdinals: ReadonlyMap<number, number | readonly number[]>;
+}
+
 export interface RequiredExecutions {
   readonly operations: readonly SummaryKey[];
   readonly operationIdentities: readonly string[];
   readonly operationsByBody: ReadonlyMap<BodyId, readonly BodyOperation[]>;
   readonly dependencies: readonly ExecutionDependency[];
   readonly dispatchAt: ExecutionDispatchAt;
-  readonly dispatchCoverage: DispatchCoverage | null;
+  readonly dispatchCoverage: ExecutionDependencyCoverage | null;
+  readonly classPlacementAt: ExecutionClassPlacementAt;
+  readonly classPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
-  readonly provided: ReadonlyMap<string, readonly number[]>;
+  readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
   readonly declaredPlacements: ReadonlyMap<string, DeclaredPlacement> | null;
 }
@@ -155,7 +162,7 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
   requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
   memberSelection: (instance: BodyInstance, body: TirBody, node: NodeId) => ReadyMemberSelection | null,
-  correspond: RuleTable<never>["correspondImplementation"],
+  correspond: RuleTable<never>["correspondImplementation"], dispatchQueries: DispatchQueries,
   account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> | ElaborationNoResult {
   const setup = chargeResultEntries(account, 7);
   if (setup !== null) return analysisStop(setup, unit);
@@ -167,8 +174,11 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   let dispatch: DispatchIndex | null = null;
   let firstDispatch: NodeRef | null = null;
   let dispatchCount = 0;
+  let classPlacements: ClassPlacementIndex | null = null;
+  let firstClassPlacement: NodeRef | null = null;
+  let classPlacementCount = 0;
   const moduleExecutions = new Map<ModuleId, Execution>();
-  const counts = new Map<string, { readonly values: Set<number>; minimum: number; maximum: number }>();
+  const counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
   let declaredPlacements: Map<string, DeclaredPlacement> | null = null;
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
@@ -236,11 +246,18 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (admitted !== null) return admitted;
       const selected = instanceKey(key.execution.instance);
       const group = counts.get(selected);
-      const retain = chargeResultEntries(account, group === undefined ? 4 : 1);
-      if (retain !== null) return retain;
       const { provided } = key.execution;
-      if (group === undefined) counts.set(selected, { values: new Set([provided]), minimum: provided, maximum: provided });
-      else { group.values.add(provided); group.minimum = Math.min(group.minimum, provided); group.maximum = Math.max(group.maximum, provided); }
+      const ordinals = group?.operations.get(provided);
+      const retain = chargeResultEntries(account, group === undefined ? 4 : typeof ordinals === "number" ? 3 : 1);
+      if (retain !== null) return retain;
+      const ordinal = operations.length - 1;
+      if (group === undefined) counts.set(selected, { operations: new Map([[provided, ordinal]]), minimum: provided, maximum: provided });
+      else if (ordinals === undefined) {
+        group.operations.set(provided, ordinal);
+        group.minimum = Math.min(group.minimum, provided);
+        group.maximum = Math.max(group.maximum, provided);
+      } else if (typeof ordinals === "number") group.operations.set(provided, [ordinals, ordinal]);
+      else ordinals.push(ordinal);
     }
     return null;
   };
@@ -529,11 +546,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       virtualAt: (at, call, application) => {
         const setup = chargeResultEntries(account, 2);
         if (setup !== null) return setup;
-        const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit,
+        const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,
           receiverCallAt: (at, callee) => selectCallee(at, callee, "receiver-producer"),
-          memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null }, body, at, call, application);
+          memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
+        operation.execution, body, at, call, application);
         if (resolved.kind !== "complete") return resolved;
-        const { instance, signature, authored, decision } = resolved.value;
+        const { instance, signature, authored, decision, reachedClass } = resolved.value;
         const transportRead = chargeWork(account, 1);
         if (transportRead !== null) return transportRead;
         const arguments_ = application.arguments;
@@ -544,7 +562,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (typeof provided !== "number") return provided;
         const allocate = chargeResultEntries(account, 3);
         if (allocate !== null) return allocate;
-        return { kind: "complete", value: { kind: "body", execution: { instance, provided } } };
+        const execution: Execution = reachedClass === undefined ? { instance, provided } : { instance, provided, reachedClass };
+        const retained = retainDispatch(account, dispatch, operation.execution, at, execution, signature.id);
+        if (retained.kind !== "complete") return retained;
+        dispatch = retained.value;
+        firstDispatch ??= at;
+        ++dispatchCount;
+        return { kind: "complete", value: { kind: "body", execution } };
       },
       operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });
@@ -556,13 +580,13 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     for (const edge of discovered.value.dependencies) {
       const stop = chargeResultEntries(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
-      if (edge.reason === "dispatch") {
-        if (edge.target.kind !== "body") return fail("A proved virtual dispatch reaches its actual body execution.");
-        const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, edge.target.execution);
+      if ((edge.reason === "constructor" || edge.reason === "initializer")
+        && edge.target.kind === "body" && edge.target.execution.reachedClass !== undefined) {
+        const retained = retainClassPlacement(account, classPlacements, edge.dependent, edge.at, edge.target.execution);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
-        dispatch = retained.value;
-        firstDispatch ??= edge.at;
-        ++dispatchCount;
+        classPlacements = retained.value;
+        firstClassPlacement ??= edge.at;
+        ++classPlacementCount;
       }
       dependencies.push(edge);
     }
@@ -571,21 +595,23 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   if (noResult !== null) return noResult;
   const retain = chargeResultEntries(account, 1);
   if (retain !== null) return analysisStop(retain, unit);
-  const provided = new Map<string, readonly number[]>();
+  const entriesByInstance = new Map<string, RequiredInstanceEntries>();
   for (const [key, group] of counts) {
-    const row = chargeResultEntries(account, 2 + group.values.size);
+    const row = chargeResultEntries(account, 3 + group.operations.size);
     if (row !== null) return analysisStop(row, unit);
     const ordered: number[] = [];
     for (let count = group.maximum; count >= group.minimum; count -= 1) {
       const stop = chargeWork(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
-      if (group.values.has(count)) ordered.push(count);
+      if (group.operations.has(count)) ordered.push(count);
     }
-    provided.set(key, ordered);
+    entriesByInstance.set(key, { provided: ordered, operationOrdinals: group.operations });
   }
-  const coverage = firstDispatch === null ? null : chargeResultEntries(account, 1);
+  const coverage = chargeResultEntries(account, (firstDispatch === null ? 0 : 1) + (firstClassPlacement === null ? 0 : 1));
   if (coverage !== null) return analysisStop(coverage, unit);
-  return { kind: "ok", diagnostics: [], value: { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, provided,
+  return { kind: "ok", diagnostics: [], value: { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
     dispatchAt: dispatchReader(dispatch), dispatchCoverage: firstDispatch === null ? null : { first: firstDispatch, count: dispatchCount },
+    classPlacementAt: classPlacementReader(classPlacements),
+    classPlacementCoverage: firstClassPlacement === null ? null : { first: firstClassPlacement, count: classPlacementCount },
     declared, declaredPlacements } };
 }

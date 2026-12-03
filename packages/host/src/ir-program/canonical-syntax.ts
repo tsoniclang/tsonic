@@ -10,7 +10,9 @@ import type { TypeReferenceRewrite } from "./canonical-types.js";
 import { projectBodyFacts, projectInstance, projectObservations } from "./canonical-facts.js";
 import { projectMirBody } from "./canonical-tir.js";
 import type { ProjectionInventory, ProjectionResult } from "./program-values.js";
-import { copiedProjection, projectRead, projectRecord, projectRows } from "./program-values.js";
+import { compareExecutionEntries, copiedProjection, orderProjection, projectRead, projectRecord, projectRows } from "./program-values.js";
+import { chargeWork } from "../dataflow/index.js";
+import { admitBindingIdentity } from "../ir-facts/index.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import { typedSyntaxPhaseCopy } from "./canonical-phase.js";
@@ -96,9 +98,32 @@ export function prepareModuleSyntax(scan: ProjectionInventory, rewrite: TypeRefe
         if (mir.kind === "refused") return mir;
         const observations = projectObservations(scan, rewrite, source.observations);
         if (observations.kind === "refused") return observations;
-        const facts = projectRows(scan, source.facts, read => projectRead(scan, () => projectBodyFacts(scan, rewrite, read())));
+        let contextual = false;
+        const facts = projectRows(scan, source.facts, read => projectRead(scan, () => {
+          const row = projectBodyFacts(scan, rewrite, read());
+          if (row.kind === "copied" && row.value.execution.reachedClass !== undefined) contextual = true;
+          return row;
+        }));
         if (facts.kind === "refused") return facts;
-        selected = { kind: "selected", instance, mir: mir.value, observations: observations.value, facts: facts.value };
+        let rows = facts.value;
+        if (contextual) {
+          const ordered = orderProjection(scan, facts.value, (left, right) => {
+            const paid = chargeWork(scan.meter.account, 2);
+            if (paid !== null) return { kind: "refused", stop: paid };
+            const first = left.execution.reachedClass;
+            const second = right.execution.reachedClass;
+            if (left.execution.provided === right.execution.provided && first !== undefined && second !== undefined
+              && first.type === second.type && first.bindings !== second.bindings) {
+              const keys = admitBindingIdentity(first.bindings, scan.meter.account)
+                ?? admitBindingIdentity(second.bindings, scan.meter.account);
+              if (keys !== null) return { kind: "refused", stop: keys };
+            }
+            return copiedProjection(compareExecutionEntries(left.execution, right.execution));
+          });
+          if (ordered.kind === "refused") return ordered;
+          rows = ordered.value;
+        }
+        selected = { kind: "selected", instance, mir: mir.value, observations: observations.value, facts: rows };
       }
       const ready = remember(original, source, selected);
       if (ready.kind === "refused") return ready;

@@ -348,10 +348,17 @@ const bodyInstance: Decode<BodyInstance> = (state, input) => then(fields(state, 
     then(readField(state, values, "body", body), bodyValue =>
     then(readField(state, values, "bindings", artifact), bindingsValue =>
       finishRecord<BodyInstance>(state, values, { body: bodyValue, bindings: bindingsValue }))));
-const execution: Decode<Execution> = (state, input) => then(fields(state, input, "Execution"), values =>
+const reachedClass: Decode<NonNullable<Execution["reachedClass"]>> = (state, input) => then(fields(state, input, "ReachedClass"), values =>
+  then(readField(state, values, "type", typeIdentity), type =>
+    then(readField(state, values, "bindings", bindings), bindings =>
+      finishRecord<NonNullable<Execution["reachedClass"]>>(state, values, { type, bindings }))));
+const execution: Decode<Execution> = (state, input) => then(label(input, ["Execution", "ReceiverExecution"]), kind =>
+  then(fields(state, input, kind), values =>
     then(readField(state, values, "instance", bodyInstance), instanceValue =>
-    then(readField(state, values, "provided", scalarNumber), provided =>
-      finishRecord<Execution>(state, values, { instance: instanceValue, provided }))));
+    then(readField(state, values, "provided", scalarNumber), provided => kind === "Execution"
+      ? finishRecord<Execution>(state, values, { instance: instanceValue, provided })
+      : then(readField(state, values, "reachedClass", reachedClass), receiver =>
+        finishRecord<Execution>(state, values, { instance: instanceValue, provided, reachedClass: receiver }))))));
 const signatureRequest: Decode<SignatureRequest> = (state, input) => then(fields(state, input, "SignatureRequest"), values =>
     then(readField(state, values, "definition", definition), definitionValue =>
     then(readField(state, values, "endpoint", (state, input) => literal(state, input, ["advertised", "api-signature", "api-body"])), endpoint =>

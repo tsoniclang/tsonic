@@ -3,14 +3,15 @@ import type {
   LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, OpenBoundary, ProjectionPath,
   RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
 } from "../ir-facts/contract.js";
-import type { ArtifactBindings, DeclarationRequest, DeclaredExecution, Execution } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution } from "../ir-types/contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot } from "../ir-hir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { PreparedReferenceProjection, ProjectionInventory } from "./program-values.js";
 import {
-  inventoryFields, inventoryRecord, inventorySignature, prepareArtifactBindings, prepareBindingsProjection, prepareInstance, prepareProjectionRows,
+  inventoryFields, inventoryRecord, inventorySignature, inventoryType,
+  prepareArtifactBindings, prepareBindingsProjection, prepareInstance, prepareProjectionRows,
 } from "./program-values.js";
 import { chargeInstantiationWork, reserveInstantiationRecord } from "./work.js";
 import { prepareSelection } from "./instantiate-phase.js";
@@ -40,9 +41,22 @@ function borrowed<Value>(scan: ProjectionInventory, fields: number, value: Value
 }
 
 export function prepareExecution(scan: ProjectionInventory, value: Execution, selected: ArtifactBindings | null): Ready<Execution> {
-  return record(scan, 2, () => after(prepareInstance(scan, value.instance, selected), instance => {
+  return record<Execution>(scan, 2, () => after<BodyInstance, Execution>(prepareInstance(scan, value.instance, selected), instance => {
     const provided = value.provided;
-    return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
+    if (!("reachedClass" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
+    const field = inventoryFields(scan, 1);
+    if (field !== null) return { kind: "refused", stop: field };
+    return record(scan, 2, () => {
+      const reached = value.reachedClass;
+      if (reached === undefined) throw new TypeError("A qualified execution needs its actual reached class.");
+      const type = reached.type;
+      const admitted = inventoryType(scan, type);
+      if (admitted !== null) return { kind: "refused", stop: admitted };
+      return after(prepareBindingsProjection(scan, reached.bindings), bindings => ({
+        kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided,
+          reachedClass: { type: rewrite.type(type), bindings: bindings(rewrite) } }),
+      }));
+    });
   }));
 }
 

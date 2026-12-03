@@ -339,7 +339,7 @@ test("private Typed geometry verifies the actual named extent before chapter ass
   const placed = typed.value.placedSignatureOf(instance);
   assert.equal(placed.request, null);
   assert.equal(ready.module.bodies.includes(body), false);
-  assert.equal(typed.value.required.provided.has(instanceKey(instance)), false);
+  assert.equal(typed.value.required.entriesByInstance.has(instanceKey(instance)), false);
   const { module, source, bindingScopesOf, ...semantic } = ready;
   const reads = [];
   const privateInput = {

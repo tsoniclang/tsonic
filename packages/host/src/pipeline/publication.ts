@@ -1,5 +1,5 @@
 import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { DefId, ItemNodeRef, ModuleId, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -9,7 +9,7 @@ import type {
   ProgramVerificationWork, SignatureRecord,
 } from "../ir-program/contract.js";
 import { admitProgramReadyRow, canonicalizeProgram, createProgramVerificationWork, verifyModuleBodies, verifyProgramIndex } from "../ir-program/index.js";
-import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
+import type { BindingScope, BodyInstance, Execution } from "../ir-types/contract.js";
 import { executionKey, exportTypes, instanceKey, nativeFactsKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { InferenceDeclaration } from "../ir-infer/contract.js";
 import type { TirBody, TirMemberEvidence, TirMemberOccurrence, TirVerifierInput } from "../ir-tir/contract.js";
@@ -21,7 +21,7 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, ExecutionDispatchAt, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
+import type { BodyFacts, ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
@@ -53,7 +53,8 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   const storage = new Map<string, TyId | null>();
   const members = new Map<string, TirMemberEvidence>();
   const typedBodies = new Map<string, TirBody>();
-  let dispatchCallers: Map<string, BodyInstance> | null = null;
+  let placementInstances: Map<string, BodyInstance> | null = null;
+  let reachedExecutions: Map<string, Execution> | null = null;
   let layoutOperands: Map<string, Expression<TypedPhase>> | null = null;
   const requiredEntries = new Map<string, readonly number[]>();
   const graphs = new Map<string, MirBody>();
@@ -163,10 +164,10 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
         const provided = originalTir.requiredEntriesOf(originalInstance);
         if (provided === null) return fail("A selected final body requires its actual independently sealed entries.");
         requiredEntries.set(key, provided);
-        if (typed.required.dispatchCoverage !== null) {
-          const retain = admit(dispatchCallers === null ? 3 : 1);
+        if (typed.required.classPlacementCoverage !== null) {
+          const retain = admit(placementInstances === null ? 3 : 1);
           if (retain !== null) return retain;
-          (dispatchCallers ??= new Map()).set(key, originalInstance);
+          (placementInstances ??= new Map()).set(key, originalInstance);
         }
       }
       const originalScopes = originalTir.bindingScopesOf<DataflowStop>({ kind: "body", instance: originalInstance }, originalBody, null);
@@ -305,6 +306,11 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       if (captured === null || mapped.key.kind !== "declared") return fail("A final declared Summary requires its actual capture inventory.");
       declaredCaptures ??= new Map();
       declaredCaptures.set(key, captured);
+    } else if (typed.required.dispatchCoverage !== null || typed.required.classPlacementCoverage !== null) {
+      if (mapped.key.kind !== "body") return fail("The final execution retains its actual body effect identity.");
+      const kept = admit(reachedExecutions === null ? 2 : 1);
+      if (kept !== null) return kept;
+      (reachedExecutions ??= new Map()).set(key, original.key.execution);
     }
     summaries.set(key, mapped);
   }
@@ -357,24 +363,47 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   }
   const signatureIdOf = (definition: DefId, endpoint: SignatureRecord["kind"], ordinal: number, bindings: BodyInstance["bindings"]): SigId | null =>
     signatures.get(signatureRequestKey({ definition, endpoint, ordinal, bindings })) ?? null;
-  const pairedCallers = dispatchCallers;
-  const dispatchAt: ExecutionDispatchAt = pairedCallers === null ? analysis.verification.dispatchAt : (meter, execution, at) => {
-    const prior = accountFailure(meter);
-    if (prior !== null) return prior;
-    const read = admitSummaryIdentity({ kind: "body", execution }, meter);
+  const pairedCallers = reachedExecutions;
+  const pairedEntries = placementInstances;
+  const originalExecution = (meter: DataflowAccount, execution: Execution): DataflowResult<Execution | null> => {
+    const key = { kind: "body", execution } satisfies SummaryKey;
+    const read = admitSummaryIdentity(key, meter);
     if (read !== null) return read;
-    const oldCaller = pairedCallers.get(instanceKey(execution.instance));
-    if (oldCaller === undefined) return { kind: "complete", value: null };
-    const reached = typed.required.dispatchAt(meter, { instance: oldCaller, provided: execution.provided }, at);
-    if (reached.kind !== "complete" || reached.value === null) return reached;
-    const target = reached.value;
-    const lookup = admitSummaryIdentity({ kind: "body", execution: target }, meter);
+    return { kind: "complete", value: pairedCallers?.get(summaryKey(key)) ?? null };
+  };
+  const finalExecution = (meter: DataflowAccount, reached: Execution, signature: SigId | null):
+    DataflowResult<ExecutionDispatchSelection> => {
+    const key = { kind: "body", execution: reached } satisfies SummaryKey;
+    const lookup = admitSummaryIdentity(key, meter);
     if (lookup !== null) return lookup;
-    const oldBody = typed.bodies.get(instanceKey(target.instance));
-    const final = oldBody === undefined ? null : image.tirOf(oldBody);
-    if (final === null) return fail("A reached dispatch target retains its actual final body image.");
-    const retain = chargeResultEntries(meter, 2);
-    return retain ?? { kind: "complete", value: { instance: { body: final.body, bindings: final.bindings }, provided: target.provided } };
+    const original = analysis.verification.summaryOf(key);
+    const final = original === null ? null : image.summaryOf(original);
+    if (final?.key.kind !== "body" || original === null || signature !== null && original.signature !== signature)
+      return fail("A reached execution retains its actual final Summary image.");
+    const retain = chargeResultEntries(meter, 1);
+    return retain ?? { kind: "complete", value: { execution: final.key.execution, signature: final.signature } };
+  };
+  const dispatchAt: ExecutionDispatchAt = typed.required.dispatchCoverage === null ? analysis.verification.dispatchAt : (meter, execution, at) => {
+    const caller = originalExecution(meter, execution);
+    if (caller.kind !== "complete") return caller;
+    if (caller.value === null) return { kind: "complete", value: null };
+    const reached = typed.required.dispatchAt(meter, caller.value, at);
+    if (reached.kind !== "complete" || reached.value === null) return reached;
+    return finalExecution(meter, reached.value.execution, reached.value.signature);
+  };
+  const classPlacementAt: ExecutionClassPlacementAt = pairedEntries === null ? analysis.verification.classPlacementAt : (meter, execution, at, entry) => {
+    const caller = originalExecution(meter, execution);
+    if (caller.kind !== "complete" || caller.value === null) return caller;
+    const paid = chargeWork(meter, 1 + entry.instance.body.length) ?? admitArtifactIdentity(entry.instance.bindings, meter);
+    if (paid !== null) return paid;
+    const instance = pairedEntries.get(instanceKey(entry.instance));
+    if (instance === undefined) return { kind: "complete", value: null };
+    const retained = chargeResultEntries(meter, 1);
+    if (retained !== null) return retained;
+    const reached = typed.required.classPlacementAt(meter, caller.value, at, { instance, provided: entry.provided });
+    if (reached.kind !== "complete" || reached.value === null) return reached;
+    const final = finalExecution(meter, reached.value, null);
+    return final.kind === "complete" ? { kind: "complete", value: final.value.execution } : final;
   };
   return { kind: "complete", value: {
     initialization, nativeFactsKey: selectedNativeFactsKey, selectedNativeFacts: inputs.snapshot.nativeFacts, resources,
@@ -394,6 +423,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       tirBody: instance => bodyOf(instance) ?? fail("An exact final Facts owner requires its actual typed body."),
       mirBody: instance => graphs.get(instanceKey(instance)) ?? null,
       dispatchAt,
+      classPlacementAt,
       signatureIdOf: request => signatureIdOf(request.definition, request.endpoint, request.ordinal, request.bindings),
       arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,
@@ -423,23 +453,33 @@ export function publishHostProgram(inputs: HostAnalysisInputs, typed: TypedSourc
         bodies.push({ ...common, kind: "template" });
         published.push({ kind: "template", instance, tir });
       } else {
-        const mir = analysis.mir.get(instanceKey(instance));
-        const observations = analysis.observations.get(instanceKey(instance));
-        if (mir === undefined || observations === undefined)
+        const identity = instanceKey(instance);
+        const mir = analysis.mir.get(identity);
+        const observations = analysis.observations.get(identity);
+        const entries = typed.required.entriesByInstance.get(identity);
+        if (mir === undefined || observations === undefined || entries === undefined)
           return fail("A selected publication requires its actual verified MIR and completed observations.");
         const inventory = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (inventory !== null) return analysisStop(inventory, unit);
         const facts: BodyFacts[] = [];
-        for (let position = mir.entries.length - 1; position >= 0; position -= 1) {
-          const row = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
+        for (let position = entries.provided.length - 1; position >= 0; position -= 1) {
+          const row = chargeWork(account, 1);
           if (row !== null) return analysisStop(row, unit);
-          const entry = mir.entries[position];
-          if (entry === undefined) return fail("The verified selected entry inventory is dense.");
-          const execution = { instance, provided: entry.provided };
-          const identity = admitSummaryIdentity({ kind: "body", execution }, account);
-          if (identity !== null) return analysisStop(identity, unit);
-          facts.push(analysis.facts.get(executionKey(execution))
-            ?? fail("A selected execution requires its actual verified stable Facts projection."));
+          const provided = entries.provided[position];
+          const ordinals = provided === undefined ? undefined : entries.operationOrdinals.get(provided);
+          if (ordinals === undefined) return fail("The selected entry retains its actual demanded executions.");
+          const count = typeof ordinals === "number" ? 1 : ordinals.length;
+          for (let index = 0; index < count; index += 1) {
+            const paid = (index === 0 ? null : chargeWork(account, 1)) ?? chargeResultEntries(account, 1);
+            if (paid !== null) return analysisStop(paid, unit);
+            const ordinal = typeof ordinals === "number" ? ordinals : ordinals[index];
+            const operation = ordinal === undefined ? undefined : typed.required.operations[ordinal];
+            if (operation?.kind !== "body") return fail("A body entry requires an actual reached body execution.");
+            const work = admitSummaryIdentity(operation, account);
+            if (work !== null) return analysisStop(work, unit);
+            facts.push(analysis.facts.get(executionKey(operation.execution))
+              ?? fail("A selected execution requires its actual verified stable Facts projection."));
+          }
         }
         bodies.push({ ...common, kind: "selected", mirLocalCount: mir.locals.length, mirConstantCount: mir.constants.length,
           mirPlaceCount: mir.places.length, mirBlockCount: mir.blocks.length });

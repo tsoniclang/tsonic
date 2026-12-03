@@ -206,7 +206,10 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (point.statement !== null) return false;
     const call = block.terminator;
     if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction") return false;
-    const actual = call.callee.kind === "construction" ? selectedBodySummary(call.callee.execution, context, account)
+    const placement = call.callee.kind === "construction"
+      ? context.classPlacementAt(account, occurrence.execution, call.tir, call.callee.execution) : null;
+    if (placement !== null && placement.kind !== "complete") return placement;
+    const actual = call.callee.kind === "construction" ? selectedBodySummary(placement?.value ?? call.callee.execution, context, account)
       : plainCallSummary(call, context, account, occurrence.execution);
     if (actual.kind !== "complete") return actual;
     if (actual.value === null || !actual.value.returns && !actual.value.unwinds) return false;

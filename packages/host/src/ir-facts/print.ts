@@ -173,9 +173,16 @@ const artifact = (writer: Writer, value: ArtifactBindings): void => record(write
 const bodyInstance = (writer: Writer, value: BodyInstance): void => record(writer, "BodyInstance", [
   ["body", () => identity(writer, "body", value.body)], ["bindings", () => artifact(writer, value.bindings)],
 ]);
-const execution = (writer: Writer, value: Execution): void => record(writer, "Execution", [
-  ["instance", () => bodyInstance(writer, value.instance)], ["provided", () => scalar(writer, value.provided)],
-]);
+const execution = (writer: Writer, value: Execution): void => {
+  const { instance, provided, reachedClass } = value;
+  const fields: Parameters<typeof record>[2] = [
+    ["instance", () => bodyInstance(writer, instance)], ["provided", () => scalar(writer, provided)],
+  ];
+  if (reachedClass === undefined) record(writer, "Execution", fields);
+  else record(writer, "ReceiverExecution", [...fields, ["reachedClass", () => record(writer, "ReachedClass", [
+    ["type", () => identity(writer, "t", reachedClass.type)], ["bindings", () => bindings(writer, reachedClass.bindings)],
+  ])]]);
+};
 const signatureRequest = (writer: Writer, value: SignatureRequest): void => record(writer, "SignatureRequest", [
   ["definition", () => identity(writer, "def", value.definition)], ["endpoint", () => scalar(writer, value.endpoint)],
   ["ordinal", () => scalar(writer, value.ordinal)], ["bindings", () => artifact(writer, value.bindings)],

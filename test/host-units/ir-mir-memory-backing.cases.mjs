@@ -45,7 +45,7 @@ async function fieldBacking(text) {
   assert.equal(mir !== undefined, true);
   const context = {
     source, types: viewTypes(checked.value.types), selectedNativeFacts: input.snapshot.nativeFacts,
-    requiredEntries: typed.value.required.provided.get(identity), limits: input.limits.mirVerification,
+    requiredEntries: typed.value.required.entriesByInstance.get(identity)?.provided, limits: input.limits.mirVerification,
     declarationOf: typed.value.declarationOf,
     bodyOwner: body => checked.value.checked.bodies.get(body)?.owner ?? null,
     bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null,

@@ -14,6 +14,8 @@ type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
 const noDeclaredCall = () => null;
 type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
 const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
+type ClassPlacementAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["classPlacementAt"];
+const noClassPlacement: ClassPlacementAt = () => ({ kind: "complete", value: null });
 
 interface PreparedMember {
   readonly member: ConvergenceMember;
@@ -22,6 +24,7 @@ interface PreparedMember {
   readonly identity: string;
   readonly declaredAt: (at: NodeRef) => DeclaredTarget | null;
   readonly dispatchAt: DispatchAt;
+  readonly classPlacementAt: ClassPlacementAt;
   readonly least: RoundLeast | null;
 }
 
@@ -163,12 +166,14 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (keep !== null) return keep;
     }
     const dispatch = deps.verification.dispatchCoverage !== null;
-    if (dispatch) {
-      const keep = chargeResultEntries(account, 1);
+    const classPlacement = deps.verification.classPlacementCoverage !== null;
+    if (dispatch || classPlacement) {
+      const keep = chargeResultEntries(account, Number(dispatch) + Number(classPlacement));
       if (keep !== null) return keep;
     }
     ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
       dispatchAt: dispatch ? at => deps.verification.dispatchAt(account, member.execution, at) : noDispatch,
+      classPlacementAt: classPlacement ? (at, entry) => deps.verification.classPlacementAt(account, member.execution, at, entry) : noClassPlacement,
       declaredAt: calls === undefined ? noDeclaredCall : at => at.body === member.execution.instance.body ? calls.get(at.node) ?? null : null });
   }
   type Prior = { readonly read: RoundCallRead; readonly keys: readonly string[] };
@@ -205,6 +210,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const round = deps.analyzeBodyRound({ ...deps.environment, summaryOf,
         declaredAt: selected.declaredAt,
         dispatchAt: selected.dispatchAt,
+        classPlacementAt: selected.classPlacementAt,
         account, unit: member.unit }, {
         execution: member.execution, mir: member.mir, tir: member.tir, liveness,
       });

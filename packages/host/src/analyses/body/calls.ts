@@ -121,7 +121,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of a virtual call.");
   const declaredCallee = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee : null;
-  const instance = declaredCallee === null ? virtual?.instance ?? callInstance(operation) : null;
+  const instance = declaredCallee === null ? virtual?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredCallee !== null) {
     const read = chargeWork(deps.account, 1);
@@ -205,10 +205,16 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
     return frontier(operation, "A construction call retains the actual constructor entry and provided count.");
-  if (virtual !== null && virtual.provided !== provided)
+  if (virtual !== null && virtual.execution.provided !== provided)
     return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
   let key: SummaryKey;
   if (declared !== null) key = declared;
+  else if (virtual !== null) key = { kind: "body", execution: virtual.execution };
+  else if (callee.kind === "construction") {
+    const placed = deps.classPlacementAt(operation.tir, callee.execution);
+    if (placed.kind !== "complete") return placed;
+    key = { kind: "body", execution: placed.value ?? callee.execution };
+  }
   else if (instance !== null) key = { kind: "body", execution: { instance, provided } };
   else return frontier(operation, "A body call retains its actual selected instance.");
   const identity = admitSummaryIdentity(key, deps.account);
@@ -268,7 +274,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (least && (selected.entry.provided !== provided || operation.step !== null))
     return frontier(operation, "A private least relation requires the actual selected ordinary entry and provided count.");
   const signatureId = selected.signature;
-  if (signature === null) {
+  if (signature === null || signature.id !== signatureId) {
     const signatureRead = chargeWork(deps.account, 1);
     if (signatureRead !== null) return signatureRead;
     signature = deps.signatureOf(signatureId);
@@ -278,7 +284,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (signature.receiver !== null || signature.parameters.length !== operation.arguments.length)
     return frontier(operation, "BodyAnalysis requires the actual selected argument mapping of this callee signature.");
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null && (ordinary.parameters.length !== operation.arguments.length
-    || ordinary.completion.signature !== signatureId || ordinary.result !== signature.result))
+    || (virtual?.signature ?? ordinary.completion.signature) !== signatureId || ordinary.result !== signature.result))
     return frontier(operation, "A direct call retains its actual selected completion and result association.");
   if (construction !== null && (construction.signature !== signatureId || construction.parameters.length !== operation.arguments.length))
     return frontier(operation, "A construction call retains its actual selected constructor signature.");

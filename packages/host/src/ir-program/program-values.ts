@@ -8,7 +8,7 @@ import type { PreparedSyntaxSlot, SyntaxCopyResult } from "../ir-hir/contract.js
 import type { BindingLookup, TypeReferenceRewrite } from "./canonical-types.js";
 import type { DefId, ModuleId, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import { artifactBindingsData, artifactBindingsKey, constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
+import { artifactBindingsData, artifactBindingsKey, bindingVectorKey, constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, Execution, ComponentSelector, PointerEvidence, SelfBinding, SumArmRole, SumEvidence,
   TypeBinding, TypeComponent, TypeEvidence, TypeParameter,
@@ -858,5 +858,14 @@ export function compareInstances(left: BodyInstance, right: BodyInstance): numbe
 }
 
 export function compareExecutions(left: Execution, right: Execution): number {
-  return compareInstances(left.instance, right.instance) || left.provided - right.provided;
+  return compareInstances(left.instance, right.instance) || compareExecutionEntries(left, right);
+}
+
+export function compareExecutionEntries(left: Execution, right: Execution): number {
+  const provided = left.provided - right.provided;
+  if (provided !== 0) return provided;
+  const first = left.reachedClass, second = right.reachedClass;
+  return (first?.type ?? -1) - (second?.type ?? -1)
+    || (first === undefined || second === undefined || first.bindings === second.bindings ? 0
+      : compareText(bindingVectorKey(first.bindings), bindingVectorKey(second.bindings)));
 }

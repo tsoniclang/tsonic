@@ -7,6 +7,7 @@ import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
 import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TypedOperation } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
+import type { BodyEntrySelection, Execution, ReachedClass } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { DependenciesOf } from "./contract.js";
 
@@ -122,6 +123,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return null;
   };
   const construction = (at: NodeRef, value: TirClassConstruction): DataflowStop | null => {
+    const receiver = chargeWork(account, 1);
+    if (receiver !== null) return receiver;
+    const allocation = value.decision.execution.kind === "allocation";
+    let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.reachedClass;
+    const reachedType = reachedClass?.type ?? value.receiver.storage;
     for (let position = 0; position < value.steps.length; position += 1) {
       const row = chargeWork(account, 1);
       if (row !== null) return row;
@@ -129,8 +135,33 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       if (step === undefined) throw new TypeError("A selected construction plan has dense ordered placements.");
       const room = chargeResultEntries(account, step.kind === "initialize-field" ? 2 : 1);
       if (room !== null) return room;
-      const stop = step.kind === "initialize-field" ? add(at, "initializer", { kind: "body", execution: { instance: step.initializer, provided: 0 } })
-        : add(at, "constructor", { kind: "body", execution: step.execution });
+      const entry: BodyEntrySelection = step.kind === "initialize-field" ? { instance: step.initializer, provided: 0 } : step.execution;
+      const scoped = chargeWork(account, 1);
+      if (scoped !== null) return scoped;
+      const bindings = entry.instance.bindings;
+      const lexical = bindings.kind === "instantiated" ? bindings.bindings.selfBindings.at(-1) : undefined;
+      if (lexical?.kind !== "bound")
+        throw new TypeError("A selected construction placement retains its actual lexical class receiver.");
+      let execution: Execution = entry;
+      if (lexical.type !== reachedType) {
+        if (reachedClass === undefined) {
+          const scope = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+          if (scope !== null) return scope;
+          if (allocation) {
+            const target = value.decision.target;
+            reachedClass = { type: reachedType, bindings: target.inherited[0]?.bindings ?? target.bindings };
+          } else {
+            const owner = input.execution.instance.bindings;
+            if (owner.kind !== "instantiated")
+              throw new TypeError("A base placement requires its actual instantiated receiver scope.");
+            reachedClass = { type: reachedType, bindings: owner.bindings };
+          }
+        }
+        const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+        if (qualified !== null) return qualified;
+        execution = { instance: entry.instance, provided: entry.provided, reachedClass };
+      }
+      const stop = add(at, step.kind === "initialize-field" ? "initializer" : "constructor", { kind: "body", execution });
       if (stop !== null) return stop;
     }
     return null;

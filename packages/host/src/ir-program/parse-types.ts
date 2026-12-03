@@ -487,15 +487,36 @@ export function readArtifactBindings(cursor: Cursor): TextParseResult<ArtifactBi
   }
 }
 
-export function readExecution(cursor: Cursor): TextParseResult<Execution> {
-  const opened = openRecord(cursor, "Execution");
+function readReachedClass(cursor: Cursor): TextParseResult<NonNullable<Execution["reachedClass"]>> {
+  const opened = openRecord(cursor, "ReachedClass");
   if (opened.kind === "invalid-text") return opened;
-  const instance = readField(cursor, opened.value, "instance", readInstance);
-  if (instance.kind === "invalid-text") return instance;
-  const provided = readField(cursor, opened.value, "provided", readNumber);
-  if (provided.kind === "invalid-text") return provided;
+  const type = readField(cursor, opened.value, "type", readTypeId);
+  if (type.kind === "invalid-text") return type;
+  const bindings = readField(cursor, opened.value, "bindings", readBindings);
+  if (bindings.kind === "invalid-text") return bindings;
   const closed = closeRecord(cursor, opened.value);
-  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { instance: instance.value, provided: provided.value } };
+  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { type: type.value, bindings: bindings.value } };
+}
+
+export function readExecution(cursor: Cursor): TextParseResult<Execution> {
+  const label = choice(cursor, ["Execution", "ReceiverExecution"]);
+  if (label.kind === "invalid-text") return label;
+  const opened = delimiter(cursor, "(");
+  if (opened.kind === "invalid-text") return opened;
+  const fields: RecordFields = { given: new Set<string>() };
+  const instance = readField(cursor, fields, "instance", readInstance);
+  if (instance.kind === "invalid-text") return instance;
+  const provided = readField(cursor, fields, "provided", readNumber);
+  if (provided.kind === "invalid-text") return provided;
+  if (label.value === "Execution") {
+    const closed = closeRecord(cursor, fields);
+    return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { instance: instance.value, provided: provided.value } };
+  }
+  const reachedClass = readField(cursor, fields, "reachedClass", readReachedClass);
+  if (reachedClass.kind === "invalid-text") return reachedClass;
+  const closed = closeRecord(cursor, fields);
+  return closed.kind === "invalid-text" ? closed
+    : { kind: "parsed", value: { instance: instance.value, provided: provided.value, reachedClass: reachedClass.value } };
 }
 
 function readSignatureRequest(cursor: Cursor): TextParseResult<SignatureRequest> {

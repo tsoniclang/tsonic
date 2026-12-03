@@ -20,7 +20,8 @@ import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWi
 import type { Database, Query } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { ElaborateDeps, ElaborateInput, ElaborationCause, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
-import type { QueryRefusal } from "../query/contract.js";
+import type { QueryRefusal, RunResult } from "../query/contract.js";
+import type { DispatchQueries } from "./receiver-dispatch.js";
 import type { FormDiagnosticSite } from "../validate/contract.js";
 import type { SourceBarrier, SourceModule } from "./source-barrier.js";
 import { checkedSourceViews } from "./checked-inputs.js";
@@ -753,13 +754,37 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     const answer = database.readCompleted(queries.declaredSignatureOf, request);
     return answer?.kind === "completed" ? answer.value : null;
   };
+  const dispatchForm = (definition: DefId): QueryRefusal | null => {
+    const site = sources.formOfDeclaration(definition);
+    if (site === null) return null;
+    const cut = reports.get(site) ?? settleReport(site);
+    if ("kind" in cut) return cut;
+    reports.set(site, cut);
+    return { kind: "refused", diagnostics: cut.diagnostics };
+  };
+  const settleDispatch = <Value>(answer: RunResult<Value>): DataflowResult<Value> => {
+    const shared = [typesRefusal(), productionRefusalOf()].filter(stop => stop !== null);
+    if (shared.length !== 0) return answer.kind === "refused" ? refusal(answer, ...shared) : refusal(...shared);
+    return answer.kind === "refused" ? answer : { kind: "complete", value: answer.value };
+  };
+  const dispatchQueries: DispatchQueries = {
+    typeExpansion: inputs.limits.instantiation.typeExpansion,
+    membersOf: receiver => {
+      const type = readType(source.types, receiver);
+      if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)
+        return fail("A reached dispatch inventory requires its actual instance class.");
+      return dispatchForm(type.definition) ?? settleDispatch(database.run(queries.membersOf, receiver));
+    },
+    heritageOf: request => dispatchForm(request.declaration) ?? settleDispatch(database.run(queries.heritageOf, request)),
+    signatureOf: request => dispatchForm(request.definition) ?? settleDispatch(database.run(queries.declaredSignatureOf, request)),
+  };
   if (explicit.length === 0 && (hasTemplateError || refusedInstances.size !== 0)) return refusal();
   const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared,
     (instance, body, node) => {
       const completed = bodies.get(instanceKey(instance));
       return completed?.body === body ? completed.members?.get(node) ?? null : null;
     },
-    elaboration.rules.correspondImplementation, account, unit);
+    elaboration.rules.correspondImplementation, dispatchQueries, account, unit);
   if (required.kind === "refused") return !hasTemplateError && refusedInstances.size === 0 ? required : refusal(required);
   if (required.kind === "no-result" || hasTemplateError || refusedInstances.size !== 0) return refusal();
   let constantEntries: Map<TirBody, readonly number[]> | null = null;
@@ -820,7 +845,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     },
     requiredEntriesOf: instance => {
       const key = instanceKey(instance);
-      const runtime = required.value.provided.get(key);
+      const runtime = required.value.entriesByInstance.get(key)?.provided;
       if (runtime !== undefined || constantEntries === null) return runtime ?? null;
       const body = bodies.get(key)?.body;
       return body === undefined ? null : constantEntriesOf(body);

@@ -48,7 +48,7 @@ function independentBody(fixture, input) {
   const [tir] = selected;
   const instance = { body: tir.body, bindings: tir.bindings };
   const key = instanceKey(instance);
-  const entries = ready.required.provided.get(key);
+  const entries = ready.required.entriesByInstance.get(key)?.provided;
   assert.deepEqual(entries, [2]);
   const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
   const result = lowerToMir(lowerMirDeps(run, unit), tir, [], entries);

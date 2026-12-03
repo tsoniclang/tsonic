@@ -73,7 +73,13 @@ export function admitArtifactIdentity(bindings: ArtifactBindings, account: Dataf
 export function admitExecutionIdentity(execution: Execution, account: DataflowAccount): DataflowStop | null {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
   if (initial !== null) return initial;
-  return chargeWork(account, execution.instance.body.length) ?? admitArtifactIdentity(execution.instance.bindings, account);
+  const lexical = chargeWork(account, execution.instance.body.length) ?? admitArtifactIdentity(execution.instance.bindings, account);
+  if (lexical !== null || !("reachedClass" in execution)) return lexical;
+  const receiver = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
+  if (receiver !== null) return receiver;
+  const reached = execution.reachedClass;
+  if (reached === undefined) throw new TypeError("A qualified execution retains its actual reached class.");
+  return admitBindingIdentity(reached.bindings, account);
 }
 
 export function admitOwnerIdentity(owner: RelationalOwner, account: DataflowAccount): DataflowStop | null {

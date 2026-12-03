@@ -67,7 +67,7 @@ test("MIR stages a native array through its actual extent, allocation and comple
         exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
       types = viewTypes(interner);
       staged = [];
-      for (const [key, provided] of typed.value.required.provided) {
+      for (const [key, { provided }] of typed.value.required.entriesByInstance) {
         const tir = typed.value.bodies.get(key);
         assert.equal(tir !== undefined, true, key);
         const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };

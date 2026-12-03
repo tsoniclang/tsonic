@@ -28,6 +28,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
   const positions = new Map<string, OperationCheck>();
   const successors: number[][] = [];
   const sources: (number | undefined)[] = [];
+  let unreached: Map<number, SummaryKey> | null = null;
   const report = (rule: DependencyRule, site: FactsSite, detail: string): DataflowStop | null =>
     recordFinding(account, violations, "last", rule, site, detail);
   for (let position = 0; position < inventory.operations.length; position += 1) {
@@ -53,6 +54,42 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       if (stop !== null) return stop;
     }
     if (operation.kind === "body") {
+      const reachedClass = operation.execution.reachedClass;
+      if (reachedClass !== undefined) {
+        const contextRead = chargeWork(account, 1) ?? chargeResultEntries(account, unreached === null ? 2 : 1);
+        if (contextRead !== null) return contextRead;
+        const type = validIndex(reachedClass.type, context.types.terms.length) ? context.types.terms[reachedClass.type] : undefined;
+        if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null) {
+          const stop = report("execution-resolves", site, "A contextual execution requires its actual nominal reached class.");
+          if (stop !== null) return stop;
+        } else {
+          const qualified = chargeWork(account, 1 + type.definition.length) ?? chargeResultEntries(account, 2);
+          if (qualified !== null) return qualified;
+          const scope = context.bindingScopeOf(type.definition);
+          const bindings = reachedClass.bindings;
+          let complete = false;
+          if (scope !== null) {
+            const verified = verifyBindings([{ vector: bindings, scope }], context.types.terms.length,
+              (work, entries) => chargeWork(account, work) ?? chargeResultEntries(account, entries));
+            if (verified.kind === "resource-stop") return verified.stop;
+            const self = bindings.selfBindings.at(-1);
+            complete = verified.violations.length === 0 && scope.methodParameters.length === 0
+              && self?.kind === "bound" && self.owner === type.definition && self.type === reachedClass.type
+              && bindings.classBindings.length === type.arguments.length;
+            for (let ordinal = 0; complete && ordinal < type.arguments.length; ordinal += 1) {
+              const row = chargeWork(account, 2);
+              if (row !== null) return row;
+              const binding = bindings.classBindings[ordinal];
+              complete = binding?.kind === "bound" && binding.type === type.arguments[ordinal];
+            }
+          }
+          if (!complete) {
+            const stop = report("bindings-complete", site, "A contextual execution retains the actual reached class binding scope and arguments.");
+            if (stop !== null) return stop;
+          }
+        }
+        (unreached ??= new Map()).set(position, operation);
+      }
       const selected = selectedMirBody(operation.execution, context, account);
       if (selected.kind !== "complete") return selected;
       if (selected.value === null) {
@@ -96,6 +133,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
   }
   const edges = new Set<string>();
   let exactDispatches = 0;
+  let exactClassPlacements = 0;
   for (let position = 0; position < inventory.dependencies.length; position += 1) {
     const row = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (row !== null) return row;
@@ -132,13 +170,37 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       if (dependency.reason === "dispatch") {
         const expected = context.dispatchAt(account, dependency.dependent, dependency.at);
         if (expected.kind !== "complete") return expected;
-        const chosen = expected.value === null ? null : { kind: "body", execution: expected.value } satisfies SummaryKey;
+        const chosen = expected.value === null ? null : { kind: "body", execution: expected.value.execution } satisfies SummaryKey;
+        const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);
+        if (paid !== null) return paid;
+        let exact = false;
+        if (chosen !== null && expected.value !== null && summaryKey(chosen) === summaryKey(dependency.target)) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          exact = context.tirBody(chosen.execution.instance).signature === expected.value.signature;
+        }
+        if (!exact) {
+          const stop = report("dependency-resolves", site, "A dispatch edge retains the independently reached implementation and entry of its actual call.");
+          if (stop !== null) return stop;
+        } else {
+          ++exactDispatches;
+          if (target !== undefined) unreached?.delete(target.position);
+        }
+      } else if (dependency.target.kind === "body" && dependency.target.execution.reachedClass !== undefined) {
+        const selected = dependency.target.execution;
+        const expected = dependency.reason !== "constructor" && dependency.reason !== "initializer" ? null
+          : context.classPlacementAt(account, dependency.dependent, dependency.at, selected);
+        if (expected !== null && expected.kind !== "complete") return expected;
+        const chosen = expected?.value == null ? null : { kind: "body", execution: expected.value } satisfies SummaryKey;
         const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);
         if (paid !== null) return paid;
         if (chosen === null || summaryKey(chosen) !== summaryKey(dependency.target)) {
-          const stop = report("dependency-resolves", site, "A dispatch edge retains the independently reached implementation and entry of its actual call.");
+          const stop = report("dependency-resolves", site, "A contextual placement retains the independently reached class and actual entry.");
           if (stop !== null) return stop;
-        } else ++exactDispatches;
+        } else {
+          ++exactClassPlacements;
+          if (target !== undefined) unreached?.delete(target.position);
+        }
       }
       const entry = chargeResultEntries(account, 1);
       if (entry !== null) return entry;
@@ -149,6 +211,17 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
   if (dispatch !== null && dispatch.count !== exactDispatches) {
     const stop = report("dependency-resolves", { kind: "node", at: { kind: "body", value: dispatch.first } },
       "The dependency inventory retains every independently selected dispatch edge exactly once.");
+    if (stop !== null) return stop;
+  }
+  const placements = context.classPlacementCoverage;
+  if (placements !== null && placements.count !== exactClassPlacements) {
+    const stop = report("dependency-resolves", { kind: "node", at: { kind: "body", value: placements.first } },
+      "The dependency inventory retains every independently selected contextual placement exactly once.");
+    if (stop !== null) return stop;
+  }
+  if (unreached !== null) for (const operation of unreached.values()) {
+    const stop = report("execution-resolves", { kind: "summary", summary: operation },
+      "A contextual execution requires an independently verified reaching dependency.");
     if (stop !== null) return stop;
   }
   const connected = stronglyConnectedComponents({ successors }, account);

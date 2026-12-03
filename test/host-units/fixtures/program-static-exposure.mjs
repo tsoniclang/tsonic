@@ -26,15 +26,15 @@ function checkInitializationWire(text, parse, definition) {
     assert.deepEqual(parse(source), { kind: "invalid-text", offset, line: lines.length, column: lines.at(-1).length + 1,
       expected, found: source[offset] });
   };
-  for (const [offset, token] of [
+  for (const [offset, ...tokens] of [
     [external + externalLabel.length, "("],
     [after("module=", external), "mod:"],
     [after("name=", external), "string"],
     [groups, "["],
     [storage + storageLabel.length, "("],
-    [after("execution=", storage), "Execution"],
+    [after("execution=", storage), "Execution", "ReceiverExecution"],
     [cell, "number"],
-  ]) refusal(text.slice(0, offset) + "@" + text.slice(offset + 1), offset, [token]);
+  ]) refusal(text.slice(0, offset) + "@" + text.slice(offset + 1), offset, tokens);
   for (const offset of [closesCell, closesEntry])
     refusal(text.slice(0, offset) + " @" + text.slice(offset + 1), offset + 1, [")"]);
   const emptyGroup = text.slice(0, groups) + "[]" + text.slice(groups + canonicalGroup.length);

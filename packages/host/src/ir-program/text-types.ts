@@ -32,10 +32,14 @@ export function textConstantReference(value: ConstantReference): TextWork {
 }
 
 export function textExecution(value: Execution): TextWork {
-  return deferred(value, () => record("Execution", [
-    field("instance", textBodyInstance(value.instance)),
-    field("provided", numeric(value.provided)),
-  ]));
+  return deferred(value, () => {
+    const { instance, provided, reachedClass } = value;
+    const fields = [field("instance", textBodyInstance(instance)), field("provided", numeric(provided))];
+    return reachedClass === undefined ? record("Execution", fields)
+      : record("ReceiverExecution", [...fields, field("reachedClass", record("ReachedClass", [
+        field("type", numericIdentity("t", reachedClass.type)), field("bindings", textBindingVector(reachedClass.bindings)),
+      ]))]);
+  });
 }
 
 export function textDeclaredExecution(value: DeclaredExecution): TextWork {

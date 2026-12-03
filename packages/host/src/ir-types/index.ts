@@ -15,8 +15,8 @@ import type { JoinSourceChoice } from "./contract.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
-import { projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
-import type { LiteralTypeValuesEqual, ProjectBindingScope, VerifyBindings } from "./contract.js";
+import { prepareClassBindings as prepareClass, projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
+import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, VerifyBindings } from "./contract.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
@@ -80,6 +80,7 @@ export const compareAdmittedMemberKeys: CompareAdmittedMemberKeys = compareAdmit
 export const findMemberByKey: FindMemberByKey = findMember;
 export const verifyBindings: VerifyBindings = verifyBindingVectors;
 export const projectBindingScope: ProjectBindingScope = projectScope;
+export const prepareClassBindings: PrepareClassBindings = prepareClass;
 export const literalTypeValuesEqual: LiteralTypeValuesEqual = equalLiterals;
 export const encodeSelectorPath: EncodeSelectorPath = selectorPathKey;
 export const typeProductionRequestData: TypeProductionRequestData = projectTypeProductionRequest;

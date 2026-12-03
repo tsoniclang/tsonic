@@ -1,8 +1,8 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { BindingVector, SelfBinding, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
+import type { BindingVector, SignatureRequest, TypePublicationStop } from "../ir-types/contract.js";
 import type { AppliedClassBase, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import { admitTypePublicationStep, prepareClassBindings, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { ClassSelectionSolveContinuation, GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest } from "./contract.js";
 import type { ClassSelectionSolveRequest } from "./solve-pause.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
@@ -45,86 +45,7 @@ function classSelection<State>(deps: InferDeps<State>, occurrence: NodeRef, orig
   if (start !== null) return stopped(start);
   const walk: ClassSelectionWork<State>["walk"] = (instance, root, declaringClass, caller, observe, complete) => {
     const visited = new Set<DefId>();
-    let captured: Map<DefId, TypeBinding> | null = null;
-    let enclosingSelf: Map<DefId, SelfBinding> | null = null;
-
-    const bindingsOf = (instance: TyId, definition: DefId, arguments_: readonly TyId[]): BindingVector | TypePublicationStop => {
-      const setup = admit(1, 6);
-      if (setup !== null) return setup;
-      const scope = deps.bindingScopeOf(definition);
-      if (scope.methodParameters.length !== 0 || scope.selfOwners.at(-1) !== definition || scope.classParameters.length !== arguments_.length)
-        return callerDefect(PORT, "a class instance requires its actual Checked class scope");
-      const classBindings: TypeBinding[] = [];
-      for (let position = 0; position < arguments_.length; position += 1) {
-        const row = admit(2, 1);
-        if (row !== null) return row;
-        const parameter = scope.classParameters[position];
-        const type = arguments_[position];
-        if (parameter === undefined || type === undefined) return callerDefect(PORT, "a class instance requires every ordered type argument");
-        const key = admit(parameter.length);
-        if (key !== null) return key;
-        classBindings.push({ kind: "bound", parameter, type });
-      }
-      const capturedBindings: TypeBinding[] = [];
-      if (scope.capturedParameters.length !== 0 && captured === null) {
-        const map = admit(1, 1);
-        if (map !== null) return map;
-        captured = new Map();
-        for (const family of [caller.classBindings, caller.methodBindings, caller.capturedBindings])
-          for (let position = 0; position < family.length; position += 1) {
-            const row = admit();
-            if (row !== null) return row;
-            const binding = family[position];
-            if (binding === undefined) return callerDefect(PORT, "a caller scope has no missing bindings");
-            const key = admit(binding.parameter.length, 1);
-            if (key !== null) return key;
-            if (captured.has(binding.parameter)) return callerDefect(PORT, "a lexical parameter has one actual caller binding");
-            captured.set(binding.parameter, binding);
-          }
-      }
-      for (let position = 0; position < scope.capturedParameters.length; position += 1) {
-        const row = admit(1, 1);
-        if (row !== null) return row;
-        const parameter = scope.capturedParameters[position];
-        if (parameter === undefined) return callerDefect(PORT, "a captured class binder requires its scope position");
-        const key = admit(parameter.length);
-        if (key !== null) return key;
-        const binding = captured?.get(parameter);
-        if (binding === undefined) return callerDefect(PORT, "a captured class binder requires its actual caller binding");
-        capturedBindings.push(binding);
-      }
-      const selfBindings: SelfBinding[] = [];
-      if (scope.selfOwners.length > 1 && enclosingSelf === null) {
-        const map = admit(1, 1);
-        if (map !== null) return map;
-        enclosingSelf = new Map();
-        for (let position = 0; position < caller.selfBindings.length; position += 1) {
-          const row = admit();
-          if (row !== null) return row;
-          const binding = caller.selfBindings[position];
-          if (binding === undefined) return callerDefect(PORT, "an enclosing Self scope has no missing bindings");
-          const key = admit(binding.owner.length, 1);
-          if (key !== null) return key;
-          if (enclosingSelf.has(binding.owner)) return callerDefect(PORT, "a lexical Self has one actual caller binding");
-          enclosingSelf.set(binding.owner, binding);
-        }
-      }
-      for (let position = 0; position < scope.selfOwners.length - 1; position += 1) {
-        const row = admit(1, 1);
-        if (row !== null) return row;
-        const owner = scope.selfOwners[position];
-        if (owner === undefined) return callerDefect(PORT, "an enclosing Self requires its actual scope position");
-        const key = admit(owner.length);
-        if (key !== null) return key;
-        const binding = enclosingSelf?.get(owner);
-        if (binding === undefined) return callerDefect(PORT, "an enclosing Self requires its actual caller binding");
-        selfBindings.push(binding);
-      }
-      const self = admit(1 + definition.length, 2);
-      if (self !== null) return self;
-      selfBindings.push({ kind: "bound", owner: definition, type: instance });
-      return { classBindings, methodBindings: [], capturedBindings, selfBindings };
-    };
+    const bindingsOf = prepareClassBindings(caller, deps.bindingScopeOf, admit, message => callerDefect(PORT, message));
 
     function advance(instance: TyId, entry: { readonly owner: DefId; readonly node: NodeId | null } | null): Step<State> {
       const row = admit();

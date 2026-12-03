@@ -345,7 +345,8 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const externalWork = result.value.index.initialization.external.reduce((work, entry) =>
     work + 1 + entry.definitions[0].length, 0);
   const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + sdkMinimalComputedNameWork(result.value) + externalWork;
-  const exactRecords = 16567;
+  const exactRecords = result.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
+    body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 16567);
   assert.equal(run(exactWork, exactRecords).kind, "ok");
   for (const [limit, maximumWork, maximumResultEntries, maximum] of [
     ["work", exactWork - 1, exactRecords, exactWork - 1],
@@ -6507,7 +6508,7 @@ test("a plain assignment writes the exact module static selected at the authored
   const typed = typeSourceBarrier(selected, captured.value, createTypedAccount(selected));
   assert.equal(typed.kind, "ok");
   const context = { selectedNativeFacts: selected.snapshot.nativeFacts, source: body.tir, types: index.types,
-    requiredEntries: typed.value.required.provided.get(instanceKey(body.instance)),
+    requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided,
     limits: selected.limits.mirVerification, declarationOf: typed.value.declarationOf,
     bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
     bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
@@ -6626,7 +6627,7 @@ test("wrapped static targets use the qualified definition and reject crossed MIR
     assert.deepEqual(body.mir.places[store.place].base, { kind: "static", definition });
     assert.equal(store.value.operand.kind, "place");
     const context = { selectedNativeFacts: nativeFacts, source: body.tir, types: index.types, limits: input.limits.mirVerification,
-      requiredEntries: typed.value.required.provided.get(instanceKey(body.instance)),
+      requiredEntries: typed.value.required.entriesByInstance.get(instanceKey(body.instance))?.provided,
       declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
       bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
     const crossed = { ...body.mir, blocks: body.mir.blocks.map(block => ({ ...block,

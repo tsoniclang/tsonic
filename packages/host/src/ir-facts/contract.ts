@@ -669,8 +669,14 @@ export interface ObservationVerificationContext extends BindingVerificationConte
   readonly observationSourceOf: (account: DataflowAccount, instance: BodyInstance, node: NodeId) => DataflowResult<ObservationSourceEvidence | null>;
 }
 
-export type ExecutionDispatchAt = (account: DataflowAccount, execution: Execution, at: NodeRef) => DataflowResult<Execution | null>;
-export interface DispatchCoverage {
+export interface ExecutionDispatchSelection {
+  readonly execution: Execution;
+  readonly signature: SigId;
+}
+export type ExecutionDispatchAt = (account: DataflowAccount, execution: Execution, at: NodeRef) => DataflowResult<ExecutionDispatchSelection | null>;
+export type ExecutionClassPlacementAt = (account: DataflowAccount, execution: Execution, at: NodeRef,
+  entry: Pick<Execution, "instance" | "provided">) => DataflowResult<Execution | null>;
+export interface ExecutionDependencyCoverage {
   readonly first: NodeRef;
   readonly count: number;
 }
@@ -681,7 +687,9 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly tirBody: (instance: BodyInstance) => TirBody;
   readonly mirBody: (instance: BodyInstance) => MirBody | null;
   readonly dispatchAt: ExecutionDispatchAt;
-  readonly dispatchCoverage: DispatchCoverage | null;
+  readonly dispatchCoverage: ExecutionDependencyCoverage | null;
+  readonly classPlacementAt: ExecutionClassPlacementAt;
+  readonly classPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
   readonly diagnostics: readonly Diagnostic[];

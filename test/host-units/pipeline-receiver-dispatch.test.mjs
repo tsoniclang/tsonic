@@ -6,6 +6,7 @@ import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-b
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
 import { verifyDependencyInventory } from "../../packages/host/dist/ir-facts/index.js";
+import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -206,6 +207,130 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const unread = new Proxy(select, { get() { assert.fail("A stopped field proof does not read the next selection."); } });
   assert.equal(field.readAt(ready.value, receiverPlace, unread) === original, true);
   assert.equal(field.readAt(null, receiverPlace, unread) === original, true);
+});
+
+test("distinct reached classes share a physical constructor entry without sharing its execution identity", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<T> { constructor(public saved: T) {} }
+    class Left<T> extends Base<T> { constructor(value:T) { super(value); } }
+    class Right<T> extends Base<T> { constructor(value:T) { super(value); } }
+    export function run(flag:boolean):boolean {
+      new Base<boolean>(flag);
+      new Left<boolean>(flag);
+      new Right<boolean>(flag);
+      return flag;
+    }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [base, left, right] = checked.tree.statements.nodes;
+  const body = base.members.nodes[0].tsonic.body;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const { inventory, verification } = analyzed.value;
+  const edges = inventory.dependencies.filter(row => row.reason === "constructor" && row.target.execution.instance.body === body);
+  const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.reachedClass !== undefined);
+  assert.equal(edges.length, 3);
+  assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.reachedClass.bindings.selfBindings.at(-1).owner),
+    [left.tsonic.definition, right.tsonic.definition]);
+  assert.deepEqual(verifyDependencyInventory(inventory, verification, createAccount(input.limits.dataflow)),
+    { kind: "complete", violations: [] });
+  for (const dependencies of [inventory.dependencies.filter(row => row !== leftEdge),
+    inventory.dependencies.map(row => row === leftEdge ? { ...row, target: rightEdge.target } : row)]) {
+    const result = verifyDependencyInventory({ ...inventory, dependencies }, verification, createAccount(input.limits.dataflow));
+    assert.equal(result.kind, "complete");
+    assert.equal(result.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === leftEdge.at.node), true);
+  }
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === checked.module);
+  const selected = chapter.bodies.filter(row => row.kind === "selected" && row.instance.body === body);
+  assert.equal(selected.length, 1);
+  const [constructor] = selected;
+  assert.deepEqual(constructor.mir.entries.map(row => row.provided), [1]);
+  assert.deepEqual(constructor.facts.map(row => row.execution.provided), [1, 1, 1]);
+  assert.equal(constructor.facts[0].execution.reachedClass, undefined);
+  const finalClasses = constructor.facts.slice(1).map(row => {
+    const { type, bindings } = row.execution.reachedClass;
+    assert.equal(bindings.selfBindings.at(-1).type, type);
+    return program.value.index.types.terms[type].definition;
+  });
+  assert.deepEqual(finalClasses.toSorted(), [left.tsonic.definition, right.tsonic.definition].toSorted());
+  const { index } = program.value;
+  const indexText = printProgramIndex(index);
+  const chapterText = printModuleBodies(index, chapter);
+  assert.equal(indexText.includes("ReceiverExecution"), true);
+  assert.equal(chapterText.includes("ReceiverExecution"), true);
+  for (const [raw, parse, print] of [[indexText, parseProgramIndex, printProgramIndex],
+    [chapterText, raw => parseModuleBodies(index, raw), module => printModuleBodies(index, module)]]) {
+    const parsed = parse(raw);
+    assert.equal(parsed.kind, "parsed", parsed.message);
+    assert.equal(print(parsed.value) === raw, true);
+  }
+});
+
+test("the same base constructor dispatches through the actual lexical or reached receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    class Base {
+      observed: boolean;
+      constructor() { this.observed = this.read(); }
+      read(): boolean { return false; }
+    }
+    class Derived extends Base {
+      flag: boolean = true;
+      constructor() { super(); }
+      override read(): boolean { return this.flag; }
+    }
+    export function run(): boolean {
+      new Base();
+      const value = new Derived();
+      return value.observed;
+    }
+  `, ["run"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, derivedFieldInitialization: "before-base" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [base, derived] = checked.tree.statements.nodes;
+  const [, constructor, baseRead] = base.members.nodes;
+  const [, , derivedRead] = derived.members.nodes;
+  const application = constructor.body.statements.nodes[0].expression.right;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const { inventory, verification } = analysis.value;
+  const edges = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === constructor.tsonic.body && row.at.node === application.id);
+  assert.equal(edges.length, 2);
+  const ordinary = edges.find(row => row.dependent.reachedClass === undefined);
+  const applied = edges.find(row => row.dependent.reachedClass !== undefined);
+  assert.equal(ordinary.target.execution.instance.body, baseRead.tsonic.body);
+  assert.equal(applied.target.execution.instance.body, derivedRead.tsonic.body);
+  const selected = verification.dispatchAt(account, applied.dependent, applied.at);
+  assert.equal(selected.kind, "complete");
+  assert.equal(selected.value.signature, verification.tirBody(applied.target.execution.instance).signature);
+  const forged = verifyDependencyInventory(inventory, { ...verification, dispatchAt(meter, caller, at) {
+    const proof = verification.dispatchAt(meter, caller, at);
+    return caller === applied.dependent && proof.kind === "complete" && proof.value !== null
+      ? { kind: "complete", value: { ...proof.value, signature: verification.tirBody(ordinary.target.execution.instance).signature } }
+      : proof;
+  } }, createAccount(input.limits.dataflow));
+  assert.equal(forged.kind, "complete");
+  assert.equal(forged.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === application.id), true);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const chapter = published.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  const body = chapter.bodies.find(body => body.kind === "selected" && body.instance.body === constructor.tsonic.body);
+  assert.equal(body.mir.entries.length, 1);
+  assert.deepEqual(body.facts.map(row => row.origins.activations.find(activation => activation.node === application.id).activation.body),
+    [baseRead.tsonic.body, derivedRead.tsonic.body]);
 });
 
 test("a same-carrier allocation cannot replace the authored receiver before dispatch", async tester => {

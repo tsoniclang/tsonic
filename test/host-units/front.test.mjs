@@ -1543,7 +1543,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   const callerInstance = edge.dependent.instance;
   const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;
   const body = bodyOf(callerInstance);
-  const entries = typed.value.required.provided.get(instanceKey(callerInstance));
+  const entries = typed.value.required.entriesByInstance.get(instanceKey(callerInstance))?.provided;
   const interner = captured.value.types;
   const run = { selectedNativeFacts: callInput.snapshot.nativeFacts, interner, table: viewTypes(interner),
     defs: { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),

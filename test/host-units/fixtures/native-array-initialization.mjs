@@ -52,13 +52,13 @@ export async function nativeArrayInitialization() {
   const lower = (tir, maximumRecords = input.limits.lowering.maximumRecords) => {
     assert.ok(tir);
     const key = instanceKey({ body: tir.body, bindings: tir.bindings });
-    const entries = ready.required.provided.get(key);
+    const entries = ready.required.entriesByInstance.get(key)?.provided;
     assert.ok(entries);
     const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
     return lowerToMir(lowerMirDeps({ ...run, lowering: { maximumRecords } }, unit), tir, [], entries);
   };
   const verify = (tir, body, maximumWork = input.limits.mirVerification.maximumWork) => {
-    const entries = ready.required.provided.get(instanceKey({ body: tir.body, bindings: tir.bindings }));
+    const entries = ready.required.entriesByInstance.get(instanceKey({ body: tir.body, bindings: tir.bindings }))?.provided;
     return verifyMir(body, mirVerificationContext({ ...run, verification: { maximumWork } }, tir, entries));
   };
   return { ranged, plain, empty, lower, verify };

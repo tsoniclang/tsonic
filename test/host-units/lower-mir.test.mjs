@@ -298,7 +298,7 @@ test("authored MIR: finite spreads evaluate the one producer and take its slots 
       && body.root.statements.nodes[0]?.expression?.arguments?.nodes?.[0]?.kind === "SpreadElement");
     assert.ok(selected);
     const identity = instanceKey({ body: selected.body, bindings: selected.bindings });
-    const entries = ready.required.provided.get(identity);
+    const entries = ready.required.entriesByInstance.get(identity)?.provided;
     assert.deepEqual(entries, [1]);
     const call = selected.root.statements.nodes[0].expression;
     const [spread, later] = call.arguments.nodes;
@@ -461,7 +461,7 @@ test("authored MIR: a fixed destructuring initializes its own locals from one tu
   const declaration = selected.root.statements.nodes[0].declarationList.declarations.nodes[0];
   const leaves = declaration.name.elements.nodes;
   const identity = instanceKey({ body: selected.body, bindings: selected.bindings });
-  const entries = ready.required.provided.get(identity);
+  const entries = ready.required.entriesByInstance.get(identity)?.provided;
   assert.deepEqual(entries, [1]);
   const interner = checked.value.types;
   const run = { selectedNativeFacts: input.snapshot.nativeFacts, interner, table: viewTypes(interner),
@@ -552,7 +552,7 @@ test("authored MIR: array destinations check at the selected time and reuse the 
       const body = [...ready.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.body === declaration.tsonic.body);
       assert.ok(body, name);
       const identity = instanceKey({ body: body.body, bindings: body.bindings });
-      const entries = ready.required.provided.get(identity);
+      const entries = ready.required.entriesByInstance.get(identity)?.provided;
       assert.ok(entries, name);
       const unit = { request: { query: "mirBody", key: identity }, position: { kind: "result" } };
       const deps = lowerMirDeps(run, unit);
@@ -2976,7 +2976,7 @@ async function lowerAuthoredEntries(fixture, input) {
     const instance = required.execution.instance;
     const identity = instanceKey(instance);
     const body = run.bodyOf(instance);
-    const offered = ready.required.provided.get(identity);
+    const offered = ready.required.entriesByInstance.get(identity)?.provided;
     const internal = body.params.flatMap(header => {
       if (header.initializer.kind !== "ready-default") return [];
       const selected = { body: header.tsonic.initializer, bindings: body.bindings };
