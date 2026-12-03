@@ -900,7 +900,7 @@ export function prepareProtocol(scan: ProjectionInventory, value: TirProtocol, a
   });
 }
 
-function prepareConversion(scan: ProjectionInventory, value: ConversionDecision, at: string): PreparedPhase<ConversionDecision> {
+export function prepareConversion(scan: ProjectionInventory, value: ConversionDecision, at: string): PreparedPhase<ConversionDecision> {
   switch (value.kind) {
     case "identity": return borrowPhase(scan, 1, value);
     case "convert": return paidPhase(scan, 3, () =>

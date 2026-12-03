@@ -127,6 +127,15 @@ export function elaborateCatchBinding<State>(deps: ElaborateDeps<State>, node: V
   return { kind: "ok", diagnostics: [], value: typedVariable(node, node.name, type.value, null, storage) };
 }
 
+export function elaborateIterationBinding<State>(deps: ElaborateDeps<State>, node: VariableDeclaration<CheckedPhase>,
+  storage: TyId): Result<VariableDeclaration<TypedPhase>> {
+  if (node.name.kind !== "Identifier" || !("initializer" in node.tsonic) || node.initializer !== null || node.tsonic.initializer !== null)
+    return defect("An iteration binding requires its actual named declaration without an ordinary initializer.");
+  const type = annotation(deps, node.type);
+  if (type.kind === "refused") return type;
+  return { kind: "ok", diagnostics: [], value: typedVariable(node, node.name, type.value, null, storage) };
+}
+
 function typedVariable(node: VariableDeclaration<CheckedPhase>, identifier: Identifier<CheckedPhase>, type: TypeNode<TypedPhase> | null,
   initializer: Expression<TypedPhase> | null, storage: TyId): VariableDeclaration<TypedPhase> {
   if (!("declaration" in node.tsonic)) return defect("A named variable has its actual declaration target.");
@@ -289,7 +298,7 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
 export function isInlineModuleStatement(statement: Statement<CheckedPhase>): boolean {
   return statement.kind === "ExpressionStatement" || statement.kind === "ThrowStatement" || statement.kind === "EmptyStatement"
     || statement.kind === "VariableStatement" || statement.kind === "Block" || statement.kind === "IfStatement" || statement.kind === "LabeledStatement"
-    || statement.kind === "WhileStatement" || statement.kind === "DoStatement" || statement.kind === "ForStatement"
+    || statement.kind === "WhileStatement" || statement.kind === "DoStatement" || statement.kind === "ForStatement" || statement.kind === "ForOfStatement"
     || statement.kind === "SwitchStatement";
 }
 

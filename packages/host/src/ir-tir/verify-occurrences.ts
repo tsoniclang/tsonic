@@ -285,6 +285,12 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
     if ("selection" in phase && phase.selection !== null && (phase.selection.kind === "decided" || phase.selection.kind === "deferred")) member(phase.selection, node);
     if ("member" in phase) member(phase.member, node);
     if ("protocol" in phase) protocol(phase.protocol, node, null);
+    if ((node.kind === "ForOfStatement" || node.kind === "ForInStatement") && node.tsonic.role === "indexed") {
+      const conversion = node.tsonic.conversion;
+      if (conversion.kind === "convert" || conversion.kind === "backed-convert")
+        pending.push({ kind: "operation", value: conversion.operation, node });
+      else if (conversion.kind === "deferred") pending.push({ kind: "deferred", value: conversion.deferred, node });
+    }
     if ("protocols" in phase) for (const [ordinal, selected] of phase.protocols.entries()) protocol(selected, node, ordinal);
     if ("template" in phase) template(phase.template, node);
     if ("callable" in phase) template(phase.callable.template, node);

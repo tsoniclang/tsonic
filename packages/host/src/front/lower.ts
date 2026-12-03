@@ -352,7 +352,7 @@ interface NodeBodies {
   readonly children: ReadonlyMap<BodyId, readonly BodyId[]>;
   readonly locals: ReadonlyMap<NodeId, LocalRef>;
   readonly variables: readonly { readonly node: Hir.VariableDeclaration<Syntax> | Hir.BindingElement<Syntax>; readonly mutable: boolean; readonly local: LocalRef;
-    readonly role: "binding" | "catch" }[];
+    readonly role: "binding" | "catch" | "iteration" }[];
   readonly assignmentTargets: ReadonlyMap<NodeId, "write" | "read-write">;
   readonly labelTargets: ReadonlyMap<NodeId, NodeRef>;
   readonly layoutRoots: readonly { readonly node: NodeId; readonly body: BodyId; readonly owner: DefId }[];
@@ -382,7 +382,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
     readonly children: Generator<Hir.SyntaxNode<Syntax>, void, undefined>; readonly mutable: boolean; readonly label: LabelBinding | null;
     readonly localPattern: boolean };
   const enter = (node: Hir.SyntaxNode<Syntax>, scope: SourceBodyScope, mutable: boolean, blockVariable: boolean,
-    role: "binding" | "catch", localPattern: boolean): Frame => {
+    role: "binding" | "catch" | "iteration", localPattern: boolean): Frame => {
     if (!definitionAt.has(node.id) && sourceIdentityName(node, properties, layout) !== null)
       definitionAt.set(node.id, deps.definitionOf({ module: raw.module, node: node.id }));
     const body = scope.body;
@@ -475,7 +475,8 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
     const blockVariable = scope.body === moduleBody && child.kind === "VariableDeclaration"
       && frame.node.kind === "VariableDeclarationList" && (frame.node.flags.includes("Let") || frame.node.flags.includes("Const"))
       && (enclosing?.kind !== "VariableStatement" || enclosing.parent !== raw.tree.id);
-    const role = frame.node.kind === "CatchClause" && child === frame.node.variableDeclaration ? "catch" : "binding";
+    const role = frame.node.kind === "CatchClause" && child === frame.node.variableDeclaration ? "catch"
+      : enclosing?.kind === "ForOfStatement" && enclosing.initializer === frame.node && child.kind === "VariableDeclaration" ? "iteration" : "binding";
     const localPattern = frame.localPattern && ((frame.node.kind === "ArrayBindingPattern" || frame.node.kind === "ObjectBindingPattern") && child.kind === "BindingElement"
       || (frame.node.kind === "VariableDeclaration" || frame.node.kind === "BindingElement") && frame.node.name === child);
     pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern));

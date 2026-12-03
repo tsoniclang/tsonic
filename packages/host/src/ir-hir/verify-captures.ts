@@ -357,7 +357,7 @@ export function createHirSchema(): HirSchema {
     CheckedModule: hirRecord("CheckedModule", [...declaration, ["body", "BodyId"]]),
     CheckedTypeParameter: hirRecord("CheckedTypeParameter", [...declaration, ["parameter", "TypeParameterData"]]),
     HirLocal: hirRecord("HirLocal", [["id", "LocalId"], ["declaration", sourceReference], ["name", "string"],
-      ["role", hirLiteral("parameter", "binding", "capture", "catch")], ["checkerSlot", captured("TyId")], ["capturedFrom", hirNullable("LocalRef")], ["mutable", "boolean"]]),
+      ["role", hirLiteral("parameter", "binding", "capture", "catch", "iteration")], ["checkerSlot", captured("TyId")], ["capturedFrom", hirNullable("LocalRef")], ["mutable", "boolean"]]),
     HirParam: hirRecord("HirParam", [["local", "LocalId"], ["declaration", "DefId"], ["role", hirLiteral("required", "optional", "default", "rest", "this")],
       ["passing", "PassingMode"], ["initializer", hirNullable("BodyId")]]),
     HirLexicalScope: hirRecord("HirLexicalScope", [["node", "NodeId"], ["parent", hirNullable("NodeId")], ["attributes", hirArray("HirAttribute")]]),

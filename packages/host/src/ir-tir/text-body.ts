@@ -215,7 +215,7 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("id", "l", value => referenceWork("l", value.id), localReader)
     .field("declaration", "SourceNodeRef", value => read.work_SourceNodeRef.write(value.declaration), lazyReader(() => read.work_SourceNodeRef.reader))
     .field("name", "string", value => scalarWork("string", value.name), stringReader)
-    .field("role", "LocalRole", value => scalarWork("LocalRole", value.role), literalReader<(TirLocal)["role"]>("LocalRole", ["parameter","binding","capture","catch"]))
+    .field("role", "LocalRole", value => scalarWork("LocalRole", value.role), literalReader<(TirLocal)["role"]>("LocalRole", ["parameter","binding","capture","catch","iteration"]))
     .field("capturedFrom", "?LocalRef", value => nullableWork(value.capturedFrom, actual => read.work_LocalRef.write(actual)), nullableReader(lazyReader(() => read.work_LocalRef.reader)))
     .field("mutable", "boolean", value => scalarWork("boolean", value.mutable), booleanReader)
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)

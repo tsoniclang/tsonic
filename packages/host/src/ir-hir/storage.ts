@@ -1,4 +1,4 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
   CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
@@ -1236,6 +1236,29 @@ export function immutableDeclarationListOf(declaration: VariableDeclaration<Chec
   const parent = parentOf(declaration);
   return parent?.kind === "VariableDeclarationList" && parent.flags.includes("Const") ? parent : null;
 }
+
+export const checkedIterationOwnerOf: CheckedIterationOwnerOf = (declaration, local, nodeOf, admit) => {
+  const absent = { kind: "complete", value: null } satisfies { kind: "complete"; value: null };
+  const first = admit();
+  if (first !== null) return { kind: "resource-stop", stop: first };
+  const parent = declaration.parent;
+  const checked = declaration.tsonic;
+  if (parent === null || declaration.initializer !== null || !("declaration" in checked) || checked.declaration.kind !== "local"
+    || checked.declaration.local.body !== local.body || checked.declaration.local.local !== local.local) return absent;
+  const listStop = admit();
+  if (listStop !== null) return { kind: "resource-stop", stop: listStop };
+  const list = nodeOf({ kind: "body", value: { body: local.body, node: parent } });
+  if (list?.kind !== "VariableDeclarationList" || list.id !== parent) return absent;
+  const slotStop = admit();
+  if (slotStop !== null) return { kind: "resource-stop", stop: slotStop };
+  const statements = list.declarations.nodes;
+  const loopId = list.parent;
+  if (statements.length !== 1 || statements[0] !== declaration || loopId === null) return absent;
+  const ownerStop = admit();
+  if (ownerStop !== null) return { kind: "resource-stop", stop: ownerStop };
+  const loop = nodeOf({ kind: "body", value: { body: local.body, node: loopId } });
+  return { kind: "complete", value: loop?.kind === "ForOfStatement" && loop.id === loopId && loop.awaitModifier === null && loop.initializer === list ? loop : null };
+};
 
 export function isQualifiedInitializerRoot(declaration: VariableDeclaration<CheckedPhase>, body: BodyId, root: BodyRoot<CheckedPhase>,
   nodeOf: (reference: SourceNodeRef) => HirNode | null): boolean {

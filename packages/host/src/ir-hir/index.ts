@@ -30,8 +30,8 @@ import { isCallableFamilyPair as familyPair } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
-import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
-import { checkedBindingKeyOf as bindingKey, checkedImmutableInitializerOf as immutableInitializer,
+import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
+import { checkedBindingKeyOf as bindingKey, checkedImmutableInitializerOf as immutableInitializer, checkedIterationOwnerOf as iterationOwner,
   checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
   readWriteRootStorageOf as readWriteStorage, writableRootStorageOf as writableStorage } from "./storage.js";
@@ -69,6 +69,7 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classRec
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = classMemberTemplate;
 export const visitCheckedClassInitializers: VisitCheckedClassInitializers = classInitializers;
 export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = immutableInitializer;
+export const checkedIterationOwnerOf: CheckedIterationOwnerOf = iterationOwner;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
 export const checkedReferenceArgumentViewOf: CheckedReferenceArgumentViewOf = referenceArgument;
 export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = objectHolding;

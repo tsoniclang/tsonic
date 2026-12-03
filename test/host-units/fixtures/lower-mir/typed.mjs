@@ -205,7 +205,7 @@ export function builders(name, role = "function") {
     whileLoop: (expression, statement) => ({ kind: "WhileStatement", statement, expression, tsonic: null }),
     forLoop: (initializer, condition, incrementor, statement) => ({ kind: "ForStatement", statement, initializer, condition, incrementor, tsonic: null }),
     forOf: (initializer, expression, statement, protocol, awaited = false) => ({ kind: "ForOfStatement",
-      awaitModifier: awaited ? token("AwaitKeyword") : null, initializer, expression, statement, tsonic: { protocol: decided(protocol) } }),
+      awaitModifier: awaited ? token("AwaitKeyword") : null, initializer, expression, statement, tsonic: { role: "protocol", protocol: decided(protocol) } }),
     declare: (declarations, role = { role: "ordinary" }) => ({ kind: "VariableStatement", modifiers: null,
       declarationList: { kind: "VariableDeclarationList", declarations: list(...declarations), tsonic: role }, tsonic: null }),
     declarationList: (declarations, role = { role: "ordinary" }) =>

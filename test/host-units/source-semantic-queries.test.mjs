@@ -4795,6 +4795,60 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   }
 });
 
+test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const input = analysisInput(fixture, "es5", `
+    export function run(input: readonly boolean[]): boolean {
+      outer: for (const value of input) {
+        if (!value) continue outer;
+        return value;
+      }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const body = [...ready.value.bodies.values()].find(entry => entry.owner.endsWith(";run]"));
+  const [labeled] = body.root.statements.nodes;
+  const loop = labeled.statement;
+  const [binding] = loop.initializer.declarations.nodes;
+  const plan = loop.tsonic;
+  assert.equal(plan.role, "indexed");
+  assert.equal(plan.index.receiver, loop.expression.tsonic.convertedType);
+  assert.equal(plan.index.read, binding.tsonic.storage);
+  assert.equal(plan.storage, binding.tsonic.storage);
+  assert.equal(plan.index.write, null);
+  assert.equal(plan.index.writeCheck, null);
+  assert.equal(binding.initializer, null);
+  assert.equal(body.locals[binding.tsonic.declaration.local.local].role, "iteration");
+  assert.equal(loop.statement.statements.nodes[0].thenStatement.tsonic.target.node, labeled.id);
+  const cursor = fixture.types.readType(captured.value.types, plan.index.key);
+  assert.equal(cursor.kind, "primitive");
+  assert.equal(cursor.primitive, input.snapshot.nativeFacts.arrayExtents.find(row => row.carrier === "array").result);
+  assert.notEqual(plan.index.key, plan.index.read);
+  const wire = printTir(body);
+  const decoded = parseTir(wire);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
+  assert.equal(printTir(decoded.value), wire);
+  assert.deepEqual(decoded.value.root.statements.nodes[0].statement.tsonic, plan);
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const authority = ready.value.verifierOf(input.snapshot.entryPoint);
+  assert.deepEqual(verify(authority, body), []);
+  const original = plan.index.key;
+  try {
+    plan.index.key = plan.index.read;
+    assert.equal(verify(authority, body).some(finding => finding.rule === "protocol-total"), true);
+  } finally {
+    plan.index.key = original;
+  }
+});
+
 test("the authored virtual slot lowers with its actual place and never a direct activation", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

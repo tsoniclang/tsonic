@@ -673,9 +673,21 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
   const work_TypedOmission: TirRecordCodec<TypedOmission> = defineRecord<TypedOmission>("TypedOmission", "TypedOmission", null, "TypedOmission", null, null, fields => fields
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .finish((field_storage) => ({ storage: field_storage })));
-  const work_TypedIteration: TirRecordCodec<TypedIteration> = defineRecord<TypedIteration>("TypedIteration", "TypedIteration", null, "TypedIteration", null, null, fields => fields
+  const protocolIteration = defineRecord<Extract<TypedIteration, { readonly role: "protocol" }>>(
+    "TypedIteration@protocol", "TypedIteration", { field: "role", value: "protocol" }, "TypedIteration", null, null, fields => fields
+    .field("role", "'protocol", value => scalarWork("'protocol", value.role), literalReader<"protocol">("'protocol", ["protocol"]))
     .field("protocol", "O<TirProtocol>", value => read.work_O_TirProtocol_.write(value.protocol), lazyReader(() => read.work_O_TirProtocol_.reader))
-    .finish((field_protocol) => ({ protocol: field_protocol })));
+    .finish((role, protocol) => ({ role, protocol })));
+  const indexedIteration = defineRecord<Extract<TypedIteration, { readonly role: "indexed" }>>(
+    "TypedIteration@indexed", "TypedIteration", { field: "role", value: "indexed" }, "TypedIteration", null, null, fields => fields
+    .field("role", "'indexed", value => scalarWork("'indexed", value.role), literalReader<"indexed">("'indexed", ["indexed"]))
+    .field("index", "IndexDecision", value => indexDecision.write(value.index), lazyReader(() => indexDecision.reader))
+    .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
+    .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
+    .finish((role, index, storage, conversion) => ({ role, index, storage, conversion })));
+  const work_TypedIteration = unionRecord<TypedIteration>("TypedIteration",
+    value => value.role === "protocol" ? protocolIteration.write(value) : indexedIteration.write(value),
+    () => [protocolIteration.reader, indexedIteration.reader]);
   const work_TypedCase: TirRecordCodec<TypedCase> = defineRecord<TypedCase>("TypedCase", "TypedCase", null, "TypedCase", null, null, fields => fields
     .field("operation", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.operation), lazyReader(() => read.work_O_TypedOperation_.reader))
     .finish(operation => ({ operation })));

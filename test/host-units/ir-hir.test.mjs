@@ -2397,7 +2397,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
@@ -5013,6 +5013,24 @@ test("Checked indexed iteration retains the index result's element, not a numeri
   assert.deepEqual(fixture.types.readType(captured.value.types, element), { kind: "primitive", primitive: "bool" });
   const restored = roundtrip(module, "actual native indexed selection").value;
   assert.deepEqual(restored.tree.statements.nodes[0].body.statements.nodes[0].tsonic.iteration, selected);
+  const [binding] = loop.initializer.declarations.nodes;
+  const local = binding.tsonic.declaration.local;
+  const source = captured.value.checked;
+  assert.equal(source.bodies.get(local.body).locals[local.local].role, "iteration");
+  const proven = product.checkedIterationOwnerOf(binding, local, source.nodeOf, () => null);
+  assert.equal(proven.kind === "complete" && proven.value === loop, true);
+  assert.deepEqual(product.checkedIterationOwnerOf(binding, { body: local.body, local: ids.localId(0) },
+    () => assert.fail("a crossed, genuine parameter cannot open the iteration namespace"), () => null), { kind: "complete", value: null });
+  for (let maximumWork = 0; maximumWork < 4; maximumWork += 1) {
+    const work = fixture.types.createTypePublicationWork({ ...input.limits.instantiation, maximumWork });
+    let reads = 0;
+    const refused = product.checkedIterationOwnerOf(binding, local,
+      reference => { reads += 1; return source.nodeOf(reference); },
+      () => fixture.types.admitTypePublicationStep(work));
+    assert.equal(refused.kind, "resource-stop");
+    assert.equal(refused.stop === fixture.types.admitTypePublicationStep(work, 0), true);
+    assert.equal(reads, maximumWork < 2 ? 0 : 1);
+  }
 });
 
 for (const [kind, awaited] of [["ForInStatement", false], ["ForOfStatement", false], ["ForOfStatement", true]])

@@ -124,9 +124,15 @@ export function readTypedDecoratorText<Root>(cursor: Cursor, finish: (value: Typ
 
 export function readTypedIterationText<Root>(cursor: Cursor, finish: (value: TypedIteration) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "TypedIteration"), fields =>
-    fieldText<RuleOutcome<TirProtocol>, Root>(cursor, fields, "protocol", (next, done) => readRuleOutcomeText(next, readTirProtocolText, done), protocolValue =>
-    atomicText(cursor, next => closeRecord(next, fields), () =>
-        acceptText({ protocol: protocolValue }, finish))));
+    fieldText<TypedIteration["role"], Root>(cursor, fields, "role",
+      (next, done) => atomicText(next, value => readStringChoice(value, ["protocol", "indexed"]), done), role =>
+      role === "protocol" ? fieldText<RuleOutcome<TirProtocol>, Root>(cursor, fields, "protocol",
+        (next, done) => readRuleOutcomeText(next, readTirProtocolText, done), protocol =>
+          atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, protocol }, finish))) :
+        fieldText<IndexDecision, Root>(cursor, fields, "index", readIndexDecisionText, index =>
+          fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storage =>
+            fieldText<ConversionDecision, Root>(cursor, fields, "conversion", readConversionDecisionText, conversion =>
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, index, storage, conversion }, finish)))))));
 }
 
 export function readTypedCaseText<Root>(cursor: Cursor, finish: (value: TypedCase) => TextStep<Root>): TextStep<Root> {

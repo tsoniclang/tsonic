@@ -3770,9 +3770,9 @@ for (const kind of ["ForInStatement", "ForOfStatement"]) {
     const asynchronous = kind === "ForOfStatement";
     assertSyntaxPayload({ ...header(4, 2), kind, awaitModifier: asynchronous ? { ...header(5, 4), kind: "AwaitKeyword", tsonic: null } : null,
       initializer: codecName(asynchronous ? 6 : 5, 4), expression: codecName(asynchronous ? 7 : 6, 4),
-      statement: codecEmptyStatement(asynchronous ? 8 : 7, 4), tsonic: { protocol: { kind: "decided", decision: codecProtocol } } }, [
+      statement: codecEmptyStatement(asynchronous ? 8 : 7, 4), tsonic: { role: "protocol", protocol: { kind: "decided", decision: codecProtocol } } }, [
       `${kind}(${syntaxHeaderWire(4, 2)}, awaitModifier=${asynchronous ? "n:5" : "null"}, initializer=n:${asynchronous ? 6 : 5}, ` +
-        `expression=n:${asynchronous ? 7 : 6}, statement=n:${asynchronous ? 8 : 7}, tsonic=TypedIteration(protocol=decided(decision=${codecProtocolWire})))`,
+        `expression=n:${asynchronous ? 7 : 6}, statement=n:${asynchronous ? 8 : 7}, tsonic=TypedIteration(role="protocol", protocol=decided(decision=${codecProtocolWire})))`,
       ...(asynchronous ? [`AwaitKeyword(${syntaxHeaderWire(5, 4)}, tsonic=null)`] : []), codecNameWire(asynchronous ? 6 : 5, 4),
       codecNameWire(asynchronous ? 7 : 6, 4), codecEmptyStatementWire(asynchronous ? 8 : 7, 4),
     ], kind);

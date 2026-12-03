@@ -338,7 +338,7 @@ export function readTirLocalText<Root>(cursor: Cursor, finish: (value: TirLocal)
     fieldText<LocalId, Root>(cursor, fields, "id", (next, done) => atomicText(next, readLocalId, done), idValue =>
     fieldText<SourceNodeRef, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readSourceNodeRef, done), declarationValue =>
       fieldText<string, Root>(cursor, fields, "name", (next, done) => atomicText(next, readString, done), nameValue =>
-        fieldText<"parameter" | "binding" | "capture" | "catch", Root>(cursor, fields, "role", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["parameter","binding","capture","catch"]), done), roleValue =>
+        fieldText<TirLocal["role"], Root>(cursor, fields, "role", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["parameter","binding","capture","catch","iteration"]), done), roleValue =>
           fieldText<LocalRef | null, Root>(cursor, fields, "capturedFrom", (next, done) => nullableText(next, (next, done) => atomicText(next, readLocalRef, done), done), capturedFromValue =>
             fieldText<boolean, Root>(cursor, fields, "mutable", (next, done) => atomicText(next, readBoolean, done), mutableValue =>
               fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storageValue =>

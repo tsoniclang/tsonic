@@ -6,6 +6,7 @@ import { textRefinementDecision, textRuleOutcome, textConstructionPartDecision, 
 import { textMemberKey, textExactRational, textBindingVector } from "./text-types.js";
 import { textCapturedFact, textDeclarationTarget, textImportTarget } from "./text-core.js";
 import type { DeclarationNameExpression, TypedCase, TypedElement, TypedLayoutApplication, TypedValueOccurrence } from "../ir-tir/contract.js";
+import type { IndexDecision } from "../ir-infer/contract.js";
 import { textTypedClass, textTypedCallable } from "./text-phase-declarations.js";
 
 export function textNameExpression(value: DeclarationNameExpression): TextWork {
@@ -109,11 +110,12 @@ export function textTypedDecorator(value: TypedDecorator): TextWork {
 }
 
 export function textTypedIteration(value: TypedIteration): TextWork {
-  return deferred(value, () => {
-    return record("TypedIteration", [
-      field("protocol", textRuleOutcome(value.protocol, entry0 => textTirProtocol(entry0))),
-    ]);
-  });
+  return deferred(value, () => record("TypedIteration", [
+    field("role", text(value.role)),
+    ...(value.role === "protocol" ? [field("protocol", textRuleOutcome(value.protocol, textTirProtocol))]
+      : [field("index", textIndexDecision(value.index)), field("storage", numericIdentity("t", value.storage)),
+        field("conversion", textConversionDecision(value.conversion))]),
+  ]));
 }
 
 export function textTypedCase(value: TypedCase): TextWork {
@@ -515,21 +517,24 @@ export function textTypedMember(value: TypedMember): TextWork {
   });
 }
 
+function textIndexDecision(selected: IndexDecision): TextWork {
+  return record("IndexDecision", [
+    field("carrier", text(selected.carrier)), field("holding", text(selected.holding)),
+    field("receiver", numericIdentity("t", selected.receiver)),
+    field("key", numericIdentity("t", selected.key)),
+    field("read", selected.read === null ? token("null") : numericIdentity("t", selected.read)),
+    field("write", selected.write === null ? token("null") : numericIdentity("t", selected.write)),
+    field("failure", text(selected.failure)),
+    field("writeCheck", selected.writeCheck === null ? token("null") : text(selected.writeCheck)),
+  ]);
+}
+
 export function textTypedElement(value: TypedElement): TextWork {
   if (!("index" in value)) return textTypedMember(value);
   return deferred(value, () => {
-    const selected = value.index;
     return record("TypedIndex", [
       field("role", text(value.role)),
-      field("index", record("IndexDecision", [
-        field("carrier", text(selected.carrier)), field("holding", text(selected.holding)),
-        field("receiver", numericIdentity("t", selected.receiver)),
-        field("key", numericIdentity("t", selected.key)),
-        field("read", selected.read === null ? token("null") : numericIdentity("t", selected.read)),
-        field("write", selected.write === null ? token("null") : numericIdentity("t", selected.write)),
-        field("failure", text(selected.failure)),
-        field("writeCheck", selected.writeCheck === null ? token("null") : text(selected.writeCheck)),
-      ])),
+      field("index", textIndexDecision(value.index)),
       ...(value.role === "value" ? typedValueFields(value) : [field("access", textTargetAccess(value.access))]),
     ]);
   });

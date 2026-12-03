@@ -1,14 +1,14 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
@@ -508,7 +508,7 @@ function inCurrentExecution(body: HirBody, node: HirNode): boolean {
   if (body.root.kind !== "SourceFile" || node.parent !== body.root.id
     || node.kind === "ExpressionStatement" || node.kind === "ThrowStatement" || node.kind === "EmptyStatement"
     || node.kind === "VariableStatement" || node.kind === "Block" || node.kind === "IfStatement" || node.kind === "LabeledStatement"
-    || node.kind === "WhileStatement" || node.kind === "DoStatement" || node.kind === "ForStatement"
+    || node.kind === "WhileStatement" || node.kind === "DoStatement" || node.kind === "ForStatement" || node.kind === "ForOfStatement"
     || node.kind === "SwitchStatement") return true;
   if (node.kind === "FunctionDeclaration" || node.kind === "ClassDeclaration" || node.kind === "InterfaceDeclaration"
     || node.kind === "TypeAliasDeclaration" || node.kind === "EnumDeclaration"
@@ -555,6 +555,15 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       if (condition !== null) yield condition;
       const incrementor = node.incrementor;
       if (incrementor !== null) yield incrementor;
+      yield node.statement;
+      return;
+    }
+    case "ForOfStatement": {
+      yield node.expression;
+      const initializer = node.initializer;
+      if (initializer.kind === "MissingDeclaration")
+        return notInferredYet(PORT, "a for-of without an actual binding", node.origin);
+      if (initializer.kind !== "VariableDeclarationList") yield initializer;
       yield node.statement;
       return;
     }
@@ -610,6 +619,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
     fact = target.kind === "unavailable" && target.reason === "checker-error" ? target : node.tsonic.views.read;
   }
   else if (node.kind === "BinaryExpression" && node.tsonic.role === "short-circuit") fact = node.tsonic.value.views.read;
+  if (node.kind === "ForOfStatement") collectOriginalFact(deps, node.tsonic.iteration, diagnostics);
   if (node.kind === "CallExpression" || node.kind === "NewExpression") {
     if (node.kind === "CallExpression" && node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value")
       collectOriginalFact(deps, node.expression.tsonic.value.views.read, diagnostics);
@@ -1013,7 +1023,8 @@ function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): Bo
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
-  if (node.kind === "Identifier") {
+  if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
+  else if (node.kind === "Identifier") {
     if (authoredCallee) {
       const { deps, group } = walk.generation;
       const stop = admitTypePublicationStep(deps.typeWork, 2);
@@ -1726,6 +1737,11 @@ function localType(walk: Walk, node: Extract<HirNode, { readonly kind: "Identifi
     if (local.checkerSlot.kind !== "available") return notInferredYet(PORT, "a handler without its actual checked payload carrier", node.origin);
     return local.checkerSlot.value;
   }
+  if (local.role === "iteration") {
+    if (declaration.kind !== "VariableDeclaration") return callerDefect(PORT, "an iteration local retains its own checked declaration");
+    const binding = iterationBindingType(walk, reference, declaration);
+    return binding.kind === "refused" ? binding : binding.storage;
+  }
   const declared = declaration.tsonic.declaredType;
   if (declared.kind !== "available") return notInferredYet(PORT, "the actual declaration type availability of a local", node.origin);
   if (declared.value !== null) return declared.value;
@@ -1739,7 +1755,7 @@ function localBinding(deps: InferenceInputs, reference: LocalRef): {
   readonly definition: DefId; readonly declaration: Extract<HirNode, { readonly kind: "VariableDeclaration" | "BindingElement" }>; readonly local: HirLocal;
 } {
   const local = deps.hirBody(reference.body).locals[reference.local];
-  if (local === undefined || !Object.is(local.id, reference.local) || local.role !== "binding" && local.role !== "catch"
+  if (local === undefined || !Object.is(local.id, reference.local) || local.role !== "binding" && local.role !== "catch" && local.role !== "iteration"
     || local.declaration.kind !== "item")
     return callerDefect(PORT, "a local binding read requires its actual qualified declaration inventory");
   const declaration = deps.itemOf(local.declaration.value.owner);
@@ -1754,6 +1770,45 @@ function localBinding(deps: InferenceInputs, reference: LocalRef): {
       return callerDefect(PORT, "a handler binding must name its actual checked catch declaration");
   }
   return { definition: local.declaration.value.owner, declaration, local };
+}
+
+function iterationBindingType(walk: Walk, local: LocalRef, declaration: VariableDeclaration<CheckedPhase>):
+  { readonly kind: "ready"; readonly loop: ForOfStatement<CheckedPhase>; readonly element: TyId; readonly storage: TyId } | Refusal {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
+  const proof = checkedIterationOwnerOf(declaration, local, deps.checkedNodeOf, () => admitTypePublicationStep(deps.typeWork));
+  if (proof.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, proof.stop, declaration.origin, unit);
+  if (proof.value === null) return callerDefect(PORT, "an iteration binding retains its actual checked loop");
+  const admitted = admitTypePublicationStep(deps.typeWork, 3);
+  if (admitted !== null) return refuseTypeConstruction(deps.typeWork, admitted, declaration.origin, unit);
+  const selection = proof.value.tsonic.iteration;
+  const checked = declaration.tsonic.declaredType;
+  if (selection.kind !== "available" || checked.kind !== "available")
+    return notInferredYet(PORT, "the actual selected element and checked storage of a for-of binding", declaration.origin);
+  const element = selection.value.element;
+  return { kind: "ready", loop: proof.value, element, storage: checked.value ?? element };
+}
+
+function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const stop = admitTypePublicationStep(deps.typeWork, 2);
+  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, loop.origin, { query: "constraintsOf", key: group.id });
+  const initializer = loop.initializer;
+  if (initializer.kind !== "VariableDeclarationList")
+    return notInferredYet(PORT, "a synchronous for-of without its bound local declaration", loop.origin);
+  const declaration = initializer.declarations.nodes[0];
+  const phase = declaration?.tsonic;
+  if (declaration === undefined || phase === undefined || !("declaration" in phase) || phase.declaration.kind !== "local")
+    return notInferredYet(PORT, "a synchronous for-of without its actual local storage", loop.origin);
+  const local = phase.declaration.local;
+  const { definition, local: row } = localBinding(deps, local);
+  if (row.role !== "iteration" || local.body !== walk.draft.body.body)
+    return callerDefect(PORT, "a for-of binding must retain its own actual iteration local");
+  const binding = iterationBindingType(walk, local, declaration);
+  if (binding.kind === "refused") return binding;
+  if (binding.loop !== loop) return callerDefect(PORT, "a for-of binding must retain its own actual loop");
+  flow(walk, loop, binding.element, binding.storage, "initialization", { kind: "item", value: { owner: definition, node: declaration.id } });
+  return undefined;
 }
 
 function parametersOf(cache: ParameterIndex, owner: HirBody): ReadonlyMap<LocalId, ParameterPosition> {

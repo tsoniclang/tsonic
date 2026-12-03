@@ -2,12 +2,12 @@ import type { ErrorValue, Result } from "../diag/contract.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
-  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
+import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, MemberTypeAccess, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
+  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
@@ -77,20 +77,51 @@ function selectedIndexResult(index: IndexDecision): TyId {
 }
 
 function selectIndex(deps: RulesDeps, input: Omit<IndexInput, "result">): IndexDecision {
-  const receiver = readType(deps.types, input.receiver.type);
+  return selectIndexTypes(deps, input.receiver.type, input.key.type, input.access, input.context.origin);
+}
+
+function selectIndexTypes(deps: RulesDeps, receiverType: TyId, keyType: TyId, access: MemberTypeAccess, origin: Origin | null): IndexDecision {
+  const receiver = readType(deps.types, receiverType);
   if (receiver.kind !== "array" && receiver.kind !== "fixed-array")
-    return notDecidedYet("the selected indexing law of a non-array receiver", input.context.origin);
-  const key = readType(deps.types, input.key.type);
+    return notDecidedYet("the selected indexing law of a non-array receiver", origin);
+  const key = readType(deps.types, keyType);
   if (key.kind !== "primitive" || !isNativeIntegerPrimitive(key.primitive))
-    return notDecidedYet("an array index without a selected native integer", input.context.origin);
-  if (input.access !== "read" && receiver.kind === "array" && receiver.readonly)
-    return notDecidedYet("an indexed view other than its selected array storage", input.context.origin);
+    return notDecidedYet("an array index without a selected native integer", origin);
+  if (access !== "read" && receiver.kind === "array" && receiver.readonly)
+    return notDecidedYet("an indexed view other than its selected array storage", origin);
   const holding = nativeCarrierHoldingOf(deps.selectedNativeFacts.carrierHolding, receiver.kind);
-  if (holding === null) return notDecidedYet("an index without its actual selected receiver holding", input.context.origin);
-  return { carrier: receiver.kind, holding, receiver: input.receiver.type, key: input.key.type,
-    read: input.access === "write" ? null : receiver.element, write: input.access === "read" ? null : receiver.element,
+  if (holding === null) return notDecidedYet("an index without its actual selected receiver holding", origin);
+  return { carrier: receiver.kind, holding, receiver: receiverType, key: keyType,
+    read: access === "write" ? null : receiver.element, write: access === "read" ? null : receiver.element,
     failure: receiver.kind === "array" ? deps.selectedNativeFacts.arrayIndexFailure : deps.selectedNativeFacts.fixedArrayIndexFailure,
-    writeCheck: input.access === "read" ? null : deps.selectedNativeFacts.destinationCheck };
+    writeCheck: access === "read" ? null : deps.selectedNativeFacts.destinationCheck };
+}
+
+export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationInput, work: RuleWork): Result<IndexDecision> {
+  const stop = admitTypePublicationStep(work.typeWork, 9);
+  if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin, work.unit);
+  const { occurrence, origin, subject, checked, receiver } = input;
+  const mechanism = checked.mechanism;
+  if (subject.body !== occurrence.body || subject.node !== checked.subject || receiver !== checked.iterable)
+    return callerDefect("an indexed iteration requires its actual checked receiver occurrence and type", origin);
+  if (mechanism.kind !== "array-like-index" || mechanism.source !== receiver || mechanism.indexedElement !== checked.element)
+    return notDecidedYet("the actual checked native indexed iteration mechanism", origin);
+  const carrier = readType(deps.types, receiver);
+  if (carrier.kind !== "array" && carrier.kind !== "fixed-array" || carrier.element !== checked.element)
+    return notDecidedYet("a selected indexed iteration without its actual native array carrier and element", origin);
+  const facts = deps.selectedNativeFacts;
+  const laws = admitTypePublicationStep(work.typeWork, facts.arrayExtents.length + facts.carrierHolding.length + 5, 1);
+  if (laws !== null) return refuseTypeConstruction(work.typeWork, laws, origin, work.unit);
+  const extent = nativeArrayExtentOf(facts.arrayExtents, carrier.kind);
+  if (extent === null) return notDecidedYet("an indexed iteration without a selected native extent", origin);
+  const table = viewTypes(deps.types);
+  const type = internTypeGraph({ types: deps.types, work: work.typeWork }, {
+    typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [{ kind: "primitive", primitive: extent }], signatures: [],
+  });
+  if (type.kind !== "complete") return refuseTypeConstruction(work.typeWork, type, origin, work.unit);
+  const cursor = type.value.types[0];
+  if (cursor === undefined) return callerDefect("an indexed iteration must retain its actual native extent carrier", origin);
+  return ok(selectIndexTypes(deps, receiver, cursor, "read", origin));
 }
 
 export function indexScheme(deps: RulesDeps): IndexContributionScheme {

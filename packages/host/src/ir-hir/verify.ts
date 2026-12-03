@@ -18,6 +18,7 @@ import { hirChildPath, hirDataPathText, unparenthesizedExpression } from "./walk
 import type { HirDataPath } from "./walk.js";
 import type { HirIteration, HirIterationAtom, HirIteratorCall, HirIteratorExecution, HirIteratorRead, InferredStorageBound, InferredStorageCandidate } from "./contract.js";
 import { collectInferredStorageSources } from "./storage-inputs.js";
+import { checkedIterationOwnerOf } from "./storage.js";
 import { checkedLayoutConstructionOf, checkedLayoutGeometryOf, readLayoutSelector } from "./layout.js";
 
 type NodeFrame = (
@@ -446,6 +447,15 @@ function bodyViolations(module: HirModule, inventory: HirInventory, paths: HirId
       }
       if (!Object.is(local.id, ordinal)) report("local-dense", site, "local id must equal its declaration position");
       if (local.role === "parameter") parameterLocals.push(local.id);
+      if (local.role === "iteration") {
+        const declaration = localSourceNode(local.declaration, module, inventory, paths);
+        const production = declaration?.kind === "VariableDeclaration"
+          ? checkedIterationOwnerOf(declaration, { body: body.body, local: local.id },
+            node => localSourceNode(node, module, inventory, paths), () => null)
+          : null;
+        if (production?.kind !== "complete" || production.value === null)
+          report("protocol-kind", site, "an iteration local must retain its actual authored binding slot");
+      }
       if (local.role === "capture") {
         if (local.capturedFrom === null || !captured.get(local.capturedFrom.body)?.has(local.capturedFrom.local))
           report("capture-owner", site, "capture local must name a declared outer capture");
@@ -1130,6 +1140,15 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
       if (originalModule === undefined) originalModule = context.moduleOf(module.module);
       const original = source !== node ? null : originalModule === module ? node : context.nodeOf(entry.source);
       verifyIteration(node, original, site, report);
+      if (node.kind === "ForOfStatement" && node.awaitModifier === null && node.initializer.kind === "VariableDeclarationList") {
+        const declaration = node.initializer.declarations.nodes[0];
+        const phase = declaration?.tsonic;
+        if (phase !== undefined && "declaration" in phase && phase.declaration.kind === "local") {
+          const binding = phase.declaration.local;
+          if (inventory.bodies.get(binding.body)?.locals[binding.local]?.role !== "iteration")
+            report("protocol-kind", site, "an authored iteration binding must use its iteration local");
+        }
+      }
     }
     if (metadata !== null && "disposal" in metadata) for (const fact of metadata.disposal)
       if (fact.kind === "available" && fact.value.kind !== "dispose")

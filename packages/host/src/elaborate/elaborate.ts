@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -11,7 +11,7 @@ import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
-import { attachDefault, elaborateCatchBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
+import { attachDefault, elaborateCatchBinding, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
 import { declarationAlias, declarationInterface, declarationModifiers, declarationNameExpression, declarationType } from "./declarations.js";
 import { prepareClassConstruction } from "./class-construction.js";
 
@@ -824,10 +824,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       storageOf[local.id] = slot.value;
       continue;
     }
-    if (local.role !== "binding" && local.role !== "catch" || local.declaration.kind !== "item" || declaration?.kind !== "VariableDeclaration"
+    if (local.role !== "binding" && local.role !== "catch" && local.role !== "iteration" || local.declaration.kind !== "item" || declaration?.kind !== "VariableDeclaration"
       || !("declaration" in declaration.tsonic) || declaration.id !== local.declaration.value.node || declaration.tsonic.declaration.kind !== "local"
       || declaration.tsonic.declaration.local.body !== body.body || !Object.is(declaration.tsonic.declaration.local.local, local.id))
       return notElaboratedYet("the actual checked declaration of a non-parameter local", rootOrigin);
+    if (local.role === "iteration") {
+      const unit = { query: "elaborateBody", key: body.body };
+      const owner = checkedIterationOwnerOf(declaration, { body: body.body, local: local.id }, deps.nodeOf,
+        () => admitTypePublicationStep(deps.typeWork));
+      if (owner.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, owner.stop, declaration.origin, unit);
+      const binding = owner.value === null ? undefined : flows[nodePosition(owner.value.id)];
+      if (binding === undefined || binding.role !== "initialization")
+        return callerDefect("a typed iteration binding must retain its actual selected initialization", declaration.origin);
+      const selected = elaborateIterationBinding(deps, declaration, binding.destination);
+      if (selected.kind === "refused") return selected;
+      storageOf[local.id] = binding.destination;
+      variablesByNode.set(declaration.id, selected.value);
+      continue;
+    }
     const parent = local.role === "catch" && declaration.parent !== null ? nodes[nodePosition(declaration.parent)] : undefined;
     if (local.role === "catch" && (parent?.kind !== "CatchClause" || parent.variableDeclaration !== declaration))
       return callerDefect("a typed handler binding must retain its actual checked declaration", declaration.origin);
@@ -1710,6 +1724,42 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (initializer?.kind === "VariableDeclarationList") visitPatternSources(initializer);
           else if (initializer !== null) visit(initializer);
         }
+        return;
+      }
+      case "ForOfStatement": {
+        const initializer = node.initializer;
+        if (node.awaitModifier !== null || initializer.kind !== "VariableDeclarationList")
+          return notElaboratedYet("a synchronous for-of without its actual local declaration", node.origin);
+        if (!building) {
+          visit(node.statement, node.id, node.id);
+          visit(node.expression);
+          return;
+        }
+        const unit = { query: "elaborateBody", key: body.body };
+        const paid = admitTypePublicationStep(deps.typeWork, 5, 4);
+        if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
+        const checked = node.tsonic.iteration;
+        const fit = flows[position];
+        if (checked.kind !== "available" || checked.value.mechanism.kind !== "array-like-index")
+          return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
+        if (fit === undefined || fit.source !== checked.value.element || fit.role !== "initialization")
+          return callerDefect("a for-of must retain its exact solved element binding", node.origin);
+        const receiver = operandType(node.expression);
+        const index = deps.rules.indexedIteration({
+          occurrence: { body: body.body, node: node.id }, origin: node.origin,
+          subject: { body: body.body, node: node.expression.id }, checked: checked.value, receiver,
+        }, { typeWork: deps.typeWork, unit });
+        if (index.kind === "refused") return index;
+        const variables = variableList(initializer);
+        if (variables.kind === "refused") return variables;
+        if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
+        if (fit.embedding.kind === "refused") return notElaboratedYet("a refused iteration binding", node.origin);
+        const conversion = fit.embedding.kind === "deferred" ? fit.embedding
+          : elaborateSelectedConversion(deps, fit.embedding, fit.source, fit.destination, fit.role, node.origin);
+        read.flows.add(position);
+        statements[position] = { ...header(node), kind: "ForOfStatement", awaitModifier: null,
+          initializer: variables.value, expression: expressionOf(node.expression), statement: statementOf(node.statement),
+          tsonic: { role: "indexed", index: index.value, storage: fit.destination, conversion } };
         return;
       }
       case "VariableStatement":

@@ -359,9 +359,9 @@ export interface TypedOmission {
   readonly storage: TyId;
 }
 
-export interface TypedIteration {
-  readonly protocol: RuleOutcome<TirProtocol>;
-}
+export type TypedIteration =
+  | { readonly role: "protocol"; readonly protocol: RuleOutcome<TirProtocol> }
+  | { readonly role: "indexed"; readonly index: IndexDecision; readonly storage: TyId; readonly conversion: ConversionDecision };
 
 export interface TypedControlTransfer {
   readonly target: NodeRef;
@@ -819,7 +819,7 @@ export interface TirLocal {
   readonly id: LocalId;
   readonly declaration: SourceNodeRef;
   readonly name: string;
-  readonly role: "parameter" | "binding" | "capture" | "catch";
+  readonly role: "parameter" | "binding" | "capture" | "catch" | "iteration";
   readonly capturedFrom: LocalRef | null;
   readonly mutable: boolean;
   readonly storage: TyId;

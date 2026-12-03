@@ -16,10 +16,10 @@ import type { InstantiationStop } from "./work.js";
 import type { ProjectionInventory, SpecializationReplay } from "./program-values.js";
 import type { PreparedPhase } from "./instantiate-phase.js";
 import {
-  inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
+  inventoryFields, inventoryRecord, inventoryType, prepareArtifactBindings, prepareBindingsProjection, prepareEndpoint, prepareInstance, prepareParameterProjection, prepareProjectionRows,
 } from "./program-values.js";
 import {
-  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareOutcome, prepareProtocol,
+  borrowPhase, holdPhase, optionalTypePhase, paidPhase, prepareApplication, prepareConstructionPart, prepareConversion, prepareOutcome, prepareProtocol,
   prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
 import { prepareTypedClassConstruction } from "./instantiate-construction.js";
@@ -379,8 +379,15 @@ function prepareProperty(scan: ProjectionInventory, value: TypedProperty, at: st
 }
 
 function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: string): PreparedPhase<TypedIteration> {
-  return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
-    ({ kind: "copied", value: image => ({ protocol: protocol(image) }) })));
+  const stop = inventoryFields(scan, 1);
+  if (stop !== null) return { kind: "refused", stop };
+  const role = value.role;
+  if (role === "protocol") return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
+    ({ kind: "copied", value: image => ({ role, protocol: protocol(image) }) })));
+  return paidPhase(scan, 3, () => withPlan(prepareIndexDecision(scan, value.index), index =>
+    withPlan(typePhase(scan, value.storage), storage =>
+      withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion =>
+        ({ kind: "copied", value: image => ({ role, index: index(image), storage: storage(image), conversion: conversion(image) }) })))));
 }
 
 function prepareClassValue(scan: ProjectionInventory, value: TypedClassValue, at: string): PreparedPhase<TypedClassValue> {

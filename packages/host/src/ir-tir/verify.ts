@@ -10,7 +10,8 @@ import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, R
 import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
-import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { IndexDecision } from "../ir-infer/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
@@ -259,6 +260,17 @@ function checkedComparisonPayload<Stop extends object>(input: TirSemanticVerifie
   return proof != null && proof.storage === operands[selected] && proof.present === term.value ? proof.present : null;
 }
 
+function nativeIndexCarrier(input: TirSemanticVerifierInput, selected: IndexDecision) {
+  const storage = input.types.terms[selected.receiver];
+  const nativeKey = input.types.terms[selected.key];
+  const holding = nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, selected.carrier);
+  return nativeKey?.kind === "primitive" && isNativeIntegerPrimitive(nativeKey.primitive)
+    && (storage?.kind === "array" || storage?.kind === "fixed-array") && selected.carrier === storage.kind
+    && holding !== null && holding === selected.holding
+    && selected.failure === (storage.kind === "array" ? input.selectedNativeFacts.arrayIndexFailure : input.selectedNativeFacts.fixedArrayIndexFailure)
+    ? storage : null;
+}
+
 function verifyIndex(input: TirSemanticVerifierInput, node: ElementAccessExpression<TypedPhase>, original: HirNode | undefined,
   emit: TirOccurrenceEmit): void {
   const value = node.tsonic;
@@ -266,15 +278,9 @@ function verifyIndex(input: TirSemanticVerifierInput, node: ElementAccessExpress
   const selected = value.index;
   const receiver = typedValueOf(node.expression);
   const key = typedValueOf(node.argumentExpression);
-  const storage = input.types.terms[selected.receiver];
-  const nativeKey = input.types.terms[selected.key];
-  const holding = nativeCarrierHoldingOf(input.selectedNativeFacts.carrierHolding, selected.carrier);
+  const storage = nativeIndexCarrier(input, selected);
   if (original?.kind !== "ElementAccessExpression" || original.questionDotToken !== null || node.questionDotToken !== null
-    || receiver?.convertedType !== selected.receiver || key?.convertedType !== selected.key
-    || nativeKey?.kind !== "primitive" || !isNativeIntegerPrimitive(nativeKey.primitive)
-    || (storage?.kind !== "array" && storage?.kind !== "fixed-array") || selected.carrier !== storage.kind
-    || holding === null || holding !== selected.holding
-    || selected.failure !== (storage.kind === "array" ? input.selectedNativeFacts.arrayIndexFailure : input.selectedNativeFacts.fixedArrayIndexFailure)) {
+    || receiver?.convertedType !== selected.receiver || key?.convertedType !== selected.key || storage === null) {
     emit("access-location", node, "an indexed place must retain its actual receiver, holding, native index operand and bounds failure");
     return;
   }
@@ -293,6 +299,56 @@ function verifyIndex(input: TirSemanticVerifierInput, node: ElementAccessExpress
         : reachedRead === null || value.access.read !== reachedRead || value.access.narrowing !== null || value.access.evidenceIndex !== null))
       emit("access-location", node, "an indexed write must retain its actual checked write and only its reached read");
   }
+}
+
+function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInput,
+  node: ForInStatement<TypedPhase> | ForOfStatement<TypedPhase>, original: HirNode | undefined, body: TirBody,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const reached = admit({ kind: "row" });
+  if (reached !== null) return reached;
+  const plan = node.tsonic;
+  const checked = original?.kind === "ForOfStatement" ? original.tsonic.iteration : null;
+  if (plan.role === "protocol") {
+    if (checked?.kind === "available" && checked.value.mechanism.kind === "array-like-index")
+      emit("protocol-total", node, "an indexed for-of cannot substitute a protocol for its actual selected mechanism");
+    return null;
+  }
+  const native = input.selectedNativeFacts;
+  const work = native.arrayExtents.length + native.carrierHolding.length + 11;
+  for (let position = 0; position < work; position += 1) {
+    const paid = admit({ kind: "row" });
+    if (paid !== null) return paid;
+  }
+  const originalValue = checked?.kind === "available" ? checked.value : null;
+  const mechanism = originalValue?.mechanism;
+  const { index, storage, conversion } = plan;
+  const carrier = nativeIndexCarrier(input, index);
+  const cursor = input.types.terms[index.key];
+  const bindings = node.initializer.kind === "VariableDeclarationList" ? node.initializer.declarations.nodes : null;
+  const binding = bindings?.[0];
+  const target = binding?.tsonic;
+  const local = target !== undefined && "declaration" in target && target.declaration.kind === "local" ? target.declaration.local : null;
+  if (node.kind !== "ForOfStatement" || node.awaitModifier !== null || original?.kind !== "ForOfStatement" || original.awaitModifier !== null
+    || originalValue?.subject !== node.expression.id || mechanism?.kind !== "array-like-index"
+    || originalValue.iterable !== index.receiver || mechanism.source !== index.receiver
+    || typedValueOf(node.expression)?.convertedType !== index.receiver
+    || carrier === null || index.read !== carrier.element || index.read !== originalValue.element
+    || index.read !== mechanism.indexedElement || index.write !== null || index.writeCheck !== null
+    || cursor?.kind !== "primitive" || cursor.primitive !== nativeArrayExtentOf(native.arrayExtents, carrier.kind)
+    || bindings?.length !== 1 || binding?.initializer !== null || target === undefined || !("storage" in target)
+    || target.storage !== storage || target.initializer !== null || local?.body !== body.body
+    || body.locals[local.local]?.role !== "iteration" || body.locals[local.local]?.storage !== storage) {
+    emit("protocol-total", node, "an indexed for-of must retain its actual receiver, native extent, element and binding");
+    return null;
+  }
+  const fits = conversion.kind === "identity" ? index.read === storage
+    : conversion.kind === "deferred" ? body.bindings.kind === "parametric" && conversion.deferred.result === storage
+      && conversion.deferred.invocation.rule === "embed" && conversion.deferred.invocation.input.role === "initialization"
+      && conversion.deferred.invocation.input.from.type === index.read && conversion.deferred.invocation.input.to.type === storage
+    : conversion.role === "initialization" && conversion.operation.decision.operands.length === 1
+      && conversion.operation.decision.operands[0] === index.read && conversion.operation.decision.result === storage;
+  if (!fits) emit("protocol-total", node, "an indexed for-of must convert its actual element into its selected binding");
+  return null;
 }
 
 function verifyArrayExtent(input: TirSemanticVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
@@ -1370,6 +1426,10 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
       verifyIndex(input, node, original, emit);
+    }
+    if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
+      const stopped = verifyIterationIndex(input, node, original, body, admit, emit);
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
     }
     if (node.kind === "SwitchStatement") verifySwitchOperations(node, input.types, emit);
     const phase = node.tsonic;

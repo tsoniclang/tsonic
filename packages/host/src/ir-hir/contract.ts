@@ -4364,6 +4364,12 @@ export type CheckedImmutableInitializerOf = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly value: CheckedImmutableInitializer | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
+export type CheckedIterationOwnerOf = <Stop extends object>(
+  declaration: VariableDeclaration<CheckedPhase>, local: LocalRef,
+  nodeOf: (node: SourceNodeRef) => HirNode | null, admit: () => Stop | null,
+) => { readonly kind: "complete"; readonly value: ForOfStatement<CheckedPhase> | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
 export type HirUnaryOperator = "+" | "-" | "!" | "~" | "++" | "--" | "typeof" | "void" | "delete";
 export type HirBinaryOperator = "+" | "-" | "*" | "/" | "%" | "**" | "&" | "|" | "^"
   | "<<" | ">>" | ">>>" | "<" | "<=" | ">" | ">=" | "==" | "!=" | "===" | "!==" | "in" | "instanceof";
@@ -4960,7 +4966,7 @@ export interface HirLocal {
   readonly id: LocalId;
   readonly declaration: SourceNodeRef;
   readonly name: string;
-  readonly role: "parameter" | "binding" | "capture" | "catch";
+  readonly role: "parameter" | "binding" | "capture" | "catch" | "iteration";
   readonly checkerSlot: CapturedFact<TyId>;
   readonly capturedFrom: LocalRef | null;
   readonly mutable: boolean;

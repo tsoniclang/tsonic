@@ -220,8 +220,13 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         return node.tsonic.role !== "field-binding" || node.tsonic.present === null || node.tsonic.initializer === null
           ? null : initializer(at, node.tsonic.initializer);
       case "SpreadElement": return "role" in node.tsonic ? null : protocol(at, selected(node.tsonic.protocol));
-      case "YieldExpression": case "AwaitExpression":
-      case "ForInStatement": case "ForOfStatement": return protocol(at, selected(node.tsonic.protocol));
+      case "YieldExpression": case "AwaitExpression": return protocol(at, selected(node.tsonic.protocol));
+      case "ForInStatement": case "ForOfStatement": {
+        const plan = node.tsonic;
+        if (plan.role === "protocol") return protocol(at, selected(plan.protocol));
+        return plan.conversion.kind === "convert" || plan.conversion.kind === "backed-convert"
+          ? operation(at, plan.conversion.operation) : null;
+      }
       case "BinaryExpression": {
         const binary = node.tsonic;
         if (binary.role === "arithmetic" || binary.role === "comparison") return operation(at, selected(binary.operation));
