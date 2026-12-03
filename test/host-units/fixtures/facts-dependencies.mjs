@@ -52,6 +52,7 @@ function readyContext(operations) {
   return { types: { terms: [], signatures }, definitionExists: () => true, bodyOwner: selected => owners.get(selected) ?? null,
     mirBody: selected => bodies.get(instanceKey(selected)) ?? null,
     signatureIdOf: request => requests.get(signatureRequestKey(request)) ?? null,
+    dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
     bindingScopeOf: () => ({ classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] }),
     nodeExists: at => at.kind === "body" && owners.has(at.value.body) && at.value.node >= 0 && at.value.node < 2 };
 }
