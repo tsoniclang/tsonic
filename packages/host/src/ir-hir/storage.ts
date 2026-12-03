@@ -1,8 +1,8 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
-  HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
+  CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { BodyId, DefId, LocalId, LocalRef, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
@@ -203,6 +203,88 @@ interface SavedHolding<Proof> {
 
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
+function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId,
+  offeredBody: BodyId | null, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  if (declaration?.kind !== "FunctionDeclaration") return null;
+  const details = declaration.tsonic;
+  if (details.definition !== identity) return null;
+  const body = details.body;
+  if (body === null || offeredBody !== null && body !== offeredBody || !ordinaryObjectRepresentation(details.core)) return null;
+  const endpoints = details.signatures;
+  if (endpoints.length !== 1 || !read.admit(1, 0)) return null;
+  const actual = endpoints[0];
+  if (actual?.role !== "api-body" || actual.declaration !== identity || actual.body !== body
+    || actual.signature !== signature || !read.admit(1, 0)) return null;
+  if (offeredBody === null) {
+    if (!read.admit(3, 0) || declaration.asteriskToken !== null || declaration.typeParameters !== null) return null;
+    const modifiers = declaration.modifiers?.nodes;
+    if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
+      if (!read.admit(1, 0)) return null;
+      const modifier = modifiers[position];
+      if (modifier === undefined || modifier.parent !== declaration.id || modifier.kind === "AsyncKeyword"
+        || modifier.kind === "DeclareKeyword") return null;
+    }
+  }
+  const annotation = declaration.type;
+  return annotation === null || annotation.parent !== declaration.id ? null : annotation;
+}
+
+function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed: HirBody, type: TyId,
+  read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
+  const { admit } = read;
+  if (!admit(3 + placed.body.length, 0) || read.nodeOf({ kind: "body", value: { body: placed.body, node: call.id } }) !== call) return null;
+  const payload = call.tsonic;
+  if (!ordinaryObjectRepresentation(payload.core)) return null;
+  const result = payload.views.read;
+  if (result.kind !== "available" || result.value !== type) return null;
+  const applied = payload.application;
+  if (applied.kind !== "available") return null;
+  const application = applied.value;
+  if (application.kind !== "call" || application.receiver !== null || application.typeArguments.length !== 0) return null;
+  const sourceList = application.candidates;
+  const resolved = application.resolvedSignature;
+  if (sourceList.kind !== "available" || resolved.kind !== "available") return null;
+  const resolvedId = resolved.value;
+  if (resolvedId === null) return null;
+  const offers = application.authoredOffers;
+  if (offers === null || offers.selected !== 0) return null;
+  const declarations = offers.declarations;
+  if (declarations.length !== 1 || !admit(2, 0)) return null;
+  const offer = declarations[0];
+  const listId = sourceList.value;
+  const list = placed.candidateLists[listId];
+  if (offer === undefined || list?.id !== listId) return null;
+  const offeredSignature = offer.signature;
+  if (offeredSignature !== resolvedId) return null;
+  const candidates = list.candidates;
+  const definition = offer.declaration;
+  if (candidates.length !== 1 || !admit(1 + definition.length, 0)) return null;
+  const candidate = candidates[0];
+  if (candidate?.ordinal !== 0 || candidate.declaration !== definition) return null;
+  const signature = candidate.appliedSignature;
+  if (signature.kind !== "available" || signature.value !== offeredSignature) return null;
+  const failure = candidate.conditionalFailure;
+  if (failure.kind !== "available" || failure.value !== null) return null;
+  const bound = candidate.bindings;
+  if (bound.kind !== "available") return null;
+  const bindings = bound.value;
+  if (!admit(4, 0) || bindings.classBindings.length !== 0 || bindings.methodBindings.length !== 0
+    || bindings.capturedBindings.length !== 0 || bindings.selfBindings.length !== 0 || !admit(1, 0)) return null;
+  const callee = admittedOperand(call.expression, admit);
+  if (callee?.kind !== "Identifier" || callee.tsonic.role !== "value") return null;
+  const resolution = callee.tsonic.resolution;
+  let definitions: readonly DefId[];
+  if (resolution.kind === "declarations") definitions = resolution.definitions;
+  else if (resolution.kind === "binding") {
+    const occurrence = resolution.occurrence;
+    const reached = resolveModuleBindingOn(read, occurrence, (work, records) => admit(work, records) ? null : occurrence);
+    if (!("target" in reached) || reached.target.kind !== "available" || reached.target.value.kind !== "declarations") return null;
+    definitions = reached.target.value.definitions;
+  } else return null;
+  if (definitions.length !== 1 || !admit(1 + definition.length, 0) || definitions[0] !== definition) return null;
+  return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, read);
+}
+
 function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,
   body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null): HoldingProof<Proof> {
   let initial: HirLocal | undefined;
@@ -321,6 +403,15 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           break;
         }
         const initializer = admittedOperand(root, admit);
+        if (initializer?.kind === "CallExpression") {
+          if (!admit(1 + initializerBody.length, 0) || root.parent !== declaration.id) return null;
+          const placed = read.bodyOf(initializerBody);
+          if (placed?.body !== initializerBody || placed.owner !== localRow.declaration.value.owner || placed.root !== root) return null;
+          annotation = checkedCallResultAnnotation(initializer, placed, type, read);
+          if (annotation === null) return null;
+          actual = localRow.declaration.value.owner;
+          break;
+        }
         if (initializer?.kind === "NewExpression") {
           if (root.parent !== declaration.id || !admit(1 + initializerBody.length, 0)) return null;
           const placed = read.bodyOf(initializerBody);
@@ -397,17 +488,10 @@ export const checkedSourceObjectHoldingOf: CheckedSourceObjectHoldingOf = (body,
     holding.receiver !== storage ? null : presence === null ? "reference" : "reference-optional", body, local, read), read);
 
 export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (declaration, endpoint, result, read) => {
-  if (!read.admit(1, 0)) return null;
-  if (declaration.kind !== "FunctionDeclaration" || endpoint.role !== "api-body" || endpoint.body === null
-    || declaration.tsonic.definition !== endpoint.declaration || declaration.tsonic.body !== endpoint.body
-    || !ordinaryObjectRepresentation(declaration.tsonic.core)) return null;
-  const endpoints = declaration.tsonic.signatures;
-  if (endpoints.length !== 1 || !read.admit(1, 0)) return null;
-  const original = endpoints[0];
-  if (original?.role !== endpoint.role || original.declaration !== endpoint.declaration || original.body !== endpoint.body
-    || original.signature !== endpoint.signature || !read.admit(1, 0)) return null;
-  const annotation = declaration.type;
-  if (annotation === null || annotation.parent !== declaration.id) return null;
+  if (!read.admit(1, 0) || endpoint.role !== "api-body") return null;
+  const body = endpoint.body;
+  if (body === null) return null;
+  const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, read);
   return objectAnnotation<"reference" | "reference-optional">(annotation, result, read, "storage", (syntax, alias) => {
     if (syntax.kind === "TypeLiteral" || syntax.kind === "InterfaceDeclaration" || syntax.kind === "ClassDeclaration") return "reference";
     if (syntax.kind !== "UnionType" || !read.admit(1, 0)) return null;

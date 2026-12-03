@@ -236,6 +236,105 @@ test("a checked return holding borrows the actual authored endpoint and annotati
   }
 });
 
+test("an unannotated receiving local borrows the exact authored call result's native object holding", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    function make():Box { return new Box(); }
+    function other():Box { return new Box(); }
+    export function use(choice:boolean):boolean {
+      const item = (make());
+      item.flag = choice;
+      return item.flag;
+    }
+  `, ["use"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [box, make, other, use] = module.tree.statements.nodes;
+  const body = checked.bodies.get(use.tsonic.body);
+  const field = body.root.statements.nodes[2].expression;
+  const local = field.expression.tsonic.resolution.local;
+  const declaration = checked.nodeOf(body.locals[local.local].declaration);
+  assert.equal(declaration.type, null);
+  const initializer = checked.bodies.get(declaration.tsonic.initializer);
+  assert.equal(initializer.root === declaration.initializer, true);
+  assert.equal(initializer.root.kind, "ParenthesizedExpression");
+  const call = initializer.root.expression;
+  const { authoredOffers } = call.tsonic.application.value;
+  assert.equal(authoredOffers.declarations[authoredOffers.selected].declaration, make.tsonic.definition);
+  assert.equal(make.type.tsonic.type.value, other.type.tsonic.type.value);
+  const calledBody = make.tsonic.body;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const read = { bindingOf, nodeOf: checked.nodeOf, itemOf,
+    typeOf: type => readType(types, type), bodyOf: identity => {
+      assert.notEqual(identity, calledBody, "holding does not execute or inspect the called body");
+      return checked.bodies.get(identity) ?? null;
+    } };
+  const inspect = (admit, extra = {}) =>
+    product.checkedSourceObjectFieldsOf(body, { ...read, ...extra, admit }).field(field);
+  let work = 0;
+  let entries = 0;
+  const complete = inspect((units, records) => { work += units; entries += records; return true; });
+  assert.equal(complete.declaration, box.tsonic.definition);
+  assert.equal(complete.field, field.tsonic.origins.value[0].declaration);
+  assert.equal(complete.occurrence.body, body.body);
+  assert.equal(complete.occurrence.node, field.id);
+  const offer = authoredOffers.declarations[authoredOffers.selected];
+  const watches = [[offer, "declaration"], [offer, "signature"], [make.tsonic, "body"]];
+  const originals = watches.map(([row, key]) => Object.getOwnPropertyDescriptor(row, key));
+  const seen = watches.map(() => 0);
+  for (const [index, [row, key]] of watches.entries()) Object.defineProperty(row, key, { configurable: true, get: () => {
+    seen[index] += 1;
+    return originals[index].value;
+  } });
+  try {
+    assert.deepEqual(inspect(() => true), complete);
+    assert.deepEqual(seen, [1, 1, 1]);
+  } finally {
+    for (const [index, [row, key]] of watches.entries()) Object.defineProperty(row, key, originals[index]);
+  }
+  const crossed = new Proxy(other, { get(target, key, receiver) {
+    assert.notEqual(key, "type", "an equally typed foreign endpoint must not open its result annotation");
+    return Reflect.get(target, key, receiver);
+  } });
+  assert.equal(inspect(() => true, { itemOf: definition => definition === make.tsonic.definition ? crossed : itemOf(definition) }), null);
+  for (const dimension of [0, 1]) {
+    const maximum = dimension === 0 ? work : entries;
+    for (let cap = 0; cap <= maximum; cap += 1) {
+      const spent = [0, 0];
+      let stopped = false;
+      const proof = inspect((units, records) => {
+        const next = [spent[0] + units, spent[1] + records];
+        if (next[dimension] > cap || stopped) { stopped = true; return false; }
+        spent[0] = next[0]; spent[1] = next[1];
+        return true;
+      });
+      assert.equal(stopped, cap !== maximum);
+      assert.deepEqual(proof, cap === maximum ? complete : null);
+    }
+  }
+  const verified = analyzeHostProgram(input);
+  assert.equal(verified.kind, "ok", JSON.stringify(verified.diagnostics));
+
+  const imported = fixture.projectSnapshot({
+    sourceFiles: {
+      "main.ts": `import { make as create } from "./factory";
+        export function use(choice:boolean):boolean { const item = create(); item.flag = choice; return item.flag; }`,
+      "factory.ts": `export class Box { flag:boolean; } export function make():Box { return new Box(); }`,
+    },
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }],
+  });
+  const exported = { ...imported, contributions: { ...imported.contributions, externalEntries: [{ module: imported.entryPoint, name: "use" }] } };
+  const linked = analyzeHostProgram({ ...input, snapshot: exported });
+  assert.equal(linked.kind, "ok", JSON.stringify(linked.diagnostics));
+});
+
 test("a named field receiver preserves its own alias and the field that supplied it", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
