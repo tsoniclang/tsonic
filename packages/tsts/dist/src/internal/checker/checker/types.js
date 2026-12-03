@@ -651,13 +651,14 @@ export function Checker_checkIteratedTypeOrElementType(receiver, use, inputType,
     }
     return receiver.anyType;
 }
-export function Checker_checkForOfIterationWithExtensionSelection(receiver, statement, iterationKind, inputType, sentType, errorNode) {
+export function Checker_checkForOfIterationWithExtensionSelection(receiver, statement, expression, iterationKind, inputType, sentType) {
     const use = iterationKind === "for-await-of" ? IterationUseForAwaitOf : IterationUseForOf;
     if (IsTypeAny(inputType)) {
         const sourceType = inputType;
+        admitNativeChecker(receiver, "retained", 4);
         const selection = iterationKind === "for-await-of"
             ? {
-                subject: { kind: "for-of", node: statement },
+                subject: { kind: "for-of", node: statement, expression },
                 iterationKind: "for-await-of",
                 sourceIterableType: sourceType,
                 sourceElementType: sourceType,
@@ -667,7 +668,7 @@ export function Checker_checkForOfIterationWithExtensionSelection(receiver, stat
                 },
             }
             : {
-                subject: { kind: "for-of", node: statement },
+                subject: { kind: "for-of", node: statement, expression },
                 iterationKind: "for-of",
                 sourceIterableType: sourceType,
                 sourceElementType: sourceType,
@@ -678,21 +679,22 @@ export function Checker_checkForOfIterationWithExtensionSelection(receiver, stat
             };
         return { elementType: sourceType, selection };
     }
-    const capture = createExtensionIterationProtocolSelectionCapture();
-    const selectedElementType = Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, sentType, errorNode, true, capture);
+    const capture = createExtensionIterationProtocolSelectionCapture(receiver, iterationKind === "for-of");
+    const selectedElementType = Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, sentType, undefined, false, capture);
     const elementType = selectedElementType ?? receiver.anyType;
     const mechanism = capture.mechanism;
-    if (selectedElementType === undefined || inputType === undefined || mechanism === undefined) {
+    if (selectedElementType === undefined || mechanism === undefined) {
         return { elementType, selection: undefined };
     }
     if (iterationKind === "for-await-of") {
-        if (!isForAwaitOfIterationMechanism(mechanism)) {
+        if (!isForAwaitOfIterationMechanism(mechanism, receiver)) {
             return { elementType, selection: undefined };
         }
+        admitNativeChecker(receiver, "retained", 3);
         return {
             elementType,
             selection: {
-                subject: { kind: "for-of", node: statement },
+                subject: { kind: "for-of", node: statement, expression },
                 iterationKind,
                 sourceIterableType: inputType,
                 sourceElementType: selectedElementType,
@@ -700,13 +702,14 @@ export function Checker_checkForOfIterationWithExtensionSelection(receiver, stat
             },
         };
     }
-    if (!isForOfIterationMechanism(mechanism)) {
+    if (!isForOfIterationMechanism(mechanism, receiver)) {
         return { elementType, selection: undefined };
     }
+    admitNativeChecker(receiver, "retained", 3);
     return {
         elementType,
         selection: {
-            subject: { kind: "for-of", node: statement },
+            subject: { kind: "for-of", node: statement, expression },
             iterationKind,
             sourceIterableType: inputType,
             sourceElementType: selectedElementType,
@@ -739,18 +742,18 @@ export function Checker_checkYieldStarWithExtensionSelection(receiver, inputType
         }, asynchronous);
     }
     const use = asynchronous ? IterationUseAsyncYieldStar : IterationUseYieldStar;
-    const capture = createExtensionIterationProtocolSelectionCapture();
+    const capture = createExtensionIterationProtocolSelectionCapture(receiver, false);
     const yieldedType = Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, sentType, undefined, false, capture);
     const mechanism = capture.mechanism;
     if (yieldedType === undefined || mechanism === undefined) {
         return undefined;
     }
     if (asynchronous) {
-        if (!isForAwaitOfIterationMechanism(mechanism)) {
+        if (!isForAwaitOfIterationMechanism(mechanism, receiver)) {
             return undefined;
         }
     }
-    else if (!isForOfIterationMechanism(mechanism)) {
+    else if (!isForOfIterationMechanism(mechanism, receiver)) {
         return undefined;
     }
     const iterationTypes = Checker_getIterationTypesOfIterable(receiver, inputType, use, undefined);
@@ -892,7 +895,7 @@ function Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, 
     if (iterableExists || allowAsyncIterables) {
         const iterationTypes = capture === undefined
             ? Checker_getIterationTypesOfIterable(receiver, inputType, use, core.IfElse(iterableExists, errorNode, undefined))
-            : Checker_getIterationTypesOfIterableWithExtensionSelection(receiver, inputType, use, core.IfElse(iterableExists, errorNode, undefined), capture);
+            : Checker_getIterationTypesOfIterableWithExtensionSelection(receiver, inputType, use, capture);
         if (checkAssignability) {
             if (iterationTypes.nextType !== undefined) {
                 let diagnostic;
@@ -929,10 +932,12 @@ function Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, 
     if ((use & IterationUseAllowsStringInputFlag) !== 0) {
         if ((arrayType.flags & TypeFlagsUnion) !== 0) {
             const arrayTypes = Type_Types(inputType);
-            const filteredTypes = core.Filter(arrayTypes, (ty) => (ty.flags & TypeFlagsStringLike) === 0);
-            if (!core.Same(filteredTypes, arrayTypes)) {
+            const filteredTypes = capture === undefined
+                ? core.Filter(arrayTypes, (type) => (type.flags & TypeFlagsStringLike) === 0)
+                : filterIterationTypes(receiver, arrayTypes, false);
+            if (filteredTypes.length !== arrayTypes.length) {
                 if (capture !== undefined) {
-                    const stringTypes = core.Filter(arrayTypes, (ty) => (ty.flags & TypeFlagsStringLike) !== 0);
+                    const stringTypes = filterIterationTypes(receiver, arrayTypes, true);
                     stringIterationType = stringTypes.length === 1
                         ? stringTypes[0]
                         : Checker_getUnionTypeEx(receiver, stringTypes, UnionReductionSubtype, undefined, undefined);
@@ -993,6 +998,20 @@ function Checker_getIteratedTypeOrElementTypeInternal(receiver, use, inputType, 
         return Checker_includeUndefinedInIndexSignature(receiver, arrayElementType);
     }
     return arrayElementType;
+}
+function filterIterationTypes(receiver, types, strings) {
+    const count = types.length;
+    admitNativeChecker(receiver, "retained");
+    const selected = [];
+    for (let position = 0; position < count; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const type = types[position];
+        if (((type.flags & TypeFlagsStringLike) !== 0) === strings) {
+            admitNativeChecker(receiver, "retained");
+            selected.push(type);
+        }
+    }
+    return selected.length === count ? types : selected;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getIterationTypeOfIterable","kind":"method","status":"implemented","sigHash":"8adada321e6bc60d597dfae480eba62d0f95f711c941981408230f1378dff7a2","bodyHash":"3c79efba08a74eec26e5c47c6dac414c43937b0b9348f7d205ac1d9ac5def364"}
@@ -1059,30 +1078,22 @@ export function Checker_getIterationTypesOfIterable(receiver, t, use, errorNode)
     }
     return result;
 }
-function Checker_getIterationTypesOfIterableWithExtensionSelection(receiver, t, use, errorNode, capture) {
+function Checker_getIterationTypesOfIterableWithExtensionSelection(receiver, t, use, capture) {
     capture.mechanism = undefined;
     t = Checker_getReducedType(receiver, t);
     if (IsTypeAny(t)) {
         return { yieldType: receiver.anyType, returnType: receiver.anyType, nextType: receiver.anyType };
     }
     const key = { typeId: t.id, use: (use & IterationUseCacheFlags) };
-    let noCache = false;
+    admitNativeChecker(receiver, "work");
     const cached = receiver.iterationTypesCache.get(key);
-    if (cached !== undefined) {
-        if (errorNode === undefined || IterationTypes_hasTypes(cached)) {
-            const recomputed = Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, undefined, true, capture, 0);
-            if (!extensionIterationTypesMatch(cached, recomputed)) {
-                capture.mechanism = undefined;
-            }
-            return cached;
-        }
-        noCache = true;
+    const selected = Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, undefined, true, capture, 0);
+    if (cached === undefined)
+        return selected;
+    if (!extensionIterationTypesMatch(cached, selected)) {
+        capture.mechanism = undefined;
     }
-    const result = Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, errorNode, noCache, capture, 0);
-    if (!noCache) {
-        receiver.iterationTypesCache.set(key, result);
-    }
-    return result;
+    return cached;
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getIterationTypesOfIterableWorker","kind":"method","status":"implemented","sigHash":"7e6888037f0fadc56c447ebf9c3dcf431eda566dc62a77972e7c82220ddf19bf","bodyHash":"3acd01b9d5a7b3780e694922641c398f0a5547d5e10789df7c01b4a58837148b"}
@@ -1164,6 +1175,8 @@ export function Checker_getIterationTypesOfIterableWorker(receiver, t, use, erro
 }
 function Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, errorNode, noCache, capture, unionDepth) {
     if ((t.flags & TypeFlagsUnion) !== 0) {
+        if (capture !== undefined)
+            admitNativeChecker(receiver, "retained");
         const allIterationTypes = [];
         const constituents = Type_Types(t);
         let childCaptures;
@@ -1172,13 +1185,18 @@ function Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, err
                 || constituents.length > capture.budget.remainingUnionAlternatives) {
                 capture.budget.exhausted = true;
                 capture.mechanism = undefined;
+                return { yieldType: undefined, returnType: undefined, nextType: undefined };
             }
             else {
                 capture.budget.remainingUnionAlternatives -= constituents.length;
+                admitNativeChecker(receiver, "retained");
                 childCaptures = [];
             }
         }
-        for (const constituent of constituents) {
+        for (let position = 0; position < constituents.length; position += 1) {
+            if (capture !== undefined)
+                admitNativeChecker(receiver, "work");
+            const constituent = constituents[position];
             const childCapture = childCaptures === undefined || capture === undefined
                 ? undefined
                 : createChildExtensionIterationCapture(capture);
@@ -1194,8 +1212,11 @@ function Checker_getIterationTypesOfIterableWorkerInternal(receiver, t, use, err
                 }
                 return { yieldType: undefined, returnType: undefined, nextType: undefined };
             }
+            if (capture !== undefined)
+                admitNativeChecker(receiver, "retained");
             allIterationTypes.push(iterationTypes);
             if (childCapture !== undefined && childCaptures !== undefined) {
+                admitNativeChecker(receiver, "retained");
                 childCaptures.push(childCapture);
             }
         }
@@ -1312,16 +1333,19 @@ function Checker_getIterationTypesOfIterableFastInternal(receiver, t, r, capture
         Checker_isReferenceToType(receiver, t, r.getGlobalIterableIteratorType()) ||
         Checker_isReferenceToType(receiver, t, r.getGlobalGeneratorType())) {
         const typeArguments = Checker_getTypeArguments(receiver, t);
+        admitNativeChecker(receiver, "work", 3);
         const iterationTypes = IterationTypesResolver_getResolvedIterationTypes(r, typeArguments[0], typeArguments[1], typeArguments[2]);
         if (capture !== undefined) {
-            captureKnownIterableInstantiation(capture, t, iterationTypes);
+            captureKnownIterableInstantiation(capture, t, iterationTypes, checkedFastIteratorExecution(capture, t, r));
         }
         return iterationTypes;
     }
     if (Checker_isReferenceToSomeType(receiver, t, r.getGlobalBuiltinIteratorTypes())) {
-        const iterationTypes = IterationTypesResolver_getResolvedIterationTypes(r, Checker_getTypeArguments(receiver, t)[0], Checker_getBuiltinIteratorReturnType(receiver), receiver.unknownType);
+        const typeArguments = Checker_getTypeArguments(receiver, t);
+        admitNativeChecker(receiver, "work");
+        const iterationTypes = IterationTypesResolver_getResolvedIterationTypes(r, typeArguments[0], Checker_getBuiltinIteratorReturnType(receiver), receiver.unknownType);
         if (capture !== undefined) {
-            captureKnownIterableInstantiation(capture, t, iterationTypes);
+            captureKnownIterableInstantiation(capture, t, iterationTypes, checkedFastIteratorExecution(capture, t, r));
         }
         return iterationTypes;
     }
@@ -1511,23 +1535,36 @@ export function Checker_getIterationTypesOfIterableSlow(receiver, t, r, errorNod
     return Checker_getIterationTypesOfIterableSlowInternal(receiver, t, r, errorNode, diagnosticOutput, undefined);
 }
 function Checker_getIterationTypesOfIterableSlowInternal(receiver, t, r, errorNode, diagnosticOutput, capture) {
-    const method = Checker_getPropertyOfType(receiver, t, Checker_getPropertyNameForKnownSymbolName(receiver, r.iteratorSymbolName));
+    const method = iteratorAcquireMember(receiver, t, r);
+    if (method !== undefined)
+        admitNativeChecker(receiver, "work");
     if (method !== undefined && (method.Flags & SymbolFlagsOptional) === 0) {
         const methodType = Checker_getTypeOfSymbol(receiver, method);
         if (IsTypeAny(methodType)) {
             const iterationTypes = { yieldType: receiver.anyType, returnType: receiver.anyType, nextType: receiver.anyType };
             if (capture !== undefined) {
-                captureSelectedIteratorMember(capture, t, method, methodType, receiver.anyType, iterationTypes);
+                captureSelectedIteratorMember(capture, t, method, methodType, receiver.anyType, iterationTypes, unavailableIteratorExecution(capture, "acquire"));
             }
             return iterationTypes;
         }
         const allSignatures = Checker_getSignaturesOfType(receiver, methodType, SignatureKindCall);
-        const validSignatures = core.Filter(allSignatures, (sig) => Checker_getMinArgumentCount(receiver, sig) === 0);
+        const validSignatures = zeroArgumentIteratorSignatures(receiver, allSignatures, capture);
         if (validSignatures.length !== 0) {
-            const iteratorType = Checker_getIntersectionType(receiver, core.Map(validSignatures, (sig) => Checker_getReturnTypeOfSignature(receiver, sig)));
+            const returnTypes = capture === undefined
+                ? core.Map(validSignatures, (signature) => Checker_getReturnTypeOfSignature(receiver, signature))
+                : readIteratorReturnTypes(receiver, validSignatures);
+            const iteratorType = Checker_getIntersectionType(receiver, returnTypes);
             const iterationTypes = Checker_getIterationTypesOfIteratorWorker(receiver, iteratorType, r, errorNode, diagnosticOutput);
             if (capture !== undefined) {
-                captureSelectedIteratorMember(capture, t, method, methodType, iteratorType, iterationTypes);
+                let execution;
+                if (capture.executable && validSignatures.length === 1) {
+                    admitNativeChecker(receiver, "work", 2);
+                    execution = checkedIteratorExecution(capture, t, method, validSignatures[0], returnTypes[0]);
+                }
+                else {
+                    execution = unavailableIteratorExecution(capture, "acquire");
+                }
+                captureSelectedIteratorMember(capture, t, method, methodType, iteratorType, iterationTypes, execution);
             }
             return iterationTypes;
         }
@@ -1536,6 +1573,249 @@ function Checker_getIterationTypesOfIterableSlowInternal(receiver, t, r, errorNo
         }
     }
     return { yieldType: undefined, returnType: undefined, nextType: undefined };
+}
+const typeOnlyIteratorExecution = { kind: "type-only" };
+function iteratorAcquireMember(receiver, type, resolver) {
+    admitNativeChecker(receiver, "work");
+    return Checker_getPropertyOfType(receiver, type, Checker_getPropertyNameForKnownSymbolName(receiver, resolver.iteratorSymbolName));
+}
+function zeroArgumentIteratorSignatures(receiver, signatures, capture) {
+    if (capture === undefined) {
+        return core.Filter(signatures, (signature) => Checker_getMinArgumentCount(receiver, signature) === 0);
+    }
+    admitNativeChecker(receiver, "retained");
+    const selected = [];
+    for (let position = 0; position < signatures.length; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const signature = signatures[position];
+        if (signature !== undefined && Checker_getMinArgumentCount(receiver, signature) === 0) {
+            admitNativeChecker(receiver, "retained");
+            selected.push(signature);
+        }
+    }
+    return selected;
+}
+function readIteratorReturnTypes(receiver, signatures) {
+    admitNativeChecker(receiver, "retained");
+    const result = [];
+    for (let position = 0; position < signatures.length; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const returnType = Checker_getReturnTypeOfSignature(receiver, signatures[position]);
+        admitNativeChecker(receiver, "retained");
+        result.push(returnType);
+    }
+    return result;
+}
+function unavailableIteratorExecution(capture, role) {
+    if (!capture.executable)
+        return typeOnlyIteratorExecution;
+    admitNativeChecker(capture.checker, "retained");
+    return { kind: "unavailable", role };
+}
+function checkedFastIteratorExecution(capture, iterable, resolver) {
+    if (!capture.executable)
+        return typeOnlyIteratorExecution;
+    const checker = capture.checker;
+    const method = iteratorAcquireMember(checker, iterable, resolver);
+    if (method !== undefined)
+        admitNativeChecker(checker, "work");
+    if (method === undefined || (method.Flags & SymbolFlagsOptional) !== 0)
+        return unavailableIteratorExecution(capture, "acquire");
+    const type = Checker_getTypeOfSymbol(checker, method);
+    const signature = selectIteratorSignature(checker, type);
+    if (signature === undefined)
+        return unavailableIteratorExecution(capture, "acquire");
+    return checkedIteratorExecution(capture, iterable, method, signature, Checker_getReturnTypeOfSignature(checker, signature));
+}
+function selectIteratorSignature(checker, type) {
+    if (type === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    if ((type.flags & (TypeFlagsAnyOrUnknown | TypeFlagsNever)) !== 0)
+        return undefined;
+    const signatures = Checker_getSignaturesOfType(checker, type, SignatureKindCall);
+    let selected;
+    for (let position = 0; position < signatures.length; position += 1) {
+        admitNativeChecker(checker, "work");
+        const signature = signatures[position];
+        if (signature === undefined)
+            return undefined;
+        if (Checker_getMinArgumentCount(checker, signature) !== 0)
+            continue;
+        if (selected !== undefined)
+            return undefined;
+        selected = signature;
+    }
+    return selected;
+}
+function iteratorMemberDeclaration(checker, member) {
+    admitNativeChecker(checker, "work");
+    const value = member.ValueDeclaration;
+    if (value !== undefined)
+        return value;
+    admitNativeChecker(checker, "work");
+    const declarations = member.Declarations;
+    if (declarations?.length !== 1)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    return declarations[0];
+}
+function checkedIteratorCall(checker, receiverType, symbol, signature, resultType) {
+    if (signature === undefined || resultType === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    if ((resultType.flags & (TypeFlagsAnyOrUnknown | TypeFlagsNever)) !== 0)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const declaration = signature.declaration;
+    if (declaration === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    if (signature.checkerId !== checker.id)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    if (signature.composite !== undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    if ((signature.typeParameters?.length ?? 0) !== 0)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const receiverConstraint = Checker_getThisTypeOfSignature(checker, signature);
+    if (receiverConstraint !== undefined && receiverConstraint !== checker.voidType
+        && !Checker_isTypeAssignableTo(checker, receiverType, receiverConstraint))
+        return undefined;
+    const memberDeclaration = iteratorMemberDeclaration(checker, symbol);
+    if (memberDeclaration === undefined)
+        return undefined;
+    admitNativeChecker(checker, "retained");
+    return { receiverType, symbol, memberDeclaration, declaration, signature, resultType };
+}
+function checkedIteratorRead(checker, symbol, type) {
+    const declaration = iteratorMemberDeclaration(checker, symbol);
+    if (declaration === undefined || type === undefined || Checker_isErrorType(checker, type))
+        return undefined;
+    admitNativeChecker(checker, "retained");
+    return { symbol, declaration, type };
+}
+function iteratorStepMember(checker, receiver, role) {
+    admitNativeChecker(checker, "work");
+    return Checker_getPropertyOfType(checker, receiver, role);
+}
+function checkedIteratorResultArm(checker, type) {
+    admitNativeChecker(checker, "work");
+    if ((type.flags & (TypeFlagsAnyOrUnknown | TypeFlagsNever | TypeFlagsNull | TypeFlagsUndefined)) !== 0)
+        return undefined;
+    const doneSymbol = iteratorStepMember(checker, type, "done");
+    let done;
+    let mayComplete = false;
+    let mayYield = true;
+    if (doneSymbol === undefined) {
+        admitNativeChecker(checker, "retained");
+        done = { kind: "absent" };
+    }
+    else {
+        const doneType = Checker_getTypeOfSymbol(checker, doneSymbol);
+        if (doneType === undefined)
+            return undefined;
+        admitNativeChecker(checker, "work");
+        if ((doneType.flags & TypeFlagsAnyOrUnknown) !== 0)
+            return undefined;
+        const present = Checker_getTypeWithFacts(checker, doneType, TypeFactsNEUndefinedOrNull);
+        if (!Checker_isTypeAssignableTo(checker, present, checker.booleanType))
+            return undefined;
+        admitNativeChecker(checker, "work");
+        const optional = (doneSymbol.Flags & SymbolFlagsOptional) !== 0 || present !== doneType;
+        mayComplete = Checker_isTypeAssignableTo(checker, checker.trueType, present);
+        mayYield = optional || Checker_isTypeAssignableTo(checker, checker.falseType, present);
+        if (!mayComplete && !mayYield)
+            return undefined;
+        const member = checkedIteratorRead(checker, doneSymbol, doneType);
+        if (member === undefined)
+            return undefined;
+        admitNativeChecker(checker, "retained");
+        done = { kind: "read", member, optional };
+    }
+    let value = null;
+    if (mayYield) {
+        const symbol = iteratorStepMember(checker, type, "value");
+        if (symbol === undefined)
+            return undefined;
+        const member = checkedIteratorRead(checker, symbol, Checker_getTypeOfSymbol(checker, symbol));
+        if (member === undefined)
+            return undefined;
+        value = member;
+    }
+    admitNativeChecker(checker, "retained");
+    return { type, done, mayComplete, value };
+}
+function checkedIteratorClose(checker, iterator) {
+    const symbol = iteratorStepMember(checker, iterator, "return");
+    if (symbol === undefined) {
+        admitNativeChecker(checker, "retained");
+        return { kind: "none" };
+    }
+    const type = Checker_getTypeOfSymbol(checker, symbol);
+    if (type === undefined)
+        return undefined;
+    const present = Checker_getTypeWithFacts(checker, type, TypeFactsNEUndefinedOrNull);
+    const signature = selectIteratorSignature(checker, present);
+    if (signature === undefined)
+        return undefined;
+    const call = checkedIteratorCall(checker, iterator, symbol, signature, Checker_getReturnTypeOfSignature(checker, signature));
+    if (call === undefined)
+        return undefined;
+    admitNativeChecker(checker, "work");
+    const optional = (symbol.Flags & SymbolFlagsOptional) !== 0 || present !== type;
+    admitNativeChecker(checker, "retained");
+    return { kind: optional ? "optional" : "required", call };
+}
+function checkedIteratorExecution(capture, iterable, method, signature, selectedIterator) {
+    const checker = capture.checker;
+    const acquire = checkedIteratorCall(checker, iterable, method, signature, selectedIterator);
+    if (acquire === undefined)
+        return unavailableIteratorExecution(capture, "acquire");
+    const iterator = acquire.resultType;
+    admitNativeChecker(checker, "work");
+    if ((iterator.flags & TypeFlagsObject) === 0)
+        return unavailableIteratorExecution(capture, "next");
+    const symbol = iteratorStepMember(checker, iterator, "next");
+    if (symbol !== undefined)
+        admitNativeChecker(checker, "work");
+    if (symbol === undefined || (symbol.Flags & SymbolFlagsOptional) !== 0)
+        return unavailableIteratorExecution(capture, "next");
+    const step = selectIteratorSignature(checker, Checker_getTypeOfSymbol(checker, symbol));
+    if (step === undefined)
+        return unavailableIteratorExecution(capture, "next");
+    const next = checkedIteratorCall(checker, iterator, symbol, step, Checker_getReturnTypeOfSignature(checker, step));
+    if (next === undefined)
+        return unavailableIteratorExecution(capture, "next");
+    const result = next.resultType;
+    admitNativeChecker(checker, "work");
+    const constituents = (result.flags & TypeFlagsUnion) !== 0 ? Type_Types(result) : undefined;
+    const count = constituents?.length ?? 1;
+    if (count === 0 || count > sourceIterationEvidenceLimits.maxUnionAlternatives)
+        return unavailableIteratorExecution(capture, "result");
+    admitNativeChecker(checker, "work");
+    const firstType = constituents === undefined ? result : constituents[0];
+    const first = firstType === undefined ? undefined : checkedIteratorResultArm(checker, firstType);
+    if (first === undefined)
+        return unavailableIteratorExecution(capture, "result");
+    admitNativeChecker(checker, "retained", 2);
+    const resultArms = [first];
+    for (let position = 1; position < count; position += 1) {
+        admitNativeChecker(checker, "work");
+        const type = constituents[position];
+        const arm = type === undefined ? undefined : checkedIteratorResultArm(checker, type);
+        if (arm === undefined)
+            return unavailableIteratorExecution(capture, "result");
+        admitNativeChecker(checker, "retained");
+        resultArms.push(arm);
+    }
+    const close = checkedIteratorClose(checker, iterator);
+    if (close === undefined)
+        return unavailableIteratorExecution(capture, "close");
+    admitNativeChecker(checker, "retained");
+    return { kind: "selected", acquire, next, resultArms, close };
 }
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.getIterationTypesOfIterator","kind":"method","status":"implemented","sigHash":"2a0041bedc63a9c11d72918eb04088f3d5b44f7e85e117f160fbfacf6c690b56","bodyHash":"b799d1b740bd627bdc8f4faaa0c6718efb79bca8b1dc90cd28dfe3bb394cfab1"}
@@ -1610,10 +1890,13 @@ export function Checker_getIterationTypesOfIteratorFast(receiver, t, r) {
         Checker_isReferenceToType(receiver, t, r.getGlobalIterableIteratorType()) ||
         Checker_isReferenceToType(receiver, t, r.getGlobalGeneratorType())) {
         const typeArguments = Checker_getTypeArguments(receiver, t);
+        admitNativeChecker(receiver, "work", 3);
         return IterationTypesResolver_getResolvedIterationTypes(r, typeArguments[0], typeArguments[1], typeArguments[2]);
     }
     if (Checker_isReferenceToSomeType(receiver, t, r.getGlobalBuiltinIteratorTypes())) {
-        return IterationTypesResolver_getResolvedIterationTypes(r, Checker_getTypeArguments(receiver, t)[0], Checker_getBuiltinIteratorReturnType(receiver), receiver.unknownType);
+        const typeArguments = Checker_getTypeArguments(receiver, t);
+        admitNativeChecker(receiver, "work");
+        return IterationTypesResolver_getResolvedIterationTypes(r, typeArguments[0], Checker_getBuiltinIteratorReturnType(receiver), receiver.unknownType);
     }
     return { yieldType: undefined, returnType: undefined, nextType: undefined };
 }
@@ -1745,7 +2028,7 @@ export function Checker_getIterationTypesOfIteratorSlow(receiver, t, r, errorNod
  * }
  */
 export function Checker_getIterationTypesOfMethod(receiver, t, resolver, methodName, errorNode, diagnosticOutput) {
-    const method = Checker_getPropertyOfType(receiver, t, methodName);
+    const method = iteratorStepMember(receiver, t, methodName);
     if (method === undefined && methodName !== "next") {
         return { yieldType: undefined, returnType: undefined, nextType: undefined };
     }
@@ -1780,11 +2063,17 @@ export function Checker_getIterationTypesOfMethod(receiver, t, resolver, methodN
     }
     let methodParameterTypes = [];
     let methodReturnTypes = [];
-    for (const signature of methodSignatures) {
+    for (let position = 0; position < methodSignatures.length; position += 1) {
+        admitNativeChecker(receiver, "work");
+        const signature = methodSignatures[position];
         if (methodName !== "throw" && signature.parameters !== undefined && signature.parameters.length !== 0) {
-            methodParameterTypes.push(Checker_getTypeAtPosition(receiver, signature, 0));
+            const parameter = Checker_getTypeAtPosition(receiver, signature, 0);
+            admitNativeChecker(receiver, "retained");
+            methodParameterTypes.push(parameter);
         }
-        methodReturnTypes.push(Checker_getReturnTypeOfSignature(receiver, signature));
+        const result = Checker_getReturnTypeOfSignature(receiver, signature);
+        admitNativeChecker(receiver, "retained");
+        methodReturnTypes.push(result);
     }
     let returnTypes = [];
     let nextType;

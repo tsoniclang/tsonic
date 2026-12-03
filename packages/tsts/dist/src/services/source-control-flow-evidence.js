@@ -3,10 +3,10 @@ import { FunctionFlagsAsync, FunctionFlagsGenerator, GetFunctionFlags, } from ".
 import { NodeFlagsAwaitUsing, NodeFlagsBlockScoped, NodeFlagsUsing, } from "../internal/ast/generated/flags.js";
 import { IsBlock, IsComputedPropertyName, IsForOfStatement, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, IsYieldExpression, } from "../internal/ast/generated/predicates.js";
 import { AsYieldExpression } from "../internal/ast/generated/casts.js";
-import { GetContainingFunction, IsFunctionLikeDeclaration, } from "../internal/ast/utilities.js";
+import { GetContainingFunction, GetSourceFileOfNode, IsFunctionLikeDeclaration, } from "../internal/ast/utilities.js";
 import { Checker_GetReturnTypeOfSignature, } from "../internal/checker/exports.js";
 import { Checker_getIterationTypesOfGeneratorFunctionReturnType, Checker_getSignaturesOfType, Checker_getSignatureFromDeclaration, } from "../internal/checker/checker/signatures.js";
-import { Checker_checkExpressionCached, Checker_checkYieldExpression, Checker_getCombinedNodeFlagsCached, Checker_getResolvedSourceIterationInfo, Checker_functionHasImplicitReturn, } from "../internal/checker/checker/syntax-checking.js";
+import { Checker_checkExpressionCached, Checker_checkYieldExpression, Checker_getCombinedNodeFlagsCached, Checker_getCompletedForOfSource, Checker_functionHasImplicitReturn, } from "../internal/checker/checker/syntax-checking.js";
 import { Checker_checkYieldStarWithExtensionSelection, Checker_GetTypeAtLocation, Checker_getYieldedTypeOfYieldExpression, Checker_getTypeWithFacts, getKnownIteratorMethodTypeParameterBindings, } from "../internal/checker/checker/types.js";
 import { Checker_getPropertyOfType, Checker_getResolvedSymbolOrNil, Checker_getTypeOfSymbol, Checker_widenTypeForVariableLikeDeclaration, } from "../internal/checker/checker/symbols.js";
 import { SignatureKindCall, TypeFlagsAny, TypeFlagsNever, TypeFlagsNull, TypeFlagsUndefined, TypeFlagsUnion, TypeFlagsTypeParameter, Type_Types, } from "../internal/checker/types.js";
@@ -262,7 +262,7 @@ function resolveResourceAcquisition(checker, declaration) {
         || !IsForOfStatement(statement)) {
         return undefined;
     }
-    const iteration = Checker_getResolvedSourceIterationInfo(checker, statement);
+    const iteration = Checker_getCompletedForOfSource(checker, GetSourceFileOfNode(statement), statement);
     if (iteration === undefined) {
         return undefined;
     }

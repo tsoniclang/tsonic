@@ -1,8 +1,8 @@
 import type { GoPtr } from "../../../go/compat.js";
 import type { Node } from "../../ast/spine.js";
 import type { Symbol } from "../../ast/symbol.js";
-import type { Type } from "../types.js";
-import type { IterationTypes } from "./state.js";
+import type { Signature, Type } from "../types.js";
+import type { Checker, IterationTypes } from "./state.js";
 export declare const sourceIterationEvidenceLimits: Readonly<{
     maxUnionAlternatives: 4096;
     maxUnionDepth: 64;
@@ -39,10 +39,54 @@ export type ExtensionSelectedIterationProtocol = ExtensionSelectedIterationProto
     readonly iterableValueDeclaration?: never;
     readonly iterableDeclarations?: never;
 };
+export interface CheckedIteratorCall {
+    readonly receiverType: Type;
+    readonly symbol: Symbol;
+    readonly memberDeclaration: Node;
+    readonly declaration: Node;
+    readonly signature: Signature;
+    readonly resultType: Type;
+}
+export interface CheckedIteratorRead {
+    readonly symbol: Symbol;
+    readonly declaration: Node;
+    readonly type: Type;
+}
+export interface CheckedIteratorResultArm {
+    readonly type: Type;
+    readonly done: {
+        readonly kind: "absent";
+    } | {
+        readonly kind: "read";
+        readonly member: CheckedIteratorRead;
+        readonly optional: boolean;
+    };
+    readonly mayComplete: boolean;
+    readonly value: CheckedIteratorRead | null;
+}
+export type CheckedIteratorClose = {
+    readonly kind: "none";
+} | {
+    readonly kind: "required" | "optional";
+    readonly call: CheckedIteratorCall;
+};
+export type CheckedSynchronousIteratorExecution = {
+    readonly kind: "type-only";
+} | {
+    readonly kind: "unavailable";
+    readonly role: "acquire" | "next" | "result" | "close";
+} | {
+    readonly kind: "selected";
+    readonly acquire: CheckedIteratorCall;
+    readonly next: CheckedIteratorCall;
+    readonly resultArms: readonly [CheckedIteratorResultArm, ...CheckedIteratorResultArm[]];
+    readonly close: CheckedIteratorClose;
+};
 export type ExtensionForOfAtomicIterationMechanism = {
     readonly kind: "synchronous-iterator-protocol";
     readonly sourceIterableType: Type;
     readonly protocol: ExtensionSelectedIterationProtocol;
+    readonly execution: CheckedSynchronousIteratorExecution;
 } | {
     readonly kind: "array-like-index";
     readonly sourceIterableType: Type;
@@ -96,6 +140,7 @@ export type ExtensionCheckedIterationSelection = {
     readonly subject: {
         readonly kind: "for-of";
         readonly node: Node;
+        readonly expression: Node;
     };
     readonly iterationKind: "for-of";
     readonly sourceIterableType: Type;
@@ -105,6 +150,7 @@ export type ExtensionCheckedIterationSelection = {
     readonly subject: {
         readonly kind: "for-of";
         readonly node: Node;
+        readonly expression: Node;
     };
     readonly iterationKind: "for-await-of";
     readonly sourceIterableType: Type;
@@ -124,31 +170,40 @@ export interface ExtensionCheckedIterationResult {
     readonly elementType: Type;
     readonly selection: ExtensionCheckedIterationSelection | undefined;
 }
+export interface CompletedForOfSource {
+    readonly expression: Node;
+    readonly iterationKind: "for-of" | "for-await-of";
+    readonly sourceIterableType: Type;
+    readonly sourceElementType: Type;
+    selection?: ExtensionCheckedIterationSelection;
+}
 export interface ExtensionCheckedYieldStarResult {
     readonly sourceIterableType: Type;
     readonly iterationTypes: ExtensionSelectedIterationTypes;
     readonly mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism;
 }
-export declare function freezeExtensionCheckedIterationSelection(selection: ExtensionCheckedIterationSelection): ExtensionCheckedIterationSelection;
+export declare function freezeExtensionCheckedIterationSelection(checker: GoPtr<Checker>, selection: ExtensionCheckedIterationSelection): ExtensionCheckedIterationSelection;
 export declare function freezeExtensionCheckedYieldStarResult(result: ExtensionCheckedYieldStarResult, asynchronous: boolean): ExtensionCheckedYieldStarResult;
 export interface ExtensionIterationSelectionBudget {
     remainingUnionAlternatives: number;
     exhausted: boolean;
 }
 export interface ExtensionIterationProtocolSelectionCapture {
+    readonly checker: GoPtr<Checker>;
+    readonly executable: boolean;
     readonly budget: ExtensionIterationSelectionBudget;
     mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism | undefined;
 }
 export declare function extensionIterationTypesMatch(left: IterationTypes, right: IterationTypes): boolean;
-export declare function captureKnownIterableInstantiation(capture: ExtensionIterationProtocolSelectionCapture, sourceIterableType: GoPtr<Type>, iterationTypes: IterationTypes): void;
-export declare function captureSelectedIteratorMember(capture: ExtensionIterationProtocolSelectionCapture, sourceIterableType: GoPtr<Type>, iteratorMethodSymbol: GoPtr<Symbol>, iteratorMethodType: GoPtr<Type>, iteratorType: GoPtr<Type>, iterationTypes: IterationTypes): void;
+export declare function captureKnownIterableInstantiation(capture: ExtensionIterationProtocolSelectionCapture, sourceIterableType: GoPtr<Type>, iterationTypes: IterationTypes, execution: CheckedSynchronousIteratorExecution): void;
+export declare function captureSelectedIteratorMember(capture: ExtensionIterationProtocolSelectionCapture, sourceIterableType: GoPtr<Type>, iteratorMethodSymbol: GoPtr<Symbol>, iteratorMethodType: GoPtr<Type>, iteratorType: GoPtr<Type>, iterationTypes: IterationTypes, execution: CheckedSynchronousIteratorExecution): void;
 export declare function setExtensionProtocolMechanismKind(capture: ExtensionIterationProtocolSelectionCapture, kind: "synchronous-iterator-protocol" | "asynchronous-iterator-protocol" | "synchronous-iterator-adapted-to-async", iterationTypes: IterationTypes): void;
-export declare function isForOfIterationMechanism(mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism): mechanism is ExtensionForOfIterationMechanism;
-export declare function isForAwaitOfIterationMechanism(mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism): mechanism is ExtensionForAwaitOfIterationMechanism;
+export declare function isForOfIterationMechanism(mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism, checker: GoPtr<Checker>): mechanism is ExtensionForOfIterationMechanism;
+export declare function isForAwaitOfIterationMechanism(mechanism: ExtensionForOfIterationMechanism | ExtensionForAwaitOfIterationMechanism, checker: GoPtr<Checker>): mechanism is ExtensionForAwaitOfIterationMechanism;
 export declare function combineExtensionProtocolMechanisms(capture: ExtensionIterationProtocolSelectionCapture, children: readonly ExtensionIterationProtocolSelectionCapture[], forAwaitOf: boolean): void;
 export declare function createChildExtensionIterationCapture(capture: ExtensionIterationProtocolSelectionCapture): ExtensionIterationProtocolSelectionCapture;
 export declare function captureExtensionArrayOrStringIteration(capture: ExtensionIterationProtocolSelectionCapture, forAwaitOf: boolean, arrayType: GoPtr<Type>, selectedIndexType: GoPtr<Type>, stringType: GoPtr<Type>): void;
-export declare function createExtensionIterationProtocolSelectionCapture(): ExtensionIterationProtocolSelectionCapture;
-export declare function createExtensionForInIterationSelection(statement: Node, sourceIterableType: Type, sourceElementType: Type): ExtensionCheckedIterationSelection;
+export declare function createExtensionIterationProtocolSelectionCapture(checker: GoPtr<Checker>, executable: boolean): ExtensionIterationProtocolSelectionCapture;
+export declare function createExtensionForInIterationSelection(checker: GoPtr<Checker>, statement: Node, sourceIterableType: Type, sourceElementType: Type): ExtensionCheckedIterationSelection;
 export {};
 //# sourceMappingURL=iteration-evidence.d.ts.map
