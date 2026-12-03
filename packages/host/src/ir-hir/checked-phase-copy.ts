@@ -537,7 +537,8 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     ClassDeclaration: ready(classDeclaration),
     ClassExpression: ready(classExpression),
     ClassStaticBlockDeclaration: ready(declaration<CheckedStaticBlock>(6)),
-    ComputedPropertyName: ready(carrier<CheckedProperty>(3)),
+    ComputedPropertyName: ready(value => admit(4, 1, () => following(project.core(value.core), core =>
+      copied({ core, key: value.key, origins: value.origins, directGlobalSymbol: value.directGlobalSymbol })))),
     ConditionalExpression: ready(expression<CheckedExpression>(5)),
     ConditionalTypeNode: ready(typeSyntax),
     ConstructSignatureDeclaration: ready(callable),

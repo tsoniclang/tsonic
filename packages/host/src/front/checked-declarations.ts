@@ -1,7 +1,7 @@
 import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { LiteralTypeValue, MemberKey, TypeParameter } from "../ir-types/contract.js";
+import type { LiteralTypeValue, TypeParameter } from "../ir-types/contract.js";
 import { isGroup17 as isTypeNode } from "./syntax-capture.js";
 import type { RawNumericLiteral } from "./contract.js";
 import { numericTypeSpelling } from "./syntax-support.js";
@@ -25,7 +25,7 @@ export interface DeclarationLowering {
   readonly signature: (node: NodeId) => ConversionResult<SigId>;
   readonly expression: (node: Hir.Expression<Syntax>) => Hir.Expression<Checked>;
   readonly prepareNameExpression: (node: Hir.SyntaxNode<Syntax>, owner: DefId, typeOf: TypeReader) => ConversionResult<void>;
-  readonly property: (node: Hir.ComputedPropertyName<Syntax>) => ConversionResult<Hir.CapturedFact<MemberKey>>;
+  readonly property: (node: Hir.ComputedPropertyName<Syntax>) => ConversionResult<Pick<Hir.CheckedComputedProperty, "key" | "directGlobalSymbol">>;
 }
 
 function header(node: Hir.NodeHeader): Hir.NodeHeader {
@@ -303,7 +303,7 @@ export function propertyName(context: DeclarationLowering, node: Hir.PropertyNam
     const key = context.property(node);
     if (key.kind !== "complete") return key;
     return { kind: "complete", value: { ...header(node), kind: node.kind,
-      expression: context.expression(node.expression), tsonic: { core: context.core(node.id), key: key.value,
+      expression: context.expression(node.expression), tsonic: { core: context.core(node.id), ...key.value,
         origins: { kind: "unavailable", reason: "not-provided", causes: [] } } } };
   }
   if (node.kind === "StringLiteral" || node.kind === "NumericLiteral") return { kind: "complete", value: { ...header(node), kind: node.kind, text: node.text, tokenFlags: node.tokenFlags,

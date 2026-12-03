@@ -32,27 +32,6 @@ const notProvided = <Value>(): RawFact<Value> => ({ kind: "unavailable", reason:
 /** The declaration kinds whose node is the declaration of a callable with a signature and possibly a body. */
 const callableKinds: readonly string[] = ["KindFunctionDeclaration", "KindCallSignature", "KindConstructSignature",
   "KindConstructor", "KindMethodDeclaration", "KindMethodSignature", "KindGetAccessor", "KindSetAccessor"];
-function wellKnownSymbol(kind: NonNullable<ReturnType<TypeCheckerQueries["getResolvedWellKnownSymbolInfo"]>>["kind"]):
-  NonNullable<Extract<RawMemberKey, { readonly kind: "symbol" }>["wellKnown"]> {
-  switch (kind) {
-    case "has-instance": return "hasInstance";
-    case "is-concat-spreadable": return "isConcatSpreadable";
-    case "iterator": return "iterator";
-    case "async-iterator": return "asyncIterator";
-    case "match": return "match";
-    case "match-all": return "matchAll";
-    case "replace": return "replace";
-    case "search": return "search";
-    case "species": return "species";
-    case "split": return "split";
-    case "to-primitive": return "toPrimitive";
-    case "to-string-tag": return "toStringTag";
-    case "unscopables": return "unscopables";
-    case "dispose": return "dispose";
-    case "async-dispose": return "asyncDispose";
-  }
-}
-
 interface InterfaceCaptureSession {
   descriptions: Set<Type> | null;
   declarations: Map<Type, readonly [Node, ...Node[]]> | null;
@@ -719,7 +698,7 @@ function capturedPropertyKey(scope: CaptureScope, node: Node | undefined, mapped
   if (scope.meter.refusal !== null) return null;
   if (source === null) return throwInvariant(invariant("A selected unique-symbol key requires its admitted original source declaration."));
   const wellKnown = scope.checker.getResolvedWellKnownSymbolInfo(node);
-  return { kind: "symbol", declaration: source, wellKnown: wellKnown === undefined ? null : wellKnownSymbol(wellKnown.kind) };
+  return { kind: "symbol", declaration: source, directGlobalSymbol: wellKnown?.directGlobalReference === true };
 }
 
 function capturedInventoryKey(scope: CaptureScope, declaration: Node): RawMemberKey | null {

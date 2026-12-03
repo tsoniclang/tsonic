@@ -131,7 +131,7 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "CheckedType" | "CheckedCallableType" | "CheckedFieldSelector" | "MemberStorageSelection" | "DeclarationTarget" | "CheckedCallable" | "CheckedClass" | "CheckedClassExpression"
   | "CheckedTypeAlias" | "CheckedVariable" | "CheckedPatternVariable" | "InferredStorageBound" | "CheckedEnumMember" | "EnumValueSource" | "CheckedEnum" | "CheckedNamespace"
   | "CheckedImport" | "CheckedExport" | "CheckedExportBinding" | "CheckedNamespaceExport" | "CheckedExportAssignment" | "CheckedStaticBlock"
-  | "CheckedProperty" | "CheckedBinding" | "CheckedBindingList" | "CheckedIteration" | "CheckedModule"
+  | "CheckedProperty" | "CheckedComputedProperty" | "CheckedBinding" | "CheckedBindingList" | "CheckedIteration" | "CheckedModule"
   | "CheckedTypeParameter" | "HirLocal" | "HirParam" | "HirLexicalScope" | "HirBody" | "HirDeclarationEntry"
   | "HirUnaryOperator" | "HirBinaryOperator" | "ProofObligation" | "HirDiagnosticRoot" | "HirModule"
   | "HirExportTarget" | "HirBindingTarget" | "HirModuleExport" | "HirModuleBinding" | "HirModuleLink" | "HirCallableFamily" | "CheckerDiagnosticRef"
@@ -662,6 +662,7 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly CheckedExportAssignment: HirShapeBody;
   readonly CheckedStaticBlock: HirShapeBody;
   readonly CheckedProperty: HirShapeBody;
+  readonly CheckedComputedProperty: HirShapeBody;
   readonly CheckedBinding: HirShapeBody;
   readonly CheckedBindingList: HirShapeBody;
   readonly CheckedIteration: HirShapeBody;
@@ -773,7 +774,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     Identifier: node("Identifier", "CheckedName", [["text", "string"]]),
     PrivateIdentifier: node("PrivateIdentifier", "CheckedName", [["text", "string"]]),
     QualifiedName: node("QualifiedName", "CheckedName", [["left", "EntityName"], ["right", "Identifier"]]),
-    ComputedPropertyName: node("ComputedPropertyName", "CheckedProperty", [["expression", "Expression"]]),
+    ComputedPropertyName: node("ComputedPropertyName", "CheckedComputedProperty", [["expression", "Expression"]]),
     Decorator: node("Decorator", "null", [["expression", "LeftHandSideExpression"]]),
     EmptyStatement: node("EmptyStatement", "null"),
     IfStatement: node("IfStatement", "null", [["expression", "Expression"], ["thenStatement", "Statement"], ["elseStatement", hirNullable("Statement")]]),

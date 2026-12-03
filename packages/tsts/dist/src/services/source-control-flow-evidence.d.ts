@@ -47,6 +47,7 @@ export interface ResolvedSourceWellKnownSymbolInfo {
     readonly kind: ResolvedWellKnownSymbolKind;
     readonly expression: Node;
     readonly sourceSymbol?: Symbol;
+    readonly directGlobalReference: boolean;
     readonly sourceDeclaration?: Node;
     readonly wellKnownSymbol: Symbol;
     readonly wellKnownDeclaration?: Node;

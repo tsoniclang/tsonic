@@ -90,7 +90,7 @@ test("constructed declared member conversion retains type absence and unique ori
       origins: [actual.origin("read")], write: { kind: "available", value: null } },
     { ...actual.member, key: { kind: "text", value: "writeonly" }, readKind: "accessor",
       origins: [actual.origin("write")], read: { kind: "available", value: null } },
-    { ...actual.member, key: { kind: "symbol", declaration: actual.reference, wellKnown: null }, readKind: "method", optional: true,
+    { ...actual.member, key: { kind: "symbol", declaration: actual.reference, directGlobalSymbol: false }, readKind: "method", optional: true,
       read: { kind: "available", value: actual.callable }, write: { kind: "available", value: actual.callable } }], type => actual.converted.get(type)?.type, 0, work);
   assert.deepEqual(members[0].origins, [{ kind: "declared", declaration: actual.declaration }]);
   assert.deepEqual(members[0].readOrigins, members[0].origins);

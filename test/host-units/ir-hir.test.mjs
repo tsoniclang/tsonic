@@ -51,6 +51,50 @@ before(async () => {
   ({ childrenOfSyntax, indexSyntaxTree, walkSyntaxTree } = product);
 });
 
+test("a checked computed symbol key distinguishes its direct global reference from an equal alias", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "es2024", `
+    declare const alias: typeof Symbol;
+    class Direct { [Symbol.iterator](): boolean { return true; } }
+    class Indirect { [alias.iterator](): boolean { return true; } }
+    export function run(): boolean { return true; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const computedNames = tree => tree.statements.nodes.filter(node => node.kind === "ClassDeclaration").map(node => node.members.nodes[0].name);
+  const [direct, alias] = computedNames(module.tree);
+  assert.equal(direct.kind, "ComputedPropertyName");
+  assert.equal(alias.kind, "ComputedPropertyName");
+  assert.deepEqual(direct.tsonic.key, alias.tsonic.key);
+  assert.equal(direct.tsonic.key.value.kind, "symbol");
+  assert.equal(direct.tsonic.directGlobalSymbol, true);
+  assert.equal(alias.tsonic.directGlobalSymbol, false);
+  assert.notEqual(direct.expression.expression.id, alias.expression.expression.id);
+  const text = product.printHir(module);
+  const decoded = product.parseHir(text);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
+  assert.equal(product.printHir(decoded.value), text);
+  assert.deepEqual(computedNames(decoded.value.tree).map(node => node.tsonic.directGlobalSymbol), [true, false]);
+  assert.equal(product.parseHir(text.replace("directGlobalSymbol=true", "other=true")).kind, "invalid-text");
+  const roots = [module.tree, ...module.bodies.map(body => body.root)];
+  const forest = product.walkSyntaxForest(roots.map(node => ({ path: "checked computed key roots", read: () => node })), {
+    root: () => null, edge: () => null, node: () => null, initializer: () => null, structure: () => null, list: () => null,
+  });
+  assert.equal(forest.kind, "complete");
+  const hold = value => ({ kind: "copied", value });
+  const projected = product.copyCheckedModule(module, forest.value, { admit: () => null, syntaxNode: () => null,
+    type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold });
+  assert.equal(projected.kind, "copied");
+  const projectedNames = computedNames(projected.value.module.tree);
+  assert.equal(projected.value.syntax.nodeOf(direct) === projectedNames[0], true);
+  assert.equal(projected.value.syntax.nodeOf(alias) === projectedNames[1], true);
+  assert.deepEqual(projectedNames.map(node => node.tsonic.directGlobalSymbol), [true, false]);
+  assert.equal(product.printHir(projected.value.module), text);
+});
+
 test("a checked static field requires its actual receiver and declaring storage", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -1616,7 +1660,8 @@ function constructorMetadata(node) {
   const checkedClass = () => ({ ...declaration(), parameters: [], members: [] });
   switch (node.kind) {
     case "Identifier": case "PrivateIdentifier": case "QualifiedName": return nameMetadata();
-    case "ComputedPropertyName": case "ImportAttribute": case "PropertyAssignment": case "ShorthandPropertyAssignment":
+    case "ComputedPropertyName": return { core: absentCore(), key: unavailable(), origins: unavailable(), directGlobalSymbol: false };
+    case "ImportAttribute": case "PropertyAssignment": case "ShorthandPropertyAssignment":
       return { core: absentCore(), key: unavailable(), origins: unavailable() };
     case "VariableDeclaration": case "Parameter": case "PropertySignature": case "PropertyDeclaration": return variable();
     case "EnumMember": return { ...variable(), valueSource: null };

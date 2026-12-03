@@ -201,5 +201,13 @@ export function createReadGroup7(readers: () => HirTextReaders): HirReadGroup7 {
       const field_origins = read("origins", unionReader<Hir.CapturedFact<readonly Types.MemberOrigin[]>>(() => [readers().record_161, readers().record_10]));
       return { fields: [field_core, field_key, field_origins], value: () => ({ core: field_core.value(), key: field_key.value(), origins: field_origins.value() }) };
     });
-  return { record_210, record_211, record_212, record_213, record_214, record_215, record_216, record_217, record_218, record_219, record_220, record_221, record_222, record_223, record_224, record_225, record_226, record_227, record_228, record_229, record_230, record_231, record_232, record_233, record_234, record_235, record_237, record_238, record_239 };
+  const checkedComputedProperty = recordReader<Hir.CheckedComputedProperty>("CheckedComputedProperty", read => {
+    const field_core = read("core", readers().record_84);
+    const field_key = read("key", unionReader<Hir.CapturedFact<Types.MemberKey>>(() => [readers().record_160, readers().record_10]));
+    const field_origins = read("origins", unionReader<Hir.CapturedFact<readonly Types.MemberOrigin[]>>(() => [readers().record_161, readers().record_10]));
+    const field_direct = read("directGlobalSymbol", readers().scalar_boolean);
+    return { fields: [field_core, field_key, field_origins, field_direct], value: () =>
+      ({ core: field_core.value(), key: field_key.value(), origins: field_origins.value(), directGlobalSymbol: field_direct.value() }) };
+  });
+  return { record_210, record_211, record_212, record_213, record_214, record_215, record_216, record_217, record_218, record_219, record_220, record_221, record_222, record_223, record_224, record_225, record_226, record_227, record_228, record_229, record_230, record_231, record_232, record_233, record_234, record_235, record_237, record_238, record_239, checkedComputedProperty };
 }

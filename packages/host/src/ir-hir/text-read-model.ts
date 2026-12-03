@@ -268,6 +268,7 @@ export interface HirReadGroup7 {
   readonly record_237: HirReader<Hir.CheckedClassExpression>;
   readonly record_238: HirReader<Hir.CheckedStaticBlock>;
   readonly record_239: HirReader<Hir.CheckedProperty>;
+  readonly checkedComputedProperty: HirReader<Hir.CheckedComputedProperty>;
 }
 export interface HirReadGroup8 {
   readonly arrayExtent: HirReader<Extract<Hir.CheckedMember, { readonly role: "array-extent" }>>;

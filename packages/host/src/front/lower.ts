@@ -844,18 +844,23 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
     prepareNameExpression: (node, owner, typeOf) => isExpression(node)
       ? completeExpression(lowering, node, owner, typeOf, "declaration-name") : { kind: "complete", value: undefined },
     property: node => {
+      const paid = admitTypePublicationStep(lowering.typeWork);
+      if (paid !== null) return paid;
       const row = lowering.propertyNames.get(node.id);
       if (row === undefined) return throwInvariant(invariant("A computed property requires its actual captured property-key state."));
-      if (row.selected.kind !== "available") return { kind: "complete", value: row.selected };
+      if (row.selected.kind !== "available") return { kind: "complete", value: { key: row.selected, directGlobalSymbol: false } };
       const key = row.selected.value;
-      if (key === null) return { kind: "complete", value: { kind: "unavailable", reason: "missing-original-component", causes: [] } };
+      if (key === null) return { kind: "complete", value: { directGlobalSymbol: false,
+        key: { kind: "unavailable", reason: "missing-original-component", causes: [] } } };
       if (key.kind === "numeric") {
         const actual = node.expression.origin;
         if (key.origin.module !== actual.module || key.origin.start !== actual.start || key.origin.length !== actual.length)
           return throwInvariant(invariant("A computed numeric property requires its actual name expression source."));
       }
       const lowered = lowerMemberKey(lowering, key);
-      return lowered.kind === "complete" ? { kind: "complete", value: { kind: "available", value: lowered.value } } : lowered;
+      return lowered.kind === "complete" ? { kind: "complete", value: {
+        key: { kind: "available", value: lowered.value }, directGlobalSymbol: key.kind === "symbol" && key.directGlobalSymbol,
+      } } : lowered;
     },
   };
 }

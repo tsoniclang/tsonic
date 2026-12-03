@@ -248,7 +248,7 @@ export function createSyntaxGroup0(readers: () => HirTextReaders): ReadonlyMap<s
       const field_flags = read("flags", sequenceReader(readers().literal_35));
       const field_loc = read("loc", readers().record_81);
       const field_expression = read("expression", readers().syntax_2);
-      const field_tsonic = read("tsonic", readers().record_239);
+      const field_tsonic = read("tsonic", readers().checkedComputedProperty);
       return { fields: [field_id, field_origin, field_parent, field_flags, field_loc, field_expression, field_tsonic], value: () => ({ kind: "ComputedPropertyName", id: field_id.value(), origin: field_origin.value(), parent: field_parent.value(), flags: field_flags.value(), loc: field_loc.value(), expression: field_expression.value(), tsonic: field_tsonic.value() }) };
     }, value => ({ kind: "ComputedPropertyName", value }), accept)],
     ["ConditionalExpression", accept => syntaxRecord<Hir.ConditionalExpression<Hir.CheckedPhase>>(read => {

@@ -3,7 +3,7 @@ import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIden
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
 import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedPhase, ForOfStatement, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
-import type { LibraryModuleModel, WellKnownSymbol } from "../libraries/contract.js";
+import type { LibraryModuleModel } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
 import type { ProgramModuleSet } from "./program-data.js";
@@ -120,7 +120,7 @@ export type RawMemberKey =
 export type RawComputedMemberKey =
   | { readonly kind: "text"; readonly value: string }
   | { readonly kind: "numeric"; readonly value: number; readonly origin: Origin }
-  | { readonly kind: "symbol"; readonly declaration: RawNodeRef; readonly wellKnown: WellKnownSymbol | null };
+  | { readonly kind: "symbol"; readonly declaration: RawNodeRef; readonly directGlobalSymbol: boolean };
 
 export type RawComponentStep =
   | { readonly kind: "class-value" | "element" | "optional-value" | "projection-source" | "projection-index"

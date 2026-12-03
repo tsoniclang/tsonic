@@ -789,7 +789,9 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
   switch (node.kind) {
     case "Identifier": case "PrivateIdentifier": case "QualifiedName":
       return nameData(node.tsonic);
-    case "ComputedPropertyName": case "PropertyAssignment": case "ShorthandPropertyAssignment": case "ImportAttribute":
+    case "ComputedPropertyName": return recordData("CheckedComputedProperty", node.tsonic, () =>
+      [...coreFields(node.tsonic), ...propertyFields(node.tsonic), fieldData("directGlobalSymbol", scalarData(node.tsonic.directGlobalSymbol))]);
+    case "PropertyAssignment": case "ShorthandPropertyAssignment": case "ImportAttribute":
       return propertyData(node.tsonic);
     case "Decorator": case "EmptyStatement": case "IfStatement": case "DoStatement":
     case "WhileStatement": case "ForStatement": case "BreakStatement": case "ContinueStatement":

@@ -4742,6 +4742,10 @@ export interface CheckedProperty extends HirCoreCarrier {
   readonly origins: CapturedFact<readonly MemberOrigin[]>;
 }
 
+export interface CheckedComputedProperty extends CheckedProperty {
+  readonly directGlobalSymbol: boolean;
+}
+
 export interface CheckedBinding extends HirCoreCarrier {
   readonly declaration: DeclarationTarget | null;
   readonly declaredType: CapturedFact<TyId | null>;
@@ -4770,7 +4774,7 @@ export interface CheckedPhase extends Phase {
   readonly Identifier: CheckedName;
   readonly PrivateIdentifier: CheckedName;
   readonly QualifiedName: CheckedName;
-  readonly ComputedPropertyName: CheckedProperty;
+  readonly ComputedPropertyName: CheckedComputedProperty;
   readonly Decorator: null;
   readonly EmptyStatement: null;
   readonly IfStatement: null;

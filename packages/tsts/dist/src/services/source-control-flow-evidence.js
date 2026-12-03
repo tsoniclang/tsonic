@@ -1,7 +1,7 @@
-import { Node_Body, Node_Expression, Node_Initializer, } from "../internal/ast/ast.js";
+import { Node_Body, Node_Expression, Node_Initializer, Node_QuestionDotToken, } from "../internal/ast/ast.js";
 import { FunctionFlagsAsync, FunctionFlagsGenerator, GetFunctionFlags, } from "../internal/ast/functionflags.js";
 import { NodeFlagsAwaitUsing, NodeFlagsBlockScoped, NodeFlagsUsing, } from "../internal/ast/generated/flags.js";
-import { IsBlock, IsComputedPropertyName, IsForOfStatement, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, IsYieldExpression, } from "../internal/ast/generated/predicates.js";
+import { IsBlock, IsComputedPropertyName, IsForOfStatement, IsIdentifier, IsPropertyAccessExpression, IsTypeParameterDeclaration, IsVariableDeclaration, IsVariableDeclarationList, IsYieldExpression, } from "../internal/ast/generated/predicates.js";
 import { AsYieldExpression } from "../internal/ast/generated/casts.js";
 import { GetContainingFunction, GetSourceFileOfNode, IsFunctionLikeDeclaration, } from "../internal/ast/utilities.js";
 import { Checker_GetReturnTypeOfSignature, } from "../internal/checker/exports.js";
@@ -163,11 +163,16 @@ export function resolveSourceWellKnownSymbolInfo(checker, node) {
         const selected = resolveGlobalWellKnownSymbol(checker, propertyName);
         if (selected !== undefined && selected.type === sourceType) {
             const sourceSymbol = Checker_getResolvedSymbolOrNil(checker, expression);
+            const receiver = sourceSymbol === selected.symbol && IsPropertyAccessExpression(expression)
+                && Node_QuestionDotToken(expression) === undefined ? Node_Expression(expression) : undefined;
+            const directGlobalReference = receiver !== undefined && IsIdentifier(receiver)
+                && Checker_getResolvedSymbolOrNil(checker, receiver) === selected.globalReceiver;
             const sourceDeclaration = primaryDeclaration(sourceSymbol);
             const wellKnownDeclaration = primaryDeclaration(selected.symbol);
             return Object.freeze({
                 kind,
                 expression,
+                directGlobalReference,
                 ...(sourceSymbol === undefined ? {} : { sourceSymbol }),
                 ...(sourceDeclaration === undefined ? {} : { sourceDeclaration }),
                 wellKnownSymbol: selected.symbol,
@@ -308,7 +313,7 @@ function resolveGlobalWellKnownSymbol(checker, propertyName) {
     const type = Checker_getTypeOfSymbol(checker, symbol);
     return type === undefined
         ? undefined
-        : { symbol, type };
+        : { symbol, type, globalReceiver: symbolConstructor };
 }
 function resolveDisposer(checker, sourceType, kind) {
     const global = resolveGlobalWellKnownSymbol(checker, kind === "async" ? "asyncDispose" : "dispose");

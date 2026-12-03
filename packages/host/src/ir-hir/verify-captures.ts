@@ -25,6 +25,7 @@ export function createHirSchema(): HirSchema {
   const origin: HirShape = "Origin";
   const sourceReference: HirShape = "SourceNodeRef";
   const core: readonly HirField[] = ([["core", "HirCoreCapture"]]);
+  const property: readonly HirField[] = [...core, ["key", captured("MemberKey")], ["origins", captured(hirArray("MemberOrigin"))]];
   const checkedValue: readonly HirField[] = ([
     ["views", "HirCheckerViews"], ["place", captured(hirNullable("HirStoragePlace"))],
     ["memory", captured(hirNullable(hirChoice("HirMemoryLayoutCapture", "HirMemoryFieldCapture")))],
@@ -351,7 +352,8 @@ export function createHirSchema(): HirSchema {
     CheckedNamespaceExport: hirRecord("CheckedNamespaceExport", [...declaration, ["binding", sourceReference]]),
     CheckedExportAssignment: hirRecord("CheckedExportAssignment", declaration),
     CheckedStaticBlock: hirRecord("CheckedStaticBlock", [...declaration, ["body", "BodyId"]]),
-    CheckedProperty: hirRecord("CheckedProperty", [...core, ["key", captured("MemberKey")], ["origins", captured(hirArray("MemberOrigin"))]]),
+    CheckedProperty: hirRecord("CheckedProperty", property),
+    CheckedComputedProperty: hirRecord("CheckedComputedProperty", [...property, ["directGlobalSymbol", "boolean"]]),
     CheckedBinding: hirRecord("CheckedBinding", [...core, ["declaration", hirNullable("DeclarationTarget")], ["declaredType", captured(hirNullable("TyId"))]]),
     CheckedBindingList: hirRecord("CheckedBindingList", [...core, ["disposal", hirArray(captured("HirProtocolFact"))]]),
     CheckedIteration: hirRecord("CheckedIteration", [...core, ["iteration", captured("HirIteration")]]),
@@ -688,6 +690,12 @@ export function verifyHirCaptures(nodes: readonly HirNodeEntry[], readers: HirCa
     if ("resolution" in metadata && metadata.resolution.kind === "intrinsic-value" &&
       (node.kind !== "Identifier" || node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available"))
       report("intrinsic-value-use", site, "an intrinsic value resolution belongs to an identifier read with its actual checked type");
+    if (node.kind === "ComputedPropertyName" && node.tsonic.directGlobalSymbol) {
+      const { expression, tsonic: { key } } = node;
+      if (key.kind !== "available" || key.value.kind !== "symbol" || expression.kind !== "PropertyAccessExpression"
+        || expression.questionDotToken !== null || expression.expression.kind !== "Identifier" || expression.name.kind !== "Identifier")
+        report("intrinsic-value-use", site, "a direct global symbol key must retain its literal qualified symbol access");
+    }
     const value = "value" in metadata ? metadata.value : metadata;
     const memory = "memory" in value ? value.memory : null;
     if (memory !== null && memory.kind === "available" && memory.value !== null) {
