@@ -2931,9 +2931,9 @@ test("an applicable SDK receipt retains its actual overload position without fab
     assert.throws(() => convert(changed), /its actual selected invocation and callee/);
   }
   const selected = raw.types.candidates[0].candidates[0];
-  for (const [patch, message] of [[{ classArguments: [{}] }, "front: nonempty call candidate binding conversion is not implemented"],
+  for (const [patch, message] of [[{ classArguments: [{}] }, "front: a call candidate must retain its actual class receiver"],
     [{ signatureArguments: [{}] }, "front: selected bindings must cover the actual original signature binder inventory"],
-    [{ receiver: selected.application.callee }, "front: nonempty call candidate binding conversion is not implemented"]]) {
+    [{ receiver: selected.application.callee }, "front: a selected receiver must be the actual authored callee operand"]]) {
     const changed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => ({ ...list,
       candidates: list.candidates.map(candidate => ({ ...candidate, application: { ...candidate.application, ...patch } })) })) } };
     assert.throws(() => convert(changed), { name: "TypeError", message });
