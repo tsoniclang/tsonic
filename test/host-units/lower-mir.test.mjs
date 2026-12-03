@@ -161,6 +161,58 @@ after(async () => {
 test("authored MIR: compound static assignment reads before the same-cell RHS store", checkCompoundStaticAssignment);
 test("authored MIR: static prefix and postfix updates keep their selected result and storage", checkStaticUpdates);
 test("authored MIR: local and imported static reads retain the actual storage identity", checkQualifiedStaticRead);
+test("authored MIR: executable class keys run in member order before any static initializer", async () => {
+  const fixture = await loadFrontFixture();
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const prefix = `
+    let first:boolean;
+    let final:boolean;
+    function firstKey():1 { first=true; return 1; }
+    function secondKey():2 { final=first; return 2; }
+  `;
+  const first = "[firstKey()]():boolean { return false; }";
+  const second = "[secondKey()]():boolean { return true; }";
+  const source = (keys) => prefix + `
+    class Ordered {
+      static saved:boolean=final;
+      ${keys}
+    }
+    export function run():boolean { return Ordered.saved; }
+  `;
+  const run = text => analyzeHostProgram(analysisInput(fixture, "sdk-minimal", text));
+  const ready = run(source(first + second));
+  assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
+  const entry = ready.value.index.initialization.modules.at(-1);
+  const module = ready.value.modules.flatMap(row => row.bodies)
+    .find(row => row.kind === "selected" && row.instance.body === entry.instance.body);
+  assert.ok(module);
+  const owner = module.tir.root.statements.nodes.find(slot => slot.kind === "ready-statement" && slot.node.kind === "ClassDeclaration").node;
+  const [staticField, ...computed] = owner.members.nodes;
+  assert.equal(staticField.kind, "PropertyDeclaration");
+  assert.deepEqual(computed.map(member => member.name.tsonic.kind), ["computed", "computed"]);
+  assert.deepEqual(computed.map(member => member.name.expression.kind), ["CallExpression", "CallExpression"]);
+  const expected = computed.map(member => member.name.expression.id);
+  const calls = [];
+  let position = module.mir.entries[0].block;
+  for (let visited = 0; visited < module.mir.blocks.length; ++visited) {
+    const terminator = module.mir.blocks[position].terminator;
+    if (terminator.kind === "return") break;
+    if (terminator.kind === "goto") { position = terminator.target; continue; }
+    assert.equal(terminator.kind, "call");
+    calls.push(terminator);
+    position = terminator.next;
+  }
+  assert.deepEqual(calls.map(call => call.callee.kind), ["direct", "direct", "body"]);
+  assert.deepEqual(calls.slice(0, 2).map(call => call.tir.node), expected);
+  assert.equal(calls[2].callee.instance.body, staticField.tsonic.initializer);
+  const crossed = run(source(second + first));
+  assert.equal(crossed.kind, "refused");
+  assert.equal(crossed.diagnostics.length, 1);
+  const [finding] = crossed.diagnostics;
+  assert.equal(finding.code.name, "TSONIC_STATIC_READ_BEFORE_INITIALIZATION");
+  assert.equal(finding.site.origin.start, prefix.indexOf("final=first") + "final=".length);
+});
+
 test("authored MIR: inherited static fields use the declaring cell after the reached qualifier", async tester => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

@@ -1,4 +1,4 @@
-import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, ParseHir, PrefixOperatorOf, PrintHir, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, VerifyHir, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
+import type { BinaryOperatorOf, CallableEndpointKey, CheckedGroupingFrontierOf, CheckedParameterHeadersOf, ChildrenOfSyntax, CompoundAssignmentOperatorOf, HasOverloadEndpoints, IndexSyntaxTree, IterateChildrenOfSyntax, IterateSyntaxChildEdges, OrderPragmaArguments, ParseHir, PrefixOperatorOf, PrintHir, SelectedEndpointRoleFaults, ShortCircuitOperatorOf, VerifyHir, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
 import { childrenOfSyntax as children, iterateChildrenOfSyntax as iterateChildren, iterateSyntaxChildEdges as iterateEdges } from "./children.js";
 import type { IterateFunctionHeaderSlots, IterateParameterHeaderSlots, IterateSourceFileHeaderSlots, IterateSyntaxChildSlots,
   PrepareFunctionHeader, PrepareSourceFileHeader, PrepareSyntaxArgumentList, PrepareSyntaxStructure } from "./contract.js";
@@ -7,15 +7,15 @@ import { iterateFunctionHeaderSlots as functionSlots, iterateParameterHeaderSlot
   prepareFunctionHeader as functionShape, prepareSourceFileHeader as sourceFileShape, prepareSyntaxStructure as structure } from "./children.js";
 import { checkedContextualTupleAssertionOf as contextualTupleAssertion, indexSyntaxTree as index, unparenthesizedExpression as unparenthesized,
   visitCheckedInferredTupleProducts as visitInferredTupleProducts,
-  walkSyntaxForest as walkForest, walkSyntaxTree as walk } from "./walk.js";
+  walkCheckedModuleExecution as walkExecution, walkSyntaxForest as walkForest, walkSyntaxTree as walk } from "./walk.js";
 import { prepareSyntaxArgumentList as argumentList } from "./control-slots.js";
 import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, VisitCheckedInferredTupleProducts } from "./contract.js";
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers } from "./contract.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
-  checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers } from "./static-storage.js";
+  checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
 import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
 import { parseCheckedDeclarations as parseChecked, parseHir as parse } from "./parse.js";
@@ -68,6 +68,7 @@ export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classF
 export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classReceiverOwner;
 export const checkedClassMemberTemplateOf: CheckedClassMemberTemplateOf = classMemberTemplate;
 export const visitCheckedClassInitializers: VisitCheckedClassInitializers = classInitializers;
+export const visitCheckedClassKeys: VisitCheckedClassKeys = classKeys;
 export const checkedImmutableInitializerOf: CheckedImmutableInitializerOf = immutableInitializer;
 export const checkedIterationOwnerOf: CheckedIterationOwnerOf = iterationOwner;
 export const checkedMemberStorageOf: CheckedMemberStorageOf = memberStorage;
@@ -96,6 +97,7 @@ export const prepareFunctionHeader: PrepareFunctionHeader = functionShape;
 export const prepareSourceFileHeader: PrepareSourceFileHeader = sourceFileShape;
 export const indexSyntaxTree: IndexSyntaxTree = index;
 export const walkSyntaxTree: WalkSyntaxTree = walk;
+export const walkCheckedModuleExecution: WalkCheckedModuleExecution = walkExecution;
 export const walkSyntaxForest: WalkSyntaxForest = walkForest;
 export const copySyntaxForest: CopySyntaxForest = copyForest;
 export const prepareSyntaxCopy: PrepareSyntaxCopy = prepareCopy;

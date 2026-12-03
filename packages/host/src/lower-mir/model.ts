@@ -2,7 +2,7 @@ import type { InvariantFailure, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
 import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
-import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, DefaultClause, ElementAccessExpression, PropertyAccessExpression, SpreadElement } from "../ir-hir/contract.js";
+import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, ClassStaticBlockDeclaration, DefaultClause, ElementAccessExpression, PropertyAccessExpression, PropertyDeclaration, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
@@ -96,6 +96,8 @@ export interface NativeArrayWork {
   readonly started: { readonly start: BlockId; readonly place: PlaceId } | null;
 }
 
+type ClassStaticStep = ClassStaticBlockDeclaration<TypedPhase> | PropertyDeclaration<TypedPhase>;
+
 export type Work =
   | { readonly kind: "module"; readonly node: TirModuleRoot; readonly position: number }
   | { readonly kind: "statement"; readonly node: Statement<TypedPhase> }
@@ -110,7 +112,10 @@ export type Work =
       readonly exit: BlockId }
   | { readonly kind: "argument-place"; readonly node: Expression<TypedPhase> }
   | { readonly kind: "declaration"; readonly node: VariableDeclaration<TypedPhase>; readonly lexical: boolean }
-  | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number }
+  | { readonly kind: "class-initialization"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
+      readonly statics: ClassStaticStep[] | null }
+  | { readonly kind: "class-static"; readonly node: ClassDeclaration<TypedPhase>; readonly position: number;
+      readonly statics: readonly ClassStaticStep[] }
   | { readonly kind: "declarations"; readonly node: VariableDeclarationList<TypedPhase>; readonly lexical: boolean; readonly position: number }
   | { readonly kind: "pattern-value"; readonly node: BindingPattern<TypedPhase> }
   | { readonly kind: "tuple-value"; readonly node: ArrayLiteralExpression<TypedPhase>; readonly operation: TypedOperation; readonly position: number }

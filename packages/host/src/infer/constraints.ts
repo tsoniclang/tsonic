@@ -1,14 +1,14 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
 import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedBindingKeyOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate } from "./candidates.js";
@@ -330,8 +330,18 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       nativeDefault: inferInitializer ? "owned" : "none", readWriteTarget: false }];
     for (let frame = pending.pop(); frame !== undefined; frame = pending.pop()) {
       if (frame.kind === "enter") {
-        if (deps.cuts.syntax(frame.node) !== null || !inCurrentExecution(body, frame.node)) continue;
+        if (deps.cuts.syntax(frame.node) !== null) continue;
         const node = frame.node;
+        if (moduleClass(body, node)) {
+          const keys = classKeyRoots(deps, node);
+          if (keys.kind !== "complete") return { kind: "done", value: refuseTypeConstruction(deps.typeWork, keys, node.origin,
+            { query: "constraintsOf", key: group.id }) };
+          for (let position = keys.roots.length - 1; position >= 0; --position)
+            pending.push({ kind: "enter", node: present(keys.roots[position], "an admitted computed key"),
+              nativeDefault: "none", readWriteTarget: false, statementList: false });
+          continue;
+        }
+        if (!inCurrentExecution(body, node)) continue;
         const method = node.kind === "CallExpression" ? checkedMethodCallee(walk, node)
           : node.kind === "ParenthesizedExpression" ? frame.methodCallee : undefined;
         if (method !== undefined && "kind" in method) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, method, node.origin,
@@ -502,6 +512,23 @@ function allocate(walk: Walk, variable: Omit<Extract<InferenceVariable, { readon
     state.partTypes.set(key, internType(state.deps.types, { kind: "open", group: state.group.id, variable: id }));
   }
   return null;
+}
+
+function moduleClass(body: HirBody, node: HirNode): node is ClassDeclaration<CheckedPhase> {
+  return body.root.kind === "SourceFile" && node.kind === "ClassDeclaration" && node.parent === body.root.id;
+}
+
+function classKeyRoots(deps: InferenceInputs, owner: ClassDeclaration<CheckedPhase>):
+  TypePublicationStop | { readonly kind: "complete"; readonly roots: readonly Expression<CheckedPhase>[] } {
+  let roots: Expression<CheckedPhase>[] | null = null;
+  const stop = visitCheckedClassKeys(owner, work => admitTypePublicationStep(deps.typeWork, work),
+    node => deps.cuts.syntax(node) === null, (_name, root) => {
+      const paid = admitTypePublicationStep(deps.typeWork, 1, roots === null ? 2 : 1);
+      if (paid !== null) return paid;
+      (roots ??= []).push(root);
+      return null;
+    });
+  return stop ?? { kind: "complete", roots: roots ?? [] };
 }
 
 function inCurrentExecution(body: HirBody, node: HirNode): boolean {
@@ -737,7 +764,14 @@ function inspectCheckedExecution(deps: InferenceInputs, body: HirBody, diagnosti
     }
     const current = node;
     node = undefined;
-    if (deps.cuts.syntax(current) !== null || !inCurrentExecution(body, current)) continue;
+    if (deps.cuts.syntax(current) !== null) continue;
+    if (moduleClass(body, current)) {
+      const keys = classKeyRoots(deps, current);
+      if (keys.kind !== "complete") return keys;
+      if (keys.roots.length !== 0) pending.push({ parent: current, children: keys.roots[Symbol.iterator](), next: 0 });
+      continue;
+    }
+    if (!inCurrentExecution(body, current)) continue;
     if (current.kind === "FunctionDeclaration" && current.tsonic.body !== null) continue;
     collectOriginalDiagnostics(deps, body, current, diagnostics);
     if (cut === null && diagnostics.size === 0 && (current.kind === "NewExpression"

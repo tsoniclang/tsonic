@@ -93,6 +93,42 @@ test("a checked computed symbol key distinguishes its direct global reference fr
   assert.equal(projected.value.syntax.nodeOf(alias) === projectedNames[1], true);
   assert.deepEqual(projectedNames.map(node => node.tsonic.directGlobalSymbol), [true, false]);
   assert.equal(product.printHir(projected.value.module), text);
+
+  const [owner, other] = module.tree.statements.nodes.filter(node => node.kind === "ClassDeclaration");
+  const stopped = {};
+  const reads = [];
+  const emitted = [];
+  const expression = direct.expression;
+  const continuation = (cap, eligible = () => true) => {
+    let work = 0;
+    return product.visitCheckedClassKeys(owner, units => {
+      if (units > cap - work) return stopped;
+      work += units;
+      return null;
+    }, eligible, (name, root) => {
+      emitted.push({ name, root });
+      return null;
+    });
+  };
+  try {
+    Object.defineProperty(direct, "expression", { configurable: true, enumerable: true, get: () => {
+      reads.push(direct.id);
+      return expression;
+    } });
+    for (const cap of [0, 1, 2]) assert.equal(continuation(cap) === stopped, true);
+    assert.equal(continuation(2, node => node !== direct), null);
+    assert.deepEqual(reads, []);
+    assert.deepEqual(emitted, []);
+    assert.equal(continuation(3), null);
+    assert.deepEqual(reads, [direct.id]);
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].name === direct && emitted[0].root === expression, true);
+  } finally { Object.defineProperty(direct, "expression", { configurable: true, enumerable: true, writable: true, value: expression }); }
+  const execution = product.walkCheckedModuleExecution(module.tree, [owner.id, other.id], current =>
+    current === owner ? emitted.map(slot => slot.root) : null);
+  assert.equal(execution.filter(node => node === expression).length, 1);
+  assert.equal(execution.includes(alias.expression), false);
+  assert.equal(execution.includes(owner.members.nodes[0].body), false);
 });
 
 test("a checked static field requires its actual receiver and declaring storage", async () => {
@@ -2446,7 +2482,7 @@ test("HIR public index has exactly the current complete data and binding operati
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
-    "visitCheckedClassInitializers", "visitCheckedInferredTupleProducts", "walkSyntaxForest", "walkSyntaxTree", "writableRootStorageOf",
+    "visitCheckedClassInitializers", "visitCheckedClassKeys", "visitCheckedInferredTupleProducts", "walkCheckedModuleExecution", "walkSyntaxForest", "walkSyntaxTree", "writableRootStorageOf",
   ]);
   assert.deepStrictEqual(readdirSync(resolve(repository, "packages/host/src/ir-hir")).filter(name => name.endsWith(".ts")).sort(),
     ownedSources.map(path => basename(path)).sort());

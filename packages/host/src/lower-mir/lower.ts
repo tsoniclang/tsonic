@@ -178,6 +178,7 @@ function walk(lowering: Lowering): boolean {
               : next.kind === "selected-end" ? endSelected(lowering, next)
         : next.kind === "declaration" ? declareLocal(lowering, next.node, next.lexical)
           : next.kind === "class-initialization" ? classInitialization(lowering, next)
+          : next.kind === "class-static" ? classStatic(lowering, next)
           : next.kind === "declarations" ? nextDeclaration(lowering, next)
           : next.kind === "pattern-value" ? finishPatternValue(lowering, next.node)
           : next.kind === "tuple-value" ? tupleValue(lowering, next)
@@ -232,14 +233,34 @@ function moduleStatement(lowering: Lowering, pending: Extract<Work, { readonly k
 
 function classInitialization(lowering: Lowering, pending: Extract<Work, { readonly kind: "class-initialization" }>): boolean {
   const slots = pending.node.members.nodes;
-  if (lowering.state.current === null || pending.position === slots.length) return true;
+  if (lowering.state.current === null) return true;
+  if (pending.position === slots.length) {
+    if (pending.statics !== null)
+      lowering.work.push({ kind: "class-static", node: pending.node, position: 0, statics: pending.statics });
+    return true;
+  }
   const member = requirePresent(slots[pending.position], failure("a class member list has a hole", pending.node.origin));
+  let statics = pending.statics;
+  if (member.kind === "ClassStaticBlockDeclaration" || member.kind === "PropertyDeclaration"
+    && member.tsonic.placement === "static" && member.tsonic.initializer !== null) (statics ??= []).push(member);
+  lowering.work.push({ ...pending, position: pending.position + 1, statics });
+  if (member.kind === "PropertyDeclaration" || member.kind === "MethodDeclaration" || member.kind === "GetAccessor" || member.kind === "SetAccessor") {
+    const name = member.name;
+    if (name.kind === "ComputedPropertyName" && name.tsonic.kind === "computed")
+      lowering.work.push({ kind: "discard", node: name, read: null }, { kind: "expression", node: name.expression });
+  }
+  return true;
+}
+
+function classStatic(lowering: Lowering, pending: Extract<Work, { readonly kind: "class-static" }>): boolean {
+  if (lowering.state.current === null || pending.position === pending.statics.length) return true;
+  const member = requirePresent(pending.statics[pending.position], failure("a class static step list has a hole", pending.node.origin));
   lowering.work.push({ ...pending, position: pending.position + 1 });
   if (member.kind === "ClassStaticBlockDeclaration")
     return executePlacedBlock(lowering, member, member.tsonic.template.body);
-  if (member.kind !== "PropertyDeclaration") return true;
   const phase = member.tsonic;
-  if (phase.placement !== "static" || phase.initializer === null) return true;
+  if (phase.placement !== "static" || phase.initializer === null)
+    return callerDefect("a class static step must retain its actual initializer", member.origin);
   const destination = placeOfStatic(lowering.state, phase.definition, phase.storage, member.origin);
   return destination !== null && initializePlace(lowering, member, destination, phase.storage, phase.initializer);
 }
@@ -338,7 +359,7 @@ function statement(lowering: Lowering, node: Statement<TypedPhase>): boolean {
       return true;
     case "WhileStatement": return enterWhile(lowering, node);
     case "EmptyStatement": case "TypeAliasDeclaration": case "InterfaceDeclaration": case "EnumDeclaration": return true;
-    case "ClassDeclaration": lowering.work.push({ kind: "class-initialization", node, position: 0 }); return true;
+    case "ClassDeclaration": lowering.work.push({ kind: "class-initialization", node, position: 0, statics: null }); return true;
     case "ExpressionStatement":
       lowering.work.push({ kind: "discard", node, read: null }, { kind: "expression", node: node.expression });
       return true;

@@ -1,10 +1,11 @@
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
-import type { ClassDeclaration, ClassElement, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { CheckedPhase, ClassDeclaration, ClassElement, HirBody, HirNode, PropertyName } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassReceiverOwnerOf } from "../ir-hir/index.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { TirBody, TirFormal, TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
+import { typedValueOf } from "./verify-occurrences.js";
 
 export function verifyClassReceiver<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody, original: HirBody | undefined,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
@@ -115,6 +116,17 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
   const source = original.members.nodes;
   if (members.length !== source.length)
     emit("authored-node-ids-preserved", node, "a class retains all actual authored member slots");
+  const verifyKey = (name: PropertyName<TypedPhase>, checked: PropertyName<CheckedPhase>, executable: boolean): Stop | null => {
+    if (checked.kind !== "ComputedPropertyName" && name.kind !== "ComputedPropertyName") return null;
+    const paid = admit({ kind: "source-field-proof", work: 5, records: 0 });
+    if (paid !== null) return paid;
+    if (checked.kind !== "ComputedPropertyName" || name.kind !== "ComputedPropertyName" || name.id !== checked.id
+      || name.expression.id !== checked.expression.id || name.expression.parent !== name.id
+      || (executable ? checked.tsonic.key.kind !== "available" || name.tsonic.kind !== "computed"
+        || typedValueOf(name.expression)?.convertedType !== name.tsonic.type : name.tsonic.kind !== "declaration"))
+      emit("occurrence-role", name, "a class must retain its actual computed name and executable key expression");
+    return null;
+  };
   const placement = (member: ClassElement<TypedPhase>, id: BodyId, definition: DefId, root: TirNode, completion: TyId | null): Stop | null => {
     const instance: BodyInstance = { body: id, bindings };
     const lookup = admit({ kind: "artifact", instance });
@@ -184,6 +196,8 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
       let stopped: Stop | null = null;
       const selected = checkedClassFieldPlacementOf(actual, () => (stopped = admit({ kind: "row" })) === null);
       if (stopped !== null) return stopped;
+      const name = verifyKey(member.name, actual.name, selected !== "nonexecuting");
+      if (name !== null) return name;
       const phase = member.tsonic;
       const from = actual.tsonic;
       if (phase.placement !== selected || from.parent !== original.tsonic.definition || from.declaration.kind !== "definition"
@@ -216,6 +230,10 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
       && (actual.kind === "Constructor" || actual.kind === "MethodDeclaration" || actual.kind === "GetAccessor" || actual.kind === "SetAccessor")) {
       const originalBody = actual.tsonic.body;
       const offered = member.tsonic.template;
+      if (member.kind !== "Constructor" && actual.kind !== "Constructor") {
+        const name = verifyKey(member.name, actual.name, originalBody !== null);
+        if (name !== null) return name;
+      }
       if (member.tsonic.definition !== actual.tsonic.definition || (member.body === null) !== (actual.body === null)
         || (offered?.body ?? null) !== originalBody)
         emit("nested-template-identity", member, "a class callable retains its actual checked member and body slot");

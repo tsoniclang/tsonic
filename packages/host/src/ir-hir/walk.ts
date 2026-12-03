@@ -1,6 +1,6 @@
 import type { ApplicationSyntaxReceipt, ArrayLiteralExpression, BindingElement, BindingName, BindingPattern, CheckedContextualTupleAssertionOf, CheckedPhase, Expression, HirNode, IndexSyntaxTree, ParameterSyntaxReceipt, ParenthesizedExpression, RetainedSyntaxNode, SyntaxStructureReceipt,
   DefaultInitializerOwner, BindingElementSyntaxReceipt, OrdinarySyntaxPhase, Phase, SyntaxArgumentListReceipt, SyntaxForest, SyntaxNode, SyntaxRootSlot, SyntaxWalkAdmission, UnparenthesizedExpression,
-  SyntaxCallArgumentsImage, SyntaxInitializerImage, VisitCheckedInferredTupleProducts, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
+  SyntaxCallArgumentsImage, SyntaxInitializerImage, VisitCheckedInferredTupleProducts, WalkCheckedModuleExecution, WalkSyntaxForest, WalkSyntaxTree } from "./contract.js";
 import type { BodyId, CandidateListId, DefId, Derivation, ItemNodeRef, LocalId, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { HirResolution } from "./contract.js";
 import type { MemberKey } from "../ir-types/contract.js";
@@ -138,10 +138,11 @@ export function hirChildPath(parent: HirDataPath, fields: readonly (string | num
   return path;
 }
 
-export const walkSyntaxTree: WalkSyntaxTree = <PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
+function walkSelectedTree<PhaseType extends OrdinarySyntaxPhase<PhaseType>>(
   root: SyntaxNode<PhaseType>,
   stopBefore: readonly NodeId[],
-): readonly SyntaxNode<PhaseType>[] => {
+  children: (node: SyntaxNode<PhaseType>) => ReturnType<typeof syntaxChildEdges<PhaseType>>,
+): readonly SyntaxNode<PhaseType>[] {
   const stopped = new Set(stopBefore);
   const seen = new Set<SyntaxNode<PhaseType>>();
   const active = new Set<SyntaxNode<PhaseType>>();
@@ -157,13 +158,29 @@ export const walkSyntaxTree: WalkSyntaxTree = <PhaseType extends OrdinarySyntaxP
     seen.add(current);
     active.add(current);
     result.push(current);
-    pending = syntaxChildEdges(current).reduceRight<PendingNode<PhaseType> | null>(
+    pending = children(current).reduceRight<PendingNode<PhaseType> | null>(
       (next, child) => ({ kind: "enter", node: child.node, path: hirChildPath(frame.path, child.fields), next }),
       { kind: "leave", node: current, next: pending },
     );
   }
   return (result);
-};
+}
+
+export const walkSyntaxTree: WalkSyntaxTree = (root, stopBefore) => walkSelectedTree(root, stopBefore, syntaxChildEdges);
+
+export const walkCheckedModuleExecution: WalkCheckedModuleExecution = (root, stopBefore, classKeys) =>
+  walkSelectedTree<CheckedPhase>(root, stopBefore, node => {
+    const children = syntaxChildEdges(node);
+    if (node !== root) return children;
+    let selected: (typeof children)[number][] | null = null;
+    for (const [position, child] of children.entries()) {
+      const keys = child.node.kind === "ClassDeclaration" ? classKeys(child.node) : null;
+      if (keys === null) { selected?.push(child); continue; }
+      selected ??= children.slice(0, position);
+      for (const key of keys) selected.push({ node: key, fields: [...child.fields, "computed-key", key.id] });
+    }
+    return selected ?? children;
+  });
 
 export const indexSyntaxTree: IndexSyntaxTree = root => walkSyntaxTree(root, []);
 

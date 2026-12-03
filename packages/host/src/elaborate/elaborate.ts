@@ -2,8 +2,8 @@ import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js"
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
-import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -314,8 +314,27 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   for (const [id, child] of childStates) if (!("kind" in child)) children.set(id, child);
 
   const skipped: NodeId[] = [];
+  let classKeys: Map<NodeId, ReadonlyMap<NodeId, Expression<CheckedPhase>>> | null = null;
   if (moduleStatements !== null) {
-    for (const statement of moduleStatements) if (!isInlineModuleStatement(statement)) skipped.push(statement.id);
+    for (const statement of moduleStatements) {
+      if (!isInlineModuleStatement(statement)) skipped.push(statement.id);
+      if (statement.kind !== "ClassDeclaration" || deps.cuts.syntax(statement) !== null) continue;
+      let expressions: Map<NodeId, Expression<CheckedPhase>> | null = null;
+      const stop = visitCheckedClassKeys(statement, work => admitTypePublicationStep(deps.typeWork, work),
+        node => deps.cuts.syntax(node) === null, (name, expression) => {
+          const paid = admitTypePublicationStep(deps.typeWork, 1, expressions === null ? 2 : 1);
+          if (paid !== null) return paid;
+          (expressions ??= new Map()).set(name.id, expression);
+          return null;
+        });
+      const unit = { query: "elaborateBody", key: body.body };
+      if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, statement.origin, unit);
+      if (expressions !== null) {
+        const retain = admitTypePublicationStep(deps.typeWork, 1, classKeys === null ? 2 : 1);
+        if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, statement.origin, unit);
+        (classKeys ??= new Map()).set(statement.id, expressions);
+      }
+    }
     for (const child of children.values()) skipped.push(child.root.id);
   } else {
     for (const state of childStates.values()) {
@@ -328,7 +347,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         skipped.push(child.root.id);
     }
   }
-  const nodes = walkSyntaxTree(root, skipped);
+  const nodes = root.kind === "SourceFile"
+    ? walkCheckedModuleExecution(root, skipped, statement => classKeys?.get(statement.id)?.values() ?? null)
+    : walkSyntaxTree(root, skipped);
   const first = root.id;
   const modulePositions = moduleStatements === null && skipped.length === 0 ? null : new Map<NodeId, number>();
   let previous = -1;
@@ -2229,7 +2250,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   if (moduleStatements !== null) {
     for (let index = moduleStatements.length - 1; index >= 0; index -= 1) {
       const statement = moduleStatements[index];
-      if (statement !== undefined && isInlineModuleStatement(statement)) visit(statement);
+      if (statement === undefined) continue;
+      if (isInlineModuleStatement(statement)) visit(statement);
+      else if (statement.kind === "ClassDeclaration") {
+        const expressions = classKeys?.get(statement.id);
+        if (expressions === undefined) continue;
+        const stackStart = stack.length;
+        for (const expression of expressions.values()) visit(expression);
+        for (let begin = stackStart, end = stack.length - 1; begin < end; ++begin, --end) {
+          const earlier = requirePresent(stack[begin], failure("compiler defect", "a class key was not scheduled", statement.origin));
+          stack[begin] = requirePresent(stack[end], failure("compiler defect", "a class key was not scheduled", statement.origin));
+          stack[end] = earlier;
+        }
+      }
     }
   }
   else if (root.kind === "Block") visitList(root.statements.nodes, root.origin);
@@ -2244,6 +2277,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const moduleRoot = root.kind === "SourceFile" ? elaborateModuleSyntax(deps, root, childStates, instance, {
     kind: "ready", template: { body: body.body, lexicalBindings, dependence },
     statementOf: statement => blocked.get(statement.id) ?? statementOf(statement),
+    classKeyOf: (owner, name): ComputedPropertyName<TypedPhase> | ElaborationNoResult | null => {
+      const source = classKeys?.get(owner.id)?.get(name.id);
+      if (source === undefined) return null;
+      const unavailable = blocked.get(source.id);
+      if (unavailable !== undefined) return unavailable;
+      const expression = expressionOf(source);
+      const value = expression.tsonic;
+      if (name.tsonic.key.kind !== "available" || value === null || !("convertedType" in value))
+        return notElaboratedYet("a computed class key without its selected name and executable value", name.origin);
+      return { ...header(name), kind: "ComputedPropertyName", expression, tsonic: { kind: "computed", type: value.convertedType } };
+    },
   }) : null;
   if (moduleRoot !== null && moduleRoot.kind !== "ok") return moduleRoot;
   const rootBlock = blocked.get(root.id);

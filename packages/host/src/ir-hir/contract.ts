@@ -4162,6 +4162,12 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type VisitCheckedClassKeys = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase>,
+  admit: (work: number) => Stop | null,
+  eligible: (node: HirNode) => boolean,
+  visit: (name: ComputedPropertyName<CheckedPhase>, root: Expression<CheckedPhase>) => Stop | null,
+) => Stop | null;
 export type VisitCheckedClassInitializers = <Stop extends object>(
   owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
   phase: "all-instance-fields" | "unless-derived",
@@ -5152,6 +5158,12 @@ export type WalkSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   root: SyntaxNode<P>,
   stopBefore: readonly NodeId[],
 ) => readonly SyntaxNode<P>[];
+
+export type WalkCheckedModuleExecution = (
+  root: SourceFile<CheckedPhase>,
+  stopBefore: readonly NodeId[],
+  classKeys: (owner: ClassDeclaration<CheckedPhase>) => Iterable<Expression<CheckedPhase>> | null,
+) => readonly HirNode[];
 
 export type IndexSyntaxTree = <P extends OrdinarySyntaxPhase<P>>(
   root: SourceFile<P>,

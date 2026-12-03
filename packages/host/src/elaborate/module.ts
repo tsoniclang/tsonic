@@ -4,7 +4,7 @@ import type { BodyId, DefId, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { BindingVector, BodyInstance } from "../ir-types/contract.js";
 import type { CheckedPhase, EnumDeclaration, EnumMember, Expression, FunctionDeclaration, HirLocal, Identifier, ParameterDeclaration, SourceFile, Statement, TypeNode, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ClassDeclaration, ClassElement, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, SetAccessorDeclaration } from "../ir-hir/contract.js";
+import type { ClassDeclaration, ClassElement, ComputedPropertyName, ConstructorDeclaration, GetAccessorDeclaration, MethodDeclaration, PropertyDeclaration, PropertyName, SetAccessorDeclaration } from "../ir-hir/contract.js";
 import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { TirBody, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirReadyCallable, TypedBodyTemplate, TypedParameter, TypedPhase } from "../ir-tir/contract.js";
 import { admitTypePublicationStep, internType, refuseTypeConstruction, typePublicationRefusalOf } from "../ir-types/index.js";
@@ -178,7 +178,8 @@ function elaborateEnum<State>(deps: ElaborateDeps<State>, node: EnumDeclaration<
 type ClassCallable = ConstructorDeclaration<CheckedPhase> | MethodDeclaration<CheckedPhase>
   | GetAccessorDeclaration<CheckedPhase> | SetAccessorDeclaration<CheckedPhase>;
 
-function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody): Result<ClassElement<TypedPhase>> {
+function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallable, body: TirBody,
+  selectedName: PropertyName<TypedPhase> | null): Result<ClassElement<TypedPhase>> {
   const selected = node.tsonic;
   const signature = deps.signatureOf(body.signature);
   const completion = node.kind === "Constructor" ? deps.typeOf(body.completion) : null;
@@ -201,12 +202,14 @@ function readyClassCallable<State>(deps: ElaborateDeps<State>, node: ClassCallab
     tsonic: { definition: selected.definition, parameters: selected.parameters, signatures: selected.signatures,
       attributes: selected.attributes, template: templateOf(body) } };
   if (node.kind === "Constructor") return { kind: "ok", diagnostics: [], value: { ...common, kind: "Constructor" } };
-  return { kind: "ok", diagnostics: [], value: { ...common, kind: node.kind, name: propertyName(node.name),
+  if (selectedName === null) return defect("An executable class callable must retain its actual completed name.");
+  return { kind: "ok", diagnostics: [], value: { ...common, kind: node.kind, name: selectedName,
     postfixToken: node.postfixToken === null ? null : { ...node.postfixToken, tsonic: null } } };
 }
 
 function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaration<CheckedPhase>, children: ReadonlyMap<BodyId, ElaborationChild>,
-  causes: ElaborationCause[], bindings: BindingVector, execution: BodyInstance["bindings"]["kind"]): Result<ClassDeclaration<TypedPhase> | null> {
+  causes: ElaborationCause[], bindings: BindingVector, execution: BodyInstance["bindings"]["kind"],
+  keyOf: ClassKeyOf, append: (diagnostics: readonly Diagnostic[]) => void): Result<ClassDeclaration<TypedPhase> | null> {
   const definition = node.tsonic.definition;
   const unit = { query: "elaborate", key: definition };
   const admit = (work: number, records = 0) => {
@@ -215,6 +218,19 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
   };
   const setup = admit(1, 4);
   if (setup !== null) return setup;
+  const completeName = (name: PropertyName<CheckedPhase>): PropertyName<TypedPhase> | null => {
+    if (name.kind !== "ComputedPropertyName") return propertyName(name);
+    const cut = deps.cuts.syntax(name);
+    if (cut !== null) { causes.push({ kind: "form", cut }); return null; }
+    const selected = keyOf(node, name);
+    if (selected === null) return defect("A computed class name has no completed expression in its actual execution.");
+    if (selected.kind === "no-result") {
+      causes.push(...selected.causes);
+      append(selected.diagnostics);
+      return null;
+    }
+    return selected;
+  };
   const header = classTypeHeader(deps, node, bindings, admit);
   if (header.kind === "refused") return header;
   const members: ClassElement<TypedPhase>[] = [];
@@ -258,7 +274,9 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
           return defect("A class field must retain its actual storage and eligible initializer result.");
         const type = annotation(deps, member.type);
         if (type.kind === "refused") return type;
-        members.push({ ...member, modifiers: modifiers(member.modifiers), name: propertyName(member.name), type: type.value, initializer: root,
+        const name = placement === "nonexecuting" ? propertyName(member.name) : completeName(member.name);
+        if (name === null) continue;
+        members.push({ ...member, modifiers: modifiers(member.modifiers), name, type: type.value, initializer: root,
           postfixToken: member.postfixToken === null ? null : { ...member.postfixToken, tsonic: null },
           tsonic: { definition: owner, storage, initializer: id, attributes: phase.attributes, placement } });
         break;
@@ -283,7 +301,13 @@ function elaborateClass<State>(deps: ElaborateDeps<State>, node: ClassDeclaratio
         if (member.kind === "IndexSignature" && id !== null) return defect("A class index declaration cannot name an execution.");
         const body = id === null ? null : bodyAt(id, "parametric");
         if (id !== null && body === null) continue;
-        const result = body === null || member.kind === "IndexSignature" ? classBodylessMember(deps, member) : readyClassCallable(deps, member, body);
+        let result: Result<ClassElement<TypedPhase>>;
+        if (body === null || member.kind === "IndexSignature") result = classBodylessMember(deps, member);
+        else {
+          const name = member.kind === "Constructor" ? null : completeName(member.name);
+          if (name === null && member.kind !== "Constructor") continue;
+          result = readyClassCallable(deps, member, body, name);
+        }
         if (result.kind === "refused") return result;
         members.push(result.value);
         break;
@@ -302,10 +326,14 @@ export function isInlineModuleStatement(statement: Statement<CheckedPhase>): boo
     || statement.kind === "SwitchStatement";
 }
 
+type ClassKeyOf = (owner: ClassDeclaration<CheckedPhase>, name: ComputedPropertyName<CheckedPhase>) =>
+  ComputedPropertyName<TypedPhase> | ElaborationNoResult | null;
+
 export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: SourceFile<CheckedPhase>,
   children: ReadonlyMap<BodyId, ElaborationChild>, instance: BodyInstance,
   typing: ElaborationNoResult | { readonly kind: "ready"; readonly template: TypedBodyTemplate;
-    readonly statementOf: (statement: Statement<CheckedPhase>) => Statement<TypedPhase> | ElaborationNoResult },
+    readonly statementOf: (statement: Statement<CheckedPhase>) => Statement<TypedPhase> | ElaborationNoResult;
+    readonly classKeyOf: ClassKeyOf },
 ): Result<TirModuleRoot> | ElaborationNoResult {
   const statements: TirModuleStatement[] = [];
   let diagnostics: [Diagnostic, ...Diagnostic[]] | null = null;
@@ -379,7 +407,8 @@ export function elaborateModuleSyntax<State>(deps: ElaborateDeps<State>, root: S
       case "TypeAliasDeclaration": selected = declarationAlias(deps, statement); break;
       case "ClassDeclaration": {
         if (typing.kind !== "ready") continue;
-        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings, instance.bindings.kind);
+        const result = elaborateClass(deps, statement, children, causes, typing.template.lexicalBindings, instance.bindings.kind,
+          typing.classKeyOf, append);
         if (result.kind === "ok") {
           if (result.value !== null) statements.push({ kind: "ready-statement", node: result.value });
           continue;

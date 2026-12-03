@@ -1,5 +1,5 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, ClassQualifierTerminalOf, HirNode, VisitCheckedClassInitializers } from "./contract.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, ClassQualifierTerminalOf, HirNode, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { ordinaryObjectRepresentation } from "./storage.js";
@@ -116,6 +116,41 @@ export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field
     if (modifier.kind === "StaticKeyword") placement = "static";
   }
   return placement;
+};
+
+export const visitCheckedClassKeys: VisitCheckedClassKeys = (owner, admit, eligible, visit) => {
+  const start = admit(1);
+  if (start !== null) return start;
+  if (owner.flags.includes("Ambient")) return null;
+  const members = owner.members.nodes;
+  for (let position = 0; position < members.length; position += 1) {
+    const paid = admit(1);
+    if (paid !== null) return paid;
+    const member = members[position];
+    if (member === undefined || member.parent !== owner.id)
+      throw new TypeError("ir-hir: computed keys require the actual dense class member inventory");
+    if (!eligible(member)) continue;
+    if (member.kind !== "PropertyDeclaration" && member.kind !== "MethodDeclaration"
+      && member.kind !== "GetAccessor" && member.kind !== "SetAccessor") continue;
+    const name = member.name;
+    if (name.kind !== "ComputedPropertyName" || !eligible(name)) continue;
+    if (member.kind === "PropertyDeclaration") {
+      let stopped: ReturnType<typeof admit> = null;
+      const placement = checkedClassFieldPlacementOf(member, () => (stopped = admit(1)) === null);
+      if (stopped !== null) return stopped;
+      if (placement === "nonexecuting") continue;
+    } else if (member.body === null) continue;
+    if (name.parent !== member.id)
+      throw new TypeError("ir-hir: a computed key must belong to its actual executable class member");
+    const expression = admit(1);
+    if (expression !== null) return expression;
+    const root = name.expression;
+    if (root.parent !== name.id)
+      throw new TypeError("ir-hir: a computed key must retain its actual expression root");
+    const found = visit(name, root);
+    if (found !== null) return found;
+  }
+  return null;
 };
 
 export const visitCheckedClassInitializers: VisitCheckedClassInitializers = (owner, phase, admit, visit) => {
