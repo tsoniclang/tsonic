@@ -127,7 +127,9 @@ export function textTirApplication(value: TirApplication): TextWork {
   return deferred(value, () => {
     return record("TirApplication", [
       field("callee", textResolvedCallee(value.callee)),
-      field("receiver", (value.receiver === null ? token("null") : numericIdentity("n", value.receiver))),
+      field("receiver", value.receiver === null ? token("null") : record("ClassCallQualifier", [
+        field("node", numericIdentity("n", value.receiver.node)),
+      ])),
       field("arguments", sequence(value.arguments, entry0 => textTirArgument(entry0))),
     ]);
   });

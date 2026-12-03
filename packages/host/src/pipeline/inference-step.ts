@@ -2,7 +2,8 @@ import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contra
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
-import { checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import type { TirApplication } from "../ir-tir/contract.js";
 import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
@@ -48,15 +49,15 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       || call.tsonic.application.kind !== "available")
       return fail("A binding-dependent call must retain its original checked occurrence.");
     const authored = call.tsonic.application.value;
-    if (authored.arguments.length !== input.arguments.length || authored.receiver !== null || authored.kind !== "call")
+    if (authored.arguments.length !== input.arguments.length || authored.kind !== "call")
       return fail("A binding-dependent call must retain its actual checked arguments.");
     const referenceArgument: ReadReferenceArgument = request => checkedReferenceArgumentViewOf({ ...request, body: checked }, {
       bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
       admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
-    const complete = (decision: ApplicationDecision): ReturnType<ReplayTirCandidate> => {
+    const complete = (decision: ApplicationDecision, receiver: TirApplication["receiver"]): ReturnType<ReplayTirCandidate> => {
       if (decision.result !== result) return fail("A bound candidate must retain the originally verified result carrier.");
-      const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { argumentAt: position => {
+      const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { receiver, argumentAt: position => {
         const argument = input.arguments[position];
         if (argument === undefined) return undefined;
         if (argument.kind === "value") return { kind: "value", expression: argument.occurrence.node };
@@ -84,7 +85,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       if (paid !== null) return paid;
       const family = offerDeps.callableFamilyOf(implementation);
       const offers = authored.authoredOffers;
-      if (offers === null || family?.kind !== "implementation" || family.family.implementation !== implementation
+      if (authored.receiver !== null || offers === null || family?.kind !== "implementation" || family.family.implementation !== implementation
         || family.family.headers.length !== offers.declarations.length || offers.declarations.length < 2)
         return fail("A binding-dependent ordered call retains its actual checked offer family.");
       const argumentsStop = checkArguments();
@@ -104,14 +105,18 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         if (selected.kind === "refused") return selected;
         selection = resume(selected.value);
       }
-      return selection.value.kind === "refused" ? selection.value : complete(selection.value.value);
+      return selection.value.kind === "refused" ? selection.value : complete(selection.value.value, null);
     }
     const candidateInput = invocation.input;
     const list = authored.candidates;
     const candidate = candidateInput.candidates[0];
-    if (candidateInput.kind !== "call" || candidateInput.receiver !== null || candidateInput.candidates.length !== 1
+    if (candidateInput.kind !== "call" || candidateInput.candidates.length !== 1
       || candidate === undefined || list.kind !== "available")
       return fail("A binding-dependent call must retain its actual candidate and operands.");
+    const savedReceiver = candidateInput.receiver;
+    if (authored.receiver === null ? savedReceiver !== null : savedReceiver?.component.kind !== "body"
+      || savedReceiver.component.value.body !== occurrence.body || savedReceiver.component.value.node !== authored.receiver)
+      return fail("A binding-dependent call must retain its actual checked receiver operand.");
     let matched = false;
     for (let position = 0; position < checked.candidateLists.length; position += 1) {
       const rowRead = chargeWork(account, 1);
@@ -129,6 +134,15 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     const argumentsStop = checkArguments();
     if (argumentsStop !== null) return argumentsStop;
     const { advertised, api } = candidate;
+    let receiver: TirApplication["receiver"] = null;
+    if (savedReceiver !== null) {
+      let stopped: DataflowStop | null = null;
+      receiver = checkedClassCallQualifierOf(occurrence, api.declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf,
+        typeOf: deps.typeOf, bindingOf: deps.bindingOf,
+        admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null });
+      if (stopped !== null) return stopped;
+      if (receiver === null) return fail("A replayed static call must retain its actual class qualifier.");
+    }
     const split = advertised.declaration !== api.declaration;
     if (advertised.declaration !== candidate.declaration || (!split
       && (advertised.signature !== api.signature || advertised.role !== api.role || advertised.body !== api.body)))
@@ -144,7 +158,8 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
       const declaration = deps.itemOf(endpoint.declaration);
-      if (declaration.kind !== "FunctionDeclaration")
+      if (declaration.kind !== "FunctionDeclaration" && declaration.kind !== "MethodDeclaration"
+        || (receiver === null) !== (declaration.kind === "FunctionDeclaration"))
         return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
       let ordinal = 0;
       for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
@@ -178,7 +193,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (settled.kind === "refused") return settled;
     if (settled.value.kind !== "decided")
       return fail("A bound candidate must produce a completed selected application.");
-    return complete(settled.value.decision);
+    return complete(settled.value.decision, receiver);
   };
 }
 

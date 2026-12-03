@@ -20,10 +20,18 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   const signature = lowering.signatureOf(application.callee.decision.completion.signature);
   if (signature.kind !== "call")
     return callerDefect("an application has another selected invocation kind", node.origin);
-  if (application.receiver !== null) return notLoweredYet("a call with a receiver", node.origin);
   const callee = unparenthesizedExpression<TypedPhase>(node.expression);
-  const direct = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
-  if (direct && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
+  const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
+  const qualifier = application.receiver;
+  if (qualifier !== null) {
+    const member = callee.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
+      && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
+    if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== qualifier.node || signature.receiver !== null
+      || member?.location.kind !== "method" || member.location.call.body !== lowering.body.body || member.location.call.node !== node.id
+      || member.primary !== application.callee.decision.api.declaration)
+      return callerDefect("a static method call must retain its selected qualifier, not an instance receiver", node.origin);
+  }
+  if (directName && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
     const { advertised, api } = application.callee.decision;
     const carrier = lowering.typeOf(callee.tsonic.type);
     if (application.callee.activation !== null || api.body !== null || api.role !== "api-signature"
@@ -33,6 +41,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   }
   const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
     signature: application.callee.decision.completion.signature };
+  const direct = directName || qualifier !== null;
   lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, direct });
   const list = node.arguments;
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);

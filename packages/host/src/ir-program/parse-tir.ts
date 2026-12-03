@@ -141,10 +141,16 @@ export function readTargetAccessText<Root>(cursor: Cursor, finish: (value: Targe
     }));
 }
 
+function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "ClassCallQualifier"), fields =>
+    fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
+      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node }, finish))));
+}
+
 export function readTirApplicationText<Root>(cursor: Cursor, finish: (value: TirApplication) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "TirApplication"), fields =>
     fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, calleeValue =>
-    fieldText<NodeId | null, Root>(cursor, fields, "receiver", (next, done) => nullableText(next, (next, done) => atomicText(next, readNodeId, done), done), receiverValue =>
+    fieldText<TirApplication["receiver"], Root>(cursor, fields, "receiver", (next, done) => nullableText(next, readClassCallQualifier, done), receiverValue =>
       fieldText<readonly (TirArgument)[], Root>(cursor, fields, "arguments", (next, done) => arrayText(next, readTirArgumentText, done), argumentsValue =>
         atomicText(cursor, next => closeRecord(next, fields), () =>
             acceptText({ callee: calleeValue, receiver: receiverValue, arguments: argumentsValue }, finish))))));

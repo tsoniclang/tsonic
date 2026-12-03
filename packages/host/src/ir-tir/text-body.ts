@@ -306,9 +306,14 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("expression", "n", value => referenceWork("n", value.expression), nodeReader)
     .field("tuple", "?[t]", value => nullableWork(value.tuple, actual => sequenceWork("[t]", actual, actual => referenceWork("t", actual))), nullableReader(sequenceReader("[t]", typeReader)))
     .finish((field_expression, field_tuple) => ({ kind: "spread", expression: field_expression, tuple: field_tuple })));
+  const classQualifier = defineRecord<NonNullable<TirApplication["receiver"]>>("ClassCallQualifier", "ClassCallQualifier", null,
+    "ClassCallQualifier", null, null, fields => fields
+      .field("node", "n", value => referenceWork("n", value.node), nodeReader)
+      .finish(node => ({ node })));
   const work_TirApplication: TirRecordCodec<TirApplication> = defineRecord<TirApplication>("TirApplication", "TirApplication", null, "TirApplication", null, null, fields => fields
     .field("callee", "ResolvedCallee", value => work_ResolvedCallee.write(value.callee), lazyReader(() => work_ResolvedCallee.reader))
-    .field("receiver", "?n", value => nullableWork(value.receiver, actual => referenceWork("n", actual)), nullableReader(nodeReader))
+    .field("receiver", "?ClassCallQualifier", value => nullableWork(value.receiver, qualifier => classQualifier.write(qualifier)),
+      nullableReader(lazyReader(() => classQualifier.reader)))
     .field("arguments", "[TirArgument]", value => sequenceWork("[TirArgument]", value.arguments, actual => work_TirArgument.write(actual)), sequenceReader("[TirArgument]", lazyReader(() => work_TirArgument.reader)))
     .finish((field_callee, field_receiver, field_arguments) => ({ callee: field_callee, receiver: field_receiver, arguments: field_arguments })));
   const work_TirProtocolStep: TirRecordCodec<TirProtocolStep> = defineRecord<TirProtocolStep>("TirProtocolStep", "TirProtocolStep", null, "TirProtocolStep", null, null, fields => fields

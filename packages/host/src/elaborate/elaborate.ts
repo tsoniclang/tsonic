@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
-import { checkedCallableBodyOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -61,7 +61,7 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
 };
 
 function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () => SigId,
-  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: SelectedCallOperands,
+  mappings: readonly ParameterMapping[], activationBindings: ArtifactBindings | null, { argumentAt }: Pick<SelectedCallOperands, "argumentAt">,
   origin: Origin, unit: UnitRequest): Result<readonly TirArgument[]> {
   const { signatureOf, typeWork } = deps;
   let formals: ReturnType<typeof signatureOf>["parameters"] | null = null;
@@ -135,7 +135,7 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: null, arguments: prepared.value } };
+  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: operands.receiver, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
@@ -343,6 +343,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
+  let classQualifiers: Map<number, NonNullable<TirApplication["receiver"]>> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
   const indexes: (IndexDecision | undefined)[] = [];
@@ -448,7 +449,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       flows[position] = { embedding: decision.embedding, source: finalType(constraint.from, origin),
         destination: finalType(constraint.to, origin), role: constraint.role };
     } else if (constraint.kind === "member") {
-      if (constraint.access === "call" || decision.kind !== "member" || members[position] !== undefined)
+      if (decision.kind !== "member" || members[position] !== undefined
+        || (constraint.access === "call") !== (decision.member.location.kind === "method"))
         return callerDefect("a member access retains its one actual selected member decision", origin);
       const result = decision.refinement === null
         ? constraint.access === "write" ? decision.member.write : decision.member.read
@@ -525,6 +527,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       } else if (decision.kind === "deferred" && (decision.deferred.invocation.rule === "authored-candidate"
         || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
+      if (constraint.application.receiver !== null) {
+        const selected = decision.kind === "call" ? decision.application.api : decision.deferred.invocation.rule === "candidate"
+          ? decision.deferred.invocation.input.candidates[0]?.api : undefined;
+        if (selected === undefined) return callerDefect("a static call needs its actual selected method endpoint", origin);
+        const unit = { query: "elaborateBody", key: body.body };
+        let stopped: TypePublicationStop | null = null;
+        const qualifier = checkedClassCallQualifierOf(constraint.occurrence, selected.declaration,
+          { nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
+            admit: (work, records) => (stopped ??= admitTypePublicationStep(deps.typeWork, work, records)) === null });
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+        if (qualifier === null)
+          return notElaboratedYet("the exact dispatch and evaluation of a computed class-value qualifier", origin);
+        if (qualifier.node !== constraint.application.receiver.occurrence.node)
+          return callerDefect("a selected static call requires its actual checked class qualifier", origin);
+        const retain = admitTypePublicationStep(deps.typeWork, 1, classQualifiers === null ? 2 : 1);
+        if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, origin, unit);
+        (classQualifiers ??= new Map()).set(position, qualifier);
+      }
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
     } else if (constraint.kind === "construct") {
       const node = nodes[position];
@@ -1743,14 +1763,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           }
           read.members.add(position);
           const location = member.location;
-          const receiver = location.kind === "static" && location.qualifier === "name"
+          const receiver = (location.kind === "static" && location.qualifier === "name") ||
+            (location.kind === "method" && classQualifiers?.has(nodePosition(location.call.node)) === true)
             ? declarationNameExpression(node.expression) : expressionOf(node.expression);
           expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
               tsonic: { role: "property-name", key: member.key } }, tsonic };
         } else {
           const location = members[position]?.member.location;
-          if (location?.kind !== "static" || location.qualifier !== "name") visit(node.expression);
+          if (!(location?.kind === "static" && location.qualifier === "name") &&
+            !(location?.kind === "method" && classQualifiers?.has(nodePosition(location.call.node)) === true)) visit(node.expression);
         }
         return;
       case "NewExpression":
@@ -1776,7 +1798,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (application.kind === "deferred") selected = application;
           else {
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+              { receiver: classQualifiers?.get(position) ?? null, argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };
           }

@@ -775,9 +775,14 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
     const args = prepareTirArguments(scan, value.arguments, execution, null);
     return withPlan(prepareCallee(scan, value.callee, execution), callee => {
       const receiver = value.receiver;
+      if (receiver !== null) {
+        const stop = inventoryRecord(scan, 1);
+        if (stop !== null) return { kind: "refused", stop };
+      }
+      const qualifier = receiver === null ? null : { node: receiver.node };
       return { kind: "copied", value: image => {
         const selected = callee(image);
-        return { receiver, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
+        return { receiver: qualifier, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
       } };
     });
   });

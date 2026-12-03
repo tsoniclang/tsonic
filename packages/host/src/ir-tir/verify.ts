@@ -1,8 +1,8 @@
-import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
-import { checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
+import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
   checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
@@ -33,6 +33,21 @@ export interface TirSourceInventory {
   readonly typedOfSource: ReadonlyMap<HirNode, TirSyntaxOccurrence>;
   readonly ownNodes: readonly TirSyntaxOccurrence[];
   readonly nestedRoots: ReadonlySet<NodeId>;
+}
+
+function sourceClassQualifierOf<Stop extends object>(input: TirSemanticVerifierInput, admit: TirReadyReadAdmission<Stop>) {
+  let stopped: Stop | null = null;
+  return {
+    read: (call: NodeRef, method: DefId) => checkedClassCallQualifierOf(call, method, {
+      nodeOf: input.nodeOf, bindingOf: input.bindingOf, typeOf: type => input.types.terms[type],
+      itemOf: definition => {
+        const reference = input.declarationSourceOf(definition);
+        return reference?.kind === "item" && reference.value.owner === definition ? input.nodeOf(reference) : null;
+      },
+      admit: (work, records) => (stopped ??= admit({ kind: "source-field-proof", work, records })) === null,
+    }),
+    stop: () => stopped,
+  };
 }
 
 function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, boundary: TirSourceBoundary, admit: TirReadyReadAdmission<Stop>) {
@@ -1083,7 +1098,9 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   for (const node of structure.excluded)
     emit("kind-children-shape", node, "An excluded source expression cannot occupy a Typed syntax slot.");
   verifyBodylessParameters(input, structure.nodes, inventory.sourceNodes, emit);
-  verifyDeclarationNames(structure.nodes, inventory.sourceNodes, emit);
+  const classQualifier = sourceClassQualifierOf(input, admit);
+  const names = verifyDeclarationNames(structure.nodes, inventory.sourceNodes, classQualifier, admit, emit);
+  if (names !== null) return { kind: "resource-stop", stop: names };
   const semantics = collectTirSemantics(structure, body.body);
   verifyBodyRecords(body, inventory.original, emit);
   verifyClosedReferences(body.root, structure, input.types, input.diagnostics, emit);
@@ -1487,6 +1504,18 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         const original = originalApplication(inventory.sourceNodes.get(node.id));
         const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body.body, input.types, input.selectedNativeFacts, admit, emit);
         if (stop !== null) return { kind: "resource-stop", stop };
+        if (call.receiver !== null || original?.receiver != null) {
+          const actual = classQualifier.read({ body: body.body, node: node.id }, call.callee.decision.api.declaration);
+          const stopped = classQualifier.stop();
+          if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+          const callee = node.kind === "CallExpression" ? unparenthesizedExpression<TypedPhase>(node.expression) : null;
+          const member = callee?.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
+            && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
+          if (actual === null || actual.node !== call.receiver?.node
+            || signature.receiver !== null || member?.location.kind !== "method" || member.location.call.body !== body.body
+            || member.location.call.node !== node.id || member.primary !== call.callee.decision.api.declaration)
+            emit("call-endpoints", node, "a static call requires its actual checked qualifier and no physical receiver");
+        }
         for (const mapping of call.callee.decision.parameters) {
           if (mapping.kind !== "reference-argument") continue;
           const paid = admit({ kind: "row" });
@@ -1865,7 +1894,8 @@ export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
     verifyOccurrenceRole(node, original, emit);
   }
   verifyBodylessParameters(input, structure.nodes, sourceNodes, emit);
-  verifyDeclarationNames(structure.nodes, sourceNodes, emit);
+  const names = verifyDeclarationNames(structure.nodes, sourceNodes, sourceClassQualifierOf(input, admit), admit, emit);
+  if (names !== null) return { kind: "resource-stop", stop: names };
   const target: TirBindingTarget = { kind: "module", module: module.module };
   const types = verifyTypePayload(input, target, structure, visit => input.bindingScopesOf(target, module, visit),
     declarationOf, emit, appendViolation, admit);

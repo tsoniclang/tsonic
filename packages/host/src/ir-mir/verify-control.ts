@@ -787,8 +787,15 @@ export function verifySelections(
         const chain = constructionChain(source.node.id, plan);
         if (chain.actions.has(selected.placement)) report("operation-selected", site);
         else chain.actions.set(selected.placement, block);
-      } else if (block.terminator.callee.kind !== "body") callee(block.terminator.callee.resolution, source, site);
-      else {
+      } else if (block.terminator.callee.kind !== "body") {
+        const syntax = source?.node;
+        if (syntax?.kind === "CallExpression" && "application" in syntax.tsonic && syntax.tsonic.application.kind === "decided"
+          && syntax.tsonic.application.decision.receiver !== null) {
+          if (!admitWork(meter, 1)) return violations;
+          if (block.terminator.callee.kind !== "direct" || block.terminator.receiver !== null) report("call-receiver-exact", site);
+        }
+        callee(block.terminator.callee.resolution, source, site);
+      } else {
         const selected = block.terminator.callee;
         if (source !== undefined && !source.bodies.has(selected.instance.body)
           && !parameterDefaults.has(selected.instance.body)) report("operation-selected", site);

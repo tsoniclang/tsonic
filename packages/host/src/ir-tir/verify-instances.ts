@@ -1,10 +1,10 @@
-import type { BodyId, DefId, LocalId, LocalRef, NodeId } from "../ids/contract.js";
+import type { BodyId, DefId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract.js";
 import { diagnosticIdentityKey, unitPositionData } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { Cause } from "../diag/contract.js";
 import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
-import type { CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
+import type { CheckedClassCallQualifier, CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
 import { checkedClassMemberTemplateOf, childrenOfSyntax, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
@@ -48,9 +48,12 @@ const causeIdentity = (cause: Cause): string => cause.kind === "diagnostic"
   ? diagnosticIdentityKey(cause.diagnostic)
   : encodeKey([cause.unit.request.query, cause.unit.request.key, unitPositionData(cause.unit.position)]);
 
-export const verifyDeclarationNames = (
-  nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">, emit: TirOccurrenceEmit,
-): void => {
+export const verifyDeclarationNames = <Stop extends object>(
+  nodes: readonly TirNode[], originals: Pick<ReadonlyMap<NodeId, HirNode>, "get">,
+  classQualifier: { readonly read: (call: NodeRef, method: DefId) => CheckedClassCallQualifier | null;
+    readonly stop: () => Stop | null },
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
+): Stop | null => {
   const parents = new Map<NodeId, Extract<TirNode, { readonly kind: "PropertySignature" | "MethodSignature" }>>();
   const eligible = new Set<NodeId>();
   const markName = (root: TirNode): void => {
@@ -69,6 +72,41 @@ export const verifyDeclarationNames = (
       && node.tsonic.selection.kind === "decided") {
       const location = node.tsonic.selection.decision.decision.location;
       if (location.kind === "static" && location.qualifier === "name") markName(node.expression);
+    }
+    if (node.kind === "CallExpression" && "application" in node.tsonic) {
+      const application = node.tsonic.application;
+      const deferred = application.kind === "deferred" ? application.deferred.invocation : null;
+      const operand = deferred?.rule === "candidate" && deferred.input.kind === "call" ? deferred.input.receiver?.component : undefined;
+      const receiver = application.kind === "decided" ? application.decision.receiver?.node
+        : operand?.kind === "body" ? operand.value.node : undefined;
+      if (receiver !== undefined) {
+        let callee = node.expression;
+        while (callee.kind === "ParenthesizedExpression") {
+          const paid = admit({ kind: "row" });
+          if (paid !== null) return paid;
+          callee = callee.expression;
+        }
+        if (callee.kind === "PropertyAccessExpression" && callee.expression.id === receiver
+          && callee.tsonic.role === "value" && callee.tsonic.selection.kind === "decided") {
+          const member = callee.tsonic.selection.decision.decision;
+          if (member.location.kind === "method" && member.location.call.node === node.id) {
+            if (application.kind === "decided") {
+              markName(callee.expression);
+            } else if (operand?.kind === "body" && operand.value.body === member.location.call.body
+              && deferred?.rule === "candidate" && deferred.input.candidates.length === 1) {
+              const paid = admit({ kind: "row" });
+              if (paid !== null) return paid;
+              const method = deferred.input.candidates[0]?.api.declaration;
+              if (method !== undefined && method === member.primary) {
+                const qualifier = classQualifier.read(member.location.call, method);
+                const stopped = classQualifier.stop();
+                if (stopped !== null) return stopped;
+                if (qualifier?.node === receiver) markName(callee.expression);
+              }
+            }
+          }
+        }
+      }
     }
     if (node.kind !== "ComputedPropertyName" || node.tsonic.kind !== "declaration") continue;
     const checked = originals.get(node.id);
@@ -105,6 +143,7 @@ export const verifyDeclarationNames = (
   for (const node of nodes) if (node.tsonic !== null && "role" in node.tsonic
     && node.tsonic.role === "declaration-name-expression" && !eligible.has(node.id))
     emit("occurrence-role", node, "a nonexecuting name-expression role cannot replace an executable value or member decision");
+  return null;
 };
 
 export const verifyBodylessParameters = (

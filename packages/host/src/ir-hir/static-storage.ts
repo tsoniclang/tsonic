@@ -1,10 +1,10 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode, VisitCheckedClassInitializers } from "./contract.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode, VisitCheckedClassInitializers } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { ordinaryObjectRepresentation } from "./storage.js";
 
-function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRead): boolean | null {
+function className(node: HirNode, definition: DefId, read: Pick<CheckedSourceObjectRead, "bindingOf" | "admit">): boolean | null {
   let current = node;
   while (current.kind === "ParenthesizedExpression") {
     if (!read.admit(1, 0)) return null;
@@ -29,6 +29,60 @@ function className(node: HirNode, definition: DefId, read: CheckedSourceObjectRe
   }
   return false;
 }
+
+export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurrence, declaration, read) => {
+  if (!read.admit(1 + occurrence.body.length, 0)) return null;
+  const call = read.nodeOf({ kind: "body", value: occurrence });
+  if (call?.kind !== "CallExpression" || call.id !== occurrence.node || call.questionDotToken !== null
+    || call.tsonic.application.kind !== "available" || call.tsonic.application.value.kind !== "call") return null;
+  const applied = call.tsonic.application.value;
+  if (applied.receiver === null || !read.admit(1, 0)) return null;
+  let access = call.expression;
+  while (access.kind === "ParenthesizedExpression") {
+    if (!read.admit(1, 0)) return null;
+    access = access.expression;
+  }
+  if (access.kind !== "PropertyAccessExpression" || access.questionDotToken !== null || access.tsonic.role !== "value"
+    || access.tsonic.origins.kind !== "available" || !read.admit(1, 0)) return null;
+  const receiver = access.expression;
+  const node = receiver.id;
+  if (node !== applied.receiver || !read.admit(1 + occurrence.body.length, 0)
+    || read.nodeOf({ kind: "body", value: { body: occurrence.body, node } }) !== receiver) return null;
+  const phase = receiver.tsonic;
+  const value = phase !== null && "value" in phase ? phase.value : phase;
+  if (value === null || !("views" in value) || value.views.read.kind !== "available" || !read.admit(1, 0)) return null;
+  const type = read.typeOf(value.views.read.value);
+  if (type?.kind !== "declared" || type.facet !== "value" || type.extent !== null || type.arguments.length !== 0
+    || !read.admit(1 + type.definition.length, 0)) return null;
+  const owner = read.itemOf(type.definition);
+  if (owner?.kind !== "ClassDeclaration" && owner?.kind !== "ClassExpression" || owner.tsonic.definition !== type.definition) return null;
+  let found = false;
+  const origins = access.tsonic.origins.value;
+  for (let position = 0; position < origins.length; position += 1) {
+    if (!read.admit(1, 0)) return null;
+    const origin = origins[position];
+    if (origin?.kind !== "declared") continue;
+    if (!read.admit(declaration.length + origin.declaration.length, 0)) return null;
+    if (origin.declaration === declaration) { found = true; break; }
+  }
+  if (!found || !read.admit(1 + declaration.length, 0)) return null;
+  const method = read.itemOf(declaration);
+  if (method?.kind !== "MethodDeclaration" || method.tsonic.definition !== declaration || !read.admit(1, 0)) return null;
+  const parent = method.tsonic.parent;
+  if (parent === null || !read.admit(1 + parent.length, 0)) return null;
+  const declaring = parent === type.definition ? owner : read.itemOf(parent);
+  if (declaring?.kind !== "ClassDeclaration" && declaring?.kind !== "ClassExpression" || declaring.id !== method.parent
+    || declaring.tsonic.definition !== parent || declaring.origin.module !== method.origin.module) return null;
+  const modifiers = method.modifiers?.nodes;
+  let staticMethod = false;
+  if (modifiers !== undefined) for (let position = 0; position < modifiers.length; position += 1) {
+    if (!read.admit(1, 0)) return null;
+    if (modifiers[position]?.kind === "StaticKeyword") { staticMethod = true; break; }
+  }
+  if (!staticMethod) return null;
+  const named = className(receiver, type.definition, read);
+  return named !== true || !read.admit(1, 1) ? null : { node };
+};
 
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {
   if (!admit()) return null;

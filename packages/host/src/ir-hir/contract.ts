@@ -4084,16 +4084,21 @@ export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPh
   { readonly read: TyId | null; readonly write: TyId } | null;
 export type CheckedVariableStorageOf = (declaration: VariableDeclaration<CheckedPhase>) => TyId | null;
 
-export interface CheckedSourceStorageRead extends HirBindingViews {
-  readonly bodyOf: (body: BodyId) => HirBody | null;
+export interface CheckedSourceRead extends HirBindingViews {
   readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
   readonly itemOf: (definition: DefId) => HirNode | null;
   readonly admit: (work: number, records: number) => boolean;
 }
 
-export interface CheckedSourceObjectRead extends CheckedSourceStorageRead {
+export interface CheckedSourceStorageRead extends CheckedSourceRead {
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+}
+
+export interface CheckedSourceTypeRead extends CheckedSourceRead {
   readonly typeOf: (type: TyId) => TypeTerm | undefined;
 }
+
+export interface CheckedSourceObjectRead extends CheckedSourceStorageRead, CheckedSourceTypeRead {}
 
 export interface CheckedClassStaticField {
   readonly occurrence: NodeRef;
@@ -4104,6 +4109,11 @@ export interface CheckedClassStaticField {
 }
 
 export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
+export interface CheckedClassCallQualifier {
+  readonly node: NodeId;
+}
+export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
+  read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
 export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,

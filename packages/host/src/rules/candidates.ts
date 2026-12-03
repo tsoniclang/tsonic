@@ -24,7 +24,8 @@ export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenc
   if (candidate === undefined || input.candidates.length !== 1)
     return notDecidedYet("native ordered applicability over multiple or missing candidates", origin);
   if (candidate.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", origin);
-  return completeCandidate(deps, input, originalCandidate(deps, input, candidate, origin), occurrence, origin, null, referenceArgument, work, false);
+  const prepared = originalCandidate(deps, input, candidate, origin, work);
+  return "kind" in prepared ? prepared : completeCandidate(deps, input, prepared, occurrence, origin, null, referenceArgument, work, false);
 }
 
 interface PreparedCandidate {
@@ -36,9 +37,21 @@ interface PreparedCandidate {
 
 type CallOperands = Omit<CandidateInput, "context" | "candidates">;
 
-function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, origin: Origin): PreparedCandidate {
-  if (input.kind !== "call" || input.receiver !== null)
+function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: CallOfferSelection, origin: Origin, work: RuleWork):
+  PreparedCandidate | Extract<Result<never>, { readonly kind: "refused" }> {
+  if (input.kind !== "call")
     return notDecidedYet("the selected argument and receiver application contributions", origin);
+  const receiver = input.receiver;
+  if (receiver !== null) {
+    const admission = admitTypePublicationStep(work.typeWork, 2);
+    if (admission !== null) return refuseTypeConstruction(work.typeWork, admission, origin, work.unit);
+    const carrier = readType(deps.types, receiver.type);
+    if (carrier.kind !== "declared" || carrier.facet !== "value")
+      return notDecidedYet("the selected instance receiver and runtime method dispatch", origin);
+    if (carrier.arguments.length !== 0 || carrier.extent !== null
+      || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
+      return callerDefect("a class-value qualifier supplies neither instance arguments nor a Self binding", origin);
+  }
   const signature = readSignature(deps.types, candidate.apiSignature);
   const original = candidate.api.signature === signature.id ? signature : readSignature(deps.types, candidate.api.signature);
   const split = candidate.advertised.declaration !== candidate.api.declaration;
@@ -57,7 +70,15 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
     return notDecidedYet("the native applicability of a receiver, formal or generic candidate", origin);
   const callee = readType(deps.types, input.callee.type);
   const valueSignature = split ? candidate.advertised.signature : original.typeParameters.length !== 0 ? original.id : signature.id;
-  if (callee.kind !== "callable" || !callee.calls.includes(valueSignature))
+  if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
+  let contains = false;
+  if (receiver === null) contains = callee.calls.includes(valueSignature);
+  else for (let position = 0; position < callee.calls.length; position += 1) {
+    const row = admitTypePublicationStep(work.typeWork);
+    if (row !== null) return refuseTypeConstruction(work.typeWork, row, origin, work.unit);
+    if (callee.calls[position] === valueSignature) { contains = true; break; }
+  }
+  if (!contains)
     return callerDefect("the callee must contain its actual callable value signature", origin);
   return { candidate, signature, original, advertised };
 }
@@ -373,8 +394,10 @@ export function replayAuthoredCandidate(deps: RulesDeps, input: AuthoredCandidat
   work: RuleWork): CallOfferPressure<ApplicationDecision> {
   const { context: { origin, occurrence } } = input;
   const operands = { kind: "call", callee: input.callee, receiver: null, typeArguments: [], arguments: input.arguments } satisfies CallOperands;
-  return orderedPressure(deps, operands, origin, work, candidate =>
-    completeCandidate(deps, operands, originalCandidate(deps, operands, candidate, origin), occurrence, origin, null, referenceArgument, work, true));
+  return orderedPressure(deps, operands, origin, work, candidate => {
+    const prepared = originalCandidate(deps, operands, candidate, origin, work);
+    return "kind" in prepared ? prepared : completeCandidate(deps, operands, prepared, occurrence, origin, null, referenceArgument, work, true);
+  });
 }
 
 function commonAuthoredResult(deps: RulesDeps, authored: AuthoredExecutableOffers, origin: Origin, work: RuleWork): Result<TyId> {
@@ -626,7 +649,8 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
         if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", origin);
         if (provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
           return callerDefect("a native application must retain its actual selected bodyless provider endpoint", origin);
-        const prepared = originalCandidate(deps, operands, candidate, origin);
+        const prepared = originalCandidate(deps, operands, candidate, origin, input);
+        if ("kind" in prepared) return prepared;
         const type = prepared.advertised.result;
         let dependent = false;
         if (scoped && authored === null) {

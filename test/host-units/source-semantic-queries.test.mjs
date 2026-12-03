@@ -345,7 +345,7 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
     const read = [];
     const result = pipelineWiring.elaborate.elaborateSelectedCall({
       signatureOf: signature => index.types.signatures[signature], typeWork: work,
-    }, application.callee.decision, run.tir.bindings, { argumentAt: authored => {
+    }, application.callee.decision, run.tir.bindings, { receiver: null, argumentAt: authored => {
       assert.equal(authored, 0);
       return { kind: "spread", expression: sourcePart.expression, tuple: { length: sourcePart.tuple.length,
         typeAt: position => { read.push(position); return sourcePart.tuple[position]; },
@@ -4534,6 +4534,67 @@ test("actual selected member constraints retain their checked origins and distin
   assert.equal(exact.kind, "done");
   assert.equal(exact.value.kind, "ok");
   assert.deepEqual(exact.value.value.constraints, generated.value.value.constraints);
+});
+
+test("qualified static method applications retain the actual method binding without passing an instance receiver", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const box = `class Box<Item> {
+    static choose<Value>(value:Value):Value { return value; }
+  }`;
+  const input = analysisInput(fixture, "sdk-minimal", `${box}
+  export function named(flag:boolean):boolean { return Box.choose<boolean>(flag); }
+  function relay<Value>(value:Value):Value { return (Box).choose<Value>(value); }
+  export function selected(value:string):string { return relay<string>(value); }`, ["named", "selected"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const { index, modules } = result.value;
+  const module = modules.find(chapter => chapter.module === input.snapshot.entryPoint);
+  const chosen = [];
+  for (const name of ["named", "relay"]) {
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${name}]`));
+    assert.ok(body);
+    const call = body.tir.root.statements.nodes[0].expression;
+    const application = call.tsonic.application.decision;
+    assert.deepEqual(application.receiver, { node: call.expression.expression.id });
+    assert.equal(call.expression.expression.tsonic.role, "declaration-name-expression");
+    assert.match(application.callee.decision.api.declaration, /;Box\/choose\]$/u);
+    assert.deepEqual(application.callee.decision.bindings.classBindings, []);
+    assert.deepEqual(application.callee.decision.bindings.selfBindings, []);
+    const bindings = application.callee.activation.bindings.bindings;
+    assert.equal(bindings.methodBindings.length, 1);
+    const bound = bindings.methodBindings[0];
+    assert.equal(bound.kind, "bound");
+    assert.equal(application.callee.decision.result, bound.type);
+    chosen.push(bound.type);
+    const calls = body.mir.blocks.filter(block => block.terminator.kind === "call").map(block => block.terminator);
+    assert.equal(calls.length, 1);
+    const [terminal] = calls;
+    assert.equal(terminal.callee.resolution.decision.api.declaration, application.callee.decision.api.declaration);
+    assert.deepEqual([terminal.callee.kind, terminal.receiver], ["direct", null]);
+    assert.equal(terminal.tir.node, call.id);
+    const text = printTir(body.tir);
+    const decoded = parseTir(text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printTir(decoded.value) === text, true);
+    const bare = text.replace(`ClassCallQualifier(node=n:${application.receiver.node})`, `n:${application.receiver.node}`);
+    assert.notEqual(text, bare);
+    assert.equal(parseTir(bare).kind, "invalid-text");
+  }
+  assert.notEqual(chosen[0], chosen[1]);
+  const text = printModuleBodies(index, module);
+  const decoded = parseModuleBodies(index, text);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printModuleBodies(index, decoded.value) === text, true);
+  const held = analysisInput(fixture, "sdk-minimal", `${box}
+    function effect(value:string):string { return value; }
+    export function held(box:typeof Box, value:string):string {
+      return (effect(value), box).choose<string>(effect(value));
+    }`, ["held"]);
+  assert.throws(() => analyzeHostProgram(held), error => error.cause?.owner === "elaborate"
+    && error.cause?.message === "not elaborated yet: the exact dispatch and evaluation of a computed class-value qualifier");
 });
 
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {

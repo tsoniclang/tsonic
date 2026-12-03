@@ -3,13 +3,13 @@ import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeRef, SourceNodeRef } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import type { ParameterMapping, PlacedSignature } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { TirBody } from "../ir-tir/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, fixedFormalCount, instanceKey, readSignature, signatureRequestKey } from "../ir-types/index.js";
+import { artifactBindingsKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
@@ -239,8 +239,15 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const captured = original.tsonic.application.value;
       const decision = callee.decision;
       const activation = callee.activation;
-      if (captured.kind !== "call" || captured.receiver !== null
+      if (captured.kind !== "call"
         || (activation === null ? decision.api.body !== null : activation.body !== decision.api.body)) return null;
+      if (captured.receiver !== null && checkedClassCallQualifierOf(at, decision.api.declaration, {
+        nodeOf: sources.nodeOf, bindingOf: source.bindingOf, typeOf: type => readType(source.types, type),
+        itemOf: definition => {
+          const item = sources.declarationSourceOf(definition);
+          return item?.kind !== "item" || item.value.owner !== definition ? null : sources.nodeOf(item);
+        }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
+      }) === null) return null;
       const signatureRead = chargeWork(account, 1);
       if (signatureRead !== null) return null;
       const checked = sources.bodies.get(body.body);

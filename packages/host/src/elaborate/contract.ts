@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, Result, UnitRef, UnitRequest } from "../diag/contract.js";
 import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, NominalDefinition, SignatureOf, TypeOf, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
+import type { CheckedClassCallQualifier, CheckedLayoutAlias, CheckedPhase, CheckedTypingCut, CheckedTypingCuts, EnumMember, HirBindingViews, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ConstraintSet, FlowRole, RuleTable, SelectedEmbedding, Solution } from "../ir-infer/contract.js";
 import type { CompletedConversionDecision, StaticStorageOf, TirApplication, TirBody, TirDefaultInitializer, TypedPhase } from "../ir-tir/contract.js";
 
@@ -70,6 +70,7 @@ export interface SelectedCallDeps {
 }
 
 export interface SelectedCallOperands {
+  readonly receiver: CheckedClassCallQualifier | null;
   readonly argumentAt: (position: number) =>
     | { readonly kind: "value"; readonly expression: NodeId }
     | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: {
