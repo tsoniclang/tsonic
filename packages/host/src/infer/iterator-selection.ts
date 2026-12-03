@@ -64,8 +64,10 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
           return callerDefect("ResumeSolveGroup", "iteration must retain its actual zero-operand call geometry");
       }
       const bindings = call.request.bindings.bindings;
-      const expected = readSignature(deps.types, original.signature).result;
-      if (signature.result === expected) return next({ endpoint: call.endpoint, signature: signature.id, bindings });
+      const expected = readSignature(deps.types, original.signature);
+      if (signature === expected) return next({ endpoint: call.endpoint, signature: signature.id, bindings });
+      if (signature.result === expected.result)
+        return callerDefect("ResumeSolveGroup", "iteration requires its actual checked callable signature");
       const project = admitTypePublicationStep(typeWork, 2, 6);
       if (project !== null) return refuse(refuseTypeConstruction(typeWork, project, origin, unit));
       if (readType(deps.types, signature.result).kind !== "alias-application")
@@ -74,8 +76,7 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
       const projected: IteratorSolveContinuation<State> = { resume: answer => {
         const before = admitTypePublicationStep(typeWork, 4);
         if (before !== null) return refuse(refuseTypeConstruction(typeWork, before, origin, unit));
-        if (answer.kind !== "iterator-result" || answer.request !== selection || answer.signature.result !== expected
-          || readSignature(deps.types, answer.signature.id) !== answer.signature || answer.signature.declaration !== signature.declaration)
+        if (answer.kind !== "iterator-result" || answer.request !== selection || answer.signature !== expected)
           return callerDefect("ResumeSolveGroup", "iteration requires the actual pending alias result projection");
         return next({ endpoint: call.endpoint, signature: answer.signature.id, bindings });
       } };

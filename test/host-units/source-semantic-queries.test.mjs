@@ -4816,6 +4816,20 @@ test("selected iterator verifies the exact calls and each reached result arm in 
     interface Cursor { next(): Item | Finished; return?(): Finished; }
     interface Stream { [Symbol.iterator](): Cursor; }
   `;
+  const withoutRest = (types, limits, signature) => {
+    assert.equal(signature.parameters.some(formal => formal.kind === "rest"), true);
+    const table = fixture.types.viewTypes(types);
+    const alternate = fixture.types.internTypeGraph({
+      types, work: fixture.types.createTypePublicationWork(limits),
+    }, {
+      typeBase: table.terms.length, signatureBase: table.signatures.length, terms: [],
+      signatures: [{ ...signature, parameters: [] }],
+    });
+    assert.equal(alternate.kind, "complete");
+    const [peer] = alternate.value.signatures;
+    assert.notEqual(peer, signature.id);
+    return fixture.types.readSignature(types, peer);
+  };
   const solve = (native, crossed) => {
     const input = analysisInput(fixture, "es2024", `
     ${native ? "" : structural}
@@ -4857,6 +4871,8 @@ test("selected iterator verifies the exact calls and each reached result arm in 
           assert.deepEqual(answer.signature.parameters, request.signature.parameters);
           projected.push(role);
           selected.signature = answer.signature.id;
+          if (crossed === "signature")
+            return resume(deps, paused, [{ ...answer, signature: withoutRest(types, input.limits.instantiation, answer.signature) }]);
           return resume(deps, paused, [crossed === "result" ? { ...answer, request: { ...request } } : answer]);
         }
         assert.equal(answer.kind, "iterator-call");
@@ -4894,7 +4910,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         assert.throws(run, /iteration requires the actual pending role answer/u);
         assert.deepEqual(reached.map(row => row.role), ["acquire"]);
         assert.deepEqual(projected, []);
-      } else if (crossed === "result") {
+      } else if (crossed === "result" || crossed === "signature") {
         assert.throws(run, /iteration requires the actual pending alias result projection/u);
         assert.deepEqual(reached.map(row => row.role), ["acquire", "next"]);
         assert.deepEqual(projected, ["next"]);
@@ -4998,6 +5014,17 @@ test("selected iterator verifies the exact calls and each reached result arm in 
         const yielding = resultArms.find(arm => arm.value !== null && arm.done.kind === "read");
         const completed = resultArms.find(arm => arm.value === null && arm.done.kind === "read");
         assert.ok(yielding && completed);
+        if (native) {
+          const call = plan.calls.next;
+          const actualSignature = fixture.types.readSignature(types, call.signature);
+          const peer = withoutRest(types, input.limits.instantiation, actualSignature);
+          const sourceCalls = plan.calls;
+          try {
+            plan.calls = { ...sourceCalls, next: { ...call, signature: peer.id } };
+            assert.equal(verifyBody(authority, body).some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
+              part.kind === "text" && part.value === "an iterator must retain its actual selected next endpoint and signature")), true);
+          } finally { plan.calls = sourceCalls; }
+        }
         try {
           plan.results = resultArms.map(arm => arm === yielding
             ? { ...arm, done: { ...arm.done, member: { ...arm.done.member, declaration: completed.done.member.declaration } } } : arm);
@@ -5015,6 +5042,7 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   solve(false, "call");
   solve(true, null);
   solve(true, "result");
+  solve(true, "signature");
 });
 
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {

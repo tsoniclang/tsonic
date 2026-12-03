@@ -43,7 +43,8 @@ export const projectIteratorResult: ProjectIteratorResult = (input, request, uni
   if (call.request.bindings.kind !== "instantiated" || signature.kind !== "call"
     || signature.declaration !== call.endpoint.declaration || readSignature(types, signature.id) !== signature)
     throw new TypeError("decls: iterator result projection requires its completed applied declaration signature");
-  const expected = readSignature(types, call.original.signature).result;
+  const observed = readSignature(types, call.original.signature);
+  const expected = observed.result;
   let selected = signature.result;
   if (selected === expected) throw new TypeError("decls: an iterator result projection requires a reached alias");
   let environment = call.request.bindings.bindings;
@@ -104,7 +105,10 @@ export const projectIteratorResult: ProjectIteratorResult = (input, request, uni
   const final = admit(8, 1);
   if (final !== null) return stopped(final);
   const resolved = constructSignature(deps, signatureWithResult(signature, selected), unit, origin);
-  return resolved.kind === "refused" ? resolved : ready({ kind: "projected", signature: resolved.value });
+  if (resolved.kind === "refused") return resolved;
+  if (resolved.value !== observed)
+    throw new TypeError("decls: the projected iterator signature must match its actual checked application");
+  return ready({ kind: "projected", signature: resolved.value });
 };
 
 function signatureWithResult(signature: Signature, result: Signature["result"]) {

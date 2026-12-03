@@ -54,9 +54,7 @@ function iterationReferences(input: InferVerificationInput, constraint: Protocol
     if (endpoint.role === "advertised" || endpoint.declaration !== original.declaration.owner || !actualEndpoint(input, endpoint, endpoints))
       emit(output, "endpoint-agreement", site, role);
     const row = ordinal(signature) ? input.types.signatures[signature] : undefined;
-    const observed = ordinal(original.signature) ? input.types.signatures[original.signature] : undefined;
-    if (row?.kind !== "call" || row.declaration !== endpoint.declaration
-      || observed?.kind !== "call" || row.result !== observed.result
+    if (row?.kind !== "call" || signature !== original.signature || row.declaration !== endpoint.declaration
       || row.parameters.some(formal => formal.kind !== "rest" && !formal.acceptsOmission))
       emit(output, "operation-types", site, role);
   };

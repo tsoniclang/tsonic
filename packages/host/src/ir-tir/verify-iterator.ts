@@ -66,10 +66,9 @@ export function verifyIterator<Stop extends object>(input: TirSemanticVerifierIn
       }
     }
     const declared = input.types.signatures[actual.signature];
-    const applied = input.types.signatures[observed.signature];
-    if (!belongs || declaration === null || declared?.kind !== "call" || applied?.kind !== "call"
-      || declared.declaration !== definition || applied.declaration !== definition || declared.result !== applied.result) {
-      emit("protocol-total", node, "an iterator must retain its actual selected " + role + " endpoint and result");
+    if (!belongs || declaration === null || actual.signature !== observed.signature || declared?.kind !== "call"
+      || declared.declaration !== definition) {
+      emit("protocol-total", node, "an iterator must retain its actual selected " + role + " endpoint and signature");
       return null;
     }
     for (let ordinal = 0; ordinal < declared.parameters.length; ordinal += 1) {
