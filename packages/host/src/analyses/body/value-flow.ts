@@ -20,7 +20,7 @@ import { appliedOrigins, isOriginFreeProduct, joinOrigins, valueKind } from "./v
 import type { OpenCallTransport, ReadCallBoundary } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
-import type { CreatedReturns } from "./created-results.js";
+import type { CreatedReturn, CreatedReturns } from "./created-results.js";
 
 export interface CurrentValues {
   readonly origins: readonly OriginsId[];
@@ -345,11 +345,19 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     const retained = chargeResultEntries(deps.account, 1);
     return retained ?? { kind: "complete", value: withValues(state, state.origins, state.contents, fields) };
   };
-  const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>): DataflowResult<CurrentValues> => {
+  const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
+    created: CreatedReturn | null): DataflowResult<CurrentValues> => {
     if (projected === null || operation.destination === null) return { kind: "complete", value: state };
-    const erased = projected.forget(state.projected ?? null, operation.destination);
-    if (erased.kind !== "complete") return erased;
-    const fields = projected.initialize(erased.value, operation);
+    let selected: "unknown" | null = null;
+    if (created?.presentCreated === true && objectValues !== null) {
+      const work = chargeWork(deps.account, 2);
+      if (work !== null) return work;
+      const base = input.mir.places[operation.destination]?.base;
+      if (base?.kind === "local" && objectValues.get(base.local) === "reference") selected = "unknown";
+    }
+    const bound = projected.rebind(state.projected ?? null, operation.destination, selected);
+    if (bound.kind !== "complete") return bound;
+    const fields = projected.initialize(bound.value, operation);
     return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
   };
   return {
@@ -443,7 +451,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (typeof origins !== "number") return false;
         written[local] = origins;
         const contents = tracked.has(local) ? currentContent(deps, from.contents, local, true) : null;
-        const projection = projected?.forget(from.projected ?? null, exception);
+        const projection = projected?.rebind(from.projected ?? null, exception, null);
         return (contents === null || contents.kind === "complete")
           && (projection === undefined || projection.kind === "complete")
           && edge(target, withValues(from, written, contents?.value ?? from.contents, projection?.value));
@@ -465,7 +473,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         written[local] = origins;
         const contents = tracked.has(local) ? currentContent(deps, state.contents, local, true) : null;
         if (contents !== null && contents.kind !== "complete") return outgoing;
-        const projection = projected?.fresh(state.projected ?? null, terminator.destination);
+        const projection = projected?.rebind(state.projected ?? null, terminator.destination, "empty");
         if (projection !== undefined && projection.kind !== "complete") return outgoing;
         if (edge(terminator.next, withValues(state, written, contents?.value ?? state.contents, projection?.value)))
           failure(terminator.unwind, state, () => originsId(0));
@@ -521,7 +529,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
               destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, createdReturn?.producer ?? null);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator);
+            const returned = afterReturn(applied.value, terminator, createdReturn);
             if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
           }
           if (unwind !== null) {
@@ -532,7 +540,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", state, values, admit,
               exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, null);
             if (applied.kind !== "complete") return outgoing;
-            const projection = place === null ? undefined : projected?.forget(state.projected ?? null, place);
+            const projection = place === null ? undefined : projected?.rebind(state.projected ?? null, place, null);
             if (projection !== undefined && projection.kind !== "complete") return outgoing;
             const incoming = projection === undefined ? applied : keepFields(applied.value, projection.value);
             if (incoming.kind !== "complete") return outgoing;
@@ -567,7 +575,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (contents.kind !== "complete") return outgoing;
         if (chargeResultEntries(account, 1) !== null) return outgoing;
         next = withValues(next, next.origins, contents.value);
-        const returned = afterReturn(next, terminator);
+        const returned = afterReturn(next, terminator, null);
         if (returned.kind === "complete") edge(terminator.next, returned.value);
       }
       return outgoing;

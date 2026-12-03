@@ -3487,6 +3487,24 @@ test("scalar fields of local allocations follow held references, not allocation 
   assert.equal(executed.origins.writes.some(row => row.destination === "member" && row.targets.length === 2), true);
   assert.equal(executed.arena.cells.length, 0, "the scalar field of a body-local referent is not the holder's cell");
 
+  const placed = compile("flag:boolean;", `
+    const item = new Box();
+    let alias:Box; alias = item;
+    item.flag = true;
+    return alias.flag;
+  `).result;
+  assert.equal(placed.kind, "ok", JSON.stringify(placed.diagnostics));
+  const caller = placed.value.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.params.length === 1);
+  const [placedFacts] = caller.facts;
+  const memberWrite = placedFacts.origins.writes.find(row => row.destination === "member");
+  assert.equal(memberWrite.targets.length, 1);
+  const held = placedFacts.arena.boundProducers[memberWrite.targets[0]];
+  const producer = placedFacts.arena.producers[held.producer];
+  assert.equal(producer.kind, "call-result");
+  assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body"
+    && row.terminator.tir.node === producer.at.node), true);
+  assert.equal(placedFacts.arena.cells.length, 0);
+
   for (const [body, readText] of [
     [branch(false), "observer.flag"],
     ["let item:Box; item = new Box(); return item.flag;", "item.flag"],

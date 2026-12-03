@@ -9,6 +9,7 @@ import type { HeldProjections } from "./projection-effects.js";
 
 interface HeldReference {
   readonly initialized: ReadonlySet<ProjectionPathId>;
+  readonly initialContents: "empty" | "unknown";
 }
 
 export type ProjectedState = ReadonlyMap<LocalId, HeldReference> | null;
@@ -19,10 +20,9 @@ export interface ProjectedFields {
   readonly join: typeof join;
   readonly equal: typeof equal;
   readonly initialize: (state: ProjectedState, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowResult<ProjectedState>;
-  readonly fresh: (state: ProjectedState, place: PlaceId) => DataflowResult<ProjectedState>;
-  readonly forget: (state: ProjectedState, place: PlaceId) => DataflowResult<ProjectedState>;
+  readonly rebind: (state: ProjectedState, place: PlaceId, contents: HeldReference["initialContents"] | null) => DataflowResult<ProjectedState>;
   readonly statement: (state: ProjectedState, statement: MirStatement) => DataflowResult<ProjectedState>;
-  readonly read: (state: ProjectedState, field: Field) => DataflowResult<"initialized" | "uninitialized" | "outside">;
+  readonly read: (state: ProjectedState, field: Field) => DataflowResult<"initialized" | "uninitialized" | "unknown" | "outside">;
 }
 
 function complete(value: ProjectedState): DataflowResult<ProjectedState> {
@@ -49,7 +49,7 @@ function store(account: DataflowAccount, state: ReadonlyMap<LocalId, HeldReferen
   if (stopped !== null) return stopped;
   const initialized = new Set(held.initialized);
   initialized.add(path);
-  const updated = { initialized };
+  const updated = { initialized, initialContents: held.initialContents };
   const next = new Map<LocalId, HeldReference>();
   for (const [slot, reference] of state) next.set(slot, reference === held ? updated : reference);
   return complete(next);
@@ -83,7 +83,7 @@ function join(account: DataflowAccount, first: ProjectedState, second: Projected
         if (kept !== null) return kept;
         initialized.add(field);
       }
-      group = { initialized };
+      group = { initialized, initialContents: left.initialContents === right.initialContents ? left.initialContents : "unknown" };
       if (matches === undefined) {
         matches = new Map();
         partitions.set(left, matches);
@@ -104,7 +104,7 @@ function equal(account: DataflowAccount, first: ProjectedState, second: Projecte
   for (const [slot, left] of first) {
     if (chargeWork(account, 1) !== null) return true;
     const right = second.get(slot);
-    if (right === undefined || left.initialized.size !== right.initialized.size) return false;
+    if (right === undefined || left.initialContents !== right.initialContents || left.initialized.size !== right.initialized.size) return false;
     const known = matches.get(left);
     if (known !== undefined) {
       if (known !== right) return false;
@@ -226,20 +226,15 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
   };
   return { kind: "complete", value: {
     join, equal, initialize,
-    fresh(state: ProjectedState, place: PlaceId): DataflowResult<ProjectedState> {
+    rebind(state, place, contents) {
+      if (state === null && contents === null) return complete(state);
       const work = chargeWork(account, 1);
       if (work !== null) return work;
       const slot = local(place);
       if (slot === undefined || exposed?.has(slot) === true) return complete(state);
+      if (contents === null) return replace(account, state, slot, undefined);
       const group = chargeResultEntries(account, 2);
-      return group ?? replace(account, state, slot, { initialized: new Set() });
-    },
-    forget(state: ProjectedState, place: PlaceId): DataflowResult<ProjectedState> {
-      if (state === null) return complete(state);
-      const read = chargeWork(account, 1);
-      if (read !== null) return read;
-      const slot = local(place);
-      return slot === undefined ? complete(state) : replace(account, state, slot, undefined);
+      return group ?? replace(account, state, slot, { initialized: new Set(), initialContents: contents });
     },
     statement(state: ProjectedState, statement: MirStatement): DataflowResult<ProjectedState> {
       if (state === null) return complete(state);
@@ -260,7 +255,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       const source = statement.value.kind === "use" && statement.value.operand.kind === "place" ? local(statement.value.operand.place) : undefined;
       return replace(account, state, slot, source === undefined ? undefined : state.get(source));
     },
-    read(state: ProjectedState, field: Field): DataflowResult<"initialized" | "uninitialized" | "outside"> {
+    read(state, field) {
       if (state === null || field.value !== "scalar") return { kind: "complete", value: "outside" };
       const work = chargeWork(account, 1);
       if (work !== null) return work;
@@ -268,7 +263,8 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       if (held === undefined) return { kind: "complete", value: "outside" };
       const path = pathOf(field);
       if (typeof path !== "number") return path;
-      return { kind: "complete", value: held.initialized.has(path) ? "initialized" : "uninitialized" };
+      return { kind: "complete", value: held.initialized.has(path) ? "initialized"
+        : held.initialContents === "empty" ? "uninitialized" : "unknown" };
     },
   } };
 }

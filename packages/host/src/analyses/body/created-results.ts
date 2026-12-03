@@ -13,6 +13,7 @@ interface CreatedReturnSource {
   readonly summary: Summary;
   readonly origins: ReadonlySet<BoundProducerId>;
   readonly declaration: DefId;
+  readonly presentCreated: boolean;
 }
 
 export interface CreatedReturn extends CreatedReturnSource {
@@ -36,11 +37,12 @@ export function createdReturnSource(deps: BodyRoundDeps, call: Call, summary: Su
   if (!summary.returns || summary.key.kind !== "body") return { kind: "complete", value: null };
   const result = summary.arena.origins[summary.result];
   if (result === undefined || result.id !== summary.result) return bodyFrontier("A selected reference call retains its actual summary result.");
+  const alternatives = result.producers;
   let created: Set<BoundProducerId> | null = null;
-  for (let index = 0; index < result.producers.length; index += 1) {
+  for (let index = 0; index < alternatives.length; index += 1) {
     const work = chargeWork(account, 2);
     if (work !== null) return work;
-    const identity = result.producers[index];
+    const identity = alternatives[index];
     const bound = identity === undefined ? undefined : summary.arena.boundProducers[identity];
     if (identity === undefined || bound === undefined || bound.id !== identity)
       return bodyFrontier("A reference return retains its actual qualified producer alternatives.");
@@ -53,15 +55,16 @@ export function createdReturnSource(deps: BodyRoundDeps, call: Call, summary: Su
   if (created === null) return { kind: "complete", value: null };
   const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (qualified !== null) return qualified;
+  const presentCreated = created.size === alternatives.length && result.kind === "complete" && !result.includesAbsence;
   if (call.callee.kind === "direct" || call.callee.kind === "indirect") return { kind: "complete", value: {
-    summary, origins: created, declaration: call.callee.resolution.decision.api.declaration } };
+    summary, origins: created, declaration: call.callee.resolution.decision.api.declaration, presentCreated } };
   const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.kind === "construction"
     ? call.callee.execution.instance.body : summary.key.execution.instance.body;
   const read = chargeWork(account, body.length);
   if (read !== null) return read;
   const owner = decodeBodyId(body);
   if (owner.kind !== "decoded") return bodyFrontier("A selected placed initializer has its actual body owner.");
-  return { kind: "complete", value: { summary, origins: created, declaration: owner.value.owner } };
+  return { kind: "complete", value: { summary, origins: created, declaration: owner.value.owner, presentCreated } };
 }
 
 export function admitCreatedReturn(deps: BodyRoundDeps, proof: CreatedReturn, summary: Summary, value: AppliedProducerValue,

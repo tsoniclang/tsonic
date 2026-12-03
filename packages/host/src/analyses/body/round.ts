@@ -543,7 +543,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       : { kind: "provided", origins: requirePresent(parameterOrigins[index],
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null || referenceReceiver && projections !== null;
-  const ownedProjection = projections !== null && solved.value.classes !== null;
+  const ownedProjection = projections !== null && (solved.value.classes !== null || objectValues !== null);
   if (projections !== null && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
@@ -663,7 +663,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
-  const fieldFlow = classAllocations === null || projections === null || localEffects === null ? null
+  const fieldFlow = projections === null || localEffects === null || classAllocations === null && (createdReturns === null || objectValues === null) ? null
     : projectedFields(mir, account, projections, field => localEffects.remember(field, null));
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
   const localFields = fieldFlow?.value ?? null;
@@ -777,6 +777,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const present = assigned.written.has(local);
     const owned = present && projection?.kind === "field" ? localFields?.read(currentFields, projection) : undefined;
     if (owned !== undefined && owned.kind !== "complete") return owned;
+    if (owned?.value === "unknown" && buildFacts)
+      return bodyFrontier("A returned reference field needs its actual completed projected exit contents.");
     if (owned?.value === "uninitialized") {
       const retained = recordUninitializedField(deps, directFailures, node, operand.place, witness.origin);
       if (retained.kind !== "complete") return retained;
