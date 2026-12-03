@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedClassStaticField, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -936,6 +936,22 @@ export interface AccessorArmRequest {
 
 export interface QualifiedAccessorArm {
   readonly selection: AccessorArmRequest;
+  readonly endpoint: HirCallableEndpoint;
+  readonly request: SignatureRequest;
+  readonly unit: UnitRequest;
+}
+
+export interface IteratorCallRequest {
+  readonly occurrence: NodeRef;
+  readonly role: "acquire" | "next" | "close";
+  readonly origin: Origin;
+}
+
+export interface QualifiedIteratorCall {
+  readonly selection: IteratorCallRequest;
+  readonly original: HirIteratorCall;
+  readonly receiver: TyId;
+  readonly optional: boolean;
   readonly endpoint: HirCallableEndpoint;
   readonly request: SignatureRequest;
   readonly unit: UnitRequest;

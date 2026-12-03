@@ -20,6 +20,99 @@ let definition;
 let origin;
 let source;
 
+test("selected iterator calls qualify their actual receiver and endpoint without opening an absent arm", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    class Result { done: boolean = false; value: boolean = true; }
+    class Cursor { next(): Result { return new Result(); } }
+    class Stream { [Symbol.iterator](): Cursor { return new Cursor(); } }
+    interface Item { done: boolean; value: boolean; }
+    interface OtherCursor { next(): Item; return?(): Item; }
+    interface OtherStream { [Symbol.iterator](): OtherCursor; }
+    export function read(input: Stream): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function other(input: OtherStream): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value;
+  const module = checked.modules.find(entry => entry.module.module === input.snapshot.entryPoint).module;
+  const functions = module.tree.statements.nodes.filter(statement => statement.kind === "FunctionDeclaration");
+  const qualities = (callable, role) => {
+    const loop = callable.body.statements.nodes[0];
+    return { occurrence: { body: callable.tsonic.body, node: loop.id }, role, origin: loop.origin };
+  };
+  const declarationsOf = typeWork => ({
+    declarations: { ...checked, typeWork, typeExpansion: input.limits.instantiation.typeExpansion,
+      bindingScopeOf: definition => checked.descriptions.get(definition).generics },
+    nodeOf: checked.checked.nodeOf,
+    declarationSourceOf: checked.checked.declarationSourceOf,
+    protectionOf: () => null,
+  });
+  const limits = { maximumWork: 100000, maximumCreatedRecords: 100000 };
+  const read = (qualification, request) => declarations.qualifyIteratorCall(qualification, request,
+    { query: "qualifyIteratorCall", key: [request.occurrence.body, request.occurrence.node, request.role] });
+  const [concrete, structural] = functions;
+  for (const callable of functions) {
+    const loop = callable.body.statements.nodes[0];
+    const iteration = loop.tsonic.iteration.value;
+    const receipt = iteration.mechanism.execution;
+    const typeWork = fixture.types.createTypePublicationWork(limits);
+    for (const role of ["acquire", "next", "close"]) {
+      const request = qualities(callable, role);
+      const completed = read(declarationsOf(typeWork), request);
+      assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+      if (role === "close" && receipt.close.kind === "none") {
+        assert.equal(completed.value.kind, "unavailable");
+        continue;
+      }
+      assert.equal(completed.value.kind, "qualified", role);
+      const bound = completed.value.call;
+      assert.equal(bound.selection === request, true);
+      assert.equal(bound.original === (role === "close" ? receipt.close.call : receipt[role]), true);
+      assert.equal(bound.receiver, role === "acquire" ? iteration.iterable
+        : fixture.types.viewTypes(checked.types).signatures[receipt.acquire.signature].result);
+      assert.equal(bound.endpoint.declaration, bound.original.declaration.owner);
+      assert.equal(bound.request.definition, bound.endpoint.declaration);
+      assert.equal(bound.endpoint.role, callable === concrete ? "api-body" : "api-signature");
+      assert.equal(bound.endpoint.body === null, callable !== concrete);
+      assert.equal(bound.optional, role === "close");
+    }
+  }
+  const request = qualities(concrete, "next");
+  const ample = fixture.types.createTypePublicationWork(limits);
+  assert.equal(read(declarationsOf(ample), request).value.kind, "qualified");
+  const exact = { maximumWork: usedPublicationWork(ample), maximumCreatedRecords: usedPublicationRecords(ample) };
+  assert.equal(read(declarationsOf(fixture.types.createTypePublicationWork(exact)), request).value.kind, "qualified");
+  for (const maximum of [{ ...exact, maximumWork: exact.maximumWork - 1 },
+    { ...exact, maximumCreatedRecords: exact.maximumCreatedRecords - 1 }]) {
+    const work = fixture.types.createTypePublicationWork(maximum);
+    const deps = declarationsOf(work);
+    const refused = read(deps, request);
+    assert.equal(refused.kind, "refused");
+    assert.equal(refused === fixture.types.typePublicationRefusalOf(work), true);
+    assert.equal(read({ ...deps, nodeOf: () => assert.fail("a stopped request must not reopen the occurrence") }, request) === refused, true);
+  }
+  assert.throws(() => read(declarationsOf(fixture.types.createTypePublicationWork(limits)),
+    { ...request, origin: qualities(structural, "next").origin }), /actual synchronous checked occurrence/u);
+  const marker = { kind: "actual Forms marker" };
+  const marked = declarationsOf(fixture.types.createTypePublicationWork(limits));
+  const skipped = read({ ...marked, protectionOf: () => marker, nodeOf: node => {
+    assert.equal(node.kind, "body", "the blocked endpoint's syntax remains unread");
+    return marked.nodeOf(node);
+  } }, qualities(structural, "close"));
+  assert.equal(skipped.value.kind, "protected");
+  assert.equal(skipped.value.marker === marker, true);
+});
+
 before(async () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   session.connect();
