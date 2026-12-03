@@ -705,6 +705,78 @@ test("authored instance receivers retain polymorphic Self through Checked and ve
   }
 });
 
+test("placed local initializers use the actual enclosing class receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      flag:boolean = true;
+      constructor() {
+        const first = this.flag;
+        const second = this.flag;
+        first; second;
+      }
+    }
+    export function run():boolean { new Box(); return true; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked } = captured.value;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+  const selected = reader.module.bodies.filter(body => body.bindings.kind === "instantiated");
+  const { types } = reader;
+  const constructor = selected.find(body => types.signatures[body.signature].kind === "construct");
+  assert.ok(constructor);
+  const actual = checked.bodies.get(constructor.body);
+  const placed = actual.root.statements.nodes.slice(0, 2).map(statement => {
+    const declaration = statement.declarationList.declarations.nodes[0];
+    return checked.bodies.get(declaration.tsonic.initializer);
+  });
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const ownerOf = (body, admit = () => true) => fixture.hir.checkedClassReceiverOwnerOf(body, itemOf, admit);
+  assert.equal(ownerOf(placed[0]) === itemOf(constructor.classReceiver.declaration.owner), true);
+  assert.equal(ownerOf({ ...placed[0], root: placed[1].root }), false);
+  assert.equal(ownerOf(placed[0], () => false), null);
+  const bodyOf = instance => typed.value.bodies.get(instanceKey(instance)) ?? null;
+  const internal = placed.map(source => {
+    const body = selected.find(row => row.body === source.body);
+    assert.deepEqual(body.classReceiver, constructor.classReceiver);
+    assert.equal(body.params.length, 0);
+    return { instance: { body: body.body, bindings: body.bindings }, captures: body.captures,
+      signature: body.signature, classReceiver: body.classReceiver };
+  });
+  const completionSelector = types.terms.findIndex(term => term.kind === "primitive" && term.primitive === "int32");
+  const exceptionStorage = types.terms.findIndex(term => term.kind === "intrinsic" && term.intrinsic === "unknown");
+  const lowered = lowerToMir({ defs: { completionSelector, exceptionStorage }, typeOf: id => types.terms[id],
+    signatureOf: id => types.signatures[id], limits: input.limits.lowering,
+    fieldInitializerOf: () => assert.fail("this constructor's local read needs no allocation or field placement"),
+    unit: { request: { query: "lowerMir", key: constructor.body }, position: { kind: "result" } } }, constructor, internal, [0]);
+  assert.equal(lowered.kind, "ok");
+  const mir = lowered.value;
+  const calls = mir.blocks.filter(({ terminator }) => terminator.kind === "call" && terminator.callee.kind === "body");
+  assert.deepEqual(calls.map(row => row.terminator.callee.instance.body), placed.map(body => body.body));
+  for (const { terminator } of calls) {
+    assert.equal(terminator.receiver.kind, "place");
+    const root = mir.places[terminator.receiver.place].base;
+    assert.equal(root.kind, "local");
+    assert.equal(mir.locals[root.local].role.kind, "receiver");
+  }
+  const context = { source: constructor, types, requiredEntries: [0], selectedNativeFacts: input.snapshot.nativeFacts,
+    limits: input.limits.mirVerification, bodyOf, declarationOf: typed.value.declarationOf,
+    bodyOwner: id => checked.bodies.get(id)?.owner ?? null };
+  assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+  const crossed = { ...mir, blocks: mir.blocks.map(row => row === calls[0]
+    ? { ...row, terminator: { ...row.terminator, receiver: null } } : row) };
+  assert.equal(verifyMir(crossed, context).violations.some(row => row.rule === "call-receiver-exact"), true);
+});
+
 test("a specialized class body lowers its physical receiver without an authored formal or allocation", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

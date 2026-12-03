@@ -170,6 +170,16 @@ export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = (body, i
     const callable = itemOf(parent);
     if (callable === null || callable.id !== member.parent) return false;
     member = callable;
+  } else if (member.kind === "VariableDeclaration" && "initializer" in member.tsonic) {
+    if (!admit(1)) return null;
+    const { initializer, parent, declaration: binding } = member.tsonic;
+    if (initializer !== body.body || member.initializer !== body.root || parent === null || binding.kind !== "local") return false;
+    if (!admit(1 + parent.length + binding.local.body.length)) return null;
+    const callable = itemOf(parent);
+    if (callable?.kind !== "Constructor" && callable?.kind !== "MethodDeclaration"
+      && callable?.kind !== "GetAccessor" && callable?.kind !== "SetAccessor") return false;
+    if (callable.tsonic.definition !== parent || callable.tsonic.body !== binding.local.body) return false;
+    member = callable;
   }
   if (member.kind !== "Constructor" && member.kind !== "MethodDeclaration" && member.kind !== "GetAccessor"
     && member.kind !== "SetAccessor" && member.kind !== "PropertyDeclaration") return false;
