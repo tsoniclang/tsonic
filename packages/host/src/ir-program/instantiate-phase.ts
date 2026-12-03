@@ -115,6 +115,13 @@ function prepareMember(scan: ProjectionInventory, value: MemberDecision): Prepar
     const item = inventoryRecord(scan, 2);
     if (item !== null) return { kind: "refused", stop: item };
     selectedLocation = { kind: "static", field: { owner: field.owner, node: field.node }, qualifier };
+  } else if (location.kind === "method") {
+    const header = inventoryRecord(scan, 1);
+    if (header !== null) return { kind: "refused", stop: header };
+    const { call } = location;
+    const node = inventoryRecord(scan, 2);
+    if (node !== null) return { kind: "refused", stop: node };
+    selectedLocation = { kind: "method", call: { body: call.body, node: call.node } };
   }
   return { kind: "copied", value: rewrite => ({
     key, origins, selectedDeclarations, primary, location: selectedLocation, bindings: bindings.value(rewrite),

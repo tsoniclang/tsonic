@@ -2100,7 +2100,7 @@ for (const [name, { index, text, offset, field, fields }] of fieldFaults) test(`
 test("ir-program refuses an unknown value and a missing last field of each check, location, activation, execution and failure field at its own position", () => {
   for (const [name, slot, unknown, values] of [
     ["s2-11-conversion-check-required-abort", 'check=required(failure="abort")', "proved()", ["none", "required"]],
-    ["s2-11-member-data-required-unwind-by-reference", 'location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "accessor"]],
+    ["s2-11-member-data-required-unwind-by-reference", 'location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"]],
     ["s2-11-application-activation-when-first-driven", 'activation="when-first-driven"', '"proved"', ['"at-creation"', '"when-first-driven"']],
     ["s2-11-operation-invocation-writes-abort", 'execution=invocation(writesStorage=true, failure="abort")', "proved()", ["pure", "array-initialization", "invocation"]],
     ["s2-11-narrowing-failure-abort", 'failure="abort"', '"proved"', ['"unwind"', '"abort"']],

@@ -1,5 +1,5 @@
 import type { DefId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { BoundMemberStorage, ContributionKey, MemberAccessRole, MemberRuleCompletion, MemberRuleStep } from "../ir-infer/contract.js";
+import type { BoundMemberStorage, BoundMethodCallee, ContributionKey, MemberAccessRole, MemberRuleCompletion, MemberRuleStep } from "../ir-infer/contract.js";
 import type { MemberInventoryEntry, MemberKey, MemberTypeRequest } from "../ir-types/contract.js";
 import { callerDefect } from "./frontier.js";
 
@@ -16,6 +16,9 @@ export type MemberPhase =
       readonly storage: BoundMemberStorage | null }
   | { readonly kind: "type"; readonly request: MemberTypeRequest; readonly inventory: MemberInventoryEntry;
       readonly storage: BoundMemberStorage | null }
+  | { readonly kind: "method-inventory"; readonly receiver: TyId; readonly key: MemberKey; readonly method: BoundMethodCallee }
+  | { readonly kind: "method-type"; readonly request: MemberTypeRequest; readonly inventory: MemberInventoryEntry;
+      readonly method: BoundMethodCallee }
   | { readonly kind: "checked-type"; readonly request: MemberTypeRequest };
 
 export type MemberStep = MemberRuleStep<MemberRuleCompletion, MemberSuspension>;
@@ -39,7 +42,7 @@ export class MemberSuspension {
   }
 
   static pause(owner: MemberOwner, phase: MemberPhase, destination: MemberDestination, origin: Origin): MemberStep {
-    return { kind: "paused", earned: [], requests: [phase.kind === "inventory" ? { kind: "membersOf", receiver: phase.receiver }
+    return { kind: "paused", earned: [], requests: [phase.kind === "inventory" || phase.kind === "method-inventory" ? { kind: "membersOf", receiver: phase.receiver }
       : { kind: "memberTypeOf", request: phase.request }],
     paused: new MemberSuspension(authority, { owner, phase, destination, origin, consumed: false }) };
   }

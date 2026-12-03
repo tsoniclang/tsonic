@@ -13,6 +13,7 @@ const endpointKey = (endpoint: HirCallableEndpoint | null): KeyData => endpoint 
 
 const locationKey = (location: AccessLocation): KeyData => location.kind === "accessor" ? [location.kind]
   : location.kind === "static" ? [location.kind, location.field.owner, location.field.node, location.qualifier]
+    : location.kind === "method" ? [location.kind, location.call.body, location.call.node]
     : [location.kind, location.check.kind === "none" ? [location.check.kind] : [location.check.kind, location.check.failure], location.receiver];
 
 const componentKey = ({ root, path }: TypeComponent): KeyData => [root.kind,

@@ -617,6 +617,12 @@ export const verifyMemberDecision = (
   if (!origins) emit("member-origin", node, "member selection does not retain a real member key and its actual declared origins");
   if ((decision.location.kind === "accessor") !== (decision.getter !== null || decision.setter !== null))
     emit("access-location", node, "member location is an accessor exactly when a getter or setter is selected");
+  if ((decision.location.kind === "method" || member?.member.kind === "method")
+    && (decision.location.kind !== "method" || node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "value"
+    || member?.member.kind !== "method" || member.member.optional || decision.primary === null
+    || decision.selectedDeclarations.length !== 1 || decision.selectedDeclarations[0] !== decision.primary
+    || decision.read === null || decision.write !== null))
+    emit("access-location", node, "a method designator requires its own required callable member and no storage");
   return actualOrigins;
 };
 

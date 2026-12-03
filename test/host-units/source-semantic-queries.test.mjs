@@ -4490,7 +4490,7 @@ test("actual selected member constraints retain their checked origins and distin
   const scoped = fixture.types.projectBindingScope(member.bindings, program.descriptions.get(storage.field).generics, () => null);
   assert.equal(scoped.kind === "complete" && scoped.value !== null, true);
   const evaluation = { constraint: member, contribution, candidates: set.candidates, evidence, reads: [], origin: access.origin,
-    storage: { field: storage, bindings: scoped.value } };
+    storage: { field: storage, bindings: scoped.value }, checkedRead: null, method: null };
   const awaitingInventory = scheme.evaluate(evaluation);
   assert.equal(awaitingInventory.kind, "paused");
   assert.deepEqual(awaitingInventory.requests, [{ kind: "membersOf", receiver: member.receiver }]);
@@ -4534,6 +4534,111 @@ test("actual selected member constraints retain their checked origins and distin
   assert.equal(exact.kind, "done");
   assert.equal(exact.value.kind, "ok");
   assert.deepEqual(exact.value.value.constraints, generated.value.value.constraints);
+});
+
+test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { createTypePublicationWork, typePublicationRefusalOf } = fixture.types;
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const input = analysisInput(fixture, "sdk-minimal", `class Cell {
+    other(value:boolean):boolean { return value; }
+    read(value:boolean):boolean { return value; }
+  }
+  export function run(cell:Cell, value:boolean):boolean { return (cell.read)(value); }`, ["run"]);
+  const create = wiring.rules.createRuleTable;
+  const calls = [];
+  const answers = [];
+  const reachedCall = new Error("The method is ready for the owning call contribution.");
+  let captured;
+  let selected;
+  tester.mock.method(wiring.rules, "createRuleTable", deps => {
+    const rules = create(deps);
+    const { call, member } = rules.constraints;
+    return { ...rules, constraints: { ...rules.constraints,
+      member: { ...member, evaluate: (evaluation, work) => {
+        const step = member.evaluate(evaluation, work);
+        if (evaluation.constraint.access === "call") {
+          assert.equal(captured, undefined);
+          captured = { evaluation, work, rules, types: deps.types };
+          assert.equal(step.kind, "paused");
+          calls.push(step.requests[0]);
+        }
+        return step;
+      } },
+      call: { ...call, evaluate: application => {
+        assert.equal(selected?.kind, "member");
+        assert.deepEqual(selected.member.location, { kind: "method", call: application.constraint.occurrence });
+        assert.equal(application.constraint.application.callee, captured.evaluation.constraint.result);
+        assert.equal(application.constraint.application.receiver.type, captured.evaluation.constraint.receiver);
+        throw reachedCall;
+      } },
+    }, resumeMember: (paused, offered, work) => {
+      answers.push(offered);
+      const step = rules.resumeMember(paused, offered, work);
+      if (step.kind === "paused") calls.push(step.requests[0]);
+      else selected = step.value.value.value.decision;
+      return step;
+    } };
+  });
+  assert.throws(() => analyzeHostProgram(input), error => error === reachedCall);
+  const { evaluation, work, rules, types } = captured;
+  const { method } = evaluation;
+  assert.equal(method.call.body, evaluation.constraint.occurrence.body);
+  assert.notEqual(method.call.node, evaluation.constraint.occurrence.node);
+  assert.equal(evaluation.storage, null);
+  assert.equal(evaluation.checkedRead, null);
+  assert.deepEqual(calls.map(call => call.kind), ["membersOf", "memberTypeOf"]);
+  const inventory = answers[0][0].value;
+  const ordinal = calls[1].request.member;
+  const entry = inventory.members[ordinal];
+  const other = inventory.members.find(row => row.key.kind === "text" && row.key.value === "other");
+  assert.equal(entry.kind, "method");
+  assert.equal(entry.key.value, "read");
+  assert.notEqual(other.readOrigins[0].declaration, method.declaration);
+  assert.equal(selected.member.primary, method.declaration);
+  assert.equal(selected.member.bindings === method.bindings, true);
+  assert.deepEqual([selected.member.getter, selected.member.setter, selected.member.write, selected.refinement], [null, null, null, null]);
+  assert.equal(fixture.types.readType(types, selected.member.read).kind, "callable");
+
+  const first = account => rules.constraints.member.evaluate(evaluation, { ...work, typeWork: account });
+  const unlimited = () => createTypePublicationWork({ maximumWork: 65536, maximumCreatedRecords: 65536 });
+  const before = [first, account => rules.resumeMember(first(unlimited()).paused, answers[0], { ...work, typeWork: account }),
+    account => {
+      const prior = unlimited();
+      const step = rules.resumeMember(first(prior).paused, answers[0], { ...work, typeWork: prior });
+      return rules.resumeMember(step.paused, answers[1], { ...work, typeWork: account });
+    }];
+  for (const run of before) {
+    const ample = unlimited();
+    run(ample);
+    const exactWork = usedPublicationWork(ample);
+    const exactRecords = usedPublicationRecords(ample);
+    assert.ok(exactWork > 0 && exactRecords > 0);
+    for (const [workLimit, entriesLimit] of [[exactWork - 1, exactRecords], [exactWork, exactRecords - 1]]) {
+      const account = createTypePublicationWork({ maximumWork: workLimit, maximumCreatedRecords: entriesLimit });
+      const result = run(account);
+      assert.equal(result.kind, "done");
+      assert.equal(result.value === typePublicationRefusalOf(account), true);
+      assert.equal(run(account).value === result.value, true);
+    }
+  }
+  for (const changed of [{ ...entry, kind: "property" }, { ...entry, readOrigins: other.readOrigins }]) {
+    const account = unlimited();
+    const paused = first(account).paused;
+    const members = inventory.members.map((row, position) => position === ordinal ? changed : row);
+    assert.throws(() => rules.resumeMember(paused, [{ kind: "membersOf", value: { ...inventory, members } }],
+      { ...work, typeWork: account }), /actual required method inventory entry|original callable declaration/u);
+  }
+  const ample = unlimited();
+  const phases = [first(ample).paused, rules.resumeMember(first(ample).paused, answers[0], { ...work, typeWork: ample }).paused];
+  const unread = { get 0() { assert.fail("A stopped member phase must not enter the returned answer."); } };
+  for (const state of phases) {
+    const account = createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 65536 });
+    const result = rules.resumeMember(state, unread, { ...work, typeWork: account });
+    assert.equal(result.kind, "done");
+    assert.equal(result.value === typePublicationRefusalOf(account), true);
+  }
 });
 
 test("the real member contribution derives both declaration dependencies and keeps the actual selected receiver evidence separate", () => {

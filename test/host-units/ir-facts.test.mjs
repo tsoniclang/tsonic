@@ -4155,7 +4155,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       malformed(product.parseFacts, changed, offset, expected, found, label, before.length, before.at(-1).length + 1);
     };
     for (const [slot, unknown, values, found] of [
-      ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "accessor"], "proved"],
+      ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"], "proved"],
       ['activation="when-first-driven"', '"proved"', ['"at-creation"', '"when-first-driven"'], '"proved"'],
     ]) {
       const start = text.indexOf(slot);

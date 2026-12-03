@@ -127,7 +127,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   nativeArrayPlanSchema: () => RecordSchema<NativeArrayPlan>): DecisionValuesSchemas {
   const { hirCallableEndpointSchema } = captureValues;
   const { ruleIdentitySchema } = constraints;
-  const { bindingVectorSchema, bodySchema, defSchema, itemNodeRefSchema, memberKeySchema, memberOriginSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
+  const { bindingVectorSchema, bodySchema, defSchema, itemNodeRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
   const { typeComponentSchema } = evidence;
   const embeddingDecisionSchema: RecordSchema<EmbeddingDecision> = unionSchema<EmbeddingDecision>("EmbeddingDecision",
     () => [identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema], value => {
@@ -171,10 +171,11 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const accessLocationSchema: RecordSchema<AccessLocation> = unionSchema<AccessLocation>("AccessLocation",
-    () => [dataLocationSchema, staticLocationSchema, accessorLocationSchema], value => {
+    () => [dataLocationSchema, staticLocationSchema, methodLocationSchema, accessorLocationSchema], value => {
     switch (value.kind) {
       case "data": return dataLocationSchema.stage(value);
       case "static": return staticLocationSchema.stage(value);
+      case "method": return methodLocationSchema.stage(value);
       case "accessor": return accessorLocationSchema.stage(value);
     }
   });
@@ -187,6 +188,10 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
 
   const accessorLocationSchema = recordSchema<AccessorLocationRecord>("AccessorLocation", "accessor", () => {
     return { fields: [], value: () => ({ kind: "accessor" }) };
+  });
+  const methodLocationSchema = recordSchema<Extract<AccessLocation, { readonly kind: "method" }>>("MethodLocation", "method", read => {
+    const call = read("call", () => nodeRefSchema, value => value.call);
+    return { fields: [call], value: () => ({ kind: "method", call: call.value() }) };
   });
   const staticQualifierSchema = enumSchema<"name" | "evaluate">("StaticQualifier", ["name", "evaluate"]);
   const staticLocationSchema = recordSchema<AccessLocation & { readonly kind: "static" }>("StaticLocation", "static", read => {

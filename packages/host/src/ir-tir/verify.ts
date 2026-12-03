@@ -1639,6 +1639,37 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       }
     }
     const original = inventory.sourceNodes.get(member.node.id);
+    const { location } = member.decision;
+    if (location.kind === "method") {
+      const row = admit({ kind: "row" });
+      if (row !== null) return { kind: "resource-stop", stop: row };
+      const call = location.call.body === body.body ? inventory.sourceNodes.get(location.call.node) : undefined;
+      let callee = call?.kind === "CallExpression" ? call.expression : null;
+      while (callee?.kind === "ParenthesizedExpression") {
+        const read = admit({ kind: "row" });
+        if (read !== null) return { kind: "resource-stop", stop: read };
+        callee = callee.expression;
+      }
+      const source = callee?.kind === "PropertyAccessExpression" && callee === original ? originalApplication(call) : null;
+      const offers = source?.candidates.kind === "available" ? candidates.get(source.candidates.value) : undefined;
+      let candidate: HirCandidate | undefined;
+      if (offers?.length === 1) {
+        const offer = admit({ kind: "row" });
+        if (offer !== null) return { kind: "resource-stop", stop: offer };
+        candidate = offers[0];
+      }
+      const { primary, read } = member.decision;
+      if (member.occurrence.kind !== "selection" || callee?.kind !== "PropertyAccessExpression" || source?.kind !== "call"
+        || source.receiver !== callee.expression.id || primary === null || candidate?.declaration !== primary
+        || candidate.appliedSignature.kind !== "available" || source.resolvedSignature.kind !== "available"
+        || source.resolvedSignature.value === null || candidate.appliedSignature.value !== source.resolvedSignature.value
+        || read === null || input.types.terms[read]?.kind !== "callable")
+        emit("access-location", member.node, "a method designator requires its actual enclosing call and checked candidate");
+      if (member.selection === null) verifyMemberDecision(member.decision, member.node, members, emit, payNumericKey);
+      else verifyMemberSelection(member.selection, member.node, members, emit, payNumericKey);
+      if (unadmittedMemberKey !== null) return { kind: "resource-stop", stop: unadmittedMemberKey };
+      continue;
+    }
     const binding = member.node.kind === "BindingElement" ? member.node.tsonic : null;
     if (member.node.kind === "BindingElement" && binding?.role === "field-binding") {
       const element = member.node;

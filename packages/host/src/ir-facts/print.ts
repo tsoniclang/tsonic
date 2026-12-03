@@ -249,7 +249,8 @@ const checkRequirement = (writer: Writer, value: CheckRequirement): void =>
 const accessLocation = (writer: Writer, value: AccessLocation): void =>
   record(writer, value.kind, value.kind === "data"
     ? [["check", () => checkRequirement(writer, value.check)], ["receiver", () => scalar(writer, value.receiver)]]
-    : value.kind === "static" ? [["field", () => itemRef(writer, value.field)], ["qualifier", () => scalar(writer, value.qualifier)]] : []);
+    : value.kind === "static" ? [["field", () => itemRef(writer, value.field)], ["qualifier", () => scalar(writer, value.qualifier)]]
+      : value.kind === "method" ? [["call", () => nodeRef(writer, value.call)]] : []);
 const memberDecision = (writer: Writer, value: MemberDecision): void => record(writer, "MemberDecision", [
   ["key", () => memberKey(writer, value.key)], ["origins", () => sequence(writer, value.origins, item => memberOrigin(writer, item))],
   ["selectedDeclarations", () => sequence(writer, value.selectedDeclarations, item => identity(writer, "def", item))],

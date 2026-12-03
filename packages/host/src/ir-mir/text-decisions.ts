@@ -405,17 +405,21 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("receiver", () => literals<ReceiverAccess>(["in-place", "by-reference"]), value => value.receiver, receiver => finish(() => ({ kind: "data", check, receiver })))));
 
   const accessorLocation = record<AccessLocation & { readonly kind: "accessor" }>("accessor", () => finish(() => ({ kind: "accessor" })));
+  const methodLocation = record<AccessLocation & { readonly kind: "method" }>("method", () =>
+    field("call", () => nodeRefWire, value => value.call, call => finish(() => ({ kind: "method", call }))));
   const staticLocation = record<AccessLocation & { readonly kind: "static" }>("static", () =>
     field("field", () => itemRef, value => value.field, item =>
       field("qualifier", () => literals<"name" | "evaluate">(["name", "evaluate"]), value => value.qualifier,
         qualifier => finish(() => ({ kind: "static", field: item, qualifier })))));
 
   const locationWire: Wire<AccessLocation> = variants([
-    choice("data", () => dataLocation), choice("static", () => staticLocation), choice("accessor", () => accessorLocation),
+    choice("data", () => dataLocation), choice("static", () => staticLocation), choice("method", () => methodLocation),
+    choice("accessor", () => accessorLocation),
   ], (value, path, next) => {
     switch (value.kind) {
       case "data": return dataLocation.write(value, path, next);
       case "static": return staticLocation.write(value, path, next);
+      case "method": return methodLocation.write(value, path, next);
       case "accessor": return accessorLocation.write(value, path, next);
     }
   });

@@ -76,7 +76,7 @@ export function readCheckRequirementText<Root>(cursor: Cursor, finish: (value: C
 }
 
 export function readAccessLocationText<Root>(cursor: Cursor, finish: (value: AccessLocation) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["data","static","accessor"]), label =>
+  return atomicText(cursor, next => choice(next, ["data","static","method","accessor"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -90,6 +90,9 @@ export function readAccessLocationText<Root>(cursor: Cursor, finish: (value: Acc
             fieldText<"name" | "evaluate", Root>(cursor, fields, "qualifier", (next, done) =>
               atomicText(next, input => readStringChoice(input, ["name", "evaluate"]), done), qualifier =>
               atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, field, qualifier }, finish))));
+        case "method":
+          return fieldText<NodeRef, Root>(cursor, fields, "call", (next, done) => atomicText(next, readNodeRef, done), call =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ kind: label, call }, finish)));
         case "accessor":
           return atomicText(cursor, next => closeRecord(next, fields), () =>
       acceptText({ kind: label }, finish));

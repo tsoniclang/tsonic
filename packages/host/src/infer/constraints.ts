@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ArrayExtentConstraint, AuthoredExecutableOffers, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
@@ -105,7 +105,7 @@ interface Walk {
 }
 
 type Frame = { readonly node: HirNode; readonly readWriteTarget: boolean; readonly caseSubject?: Expression<CheckedPhase>;
-  readonly authoredCallee?: true } &
+  readonly authoredCallee?: true; readonly methodCallee?: BoundMethodCallee } &
   ({ readonly kind: "enter"; readonly statementList: boolean; readonly nativeDefault: "none" | "owned" | "operand" }
     | { readonly kind: "leave" }
     | { readonly kind: "array-leave"; readonly header: ArrayHeader });
@@ -332,6 +332,10 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       if (frame.kind === "enter") {
         if (deps.cuts.syntax(frame.node) !== null || !inCurrentExecution(body, frame.node)) continue;
         const node = frame.node;
+        const method = node.kind === "CallExpression" ? checkedMethodCallee(walk, node)
+          : node.kind === "ParenthesizedExpression" ? frame.methodCallee : undefined;
+        if (method !== undefined && "kind" in method) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, method, node.origin,
+          { query: "constraintsOf", key: group.id }) };
         if (node.kind === "VariableDeclaration") {
           const stopped = visitCheckedInferredTupleProducts(node, (work, records) => admitTypePublicationStep(deps.typeWork, work, records), literal => {
             const paid = admitTypePublicationStep(deps.typeWork, 1, walk.bindingProducts === null ? 2 : 1);
@@ -395,11 +399,12 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
             statementList: isStatementListEntry(node, index),
             readWriteTarget: readWriteTarget || (compound || logical) && index === 0,
             ...(authoredCallee ? { authoredCallee: true } : {}),
+            ...(index === 0 && method !== undefined ? { methodCallee: method } : {}),
             ...(caseSubject === undefined ? {} : { caseSubject }) });
         }
       } else {
         const result = frame.kind === "array-leave" ? arrayConstruction(walk, frame.header)
-          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true);
+          : leave(walk, frame.node, frame.readWriteTarget, frame.caseSubject, frame.authoredCallee === true, frame.methodCallee);
         if (result !== undefined) return { kind: "done", value: result };
       }
     }
@@ -884,7 +889,7 @@ function objectBindingFits(walk: Walk, pattern: BindingPattern<CheckedPhase>, so
     if (deps.itemOf(definition) !== element)
       return callerDefect(PORT, "an object binding fit must target its own actual named leaf");
     const occurrence = refOf(walk, element);
-    walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: element.origin });
+    walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: element.origin, method: null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver, key, access: "read", result: member.read,
       origins: member.readOrigins, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: source, component: { kind: "body", value: refOf(walk, source) } },
@@ -971,8 +976,42 @@ function bindingFits(walk: Walk, node: VariableDeclaration<CheckedPhase>): Refus
   return undefined;
 }
 
+function checkedMethodCallee(walk: Walk, node: CallExpression<CheckedPhase>): BoundMethodCallee | TypePublicationStop | undefined {
+  const captured = node.tsonic.application;
+  if (captured.kind !== "available") return undefined;
+  const application = captured.value;
+  if (application.kind !== "call" || application.receiver === null || application.candidates.kind !== "available"
+    || application.resolvedSignature.kind !== "available" || application.resolvedSignature.value === null) return undefined;
+  const { deps } = walk.generation;
+  const reached = admitTypePublicationStep(deps.typeWork, 2);
+  if (reached !== null) return reached;
+  let callee = node.expression;
+  while (callee.kind === "ParenthesizedExpression") {
+    const read = admitTypePublicationStep(deps.typeWork);
+    if (read !== null) return read;
+    callee = callee.expression;
+  }
+  if (callee.kind !== "PropertyAccessExpression" || callee.questionDotToken !== null) return undefined;
+  if (callee.expression.id !== application.receiver || callee.tsonic.role !== "value")
+    return callerDefect(PORT, "a method selection must retain its actual checked access and receiver");
+  const list = walk.draft.candidates.get(application.candidates.value);
+  const candidate = list?.candidates[0];
+  if (candidate === undefined || list?.candidates.length !== 1 || candidate.appliedSignature.kind !== "available"
+    || candidate.appliedSignature.value !== application.resolvedSignature.value)
+    return callerDefect(PORT, "a selected receiver call must retain its actual checked candidate");
+  if (candidate.bindings.kind !== "available") return undefined;
+  const identity = admitTypePublicationStep(deps.typeWork, 1 + candidate.declaration.length);
+  if (identity !== null) return identity;
+  const item = deps.itemOf(candidate.declaration);
+  if (item.kind !== "MethodDeclaration" && item.kind !== "MethodSignature") return undefined;
+  if (item.tsonic.definition !== candidate.declaration)
+    return callerDefect(PORT, "a method callee must retain its own checked method declaration");
+  const retain = admitTypePublicationStep(deps.typeWork, 3, 2);
+  return retain ?? { call: refOf(walk, node), declaration: candidate.declaration, bindings: candidate.bindings.value };
+}
+
 function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject: Expression<CheckedPhase> | undefined,
-  authoredCallee: boolean): Refusal | undefined {
+  authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "Identifier") {
     if (authoredCallee) {
@@ -1096,17 +1135,17 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.typeOf.set(node.id, enumValueType(walk, member, declaration.owner));
       return undefined;
     }
-    const access = node.tsonic.role === "value" ? "read" : node.tsonic.access;
-    const storage = access === "read" ? null : checkedMemberStorageOf(node);
+    const access = node.tsonic.role === "value" ? methodCallee === undefined ? "read" : "call" : node.tsonic.access;
+    const storage = access === "read" || access === "call" ? null : checkedMemberStorageOf(node);
     if (node.questionDotToken !== null || node.tsonic.origins.kind !== "available"
-      || access !== "read" && storage === null
+      || access !== "read" && access !== "call" && storage === null
       || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name" || node.name.tsonic.key.kind !== "available")
       return notInferredYet(PORT, "the actual checked member key and declaration origins", node.origin);
     const result = storage === null ? present(walk.operators.get(node.id), "the actual member result position")
       : storage.read ?? storage.write;
     const receiver = typeAt(walk, node.expression);
     const occurrence = refOf(walk, node);
-    walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin });
+    walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin, method: methodCallee ?? null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver,
       key: node.name.tsonic.key.value, access, result, origins: node.tsonic.origins.value, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },

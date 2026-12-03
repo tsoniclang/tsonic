@@ -400,7 +400,7 @@ const checkRequirement: Decode<CheckRequirement> = (state, input) => then(label(
       finishRecord<CheckRequirement>(state, values, { kind: "required", failure: failureValue })));
   }
 });
-const accessLocation: Decode<AccessLocation> = (state, input) => then(label(input, ["data","static","accessor"]), kind => {
+const accessLocation: Decode<AccessLocation> = (state, input) => then(label(input, ["data","static","method","accessor"]), kind => {
   switch (kind) {
     case "data": return then(fields(state, input, "data"), values =>
     then(readField(state, values, "check", checkRequirement), checkValue =>
@@ -410,6 +410,8 @@ const accessLocation: Decode<AccessLocation> = (state, input) => then(label(inpu
       then(readField(state, values, "field", itemRef), field =>
       then(readField(state, values, "qualifier", (state, input) => literal(state, input, ["name", "evaluate"])), qualifier =>
         finishRecord<AccessLocation>(state, values, { kind, field, qualifier }))));
+    case "method": return then(fields(state, input, "method"), values =>
+      then(readField(state, values, "call", nodeRef), call => finishRecord<AccessLocation>(state, values, { kind, call })));
     case "accessor": return then(fields(state, input, "accessor"), values =>
       finishRecord<AccessLocation>(state, values, { kind: "accessor" }));
   }

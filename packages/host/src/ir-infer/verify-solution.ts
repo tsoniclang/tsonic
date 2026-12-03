@@ -1,10 +1,10 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
-  ConstructConstraint, ParameterMapping,
+  CallConstraint, ConstructConstraint, ParameterMapping,
   IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
@@ -293,6 +293,7 @@ interface SolutionContext {
   readonly overloads: Map<DefId, boolean>;
   readonly bodies: ReadonlyMap<BodyId, BodyTyping>;
   readonly finalizedType: (type: TyId) => TyId | undefined;
+  readonly callAt: (occurrence: NodeRef) => CallConstraint | null;
 }
 
 function sameNode(left: NodeRef | null, right: NodeRef | null): boolean {
@@ -463,6 +464,22 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
       memberReferences(input, decision.member, site, endpoints, output);
       const location = decision.member.location;
       const member = constraint?.value.kind === "member" ? constraint.value : null;
+      if (location.kind === "method") {
+        const call = member?.access === "call" && location.call.body === member.occurrence.body
+          ? context.callAt(location.call) : null;
+        const list = call === null ? undefined : inventory.candidates.get(candidateKey(call.occurrence.body, call.application.candidates));
+        const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
+        const selected = decision.member;
+        if (member === null || call === null || call.occurrence.node === member.occurrence.node
+          || call.application.receiver?.type !== member.receiver || call.application.callee !== member.result
+          || selected.primary === null || selected.primary !== candidate?.declaration
+          || selected.selectedDeclarations.length !== 1 || selected.selectedDeclarations[0] !== selected.primary
+          || selected.read === null || context.finalizedType(member.result) !== selected.read
+          || input.types.terms[selected.read]?.kind !== "callable" || selected.write !== null || decision.refinement !== null
+          || candidate.bindings.kind !== "available" || (candidate.bindings.value !== selected.bindings
+            && bindingVectorKey(candidate.bindings.value) !== bindingVectorKey(selected.bindings)))
+          emit(output, "access-location", site, "method designator");
+      } else if (member?.access === "call") emit(output, "access-location", site, "method designator");
       const receiver = member === null ? undefined : context.finalizedType(member.receiver);
       const carrier = receiver === undefined ? undefined : input.types.terms[receiver];
       const source = member !== null && carrier?.kind === "declared" && carrier.facet === "value"
@@ -723,7 +740,23 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
     const term = input.types.terms[type];
     return term?.kind === "open" ? term.group === input.group.id ? finals.get(term.variable)?.type : undefined : type;
   };
-  const context: SolutionContext = { input, inventory, endpoints, overloads: new Map(), bodies, finalizedType };
+  let calls: Map<BodyId, ReadonlyMap<NodeId, CallConstraint | null>> | null = null;
+  const callAt = (occurrence: NodeRef): CallConstraint | null => {
+    calls ??= new Map();
+    let index = calls.get(occurrence.body);
+    if (index === undefined) {
+      const rows = new Map<NodeId, CallConstraint | null>();
+      for (const candidate of inventory.sets.get(occurrence.body)?.constraints ?? []) {
+        if (candidate.kind !== "call" || candidate.occurrence.body !== occurrence.body) continue;
+        const node = candidate.occurrence.node;
+        rows.set(node, rows.has(node) ? null : candidate);
+      }
+      index = rows;
+      calls.set(occurrence.body, index);
+    }
+    return index.get(occurrence.node) ?? null;
+  };
+  const context: SolutionContext = { input, inventory, endpoints, overloads: new Map(), bodies, finalizedType, callAt };
   const solved = new Set<string>();
   let previous: SolvedConstraint | null = null;
   for (const record of solution.constraints) {

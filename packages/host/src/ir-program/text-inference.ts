@@ -50,6 +50,8 @@ export function textAccessLocation(value: AccessLocation): TextWork {
     switch (value.kind) {
       case "static":
         return record(value.kind, [field("field", textItemNodeRef(value.field)), field("qualifier", text(value.qualifier))]);
+      case "method":
+        return record(value.kind, [field("call", textNodeRef(value.call))]);
       case "data":
         return record(value.kind, [
       field("check", textCheckRequirement(value.check)),

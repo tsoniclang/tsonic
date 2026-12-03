@@ -581,7 +581,7 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
     if (source?.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node)
       return callerDefect(PORT, "a selection constraint requires its actual checked occurrence origin in constraint order");
     if (constraint.kind === "member" && source.kind === "member")
-      return { kind: "member", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2) };
+      return { kind: "member", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2), method: source.method };
     if (constraint.kind === "index" && source.kind === "index")
       return { kind: "index", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 3) };
     if (constraint.kind === "call" || constraint.kind === "construct") {
@@ -646,7 +646,10 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
   };
   switch (item.reached.kind) {
     case "member": {
-      const { constraint, origin } = item.reached;
+      const { constraint, origin, method } = item.reached;
+      if (method !== null)
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
+          { typeWork: deps.typeWork, unit });
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
@@ -715,7 +718,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const read = node.tsonic.value.views.read;
         if (read.kind === "available") checkedRead = read.value;
       }
-      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead },
+      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead, method: null },
         { typeWork: deps.typeWork, unit });
     }
     case "index": return deps.rules.constraints.index.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin });

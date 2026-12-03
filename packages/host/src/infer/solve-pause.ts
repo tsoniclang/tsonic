@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
-import type { AtomicContribution, AuthoredExecutableOffers, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
+import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   ConstructionEvidence, InferenceValue, InferenceVariable, MemberRuleNeed, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 
@@ -9,7 +9,7 @@ const authority: { readonly owner: "infer" } = { owner: "infer" };
 
 export type Reached =
   | { readonly kind: "member"; readonly constraint: Extract<Constraint, { readonly kind: "member" }>;
-      readonly evidence: readonly InferenceValue[]; readonly origin: Origin }
+      readonly evidence: readonly InferenceValue[]; readonly origin: Origin; readonly method: BoundMethodCallee | null }
   | { readonly kind: "index"; readonly constraint: Extract<Constraint, { readonly kind: "index" }>;
       readonly evidence: readonly InferenceValue[]; readonly origin: Origin }
   | { readonly kind: "op"; readonly constraint: Extract<Constraint, { readonly kind: "op" }>; readonly evidence: readonly InferenceValue[] }

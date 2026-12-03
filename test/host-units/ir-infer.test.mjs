@@ -2730,6 +2730,11 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     recordGolden("MemberDecision", { key: textKeyGolden, origins: arrayGolden([recordGolden("declared", { declaration: definitionGolden }, "declared")]),
       selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: typeGolden,
       getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location }));
+  const method = recordGolden("MemberDecision", {
+    key: textKeyGolden, origins: arrayGolden([recordGolden("declared", { declaration: definitionGolden }, "declared")]),
+    selectedDeclarations: arrayGolden([definitionGolden]), primary: definitionGolden, read: typeGolden, write: nullGolden,
+    getter: nullGolden, setter: nullGolden, bindings: bindingGolden, location: recordGolden("method", { call: nodeGolden }, "method"),
+  });
   const mappings = [
     recordGolden("argument", { parameter: scalarGolden(0), argument: scalarGolden(0), component: nullGolden, passing: scalarGolden("by-value") }, "argument"),
     recordGolden("argument", { parameter: scalarGolden(1), argument: scalarGolden(1), component: scalarGolden(0), passing: scalarGolden("borrow-shared") }, "argument"),
@@ -2781,6 +2786,7 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     ...embeddings.flatMap(embedding => [recordGolden("flow", { embedding }, "flow"), recordGolden("literal", { embedding }, "literal")]),
     recordGolden("member", { member, refinement: nullGolden }, "member"),
     ...dataMembers.map(data => recordGolden("member", { member: data, refinement: nullGolden }, "member")),
+    recordGolden("member", { member: method, refinement: nullGolden }, "member"),
     recordGolden("member", { member: dataMembers[0], refinement: recordGolden("narrowed", {
       source: typeGolden, result: typeGolden, proof: proofGolden, failure: scalarGolden("unwind"),
     }, "narrowed") }, "member"),
@@ -3595,7 +3601,7 @@ test("check, failure, execution, location and activation fields refuse an unknow
     ["conversion", 'failure="unwind"', '"none"', checkFailures, '"none"'],
     ["conversion", 'check=required(failure="unwind")', "proved()", ["none", "required"], "proved"],
     ["member", 'receiver="in-place"', '"copied"', ['"in-place"', '"by-reference"'], '"copied"'],
-    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "static", "accessor"], "field"],
+    ["member", 'location=data(check=none(), receiver="in-place")', "field()", ["data", "static", "method", "accessor"], "field"],
     ["member", "check=none()", "proved()", ["none", "required"], "proved"],
     ["call", 'activation="at-creation"', '"lazy"', ['"at-creation"', '"when-first-driven"'], '"lazy"'],
     ["operation", 'failure="abort"', '"proved"', ['"none"', '"unwind"', '"abort"'], '"proved"'],

@@ -530,6 +530,7 @@ export type OperationExecution =
 export type AccessLocation =
   | { readonly kind: "data"; readonly check: CheckRequirement; readonly receiver: ReceiverAccess }
   | { readonly kind: "static"; readonly field: ItemNodeRef; readonly qualifier: "name" | "evaluate" }
+  | { readonly kind: "method"; readonly call: NodeRef }
   | { readonly kind: "accessor" };
 
 // The logical capture of one captured local. A captured location preserves its source location identity: the closure and
@@ -903,10 +904,17 @@ export interface BoundSourceObjectField {
 export type BoundMemberStorage = BoundSourceObjectField |
   { readonly staticField: CheckedClassStaticField; readonly bindings: BindingVector };
 
+export interface BoundMethodCallee {
+  readonly call: NodeRef;
+  readonly declaration: DefId;
+  readonly bindings: BindingVector;
+}
+
 export interface MemberContributionScheme<State> {
   readonly enumerate: (input: EnumerationInput<MemberConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<MemberConstraint> & {
     readonly origin: Origin; readonly storage: BoundMemberStorage | null; readonly checkedRead: TyId | null;
+    readonly method: BoundMethodCallee | null;
   }, work: RuleWork) =>
     MemberRuleStep<MemberRuleCompletion, State>;
 }

@@ -1062,7 +1062,7 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
   const crossed = { ...generated, selectionContexts: [{ ...observed, occurrence: actual.constraint.application.arguments[0].occurrence }] };
   assert.throws(() => wiring.infer.solveGroup(program.deps, record.group, crossed, unit), /actual checked occurrence origin in constraint order/);
   assert.throws(() => wiring.infer.solveGroup(program.deps, record.group, {
-    ...generated, selectionContexts: [{ kind: "member", occurrence: observed.occurrence, origin: observed.origin }],
+    ...generated, selectionContexts: [{ kind: "member", occurrence: observed.occurrence, origin: observed.origin, method: null }],
   }, unit), /selection context must have the same role/u);
   for (let maximumWork = 0; maximumWork < 14; maximumWork += 1) {
     const under = wiring.infer.solveGroup({ ...program.deps, graph: { ...GRAPH, maximumWork },

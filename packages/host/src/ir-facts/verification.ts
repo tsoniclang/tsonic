@@ -153,6 +153,13 @@ export function admitSelectionIdentity(selection: MemberSelection, account: Data
   const member = selection.decision;
   const bindings = chargeWork(account, (member.getter?.declaration.length ?? 0) + (member.setter?.declaration.length ?? 0));
   if (bindings !== null) return bindings;
+  const location = member.location;
+  if (location.kind === "method") {
+    const call = chargeWork(account, 2);
+    if (call !== null) return call;
+    const qualifier = chargeWork(account, location.call.body.length);
+    if (qualifier !== null) return qualifier;
+  }
   return admitCalleeIdentity(selection.getter, account) ?? admitCalleeIdentity(selection.setter, account);
 }
 

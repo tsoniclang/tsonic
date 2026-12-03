@@ -546,6 +546,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
       const member = payload.selection.decision;
       const access = member.decision.location;
       if (access.kind === "accessor") return notLoweredYet("a selected accessor invocation", node.origin);
+      if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
       if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
       const storage = rawType(payload);
       if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
@@ -750,7 +751,7 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
       return callerDefect("a field assignment requires its actual selected member", target.origin);
     const member = selected.selection.decision;
     const location = member.decision.location;
-    if (target.questionDotToken !== null || location.kind === "accessor"
+    if (target.questionDotToken !== null || location.kind === "accessor" || location.kind === "method"
       || location.kind === "data" && location.check.kind !== "none"
       || member.getter !== null || member.setter !== null)
       return notLoweredYet("a field assignment without a selected direct storage location", target.origin);

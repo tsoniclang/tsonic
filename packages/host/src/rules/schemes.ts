@@ -1,11 +1,11 @@
 import type { ErrorValue, Result } from "../diag/contract.js";
-import type { GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
+import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, SourceObjectFieldPresence, TypeEvidence } from "../ir-types/contract.js";
+import type { CategoryEvidence, MemberOrigin, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -204,10 +204,30 @@ export function narrowOptionalRead(deps: RulesDeps, occurrence: NodeRef, source:
       rule: "identity", premises: [] }], conclusion: 0 } };
 }
 
+function hasMethodOrigin(origins: readonly MemberOrigin[], declaration: DefId,
+  admit: (work: number) => TypePublicationStop | null): boolean | TypePublicationStop {
+  for (let position = 0; position < origins.length; position += 1) {
+    const read = admit(1);
+    if (read !== null) return read;
+    const origin = origins[position];
+    if (origin?.kind !== "declared") continue;
+    const actual = origin.declaration;
+    const key = admit(1 + declaration.length + actual.length);
+    if (key !== null) return key;
+    if (actual === declaration) return true;
+  }
+  return false;
+}
+
 function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspension, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
   const { phase, origin, destination } = MemberSuspension.consume(owner, paused);
+  const admit = (read = 1, records = 0) => admitTypePublicationStep(work.typeWork, read, records);
+  if (phase.kind === "method-inventory" || phase.kind === "method-type") {
+    const stop = admit();
+    if (stop !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, origin, work.unit) };
+  }
   const answer = answers[0];
-  if (phase.kind === "inventory") {
+  if (phase.kind === "inventory" || phase.kind === "method-inventory") {
     if (answers.length !== 1 || answer?.kind !== "membersOf" || answer.value.receiver !== phase.receiver)
       return callerDefect("a member read must resume with its actual receiver inventory", origin);
     const inventory = answer.value;
@@ -216,10 +236,14 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
     let lower = 0;
     let upper = inventory.members.length;
     while (lower < upper) {
+      if (phase.kind === "method-inventory") {
+        const row = admit();
+        if (row !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, row, origin, work.unit) };
+      }
       const middle = lower + Math.floor((upper - lower) / 2);
       const member = inventory.members[middle];
       if (member === undefined) return callerDefect("a receiver inventory must retain every canonical member", origin);
-      const comparison = member.key.kind === "number" || phase.key.kind === "number"
+      const comparison = phase.kind === "method-inventory" || member.key.kind === "number" || phase.key.kind === "number"
         ? compareAdmittedMemberKeys(member.key, phase.key, units => admitTypePublicationStep(work.typeWork, units) === null)
         : compareMemberKeys(member.key, phase.key);
       if (comparison === null) {
@@ -230,6 +254,19 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
       if (comparison < 0) lower = middle + 1;
       else if (comparison > 0) upper = middle;
       else {
+        if (phase.kind === "method-inventory") {
+          const { method } = phase;
+          if (member.kind !== "method" || member.optional)
+            return callerDefect("a method designator requires its actual required method inventory entry", origin);
+          const found = hasMethodOrigin(member.readOrigins, method.declaration, admit);
+          if (typeof found !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, found, origin, work.unit) };
+          if (!found) return callerDefect("a method designator must retain its original callable declaration", origin);
+          const retain = admit(2, 8);
+          if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+          return MemberSuspension.pause(owner, { kind: "method-type",
+            request: { receiver: inventory.receiver, member: middle, access: "read" }, inventory: member, method },
+          destination, origin);
+        }
         if (member.kind !== "property") return notDecidedYet("an accessor or method member access", origin);
         if (phase.access !== "write" && !member.readOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
           return callerDefect("a member read must retain its original readable declaration", origin);
@@ -264,12 +301,33 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
   if (access !== "read" && write === null)
     return callerDefect("a selected writable member requires its actual write type", origin);
   const selected = access === "write" ? write : read;
-  if (selected === null || (readType(deps.types, selected).kind === "error") !== (answer.error !== null))
+  if (selected === null) return callerDefect("a selected member must retain its reached type", origin);
+  const term = readType(deps.types, selected);
+  if ((term.kind === "error") !== (answer.error !== null))
     return callerDefect("a member access must retain the cause of its own actual type answer", origin);
   if (answer.error !== null)
     return finishMember(deps, destination, { kind: "error", causes: [{ kind: "unit", unit: answer.origin }] });
   if (phase.kind === "checked-type")
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
+  if (phase.kind === "method-type") {
+    if (destination.kind !== "contribution" || read === null || write !== null || term.kind !== "callable")
+      return callerDefect("a method designator requires its actual bound callable type, not storage", origin);
+    const variable = variableOf(deps, destination.result, destination.occurrence, null);
+    if (variable === null && destination.result !== read)
+      return callerDefect("a closed method designator must agree with its actual bound callable type", origin);
+    const retain = admit(4, variable === null ? 10 : 14);
+    if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+    const { method, inventory } = phase;
+    const member: MemberDecision = { key: inventory.key, origins: inventory.origins,
+      selectedDeclarations: [method.declaration], primary: method.declaration, bindings: method.bindings,
+      read, write: null, getter: null, setter: null, location: { kind: "method", call: method.call } };
+    return { kind: "done", value: ok({ kind: "contribution", value: {
+      bounds: variable === null ? [] : [{ contribution: destination.key, variable, kind: "producer", error: null,
+        value: { type: read, component: { kind: "body", value: destination.occurrence },
+          category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null } }],
+      decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
+    } }) };
+  }
   const { inventory, storage } = phase;
   if (storage === null || inventory.optional && (access !== "read" || readType(deps.types, selected).kind !== "optional"))
     return notDecidedYet("the actual selected native receiver representation of this member access", origin);
@@ -374,14 +432,17 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
   return {
     enumerate: input => {
       const { constraint, group, reference } = input;
-      if (constraint.access === "call") return notDecidedYet("a member call contribution", null);
       const receiver = variableOf(deps, constraint.receiver, constraint.occurrence, group);
       const result = variableOf(deps, constraint.result, constraint.occurrence, group);
       return one({ node: constraint.occurrence, candidate: null, role: { kind: "member" } },
         receiver === null ? [] : [receiver], result === null ? [] : [result], reference);
     },
     evaluate: (input, work) => {
-      const { constraint } = input;
+      const { constraint, method } = input;
+      if (method !== null) {
+        const stop = admitTypePublicationStep(work.typeWork, 2);
+        if (stop !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, stop, input.origin, work.unit) };
+      }
       const [receiver] = positions(deps, input.evidence, [constraint.receiver, constraint.result], constraint.occurrence);
       if (receiver === undefined) return callerDefect("a member read requires its actual receiver evidence", null);
       const variable = variableOf(deps, receiver.value.type, constraint.occurrence, null);
@@ -391,6 +452,19 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
       if (selected.error !== null) return { kind: "done", value: ok({ kind: "contribution", value:
         selectionError(selected.value.type, selected.error, constraint.occurrence, input.contribution.key,
           variableOf(deps, constraint.result, constraint.occurrence, null)) }) };
+      if (method !== null) {
+        if (constraint.access !== "call" || constraint.occurrence.body !== method.call.body || constraint.occurrence.node === method.call.node
+          || input.storage !== null || input.checkedRead !== null)
+          return callerDefect("a method designator requires its actual enclosing call and non-storage role", input.origin);
+        const selection = hasMethodOrigin(constraint.origins, method.declaration, units => admitTypePublicationStep(work.typeWork, units));
+        if (typeof selection !== "boolean") return { kind: "done", value: refuseTypeConstruction(work.typeWork, selection, input.origin, work.unit) };
+        if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
+        const retain = admitTypePublicationStep(work.typeWork, 1, 8);
+        if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
+        return MemberSuspension.pause(owner, { kind: "method-inventory", receiver: selected.value.type, key: constraint.key, method },
+          { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
+            checkedRead: null }, input.origin);
+      }
       return decideMember(deps, owner, {
         context: { occurrence: constraint.occurrence, bindings: constraint.bindings, origin: input.origin }, receiver: selected.value,
         key: constraint.key, origins: constraint.origins, access: constraint.access }, receiver.value, input.storage,

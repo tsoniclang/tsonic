@@ -4,6 +4,7 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { BoundMethodCallee } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
@@ -146,7 +147,8 @@ export type MemberSolveContinuation<State> = SolveSuspension<InferDeps<State>, G
 export type SelectionConstraintContext = {
   readonly occurrence: NodeRef;
   readonly origin: Origin;
-} & ({ readonly kind: "member" | "index" } | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
+} & ({ readonly kind: "member"; readonly method: BoundMethodCallee | null } | { readonly kind: "index" }
+  | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
   | { readonly kind: "construction"; readonly bindings: BindingVector });
 

@@ -94,13 +94,18 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("field", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.field), lazyReader(() => read.work_ItemNodeRef.reader))
     .field("qualifier", "StaticQualifier", value => scalarWork("StaticQualifier", value.qualifier), literalReader<"name" | "evaluate">("StaticQualifier", ["name", "evaluate"]))
     .finish((field, qualifier) => ({ kind: "static", field, qualifier })));
+  const methodLocation = defineRecord<Extract<AccessLocation, { readonly kind: "method" }>>("AccessLocation#method",
+    "AccessLocation", { field: "kind", value: "method" }, "method", null, null, fields => fields
+      .field("call", "NodeRef", value => read.work_NodeRef.write(value.call), lazyReader(() => read.work_NodeRef.reader))
+      .finish(call => ({ kind: "method", call })));
   const work_AccessLocation: TirRecordCodec<AccessLocation> = unionRecord<AccessLocation>("AccessLocation", (value: AccessLocation): TirTypedRecordWork => {
     switch (value.kind) {
       case "data": return work_AccessLocation_data.write(value);
       case "static": return staticLocation.write(value);
+      case "method": return methodLocation.write(value);
       case "accessor": return work_AccessLocation_accessor.write(value);
     }
-  }, () => [work_AccessLocation_data.reader, staticLocation.reader, work_AccessLocation_accessor.reader]);
+  }, () => [work_AccessLocation_data.reader, staticLocation.reader, methodLocation.reader, work_AccessLocation_accessor.reader]);
   const work_OperationExecution_pure: TirRecordCodec<OperationExecution & { readonly kind: "pure" }> = defineRecord<OperationExecution & { readonly kind: "pure" }>("OperationExecution#pure", "OperationExecution", { field: "kind", value: "pure" }, "pure", null, null, fields => fields
     .finish(() => ({ kind: "pure" })));
   const arrayInitialization = defineRecord<Extract<OperationExecution, { readonly kind: "array-initialization" }>>("OperationExecution#array-initialization", "OperationExecution", { field: "kind", value: "array-initialization" }, "array-initialization", null, null,
