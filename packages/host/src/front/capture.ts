@@ -909,11 +909,14 @@ function primitiveFieldSource(scope: CaptureScope, property: TypePropertyHeader,
     || !admit(scope, "edges")) return null;
   const checker = scope.checker;
   const root = property.rootSymbols[0];
-  if (root !== property.symbol || checker.getSymbolValueDeclaration(root) !== declaration) return null;
+  if (root === undefined || checker.getSymbolValueDeclaration(root) !== declaration) return null;
   const declarations = checker.getSymbolDeclarations(root);
   if (declarations.length !== 1 || declarations[0] !== declaration) return null;
   const ast = scope.checked.ast;
-  if (ast.kindName(declaration) !== "KindPropertySignature") return null;
+  const kind = ast.kindName(declaration);
+  if (kind === "KindParameter") {
+    if (!isParameterProperty(scope, declaration)) return null;
+  } else if (root !== property.symbol || kind !== "KindPropertySignature" && kind !== "KindPropertyDeclaration") return null;
   const annotation = ast.typeNode(declaration);
   if (annotation === undefined || !admit(scope, "edges") || scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey) === undefined)
     return null;

@@ -1193,6 +1193,53 @@ test("an inferred immutable allocation supplies its own checked field holding", 
   }
 });
 
+test("checked class field access retains the native primitive of its actual declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const input = await nativeInt32Input(fixture, `
+    class Box {
+      marked:Native = 1;
+      plain:number = 1;
+      static shared:Native = 2;
+      constructor(public argument:Native) {}
+    }
+    export function update(value:Box, next:Native):Native {
+      value.marked = next;
+      value.plain = 1;
+      value.argument = next;
+      Box.shared = next;
+      value.plain;
+      return value.marked + value.argument + Box.shared;
+    }
+  `, true, ["update"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const owner = module.tree.statements.nodes.find(node => node.kind === "ClassDeclaration");
+  const callable = module.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const [marked, plain, shared, constructor] = owner.members.nodes;
+  const [argument] = constructor.parameters.nodes;
+  const definitions = new Map([marked, plain, shared, argument].map(declaration => [declaration.name.text, {
+    field: module.items.find(row => row.node === declaration.id).definition,
+    type: declaration.tsonic.declaredType.value,
+  }]));
+  const body = checked.bodies.get(callable.tsonic.body);
+  const accesses = fixture.hir.walkSyntaxTree(body.root, []).filter(node => node.kind === "PropertyAccessExpression");
+  assert.equal(accesses.length, 8);
+  for (const access of accesses) {
+    const fact = access.tsonic;
+    const declaration = definitions.get(access.name.text);
+    assert.deepEqual(fact.origins.value, [{ kind: "declared", declaration: declaration.field }]);
+    const selected = fact.role === "assignment-target" ? fact.place.value.write : fact.value.views.read;
+    assert.equal(selected.kind, "available");
+    assert.equal(selected.value, declaration.type, access.name.text);
+    assert.deepEqual(fixture.types.readType(types, selected.value),
+      { kind: "primitive", primitive: access.name.text === "plain" ? "float64" : "int32" });
+  }
+});
+
 test("class construction captures the actual class independently of its selected constructor", async () => {
   const fixture = await loadFrontFixture();
   const source = `
