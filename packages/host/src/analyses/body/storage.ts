@@ -417,7 +417,8 @@ export function assignedLattice(stateBound: number): Lattice<Assigned> {
 
 export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "execution" | "mir">, source: ReadCallSource,
   rest: number | null, slots: StorageSlots = null,
-  staticCellCount = 0, observeCall: ((summary: Summary) => DataflowStop | null) | null = null, staticSlot: StaticCalleeCells | null = null):
+  staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
+  staticSlot: StaticCalleeCells | null = null):
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
     readonly calls: ReadonlyMap<BlockId, SelectedCall> | null;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
@@ -507,7 +508,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             selected = answer.value;
             calls.set(block, selected);
             if (isCallError(selected)) error = selectError(error, selected, borrowed);
-            else if (!isLeastCall(selected) && observeCall !== null && observeCall(selected) !== null) return [];
+            else if (!isLeastCall(selected) && observeCall !== null && observeCall(selected, terminator) !== null) return [];
           }
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {

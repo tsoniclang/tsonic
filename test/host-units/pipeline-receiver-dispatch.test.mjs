@@ -109,6 +109,65 @@ test("independent dispatch readiness rejects a crossed, omitted or relabelled de
   }
 });
 
+test("an applied receiver field read uses the normal exit of its actual placed initializer", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      other: boolean = false;
+      flag: boolean = true;
+      read(): boolean { return this.flag; }
+    }
+    export function run(): boolean { return ((new Box()).read)(); }
+  `, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const initializers = caller.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call" && row.callee.kind === "construction");
+  const [sibling, initialize] = initializers;
+  assert.equal(initializers.length, 2);
+  const next = caller.mir.blocks[initialize.next].terminator;
+  assert.equal(next.kind, "call");
+  assert.equal(next.callee.kind, "virtual");
+  assert.deepEqual(initialize.receiver, next.receiver);
+  const placed = caller.mir.places[initialize.destination];
+  assert.equal(placed.base.projection.kind, "initialization-field");
+  const dispatch = result.value.index.dependencyInventory.dependencies.find(row => row.reason === "dispatch" && row.at.node === next.tir.node);
+  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === dispatch.target.execution.instance.body);
+  const receiver = summary.parameters.find(row => row.slot.kind === "receiver");
+  const [path] = receiver.reads.paths;
+  assert.equal(receiver.reads.paths.length, 1);
+  const select = summary.arena.projections[path].projection.member;
+  assert.equal(select.decision.primary, placed.base.projection.field.owner);
+  const { projectedFields } = await import("../../packages/host/dist/analyses/body/projected-fields.js");
+  const facts = caller.facts.find(row => row.execution.provided === 0);
+  const actualPath = facts.arena.projections.find(row => row.projection.kind === "field"
+    && row.projection.member.decision.primary === select.decision.primary).id;
+  const account = createAccount(input.limits.dataflow);
+  const projections = projectedFields(caller.mir, account, null, new Set([select]), member => {
+    assert.equal(member === select, true);
+    return actualPath;
+  });
+  assert.equal(projections.kind, "complete");
+  const field = projections.value;
+  const receiverPlace = caller.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator.destination;
+  assert.equal(receiverPlace, next.receiver.place);
+  const before = field.rebind(null, receiverPlace, "empty");
+  assert.equal(before.kind, "complete");
+  assert.deepEqual(field.readAt(before.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
+  const crossed = field.initialize(before.value, sibling);
+  assert.equal(crossed.kind, "complete");
+  assert.deepEqual(field.readAt(crossed.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
+  const ready = field.initialize(crossed.value, initialize);
+  assert.equal(ready.kind, "complete");
+  assert.deepEqual(field.readAt(ready.value, receiverPlace, select), { kind: "complete", value: "initialized" });
+  const meter = InvocationAccount.stateOf(account);
+  const original = chargeWork(account, meter.limits.maximumWork - meter.work + 1);
+  const unread = new Proxy(select, { get() { assert.fail("A stopped field proof does not read the next selection."); } });
+  assert.equal(field.readAt(ready.value, receiverPlace, unread) === original, true);
+  assert.equal(field.readAt(null, receiverPlace, unread) === original, true);
+});
+
 test("a same-carrier allocation cannot replace the authored receiver before dispatch", async tester => {
   const { input, captured, run, other, call } = await captureDispatch();
   const dependenciesOf = pipelineWiring.summaries.dependenciesOf;

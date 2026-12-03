@@ -7,7 +7,7 @@ import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundP
 import { admitSummaryIdentity, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../../ir-mir/index.js";
-import type { TirArgument, TirSelectedArguments, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
+import type { MemberSelection, TirArgument, TirSelectedArguments, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
@@ -41,6 +41,14 @@ import { projectSummarySubjects } from "./summary-subjects.js";
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
 };
+
+function directReceiverField(summary: Summary, id: ProjectionPathId): MemberSelection | null {
+  const path = summary.arena.projections[id];
+  if (path?.id !== id || path.parent !== null || path.projection.kind !== "field") return null;
+  const { member } = path.projection;
+  const { location, read } = member.decision;
+  return location.kind === "data" && location.receiver === "by-reference" && location.check.kind === "none" && read !== null ? member : null;
+}
 
 function operandSite(node: TirSyntaxOccurrence | undefined, position: number, dispatch: boolean): TirSyntaxOccurrence | undefined {
   if (dispatch) {
@@ -427,7 +435,28 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const imported: { value: StaticCallInventory | null } = { value: null };
   const calledSlot: StaticCalleeCells = (summary, sourceCell) => imported.value?.slotOf(summary, sourceCell);
   let hasOpenCalls = false;
-  const solved = solveAssigned(deps, input, callSource, rest, storageSlots, directStatics.length, summary => {
+  let appliedReceiverReads: Set<MemberSelection> | null = null;
+  const solved = solveAssigned(deps, input, callSource, rest, storageSlots, directStatics.length, (summary, call) => {
+    if (call.callee.kind === "virtual" && call.receiver?.kind === "place") for (const parameter of summary.parameters) {
+      const row = chargeWork(account, 1);
+      if (row !== null) return row;
+      if (parameter.slot.kind !== "receiver") continue;
+      for (const path of parameter.reads.paths) {
+        const paid = chargeWork(account, 2);
+        if (paid !== null) return paid;
+        const member = directReceiverField(summary, path);
+        const read = member?.decision.read;
+        if (member === null || read === null || read === undefined) continue;
+        if (appliedReceiverReads?.has(member) === true) continue;
+        const kind = valueKind(deps, read);
+        const stop = accountFailure(account);
+        if (stop !== null) return stop;
+        if (kind !== "primitive") continue;
+        const keep = chargeResultEntries(account, appliedReceiverReads === null ? 2 : 1);
+        if (keep !== null) return keep;
+        (appliedReceiverReads ??= new Set()).add(member);
+      }
+    }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
     if (imported.value === null) {
@@ -542,7 +571,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       : { kind: "provided", origins: requirePresent(parameterOrigins[index],
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
   const referenceInput = referenceFormals !== null || referenceCaptures !== null || referenceReceiver && projections !== null;
-  const ownedProjection = projections !== null && (solved.value.classes !== null || objectValues !== null);
+  const ownedProjection = (projections !== null || appliedReceiverReads !== null) && (solved.value.classes !== null || objectValues !== null);
   if (projections !== null && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
   const projectionSetup = referenceInput || ownedProjection ? chargeResultEntries(account, 3) : null;
@@ -672,9 +701,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
-  const fieldFlow = localEffects === null || !appliesProjectedResult
-    && (projections === null || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
-    : projectedFields(mir, account, projections, field => localEffects.remember(field, null));
+  const fieldFlow = localEffects === null || !appliesProjectedResult && (projections === null && appliedReceiverReads === null
+    || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
+    : projectedFields(mir, account, projections, appliedReceiverReads, member => localEffects.remember({ kind: "field", member }, null));
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
   const localFields = fieldFlow?.value ?? null;
   const boundarySetup = hasOpenCalls ? chargeResultEntries(account, 3) : null;
@@ -1303,6 +1332,26 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       contexts.push({ id: context, receiver, arguments: arguments_, captures: environment.value });
       const applied = applyScalarCall(deps, input, terminator, point, summary, arena, context, entryBindings, cellBindings,
         (access, parameter) => {
+          if (access === "read" && terminator.callee.kind === "virtual" && terminator.receiver?.kind === "place"
+            && "slot" in parameter.source && parameter.source.slot.kind === "receiver" && localFields !== null) {
+            let bound = false;
+            for (const path of parameter.source.reads.paths) {
+              const paid = chargeWork(account, 2);
+              if (paid !== null) return paid;
+              const field = directReceiverField(summary, path);
+              if (field === null || appliedReceiverReads?.has(field) !== true)
+                return bodyFrontier("An applied owned field read retains its actual direct scalar field.");
+              const admitted = localFields.readAt(currentFields, terminator.receiver.place, field);
+              if (admitted.kind !== "complete") return admitted;
+              if (admitted.value === "outside") {
+                if (bound) return bodyFrontier("An applied owned field read retains the same actual receiver throughout its field paths.");
+                break;
+              }
+              if (admitted.value !== "initialized") return bodyFrontier("An applied owned field read requires its actual initialized projection.");
+              bound = true;
+            }
+            if (bound) return null;
+          }
           if (projectionEffects === null) {
             if (!referenceReceiver || !("slot" in parameter.source) || parameter.source.slot.kind !== "receiver")
               return bodyFrontier("An applied field access has no verified caller reference producer.");
