@@ -64,6 +64,8 @@ export const createTirLayouts = (): TirLayouts => {
     classConstruction: lazyRecord(() => construction.plan),
     work_UnavailableCapture: lazyRecord(() => captures.work_C_BindingVector__unavailable),
     work_BindingVector: lazyRecord(() => type_values.work_BindingVector),
+    work_HirCallableEndpoint: lazyRecord(() => type_values.work_HirCallableEndpoint),
+    work_ItemNodeRef: lazyRecord(() => type_values.work_ItemNodeRef),
     work_ConstructionPartDecision: lazyRecord(() => rule_decisions.work_ConstructionPartDecision),
     work_ConversionDecision: lazyRecord(() => body.work_ConversionDecision),
     work_DeclarationTarget: lazyRecord(() => type_values.work_DeclarationTarget),

@@ -4,9 +4,9 @@ import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, Sour
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
-  TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+  TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
@@ -359,6 +359,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   let virtualCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
   let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
+  let iterations: Map<number, IteratorDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
   const indexes: (IndexDecision | undefined)[] = [];
   const calleeTypes = new Map<NodeId, TyId>();
@@ -644,6 +645,15 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (decision.embedding.kind !== "identity")
         return notElaboratedYet("an authored literal that does not fit its selected native destination", origin);
       variables[position] = { kind: "contextual-literal", type: finalType(constraint.destination, origin), target: null };
+    } else if (constraint.kind === "protocol" && constraint.protocol === "iterate" && !constraint.asynchronous && decision.kind === "iteration") {
+      const node = nodes[position];
+      if (node?.kind !== "ForOfStatement" || iterations?.has(position) === true
+        || constraint.subject !== decision.iteration.receiver)
+        return callerDefect("a selected iterator must retain its one actual solved loop", origin);
+      const unit = { query: "elaborateBody", key: body.body };
+      const paid = admitTypePublicationStep(deps.typeWork, 1, iterations === null ? 2 : 1);
+      if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
+      (iterations ??= new Map()).set(position, decision.iteration);
     } else {
       notElaboratedYet(`a solved ${constraint.kind} constraint`, origin);
     }
@@ -1740,29 +1750,45 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, unit);
         const checked = node.tsonic.iteration;
         const fit = flows[position];
-        if (checked.kind !== "available" || checked.value.mechanism.kind !== "array-like-index")
+        if (checked.kind !== "available")
           return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
         if (fit === undefined || fit.source !== checked.value.element || fit.role !== "initialization")
           return callerDefect("a for-of must retain its exact solved element binding", node.origin);
         const receiver = operandType(node.expression);
-        const index = deps.rules.indexedIteration({
+        const mechanism = checked.value.mechanism;
+        const index = mechanism.kind !== "array-like-index" ? null : deps.rules.indexedIteration({
           occurrence: { body: body.body, node: node.id }, origin: node.origin,
           subject: { body: body.body, node: node.expression.id }, checked: checked.value, receiver,
         }, { typeWork: deps.typeWork, unit });
-        if (index.kind === "refused") return index;
+        if (index?.kind === "refused") return index;
+        const calls = index === null ? iterations?.get(position) : undefined;
+        if (index === null && (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected" || calls === undefined))
+          return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
         const variables = variableList(initializer);
         if (variables.kind === "refused") return variables;
         if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
         if (fit.embedding.kind === "refused") return notElaboratedYet("a refused iteration binding", node.origin);
         const conversion = fit.embedding.kind === "deferred" ? fit.embedding
           : elaborateSelectedConversion(deps, fit.embedding, fit.source, fit.destination, fit.role, node.origin);
-        const advanceRecord = admitTypePublicationStep(deps.typeWork, 1, 1);
-        if (advanceRecord !== null) return refuseTypeConstruction(deps.typeWork, advanceRecord, node.origin, unit);
+        let plan: TypedIteration;
+        if (index !== null) {
+          const advanceRecord = admitTypePublicationStep(deps.typeWork, 1, 1);
+          if (advanceRecord !== null) return refuseTypeConstruction(deps.typeWork, advanceRecord, node.origin, unit);
+          plan = { role: "indexed", index: index.value.index, advance: { permissionScope: null, decision: index.value.advance },
+            storage: fit.destination, conversion };
+        } else {
+          const planRead = admitTypePublicationStep(deps.typeWork, 4);
+          if (planRead !== null) return refuseTypeConstruction(deps.typeWork, planRead, node.origin, unit);
+          if (calls === undefined || mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected"
+            || calls.receiver !== receiver || checked.value.subject !== node.expression.id)
+            return callerDefect("a solved iterator must open the actual receiver and selected result arms", node.origin);
+          iterations?.delete(position);
+          plan = { role: "iterator", calls, results: mechanism.execution.resultArms, storage: fit.destination, conversion };
+        }
         read.flows.add(position);
         statements[position] = { ...header(node), kind: "ForOfStatement", awaitModifier: null,
           initializer: variables.value, expression: expressionOf(node.expression), statement: statementOf(node.statement),
-          tsonic: { role: "indexed", index: index.value.index, advance: { permissionScope: null, decision: index.value.advance },
-            storage: fit.destination, conversion } };
+          tsonic: plan };
         return;
       }
       case "VariableStatement":
@@ -2245,6 +2271,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   refuseUnread(applications, read.applications, "application decision");
   if (constructions !== null && constructions.size !== 0)
     return callerDefect("a solved construction was not consumed by its typed expression", rootOrigin);
+  if (iterations !== null && iterations.size !== 0)
+    return callerDefect("a solved iterator was not consumed by its typed loop", rootOrigin);
   refuseUnread(members, read.members, "member decision");
   refuseUnread(indexes, read.indexes, "index decision");
 

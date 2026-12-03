@@ -3,8 +3,8 @@ import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, Execution, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
 import type { AppliedAccessorSelection, ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
-import type { ClassConstructionDecision, InferenceNativeFacts, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
-import type { ArrowFunction, CheckedClassCallQualifier, CheckedLayoutAlias, ClassFieldPlacement, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ClassConstructionDecision, InferenceNativeFacts, IteratorDecision, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
+import type { ArrowFunction, CheckedClassCallQualifier, CheckedLayoutAlias, ClassFieldPlacement, HirIteratorResultArm, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
 export interface TypedOperation {
   readonly decision: OperationDecision;
@@ -361,6 +361,8 @@ export interface TypedOmission {
 
 export type TypedIteration =
   | { readonly role: "protocol"; readonly protocol: RuleOutcome<TirProtocol> }
+  | { readonly role: "iterator"; readonly calls: IteratorDecision; readonly results: readonly HirIteratorResultArm[];
+      readonly storage: TyId; readonly conversion: ConversionDecision }
   | { readonly role: "indexed"; readonly index: IndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
       readonly conversion: ConversionDecision };
 

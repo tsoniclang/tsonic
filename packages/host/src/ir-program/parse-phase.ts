@@ -17,6 +17,7 @@ import { readConversionDecisionText, readTirDemandText, readTirResolutionText, r
 import { readTypedCallableText, readTypedClassText } from "./parse-phase-declarations.js";
 import { readEnumResolutionText, readTypedValueFields, readTypedValuePayload } from "./parse-tir.js";
 import { readClassConstructionText } from "./parse-class-construction.js";
+import { readIteratorFields } from "./parse-iterator.js";
 
 function readNameableText<Value, Root>(cursor: Cursor, label: string, read: (fields: RecordFields) => TextStep<Root>,
   finish: (value: Value | DeclarationNameExpression) => TextStep<Root>,
@@ -125,7 +126,8 @@ export function readTypedDecoratorText<Root>(cursor: Cursor, finish: (value: Typ
 export function readTypedIterationText<Root>(cursor: Cursor, finish: (value: TypedIteration) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "TypedIteration"), fields =>
     fieldText<TypedIteration["role"], Root>(cursor, fields, "role",
-      (next, done) => atomicText(next, value => readStringChoice(value, ["protocol", "indexed"]), done), role =>
+      (next, done) => atomicText(next, value => readStringChoice(value, ["protocol", "indexed", "iterator"]), done), role =>
+      role === "iterator" ? readIteratorFields(cursor, fields, finish) :
       role === "protocol" ? fieldText<RuleOutcome<TirProtocol>, Root>(cursor, fields, "protocol",
         (next, done) => readRuleOutcomeText(next, readTirProtocolText, done), protocol =>
           atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, protocol }, finish))) :

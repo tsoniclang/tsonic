@@ -8,6 +8,7 @@ import { textCapturedFact, textDeclarationTarget, textImportTarget } from "./tex
 import type { DeclarationNameExpression, TypedCase, TypedElement, TypedLayoutApplication, TypedValueOccurrence } from "../ir-tir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
 import { textTypedClass, textTypedCallable } from "./text-phase-declarations.js";
+import { textIteratorCalls, textIteratorResult } from "./text-iterator.js";
 
 export function textNameExpression(value: DeclarationNameExpression): TextWork {
   return record("DeclarationNameExpression", [field("role", text(value.role))]);
@@ -113,6 +114,8 @@ export function textTypedIteration(value: TypedIteration): TextWork {
   return deferred(value, () => record("TypedIteration", [
     field("role", text(value.role)),
     ...(value.role === "protocol" ? [field("protocol", textRuleOutcome(value.protocol, textTirProtocol))]
+      : value.role === "iterator" ? [field("calls", textIteratorCalls(value.calls)), field("results", sequence(value.results, textIteratorResult)),
+        field("storage", numericIdentity("t", value.storage)), field("conversion", textConversionDecision(value.conversion))]
       : [field("index", textIndexDecision(value.index)), field("advance", textTypedOperation(value.advance)), field("storage", numericIdentity("t", value.storage)),
         field("conversion", textConversionDecision(value.conversion))]),
   ]));

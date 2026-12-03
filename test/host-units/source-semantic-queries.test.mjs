@@ -4795,11 +4795,21 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   }
 });
 
-test("selected iterator solves the exact calls and reached result projections in order", async () => {
+test("selected iterator verifies the exact calls and each reached result arm in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
-  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { readTypedIterationText } = await import("../../packages/host/dist/ir-program/parse-phase.js");
+  const { textTypedIteration } = await import("../../packages/host/dist/ir-program/text-phase.js");
+  const { emitText } = await import("../../packages/host/dist/ir-program/text-values.js");
+  const { publicationRewrite } = await import("../../packages/host/dist/ir-program/canonical-types.js");
+  const { prepareSelectedIteration } = await import("../../packages/host/dist/ir-program/instantiate-iterator.js");
+  const { createProjectionInventory, finishProjection } = await import("../../packages/host/dist/ir-program/program-values.js");
+  const { createInstantiationMeter } = await import("../../packages/host/dist/ir-program/work.js");
+  const { hostDiagnosticCode } = await import("../../packages/host/dist/diag/index.js");
+  const verifyBody = await tirFixtureBodyVerifier(verifyTir);
   const structural = `
     interface Item { done?: false; value: boolean; }
     interface Finished { done: true; value: undefined; }
@@ -4827,7 +4837,6 @@ test("selected iterator solves the exact calls and reached result projections in
     const original = { acquire: actual.acquire, next: actual.next, close: actual.close.call };
     const resume = wiring.infer.resumeSolveGroup;
     const elaborate = wiring.elaborate.elaborate;
-    const boundary = new Error("reached the actual verified inference solution");
     const reached = [];
     const projected = [];
     try {
@@ -4876,9 +4885,9 @@ test("selected iterator solves the exact calls and reached result projections in
           assert.equal(call.signature, reached[position].signature);
         }
         const decoded = irInfer.parseSolution(irInfer.printSolution(solution));
-        assert.equal(decoded.kind, "parsed");
+        assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
         assert.deepEqual(decoded.value.constraints.find(row => row.decision.kind === "iteration").decision, selected.decision);
-        throw boundary;
+        return elaborate(deps, current);
       };
       const run = () => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
       if (crossed === "call") {
@@ -4890,11 +4899,112 @@ test("selected iterator solves the exact calls and reached result projections in
         assert.deepEqual(reached.map(row => row.role), ["acquire", "next"]);
         assert.deepEqual(projected, ["next"]);
       } else {
-        assert.throws(run, error => error === boundary);
+        const ready = run();
+        assert.equal(ready.kind, "ok", JSON.stringify(ready.diagnostics));
         assert.deepEqual(reached.map(row => row.role), ["acquire", "next", "close"]);
         assert.deepEqual(projected, native ? ["next", "close"] : []);
         const iterator = fixture.types.readSignature(types, actual.acquire.signature).result;
         assert.deepEqual(reached.map(row => row.receiver), [iteration.iterable, iterator, iterator]);
+        const body = [...ready.value.bodies.values()].find(value => value.body === owner.tsonic.body);
+        const plan = body.root.statements.nodes[0].tsonic;
+        assert.equal(plan.role, "iterator");
+        assert.equal(plan.calls.next.signature, reached[1].signature);
+        assert.deepEqual(plan.results, actual.resultArms);
+        const wire = printTir(body);
+        const decoded = parseTir(wire);
+        assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
+        assert.equal(printTir(decoded.value), wire);
+        assert.deepEqual(decoded.value.root.statements.nodes[0].tsonic, plan);
+        const text = emitText(textTypedIteration(plan), "IteratorPhaseFixture");
+        const cursor = { text, offset: 0, identities: { type: fixture.ids.tyId, signature: fixture.ids.sigId,
+          node: fixture.ids.nodeId, local: fixture.ids.localId, expansion: fixture.ids.expansionId, hostCode: hostDiagnosticCode } };
+        let step = readTypedIterationText(cursor, value => ({ kind: "complete", result: { kind: "parsed", value } }));
+        while (step.kind === "step") step = step.run();
+        assert.equal(step.result.kind, "parsed");
+        assert.equal(cursor.offset, text.trimEnd().length);
+        assert.deepEqual(step.result.value, plan);
+        if (native) {
+          const publication = fixture.types.exportTypes(types, input.limits.instantiation);
+          assert.equal(publication.kind, "complete");
+          const rewrite = publicationRewrite(publication.value);
+          const project = (maximumWork, maximumCreatedRecords) => {
+            const meter = createInstantiationMeter({ ...input.limits.instantiation, maximumWork, maximumCreatedRecords });
+            const scan = createProjectionInventory(meter, rewrite, path => assert.fail(path), null);
+            const reads = [];
+            const calls = {
+              get receiver() { reads.push("receiver"); return plan.calls.receiver; },
+              get acquire() { reads.push("acquire"); return plan.calls.acquire; },
+              get next() { reads.push("next"); return plan.calls.next; },
+              get close() { reads.push("close"); return plan.calls.close; },
+            };
+            const source = {
+              role: plan.role,
+              get calls() { reads.push("calls"); return calls; },
+              get results() { reads.push("results"); return plan.results; },
+              get storage() { reads.push("storage"); return plan.storage; },
+              get conversion() { reads.push("conversion"); return plan.conversion; },
+            };
+            const run = () => finishProjection(scan, prepareSelectedIteration(scan, source, "iterator"), rewrite);
+            const outcome = run();
+            if (outcome.kind === "refused") {
+              const first = [...reads];
+              const retry = run();
+              assert.equal(retry.kind, "refused");
+              assert.equal(retry.stop === outcome.stop, true);
+              assert.equal(outcome.stop === (meter.failure ?? accountFailure(meter.account)), true);
+              assert.deepEqual(reads, first);
+            }
+            return { outcome, reads, work: maximumWork - remainingWork(meter.account), records: meter.created };
+          };
+          const limits = input.limits.instantiation;
+          const full = project(limits.maximumWork, limits.maximumCreatedRecords);
+          assert.equal(full.outcome.kind, "copied");
+          assert.deepEqual(full.reads, ["calls", "receiver", "acquire", "next", "close", "results", "storage", "conversion"]);
+          const image = full.outcome.value;
+          assert.notEqual(image.calls.next.signature, plan.calls.next.signature);
+          assert.equal(image.calls.receiver, rewrite.type(plan.calls.receiver));
+          assert.equal(image.storage, rewrite.type(plan.storage));
+          assert.equal(image.calls.close.optional, plan.calls.close.optional);
+          for (const [before, after] of [[plan.calls.acquire, image.calls.acquire],
+            [plan.calls.next, image.calls.next], [plan.calls.close.call, image.calls.close.call]]) {
+            assert.equal(after.signature, rewrite.signature(before.signature));
+            assert.deepEqual(after.endpoint, { ...before.endpoint, signature: rewrite.signature(before.endpoint.signature) });
+            for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"]) {
+              assert.deepEqual(after.bindings[family], before.bindings[family].map(row =>
+                row.kind === "bound" ? { ...row, type: rewrite.type(row.type) } : row));
+            }
+          }
+          const rewriteRead = read => ({ declaration: read.declaration, type: rewrite.type(read.type) });
+          assert.deepEqual(image.results, plan.results.map(arm => ({
+            type: rewrite.type(arm.type), mayComplete: arm.mayComplete,
+            done: arm.done.kind === "read" ? { ...arm.done, member: rewriteRead(arm.done.member) } : arm.done,
+            value: arm.value === null ? null : rewriteRead(arm.value),
+          })));
+          assert.equal(printTir(body), wire);
+          assert.deepEqual(project(full.work, full.records).outcome, full.outcome);
+          for (const [work, records] of [
+            ...Array.from({ length: full.work }, (_, cap) => [cap, full.records]),
+            ...Array.from({ length: full.records }, (_, cap) => [full.work, cap]),
+          ]) {
+            const stopped = project(work, records);
+            assert.equal(stopped.outcome.kind, "refused");
+            assert.deepEqual(stopped.reads, full.reads.slice(0, stopped.reads.length));
+            if (work === 0 || records === 0) assert.deepEqual(stopped.reads, []);
+          }
+        }
+        const authority = ready.value.verifierOf(input.snapshot.entryPoint);
+        assert.deepEqual(verifyBody(authority, body), []);
+        const resultArms = plan.results;
+        const yielding = resultArms.find(arm => arm.value !== null && arm.done.kind === "read");
+        const completed = resultArms.find(arm => arm.value === null && arm.done.kind === "read");
+        assert.ok(yielding && completed);
+        try {
+          plan.results = resultArms.map(arm => arm === yielding
+            ? { ...arm, done: { ...arm.done, member: { ...arm.done.member, declaration: completed.done.member.declaration } } } : arm);
+          const findings = verifyBody(authority, body);
+          assert.equal(findings.some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
+            part.kind === "text" && part.value === "an iterator must test and read the value of its own next-result arm")), true);
+        } finally { plan.results = resultArms; }
       }
     } finally {
       wiring.infer.resumeSolveGroup = resume;

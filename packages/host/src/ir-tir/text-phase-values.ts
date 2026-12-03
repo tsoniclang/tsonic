@@ -1,7 +1,9 @@
 import { lazyReader, literalReader, nullableReader, sequenceReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec, TirRecordFields } from "./text-layouts.js";
-import type { CapturedFact, LayoutCallRole } from "../ir-hir/contract.js";
+import type { CapturedFact, HirCallableEndpoint, LayoutCallRole } from "../ir-hir/contract.js";
+import type { ItemNodeRef } from "../ids/contract.js";
+import { iteratorCodecs } from "./text-iterator.js";
 import type { DeclarationNameExpression, TirClassConstruction, TirEnumResolution, TypedCall, TypedCase, TypedClassConstruction, TypedLayoutApplication, TypedValueOccurrence } from "./contract.js";
 import type { TypedElement, TypedIndex } from "./contract.js";
 import type {
@@ -25,6 +27,8 @@ import { scalarWork, referenceWork, nullableWork, sequenceWork } from "./text-la
 export interface PhaseValuesTextReads {
   readonly work_UnavailableCapture: TirRecordCodec<Extract<CapturedFact<never>, { readonly kind: "unavailable" }>>;
   readonly work_BindingVector: TirRecordCodec<BindingVector>;
+  readonly work_HirCallableEndpoint: TirRecordCodec<HirCallableEndpoint>;
+  readonly work_ItemNodeRef: TirRecordCodec<ItemNodeRef>;
   readonly work_ConstructionPartDecision: TirRecordCodec<ConstructionPartDecision>;
   readonly work_ConversionDecision: TirRecordCodec<ConversionDecision>;
   readonly work_DeclarationTarget: TirRecordCodec<DeclarationTarget>;
@@ -686,9 +690,20 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
     .finish((role, index, advance, storage, conversion) => ({ role, index, advance, storage, conversion })));
+  const iterator = iteratorCodecs(kernel, read.work_HirCallableEndpoint, read.work_BindingVector, read.work_ItemNodeRef);
+  const selectedIteration = defineRecord<Extract<TypedIteration, { readonly role: "iterator" }>>(
+    "TypedIteration@iterator", "TypedIteration", { field: "role", value: "iterator" }, "TypedIteration", null, null, fields => fields
+    .field("role", "'iterator", value => scalarWork("'iterator", value.role), literalReader<"iterator">("'iterator", ["iterator"]))
+    .field("calls", "IteratorDecision", value => iterator.calls.write(value.calls), lazyReader(() => iterator.calls.reader))
+    .field("results", "[HirIteratorResultArm]", value => sequenceWork("[HirIteratorResultArm]", value.results, result => iterator.result.write(result)),
+      sequenceReader("[HirIteratorResultArm]", lazyReader(() => iterator.result.reader)))
+    .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
+    .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
+    .finish((role, calls, results, storage, conversion) => ({ role, calls, results, storage, conversion })));
   const work_TypedIteration = unionRecord<TypedIteration>("TypedIteration",
-    value => value.role === "protocol" ? protocolIteration.write(value) : indexedIteration.write(value),
-    () => [protocolIteration.reader, indexedIteration.reader]);
+    value => value.role === "protocol" ? protocolIteration.write(value)
+      : value.role === "indexed" ? indexedIteration.write(value) : selectedIteration.write(value),
+    () => [protocolIteration.reader, indexedIteration.reader, selectedIteration.reader]);
   const work_TypedCase: TirRecordCodec<TypedCase> = defineRecord<TypedCase>("TypedCase", "TypedCase", null, "TypedCase", null, null, fields => fields
     .field("operation", "O<TypedOperation>", value => read.work_O_TypedOperation_.write(value.operation), lazyReader(() => read.work_O_TypedOperation_.reader))
     .finish(operation => ({ operation })));

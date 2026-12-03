@@ -23,6 +23,7 @@ import {
   prepareRefinement, prepareReplayedApplication, prepareSelection, prepareTirApplication, prepareTypedOperation, prepareValue, typePhase, typesPhase, withOptionalPlan, withPlan,
 } from "./instantiate-phase.js";
 import { prepareTypedClassConstruction } from "./instantiate-construction.js";
+import { prepareSelectedIteration } from "./instantiate-iterator.js";
 
 function prepareValueOccurrence(scan: ProjectionInventory, value: TypedValueOccurrence, at: string): PreparedPhase<TypedValueOccurrence> {
   return "role" in value ? holdPhase(value) : prepareValue(scan, value, at);
@@ -384,6 +385,7 @@ function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: 
   const role = value.role;
   if (role === "protocol") return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
     ({ kind: "copied", value: image => ({ role, protocol: protocol(image) }) })));
+  if (role === "iterator") return prepareSelectedIteration(scan, value, at);
   return paidPhase(scan, 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
     withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
       withPlan(typePhase(scan, value.storage), storage =>

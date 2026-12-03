@@ -26,6 +26,7 @@ import { verifyInterfaceInstance } from "./verify-interface.js";
 import { verifyClassDeclaration, verifyClassReceiver } from "./verify-class.js";
 import { verifyConstruction } from "./verify-construction.js";
 import { verifyBoundReferenceImage } from "./bound-type-image.js";
+import { hasIterationBinding, matchesIterationFit, verifyIterator } from "./verify-iterator.js";
 
 export interface TirSourceInventory {
   readonly original: HirBody | undefined;
@@ -307,10 +308,14 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
   const reached = admit({ kind: "row" });
   if (reached !== null) return reached;
   const plan = node.tsonic;
+  if (plan.role === "iterator") return verifyIterator(input, node, original, body, plan, admit, emit);
   const checked = original?.kind === "ForOfStatement" ? original.tsonic.iteration : null;
   if (plan.role === "protocol") {
     if (checked?.kind === "available" && checked.value.mechanism.kind === "array-like-index")
       emit("protocol-total", node, "an indexed for-of cannot substitute a protocol for its actual selected mechanism");
+    if (checked?.kind === "available" && checked.value.mechanism.kind === "synchronous-iterator-protocol"
+      && checked.value.mechanism.execution.kind === "selected")
+      emit("protocol-total", node, "a selected iterator must retain its exact call and result roles");
     return null;
   }
   const native = input.selectedNativeFacts;
@@ -324,10 +329,6 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
   const { index, storage, conversion } = plan;
   const carrier = nativeIndexCarrier(input, index);
   const cursor = input.types.terms[index.key];
-  const bindings = node.initializer.kind === "VariableDeclarationList" ? node.initializer.declarations.nodes : null;
-  const binding = bindings?.[0];
-  const target = binding?.tsonic;
-  const local = target !== undefined && "declaration" in target && target.declaration.kind === "local" ? target.declaration.local : null;
   if (node.kind !== "ForOfStatement" || node.awaitModifier !== null || original?.kind !== "ForOfStatement" || original.awaitModifier !== null
     || originalValue?.subject !== node.expression.id || mechanism?.kind !== "array-like-index"
     || originalValue.iterable !== index.receiver || mechanism.source !== index.receiver
@@ -335,9 +336,7 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
     || carrier === null || index.read !== carrier.element || index.read !== originalValue.element
     || index.read !== mechanism.indexedElement || index.write !== null || index.writeCheck !== null
     || cursor?.kind !== "primitive" || cursor.primitive !== nativeArrayExtentOf(native.arrayExtents, carrier.kind)
-    || bindings?.length !== 1 || binding?.initializer !== null || target === undefined || !("storage" in target)
-    || target.storage !== storage || target.initializer !== null || local?.body !== body.body
-    || body.locals[local.local]?.role !== "iteration" || body.locals[local.local]?.storage !== storage) {
+    || !hasIterationBinding(node, body, storage)) {
     emit("protocol-total", node, "an indexed for-of must retain its actual receiver, native extent, element and binding");
     return null;
   }
@@ -353,13 +352,8 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
     || operation.carrier !== cursor.primitive || step.execution.kind !== "pure" || step.result !== index.key
     || operands.length !== 2 || operands[0] !== index.key || operands[1] !== index.key)
     emit("protocol-total", node, "an indexed for-of must advance its own selected native cursor");
-  const fits = conversion.kind === "identity" ? index.read === storage
-    : conversion.kind === "deferred" ? body.bindings.kind === "parametric" && conversion.deferred.result === storage
-      && conversion.deferred.invocation.rule === "embed" && conversion.deferred.invocation.input.role === "initialization"
-      && conversion.deferred.invocation.input.from.type === index.read && conversion.deferred.invocation.input.to.type === storage
-    : conversion.role === "initialization" && conversion.operation.decision.operands.length === 1
-      && conversion.operation.decision.operands[0] === index.read && conversion.operation.decision.result === storage;
-  if (!fits) emit("protocol-total", node, "an indexed for-of must convert its actual element into its selected binding");
+  if (!matchesIterationFit(conversion, index.read, storage, body))
+    emit("protocol-total", node, "an indexed for-of must convert its actual element into its selected binding");
   return null;
 }
 
