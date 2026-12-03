@@ -2,7 +2,7 @@ import type { DefId } from "../ids/contract.js";
 import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, ClassQualifierTerminalOf, HirNode, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
-import { ordinaryObjectRepresentation } from "./storage.js";
+import { checkedDirectBase, ordinaryObjectRepresentation } from "./storage.js";
 
 function className(node: HirNode, definition: DefId, read: Pick<CheckedSourceObjectRead, "bindingOf" | "admit">): boolean | null {
   let current = node;
@@ -157,14 +157,11 @@ export const visitCheckedClassInitializers: VisitCheckedClassInitializers = (own
   const start = admit(1);
   if (start !== null) return start;
   if (phase === "unless-derived") {
-    const clauses = owner.heritageClauses?.nodes;
-    if (clauses !== undefined) for (let position = 0; position < clauses.length; position += 1) {
-      const paid = admit(1);
-      if (paid !== null) return paid;
-      const clause = clauses[position];
-      if (clause === undefined) return false;
-      if (clause.token === "ExtendsKeyword") return null;
-    }
+    let stopped: ReturnType<typeof admit> = null;
+    const base = checkedDirectBase(owner, () => (stopped = admit(1)) === null);
+    if (base === "stopped") return stopped;
+    if (base === "malformed") return false;
+    if (base === "extends") return null;
   }
   const members = owner.members.nodes;
   for (let position = 0; position < members.length; position += 1) {

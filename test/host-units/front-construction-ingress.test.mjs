@@ -552,7 +552,8 @@ test("specialized field access borrows only its own independently projected memb
   assert.equal(evidence.kind, "complete");
   for (const [position, body] of bound.entries()) {
     const member = evidence.value.members.find(row => instanceKey(row.instance) === instanceKey(body) && row.occurrence.node === occurrence.node);
-    assert.equal(member.inventory === boundInventories[position], true);
+    assert.equal(member.inventory === boundInventories[position].inventory, true);
+    assert.equal(member.accessors, undefined);
   }
 });
 
@@ -881,7 +882,8 @@ test("a specialized class body lowers its physical receiver without an authored 
     const verifyBoundReceiver = candidate => {
       const findings = [];
       const actual = captured.value.checked.bodies.get(body.body);
-      assert.equal(verifyClassReceiver({ ...reader, types }, candidate, actual, tirReadyReadAdmission(createAccount(input.limits.dataflow)),
+      const headers = actual.params.map(parameter => reader.nodeOf(actual.locals[parameter.local].declaration));
+      assert.equal(verifyClassReceiver({ ...reader, types }, candidate, actual, headers, tirReadyReadAdmission(createAccount(input.limits.dataflow)),
         rule => findings.push(rule)), null);
       return findings;
     };
@@ -1098,6 +1100,109 @@ test("a parameter property uses the real constructor formal as its member origin
   const receiver = raw.types.types[raw.memberUses[0].receiverType].form.value;
   assert.deepEqual(raw.types.members[receiver.inventory].members.map(row => row.name), ["selected"]);
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
+});
+
+test("a parameter property keeps the actual constructor formal through independent Typed transport", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseTir, printTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { constructor(public flag: boolean, ordinary: boolean) {} }
+    class Child extends Box {
+      constructor(public saved: boolean, ordinary: boolean) { super(saved, ordinary); }
+    }
+    export function build(flag: boolean) { new Child(flag, flag); }
+  `, ["build"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [owner, derived] = module.tree.statements.nodes;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+  for (const [declaration, placement] of [[owner, "entry"], [derived, "after-base"]]) {
+    const [constructor] = declaration.members.nodes;
+    const constructorBodies = reader.module.bodies.filter(body => body.body === constructor.tsonic.body);
+    assert.deepEqual(constructorBodies.map(body => body.bindings.kind).sort(), ["instantiated", "parametric"]);
+    for (const body of constructorBodies) {
+      const [property, ordinary] = body.params;
+      assert.deepEqual(body.params.map(formal => formal.id), constructor.parameters.nodes.map(formal => formal.id));
+      assert.equal(property.tsonic.receiverField, placement);
+      assert.equal(ordinary.tsonic.receiverField, undefined);
+      const bytes = printTir(body);
+      const decoded = parseTir(bytes);
+      assert.equal(decoded.kind, "parsed");
+      assert.equal(printTir(decoded.value), bytes);
+      assert.equal(decoded.value.params[0].tsonic.receiverField, placement);
+      const { receiverField, ...withoutProperty } = property.tsonic;
+      const crossed = { ...body, params: [
+        { ...property, tsonic: withoutProperty }, { ...ordinary, tsonic: { ...ordinary.tsonic, receiverField } },
+      ] };
+      const checked = verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(crossed);
+      assert.equal(checked.kind, "complete");
+      assert.equal(checked.violations.filter(row => row.rule === "parameter-order" &&
+        row.detail[0].value === "a receiver field requires its actual constructor parameter property").length, 2);
+      if (body.bindings.kind !== "instantiated") continue;
+      const { types } = reader;
+      const completionSelector = types.terms.findIndex(type => type.kind === "primitive" && type.primitive === "int32");
+      const exceptionStorage = types.terms.findIndex(type => type.kind === "intrinsic" && type.intrinsic === "unknown");
+      const lowered = lowerToMir({
+        defs: { completionSelector, exceptionStorage }, limits: input.limits.lowering, typeOf: index => types.terms[index],
+        signatureOf: index => types.signatures[index], fieldInitializerOf: () => assert.fail("There is no separately placed initializer."),
+        unit: { request: { query: "lowerMir", key: body.body }, position: { kind: "result" } },
+      }, body, [], [2]);
+      assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+      const mir = lowered.value;
+      const block = placement === "entry" ? mir.blocks[0]
+        : mir.blocks[mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.callee.kind === "construction").terminator.next];
+      const action = block.statements[0];
+      assert.equal(action.kind, "assign");
+      assert.equal(action.tir.node, property.id);
+      const base = mir.places[action.place].base;
+      assert.deepEqual(base.projection, { kind: "initialization-field", placement: "formal",
+        field: { owner: property.tsonic.declaration, node: property.id } });
+      assert.equal(mir.locals[mir.places[base.place].base.local].role.kind, "receiver");
+      const held = mir.locals[mir.places[action.value.operand.place].base.local].source;
+      assert.deepEqual(held, property.tsonic.local);
+      const context = { source: body, types, bodyOf: reader.bodyOf, declarationOf: reader.declarationOf,
+        bodyOwner: id => captured.value.checked.bodies.get(id)?.owner ?? null, requiredEntries: [2],
+        limits: input.limits.mirVerification, selectedNativeFacts: input.snapshot.nativeFacts };
+      const decodedMir = parseMir(printMir(mir));
+      assert.equal(decodedMir.kind, "parsed");
+      assert.deepEqual(verifyMir(decodedMir.value, context), { kind: "complete", violations: [] });
+      const missing = { ...mir, blocks: mir.blocks.map(row => row === block ? { ...row, statements: row.statements.slice(1) } : row) };
+      assert.equal(verifyMir(missing, context).violations.some(row => row.rule === "operation-selected"), true);
+      const crossedField = { ...mir, places: mir.places.map(place => place.id === action.place ? { ...place, base: {
+        ...base, projection: { ...base.projection, field: { owner: ordinary.tsonic.declaration, node: ordinary.id } },
+      } } : place) };
+      assert.equal(verifyMir(crossedField, context).violations.some(row => row.rule === "projection-valid"), true);
+    }
+  }
+  const program = analyzeHostProgram(input);
+  assert.equal(program.kind, "ok", JSON.stringify(program.diagnostics));
+  const chapter = program.value.modules.find(row => row.module === module.module);
+  const bytes = printModuleBodies(program.value.index, chapter);
+  const decoded = parseModuleBodies(program.value.index, bytes);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printModuleBodies(program.value.index, decoded.value), bytes);
+  for (const declaration of [owner, derived]) {
+    const [constructor] = declaration.members.nodes;
+    const row = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === constructor.tsonic.body);
+    const [property] = row.tir.params;
+    const facts = row.facts.find(facts => facts.execution.provided === 2);
+    const write = facts.origins.writes.find(write => write.node === property.id);
+    assert.equal(write.operation, "initialization");
+    assert.equal(write.destination, "member");
+    assert.deepEqual(write.targets.map(target => facts.arena.producers[facts.arena.boundProducers[target].producer].kind), ["receiver"]);
+    const retained = decoded.value.bodies.find(body => body.kind === "selected" && body.instance.body === row.instance.body);
+    assert.equal(retained.tir.params[0].tsonic.receiverField, property.tsonic.receiverField);
+  }
 });
 
 test("parameter property accesses use the exact authored constructor slot and native instance storage", async () => {

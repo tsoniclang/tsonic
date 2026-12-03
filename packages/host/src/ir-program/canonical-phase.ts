@@ -545,7 +545,14 @@ function prepareTypedParameterPhase(scan: ProjectionInventory, source: TypedPara
   const stop = inventoryType(scan, storage);
   if (stop !== null) return { kind: "refused", stop };
   const { declaration, local, passing, initializer, role } = source;
-  return { kind: "copied", value: rewrite => ({ declaration, local, passing, initializer, role, storage: rewrite.type(storage) }) };
+  let receiverField: TypedParameter["receiverField"];
+  if ("receiverField" in source) {
+    const retained = inventoryFields(scan, 1);
+    if (retained !== null) return { kind: "refused", stop: retained };
+    receiverField = source.receiverField;
+  }
+  return { kind: "copied", value: rewrite => ({ declaration, local, passing, initializer, role, storage: rewrite.type(storage),
+    ...(receiverField === undefined ? {} : { receiverField }) }) };
 }
 
 function prepareHeritagePhase(scan: ProjectionInventory, source: TypedHeritage): PreparedPhase<TypedHeritage> {

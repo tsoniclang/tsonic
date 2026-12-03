@@ -45,7 +45,11 @@ export function textTypedBindingPattern(value: TypedBindingPattern): TextWork {
 
 export function textTypedParameter(value: TypedParameter): TextWork {
   return deferred(value, () => {
-    return record("TypedParameter", [
+    const placement = value.receiverField;
+    if (placement !== undefined && placement !== "entry" && placement !== "after-base")
+      throw new TypeError("ir-program: a constructor property needs an actual initialization placement");
+    const label = placement === undefined ? "TypedParameter" : placement === "entry" ? "ParameterPropertyAtEntry" : "ParameterPropertyAfterBase";
+    return record(label, [
       field("declaration", identity("def", value.declaration)),
       field("local", value.local === null ? token("null") : textLocalRef(value.local)),
       field("storage", numericIdentity("t", value.storage)),

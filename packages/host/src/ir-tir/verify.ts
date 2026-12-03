@@ -1030,6 +1030,9 @@ function verifyPlacedDefaults<Stop extends object>(input: TirSemanticVerifierInp
     if (row !== null) return row;
     const parameter = body.params[position];
     const authored = boundary.headers[position];
+    if (parameter?.tsonic.receiverField !== undefined && (body.classReceiver === undefined
+      || input.types.signatures[body.signature]?.kind !== "construct"))
+      emit("parameter-order", parameter, "a receiver field belongs only to its actual constructor formal");
     if (parameter === undefined || parameter.tsonic.role === "this") continue;
     const formal = ordinal++;
     if (authored === null || authored === undefined) continue;
@@ -1295,7 +1298,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   if (bindingSlots !== null) return { kind: "resource-stop", stop: bindingSlots };
   const declarationOf = declarationInventory(input);
   verifyScalarReferences(structure, inventory.sourceNodes, declarationOf, emit);
-  const classReceiver = verifyClassReceiver(input, body, inventory.original, admit, emit);
+  const classReceiver = verifyClassReceiver(input, body, inventory.original, boundary.headers, admit, emit);
   if (classReceiver !== null) return { kind: "resource-stop", stop: classReceiver };
   const instanceRead = admit({ kind: "row" });
   if (instanceRead !== null) return { kind: "resource-stop", stop: instanceRead };

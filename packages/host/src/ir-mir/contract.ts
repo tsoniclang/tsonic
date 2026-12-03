@@ -61,7 +61,7 @@ export type MirOperand =
 
 export type MirProjection =
   | { readonly kind: "field"; readonly member: MemberSelection }
-  | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number }
+  | { readonly kind: "initialization-field"; readonly field: ItemNodeRef; readonly placement: number | "formal" }
   | { readonly kind: "index"; readonly operand: MirOperand }
   | { readonly kind: "element"; readonly index: number }
   | { readonly kind: "deref" }

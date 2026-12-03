@@ -1,6 +1,6 @@
 import type { BodyId, DefId, TyId } from "../ids/contract.js";
-import type { CheckedPhase, ClassDeclaration, ClassElement, HirBody, HirNode, PropertyName } from "../ir-hir/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassReceiverOwnerOf } from "../ir-hir/index.js";
+import type { CheckedPhase, ClassDeclaration, ClassElement, HirBody, HirNode, ParameterDeclaration, PropertyName } from "../ir-hir/contract.js";
+import { checkedClassFieldPlacementOf, checkedClassReceiverOwnerOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { TirBody, TirFormal, TirNode, TirReadyReadAdmission, TirSemanticVerifierInput, TypedPhase } from "./contract.js";
@@ -8,6 +8,7 @@ import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import { typedValueOf } from "./verify-occurrences.js";
 
 export function verifyClassReceiver<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody, original: HirBody | undefined,
+  headers: readonly (ParameterDeclaration<CheckedPhase> | null)[],
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const receiver = body.classReceiver;
   if (receiver === undefined && body.lexicalBindings.selfBindings.length === 0) return null;
@@ -25,15 +26,31 @@ export function verifyClassReceiver<Stop extends object>(input: TirSemanticVerif
   };
   if (original === undefined) return report();
   let stopped: Stop | null = null;
-  const actual = checkedClassReceiverOwnerOf(original, definition => {
+  const itemOf = (definition: DefId) => {
     const at = input.declarationSourceOf(definition);
     return at?.kind === "item" && at.value.owner === definition ? input.nodeOf(at) : null;
-  }, work => (stopped = admit({ kind: "source-field-proof", work, records: 0 })) === null);
+  };
+  const actual = checkedClassReceiverOwnerOf(original, itemOf,
+    work => (stopped = admit({ kind: "source-field-proof", work, records: 0 })) === null);
   if (actual === null) return stopped;
   if (actual === false) return receiver === undefined ? null : report();
   const owner = actual.tsonic.definition;
   if (receiver === undefined || receiver.declaration.owner !== owner || receiver.declaration.node !== actual.id
     || signature?.receiver !== null) return report();
+  if (signature.kind === "construct") for (let position = 0; position < body.params.length; position += 1) {
+    const entered = admit({ kind: "row" });
+    if (entered !== null) return entered;
+    const formal = body.params[position];
+    const source = headers[position];
+    const property = actual.kind === "ClassDeclaration" && formal !== undefined && source != null
+      ? checkedParameterPropertyPlacementOf(source, owner, actual, formal.tsonic.declaration, {
+        itemOf, bodyOf: key => key === original.body ? original : null, nodeOf: input.nodeOf,
+        admit: (work, records) => (stopped = admit({ kind: "source-field-proof", work, records })) === null,
+      }) : null;
+    if (stopped !== null) return stopped;
+    if (formal !== undefined && formal.tsonic.receiverField !== (property ?? undefined))
+      emit("parameter-order", formal, "a receiver field requires its actual constructor parameter property");
+  }
   if (body.bindings.kind === "parametric") {
     const storage = input.types.terms[receiver.storage];
     return storage?.kind === "self" && storage.owner === owner ? null : report();

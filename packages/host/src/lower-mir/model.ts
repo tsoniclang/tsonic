@@ -6,7 +6,7 @@ import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultC
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
-import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
@@ -295,6 +295,7 @@ export interface Lowering {
   scope: LocalScope | null;
   protection: ProtectedScope | null;
   receiver: LocalId | null;
+  receiverFields: TirFormal[] | null;
 }
 
 export function localFromSource(lowering: Lowering, source: LocalRef): LocalId | undefined {

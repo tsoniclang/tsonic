@@ -2,6 +2,8 @@ import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js"
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
+import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
+import { checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
@@ -313,6 +315,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     template.yielded !== typing.yielded || template.sent !== typing.sent))
     callerDefect("the selected closed-scope replay does not retain the solved template body channels", rootOrigin);
   let classReceiver: TirClassReceiver | undefined;
+  let constructorClass: Extract<HirNode, { readonly kind: "ClassDeclaration" }> | null = null;
   const lexicalClass = scope.selfOwners.at(-1);
   if (lexicalClass !== undefined) {
     const unit = { query: "elaborateBody", key: body.body };
@@ -321,8 +324,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     if (owner === null) return refuseTypeConstruction(deps.typeWork,
       stop ?? compilerDefect("a class receiver admission did not return its stop", rootOrigin), rootOrigin, unit);
     if (owner !== false) {
-      if (owner.tsonic.definition !== lexicalClass || deps.signatureOf(typing.signature).receiver !== null)
+      const signature = deps.signatureOf(typing.signature);
+      if (owner.tsonic.definition !== lexicalClass || signature.receiver !== null)
         return callerDefect("an implicit class receiver has its own checked lexical class and no authored signature receiver", rootOrigin);
+      if (signature.kind === "construct" && owner.kind === "ClassDeclaration") constructorClass = owner;
       const retained = admitTypePublicationStep(deps.typeWork, 1, 2);
       if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, rootOrigin, unit);
       const table = viewTypes(deps.types);
@@ -806,8 +811,19 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const authored = header.initializer;
     const slot: ParameterDeclaration<TypedPhase>["initializer"] = initializer === null ? { kind: "none" }
       : { kind: "checked-default", root: authored ?? callerDefect("an unopened default has no checked root", header.origin) };
+    let receiverField: ParameterPropertyPlacement | null = null;
+    if (constructorClass !== null && lexicalClass !== undefined) {
+      let stopped: TypePublicationStop | null = null;
+      receiverField = checkedParameterPropertyPlacementOf(header, lexicalClass, constructorClass, row.declaration, {
+        itemOf: deps.itemOf, bodyOf: deps.bodyOf, nodeOf: deps.nodeOf,
+        admit: (work, records) => (stopped = admitTypePublicationStep(deps.typeWork, work, records)) === null,
+      });
+      const retained = stopped ?? (receiverField === null ? null : admitTypePublicationStep(deps.typeWork, 1));
+      if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, header.origin, { query: "elaborateBody", key: body.body });
+    }
     const selected = elaborateParameter(deps, header, body.body, { local: { body: body.body, local: row.local }, declaration: row.declaration,
-      role: row.role, passing: row.passing, initializer: row.initializer, storage: parameter.type }, slot);
+      role: row.role, passing: row.passing, initializer: row.initializer, storage: parameter.type,
+      ...(receiverField === null ? {} : { receiverField }) }, slot);
     if (selected.kind === "refused") return selected;
     if (initializer !== null && slot.kind === "checked-default") {
       const formal = selected.value;

@@ -103,10 +103,17 @@ export function createBodyWire(): Wire<MirBody> {
   const projectionField = record<MirProjection & { readonly kind: "field" }>("field", () =>
     field("member", () => selectionWire, value => value.member, member => finish(() => ({ kind: "field", member }))));
 
-  const projectionInitialization = record<MirProjection & { readonly kind: "initialization-field" }>("initialization-field", () =>
+  type InitializationField = Extract<MirProjection, { readonly kind: "initialization-field" }>;
+  const projectionInitialization = record<InitializationField>("initialization-field", () =>
     field("field", () => itemRef, value => value.field, reference =>
-      field("placement", () => numberWire, value => value.placement, placement =>
-        finish(() => ({ kind: "initialization-field", field: reference, placement })))));
+      field("placement", () => numberWire, value => {
+        if (value.placement === "formal") throw new TypeError("ir-mir: a formal field is not a construction step");
+        return value.placement;
+      }, placement =>
+        finish<InitializationField>(() => ({ kind: "initialization-field", field: reference, placement })))));
+  const projectionFormalField = record<InitializationField>("parameter-initialization-field", () =>
+    field("field", () => itemRef, value => value.field, reference =>
+      finish<InitializationField>(() => ({ kind: "initialization-field", field: reference, placement: "formal" }))));
 
   const projectionIndex = record<MirProjection & { readonly kind: "index" }>("index", () =>
     field("operand", () => operandWire, value => value.operand, operand => finish(() => ({ kind: "index", operand }))));
@@ -122,12 +129,13 @@ export function createBodyWire(): Wire<MirBody> {
 
   const projectionWire: Wire<MirProjection> = variants([
     choice("field", () => projectionField), choice("index", () => projectionIndex), choice("element", () => numberedProjection("element")),
-    choice("initialization-field", () => projectionInitialization),
+    choice("initialization-field", () => projectionInitialization), choice("parameter-initialization-field", () => projectionFormalField),
     choice("deref", () => projectionDeref), choice("capture", () => numberedProjection("capture")), choice("refined", () => projectionRefined),
   ], (value, path, next) => {
     switch (value.kind) {
       case "field": return projectionField.write(value, path, next);
-      case "initialization-field": return projectionInitialization.write(value, path, next);
+      case "initialization-field": return value.placement === "formal"
+        ? projectionFormalField.write(value, path, next) : projectionInitialization.write(value, path, next);
       case "index": return projectionIndex.write(value, path, next);
       case "element": case "capture": return numberedProjection(value.kind).write(value, path, next);
       case "deref": return projectionDeref.write(value, path, next);

@@ -4162,6 +4162,18 @@ export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,
 ) => ClassFieldPlacement | null;
+export type CheckedParameterProperty = ParameterDeclaration<CheckedPhase> & { readonly name: Identifier<CheckedPhase> };
+export type ParameterPropertyPlacement = "entry" | "after-base";
+export interface CheckedParameterPropertyRead {
+  readonly admit: (work: number, records: number) => boolean;
+  readonly bodyOf: (body: BodyId) => HirBody | null;
+  readonly itemOf: (definition: DefId) => HirNode | null;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+}
+export type CheckedParameterPropertyPlacementOf = (
+  field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassDeclaration<CheckedPhase>, definition: DefId,
+  read: CheckedParameterPropertyRead,
+) => ParameterPropertyPlacement | null;
 export type VisitCheckedClassKeys = <Stop extends object>(
   owner: ClassDeclaration<CheckedPhase>,
   admit: (work: number) => Stop | null,

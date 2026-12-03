@@ -4,7 +4,7 @@ import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
-import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirClassConstruction, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
@@ -573,7 +573,35 @@ export function verifySelections(
   };
   const knownNode = (node: NodeId): boolean => findSourceNode(nodes, node) !== undefined;
   const parameterDefaults = new Set<BodyId>();
-  for (const parameter of context.source.params) if (parameter.tsonic.initializer !== null) parameterDefaults.add(parameter.tsonic.initializer);
+  let entryFields: TirFormal[] | null = null;
+  let derivedFields: TirFormal[] | null = null;
+  for (const parameter of context.source.params) {
+    if (parameter.tsonic.initializer !== null) parameterDefaults.add(parameter.tsonic.initializer);
+    if (!("receiverField" in parameter.tsonic)) continue;
+    if (!admitWork(meter, 1)) return violations;
+    if (parameter.tsonic.receiverField === "entry") (entryFields ??= []).push(parameter);
+    else if (parameter.tsonic.receiverField === "after-base") (derivedFields ??= []).push(parameter);
+  }
+  let formalStores = 0;
+  let verifiedFormalStores = 0;
+  let verifiedFieldBlocks: Set<BlockId> | null = null;
+  const parameterFieldPrefix = (block: MirBlock | undefined, fields: readonly TirFormal[], site: MirViolationSite): boolean => {
+    if (!admitWork(meter, 1)) return false;
+    if (block === undefined || verifiedFieldBlocks?.has(block.id) === true) { report("operation-selected", site); return true; }
+    (verifiedFieldBlocks ??= new Set()).add(block.id);
+    for (let position = 0; position < fields.length; position += 1) {
+      if (!admitWork(meter, 2)) return false;
+      const formal = fields[position];
+      const statement = block.statements[position];
+      const base = statement?.kind === "assign" ? body.places[statement.place]?.base : undefined;
+      if (formal === undefined || statement?.tir.node !== formal.id || statement.tir.body !== body.body
+        || base?.kind !== "place" || base.projection.kind !== "initialization-field" || base.projection.placement !== "formal"
+        || base.projection.field.owner !== formal.tsonic.declaration || base.projection.field.node !== formal.id) {
+        report("operation-selected", { kind: "instruction", body: body.body, block: block.id, statement: position });
+      } else verifiedFormalStores += 1;
+    }
+    return true;
+  };
   const reference = (node: NodeRef, site: MirViolationSite): SourceNode | undefined => {
     if (node.body !== context.source.body) { report("cross-owner-qualified", site); return undefined; }
     const selected = findSourceNode(nodes, node.node);
@@ -722,6 +750,12 @@ export function verifySelections(
       const source = at(statement, site);
       if (statement.kind !== "assign") continue;
       const value = statement.value;
+      if (entryFields !== null || derivedFields !== null) {
+        if (!admitWork(meter, 1)) return violations;
+        const base = body.places[statement.place]?.base;
+        if (base?.kind === "place" && base.projection.kind === "initialization-field" && base.projection.placement === "formal")
+          formalStores += 1;
+      }
       if (value.kind === "unary" || value.kind === "binary" || value.kind === "convert")
         operation(value.operation, source, site, value.kind === "convert" ? value.operand : null);
       if (meter.exhausted) return violations;
@@ -764,6 +798,12 @@ export function verifySelections(
     }
     const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
     const source = at(block.terminator, site);
+    if (derivedFields !== null && block.terminator.kind === "goto" && source?.node.kind === "CallExpression") {
+      if (!admitWork(meter, 1)) return violations;
+      const plan = classConstructionOf(source.node);
+      if (plan?.decision.execution.kind === "base-initialization" && plan.steps.length === 0
+        && !parameterFieldPrefix(body.blocks[block.terminator.target], derivedFields, site)) return violations;
+    }
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, source, site);
     if (block.terminator.kind === "class-allocate" && source !== undefined) {
       if (!admitWork(meter, 1)) return violations;
@@ -901,7 +941,11 @@ export function verifySelections(
       }
       previous = action.terminator.next;
     }
+    if (derivedFields !== null && chain.plan.decision.execution.kind === "base-initialization"
+      && previous !== null && !parameterFieldPrefix(body.blocks[previous], derivedFields, site)) return violations;
   }
+  if (entryFields !== null && !parameterFieldPrefix(body.blocks[0], entryFields, { kind: "body", body: body.body })) return violations;
+  if (formalStores !== verifiedFormalStores) report("operation-selected", { kind: "body", body: body.body });
   if (classCalls !== null && context.source.root.kind === "SourceFile") {
     const root = context.source.root;
     for (let statement = 0; statement < root.statements.nodes.length; statement += 1) {

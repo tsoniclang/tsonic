@@ -7,7 +7,7 @@ import type { TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
 import { literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf } from "../ir-types/index.js";
-import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
+import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
 import type { SignatureReference, TypeReference } from "./verify-types.js";
@@ -1055,6 +1055,16 @@ export function verifyValues(
       case "initialization-field": {
         if (!admitWork(meter, 2)) return result;
         const node = place.base.tir.body === body.body ? findSourceNode(nodes, place.base.tir.node)?.node : undefined;
+        if (projection.placement === "formal") {
+          if (!admitWork(meter, 2)) return result;
+          const receiver = parent.base.kind === "local" ? body.locals[parent.base.local] : undefined;
+          if (place.base.kind !== "place" || node?.kind !== "Parameter" || node.tsonic.receiverField === undefined
+            || projection.field.owner !== node.tsonic.declaration || projection.field.node !== node.id
+            || receiver?.role.kind !== "receiver" || context.source.classReceiver?.storage !== parent.storage)
+            report("projection-valid", site);
+          if (node?.kind === "Parameter") projected = node.tsonic.storage;
+          break;
+        }
         const plan = classConstructionOf(node);
         const step = plan !== null && densePosition(projection.placement, plan.steps.length) ? plan.steps[projection.placement] : undefined;
         if (place.base.kind !== "place" || step?.kind !== "initialize-field" || step.declaration.owner !== projection.field.owner
@@ -1154,7 +1164,7 @@ export function verifyValues(
     for (let position = 0; position < block.statements.length; position += 1) {
       chargeWork(meter, 1);
       if (meter.exhausted) return result;
-      const statement = block.statements[position];
+      const statement: MirStatement | undefined = block.statements[position];
       if (statement === undefined) continue;
       const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: position };
       if (statement.kind === "assign") {
@@ -1166,7 +1176,7 @@ export function verifyValues(
         let actual: TyId | null;
         if (value.kind === "use") {
           used = value.operand;
-          actual = useType(used, authored, site);
+          actual = useType(value.operand, authored, site);
         } else actual = rvalueType(value, source, site);
         if (meter.exhausted) return result;
         const destination = statement.place;
@@ -1191,7 +1201,22 @@ export function verifyValues(
             ? authored.tsonic.declaration.definition : binding?.kind === "definition" ? binding.definition
               : value.kind === "use" ? staticUpdateTarget(authored) : null;
         if (meter.exhausted) return result;
-        const expected = placeType(destination, site, target, "static-write-exact");
+        let initialize = false;
+        if (authored?.kind === "Parameter" && authored.tsonic.receiverField !== undefined) {
+          const paid = admitWork(meter, 3);
+          if (!paid) return result;
+          const field = body.places[destination]?.base;
+          if (field?.kind === "place" && field.projection.kind === "initialization-field" && field.projection.placement === "formal") {
+            initialize = true;
+            const base = used?.kind === "place" ? body.places[used.place]?.base : undefined;
+            const local = base?.kind === "local" ? body.locals[base.local] : undefined;
+            const formal = authored.tsonic.local;
+            if (field.tir.body !== tir.body || field.tir.node !== tir.node || formal === null
+              || local?.role.kind !== "parameter" || local.source?.body !== formal.body || local.source.local !== formal.local)
+              report("projection-valid", site);
+          }
+        }
+        const expected = placeType(destination, site, target, "static-write-exact", initialize);
         if (expected !== null) match(actual, expected, "assignment-type", site);
         if (used !== null && actual !== null && Object.is(actual, expected)
           && !retainReceiverLoad(destination, used, authored, statement, block, position)) return result;

@@ -1,5 +1,5 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
-  CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
+  CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -547,10 +547,7 @@ export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf 
 
 type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" }>;
 type Property = Extract<HirNode, { readonly kind: "PropertySignature" }> | InstanceProperty;
-type ParameterProperty = ParameterDeclaration<CheckedPhase> & {
-  readonly name: Extract<PropertyName<CheckedPhase>, { readonly kind: "Identifier" }>;
-};
-type SourceField = Property | ParameterProperty;
+type SourceField = Property | CheckedParameterProperty;
 type TypeLiteral = Extract<HirNode, { readonly kind: "TypeLiteral" }>;
 type Access = PropertyAccessExpression<CheckedPhase>;
 
@@ -929,8 +926,8 @@ function qualifiedSourceProperty(owner: DefId, container: ObjectContainer, defin
   return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read) !== false ? null : field;
 }
 
-function isParameterProperty(field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassContainer,
-  definition: DefId, read: CheckedSourceObjectRead): field is ParameterProperty {
+function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassContainer, definition: DefId,
+  read: CheckedParameterPropertyRead): field is CheckedParameterProperty {
   const { admit, itemOf, bodyOf, nodeOf } = read;
   if (!admit(1, 0) || field.name.kind !== "Identifier" || !ordinaryObjectRepresentation(field.tsonic.core)) return false;
   const constructorId = field.tsonic.parent;
@@ -965,10 +962,30 @@ function isParameterProperty(field: ParameterDeclaration<CheckedPhase>, owner: D
     && admit(1 + definition.length, 0) && nodeOf(slot.declaration) === field;
 }
 
+export function checkedDirectBase(
+  owner: ClassContainer | Extract<HirNode, { readonly kind: "ClassExpression" }>,
+  admit: () => boolean,
+): "extends" | "no-base" | "malformed" | "stopped" {
+  const clauses = owner.heritageClauses?.nodes;
+  if (clauses !== undefined) for (let position = 0; position < clauses.length; position += 1) {
+    if (!admit()) return "stopped";
+    const clause = clauses[position];
+    if (clause === undefined) return "malformed";
+    if (clause.token === "ExtendsKeyword") return "extends";
+  }
+  return "no-base";
+}
+
+export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacementOf = (field, owner, container, definition, read) => {
+  if (!verifyParameterProperty(field, owner, container, definition, read) || !read.admit(1, 0)) return null;
+  const base = checkedDirectBase(container, () => read.admit(1, 0));
+  return base === "extends" ? "after-base" : base === "no-base" ? "entry" : null;
+};
+
 function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead): SourceField | null {
   const field = read.itemOf(definition);
   if (field?.kind === "Parameter")
-    return container.kind === "ClassDeclaration" && isParameterProperty(field, owner, container, definition, read) ? field : null;
+    return container.kind === "ClassDeclaration" && verifyParameterProperty(field, owner, container, definition, read) ? field : null;
   return qualifiedSourceProperty(owner, container, definition, field, read);
 }
 

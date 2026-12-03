@@ -61,8 +61,15 @@ export function readTypedBindingPatternText<Root>(cursor: Cursor, finish: (value
 }
 
 export function readTypedParameterText<Root>(cursor: Cursor, finish: (value: TypedParameter) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TypedParameter"), fields =>
-    fieldText<DefId, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readDefinitionId, done), declarationValue =>
+  return atomicText(cursor, next => choice(next, ["TypedParameter", "ParameterPropertyAtEntry", "ParameterPropertyAfterBase"]), label =>
+    atomicText(cursor, next => delimiter(next, "("), () =>
+      readParameterFields(cursor, { given: new Set() }, label === "ParameterPropertyAtEntry" ? "entry"
+        : label === "ParameterPropertyAfterBase" ? "after-base" : undefined, finish)));
+}
+
+function readParameterFields<Root>(cursor: Cursor, fields: RecordFields, receiverField: TypedParameter["receiverField"],
+  finish: (value: TypedParameter) => TextStep<Root>): TextStep<Root> {
+  return fieldText<DefId, Root>(cursor, fields, "declaration", (next, done) => atomicText(next, readDefinitionId, done), declarationValue =>
     fieldText<LocalRef | null, Root>(cursor, fields, "local", (next, done) => nullableText(next, (next, done) => atomicText(next, readLocalRef, done), done), localValue =>
       fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storageValue =>
         fieldText<PassingMode | null, Root>(cursor, fields, "passing", (next, done) => nullableText(next, (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["by-value","byref-readonly","byref-readwrite","byref-writeonly-must-init","borrow-shared","borrow-mut","move"]), done), done), passingValue =>
@@ -71,7 +78,7 @@ export function readTypedParameterText<Root>(cursor: Cursor, finish: (value: Typ
               atomicText(next, current => readStringChoice(current, ["required","optional","default","rest","this"]), done), roleValue =>
               atomicText(cursor, next => closeRecord(next, fields), () =>
                 acceptText({ declaration: declarationValue, local: localValue, storage: storageValue, passing: passingValue,
-                  initializer: initializerValue, role: roleValue }, finish)))))))));
+                  initializer: initializerValue, role: roleValue, ...(receiverField === undefined ? {} : { receiverField }) }, finish))))))));
 }
 
 export function readTypedCallableText<Root>(cursor: Cursor, finish: (value: TypedCallable) => TextStep<Root>): TextStep<Root> {

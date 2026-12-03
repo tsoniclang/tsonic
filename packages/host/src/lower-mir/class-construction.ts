@@ -1,5 +1,6 @@
 import { requirePresent } from "../diag/index.js";
 import type { CallExpression, NewExpression } from "../ir-hir/contract.js";
+import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirUnwind } from "../ir-mir/contract.js";
 import type { TirClassConstruction, TypedPhase } from "../ir-tir/contract.js";
@@ -7,9 +8,32 @@ import { sameInstance } from "../ir-types/index.js";
 import { unwindToHandler } from "./bindings.js";
 import { collectCallArguments, scheduleCallArguments } from "./calls.js";
 import type { Lowering, Work } from "./model.js";
-import { callerDefect, failure, notLoweredYet, siteOf } from "./model.js";
+import { callerDefect, failure, localFromSource, notLoweredYet, siteOf } from "./model.js";
 import { held, pushOperand, saveBeforeControl, temporary } from "./operands.js";
-import { enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
+import { emitStatement, enterBlock, newBlock, newPlace, placeOfLocal, terminate } from "./state.js";
+
+export function initializeReceiverParameters(lowering: Lowering, phase: ParameterPropertyPlacement): boolean {
+  const { state, body, receiver, receiverFields } = lowering;
+  if (receiverFields === null) return true;
+  if (receiver === null) return callerDefect("constructor field placement has no physical receiver", body.root.origin);
+  for (const formal of receiverFields) {
+    const parameter = formal.tsonic;
+    if (parameter.receiverField !== phase) continue;
+    const local = parameter.local === null ? undefined : localFromSource(lowering, parameter.local);
+    if (local === undefined) return callerDefect("constructor field placement has no actual formal local", formal.origin);
+    const target = placeOfLocal(state, receiver);
+    if (target === null) return false;
+    const source = placeOfLocal(state, local);
+    if (source === null) return false;
+    const site = siteOf(body, formal);
+    const field = newPlace(state, { kind: "place", place: target, tir: site.tir, projection: {
+      kind: "initialization-field", placement: "formal", field: { owner: parameter.declaration, node: formal.id },
+    } }, parameter.storage, formal.origin);
+    if (field === null || !emitStatement(state, { ...site, kind: "assign", place: field,
+      value: { kind: "use", operand: { kind: "place", place: source } }, step: null })) return false;
+  }
+  return true;
+}
 
 export function beginConstruction(lowering: Lowering, node: NewExpression<TypedPhase> | CallExpression<TypedPhase>,
   plan: TirClassConstruction): boolean {
@@ -92,6 +116,13 @@ export function finishConstruction(lowering: Lowering, { node, plan, selected }:
   }
   if (execution.kind === "allocation") pushOperand(lowering, held(receiver, plan.receiver.storage, site));
   else {
+    if (plan.steps.length === 0 && lowering.receiverFields?.some(formal => formal.tsonic.receiverField === "after-base") === true) {
+      const next = newBlock(state, site);
+      if (next === null) return false;
+      terminate(state, { ...site, kind: "goto", target: next });
+      enterBlock(state, next);
+    }
+    if (!initializeReceiverParameters(lowering, "after-base")) return false;
     const consumer = lowering.work.pop();
     if (consumer?.kind === "complete" && consumer.node.kind !== "ThrowStatement" && body.completion === execution.completion)
       lowering.work.push({ ...consumer, result: "void" });

@@ -21,7 +21,7 @@ import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalB
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
 import { beginNativeArray, nativeArray } from "./array-initialization.js";
-import { beginConstruction, finishConstruction } from "./class-construction.js";
+import { beginConstruction, finishConstruction, initializeReceiverParameters } from "./class-construction.js";
 
 // The lowering of one typed body into its MIR graph.
 //
@@ -59,7 +59,7 @@ export function lowerBody(deps: LowerMirDeps, body: TirBody, internal: readonly 
   const lowering: Lowering = { state: createState(body.body, body.bindings, body.completion, deps.limits), typeOf: deps.typeOf,
     signatureOf: deps.signatureOf, fieldInitializerOf: deps.fieldInitializerOf, refusal: null, internal, internalOf: null, body, work: [], operands: [],
     exposed: new Set(), reads: new Map(), sharedReads: new Set(), selections: new Map(), localOf: new Map(), labels: new Map(), preservedLocals: new Set(), receiver: null,
-    outerLocals: new Map(), scope: null, protection: null };
+    outerLocals: new Map(), scope: null, protection: null, receiverFields: null };
   const mir = enter(lowering, root) && walk(lowering) ? finish(lowering, provided) : null;
   return mir === null ? lowering.refusal ?? { kind: "refused", diagnostics: [sizeLimit(deps, body)] } : { kind: "ok", value: mir, diagnostics: [] };
 }
@@ -113,6 +113,11 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
     if (row.role !== "this") parameters += 1;
     else lowering.receiver = local;
     lowering.localOf.set(parameterLocal.local, local);
+    if (row.receiverField !== undefined) {
+      if (classReceiver === undefined || row.role === "this" || row.role === "rest")
+        return callerDefect("a parameter property requires its own constructor formal and physical receiver", header.origin);
+      (lowering.receiverFields ??= []).push(header);
+    }
     // The local of a row not passed by value or moved is the caller's storage: handed out from entry.
     if (localOwnershipOfMir(row.passing) === "external") lowering.preservedLocals.add(local);
   }
@@ -129,6 +134,7 @@ function enter(lowering: Lowering, root: TirBody["root"]): boolean {
   const first = newBlock(state, siteOf(body, root));
   if (first === null) return false;
   enterBlock(state, first);
+  if (!initializeReceiverParameters(lowering, "entry")) return false;
   if (!prepareFunctionLocals(lowering)) return false;
   if (root.kind === "SourceFile") lowering.work.push({ kind: "module", node: root, position: 0 });
   else if (root.kind === "Block") lowering.work.push({ kind: "statement", node: root });

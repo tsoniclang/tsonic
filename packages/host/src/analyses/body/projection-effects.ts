@@ -28,7 +28,9 @@ type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-option
 type HeldProjection = { readonly holder: LocalId } &
   (Exclude<ScalarProjection, { readonly kind: "field" }> &
     ({ readonly value: "origin-free" | "absence" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
-    | Extract<ScalarProjection, { readonly kind: "field" }> & { readonly value: FieldValue; readonly sourceReference: boolean });
+    | Extract<ScalarProjection, { readonly kind: "field" }> & {
+        readonly value: FieldValue; readonly sourceReference: boolean; readonly initializes?: true
+      });
 type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | ThisExpression<TypedPhase>;
 
 function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
@@ -255,6 +257,39 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (base.kind !== "place" && base.kind !== "checked" || base.tir.body !== tir.body)
       return bodyFrontier("BodyAnalysis requires the actual selected projection or static-cell producer for this place.");
     const node = source.get(base.tir.node);
+    if (base.kind === "place" && base.projection.kind === "initialization-field" && base.projection.placement === "formal") {
+      const paid = chargeWork(account, 4);
+      if (paid !== null) return paid;
+      const parent = mir.places[base.place];
+      const holder = parent?.base.kind === "local" ? mir.locals[parent.base.local] : undefined;
+      const field = base.projection.field;
+      if (node?.kind !== "Parameter") return bodyFrontier("A parameter field store retains its actual formal.");
+      const { tsonic: formal, name } = node;
+      if (formal.receiverField === undefined || name.kind !== "Identifier"
+        || field.node !== node.id || field.owner !== formal.declaration || formal.storage !== place.storage
+        || holder?.role.kind !== "receiver" || tir.classReceiver?.storage !== parent?.storage || tir.bindings.kind !== "instantiated")
+        return bodyFrontier("A parameter field store retains its actual formal and selected physical constructor receiver.");
+      const value = valueKind(deps, place.storage);
+      const stop = accountFailure(account);
+      if (stop !== null) return stop;
+      if (value !== "primitive" && value !== "primitive-optional")
+        return bodyFrontier("A reference-valued parameter field needs its actual retained reference and projected contents.");
+      const spelling = name.text;
+      const retained = chargeWork(account, spelling.length + field.owner.length) ?? chargeResultEntries(account, 12);
+      if (retained !== null) return retained;
+      const member: MemberSelection = {
+        decision: { key: { kind: "text", value: spelling }, primary: field.owner,
+          origins: [{ kind: "declared", declaration: field.owner }], selectedDeclarations: [field.owner],
+          bindings: tir.bindings.bindings, location: { kind: "data", receiver: "by-reference", check: { kind: "none" } },
+          read: null, write: place.storage, getter: null, setter: null },
+        getter: null, setter: null,
+      };
+      const optional = value === "primitive-optional";
+      places.set(place.id, { holder: holder.id, kind: "field", member, value: optional ? "scalar-optional" : "scalar", sourceReference: false, initializes: true });
+      includesAbsence ||= optional;
+      references.add(holder.id);
+      continue;
+    }
     const index = base.kind === "checked" && base.projection.kind === "index" ? base.projection.operand : null;
     let member: MemberSelection | null = null;
     let constant: bigint | null = null;

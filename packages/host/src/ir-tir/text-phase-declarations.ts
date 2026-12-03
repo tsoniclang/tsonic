@@ -135,7 +135,9 @@ export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDe
   const work_TypedBindingPattern: TirRecordCodec<TypedBindingPattern> = defineRecord<TypedBindingPattern>("TypedBindingPattern", "TypedBindingPattern", null, "TypedBindingPattern", null, null, fields => fields
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .finish((field_storage) => ({ storage: field_storage })));
-  const work_TypedParameter: TirRecordCodec<TypedParameter> = defineRecord<TypedParameter>("TypedParameter", "TypedParameter", null, "TypedParameter", null, null, fields => fields
+  const parameterRecord = (name: "TypedParameter" | "ParameterPropertyAtEntry" | "ParameterPropertyAfterBase",
+    receiverField: TypedParameter["receiverField"]) =>
+    defineRecord<TypedParameter>(name, name, null, name, null, null, fields => fields
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .field("local", "?LocalRef", value => nullableWork(value.local, actual => read.work_LocalRef.write(actual)), nullableReader(lazyReader(() => read.work_LocalRef.reader)))
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
@@ -145,7 +147,19 @@ export const createPhaseDeclarationsText = (kernel: TirTextKernel, read: PhaseDe
     .finish((field_declaration, field_local, field_storage, field_passing, field_initializer, field_role) => ({
       declaration: field_declaration, local: field_local, storage: field_storage, passing: field_passing,
       initializer: field_initializer, role: field_role,
+      ...(receiverField === undefined ? {} : { receiverField }),
     })));
+  const ordinaryParameter = parameterRecord("TypedParameter", undefined);
+  const propertyAtEntry = parameterRecord("ParameterPropertyAtEntry", "entry");
+  const propertyAfterBase = parameterRecord("ParameterPropertyAfterBase", "after-base");
+  const work_TypedParameter = unionRecord<TypedParameter>("TypedParameter", value => {
+    switch (value.receiverField) {
+      case "entry": return propertyAtEntry.write(value);
+      case "after-base": return propertyAfterBase.write(value);
+      case undefined: return ordinaryParameter.write(value);
+      default: throw new TypeError("ir-tir: a constructor property needs an actual initialization placement");
+    }
+  }, () => [ordinaryParameter.reader, propertyAtEntry.reader, propertyAfterBase.reader]);
   const work_TypedVariableList_ordinary: TirRecordCodec<TypedVariableList & { readonly role: "ordinary" }> = defineRecord<TypedVariableList & { readonly role: "ordinary" }>("TypedVariableList@ordinary", "TypedVariableList", { field: "role", value: "ordinary" }, "TypedVariableList", null, null, fields => fields
     .field("role", "'ordinary", value => scalarWork("'ordinary", value.role), literalReader<(TypedVariableList & { readonly role: "ordinary" })["role"]>("'ordinary", ["ordinary"]))
     .finish((field_role) => ({ role: field_role })));
