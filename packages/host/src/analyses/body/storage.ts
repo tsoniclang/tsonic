@@ -4,7 +4,7 @@ import { requirePresent } from "../../diag/index.js";
 import type { BlockId, LocalId, PlaceId } from "../../ids/contract.js";
 import type { MirBody, MirOperand, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
-import { localOwnershipOfMir } from "../../ir-mir/index.js";
+import { localOwnershipOfMir, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
 import { callSummary, isCallError, isLeastCall } from "./calls.js";
@@ -125,16 +125,21 @@ export function solveStorageLive(input: Pick<BodyRoundInput, "execution" | "mir"
       if (state === null) return [];
       if (chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 1) !== null) return [];
       const outgoing: { readonly target: BlockId; readonly state: StorageLive }[] = [];
-      const edge = (target: BlockId, outgoingState: StorageLive = state): boolean => {
-        if (chargeWork(borrowed, 1) !== null) return false;
+      const retainEdge = (target: BlockId, outgoingState: StorageLive = state): boolean => {
         if (entries[target] === null || entries[target] === undefined) return true;
         if (chargeResultEntries(borrowed, 1) !== null) return false;
         outgoing.push({ target, state: outgoingState });
         return true;
       };
+      const edge = (target: BlockId, outgoingState: StorageLive = state): boolean =>
+        chargeWork(borrowed, 1) === null && retainEdge(target, outgoingState);
       const cleanup = cleanupTarget(terminator, resumed);
       if (cleanup !== null) edge(cleanup);
       else if (terminator.kind === "goto") edge(terminator.target);
+      else if (terminator.kind === "indexed-test") {
+        visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1),
+          visit: target => { retainEdge(target); } });
+      }
       else if (terminator.kind === "array-start") {
         const local = arrayLocal(input.mir, terminator.place);
         let next = state;
@@ -216,7 +221,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
     case "switch": return [terminator.operand];
     case "invoke": return terminator.operands;
     case "array-start": return terminator.range === null ? [] : [terminator.range];
-    case "goto": case "unreachable": case "check": case "class-allocate":
+    case "goto": case "unreachable": case "check": case "indexed-test": case "class-allocate":
     case "cleanup-enter": case "cleanup-resume": case "cleanup-discard": case "unwind-propagate": return [];
     default: return bodyFrontier("BodyAnalysis needs the selected call, failure or suspension transport for this terminator.");
   }
@@ -439,6 +444,13 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
     lattice: assignedLattice(body.locals.length + staticCellCount + 1),
     statement: (statement, state, borrowed) => transferAssigned(body, statement, state, borrowed, slots),
     terminator: (terminator, state, borrowed, block, resumed) => {
+      if (terminator.kind === "indexed-test") {
+        if (state === null) return [];
+        const targets: { readonly target: BlockId; readonly state: AssignedState }[] = [];
+        const stop = visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(borrowed, 1) ?? chargeResultEntries(borrowed, 1),
+          visit: target => { targets.push({ target, state }); } });
+        return stop === null ? targets : [];
+      }
       if (terminator.kind === "array-start") {
         if (state === null || chargeWork(borrowed, 1) !== null || chargeResultEntries(borrowed, 2) !== null) return [];
         if (arrays?.has(block) !== true) {

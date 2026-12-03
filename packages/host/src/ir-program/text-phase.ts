@@ -113,7 +113,7 @@ export function textTypedIteration(value: TypedIteration): TextWork {
   return deferred(value, () => record("TypedIteration", [
     field("role", text(value.role)),
     ...(value.role === "protocol" ? [field("protocol", textRuleOutcome(value.protocol, textTirProtocol))]
-      : [field("index", textIndexDecision(value.index)), field("storage", numericIdentity("t", value.storage)),
+      : [field("index", textIndexDecision(value.index)), field("advance", textTypedOperation(value.advance)), field("storage", numericIdentity("t", value.storage)),
         field("conversion", textConversionDecision(value.conversion))]),
   ]));
 }

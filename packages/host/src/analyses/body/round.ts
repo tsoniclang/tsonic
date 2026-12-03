@@ -1426,7 +1426,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       continue;
     }
-    if (terminator.kind === "check") {
+    if (terminator.kind === "check" || terminator.kind === "indexed-test") {
       const work = chargeWork(account, 3) ?? chargeResultEntries(account, 2);
       if (work !== null) return work;
       const place = mir.places[terminator.place];
@@ -1434,7 +1434,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const point = { block: block.id, statement: null };
       if (place?.base.kind !== "checked") return bodyFrontier("A check must retain its actual selected view.");
       let stopped: DataflowStop | null;
-      if (place.base.projection.kind === "index" && syntax?.kind === "ElementAccessExpression" && projections?.places.has(place.id) === true) {
+      if (terminator.kind === "indexed-test") {
+        if (place.base.projection.kind !== "index" || syntax?.kind !== "ForOfStatement" || syntax.tsonic.role !== "indexed")
+          return bodyFrontier("An indexed iteration test requires its actual admitted receiver and cursor.");
+        stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
+          ?? read(place.base.projection.operand, syntax, assigned, point);
+      } else if (place.base.projection.kind === "index" && syntax?.kind === "ElementAccessExpression" && projections?.places.has(place.id) === true) {
         stopped = read({ kind: "place", place: place.base.place }, syntax.expression, assigned, point)
           ?? read(place.base.projection.operand, syntax.argumentExpression, assigned, point);
       } else if (place.base.projection.kind === "refined" &&

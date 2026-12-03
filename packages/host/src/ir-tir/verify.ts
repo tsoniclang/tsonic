@@ -341,6 +341,18 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
     emit("protocol-total", node, "an indexed for-of must retain its actual receiver, native extent, element and binding");
     return null;
   }
+  for (let position = 0; position < 14; position += 1) {
+    const paid = admit({ kind: "row" });
+    if (paid !== null) return paid;
+  }
+  const advance = plan.advance;
+  const step = advance.decision;
+  const operation = step.operation;
+  const operands = step.operands;
+  if (advance.permissionScope !== null || operation.kind !== "native-operator" || operation.operator !== "+"
+    || operation.carrier !== cursor.primitive || step.execution.kind !== "pure" || step.result !== index.key
+    || operands.length !== 2 || operands[0] !== index.key || operands[1] !== index.key)
+    emit("protocol-total", node, "an indexed for-of must advance its own selected native cursor");
   const fits = conversion.kind === "identity" ? index.read === storage
     : conversion.kind === "deferred" ? body.bindings.kind === "parametric" && conversion.deferred.result === storage
       && conversion.deferred.invocation.rule === "embed" && conversion.deferred.invocation.input.role === "initialization"

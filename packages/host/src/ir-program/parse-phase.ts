@@ -130,9 +130,10 @@ export function readTypedIterationText<Root>(cursor: Cursor, finish: (value: Typ
         (next, done) => readRuleOutcomeText(next, readTirProtocolText, done), protocol =>
           atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, protocol }, finish))) :
         fieldText<IndexDecision, Root>(cursor, fields, "index", readIndexDecisionText, index =>
+        fieldText<TypedOperation, Root>(cursor, fields, "advance", readTypedOperationText, advance =>
           fieldText<TyId, Root>(cursor, fields, "storage", (next, done) => atomicText(next, readTypeId, done), storage =>
             fieldText<ConversionDecision, Root>(cursor, fields, "conversion", readConversionDecisionText, conversion =>
-              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, index, storage, conversion }, finish)))))));
+              atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ role, index, advance, storage, conversion }, finish))))))));
 }
 
 export function readTypedCaseText<Root>(cursor: Cursor, finish: (value: TypedCase) => TextStep<Root>): TextStep<Root> {

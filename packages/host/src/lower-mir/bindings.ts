@@ -139,7 +139,7 @@ export function nextDeclaration(lowering: Lowering, pending: Extract<Work, { rea
   return true;
 }
 
-function localBinding(lowering: Lowering, node: NodeHeader, selected: TypedBinding, role: "binding" | "catch"): LocalRef {
+function localBinding(lowering: Lowering, node: NodeHeader, selected: TypedBinding, role: "binding" | "catch" | "iteration"): LocalRef {
   if (selected.declaration.kind !== "local") return notLoweredYet(`a variable declaration of kind ${selected.declaration.kind}`, node.origin);
   const source = selected.declaration.local;
   const actual = lowering.body.locals[source.local];
@@ -172,6 +172,17 @@ export function declareCatchLocal(lowering: Lowering, scope: LocalScope, node: V
   if (type.kind !== "intrinsic" || type.intrinsic !== "unknown")
     return callerDefect("an exception destination retains its actual selected unknown storage", node.origin);
   const local = startLexicalLocal(lowering, scope, node, localBinding(lowering, node, selected, "catch"), selected.storage, "exception");
+  return local === null ? null : placeOfLocal(lowering.state, local);
+}
+
+export function declareIterationLocal(lowering: Lowering, scope: LocalScope, node: VariableDeclaration<TypedPhase>,
+  lexical: boolean): PlaceId | null {
+  const selected = namedBindingOf(node);
+  if (node.initializer !== null || selected.initializer !== null)
+    return callerDefect("an iteration declaration cannot have an ordinary initializer", node.origin);
+  const source = localBinding(lowering, node, selected, "iteration");
+  const local = lexical ? startLexicalLocal(lowering, scope, node, source, selected.storage, "user")
+    : requirePresent(lowering.localOf.get(source.local), failure("a function-scoped iteration has no entry storage", node.origin));
   return local === null ? null : placeOfLocal(lowering.state, local);
 }
 
@@ -219,38 +230,46 @@ export function prepareCaseLocals(lowering: Lowering, block: CaseBlock<TypedPhas
 
 export function prepareFunctionLocals(lowering: Lowering): boolean {
   if (lowering.body.root.kind === "SourceFile") return true;
+  const prepareList = (list: VariableDeclarationList<TypedPhase>, role: "binding" | "iteration"): boolean => {
+    if (list.tsonic.role !== "ordinary" || list.flags.includes("Let") || list.flags.includes("Const")) return true;
+    for (const declaration of list.declarations.nodes) {
+      if (declaration.kind !== "VariableDeclaration") return callerDefect("a missing variable declaration", declaration.origin);
+      if (layoutBindingOf(declaration.initializer) !== null) continue;
+      for (const { node, binding } of storageBindings(declaration)) {
+        const source = localBinding(lowering, node, binding, role);
+        if (lowering.localOf.has(source.local)) continue;
+        const local = newLocal(lowering.state, binding.storage, { kind: "user" }, "local", source, node.origin);
+        if (local === null) return false;
+        lowering.localOf.set(source.local, local);
+        if (!emitStatement(lowering.state, { ...siteOf(lowering.body, node), kind: "storage-live", local })) return false;
+      }
+    }
+    return true;
+  };
   const pending: TirNode[] = [lowering.body.root];
   for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
-    if (node.kind === "VariableDeclarationList") {
-      if (node.tsonic.role !== "ordinary" || node.flags.includes("Let") || node.flags.includes("Const")) continue;
-      for (const declaration of node.declarations.nodes) {
-        if (declaration.kind !== "VariableDeclaration") return callerDefect("a missing variable declaration", declaration.origin);
-        if (layoutBindingOf(declaration.initializer) !== null) continue;
-        for (const { node, binding } of storageBindings(declaration)) {
-          const source = localBinding(lowering, node, binding, "binding");
-          if (lowering.localOf.has(source.local)) continue;
-          const local = newLocal(lowering.state, binding.storage, { kind: "user" }, "local", source, node.origin);
-          if (local === null) return false;
-          lowering.localOf.set(source.local, local);
-          if (!emitStatement(lowering.state, { ...siteOf(lowering.body, node), kind: "storage-live", local })) return false;
-        }
-      }
-      continue;
-    }
     switch (node.kind) {
       case "Block": case "CaseClause": case "DefaultClause":
         for (let index = node.statements.nodes.length - 1; index >= 0; index -= 1)
           pending.push(requirePresent(node.statements.nodes[index], failure("a statement list has a hole", node.origin)));
         break;
-      case "VariableStatement": pending.push(node.declarationList); break;
+      case "VariableStatement":
+        if (!prepareList(node.declarationList, "binding")) return false;
+        break;
       case "IfStatement":
         if (node.elseStatement !== null) pending.push(node.elseStatement);
         pending.push(node.thenStatement);
         break;
       case "LabeledStatement": case "WhileStatement": case "DoStatement": pending.push(node.statement); break;
-      case "ForStatement": case "ForInStatement": case "ForOfStatement":
+      case "ForStatement": case "ForInStatement":
+        if (node.initializer?.kind === "VariableDeclarationList"
+          && !prepareList(node.initializer, "binding")) return false;
         pending.push(node.statement);
-        if (node.initializer !== null && node.initializer.kind === "VariableDeclarationList") pending.push(node.initializer);
+        break;
+      case "ForOfStatement":
+        if (node.tsonic.role !== "indexed") break;
+        if (node.initializer.kind === "VariableDeclarationList" && !prepareList(node.initializer, "iteration")) return false;
+        pending.push(node.statement);
         break;
       case "TryStatement":
         if (node.finallyBlock !== null) pending.push(node.finallyBlock);

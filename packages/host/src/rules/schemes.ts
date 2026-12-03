@@ -2,7 +2,7 @@ import type { ErrorValue, Result } from "../diag/contract.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
-  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
+  ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, MemberTypeAccess, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
@@ -97,7 +97,7 @@ function selectIndexTypes(deps: RulesDeps, receiverType: TyId, keyType: TyId, ac
     writeCheck: access === "read" ? null : deps.selectedNativeFacts.destinationCheck };
 }
 
-export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationInput, work: RuleWork): Result<IndexDecision> {
+export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationInput, work: RuleWork): Result<IndexedIterationDecision> {
   const stop = admitTypePublicationStep(work.typeWork, 9);
   if (stop !== null) return refuseTypeConstruction(work.typeWork, stop, input.origin, work.unit);
   const { occurrence, origin, subject, checked, receiver } = input;
@@ -121,7 +121,11 @@ export function decideIndexedIteration(deps: RulesDeps, input: IndexedIterationI
   if (type.kind !== "complete") return refuseTypeConstruction(work.typeWork, type, origin, work.unit);
   const cursor = type.value.types[0];
   if (cursor === undefined) return callerDefect("an indexed iteration must retain its actual native extent carrier", origin);
-  return ok(selectIndexTypes(deps, receiver, cursor, "read", origin));
+  const plan = admitTypePublicationStep(work.typeWork, 8, 5);
+  if (plan !== null) return refuseTypeConstruction(work.typeWork, plan, origin, work.unit);
+  return ok({ index: selectIndexTypes(deps, receiver, cursor, "read", origin),
+    advance: { kind: "selected", operation: { kind: "native-operator", operator: "+", carrier: extent },
+      operands: [cursor, cursor], result: cursor, execution: { kind: "pure" } } });
 }
 
 export function indexScheme(deps: RulesDeps): IndexContributionScheme {

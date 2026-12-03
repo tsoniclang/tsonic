@@ -261,8 +261,9 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const prepared = chargeWork(account, 3);
       if (prepared !== null) return prepared;
       const payload = node?.kind === "ElementAccessExpression" ? node.tsonic : null;
-      const selected = payload !== null && "index" in payload ? payload.index : null;
-      if (selected?.holding !== "by-reference" || (payload?.role === "value" ? selected.read : selected.write) !== place.storage
+      const iteration = node?.kind === "ForOfStatement" && node.tsonic.role === "indexed" ? node.tsonic : null;
+      const selected = iteration?.index ?? (payload !== null && "index" in payload ? payload.index : null);
+      if (selected?.holding !== "by-reference" || (iteration !== null || payload?.role === "value" ? selected.read : selected.write) !== place.storage
         || mir.places[base.place]?.storage !== selected.receiver)
         return bodyFrontier("A scalar element access requires its actual selected checked reference-held array.");
       const value = index.kind === "constant" ? mir.constants[index.constant]?.value : undefined;
@@ -270,7 +271,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       if (literal?.kind === "bigint") constant = literal.value;
       else if (literal?.kind === "number" && literal.value.denominator === 1n) constant = literal.value.numerator;
     }
-    if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression" && node?.kind !== "BindingElement")
+    if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression" && node?.kind !== "BindingElement"
+      && node?.kind !== "ForOfStatement")
       return bodyFrontier("A held projection retains its actual selected receiver syntax.");
     const kind = valueKind(deps, place.storage);
     const stopped = accountFailure(account);

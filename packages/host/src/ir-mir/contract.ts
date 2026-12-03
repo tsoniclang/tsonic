@@ -265,6 +265,7 @@ export type MirTerminator = MirSite & (
   | { readonly kind: "switch"; readonly operand: MirOperand;
       readonly targets: readonly MirSwitchTarget[]; readonly otherwise: BlockId; readonly step: MirStepRef | null }
   | { readonly kind: "check"; readonly place: PlaceId; readonly next: BlockId; readonly unwind: MirUnwind }
+  | { readonly kind: "indexed-test"; readonly place: PlaceId; readonly next: BlockId; readonly done: BlockId }
   | { readonly kind: "call"; readonly callee: MirCallee; readonly receiver: MirOperand | null;
       readonly arguments: readonly MirCallArgument[]; readonly destination: PlaceId | null;
       readonly next: BlockId; readonly unwind: MirUnwind; readonly step: MirStepRef | null }

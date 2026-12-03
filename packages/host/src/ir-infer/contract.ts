@@ -448,6 +448,11 @@ export interface IndexedIterationInput {
   readonly receiver: TyId;
 }
 
+export interface IndexedIterationDecision {
+  readonly index: IndexDecision;
+  readonly advance: OperationDecision;
+}
+
 export type LiteralConstructionPart =
   | { readonly kind: "element"; readonly occurrence: NodeRef; readonly value: TypeEvidence }
   | { readonly kind: "property"; readonly occurrence: NodeRef; readonly key: MemberKey; readonly value: TypeEvidence }
@@ -1107,7 +1112,7 @@ export interface RuleTable<State> {
   readonly member: (input: MemberInput, storage: BoundMemberStorage | null, work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly resumeMember: (state: State, answers: readonly MemberRuleAnswer[], work: RuleWork) => MemberRuleStep<MemberRuleCompletion, State>;
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
-  readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexDecision>;
+  readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
   readonly correspondImplementation: (input: ClassMethodCorrespondenceInput, work: RuleWork) => Result<ClassMethodCorrespondence>;

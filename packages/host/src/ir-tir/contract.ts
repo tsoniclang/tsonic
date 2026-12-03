@@ -361,7 +361,8 @@ export interface TypedOmission {
 
 export type TypedIteration =
   | { readonly role: "protocol"; readonly protocol: RuleOutcome<TirProtocol> }
-  | { readonly role: "indexed"; readonly index: IndexDecision; readonly storage: TyId; readonly conversion: ConversionDecision };
+  | { readonly role: "indexed"; readonly index: IndexDecision; readonly advance: TypedOperation; readonly storage: TyId;
+      readonly conversion: ConversionDecision };
 
 export interface TypedControlTransfer {
   readonly target: NodeRef;

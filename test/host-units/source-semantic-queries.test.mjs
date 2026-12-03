@@ -4847,6 +4847,119 @@ test("indexed for-of publishes its actual native cursor, element binding and con
   } finally {
     plan.index.key = original;
   }
+  const advance = plan.advance.decision.operation;
+  try {
+    plan.advance.decision.operation = { ...advance, operator: "-" };
+    assert.equal(verify(authority, body).some(finding => finding.rule === "protocol-total"
+      && finding.detail.some(part => part.kind === "text" && part.value === "an indexed for-of must advance its own selected native cursor")), true);
+  } finally {
+    plan.advance.decision.operation = advance;
+  }
+});
+
+test("native indexed for-of publishes a value edge and a distinct normal completion", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseMir, printMir, visitMirControlEdges } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = analysisInput(fixture, "es5", `
+    export function run(input: readonly boolean[], other: readonly boolean[]): boolean {
+      outer: for (const value of input) {
+        input = other;
+        if (!value) continue outer;
+        return value;
+      }
+      return false;
+    }
+    export function finish(input: readonly boolean[], flag: boolean): boolean {
+      try { if (flag) return true; } finally {
+        for (var value of input) { if (value) break; }
+      }
+      return false;
+    }
+  `, ["run", "finish"]);
+  const completed = analyzeHostProgram(input);
+  assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+  const chapter = completed.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const bodies = chapter.bodies.filter(row => row.kind === "selected" && row.mir.blocks.some(block => block.terminator.kind === "indexed-test"));
+  assert.equal(bodies.length, 2);
+  for (const { tir, mir, facts } of bodies) {
+    const loop = mir.blocks.find(block => block.terminator.kind === "indexed-test");
+    const terminal = loop.terminator;
+    const element = mir.places[terminal.place];
+    const cursor = element.base.projection.operand.place;
+    const receiver = mir.places[element.base.place];
+    assert.equal(element.base.kind, "checked");
+    assert.equal(element.base.projection.kind, "index");
+    assert.equal(mir.locals[receiver.base.local].role.kind, "temporary");
+    assert.equal(mir.locals[mir.places[cursor].base.local].role.kind, "temporary");
+    assert.equal(terminal.tir.body, tir.body);
+    assert.notEqual(terminal.next, terminal.done);
+    assert.equal("unwind" in terminal, false);
+    const operations = mir.blocks[terminal.next].statements.filter(statement => statement.kind === "assign");
+    assert.deepEqual(operations[0].value, { kind: "use", operand: { kind: "place", place: terminal.place } });
+    assert.equal(operations[1].place, cursor);
+    assert.deepEqual(operations[1].value.left, { kind: "place", place: cursor });
+    assert.equal(mir.constants[operations[1].value.right.constant].value.value.value.numerator, 1n);
+    assert.ok(facts.length);
+    const text = printMir(mir);
+    const decoded = parseMir(text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printMir(decoded.value), text);
+
+    for (const cap of [0, 1, 2]) {
+      const stop = { cap };
+      const reads = [];
+      const edges = [];
+      let available = cap;
+      const result = visitMirControlEdges({ ...terminal,
+        get next() { reads.push("next"); return terminal.next; },
+        get done() { reads.push("done"); return terminal.done; },
+      }, {
+        kind: "edges", admit: () => available-- > 0 ? null : stop,
+        visit: (kind, target, destination) => edges.push([kind, target, destination]),
+      });
+      assert.equal(result, cap === 2 ? null : stop);
+      assert.deepEqual(reads, ["next", "done"].slice(0, cap));
+      assert.deepEqual(edges, [["normal", terminal.next, null], ["normal", terminal.done, null]].slice(0, cap));
+    }
+  }
+
+  const lower = wiring.lowerMir.lowerToMir;
+  for (const [name, rule] of [["aliased completion", "check-place-exact"], ["nonzero seed", "index-operand-stable"],
+    ["zero increment", "check-place-exact"], ["crossed receiver", "projection-valid"]]) await tester.test(name, opposite => {
+    let altered = false;
+    opposite.mock.method(wiring.lowerMir, "lowerToMir", (...args) => {
+      const result = lower(...args);
+      if (result.kind !== "ok" || altered) return result;
+      const body = result.value;
+      const loop = body.blocks.find(block => block.terminator.kind === "indexed-test");
+      if (loop === undefined) return result;
+      const terminal = loop.terminator;
+      const element = body.places[terminal.place];
+      const cursor = element.base.projection.operand.place;
+      const holder = body.places[element.base.place];
+      const sameTypedPeer = body.places.find(place => place.storage === holder.storage && place.base.kind === "local"
+        && body.locals[place.base.local].role.kind === "parameter" && body.locals[place.base.local].role.index === 1);
+      if (name === "crossed receiver" && sameTypedPeer === undefined) return result;
+      const advances = body.blocks[terminal.next].statements;
+      const advance = advances.find(statement => statement.kind === "assign" && statement.place === cursor);
+      const seed = body.blocks.flatMap(block => block.statements)
+        .find(statement => statement.kind === "assign" && statement.place === cursor && statement.value.kind === "use");
+      const blocks = body.blocks.map(block => ({ ...block,
+        terminator: name === "aliased completion" && block === loop ? { ...terminal, done: terminal.next } : block.terminator,
+        statements: block.statements.map(statement => name === "nonzero seed" && statement === seed
+          ? { ...seed, value: { ...seed.value, operand: advance.value.right } }
+          : name === "zero increment" && statement === advance
+            ? { ...advance, value: { ...advance.value, right: seed.value.operand } }
+          : name === "crossed receiver" && statement.kind === "assign" && statement.place === holder.id
+            ? { ...statement, value: { kind: "use", operand: { kind: "place", place: sameTypedPeer.id } } } : statement),
+      }));
+      altered = true;
+      return { kind: "ok", value: { ...body, blocks } };
+    });
+    assert.throws(() => analyzeHostProgram(input), { message: `The actual LowerMir result violates ${rule}.` });
+    assert.equal(altered, true);
+  });
 });
 
 test("the authored virtual slot lowers with its actual place and never a direct activation", async tester => {

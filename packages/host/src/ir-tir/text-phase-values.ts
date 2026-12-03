@@ -682,9 +682,10 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     "TypedIteration@indexed", "TypedIteration", { field: "role", value: "indexed" }, "TypedIteration", null, null, fields => fields
     .field("role", "'indexed", value => scalarWork("'indexed", value.role), literalReader<"indexed">("'indexed", ["indexed"]))
     .field("index", "IndexDecision", value => indexDecision.write(value.index), lazyReader(() => indexDecision.reader))
+    .field("advance", "TypedOperation", value => work_TypedOperation.write(value.advance), lazyReader(() => work_TypedOperation.reader))
     .field("storage", "t", value => referenceWork("t", value.storage), typeReader)
     .field("conversion", "ConversionDecision", value => read.work_ConversionDecision.write(value.conversion), lazyReader(() => read.work_ConversionDecision.reader))
-    .finish((role, index, storage, conversion) => ({ role, index, storage, conversion })));
+    .finish((role, index, advance, storage, conversion) => ({ role, index, advance, storage, conversion })));
   const work_TypedIteration = unionRecord<TypedIteration>("TypedIteration",
     value => value.role === "protocol" ? protocolIteration.write(value) : indexedIteration.write(value),
     () => [protocolIteration.reader, indexedIteration.reader]);

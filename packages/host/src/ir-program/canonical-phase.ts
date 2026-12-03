@@ -384,10 +384,11 @@ function prepareIteration(scan: ProjectionInventory, value: TypedIteration, at: 
   const role = value.role;
   if (role === "protocol") return paidPhase(scan, 1, () => withPlan(protocolOutcome(scan, value.protocol, at + ".protocol"), protocol =>
     ({ kind: "copied", value: image => ({ role, protocol: protocol(image) }) })));
-  return paidPhase(scan, 3, () => withPlan(prepareIndexDecision(scan, value.index), index =>
-    withPlan(typePhase(scan, value.storage), storage =>
+  return paidPhase(scan, 4, () => withPlan(prepareIndexDecision(scan, value.index), index =>
+    withPlan(prepareTypedOperation(scan, value.advance, at + ".advance"), advance =>
+      withPlan(typePhase(scan, value.storage), storage =>
       withPlan(prepareConversion(scan, value.conversion, at + ".conversion"), conversion =>
-        ({ kind: "copied", value: image => ({ role, index: index(image), storage: storage(image), conversion: conversion(image) }) })))));
+        ({ kind: "copied", value: image => ({ role, index: index(image), advance: advance(image), storage: storage(image), conversion: conversion(image) }) }))))));
 }
 
 function prepareClassValue(scan: ProjectionInventory, value: TypedClassValue, at: string): PreparedPhase<TypedClassValue> {

@@ -379,6 +379,11 @@ export function createBodyWire(): Wire<MirBody> {
       field("next", () => blockWire, value => value.next, next =>
         field("unwind", () => unwindWire, value => value.unwind, unwind => finish(() => ({ origin, tir, kind: "check", place, next, unwind })))))));
 
+  const indexedTest = record<Extract<MirTerminator, { readonly kind: "indexed-test" }>>("indexed-test", () => siteFields((origin, tir) =>
+    field("place", () => placeWire, value => value.place, place =>
+      field("next", () => blockWire, value => value.next, next =>
+        field("done", () => blockWire, value => value.done, done => finish(() => ({ origin, tir, kind: "indexed-test", place, next, done })))))));
+
   const callTerminator = record<MirTerminator & { readonly kind: "call" }>("call", () => siteFields((origin, tir) =>
     field("callee", () => mirCallee, value => value.callee, callee =>
       field("receiver", () => nullable(() => operandWire), value => value.receiver, receiver =>
@@ -464,7 +469,7 @@ export function createBodyWire(): Wire<MirBody> {
     siteFields((origin, tir) => finish(() => ({ origin, tir, kind: "unreachable" }))));
 
   const terminatorWire: Wire<MirTerminator> = variants([
-    choice("goto", () => gotoTerminator), choice("switch", () => switchTerminator), choice("check", () => checkTerminator),
+    choice("goto", () => gotoTerminator), choice("switch", () => switchTerminator), choice("check", () => checkTerminator), choice("indexed-test", () => indexedTest),
     choice("call", () => callTerminator), choice("invoke", () => invokeTerminator), choice("class-allocate", () => classAllocate),
     choice("array-start", () => arrayStart),
     choice("await", () => awaitTerminator), choice("yield", () => yieldTerminator), choice("delegate", () => delegateTerminator), choice("throw", () => throwTerminator),
@@ -476,6 +481,7 @@ export function createBodyWire(): Wire<MirBody> {
       case "goto": return gotoTerminator.write(value, path, next);
       case "switch": return switchTerminator.write(value, path, next);
       case "check": return checkTerminator.write(value, path, next);
+      case "indexed-test": return indexedTest.write(value, path, next);
       case "call": return callTerminator.write(value, path, next);
       case "invoke": return invokeTerminator.write(value, path, next);
       case "class-allocate": return classAllocate.write(value, path, next);

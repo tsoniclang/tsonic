@@ -1,7 +1,7 @@
 import type { ReceiverAccess } from "../ir-types/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { AccessLocation, CheckRequirement } from "../ir-infer/contract.js";
-import type { BlockId, NodeId, PlaceId } from "../ids/contract.js";
+import type { BlockId, NodeId, PlaceId, TyId } from "../ids/contract.js";
 import type {
   MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStepRef, MirVerificationContext, MirViolationSite,
 } from "./contract.js";
@@ -58,6 +58,19 @@ export function verifyLaws(
     const row = densePosition(reference.protocol, source.steps.length) ? source.steps[reference.protocol] : undefined;
     return row === undefined || !densePosition(reference.step, row.length) ? undefined : row[reference.step];
   };
+  const exactIndex = (operand: MirOperand, value: bigint, type: TyId): boolean => {
+    const constant = operand.kind === "constant" ? body.constants[operand.constant] : undefined;
+    if (constant?.type !== type) return false;
+    const payload = constant.value;
+    if (payload.kind !== "literal") return false;
+    const literal = payload.value;
+    if (literal.kind !== "number") return false;
+    const number = literal.value;
+    return number.numerator === value && number.denominator === 1n && !number.negativeZero;
+  };
+  type IndexProof = { readonly place: PlaceId; readonly cursor: PlaceId; readonly loop: NodeId;
+    readonly type: TyId; seeded: boolean; head: BlockId | null; active: BlockId | null; advance: number };
+  let indexed: Map<number, IndexProof> | null = null;
 
   // Per place: the local whose own cell it is (the local's place or a narrowed view of it), and the nearest checked
   // place at or above it. A parent precedes its views, so one pass in order of position gives both.
@@ -72,6 +85,20 @@ export function verifyLaws(
     if (place.base.kind === "static" || !densePosition(place.base.place, position)) continue;
     if (place.base.projection.kind === "refined") cellOf[position] = read(cellOf, place.base.place, -1);
     checkedAbove[position] = place.base.kind === "checked" ? position : read(checkedAbove, place.base.place, -1);
+    if (place.base.kind === "checked" && place.base.projection.kind === "index") {
+      const loop = sourceOf(place.base.tir)?.node;
+      if (loop?.kind !== "ForOfStatement" || loop.tsonic.role !== "indexed") continue;
+      chargeWork(meter, 2);
+      if (meter.exhausted) return violations;
+      const operand = place.base.projection.operand;
+      const cursor = operand.kind === "place" ? body.places[operand.place] : undefined;
+      const local = cursor?.base.kind === "local" ? body.locals[cursor.base.local] : undefined;
+      indexed ??= new Map();
+      if (cursor === undefined || local?.role.kind !== "temporary" || local.mode !== "local" || local.source !== null
+        || local.storage !== loop.tsonic.index.key || indexed.has(local.id)) reportPlace("index-operand-stable", place.id);
+      else indexed.set(local.id, { place: place.id, cursor: cursor.id, loop: loop.id, type: local.storage,
+        seeded: false, head: null, active: null, advance: -1 });
+    }
   }
   const presentOnEntry = (local: MirLocal): boolean => local.role.kind === "parameter" || local.role.kind === "receiver" || local.role.kind === "capture";
 
@@ -118,6 +145,19 @@ export function verifyLaws(
   for (const block of body.blocks) {
     if (block === undefined) continue;
     for (const [position, statement] of block.statements.entries()) {
+      if (statement.kind === "storage-live") {
+        const index = indexed?.get(statement.local);
+        if (index !== undefined) {
+          chargeWork(meter, 2);
+          if (meter.exhausted) return violations;
+          const seed = block.statements[position + 1];
+          if (index.seeded || seed?.kind !== "assign" || seed.place !== index.cursor || seed.step !== null
+            || seed.tir.body !== body.body || seed.tir.node !== index.loop
+            || seed.value.kind !== "use" || !exactIndex(seed.value.operand, 0n, index.type))
+            reportAt("index-operand-stable", block.id, position);
+          else index.seeded = true;
+        }
+      }
       if (statement.kind === "array-finish") {
         const start = body.blocks[statement.start]?.terminator;
         if (start?.kind === "array-start") written(start.place);
@@ -145,6 +185,20 @@ export function verifyLaws(
       case "class-allocate": written(terminator.destination); break;
       case "await": written(terminator.destination); break;
       case "yield": case "delegate": written(terminator.destination); written(terminator.return.destination); break;
+      case "indexed-test": {
+        chargeWork(meter, 2);
+        if (meter.exhausted) return violations;
+        const base = body.places[terminator.place]?.base;
+        const operand = base?.kind === "checked" && base.projection.kind === "index" ? base.projection.operand : null;
+        const index = operand?.kind === "place" ? indexed?.get(read(cellOf, operand.place, -1)) : undefined;
+        if (index === undefined || index.place !== terminator.place || index.head !== null)
+          reportAt("check-place-exact", block.id, null);
+        else {
+          index.head = block.id;
+          index.active = terminator.next;
+        }
+        break;
+      }
       case "goto": case "switch": case "check": case "throw": case "return": case "unreachable": break;
     }
     if ("unwind" in terminator && terminator.unwind.kind === "handler") written(terminator.unwind.exception);
@@ -249,7 +303,8 @@ export function verifyLaws(
     }
     // Law 4: an index, once evaluated, cannot be changed by a later write. It is a constant, or a local whose cell
     // is written once (an entry-present local that the body never writes counts as written once, at entry).
-    if (place.base.projection.kind === "index" && place.base.projection.operand.kind === "place") {
+    if (place.base.projection.kind === "index" && place.base.projection.operand.kind === "place"
+      && !(source?.node.kind === "ForOfStatement" && source.node.tsonic.role === "indexed")) {
       const operand = densePosition(place.base.projection.operand.place, body.places.length) ? body.places[place.base.projection.operand.place] : undefined;
       if (operand !== undefined && operand.base.kind === "local") {
         const local = densePosition(operand.base.local, body.locals.length) ? body.locals[operand.base.local] : undefined;
@@ -268,10 +323,59 @@ export function verifyLaws(
   for (let position = 0; position < control.length; position += 1) {
     if (control.blockAt(position) !== undefined) for (const out of control.edgesAt(position)) edge(edgePosition(out));
   }
+  let fixedIncoming = incoming;
+  if (indexed !== null && control.qualified) {
+    chargeWork(meter, 1 + body.blocks.length);
+    if (meter.exhausted) return violations;
+    fixedIncoming = new Uint32Array(body.blocks.length);
+    for (const { block } of body.entries) {
+      if (densePosition(block, fixedIncoming.length)) fixedIncoming[block] = read(fixedIncoming, block, 0) + 1;
+    }
+    for (const edges of control.fixed) {
+      if (edges === undefined) continue;
+      for (const edge of edges) {
+        chargeWork(meter, 1);
+        if (meter.exhausted) return violations;
+        if (densePosition(edge.target, fixedIncoming.length)) fixedIncoming[edge.target] = read(fixedIncoming, edge.target, 0) + 1;
+      }
+    }
+  }
+  if (indexed !== null) for (const [local, index] of indexed) {
+    chargeWork(meter, 8);
+    if (meter.exhausted) return violations;
+    const loop = findSourceNode(nodes, index.loop)?.node;
+    if (loop?.kind !== "ForOfStatement" || loop.tsonic.role !== "indexed" || loop.initializer.kind !== "VariableDeclarationList"
+      || index.head === null || index.active === null || !index.seeded || writes[local] !== 2 || cellWrites[local] !== 2
+      || handedOut[local] === 1) { reportPlace("index-operand-stable", index.place); continue; }
+    const target = loop.initializer.declarations.nodes[0]?.tsonic;
+    const expected = target !== undefined && "declaration" in target && target.declaration.kind === "local" ? target.declaration.local : null;
+    const next = body.blocks[index.active];
+    const lexical = loop.initializer.flags.includes("Let") || loop.initializer.flags.includes("Const");
+    const bindingLive = lexical ? next?.statements[0] : undefined;
+    const binding = next?.statements[lexical ? 1 : 0];
+    const advance = next?.statements[lexical ? 2 : 1];
+    const destination = binding?.kind === "assign" ? body.places[binding.place] : undefined;
+    const owner = destination?.base.kind === "local" ? body.locals[destination.base.local] : undefined;
+    const selected = loop.tsonic.conversion;
+    const element = binding?.kind !== "assign" ? null
+      : binding.value.kind === "use" && selected.kind === "identity" ? binding.value.operand
+      : binding.value.kind === "convert" && selected.kind !== "deferred" && selected.kind !== "identity"
+        && texts.operation(binding.value.operation) === texts.operation(selected.operation) ? binding.value.operand : null;
+    if (fixedIncoming[index.active] !== 1 || expected === null || owner?.source?.body !== expected.body || owner.source.local !== expected.local
+      || lexical && (bindingLive?.kind !== "storage-live" || bindingLive.local !== owner.id)
+      || binding?.kind !== "assign" || binding.step !== null || binding.tir.body !== body.body || binding.tir.node !== loop.id
+      || element?.kind !== "place" || element.place !== index.place
+      || advance?.kind !== "assign" || advance.step !== null || advance.tir.body !== body.body || advance.tir.node !== loop.id
+      || advance.place !== index.cursor || advance.value.kind !== "binary" || advance.value.left.kind !== "place"
+      || advance.value.left.place !== index.cursor || !exactIndex(advance.value.right, 1n, index.type)
+      || texts.operation(advance.value.operation) !== texts.operation(loop.tsonic.advance))
+      reportAt("check-place-exact", index.head, null);
+    else index.advance = lexical ? 2 : 1;
+  }
   /** The block a terminator continues to, or -1. */
   const continues = (block: MirBlock, position: number): number => {
     switch (block.terminator.kind) {
-      case "goto": case "check": case "call": case "invoke": case "array-start": case "class-allocate": case "await": case "yield": case "delegate":
+      case "goto": case "check": case "indexed-test": case "call": case "invoke": case "array-start": case "class-allocate": case "await": case "yield": case "delegate":
       case "cleanup-enter": case "cleanup-discard": case "cleanup-resume":
         return readContinuation(control, position);
       case "switch": case "throw": case "return": case "unreachable": case "unwind-propagate": return -1;
@@ -571,7 +675,7 @@ export function verifyLaws(
         }
         case "return": useOperand(terminator.value, block.id, null); break;
         case "throw": useOperand(terminator.operand, block.id, null); break;
-        case "check": {
+        case "check": case "indexed-test": {
           // The check reads the parent of its place and the index; the place itself is what it makes available.
           const place = densePosition(terminator.place, body.places.length) ? body.places[terminator.place] : undefined;
           if (place === undefined || place.base.kind !== "checked") { use(terminator.place, block.id, null); break; }
@@ -613,6 +717,7 @@ export function verifyLaws(
       }
       const completed = edges[1];
       if (completed?.kind === "suspension-return") give(edgePosition(completed), carried(snapshot(), completed.destination, block.id));
+      if (terminator.kind === "indexed-test" && completed?.kind === "normal") give(edgePosition(completed), snapshot());
       switch (terminator.kind) {
         case "invoke": {
           // An invocation that only reads ends nothing; one that writes existing storage ends mutable availability.
@@ -625,7 +730,7 @@ export function verifyLaws(
           endMutable();
           delivered(terminator.destination, block.id);
           break;
-        case "check":
+        case "check": case "indexed-test":
           // A refused copy stops the chain here: nothing is handed to the next block.
           if (!begin(terminator.place)) return false;
           break;
@@ -691,6 +796,17 @@ export function verifyLaws(
       if (statement.kind === "assign") {
         const source = sourceOf(statement.tir);
         const value = statement.value;
+        if ((value.kind === "binary" || value.kind === "convert") && source?.node.kind === "ForOfStatement" && source.node.tsonic.role === "indexed") {
+          chargeWork(meter, 1);
+          if (meter.exhausted) return violations;
+          const operand = value.kind === "binary" ? value.left : value.operand;
+          const base = value.kind === "convert" && operand.kind === "place" ? body.places[operand.place]?.base : null;
+          const cursor = base?.kind === "checked" && base.projection.kind === "index" ? base.projection.operand : operand;
+          const index = cursor.kind === "place" ? indexed?.get(read(cellOf, cursor.place, -1)) : undefined;
+          if (index?.loop !== source.node.id || index.active !== block.id || index.advance < 0
+            || position !== index.advance - (value.kind === "convert" ? 1 : 0))
+            reportAt("check-place-exact", block.id, position);
+        }
         // Law 2: a statement executes only an operation whose decision says it is pure.
         // An aggregate executes the construction its node selected.
         if ((value.kind === "unary" || value.kind === "binary" || value.kind === "convert") && value.operation.decision.execution.kind !== "pure"
@@ -722,9 +838,19 @@ export function verifyLaws(
         const place = densePosition(terminator.place, body.places.length) ? body.places[terminator.place] : undefined;
         if (place === undefined || place.base.kind !== "checked" || place.base.tir.body !== terminator.tir.body
           || !Object.is(place.base.tir.node, terminator.tir.node)) reportAt("check-place-exact", block.id, null);
+        if (source?.node.kind === "ForOfStatement" && source.node.tsonic.role === "indexed") reportAt("check-place-exact", block.id, null);
         // The check fails as its decision says: it unwinds, or it ends the process.
         const failure = read(failureOf, terminator.place, 0);
         if (failure === 1 && terminator.unwind.kind === "abort" || failure === 2 && terminator.unwind.kind !== "abort") reportAt("failure-kind-exact", block.id, null);
+        break;
+      }
+      case "indexed-test": {
+        const place = densePosition(terminator.place, body.places.length) ? body.places[terminator.place] : undefined;
+        const loop = source?.node;
+        if (loop?.kind !== "ForOfStatement" || loop.tsonic.role !== "indexed" || terminator.next === terminator.done
+          || place?.base.kind !== "checked" || place.base.projection.kind !== "index"
+          || place.base.tir.body !== terminator.tir.body || place.base.tir.node !== terminator.tir.node)
+          reportAt("check-place-exact", block.id, null);
         break;
       }
       case "call": case "await": case "yield": case "delegate": case "throw": case "unwind-propagate":
@@ -818,7 +944,7 @@ export function verifyLaws(
         break;
       }
       case "throw": occurrence = terminator.kind; break;
-      case "check": case "goto": case "return": case "unreachable": break;
+      case "check": case "indexed-test": case "goto": case "return": case "unreachable": break;
     }
     if (occurrence === null) continue;
     const identity = "step" in terminator && terminator.step !== null ? `${terminator.step.protocol}.${terminator.step.step}` : "-";
@@ -872,6 +998,8 @@ function decisionOfView(base: ProjectedBase, source: SourceNode | undefined): Vi
     const decision = source.node.tsonic.index;
     return { check: { kind: "required", failure: decision.failure }, receiver: decision.holding };
   }
+  if (base.projection.kind === "index" && source.node.kind === "ForOfStatement" && source.node.tsonic.role === "indexed")
+    return { check: { kind: "branch" }, receiver: source.node.tsonic.index.holding };
   if (payload === null || !("selection" in payload) || payload.selection === null || payload.selection.kind !== "decided") return null;
   return decisionOfLocation(payload.selection.decision.decision.location);
 }

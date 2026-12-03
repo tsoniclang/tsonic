@@ -171,15 +171,15 @@ test("MIR field backing uses the local read of the actual receiver occurrence", 
   "live storage and a later correct load do not prove the use");
 
   const values = verifyValues(mir, context, inventory.nodes, locations, workMeter());
-  const { fieldReceivers } = values;
-  assert.equal(fieldReceivers !== null, true);
+  const { projectionReceivers } = values;
+  assert.equal(projectionReceivers !== null, true);
   const control = verifyEdges(mir, workMeter()).ordinary;
   const storageMeter = workMeter();
-  assert.deepEqual(verifyStorage(mir, locations, control, fieldReceivers, storageMeter), []);
+  assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, storageMeter), []);
   assert.equal(storageMeter.exhausted, false);
   for (let maximum = 0; maximum <= storageMeter.spent; maximum += 1) {
     const cut = workMeter(maximum);
-    assert.deepEqual(verifyStorage(mir, locations, control, fieldReceivers, cut), []);
+    assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, cut), []);
     assert.equal(cut.exhausted, maximum < storageMeter.spent, `storage work ${maximum}`);
   }
 });

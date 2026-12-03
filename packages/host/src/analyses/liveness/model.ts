@@ -6,6 +6,7 @@ import type { LivenessFacts, StoreEdge } from "../../ir-facts/contract.js";
 import type { Execution } from "../../ir-types/contract.js";
 import { executionKey } from "../../ir-types/index.js";
 import type { MirBody, MirClosureCapture, MirOperand, MirRvalue, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
+import { visitMirControlEdges } from "../../ir-mir/index.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../../diag/index.js";
 
 export type Bits = Uint32Array;
@@ -211,6 +212,11 @@ export function terminatorShape(analysis: Analysis, terminator: MirTerminator, u
     case "check":
       if (!readPlace(analysis, uses, terminator.place) || !edge(terminator.next, null, null)) return [];
       unwind(terminator.unwind);
+      break;
+    case "indexed-test":
+      if (!readPlace(analysis, uses, terminator.place)) return [];
+      visitMirControlEdges(terminator, { kind: "targets", admit: () => work(analysis) ? null : true,
+        visit: target => { edges.push({ target, writes: null, role: null }); } });
       break;
     case "class-allocate":
       if (edge(terminator.next, terminator.destination, "continue")) unwind(terminator.unwind);

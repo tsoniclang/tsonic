@@ -1,7 +1,7 @@
 import type { InvariantFailure, Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BlockId, BodyId, DefId, LocalId, LocalRef, NodeId, Origin, PlaceId, TyId } from "../ids/contract.js";
-import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
+import type { BinaryExpression, Block, CallExpression, ClassDeclaration, ConditionalExpression, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NewExpression, NodeHeader, ReturnStatement, Statement, SwitchStatement, ThrowStatement, TryStatement, VariableDeclaration, VariableDeclarationList, WhileStatement } from "../ir-hir/contract.js";
 import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultClause, DefaultClause, ElementAccessExpression, PropertyAccessExpression, SpreadElement } from "../ir-hir/contract.js";
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
@@ -138,8 +138,9 @@ export type Work =
   | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Extract<NonNullable<TypedValue["narrowing"]>, { readonly kind: "narrowed" }> }
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }
-  | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
-  | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
+  | { readonly kind: "indexed-for-of"; readonly node: ForOfStatement<TypedPhase> }
+  | { readonly kind: "for-end"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
+  | { readonly kind: "for-next"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined }
   | Discard
   | { readonly kind: "store"; readonly node: NodeHeader; readonly local: LocalId | null; readonly place: PlaceId; readonly result: "old" | "new";
       readonly checked: CheckedWrite | null; readonly storageRoot: PlaceId }
@@ -258,7 +259,7 @@ export interface LoopContinuation {
 
 export type ControlScope = TargetScope & (
   | { readonly kind: "label"; readonly node: LabeledStatement<TypedPhase>; continuation: LoopContinuation | null }
-  | { readonly kind: "loop"; readonly node: ForStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>; readonly continuation: LoopContinuation }
+  | { readonly kind: "loop"; readonly node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>; readonly continuation: LoopContinuation }
   | { readonly kind: "switch"; readonly node: SwitchStatement<TypedPhase>; readonly continuation: null }
 );
 

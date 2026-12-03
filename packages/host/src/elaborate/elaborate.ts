@@ -1756,10 +1756,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (fit.embedding.kind === "refused") return notElaboratedYet("a refused iteration binding", node.origin);
         const conversion = fit.embedding.kind === "deferred" ? fit.embedding
           : elaborateSelectedConversion(deps, fit.embedding, fit.source, fit.destination, fit.role, node.origin);
+        const advanceRecord = admitTypePublicationStep(deps.typeWork, 1, 1);
+        if (advanceRecord !== null) return refuseTypeConstruction(deps.typeWork, advanceRecord, node.origin, unit);
         read.flows.add(position);
         statements[position] = { ...header(node), kind: "ForOfStatement", awaitModifier: null,
           initializer: variables.value, expression: expressionOf(node.expression), statement: statementOf(node.statement),
-          tsonic: { role: "indexed", index: index.value, storage: fit.destination, conversion } };
+          tsonic: { role: "indexed", index: index.value.index, advance: { permissionScope: null, decision: index.value.advance },
+            storage: fit.destination, conversion } };
         return;
       }
       case "VariableStatement":

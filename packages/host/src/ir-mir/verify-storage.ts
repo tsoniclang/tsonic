@@ -5,9 +5,9 @@ import type { Expression } from "../ir-hir/contract.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
-import type { ExactRational, LiteralValue, Signature, TypeTerm } from "../ir-types/contract.js";
+import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
 import { literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf } from "../ir-types/index.js";
-import type { MirBlock, MirBody, MirLocal, MirOperand, MirRule, MirRvalue, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
+import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, findSourceNode, read, reversePostorder } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
 import type { SignatureReference, TypeReference } from "./verify-types.js";
@@ -52,6 +52,7 @@ export function terminatorOperands(terminator: MirTerminator): readonly MirOpera
       break;
     case "class-allocate": operands.push({ kind: "place", place: terminator.destination }); break;
     case "check": operands.push({ kind: "place", place: terminator.place }); break;
+    case "indexed-test": operands.push({ kind: "place", place: terminator.place }); return operands;
     case "array-start":
       if (terminator.range !== null) operands.push(terminator.range);
       exception(terminator.extentFailure);
@@ -258,7 +259,7 @@ export function eachLive(sets: LiveSets, set: LiveSet, empty: LiveSet, span: num
  */
 function placeSets(
   body: MirBody, places: ReadonlyMap<PlaceId, PlaceLocation>, sets: LiveSets, empty: LiveSet, span: number,
-  receivers: FieldReceiverStorage | null,
+  receivers: ProjectionReceiverStorage | null,
 ): readonly (LiveSet | null)[] | "exhausted" {
   const count = body.places.length;
   const order = new Int32Array(count).fill(-1);
@@ -394,7 +395,7 @@ interface StorageReading {
  */
 export function verifyStorage(
   body: MirBody, places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
-  receivers: FieldReceiverStorage | null, meter: WorkMeter,
+  receivers: ProjectionReceiverStorage | null, meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   // The empty set of the body's width, one node for each level, each charged before it is made; the locals present
   // where an execution starts; and the locals each place's use reaches.
@@ -594,21 +595,21 @@ export interface ValueVerification {
   readonly types: TypeReference[];
   readonly signatures: SignatureReference[];
   readonly stages: boolean;
-  readonly fieldReceivers: FieldReceiverStorage | null;
+  readonly projectionReceivers: ProjectionReceiverStorage | null;
 }
 
-interface FieldReceiverStorage {
+interface ProjectionReceiverStorage {
   readonly byLocal: ReadonlyMap<LocalId, number>;
   readonly byPlace: ReadonlyMap<PlaceId, number>;
   readonly byBlock: ReadonlyMap<MirBlock, ReadonlyMap<number, number>>;
 }
 
-interface DirectFieldReceiver {
+interface DirectProjectionReceiver {
   readonly node: NodeId;
   readonly local: LocalRef;
 }
 
-interface ReceiverLoad extends DirectFieldReceiver {
+interface ReceiverLoad extends DirectProjectionReceiver {
   readonly block: MirBlock;
   readonly statement: number;
 }
@@ -616,6 +617,11 @@ interface ReceiverLoad extends DirectFieldReceiver {
 interface ReceiverHolder {
   readonly cell: LocalId;
   loaded: ReceiverLoad | null;
+}
+
+interface ProjectionReceiverUses {
+  readonly holders: Map<LocalId, ReceiverHolder>;
+  readonly uses: (DirectProjectionReceiver & { readonly holder: ReceiverHolder; readonly site: PlaceSite })[];
 }
 
 type Assignment = Extract<MirBlock["statements"][number], { readonly kind: "assign" }>;
@@ -653,13 +659,10 @@ export function verifyValues(
   const types: TypeReference[] = [];
   const signatures: SignatureReference[] = [];
   const result: { violations: typeof violations; types: TypeReference[]; signatures: SignatureReference[];
-    stages: boolean; fieldReceivers: FieldReceiverStorage | null } =
-    { violations, types, signatures, stages: false, fieldReceivers: null };
+    stages: boolean; projectionReceivers: ProjectionReceiverStorage | null } =
+    { violations, types, signatures, stages: false, projectionReceivers: null };
   let classAllocations: Set<NodeId> | null = null;
-  let fieldReceivers: {
-    readonly holders: Map<LocalId, ReceiverHolder>;
-    readonly fields: (DirectFieldReceiver & { readonly holder: ReceiverHolder; readonly site: PlaceSite })[];
-  } | null = null;
+  let projectionReceivers: ProjectionReceiverUses | null = null;
   const hasAllocated = (node: NodeId): boolean => {
     const known = classAllocations ??= new Set();
     if (known.has(node)) return true;
@@ -816,11 +819,11 @@ export function verifyValues(
   };
   const retainReceiverLoad = (destination: PlaceId | null, operand: MirOperand, source: SourceNode["node"] | undefined,
     instruction: Assignment, block: MirBlock, statement: number): boolean => {
-    if (fieldReceivers === null || destination === null || source === undefined || operand.kind !== "place") return true;
+    if (projectionReceivers === null || destination === null || source === undefined || operand.kind !== "place") return true;
     if (!admitWork(meter, 1)) return false;
     const output = places.get(destination);
     if (output?.direct !== true || output.root === null) return true;
-    const holder = fieldReceivers.holders.get(output.root.id);
+    const holder = projectionReceivers.holders.get(output.root.id);
     if (holder === undefined) return true;
     if (!admitWork(meter, 1)) return false;
     const input = places.get(operand.place);
@@ -832,6 +835,27 @@ export function verifyValues(
     if (!admitWork(meter, 1)) return false;
     holder.loaded = { node: source.id, local, block, statement };
     return true;
+  };
+  const retainReceiverUse = (parent: MirPlace, holding: ReceiverAccess, node: NodeId, local: LocalRef,
+    site: PlaceSite): ProjectionReceiverUses | null | false => {
+    if (parent.base.kind !== "local") { report("projection-valid", site); return projectionReceivers; }
+    if (holding === "in-place") {
+      if (!admitWork(meter, 1)) return false;
+      if (!sameSourceLocal(places.get(parent.id)?.root?.source, local)) report("projection-valid", site);
+      return projectionReceivers;
+    }
+    if (projectionReceivers === null && !admitWork(meter, 3)) return false;
+    const ready = projectionReceivers ?? { holders: new Map<LocalId, ReceiverHolder>(), uses: [] };
+    const cell = parent.base.local;
+    let holder = ready.holders.get(cell);
+    if (holder === undefined) {
+      if (!admitWork(meter, 2)) return false;
+      holder = { cell, loaded: null };
+      ready.holders.set(cell, holder);
+    }
+    if (!admitWork(meter, 1)) return false;
+    ready.uses.push({ holder, node, local, site });
+    return ready;
   };
   const useType = (operand: MirOperand, source: SourceNode["node"] | undefined, site: MirViolationSite): TyId | null => {
     const selected = source?.kind === "Identifier" ? source.tsonic : null;
@@ -1019,28 +1043,13 @@ export function verifyValues(
         if (read.role !== "value" || read.resolution.kind !== "local" || read.conversion.kind !== "identity"
           || read.narrowing?.kind === "narrowed") break;
         const offered = projection.member.decision.location;
-        if (offered.kind !== "data" || offered.receiver !== location.receiver || parent.base.kind !== "local") {
+        if (offered.kind !== "data" || offered.receiver !== location.receiver) {
           report("projection-valid", site);
           break;
         }
-        if (location.receiver === "in-place") {
-          if (!admitWork(meter, 1)) return result;
-          if (!sameSourceLocal(places.get(parent.id)?.root?.source, read.resolution.local)) report("projection-valid", site);
-          break;
-        }
-        if (fieldReceivers === null) {
-          if (!admitWork(meter, 3)) return result;
-          fieldReceivers = { holders: new Map(), fields: [] };
-        }
-        const cell = parent.base.local;
-        let holder = fieldReceivers.holders.get(cell);
-        if (holder === undefined) {
-          if (!admitWork(meter, 2)) return result;
-          holder = { cell, loaded: null };
-          fieldReceivers.holders.set(cell, holder);
-        }
-        if (!admitWork(meter, 1)) return result;
-        fieldReceivers.fields.push({ holder, node: receiver.id, local: read.resolution.local, site });
+        const retained = retainReceiverUse(parent, location.receiver, receiver.id, read.resolution.local, site);
+        if (retained === false) return result;
+        projectionReceivers = retained;
         break;
       }
       case "initialization-field": {
@@ -1079,6 +1088,21 @@ export function verifyValues(
           if (key !== selected.key || parent.storage !== selected.receiver
             || place.storage !== (source.tsonic.role === "value" ? selected.read : selected.write))
             report("projection-type", site);
+        } else if (source?.kind === "ForOfStatement" && source.tsonic.role === "indexed") {
+          if (!admitWork(meter, 1)) return result;
+          const selected = source.tsonic.index;
+          if (place.base.kind !== "checked" || key !== selected.key || parent.storage !== selected.receiver || place.storage !== selected.read)
+            report("projection-type", site);
+          const receiver = source.expression;
+          if (receiver.kind === "Identifier") {
+            const read = receiver.tsonic;
+            if (read.role === "value" && read.resolution.kind === "local" && read.conversion.kind === "identity"
+              && read.narrowing?.kind !== "narrowed") {
+              const retained = retainReceiverUse(parent, selected.holding, receiver.id, read.resolution.local, site);
+              if (retained === false) return result;
+              projectionReceivers = retained;
+            }
+          }
         }
         if (projection.operand.kind === "constant") {
           const constant = densePosition(projection.operand.constant, body.constants.length) ? body.constants[projection.operand.constant] : undefined;
@@ -1197,7 +1221,7 @@ export function verifyValues(
           if (result !== null && !(result.kind === "intrinsic" && (result.intrinsic === "void" || result.intrinsic === "absence"))) report("assignment-type", site);
         }
         break;
-      case "check": placeType(terminator.place, site); break;
+      case "check": case "indexed-test": placeType(terminator.place, site); break;
       case "class-allocate": {
         chargeWork(meter, 1);
         if (meter.exhausted) return result;
@@ -1380,13 +1404,13 @@ export function verifyValues(
     readonly byPlace: Map<PlaceId, number>;
     readonly byBlock: Map<MirBlock, Map<number, number>>;
   } | null = null;
-  if (fieldReceivers !== null) for (let position = 0; position < fieldReceivers.fields.length; position += 1) {
+  if (projectionReceivers !== null) for (let position = 0; position < projectionReceivers.uses.length; position += 1) {
     if (!admitWork(meter, 1)) return result;
-    const field = fieldReceivers.fields[position];
-    if (field === undefined) throw new Error("A retained field receiver must have its actual field.");
-    const loaded = field.holder.loaded;
-    if (loaded === null || !Object.is(loaded.node, field.node) || !sameSourceLocal(loaded.local, field.local)) {
-      report("projection-valid", field.site);
+    const use = projectionReceivers.uses[position];
+    if (use === undefined) throw new Error("A retained receiver must have its actual projection.");
+    const loaded = use.holder.loaded;
+    if (loaded === null || !Object.is(loaded.node, use.node) || !sameSourceLocal(loaded.local, use.local)) {
+      report("projection-valid", use.site);
       continue;
     }
     if (admitted === null) {
@@ -1394,7 +1418,7 @@ export function verifyValues(
       admitted = { byLocal: new Map(), byPlace: new Map(), byBlock: new Map() };
     }
     if (!admitWork(meter, 1)) return result;
-    let fact = admitted.byLocal.get(field.holder.cell);
+    let fact = admitted.byLocal.get(use.holder.cell);
     if (fact === undefined) {
       if (!admitWork(meter, 2)) return result;
       fact = body.locals.length + admitted.byLocal.size;
@@ -1406,16 +1430,16 @@ export function verifyValues(
       }
       if (!admitWork(meter, 2)) return result;
       writes.set(loaded.statement, fact);
-      admitted.byLocal.set(field.holder.cell, fact);
+      admitted.byLocal.set(use.holder.cell, fact);
     }
     if (!admitWork(meter, 1)) return result;
-    admitted.byPlace.set(field.site.place, fact);
+    admitted.byPlace.set(use.site.place, fact);
   }
   chargeWork(meter, 1);
   if (meter.exhausted) return result;
   const bodySite: MirViolationSite = { kind: "body", body: body.body };
   match(body.result, context.source.completion, "assignment-type", bodySite);
   reference(body.result, bodySite);
-  if (!meter.exhausted) result.fieldReceivers = admitted;
+  if (!meter.exhausted) result.projectionReceivers = admitted;
   return result;
 }

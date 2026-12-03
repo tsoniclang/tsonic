@@ -6,7 +6,7 @@ import { originsId } from "../../ids/index.js";
 import type { AppliedSummary, RelationalArena } from "../../ir-facts/contract.js";
 import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
-import { transferMirCompletion } from "../../ir-mir/index.js";
+import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { callValueEffects, isCallError, isLeastCall } from "./calls.js";
 import type { SelectedCall } from "./calls.js";
@@ -472,13 +472,14 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
       if (work !== null) return [];
       const outgoing: { readonly target: typeof block; readonly state: ValueState }[] = [];
-      const edge = (target: typeof block, values: CurrentValues): boolean => {
-        if (chargeWork(account, 1) !== null) return false;
+      const retainEdge = (target: typeof block, values: CurrentValues): boolean => {
         if (!reachable[target]) return true;
         if (chargeResultEntries(account, 1) !== null) return false;
         outgoing.push({ target, state: values });
         return true;
       };
+      const edge = (target: typeof block, values: CurrentValues): boolean =>
+        chargeWork(account, 1) === null && retainEdge(target, values);
       const carry = (target: BlockId, origins: OriginsId, incoming: CurrentValues): boolean => {
         if (chargeWork(account, 1) !== null || chargeResultEntries(account, 2) !== null) return false;
         if (incoming.completion?.carried != null) return bodyFrontier("An unwind cannot overwrite an in-flight failure.");
@@ -541,6 +542,10 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const payload = () => originsId(0);
         if (edge(terminator.next, reset) && failure(terminator.extentFailure, reset, payload))
           failure(terminator.allocationFailure, reset, payload);
+      }
+      else if (terminator.kind === "indexed-test") {
+        visitMirControlEdges(terminator, { kind: "targets", admit: () => chargeWork(account, 1),
+          visit: target => { retainEdge(target, state); } });
       }
       else if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
         if ((terminator.kind === "invoke" || terminator.kind === "check") && !edge(terminator.next, state)) return outgoing;

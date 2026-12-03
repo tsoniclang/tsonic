@@ -110,6 +110,15 @@ export const visitControlEdges: VisitMirControlEdges = (terminator, projection) 
       visitAdmittedEdge(projection, "normal", terminator.next, terminator.kind === "check" ? null : terminator);
       return visitUnwindEdge(terminator.unwind, projection);
     }
+    case "indexed-test": {
+      const value = projection.admit("normal");
+      if (value !== null) return value;
+      visitAdmittedEdge(projection, "normal", terminator.next, null);
+      const done = projection.admit("normal");
+      if (done !== null) return done;
+      visitAdmittedEdge(projection, "normal", terminator.done, null);
+      return null;
+    }
     case "array-start": {
       const stop = projection.admit("normal");
       if (stop !== null) return stop;
@@ -458,6 +467,10 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     const operation = (selected: TypedOperation): void => { operations.add(texts.operation(selected)); };
     const payload = node.tsonic;
     if (payload !== null) {
+      if (node.kind === "ForOfStatement" && node.tsonic.role === "indexed") {
+        if (!admitWork(meter, 1)) return null;
+        operation(node.tsonic.advance);
+      }
       if ("operation" in payload && payload.operation !== null && payload.operation.kind === "decided") operation(payload.operation.decision);
       if ("calculation" in payload && payload.calculation !== null && payload.calculation.kind === "decided") operation(payload.calculation.decision);
       if ("construction" in payload && payload.construction.kind === "decided") operation(payload.construction.decision);

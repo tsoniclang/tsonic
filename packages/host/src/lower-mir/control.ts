@@ -1,16 +1,16 @@
 import type { BlockId, ConstId, PlaceId, TyId } from "../ids/contract.js";
 import type { CaseClause, DefaultClause } from "../ir-hir/contract.js";
-import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
-import type { MirOperand, MirStatement } from "../ir-mir/contract.js";
+import type { BinaryExpression, BreakStatement, ConditionalExpression, ContinueStatement, DoStatement, Expression, ForOfStatement, ForStatement, IfStatement, LabeledStatement, NodeHeader, SwitchStatement, TryStatement, WhileStatement } from "../ir-hir/contract.js";
+import type { MirOperand, MirRvalue, MirStatement } from "../ir-mir/contract.js";
 import type { TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { ConditionBranches, ConditionConsumer, ConditionFinish, ConditionalDestination, ControlScope, Discard, Evaluated, HandlerScope, LoopContinuation, Lowering, ProtectedScope, SwitchDispatch, SwitchTarget, Work } from "./model.js";
 import { callerDefect, executingValue, failure, notLoweredYet, siteOf } from "./model.js";
 import { booleanControl, logicalCondition } from "./condition.js";
-import { held, observePendingRead, popOperand, pushOperand, readPlace, saveRead, temporary } from "./operands.js";
-import { beginLocalScope, cleanupEntry, declareCatchLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals } from "./bindings.js";
+import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveRead, temporary } from "./operands.js";
+import { beginLocalScope, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
-import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, terminate } from "./state.js";
+import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
 
 export function enterConditional(lowering: Lowering, node: ConditionalExpression<TypedPhase>): boolean {
   const condition = popOperand(lowering, failure("a conditional completed without its control", node.origin));
@@ -621,7 +621,79 @@ export function enterFor(lowering: Lowering, { node, headerScope }: Extract<Work
   return true;
 }
 
-function placeLoop(lowering: Lowering, node: ForStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>, continuation: LoopContinuation):
+export function enterIndexedForOf(lowering: Lowering, node: ForOfStatement<TypedPhase>): boolean {
+  const { state, body } = lowering;
+  const plan = node.tsonic;
+  const initializer = node.initializer;
+  if (plan.role !== "indexed" || node.awaitModifier !== null || initializer.kind !== "VariableDeclarationList")
+    return notLoweredYet("a for-of without its actual synchronous native index and binding", node.origin);
+  const declaration = initializer.declarations.nodes[0];
+  if (initializer.declarations.nodes.length !== 1 || declaration === undefined || initializer.tsonic.role !== "ordinary")
+    return callerDefect("an indexed for-of must retain one actual iteration binding", node.origin);
+  const element = plan.index.read;
+  const value = popOperand(lowering, failure("an indexed for-of has no evaluated receiver", node.origin));
+  if (element === null || value.storage !== plan.index.receiver || plan.index.write !== null)
+    return callerDefect("an indexed for-of must retain its actual receiver and read-only element", node.origin);
+  const scope = beginLocalScope(lowering);
+  const receiver = plan.index.holding === "by-reference" ? holdReceiver(lowering, value)
+    : value.operand.kind === "place" ? value.operand.place : callerDefect("an in-place for-of must retain the actual array location", node.origin);
+  if (receiver === null) return false;
+  const site = siteOf(body, node);
+  const cursor = temporary(lowering, plan.index.key, site);
+  if (cursor === null) return false;
+  const cursorBase = state.places[cursor]?.base;
+  if (cursorBase?.kind !== "local") return callerDefect("an iteration cursor must have private local storage", node.origin);
+  if (plan.index.holding === "by-reference") {
+    const saved = state.places[receiver]?.base;
+    if (saved?.kind !== "local" || state.locals[saved.local]?.role.kind !== "temporary")
+      return callerDefect("a by-reference iteration must retain its once-evaluated receiver", node.origin);
+    scope.locals.push(saved.local);
+  }
+  scope.locals.push(cursorBase.local);
+  const zero = constantOperand(state, plan.index.key, { kind: "literal", value: {
+    kind: "number", token: "0", value: { numerator: 0n, denominator: 1n, negativeZero: false },
+  } });
+  const one = constantOperand(state, plan.index.key, { kind: "literal", value: {
+    kind: "number", token: "1", value: { numerator: 1n, denominator: 1n, negativeZero: false },
+  } });
+  if (zero === null || one === null || !emitStatement(state, { ...site, kind: "assign", place: cursor,
+    value: { kind: "use", operand: zero }, step: null })) return false;
+  const head = newBlock(state, site);
+  if (head === null) return false;
+  const next = newBlock(state, siteOf(body, declaration));
+  if (next === null) return false;
+  const done = newBlock(state, site);
+  if (done === null) return false;
+  const operand: MirOperand = { kind: "place", place: cursor };
+  const place = newPlace(state, { kind: "checked", place: receiver, projection: { kind: "index", operand }, tir: site.tir }, element, site.origin);
+  if (place === null) return false;
+  terminate(state, { ...site, kind: "goto", target: head });
+  enterBlock(state, head);
+  terminate(state, { ...site, kind: "indexed-test", place, next, done });
+  const loop = placeLoop(lowering, node, { head, update: null, locals: scope, protection: lowering.protection });
+  loop.scope.exit = done;
+  enterBlock(state, next);
+  const bodyScope = beginLocalScope(lowering);
+  const lexical = initializer.flags.includes("Let") || initializer.flags.includes("Const");
+  const destination = declareIterationLocal(lowering, bodyScope, declaration, lexical);
+  if (destination === null) return false;
+  const accessed: MirOperand = { kind: "place", place };
+  const conversion = plan.conversion;
+  if (conversion.kind === "deferred") return notLoweredYet("a deferred indexed element conversion", node.origin);
+  if (conversion.kind !== "identity" && conversion.operation.decision.execution.kind !== "pure")
+    return notLoweredYet("an effectful indexed element conversion", node.origin);
+  const binding: MirRvalue = conversion.kind === "identity"
+    ? { kind: "use", operand: accessed }
+    : { kind: "convert", operand: accessed, operation: conversion.operation, to: plan.storage };
+  if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: binding, step: null })
+    || !emitStatement(state, { ...site, kind: "assign", place: cursor,
+      value: { kind: "binary", operation: plan.advance, left: operand, right: one }, step: null })) return false;
+  lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
+    { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });
+  return true;
+}
+
+function placeLoop(lowering: Lowering, node: ForStatement<TypedPhase> | ForOfStatement<TypedPhase> | WhileStatement<TypedPhase> | DoStatement<TypedPhase>, continuation: LoopContinuation):
   { readonly scope: Extract<ControlScope, { readonly kind: "loop" }>; readonly previous: ControlScope | undefined } {
   let child: NodeHeader = node;
   for (let position = lowering.work.length - 1; position >= 0; position -= 1) {
