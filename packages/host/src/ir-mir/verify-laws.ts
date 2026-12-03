@@ -2,11 +2,13 @@ import type { ReceiverAccess } from "../ir-types/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { AccessLocation, CheckRequirement } from "../ir-infer/contract.js";
 import type { BlockId, NodeId, PlaceId, TyId } from "../ids/contract.js";
+import type { BindingPattern } from "../ir-hir/contract.js";
+import type { TypedPhase } from "../ir-tir/contract.js";
 import type {
-  MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStepRef, MirVerificationContext, MirViolationSite,
+  MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStatement, MirStepRef, MirVerificationContext, MirViolationSite,
 } from "./contract.js";
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
-import { chargeWork, read, reversePostorder } from "./verify-control.js";
+import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
 import type { ControlFlow, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { PlaceLocation } from "./verify-storage.js";
 import { ownershipOfMode } from "./local-ownership.js";
@@ -347,30 +349,44 @@ export function verifyLaws(
     if (loop?.kind !== "ForOfStatement" || loop.tsonic.role !== "indexed" || loop.initializer.kind !== "VariableDeclarationList"
       || index.head === null || index.active === null || !index.seeded || writes[local] !== 2 || cellWrites[local] !== 2
       || handedOut[local] === 1) { reportPlace("index-operand-stable", index.place); continue; }
-    const target = loop.initializer.declarations.nodes[0]?.tsonic;
-    const expected = target !== undefined && "declaration" in target && target.declaration.kind === "local" ? target.declaration.local : null;
+    const declaration = loop.initializer.declarations.nodes[0];
     const next = body.blocks[index.active];
     const lexical = loop.initializer.flags.includes("Let") || loop.initializer.flags.includes("Const");
-    const bindingLive = lexical ? next?.statements[0] : undefined;
-    const binding = next?.statements[lexical ? 1 : 0];
-    const advance = next?.statements[lexical ? 2 : 1];
-    const destination = binding?.kind === "assign" ? body.places[binding.place] : undefined;
-    const owner = destination?.base.kind === "local" ? body.locals[destination.base.local] : undefined;
     const selected = loop.tsonic.conversion;
-    const element = binding?.kind !== "assign" ? null
-      : binding.value.kind === "use" && selected.kind === "identity" ? binding.value.operand
-      : binding.value.kind === "convert" && selected.kind !== "deferred" && selected.kind !== "identity"
-        && texts.operation(binding.value.operation) === texts.operation(selected.operation) ? binding.value.operand : null;
-    if (fixedIncoming[index.active] !== 1 || expected === null || owner?.source?.body !== expected.body || owner.source.local !== expected.local
-      || lexical && (bindingLive?.kind !== "storage-live" || bindingLive.local !== owner.id)
-      || binding?.kind !== "assign" || binding.step !== null || binding.tir.body !== body.body || binding.tir.node !== loop.id
-      || element?.kind !== "place" || element.place !== index.place
+    let prefix: number | null = null;
+    let advance: MirStatement | undefined;
+    if (next !== undefined && declaration !== undefined && "role" in declaration.tsonic) {
+      if (declaration.name.kind === "ArrayBindingPattern" && selected.kind === "identity") {
+        const result = tupleIterationPrefix(body, next, declaration.name, index.place, lexical, meter);
+        if (result !== null) { prefix = result.position; advance = result.advance; }
+      }
+      if (meter.exhausted) return violations;
+    } else {
+      const target = declaration?.tsonic;
+      const expected = target !== undefined && "declaration" in target && target.declaration.kind === "local" ? target.declaration.local : null;
+      const bindingLive = lexical ? next?.statements[0] : undefined;
+      const binding = next?.statements[lexical ? 1 : 0];
+      const destination = binding?.kind === "assign" ? body.places[binding.place] : undefined;
+      const owner = destination?.base.kind === "local" ? body.locals[destination.base.local] : undefined;
+      const element = binding?.kind !== "assign" ? null
+        : binding.value.kind === "use" && selected.kind === "identity" ? binding.value.operand
+        : binding.value.kind === "convert" && selected.kind !== "deferred" && selected.kind !== "identity"
+          && texts.operation(binding.value.operation) === texts.operation(selected.operation) ? binding.value.operand : null;
+      if (expected !== null && owner?.source?.body === expected.body && owner.source.local === expected.local
+        && (!lexical || bindingLive?.kind === "storage-live" && bindingLive.local === owner.id)
+        && binding?.kind === "assign" && binding.step === null && binding.tir.body === body.body && binding.tir.node === loop.id
+        && element?.kind === "place" && element.place === index.place) {
+        prefix = lexical ? 2 : 1;
+        advance = next?.statements[prefix];
+      }
+    }
+    if (fixedIncoming[index.active] !== 1 || prefix === null
       || advance?.kind !== "assign" || advance.step !== null || advance.tir.body !== body.body || advance.tir.node !== loop.id
       || advance.place !== index.cursor || advance.value.kind !== "binary" || advance.value.left.kind !== "place"
       || advance.value.left.place !== index.cursor || !exactIndex(advance.value.right, 1n, index.type)
       || texts.operation(advance.value.operation) !== texts.operation(loop.tsonic.advance))
       reportAt("check-place-exact", index.head, null);
-    else index.advance = lexical ? 2 : 1;
+    else index.advance = prefix;
   }
   /** The block a terminator continues to, or -1. */
   const continues = (block: MirBlock, position: number): number => {
@@ -958,6 +974,80 @@ export function verifyLaws(
     if (!result.branched || read(cellReads, local, 0) !== 1) reportAt("protocol-step-exact", result.block, result.statement);
   }
   return violations;
+}
+
+function tupleIterationPrefix(body: MirBody, block: MirBlock, pattern: BindingPattern<TypedPhase>,
+  elementPlace: PlaceId, lexical: boolean, meter: WorkMeter): { readonly position: number; readonly advance: MirStatement } | null {
+  if (!admitWork(meter, 2)) return null;
+  const lives: Extract<MirStatement, { readonly kind: "storage-live" }>[] = [];
+  let position = 0;
+  let waiting: MirStatement | undefined;
+  if (lexical) while (position < block.statements.length) {
+    if (!admitWork(meter, 1)) return null;
+    waiting = block.statements[position];
+    if (waiting?.kind !== "storage-live") break;
+    lives.push(waiting);
+    waiting = undefined;
+    ++position;
+  }
+  interface Frame {
+    readonly pattern: BindingPattern<TypedPhase>;
+    readonly edge: { readonly node: NodeId; readonly slot: number } | null;
+    place: PlaceId | null;
+    position: number;
+  }
+  const frames: Frame[] = [{ pattern, edge: null, place: elementPlace, position: 0 }];
+  const exactProjection = (place: PlaceId, node: NodeId, slot: number): PlaceId | null => {
+    if (!admitWork(meter, 1)) return null;
+    const base = body.places[place]?.base;
+    return base?.kind === "place" && base.tir.body === body.body && base.tir.node === node
+      && base.projection.kind === "element" && base.projection.index === slot ? base.place : null;
+  };
+  let livePosition = 0;
+  for (let frame = frames.at(-1); frame !== undefined; frame = frames.at(-1)) {
+    if (frame.position === frame.pattern.elements.nodes.length) { frames.pop(); continue; }
+    if (!admitWork(meter, 1)) return null;
+    const slot = frame.position++;
+    const element = frame.pattern.elements.nodes[slot];
+    if (element === undefined) return null;
+    const binding = element.tsonic;
+    if (binding.role === "hole") continue;
+    if (binding.role === "pattern") {
+      if (!admitWork(meter, 1) || element.name?.kind !== "ArrayBindingPattern") return null;
+      frames.push({ pattern: element.name, edge: { node: element.id, slot }, place: null, position: 0 });
+      continue;
+    }
+    if (!admitWork(meter, 4) || binding.role !== "binding" || binding.declaration.kind !== "local") return null;
+    const statement = waiting ?? block.statements[position];
+    waiting = undefined;
+    if (statement?.kind !== "assign" || statement.step !== null || statement.tir.body !== body.body
+      || statement.tir.node !== element.id || statement.value.kind !== "use" || statement.value.operand.kind !== "place") return null;
+    const destination = body.places[statement.place]?.base;
+    const local = destination?.kind === "local" ? body.locals[destination.local] : undefined;
+    const source = binding.declaration.local;
+    if (local === undefined || local.source === null || local.source.body !== source.body || local.source.local !== source.local) return null;
+    if (lexical) {
+      const live = lives[livePosition++];
+      if (live?.local !== local.id || live.tir.body !== body.body || live.tir.node !== element.id) return null;
+    }
+    let parent = exactProjection(statement.value.operand.place, element.id, slot);
+    for (let depth = frames.length - 1; parent !== null && depth >= 0; --depth) {
+      const ancestor = frames[depth];
+      if (ancestor === undefined) return null;
+      if (ancestor.place !== null) {
+        if (ancestor.place !== parent) return null;
+        break;
+      }
+      if (ancestor.edge === null) return null;
+      ancestor.place = parent;
+      parent = exactProjection(parent, ancestor.edge.node, ancestor.edge.slot);
+    }
+    if (parent === null) return null;
+    ++position;
+  }
+  if (livePosition !== lives.length || !admitWork(meter, 1)) return null;
+  const advance = waiting ?? block.statements[position];
+  return advance === undefined ? null : { position, advance };
 }
 
 /** What the decision of a projected place says: whether it requires a check, and how its receiver is reached where the decision is an access. */

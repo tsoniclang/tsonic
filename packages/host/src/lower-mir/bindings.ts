@@ -236,7 +236,7 @@ export function prepareFunctionLocals(lowering: Lowering): boolean {
       if (declaration.kind !== "VariableDeclaration") return callerDefect("a missing variable declaration", declaration.origin);
       if (layoutBindingOf(declaration.initializer) !== null) continue;
       for (const { node, binding } of storageBindings(declaration)) {
-        const source = localBinding(lowering, node, binding, role);
+        const source = localBinding(lowering, node, binding, "role" in declaration.tsonic ? "binding" : role);
         if (lowering.localOf.has(source.local)) continue;
         const local = newLocal(lowering.state, binding.storage, { kind: "user" }, "local", source, node.origin);
         if (local === null) return false;
@@ -302,8 +302,16 @@ function initializerOf(lowering: Lowering, node: NodeHeader, body: BodyId): Inte
 function preparePattern(lowering: Lowering, node: VariableDeclaration<TypedPhase>, lexical: boolean): boolean {
   if (node.name.kind === "Identifier" || node.initializer === null)
     return callerDefect("a destructuring declaration must retain its actual source and ordered pattern", node.origin);
+  const hasDestination = preparePatternBindings(lowering, node.name, lexical);
+  if (hasDestination === null) return false;
+  lowering.work.push(hasDestination ? { kind: "pattern-value", node: node.name } : { kind: "discard", node, read: null },
+    { kind: "expression", node: node.initializer });
+  return true;
+}
+
+function preparePatternBindings(lowering: Lowering, pattern: BindingPattern<TypedPhase>, lexical: boolean): boolean | null {
   let hasDestination = false;
-  for (const { node: element, binding } of patternBindings(node.name)) {
+  for (const { node: element, binding } of patternBindings(pattern)) {
     hasDestination = true;
     if (binding.declaration.kind === "definition") {
       if (lowering.body.root.kind !== "SourceFile") return callerDefect("a static binding must belong to its module execution", element.origin);
@@ -313,15 +321,13 @@ function preparePattern(lowering: Lowering, node: VariableDeclaration<TypedPhase
     if (lexical) {
       const scope = requirePresent(lowering.scope ?? undefined, failure("a lexical pattern lacks its actual scope", element.origin));
       if (scope.kind !== "case") {
-        if (startLexicalLocal(lowering, scope, element, source, binding.storage, "user") === null) return false;
+        if (startLexicalLocal(lowering, scope, element, source, binding.storage, "user") === null) return null;
         continue;
       }
     }
     requirePresent(lowering.localOf.get(source.local), failure("a pattern binding lacks its preallocated local", element.origin));
   }
-  lowering.work.push(hasDestination ? { kind: "pattern-value", node: node.name } : { kind: "discard", node, read: null },
-    { kind: "expression", node: node.initializer });
-  return true;
+  return hasDestination;
 }
 
 function bindingDestination(lowering: Lowering, element: NodeHeader, binding: TypedBinding): PlaceId | null {
@@ -403,6 +409,16 @@ export function finishPatternValue(lowering: Lowering, pattern: BindingPattern<T
     }
   }
   if (source.operand.kind !== "place") return callerDefect("a prepared tuple must remain a place", pattern.origin);
+  return assignTuplePattern(lowering, pattern, source.operand.place);
+}
+
+export function bindIndexedTuple(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId, lexical: boolean): boolean {
+  if (pattern.kind !== "ArrayBindingPattern") return callerDefect("an indexed tuple requires its actual fixed array pattern", pattern.origin);
+  const destination = preparePatternBindings(lowering, pattern, lexical);
+  return destination === null ? false : !destination || assignTuplePattern(lowering, pattern, place);
+}
+
+function assignTuplePattern(lowering: Lowering, pattern: BindingPattern<TypedPhase>, place: PlaceId): boolean {
   interface ProjectionFrame {
     readonly pattern: BindingPattern<TypedPhase>;
     readonly place: PlaceId;
@@ -415,7 +431,7 @@ export function finishPatternValue(lowering: Lowering, pattern: BindingPattern<T
       return callerDefect("a fixed binding must retain its actual tuple slot inventory", node.origin);
     return { pattern: node, place, tuple, index: 0 };
   };
-  const pending = [open(pattern, source.operand.place)];
+  const pending = [open(pattern, place)];
   for (let frame = pending.at(-1); frame !== undefined; frame = pending.at(-1)) {
     const { pattern: current, place: root, tuple, index } = frame;
     if (index === current.elements.nodes.length) { pending.pop(); continue; }

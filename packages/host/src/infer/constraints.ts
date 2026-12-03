@@ -977,6 +977,12 @@ function bindingFits(walk: Walk, node: VariableDeclaration<CheckedPhase>): Refus
   const carrier = metadata.declaredType.value ?? checked.value;
   flow(walk, source, typeAt(walk, source), carrier, "initialization", { kind: "body", value: refOf(walk, node) });
   if (node.name.kind === "ObjectBindingPattern") return objectBindingFits(walk, node.name, source, carrier);
+  return tupleBindingFits(walk, node.name, carrier);
+}
+
+function tupleBindingFits(walk: Walk, pattern: BindingPattern<CheckedPhase>, carrier: TyId): Refusal | undefined {
+  const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
   interface Slots {
     readonly pattern: BindingPattern<CheckedPhase>;
     readonly tuple: Extract<TypeTerm, { readonly kind: "tuple" }>;
@@ -992,7 +998,7 @@ function bindingFits(walk: Walk, node: VariableDeclaration<CheckedPhase>): Refus
     pending.push({ pattern, tuple, index: 0 });
     return undefined;
   };
-  const opened = enter(node.name, carrier);
+  const opened = enter(pattern, carrier);
   if (opened !== undefined) return opened;
   for (let frame = pending.at(-1); frame !== undefined; frame = pending.at(-1)) {
     const { pattern, tuple, index } = frame;
@@ -1829,13 +1835,30 @@ function iterationBindingType(walk: Walk, local: LocalRef, declaration: Variable
 
 function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal | undefined {
   const { deps, group } = walk.generation;
+  const unit = { query: "constraintsOf", key: group.id };
   const stop = admitTypePublicationStep(deps.typeWork, 2);
-  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, loop.origin, { query: "constraintsOf", key: group.id });
+  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, loop.origin, unit);
   const initializer = loop.initializer;
   if (initializer.kind !== "VariableDeclarationList")
     return notInferredYet(PORT, "a synchronous for-of without its bound local declaration", loop.origin);
   const declaration = initializer.declarations.nodes[0];
   const phase = declaration?.tsonic;
+  if (declaration !== undefined && phase !== undefined && !("declaration" in phase)) {
+    const reached = admitTypePublicationStep(deps.typeWork, 5);
+    if (reached !== null) return refuseTypeConstruction(deps.typeWork, reached, loop.origin, unit);
+    const selection = loop.tsonic.iteration;
+    const pattern = declaration.name;
+    if (loop.awaitModifier !== null || initializer.declarations.nodes.length !== 1 || declaration.parent !== initializer.id
+      || initializer.parent !== loop.id || declaration.initializer !== null || pattern.kind !== "ArrayBindingPattern"
+      || selection.kind !== "available" || selection.value.mechanism.kind !== "array-like-index"
+      || selection.value.subject !== loop.expression.id || phase.declaredType.kind !== "available" || phase.declaredType.value !== null)
+      return notInferredYet(PORT, "a fixed tuple binding without its actual indexed iteration element", loop.origin);
+    const element = selection.value.element;
+    const refused = tupleBindingFits(walk, pattern, element);
+    if (refused !== undefined) return refused;
+    flow(walk, loop, element, element, "initialization", { kind: "body", value: refOf(walk, declaration) });
+    return undefined;
+  }
   if (declaration === undefined || phase === undefined || !("declaration" in phase) || phase.declaration.kind !== "local")
     return notInferredYet(PORT, "a synchronous for-of without its actual local storage", loop.origin);
   const local = phase.declaration.local;

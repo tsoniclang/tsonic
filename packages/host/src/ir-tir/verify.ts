@@ -336,7 +336,7 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
     || carrier === null || index.read !== carrier.element || index.read !== originalValue.element
     || index.read !== mechanism.indexedElement || index.write !== null || index.writeCheck !== null
     || cursor?.kind !== "primitive" || cursor.primitive !== nativeArrayExtentOf(native.arrayExtents, carrier.kind)
-    || !hasIterationBinding(node, body, storage)) {
+    || !hasIterationBinding(node, body, storage) && !hasIndexedTupleBinding(node, original, storage, index.read)) {
     emit("protocol-total", node, "an indexed for-of must retain its actual receiver, native extent, element and binding");
     return null;
   }
@@ -355,6 +355,21 @@ function verifyIterationIndex<Stop extends object>(input: TirSemanticVerifierInp
   if (!matchesIterationFit(conversion, index.read, storage, body))
     emit("protocol-total", node, "an indexed for-of must convert its actual element into its selected binding");
   return null;
+}
+
+function hasIndexedTupleBinding(node: ForOfStatement<TypedPhase>, original: ForOfStatement<CheckedPhase>,
+  storage: TyId, element: TyId): boolean {
+  const list = node.initializer;
+  const authored = original.initializer;
+  if (storage !== element || list.kind !== "VariableDeclarationList" || authored.kind !== "VariableDeclarationList"
+    || list.id !== authored.id || list.declarations.nodes.length !== 1 || authored.declarations.nodes.length !== 1) return false;
+  const candidate = list.declarations.nodes[0];
+  const source = authored.declarations.nodes[0];
+  return candidate !== undefined && source !== undefined && candidate.parent === list.id && source.parent === authored.id
+    && candidate.id === source.id && candidate.initializer === null && source.initializer === null
+    && "role" in candidate.tsonic && !("declaration" in source.tsonic)
+    && candidate.name.kind === "ArrayBindingPattern" && source.name.kind === "ArrayBindingPattern"
+    && candidate.name.id === source.name.id && candidate.name.tsonic.storage === storage;
 }
 
 function verifyArrayExtent(input: TirSemanticVerifierInput, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
@@ -1303,10 +1318,11 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   let bindingProducts: Set<HirNode> | null = null;
   const bindingProduct = (original: HirNode | undefined) => original !== undefined && bindingProducts?.has(original) === true;
   const admitBindingProduct = (work: number, records: number) => admit({ kind: "source-field-proof", work, records });
+  const sourceNode = (id: NodeId) => inventory.sourceNodes.get(id);
   for (const node of structure.nodes) {
-    const original = inventory.sourceNodes.get(node.id);
+    const original = sourceNode(node.id);
     if (node.kind === "VariableDeclaration") {
-      const stop = verifyPatternBinding(node, original, input.types, admit, emit);
+      const stop = verifyPatternBinding(node, original, sourceNode, input.types, admit, emit);
       if (stop !== null) return { kind: "resource-stop", stop };
       if (original?.kind === "VariableDeclaration" && inventory.typedOfSource.get(original) === node) {
         const stopped = visitCheckedInferredTupleProducts(original, admitBindingProduct, literal => {
@@ -2075,10 +2091,11 @@ export const verifyTypedModule: VerifyTirModule = (input, module, admit) => {
   verifyQualifiedReferences(input, null, structure, emit);
   const declarationOf = declarationInventory(input);
   verifyScalarReferences(structure, sourceNodes, declarationOf, emit);
+  const sourceNode = (id: NodeId) => sourceNodes.get(id);
   for (const node of structure.nodes) {
-    const original = sourceNodes.get(node.id);
+    const original = sourceNode(node.id);
     if (node.kind === "VariableDeclaration") {
-      const stop = verifyPatternBinding(node, original, input.types, admit, emit);
+      const stop = verifyPatternBinding(node, original, sourceNode, input.types, admit, emit);
       if (stop !== null) return { kind: "resource-stop", stop };
     }
     const arrayAnnotation = verifyNativeArrayAnnotation(node, original, input.types, admit, emit);

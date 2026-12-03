@@ -8,7 +8,7 @@ import type { ConditionBranches, ConditionConsumer, ConditionFinish, Conditional
 import { callerDefect, executingValue, failure, notLoweredYet, siteOf } from "./model.js";
 import { booleanControl, logicalCondition } from "./condition.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveRead, temporary } from "./operands.js";
-import { beginLocalScope, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals } from "./bindings.js";
+import { beginLocalScope, bindIndexedTuple, cleanupEntry, declareCatchLocal, declareIterationLocal, endLocalScope, leaveLocalScopes, leaveProtectedScopes, prepareCaseLocals } from "./bindings.js";
 import type { ReadAnchor } from "./state.js";
 import { constantOperand, emitBeforeTerminator, emitStatement, enterBlock, markRead, newBlock, newPlace, terminate } from "./state.js";
 
@@ -675,18 +675,26 @@ export function enterIndexedForOf(lowering: Lowering, node: ForOfStatement<Typed
   enterBlock(state, next);
   const bodyScope = beginLocalScope(lowering);
   const lexical = initializer.flags.includes("Let") || initializer.flags.includes("Const");
-  const destination = declareIterationLocal(lowering, bodyScope, declaration, lexical);
-  if (destination === null) return false;
-  const accessed: MirOperand = { kind: "place", place };
   const conversion = plan.conversion;
-  if (conversion.kind === "deferred") return notLoweredYet("a deferred indexed element conversion", node.origin);
-  if (conversion.kind !== "identity" && conversion.operation.decision.execution.kind !== "pure")
-    return notLoweredYet("an effectful indexed element conversion", node.origin);
-  const binding: MirRvalue = conversion.kind === "identity"
-    ? { kind: "use", operand: accessed }
-    : { kind: "convert", operand: accessed, operation: conversion.operation, to: plan.storage };
-  if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: binding, step: null })
-    || !emitStatement(state, { ...site, kind: "assign", place: cursor,
+  if ("role" in declaration.tsonic) {
+    const pattern = declaration.name;
+    if (pattern.kind !== "ArrayBindingPattern" || declaration.initializer !== null
+      || conversion.kind !== "identity" || pattern.tsonic.storage !== element || plan.storage !== element)
+      return callerDefect("an indexed tuple binding must consume its actual checked element", declaration.origin);
+    if (!bindIndexedTuple(lowering, pattern, place, lexical)) return false;
+  } else {
+    const destination = declareIterationLocal(lowering, bodyScope, declaration, lexical);
+    if (destination === null) return false;
+    if (conversion.kind === "deferred") return notLoweredYet("a deferred indexed element conversion", node.origin);
+    if (conversion.kind !== "identity" && conversion.operation.decision.execution.kind !== "pure")
+      return notLoweredYet("an effectful indexed element conversion", node.origin);
+    const accessed: MirOperand = { kind: "place", place };
+    const binding: MirRvalue = conversion.kind === "identity"
+      ? { kind: "use", operand: accessed }
+      : { kind: "convert", operand: accessed, operation: conversion.operation, to: plan.storage };
+    if (!emitStatement(state, { ...site, kind: "assign", place: destination, value: binding, step: null })) return false;
+  }
+  if (!emitStatement(state, { ...site, kind: "assign", place: cursor,
       value: { kind: "binary", operation: plan.advance, left: operand, right: one }, step: null })) return false;
   lowering.work.push({ kind: "scope-end", node, scope }, { kind: "for-end", node, scope: loop.scope, previous: loop.previous },
     { kind: "scope-end", node: declaration, scope: bodyScope }, { kind: "statement", node: node.statement });

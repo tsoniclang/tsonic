@@ -1891,6 +1891,36 @@ function inferredTupleBindingRoot(scope: CaptureScope, occurrence: Node | undefi
   return ast.kindName(pattern) === "KindArrayBindingPattern" ? path === null ? "initializer" : "nested" : null;
 }
 
+function indexedTupleBindingSource(scope: CaptureScope, declaration: Node): Type | null {
+  if (!admit(scope, "edges", 3)) return null;
+  const { ast } = scope.checked;
+  const variable = ast.as.AsVariableDeclaration(declaration);
+  if (variable === undefined || variable.Type !== undefined || variable.Initializer !== undefined) return null;
+  if (!admit(scope, "edges", 3)) return null;
+  const list = ast.parent(declaration);
+  const statement = list === undefined ? undefined : ast.parent(list);
+  const loop = ast.as.AsForInOrOfStatement(statement);
+  if (statement === undefined || ast.kindName(statement) !== "KindForOfStatement" || loop === undefined
+    || loop.Initializer !== list || loop.AwaitModifier !== undefined || loop.Expression === undefined) return null;
+  const listId = list === undefined ? undefined : scope.ownNodes.get(list);
+  const declarationId = scope.ownNodes.get(declaration);
+  const original = listId === undefined ? undefined : scope.syntaxOf(listId);
+  if (declarationId === undefined || original?.kind !== "VariableDeclarationList" || original.declarations.nodes.length !== 1
+    || original.declarations.nodes[0]?.id !== declarationId) return null;
+  if (!admit(scope, "edges")) return null;
+  const retained = scope.tables.iterations?.get(statement);
+  const selected = retained ?? readSynchronousIteration(scope, statement, loop.Expression);
+  if (selected === null || !admit(scope, "edges", 3)) return null;
+  const type = selected.sourceElementType;
+  const mechanism = selected.mechanism;
+  if (mechanism.kind !== "array-like-index" || mechanism.selectedIndexType !== type || !scope.shape.isTuple(type)) return null;
+  if (retained === undefined) {
+    if (!admit(scope, "facts", scope.tables.iterations === null ? 2 : 1)) return null;
+    (scope.tables.iterations ??= new Map()).set(statement, selected);
+  }
+  return type;
+}
+
 function actualIndexedTupleBinding(scope: CaptureScope, occurrence: Node | undefined, type: Type): boolean {
   if (occurrence === undefined || !admit(scope, "edges")) return false;
   const { ast } = scope.checked;
@@ -1901,30 +1931,7 @@ function actualIndexedTupleBinding(scope: CaptureScope, occurrence: Node | undef
     if (selected === undefined) return false;
     declaration = selected;
   }
-  const variable = ast.as.AsVariableDeclaration(declaration);
-  if (variable === undefined || variable.Type !== undefined || variable.Initializer !== undefined || ast.kindName(variable.name) !== "KindIdentifier")
-    return false;
-  if (!admit(scope, "edges", 3)) return false;
-  const list = ast.parent(declaration);
-  const statement = list === undefined ? undefined : ast.parent(list);
-  const loop = ast.as.AsForInOrOfStatement(statement);
-  if (statement === undefined || ast.kindName(statement) !== "KindForOfStatement" || loop === undefined
-    || loop.Initializer !== list || loop.AwaitModifier !== undefined || loop.Expression === undefined) return false;
-  const listId = list === undefined ? undefined : scope.ownNodes.get(list);
-  const declarationId = scope.ownNodes.get(declaration);
-  const original = listId === undefined ? undefined : scope.syntaxOf(listId);
-  if (declarationId === undefined || original?.kind !== "VariableDeclarationList" || original.declarations.nodes.length !== 1
-    || original.declarations.nodes[0]?.id !== declarationId) return false;
-  if (!admit(scope, "edges")) return false;
-  const retained = scope.tables.iterations?.get(statement);
-  const selected = retained ?? readSynchronousIteration(scope, statement, loop.Expression);
-  if (selected?.sourceElementType !== type || selected.mechanism.kind !== "array-like-index" || selected.mechanism.selectedIndexType !== type)
-    return false;
-  if (retained === undefined) {
-    if (!admit(scope, "facts", scope.tables.iterations === null ? 2 : 1)) return false;
-    (scope.tables.iterations ??= new Map()).set(statement, selected);
-  }
-  return true;
+  return indexedTupleBindingSource(scope, declaration) === type;
 }
 
 function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
@@ -6976,8 +6983,10 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       const parentKind = ast.kindName(parent);
       const variable = parentKind === "KindVariableDeclaration" ? ast.as.AsVariableDeclaration(parent) : undefined;
       const enclosing = parentKind === "KindBindingElement" ? ast.parent(parent) : undefined;
-      const executing = variable !== undefined ? variable.name === node && variable.Initializer !== undefined
+      const executing = variable !== undefined ? variable.name === node && (variable.Initializer !== undefined
+        || kind === "KindArrayBindingPattern" && parent !== undefined && indexedTupleBindingSource(scope, parent) !== null)
         : enclosing !== undefined && executingPatterns !== null && executingPatterns.has(enclosing) && ast.name(parent) === node;
+      if (scope.meter.refusal !== null) break;
       if (executing) {
         if (!admit(scope, "facts", executingPatterns === null ? 2 : 1)) break;
         (executingPatterns ??= new Set()).add(node);

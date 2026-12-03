@@ -1,6 +1,6 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BoundProducerId, LocalId, LocalRef, NodeId, OriginsId, PlaceId, ProjectionPathId } from "../../ids/contract.js";
+import type { BoundProducerId, LocalId, LocalRef, NodeId, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { admitIntegerKey, boundProducerId, encodeKey, producerId, projectionPathId } from "../../ids/index.js";
 import type { AppliedSummary, BoundProducer, CallFieldBindings, Origins, Producer, Projection, ProjectionPath, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import { admitSelectionIdentity, fieldProjectionIdentityData, projectCallFields } from "../../ir-facts/index.js";
@@ -11,7 +11,7 @@ import type { MemberSelection, TirSyntaxOccurrence, TypedPhase } from "../../ir-
 import type { ReferenceArgumentView, SourceObjectField } from "../../ir-types/contract.js";
 import type { IncomingValue } from "./calls.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { bodyFrontier } from "./places.js";
+import { admitTupleProjection, bodyFrontier } from "./places.js";
 import { selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -26,7 +26,8 @@ type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
 type HeldProjection = { readonly holder: LocalId } &
-  (Exclude<ScalarProjection, { readonly kind: "field" }> & { readonly value: "origin-free" }
+  (Exclude<ScalarProjection, { readonly kind: "field" }> &
+    ({ readonly value: "origin-free" | "absence" } | { readonly value: "origin-free-product"; readonly absentSlots: ReadonlySet<TyId> })
     | Extract<ScalarProjection, { readonly kind: "field" }> & { readonly value: FieldValue; readonly sourceReference: boolean });
 type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | ThisExpression<TypedPhase>;
 
@@ -233,7 +234,7 @@ function fieldSelection(place: MirPlace, node: TirSyntaxOccurrence | undefined):
 }
 
 export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, source: ReadonlyMap<NodeId, TirSyntaxOccurrence>,
-  projections: readonly MirPlace[], views: readonly MirPlace[] | null): DataflowResult<HeldProjections> {
+  projections: readonly MirPlace[], views: readonly MirPlace[] | null, tupleSlots: readonly MirPlace[] | null): DataflowResult<HeldProjections> {
   const { account } = deps;
   const { mir, tir } = input;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 4);
@@ -339,11 +340,43 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       return bodyFrontier("A projected receiver must borrow the actual checked reference through its stable held local.");
     const retained = chargeResultEntries(account, 4);
     if (retained !== null) return retained;
-    places.set(place.id, member !== null ? { holder: holder.id, kind: "field", member, value, sourceReference }
-      : constant !== null ? { holder: holder.id, kind: "index", constant, value: "origin-free" }
-        : { holder: holder.id, kind: "element", value: "origin-free" });
+    if (member !== null) places.set(place.id, { holder: holder.id, kind: "field", member, value, sourceReference });
+    else {
+      const product = tupleSlots !== null && kind !== null && typeof kind === "object" ? kind : null;
+      const extra = product === null ? null : chargeWork(account, 1);
+      if (extra !== null) return extra;
+      const id = holder.id;
+      if (constant === null)
+        places.set(place.id, product === null ? { holder: id, kind: "element", value: "origin-free" }
+          : { holder: id, kind: "element", value: "origin-free-product", absentSlots: product.absentSlots });
+      else
+        places.set(place.id, product === null ? { holder: id, kind: "index", constant, value: "origin-free" }
+          : { holder: id, kind: "index", constant, value: "origin-free-product", absentSlots: product.absentSlots });
+    }
     holders.set(holder.id, receiverSource);
     references.add(holder.id);
+  }
+  if (tupleSlots !== null && places.size !== 0) for (const slot of tupleSlots) {
+    const paid = chargeWork(account, 1);
+    if (paid !== null) return paid;
+    const base = slot.base;
+    if (base.kind !== "place" || base.projection.kind !== "element") return bodyFrontier("A tuple slot retains its actual element place.");
+    const held = places.get(base.place);
+    if (held === undefined) continue;
+    const row = chargeWork(account, 3);
+    if (row !== null) return row;
+    const authored = base.tir.body === tir.body ? source.get(base.tir.node) : undefined;
+    const parent = mir.places[base.place];
+    if (held.kind === "field" || held.value === "absence" || parent?.id !== base.place || base.place >= slot.id
+      || authored?.kind !== "BindingElement" || authored.tsonic.role !== "binding" && authored.tsonic.role !== "pattern")
+      return bodyFrontier("An indexed tuple slot retains its actual binding and held in-place parent.");
+    const proof = admitTupleProjection(deps, parent.storage, base.projection.index, slot.storage);
+    if (proof !== null) return proof;
+    const absence = held.value === "origin-free-product" && held.absentSlots.has(slot.storage);
+    const retain = chargeResultEntries(account, absence ? 2 : 1);
+    if (retain !== null) return retain;
+    places.set(slot.id, absence ? { ...held, value: "absence" } : held);
+    includesAbsence ||= absence;
   }
   let refined: Map<PlaceId, LocalId> | null = null;
   let saved: Map<LocalId, PlaceId> | null = null;

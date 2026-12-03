@@ -299,7 +299,7 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
       if (projection.value === "write-only") return bodyFrontier("A write-only field place cannot supply a value operand.");
       if (projection.value === "reference" || projection.value === "reference-optional")
         return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state);
-      return originsId(projection.value === "scalar-optional" ? 1 : 0);
+      return originsId(projection.value === "scalar-optional" || projection.value === "absence" ? 1 : 0);
     }
     if (fields?.refined?.has(operand.place) === true)
       return reference === null ? bodyFrontier("A checked field requires its actual saved reference reader.") : reference(operand.place, state);

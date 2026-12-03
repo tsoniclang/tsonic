@@ -1478,22 +1478,23 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     return { kind: "ok", diagnostics: [], value: { ...header(pattern), kind: pattern.kind,
       elements: { loc: pattern.elements.loc, nodes }, tsonic: { storage } } };
   };
-  const variableList = (list: VariableDeclarationList<CheckedPhase>): Result<VariableDeclarationList<TypedPhase>> | ElaborationNoResult => {
+  const variableList = (list: VariableDeclarationList<CheckedPhase>, indexedElement: TyId | null): Result<VariableDeclarationList<TypedPhase>> | ElaborationNoResult => {
     const nodes: VariableDeclaration<TypedPhase>[] = [];
     for (const declaration of list.declarations.nodes) {
       if (!("declaration" in declaration.tsonic)) {
         const source = declaration.initializer;
-        if (source === null || declaration.name.kind === "Identifier")
+        if (declaration.name.kind === "Identifier")
           return callerDefect("a typed pattern must retain the checked container and actual source", declaration.origin);
-        const selected = values[nodePosition(source.id)];
-        if (selected === undefined) return callerDefect("a typed pattern requires its completed source value", source.origin);
+        const storage = source === null ? indexedElement : values[nodePosition(source.id)]?.convertedType;
+        if (storage == null || source === null && declaration.name.kind !== "ArrayBindingPattern")
+          return callerDefect("a typed pattern requires its actual completed source value", declaration.origin);
         const type = declarationType(deps, declaration.type);
         if (type.kind === "refused") return type;
         const pattern = declaration.name.kind === "ObjectBindingPattern"
-          ? objectPattern(declaration.name, selected.convertedType) : tuplePattern(declaration.name, selected.convertedType);
+          ? objectPattern(declaration.name, storage) : tuplePattern(declaration.name, storage);
         if (pattern.kind !== "ok") return pattern;
         nodes.push({ ...header(declaration), kind: declaration.kind, name: pattern.value,
-          exclamationToken: null, type: type.value, initializer: expressionOf(source), tsonic: { role: "destructuring" } });
+          exclamationToken: null, type: type.value, initializer: source === null ? null : expressionOf(source), tsonic: { role: "destructuring" } });
         continue;
       }
       const target = declaration.tsonic.declaration;
@@ -1773,7 +1774,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (building) {
           let selectedInitializer: Expression<TypedPhase> | VariableDeclarationList<TypedPhase> | null;
           if (initializer?.kind === "VariableDeclarationList") {
-            const variables = variableList(initializer);
+            const variables = variableList(initializer, null);
             if (variables.kind === "refused") return variables;
             if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
             selectedInitializer = variables.value;
@@ -1821,7 +1822,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const calls = index === null ? iterations?.get(position) : undefined;
         if (index === null && (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected" || calls === undefined))
           return notElaboratedYet("the selected acquire, next, result and close operations of a for-of", node.origin);
-        const variables = variableList(initializer);
+        const variables = variableList(initializer, index === null ? null : fit.destination);
         if (variables.kind === "refused") return variables;
         if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
         if (fit.embedding.kind === "refused") return notElaboratedYet("a refused iteration binding", node.origin);
@@ -1850,7 +1851,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       }
       case "VariableStatement":
         if (building) {
-          const variables = variableList(node.declarationList);
+          const variables = variableList(node.declarationList, null);
           if (variables.kind === "refused") return variables;
           if (variables.kind === "no-result") { blockStatement(frame, variables); return; }
           statements[position] = { ...header(node), kind: "VariableStatement", modifiers: declarationModifiers(node.modifiers),

@@ -158,11 +158,16 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
   while (next !== undefined) {
     const enclosing = pending[pending.length - 1];
     const parent = enclosing?.node;
+    const loop = pending.at(-2)?.node;
     const declarationName = enclosing?.declarationName === true || next.kind === "ComputedPropertyName"
       && (parent?.kind === "PropertySignature" || parent?.kind === "MethodSignature"
         || parent?.kind === "PropertyDeclaration" || parent?.kind === "MethodDeclaration"
         || parent?.kind === "GetAccessor" || parent?.kind === "SetAccessor") && parent.name === next;
     const form = unwrittenForm(next, declarationName, advertised);
+    const indexedPattern = next.kind === "VariableDeclaration" && next.name.kind === "ArrayBindingPattern"
+      && next.initializer === null && next.exclamationToken === null && parent?.kind === "VariableDeclarationList"
+      && loop?.kind === "ForOfStatement" && loop.awaitModifier === null && loop.initializer === parent
+      && parent.declarations.nodes.length === 1 && parent.declarations.nodes[0] === next;
     const restFormal: boolean = next.kind === "Parameter" && next.dotDotDotToken !== null && writtenRestFormal(next, parent)
       || enclosing?.restFormal === true && (parent?.kind === "Parameter" && (parent.name === next || parent.dotDotDotToken === next)
         || parent?.kind === "ArrayBindingPattern" && next.kind === "BindingElement" && parent.elements.nodes.includes(next));
@@ -179,7 +184,7 @@ function refuseUnwritten(tree: Hir.SyntaxNode<Syntax>, layout: LayoutSourceRoles
       || parent?.kind === "ClassDeclaration";
     if ((next.kind === "GetAccessor" || next.kind === "SetAccessor") && parent?.kind === "ClassDeclaration" && next.body?.kind !== "Block")
       throw new TypeError(`front: checked annotation not implemented: ${next.kind} without an ordinary block body`);
-    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias)
+    if (!namespaceBody || !classMember || form !== null && !quoted && !restFormal && !abstractType && !assertion && !intrinsicAlias && !indexedPattern)
       throw new TypeError(`front: checked annotation not implemented: ${form ?? next.kind}`);
     if (next.kind !== "LiteralType") pending.push({ node: next, declarationName, restFormal, children: iterateChildrenOfSyntax(next) });
     next = undefined;
@@ -1516,10 +1521,11 @@ function checkedLabel(lowering: Lowering, node: Hir.Identifier<Syntax>): Hir.Ide
     tsonic: { core: coreOf(lowering, node.id), role: "label", target: lowering.labelTargets.get(node.id) ?? null } };
 }
 
-function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Syntax>, owner: DefId): ConversionResult<Hir.VariableDeclarationList<Checked>> {
+function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Syntax>, owner: DefId,
+  source: "written" | "iteration"): ConversionResult<Hir.VariableDeclarationList<Checked>> {
   const declarations: Hir.VariableDeclaration<Checked>[] = [];
   for (const declaration of list.declarations.nodes) {
-    const converted = variableDeclaration(lowering, declaration, owner);
+    const converted = variableDeclaration(lowering, declaration, owner, source);
     if (converted.kind !== "complete") return converted;
     declarations.push(converted.value);
   }
@@ -1530,7 +1536,7 @@ function variableList(lowering: Lowering, list: Hir.VariableDeclarationList<Synt
 function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: DefId): ConversionResult<Hir.Statement<Checked>> {
   switch (node.kind) {
     case "VariableStatement": {
-      const list = variableList(lowering, node.declarationList, owner);
+      const list = variableList(lowering, node.declarationList, owner, "written");
       if (list.kind !== "complete") return list;
       return { kind: "complete", value: { ...headerOf(node), kind: "VariableStatement", modifiers: lowerCheckedModifiers(node.modifiers),
         declarationList: list.value, tsonic: null } };
@@ -1542,7 +1548,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
     case "TryStatement": {
       const handler = node.catchClause;
       const variable = handler?.variableDeclaration ?? null;
-      const binding = variable === null ? null : variableDeclaration(lowering, variable, owner);
+      const binding = variable === null ? null : variableDeclaration(lowering, variable, owner, "written");
       if (binding !== null && binding.kind !== "complete") return binding;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, tryBlock: block(lowering, node.tryBlock),
         catchClause: handler === null ? null : { ...headerOf(handler), kind: handler.kind, variableDeclaration: binding?.value ?? null,
@@ -1579,7 +1585,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
       const authored = node.initializer;
       let initializer: Hir.ForInitializer<Checked> | null = null;
       if (authored?.kind === "VariableDeclarationList") {
-        const list = variableList(lowering, authored, owner);
+        const list = variableList(lowering, authored, owner, "written");
         if (list.kind !== "complete") return list;
         initializer = list.value;
       } else if (authored !== null) {
@@ -1597,7 +1603,7 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
       const authored = node.initializer;
       let initializer: Hir.ForInitializer<Checked>;
       if (authored.kind === "VariableDeclarationList") {
-        const list = variableList(lowering, authored, owner);
+        const list = variableList(lowering, authored, owner, "iteration");
         if (list.kind !== "complete") return list;
         initializer = list.value;
       } else if (isExpression(authored)) initializer = expression(lowering, authored);
@@ -1722,15 +1728,17 @@ function checkedBinding(lowering: Lowering, pattern: Hir.BindingPattern<Syntax>)
     tsonic: { core: coreOf(lowering, pattern.id), declaration: null, declaredType: { kind: "available", value: null } } } };
 }
 
-function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<Syntax>, owner: DefId): ConversionResult<Hir.VariableDeclaration<Checked>> {
+function variableDeclaration(lowering: Lowering, node: Hir.VariableDeclaration<Syntax>, owner: DefId,
+  source: "written" | "iteration"): ConversionResult<Hir.VariableDeclaration<Checked>> {
   if (node.name.kind !== "Identifier") {
-    if (node.initializer === null) return throwInvariant(invariant("A destructuring variable must have its actual source."));
+    if (node.initializer === null && (source !== "iteration" || node.name.kind !== "ArrayBindingPattern"))
+      return throwInvariant(invariant("A destructuring variable must have its actual source."));
     const declared = node.type === null ? null : typeNode(lowering, node.type, owner);
     if (declared !== null && declared.kind !== "complete") return declared;
     const name = checkedBinding(lowering, node.name);
     if (name.kind !== "complete") return name;
     return { kind: "complete", value: { ...headerOf(node), kind: node.kind, name: name.value, exclamationToken: null,
-      type: declared?.value.node ?? null, initializer: expression(lowering, node.initializer),
+      type: declared?.value.node ?? null, initializer: node.initializer === null ? null : expression(lowering, node.initializer),
       tsonic: { core: coreOf(lowering, node.id), parent: owner, declaredType: declared?.value.type ?? { kind: "available", value: null } } } };
   }
   const definition = definitionOf(lowering, node.id);

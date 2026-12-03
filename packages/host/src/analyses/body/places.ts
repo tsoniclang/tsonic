@@ -1,5 +1,5 @@
 import { requirePresent, throwInvariant } from "../../diag/index.js";
-import type { DataflowResult } from "../../dataflow/contract.js";
+import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { DefId, ItemNodeRef, LocalId, NodeId, PlaceId, TyId } from "../../ids/contract.js";
 import { decodeDefId } from "../../ids/index.js";
@@ -51,7 +51,7 @@ export function readSlot(body: MirBody, place: PlaceId, slots: StorageSlots): St
 }
 
 export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, projections: readonly MirPlace[],
-  roots: ReadonlyMap<number, ReadonlySet<TyId> | null>): DataflowResult<Map<PlaceId, StorageSlot>> {
+  roots: ReadonlyMap<number, ReadonlySet<TyId> | null> | null, held: Pick<ReadonlySet<PlaceId>, "has"> | null): DataflowResult<Map<PlaceId, StorageSlot>> {
   const { account } = deps;
   const { mir, tir } = input;
   const start = chargeResultEntries(account, 1);
@@ -65,32 +65,37 @@ export function inlineTupleSlots(deps: BodyRoundDeps, input: BodyRoundInput, pro
     if (place === undefined || base?.kind !== "place" || base.projection.kind !== "element" || base.tir.body !== tir.body
       || base.place >= place.id || slots.has(place.id))
       return bodyFrontier("A tuple projection retains its own occurrence and preceding typed parent.");
+    if (held?.has(place.id) === true) continue;
     const parent = mir.places[base.place];
     const root = parent?.base.kind === "local" ? parent.base.local : slots.get(base.place);
-    const absence = typeof root === "number" ? roots.get(root) : undefined;
+    const absence = typeof root === "number" ? roots?.get(root) : undefined;
     if (parent?.id !== base.place || typeof root !== "number" || absence === undefined)
       return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
-    const type = deps.typeOf(parent.storage);
-    const stopped = accountFailure(account);
-    if (stopped !== null) return stopped;
-    const index = base.projection.index;
-    if (type.kind !== "tuple" || !Number.isSafeInteger(index) || Object.is(index, -0) || index < 0 || index >= type.elements.length)
-      return bodyFrontier("A tuple projection requires its actual required native slot.");
-    const reached = chargeWork(account, 1);
-    if (reached !== null) return reached;
-    const slot = type.elements[index];
-    if (slot?.kind !== "required" || slot.type !== place.storage)
-      return bodyFrontier("A tuple projection requires its actual required native slot.");
+    const slot = admitTupleProjection(deps, parent.storage, base.projection.index, place.storage);
+    if (slot !== null) return slot;
     if (absence !== null) {
       const proof = chargeWork(account, 1);
       if (proof !== null) return proof;
     }
-    const absent = absence?.has(slot.type) === true;
+    const absent = absence?.has(place.storage) === true;
     const retain = chargeResultEntries(account, absent ? 2 : 1);
     if (retain !== null) return retain;
     slots.set(place.id, absent ? { kind: "absence", root } : root);
   }
   return { kind: "complete", value: slots };
+}
+
+export function admitTupleProjection(deps: BodyRoundDeps, parent: TyId, index: number, storage: TyId): DataflowStop | null {
+  const type = deps.typeOf(parent);
+  const stopped = accountFailure(deps.account);
+  if (stopped !== null) return stopped;
+  if (type.kind !== "tuple" || !Number.isSafeInteger(index) || Object.is(index, -0) || index < 0 || index >= type.elements.length)
+    return bodyFrontier("A tuple projection requires its actual required native slot.");
+  const reached = chargeWork(deps.account, 1);
+  if (reached !== null) return reached;
+  const slot = type.elements[index];
+  return slot?.kind === "required" && slot.type === storage ? null
+    : bodyFrontier("A tuple projection requires its actual required native slot.");
 }
 
 type StaticDeclaration = Extract<TirNode, { readonly kind: "PropertyDeclaration" }>

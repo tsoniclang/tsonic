@@ -1017,9 +1017,17 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
     }
     if (node.kind === "VariableDeclaration") {
       const ownsStorage = "declaration" in node.tsonic;
+      let source = node.initializer !== null && inventory.owners.get(node.initializer) === entry.body;
+      if (!ownsStorage && node.initializer === null && node.name.kind === "ArrayBindingPattern") {
+        const list = inventory.parents.get(node);
+        const loop = list === undefined || list === null ? null : inventory.parents.get(list);
+        source = list?.kind === "VariableDeclarationList" && loop?.kind === "ForOfStatement"
+          && loop.initializer === list && loop.awaitModifier === null && inventory.owners.get(loop) === entry.body
+          && list.declarations.nodes.length === 1 && list.declarations.nodes[0] === node
+          && loop.tsonic.iteration.kind === "available" && loop.tsonic.iteration.value.mechanism.kind === "array-like-index";
+      }
       if (ownsStorage !== (node.name.kind === "Identifier")
-        || !ownsStorage && (node.initializer === null || node.tsonic.parent !== entry.item || entry.body === null
-          || inventory.owners.get(node.initializer) !== entry.body))
+        || !ownsStorage && (!source || node.tsonic.parent !== entry.item || entry.body === null))
         report("body-owner", site, "a destructuring declaration has no named storage and evaluates its actual source in the enclosing body");
     }
     if (node.kind === "BindingElement") {

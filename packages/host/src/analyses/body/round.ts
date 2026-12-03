@@ -150,7 +150,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return selected;
   };
   const preparedProjections = preparedSource === null || projectedPlaces === null && referenceViews === null ? null
-    : heldProjections(deps, input, preparedSource.value, projectedPlaces ?? [], referenceViews);
+    : heldProjections(deps, input, preparedSource.value, projectedPlaces ?? [], referenceViews, inlinePlaces);
   if (preparedProjections !== null && preparedProjections.kind !== "complete") return preparedProjections;
   let projections = preparedProjections?.value ?? null;
   if (projections?.includesAbsence === true) {
@@ -213,7 +213,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (storage.kind === "optional" && projections === null) {
         const ready = readySource();
         if (ready.kind !== "complete") return ready;
-        const selected = heldProjections(deps, input, ready.value, [], null);
+        const selected = heldProjections(deps, input, ready.value, [], null, null);
         if (selected.kind !== "complete") return selected;
         projections = selected.value;
         hasAbsence ||= projections.includesAbsence;
@@ -318,8 +318,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   let localViewSlots: Map<PlaceId, StorageSlot> | null = null;
   if (inlinePlaces !== null) {
-    if (inlineRoots === null) return bodyFrontier("A tuple projection requires its actual proven inline parent and local root.");
-    const slots = inlineTupleSlots(deps, input, inlinePlaces, inlineRoots);
+    const slots = inlineTupleSlots(deps, input, inlinePlaces, inlineRoots, projections?.places ?? null);
     if (slots.kind !== "complete") return slots;
     localViewSlots = slots.value;
   }

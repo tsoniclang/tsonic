@@ -78,6 +78,84 @@ test("indexed iteration reads the native tuple element into its real local and p
     && error.cause.message === "A reference-held non-scalar projection requires its actual projected value Origins and cells.");
 });
 
+test("indexed loop headers bind the actual tuple slots before advancing the native cursor", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const fixture = await loadFrontFixture();
+  for (const [declaration, pattern, element, expected] of [
+    ["const", "[first, second]", "readonly [boolean, boolean]", [[0], [1]]],
+    ["let", "[[first], , second]", "readonly [readonly [boolean], boolean, boolean]", [[0, 0], [2]]],
+    ["var", "[first, second]", "readonly [boolean, boolean]", [[0], [1]]],
+  ]) {
+    const original = analysisInput(fixture, "es5", `
+      export function run(input: readonly (${element})[]): boolean {
+        for (${declaration} ${pattern} of input) {
+          if (!first) continue;
+          return second;
+        }
+        return false;
+      }
+    `, ["run"]);
+    const selectedNativeFacts = { ...original.snapshot.nativeFacts,
+      carrierHolding: [...original.snapshot.nativeFacts.carrierHolding, { carrier: "tuple", holding: "in-place" }] };
+    const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: selectedNativeFacts } };
+    const completed = analyzeHostProgram(input);
+    assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+    const chapter = completed.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+    const loop = selected.tir.root.statements.nodes[0];
+    const { mir, tir } = selected;
+    const binding = loop.initializer.declarations.nodes[0];
+    assert.equal(loop.tsonic.role, "indexed");
+    assert.equal(binding.initializer, null);
+    assert.equal(binding.name.tsonic.storage, loop.tsonic.index.read);
+    const head = mir.blocks.find(block => block.terminator.kind === "indexed-test");
+    const step = head.terminator;
+    assert.equal(step.tir.node, loop.id);
+    const statements = mir.blocks[step.next].statements;
+    const advance = statements.findIndex(row => row.kind === "assign" && row.tir.node === loop.id && row.value.kind === "binary");
+    const live = declaration === "var" ? 0 : expected.length;
+    assert.equal(advance, live + expected.length);
+    assert.equal(statements.slice(0, live).every(row => row.kind === "storage-live"), true);
+    const pathOf = operand => {
+      const path = [];
+      let place = operand.place;
+      while (place !== step.place) {
+        const base = mir.places[place].base;
+        assert.equal(base.kind, "place");
+        assert.equal(base.projection.kind, "element");
+        path.unshift(base.projection.index);
+        place = base.place;
+      }
+      return path;
+    };
+    const bindings = statements.slice(live, advance);
+    assert.equal(bindings.every(row => row.kind === "assign" && row.value.kind === "use"), true);
+    assert.deepEqual(bindings.map(row => pathOf(row.value.operand)), expected);
+    assert.equal(selected.facts.some(row => row.execution.provided === 1), true);
+    assert.equal(mir.blocks[step.done].statements.some(row => bindings.some(write => row.tir.node === write.tir.node)), false);
+    if (declaration !== "const") continue;
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+    const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+    const context = { source: tir, types: completed.value.index.types, selectedNativeFacts, limits: input.limits.mirVerification,
+      requiredEntries: [1], bodyOf: instance => chapter.bodies.find(row => sameInstance(row.instance, instance))?.tir ?? null,
+      declarationOf: typed.value.declarationOf, bodyOwner: body => fixture.ids.decodeBodyId(body).value.owner };
+    assert.deepEqual(verifyMir(mir, context), { kind: "complete", violations: [] });
+    const forged = { ...mir, blocks: mir.blocks.map(block => block.id !== step.next ? block : {
+      ...block, statements: statements.map((row, position) => position !== live ? row
+        : { ...row, value: { kind: "use", operand: bindings[1].value.operand } }),
+    }) };
+    const rejected = verifyMir(forged, context);
+    assert.equal(rejected.kind, "complete");
+    assert.equal(rejected.violations.some(row => row.rule === "check-place-exact" && row.site.block === head.id), true);
+  }
+});
+
 test("a joined nested reference preserves both actual input subjects across a presence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -7042,7 +7120,7 @@ for (const first of ["boolean", "null"]) test(`inline tuple views with ${first} 
     for (let index = 0; index < rows.length; index += 1)
       Object.defineProperty(lazy, index, { get() { reads.push(index); return rows[index]; } });
     const deps = { account, typeOf: type => completed.value.index.types.terms[type] };
-    const result = inlineTupleSlots(deps, { tir: body.tir, mir: body.mir }, lazy, admitted);
+    const result = inlineTupleSlots(deps, { tir: body.tir, mir: body.mir }, lazy, admitted, null);
     return { account, result, reads };
   };
   const exact = run(work, entries);

@@ -458,7 +458,8 @@ function verifyFieldBindings<Stop extends object>(typed: BindingPattern<TypedPha
 }
 
 export function verifyPatternBinding<Stop extends object>(node: VariableDeclaration<TypedPhase>, original: HirNode | undefined,
-  types: TypeTable, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  sourceNode: (id: NodeId) => HirNode | undefined, types: TypeTable,
+  admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const checked = original?.kind === "VariableDeclaration" && !("declaration" in original.tsonic) ? original : null;
   if (!("role" in node.tsonic)) {
     if (checked !== null) emit("binding-storage", node, "a destructuring container cannot publish named storage");
@@ -471,8 +472,26 @@ export function verifyPatternBinding<Stop extends object>(node: VariableDeclarat
     && node.name.id === checked.name.id && node.initializer?.id === checked.initializer?.id
     && node.name.tsonic.storage === source.convertedType)
     return verifyFieldBindings(node.name, checked.name, types, admit, emit);
-  if (checked?.name.kind !== "ArrayBindingPattern" || node.name.kind !== "ArrayBindingPattern" || source === null
-    || node.initializer?.id !== checked.initializer?.id || node.name.tsonic.storage !== source.convertedType) {
+  let storage = source?.convertedType;
+  if (checked?.name.kind === "ArrayBindingPattern" && checked.initializer === null && node.initializer === null
+    && checked.parent !== null && node.parent === checked.parent) {
+    const listRead = admit({ kind: "row" });
+    if (listRead !== null) return listRead;
+    const list = sourceNode(checked.parent);
+    if (list?.kind === "VariableDeclarationList" && list.parent !== null) {
+      const ownerRead = admit({ kind: "row" });
+      if (ownerRead !== null) return ownerRead;
+      const loop = sourceNode(list.parent);
+      if (list.declarations.nodes.length === 1 && list.declarations.nodes[0] === checked
+        && loop?.kind === "ForOfStatement" && loop.awaitModifier === null && loop.initializer === list) {
+        const iteration = loop.tsonic.iteration;
+        if (iteration.kind === "available" && iteration.value.mechanism.kind === "array-like-index")
+          storage = iteration.value.element;
+      }
+    }
+  }
+  if (checked?.name.kind !== "ArrayBindingPattern" || node.name.kind !== "ArrayBindingPattern" || storage === undefined
+    || node.initializer?.id !== checked.initializer?.id || node.name.tsonic.storage !== storage) {
     emit("binding-storage", node, "a destructuring container must retain its original inline source and actual tuple type");
     return null;
   }
