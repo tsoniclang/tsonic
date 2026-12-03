@@ -155,13 +155,13 @@ export function applyExitContents(deps: BodyRoundDeps,
   const previousContents = requirePresent(state?.contents, { owner: "analyses/body", query: null, origin: operation.origin,
     message: "An applied exit retains its actual solved pre-call content state." });
   const applied = kind === "return" ? application.contentsOnReturn : application.contentsOnUnwind;
-  const locals: number[] = [];
+  const targets = new Map<number, boolean>();
+  let weak = 0;
   let next: OriginsId[] | null = null;
-  const store = (local: number, value: OriginsId): DataflowStop | null => {
-    const read = chargeWork(deps.account, 1);
-    if (read !== null) return read;
-    const previous = requirePresent((next ?? origins)[local], { owner: "analyses/body", query: null, origin: operation.origin,
-      message: "An applied cell content retains its actual executing local." });
+  const current = (local: number): OriginsId => requirePresent((next ?? origins)[local], {
+    owner: "analyses/body", query: null, origin: operation.origin, message: "An applied cell content retains its actual executing local.",
+  });
+  const store = (local: number, previous: OriginsId, value: OriginsId): DataflowStop | null => {
     if (previous === value) return null;
     if (next === null) {
       const copy = chargeWork(deps.account, origins.length) ?? chargeResultEntries(deps.account, origins.length + 1);
@@ -176,23 +176,59 @@ export function applyExitContents(deps: BodyRoundDeps,
     if (read !== null) return read;
     const row = requirePresent(applied[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "An applied finite content retains its actual value." });
-    const local = requirePresent(cellSlots[row.target.targets[0].cell], { owner: "analyses/body", query: null, origin: operation.origin,
-      message: "An applied finite content retains its actual caller slot." });
-    const value = appliedOrigins(deps, values, row.value, admit, readBoundary, null);
+    const { targets: choices, same } = row.target;
+    let offered: OriginsId | undefined;
+    for (let position = 0; position < choices.length; position += 1) {
+      const admitted = chargeWork(deps.account, 1);
+      if (admitted !== null) return admitted;
+      const target = requirePresent(choices[position], { owner: "analyses/body", query: null, origin: operation.origin,
+        message: "An applied finite content retains each actual possible target." });
+      const local = requirePresent(cellSlots[target.cell], { owner: "analyses/body", query: null, origin: operation.origin,
+        message: "An applied finite content retains its actual caller slot." });
+      if (offered === undefined) {
+        const value = appliedOrigins(deps, values, row.value, admit, readBoundary, null);
+        if (typeof value !== "number") return value;
+        offered = value;
+      }
+      const known = targets.get(local);
+      const previous = current(local);
+      const content = known === undefined ? offered : joinOrigins(deps, values, previous, offered, admit);
+      if (typeof content !== "number") return content;
+      const stored = store(local, previous, content);
+      if (stored !== null) return stored;
+      const exact = same === target;
+      if (known === undefined) {
+        const growth = chargeResultEntries(deps.account, 1);
+        if (growth !== null) return growth;
+        targets.set(local, exact);
+        if (!exact) weak += 1;
+      } else if (!known && exact) {
+        targets.set(local, true);
+        weak -= 1;
+      }
+    }
+  }
+  if (weak !== 0) for (const [local, exact] of targets) {
+    const work = chargeWork(deps.account, 1);
+    if (work !== null) return work;
+    if (exact) continue;
+    const original = requirePresent(origins[local], { owner: "analyses/body", query: null, origin: operation.origin,
+      message: "A may-target retains its actual pre-call content." });
+    const previous = current(local);
+    const value = joinOrigins(deps, values, previous, original, admit);
     if (typeof value !== "number") return value;
-    const stored = store(local, value);
+    const stored = store(local, previous, value);
     if (stored !== null) return stored;
-    const growth = chargeResultEntries(deps.account, 1);
-    if (growth !== null) return growth;
-    locals.push(local);
   }
   if (destination !== null) {
     const value = appliedOrigins(deps, values, kind === "return" ? application.result : application.thrown, admit, readBoundary, createdReturn);
     if (typeof value !== "number") return value;
-    const stored = store(destination.local, value);
+    const admitted = chargeWork(deps.account, 1);
+    if (admitted !== null) return admitted;
+    const stored = store(destination.local, current(destination.local), value);
     if (stored !== null) return stored;
   }
-  const contents = mergeContents(deps, previousContents, locals, destination?.tracked === true ? destination.local : null);
+  const contents = mergeContents(deps, previousContents, targets.keys(), destination?.tracked === true ? destination.local : null);
   if (contents.kind !== "complete") return contents;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;

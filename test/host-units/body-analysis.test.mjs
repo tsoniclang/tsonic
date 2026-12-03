@@ -5491,6 +5491,128 @@ test("real many-slot joins and immediate callee exit contents use one linear pai
   }
 });
 
+test("a finite applied exit joins aliased writes and keeps the old contents of every possible target", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { applySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { applyExitContents } = await import("../../packages/host/dist/analyses/body/value-flow.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const fixture = await loadFrontFixture();
+  const refusal = { kind: "refused", diagnostics: [] };
+  for (const exit of ["return", "unwind"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      ${exit === "unwind" ? "function stop(value:string):string { throw value; }" : ""}
+      export function update(first:string, second:string, left:string, right:string,
+        result:string = (first = left, second = right, ${exit === "return" ? "left" : "stop(left)"})):string {
+        return first;
+      }
+    `, ["update"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const caller = result.value.modules.flatMap(row => row.bodies).find(row => row.kind === "selected" && row.tir.params.length === 5);
+    const graph = caller.mir;
+    const { id, terminator: call } = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "body");
+    const source = result.value.index.summaries.find(row => row.key.kind === "body"
+      && sameInstance(row.key.execution.instance, call.callee.instance) && row.key.execution.provided === 0);
+    assert.equal(source.returns, exit === "return");
+    assert.equal(source.unwinds, exit === "unwind");
+    const rows = exit === "return" ? source.contentsOnReturn : source.contentsOnUnwind;
+    assert.equal(rows.length, 2);
+    const fact = caller.facts.find(row => row.execution.provided === 4);
+    const activation = fact.origins.activations.find(row => row.point.block === id);
+    const placed = fact.arena.contexts[activation.context];
+    const slots = [];
+    const initial = graph.locals.map(row => row.role.kind === "parameter" && fact.arena.contexts[0].arguments[row.role.index]?.kind === "provided"
+      ? fact.arena.contexts[0].arguments[row.role.index].origins : 0);
+    for (const [index, capture] of call.callee.captures.entries()) {
+      const captured = placed.captures[index];
+      if ("origins" in captured) continue;
+      const target = graph.places[capture.place].base;
+      assert.equal(target.kind, "local");
+      slots[captured.cell] = target.local;
+    }
+    const actualCells = source.arena.cells.map(row => {
+      assert.equal(row.role.kind, "capture");
+      return placed.captures[row.role.index].cell;
+    });
+    const writtenCells = rows.map(row => row.target);
+    const [first, second] = writtenCells.map(cell => actualCells[cell]);
+    const entry = source.arena.boundProducers.map(bound => {
+      const producer = source.arena.producers[bound.producer];
+      assert.equal(producer.kind, "capture");
+      const captured = placed.captures[producer.index];
+      return { formal: bound.id, actual: "origins" in captured ? captured.origins : initial[slots[captured.cell]] };
+    });
+    const at = { execution: fact.execution, point: activation.point };
+    const [oldFirst, oldSecond, left, right] = fact.arena.contexts[0].arguments.slice(0, 4)
+      .map(argument => fact.arena.origins[argument.origins].producers[0]);
+    const valuesOf = () => indexedOrigins({ deps: {} }, [...fact.arena.origins]);
+    for (const [mode, expected] of [
+      ["distinct", [[left], [right]]],
+      ["alias", [[left, right], [oldSecond]]],
+      ["may", [[left, right], [oldSecond, left]]],
+      ["singleton-may", [[right], [oldSecond, left]]],
+    ]) {
+      const cells = actualCells.map((index, sourceIndex) => {
+        if (sourceIndex === writtenCells[0] && (mode === "may" || mode === "singleton-may"))
+          return { kind: "unproven", indices: mode === "may" ? [first, second] : [second] };
+        return { kind: "cell", index: sourceIndex === writtenCells[1] && mode !== "distinct" ? first : index };
+      });
+      const bound = applySummary({ summary: source, callee: source.key, at, context: activation.context,
+        caller: fact.arena, entries: entry, cells, events: [], eventBindings: [] },
+      { account: createAccount(limits), maximumOriginAlternatives: 100, maximumConditionAlternatives: 100,
+        originRefusal: refusal, conditionRefusal: refusal });
+      assert.equal(bound.kind, "complete");
+      const state = { origins: initial, contents: new Set() };
+      const transfer = (account, kind = exit, values = valuesOf()) =>
+        applyExitContents({ account }, call, bound.value, slots, kind, state, values, () => null, null, noCallBoundary, null);
+      const account = createAccount(limits);
+      const values = valuesOf();
+      const output = transfer(account, exit, values);
+      assert.equal(output.kind, "complete");
+      const contents = [first, second].map(cell => values.rows[output.value.origins[slots[cell]]].producers);
+      assert.deepEqual(contents, expected, `${exit}: ${mode}`);
+      assert.deepEqual([first, second].map(cell => fact.arena.origins[initial[slots[cell]]].producers[0]), [oldFirst, oldSecond]);
+      assert.equal(state.contents.size, 0);
+      assert.equal(transfer(createAccount(limits), exit === "return" ? "unwind" : "return").value.origins === initial, true);
+      if (mode !== "may") continue;
+      const { work, entries } = InvocationAccount.stateOf(account);
+      for (const [dimension, maximum] of [["maximumWork", work], ["maximumResultEntries", entries]]) {
+        for (let available = 0; available < maximum; available += 1) {
+          const cut = createAccount({ ...limits, [dimension]: available });
+          const stopped = transfer(cut);
+          assert.notEqual(accountFailure(cut), null);
+          assert.equal(stopped, accountFailure(cut));
+          assert.equal(transfer(cut), stopped);
+        }
+      }
+      const [may] = exit === "return" ? bound.value.contentsOnReturn : bound.value.contentsOnUnwind;
+      const alternatives = may.target.targets;
+      const descriptor = Object.getOwnPropertyDescriptor(alternatives, 1);
+      let reading = createAccount(limits);
+      let frontier = 0;
+      let reads = 0;
+      Object.defineProperty(alternatives, 1, { configurable: true, get: () => {
+        reads += 1;
+        frontier = InvocationAccount.stateOf(reading).work;
+        return descriptor.value;
+      } });
+      try {
+        assert.equal(transfer(reading).kind, "complete");
+        assert.equal(reads, 1);
+        reading = createAccount({ ...limits, maximumWork: frontier - 1 });
+        const stopped = transfer(reading);
+        assert.equal(stopped, accountFailure(reading));
+        assert.equal(transfer(reading), stopped);
+        assert.equal(reads, 1);
+      } finally {
+        Object.defineProperty(alternatives, 1, descriptor);
+      }
+    }
+  }
+});
+
 test("finite exit content unions pay their own current-cell projection and preserve the original refusal", () => {
   const { current, pair } = referenceRound("body-round.exit-current-state");
   const rows = [...pair.facts.arena.origins];
