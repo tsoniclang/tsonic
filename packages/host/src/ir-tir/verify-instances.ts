@@ -4,8 +4,8 @@ import { encodeKey } from "../ids/index.js";
 import type { Cause } from "../diag/contract.js";
 import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { bindingVectorKey, instanceKey } from "../ir-types/index.js";
-import type { CheckedClassCallQualifier, CheckedPhase, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
-import { checkedClassMemberTemplateOf, childrenOfSyntax, shortCircuitOperatorOf } from "../ir-hir/index.js";
+import type { CheckedClassCallQualifier, CheckedPhase, Expression, HirBody, HirNode, HirParam, ParameterDeclaration } from "../ir-hir/contract.js";
+import { checkedClassMemberTemplateOf, childrenOfSyntax, classQualifierTerminalOf, shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { CaptureSource } from "../ir-infer/contract.js";
 import { captureRequiresLocation, sameCaptureSource } from "../ir-infer/index.js";
 import type { TirBody, TirFormal, TirModule, TirNode, TirReadyReadAdmission, TirSelection, TirSemanticVerifierInput, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput, TypedBinding, TypedParameter, TypedPhase } from "./contract.js";
@@ -66,6 +66,21 @@ export const verifyDeclarationNames = <Stop extends object>(
       for (const nested of typedSyntaxChildren(child)) pending.push(nested);
     }
   };
+  const markQualifier = (root: Expression<TypedPhase>, qualifier: CheckedClassCallQualifier): Stop | null => {
+    if (qualifier.sequenceTerminal === null) {
+      markName(root);
+      return null;
+    }
+    let stopped: Stop | null = null;
+    let sequenced = false;
+    const terminal = classQualifierTerminalOf<TypedPhase>(root, () => (stopped ??= admit({ kind: "row" })) === null,
+      () => { sequenced = true; });
+    if (stopped !== null) return stopped;
+    if (!sequenced || terminal?.id !== qualifier.sequenceTerminal)
+      emit("occurrence-role", root, "a sequenced class qualifier keeps its actual declaration terminal and executable prefix");
+    else markName(terminal);
+    return null;
+  };
   for (const node of nodes) if (node.kind === "PropertySignature" || node.kind === "MethodSignature") parents.set(node.id, node);
   for (const node of nodes) {
     if (node.kind === "PropertyAccessExpression" && (node.tsonic.role === "value" || node.tsonic.role === "assignment-target")
@@ -91,7 +106,11 @@ export const verifyDeclarationNames = <Stop extends object>(
           const member = callee.tsonic.selection.decision.decision;
           if (member.location.kind === "method" && member.location.call.node === node.id) {
             if (application.kind === "decided") {
-              markName(callee.expression);
+              const qualifier = application.decision.receiver;
+              if (qualifier !== null) {
+                const stopped = markQualifier(callee.expression, qualifier);
+                if (stopped !== null) return stopped;
+              }
             } else if (operand?.kind === "body" && operand.value.body === member.location.call.body
               && deferred?.rule === "candidate" && deferred.input.candidates.length === 1) {
               const paid = admit({ kind: "row" });
@@ -101,7 +120,10 @@ export const verifyDeclarationNames = <Stop extends object>(
                 const qualifier = classQualifier.read(member.location.call, method);
                 const stopped = classQualifier.stop();
                 if (stopped !== null) return stopped;
-                if (qualifier?.node === receiver) markName(callee.expression);
+                if (qualifier?.node === receiver) {
+                  const shape = markQualifier(callee.expression, qualifier);
+                  if (shape !== null) return shape;
+                }
               }
             }
           }

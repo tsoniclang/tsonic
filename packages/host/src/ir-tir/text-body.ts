@@ -309,7 +309,8 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
   const classQualifier = defineRecord<NonNullable<TirApplication["receiver"]>>("ClassCallQualifier", "ClassCallQualifier", null,
     "ClassCallQualifier", null, null, fields => fields
       .field("node", "n", value => referenceWork("n", value.node), nodeReader)
-      .finish(node => ({ node })));
+      .field("sequenceTerminal", "?n", value => nullableWork(value.sequenceTerminal, node => referenceWork("n", node)), nullableReader(nodeReader))
+      .finish((node, sequenceTerminal) => ({ node, sequenceTerminal })));
   const work_TirApplication: TirRecordCodec<TirApplication> = defineRecord<TirApplication>("TirApplication", "TirApplication", null, "TirApplication", null, null, fields => fields
     .field("callee", "ResolvedCallee", value => work_ResolvedCallee.write(value.callee), lazyReader(() => work_ResolvedCallee.reader))
     .field("receiver", "?ClassCallQualifier", value => nullableWork(value.receiver, qualifier => classQualifier.write(qualifier)),

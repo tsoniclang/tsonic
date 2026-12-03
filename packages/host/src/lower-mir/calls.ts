@@ -1,7 +1,7 @@
 import { requirePresent } from "../diag/index.js";
 import type { LocalId } from "../ids/contract.js";
 import type { CallExpression, Expression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
-import { unparenthesizedExpression } from "../ir-hir/index.js";
+import { classQualifierTerminalOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
@@ -23,6 +23,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   const callee = unparenthesizedExpression<TypedPhase>(node.expression);
   const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
   const qualifier = application.receiver;
+  let effects: Expression<TypedPhase>[] | null = null;
   if (qualifier !== null) {
     const member = callee.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
       && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
@@ -30,6 +31,13 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       || member?.location.kind !== "method" || member.location.call.body !== lowering.body.body || member.location.call.node !== node.id
       || member.primary !== application.callee.decision.api.declaration)
       return callerDefect("a static method call must retain its selected qualifier, not an instance receiver", node.origin);
+    if (qualifier.sequenceTerminal !== null) {
+      effects = [];
+      const sequence = effects;
+      const terminal = classQualifierTerminalOf<TypedPhase>(callee.expression, () => true, operand => sequence.push(operand.left));
+      if (effects.length === 0 || terminal?.id !== qualifier.sequenceTerminal || terminal.tsonic.role !== "declaration-name-expression")
+        return callerDefect("a static method qualifier must retain its selected class name and evaluated prefix", node.origin);
+    }
   }
   if (directName && callee.tsonic.resolution.definition !== application.callee.decision.api.declaration) {
     const { advertised, api } = application.callee.decision;
@@ -46,6 +54,10 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   const list = node.arguments;
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+  if (effects !== null) for (let position = effects.length - 1; position >= 0; position -= 1) {
+    const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
+    lowering.work.push({ kind: "discard", node: operand, read: null }, { kind: "expression", node: operand });
+  }
   if (!direct) lowering.work.push({ kind: "expression", node: node.expression });
   return true;
 }

@@ -1,5 +1,5 @@
 import type { DefId } from "../ids/contract.js";
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, HirNode, VisitCheckedClassInitializers } from "./contract.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedSourceObjectRead, ClassQualifierTerminalOf, HirNode, VisitCheckedClassInitializers } from "./contract.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
 import { ordinaryObjectRepresentation } from "./storage.js";
@@ -29,6 +29,21 @@ function className(node: HirNode, definition: DefId, read: Pick<CheckedSourceObj
   }
   return false;
 }
+
+export const classQualifierTerminalOf: ClassQualifierTerminalOf = (expression, admit, sequence) => {
+  let current = expression;
+  for (;;) {
+    if (current.kind === "Identifier") return current;
+    if (current.kind === "ParenthesizedExpression") {
+      if (!admit()) return null;
+      current = current.expression;
+    } else if (current.kind === "BinaryExpression") {
+      if (!admit() || current.operatorToken.kind !== "CommaToken" || !admit()) return null;
+      sequence(current);
+      current = current.right;
+    } else return null;
+  }
+};
 
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurrence, declaration, read) => {
   if (!read.admit(1 + occurrence.body.length, 0)) return null;
@@ -80,8 +95,10 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
     if (modifiers[position]?.kind === "StaticKeyword") { staticMethod = true; break; }
   }
   if (!staticMethod) return null;
-  const named = className(receiver, type.definition, read);
-  return named !== true || !read.admit(1, 1) ? null : { node };
+  let sequenced = false;
+  const terminal = classQualifierTerminalOf(receiver, () => read.admit(1, 0), () => { sequenced = true; });
+  if (terminal === null || className(terminal, type.definition, read) !== true) return null;
+  return !read.admit(2, 1) ? null : { node, sequenceTerminal: sequenced ? terminal.id : null };
 };
 
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {

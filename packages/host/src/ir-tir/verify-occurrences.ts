@@ -928,7 +928,8 @@ export function verifySwitchOperations(node: SwitchStatement<TypedPhase>, table:
   }
 }
 
-export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, qualifiedPresent: TyId | null, emit: TirOccurrenceEmit): void => {
+export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, qualifiedPresent: TyId | null,
+  qualifierTerminal: TyId | null, emit: TirOccurrenceEmit): void => {
   if (node.kind === "ThrowStatement") {
     let producer = node.expression;
     while (producer.kind === "ParenthesizedExpression") {
@@ -961,7 +962,8 @@ export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, quali
       || term?.kind !== "primitive" && term?.kind !== "string" && !(term?.kind === "literal" && term.value.kind !== "absence"))
       emit("operation-type", node, "a non-null assertion without a check must preserve an already-present operand");
   }
-  if (node.kind === "BinaryExpression" && node.tsonic.role === "sequence" && typedValueOf(node.right)?.convertedType !== node.tsonic.type)
+  if (node.kind === "BinaryExpression" && node.tsonic.role === "sequence"
+    && (typedValueOf(node.right)?.convertedType ?? qualifierTerminal) !== node.tsonic.type)
     emit("operation-type", node, "a sequence must retain the actual right value endpoint");
   const compound = node.kind === "BinaryExpression" ? compoundAssignmentOperatorOf(node.operatorToken.kind) : null;
   const logical = node.kind === "BinaryExpression" ? shortCircuitOperatorOf(node.operatorToken.kind, "assignment") : null;

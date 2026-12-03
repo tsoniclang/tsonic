@@ -8070,7 +8070,7 @@ test(`native local compound ${name} reads before its right-hand write and stores
       const valid = structuredClone(assignment);
       const checks = node => {
         const findings = [];
-        verifyOccurrenceOperation(node, types, null, rule => findings.push(rule));
+        verifyOccurrenceOperation(node, types, null, null, rule => findings.push(rule));
         return findings;
       };
       assert.deepEqual(checks(valid), []);
@@ -8148,7 +8148,7 @@ test("native local Boolean conditional assignment skips the RHS and target write
     const invalid = structuredClone(assignment);
     invalid.left.tsonic.access = { kind: "write", storage: type };
     const findings = [];
-    verifyOccurrenceOperation(invalid, types, null, rule => findings.push(rule));
+    verifyOccurrenceOperation(invalid, types, null, null, rule => findings.push(rule));
     assert.deepEqual(findings, ["operation-type"]);
     const entry = body.mir.blocks[body.mir.entries.find(row => row.provided === body.tir.params.length).block];
     const snapshots = entry.statements.filter(row => row.kind === "assign" && row.tir.node === assignment.left.id && row.value.kind === "use");
@@ -9375,7 +9375,7 @@ test("non-null assertions over already-present native values preserve the operan
     invalid.expression.tsonic.convertedType = toggle.tir.completion === body.tir.completion
       ? callers[2].tir.completion : toggle.tir.completion;
     const findings = [];
-    verifyOccurrenceOperation(invalid, types, null, rule => findings.push(rule));
+    verifyOccurrenceOperation(invalid, types, null, null, rule => findings.push(rule));
     assert.deepEqual(findings, ["operation-type"]);
     const calls = body.mir.blocks.filter(block => block.terminator.kind === "call");
     assert.equal(calls.length, index === 0 ? 1 : 0);

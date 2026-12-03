@@ -344,6 +344,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
   let classQualifiers: Map<number, NonNullable<TirApplication["receiver"]>> | null = null;
+  let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
   const indexes: (IndexDecision | undefined)[] = [];
@@ -544,6 +545,17 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const retain = admitTypePublicationStep(deps.typeWork, 1, classQualifiers === null ? 2 : 1);
         if (retain !== null) return refuseTypeConstruction(deps.typeWork, retain, origin, unit);
         (classQualifiers ??= new Map()).set(position, qualifier);
+        if (qualifier.sequenceTerminal !== null) {
+          const admission = admitTypePublicationStep(deps.typeWork, 1, classQualifierTypes === null ? 2 : 1);
+          if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
+          const terminal = nodePosition(qualifier.sequenceTerminal);
+          const name = nodes[terminal];
+          const type = finalType(constraint.application.receiver.type, origin);
+          if (name?.kind !== "Identifier" || name.tsonic.role !== "value" || name.tsonic.value.views.read.kind !== "available"
+            || name.tsonic.value.views.read.value !== type)
+            return callerDefect("a sequenced class qualifier must retain its actual class name and type", origin);
+          (classQualifierTypes ??= new Map()).set(terminal, type);
+        }
       }
       calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
     } else if (constraint.kind === "construct") {
@@ -786,6 +798,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const built = (node: HirNode): string => `a ${node.kind} read before it was typed`;
   const statementOf = (node: HirNode): Statement<TypedPhase> => requirePresent(statements[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
   const expressionOf = (node: HirNode): Expression<TypedPhase> => requirePresent(expressions[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
+  const operandType = (node: HirNode): TyId => {
+    const position = nodePosition(node.id);
+    return requirePresent(values[position]?.convertedType ?? classQualifierTypes?.get(position),
+      failure("compiler defect", "an operand without a typed value or qualified declaration", node.origin));
+  };
 
   const valueOf = (position: number, type: TyId, origin: Origin, narrowing: TypedValue["narrowing"] = null): TypedValue => {
     const variable = variables[position]?.type;
@@ -1072,10 +1089,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     const role = requirePresent(binaryRoles[position], visited(node));
     if (role === "sequence") {
       if (node.operatorToken.kind !== "CommaToken") return callerDefect("a sequence without its authored comma", node.origin);
-      const right = requirePresent(values[nodePosition(node.right.id)], visited(node.right));
+      const type = operandType(node.right);
       return { ...header(node), kind: "BinaryExpression", modifiers: null, type: null,
         left: expressionOf(node.left), operatorToken: { ...header(node.operatorToken), kind: node.operatorToken.kind, tsonic: null },
-        right: expressionOf(node.right), tsonic: { role, ...valueOf(position, right.convertedType, node.origin) } };
+        right: expressionOf(node.right), tsonic: { role, ...valueOf(position, type, node.origin) } };
     }
     if (role === "short-circuit") {
       const logical = shortCircuitOperatorOf(node.operatorToken.kind, role);
@@ -1764,7 +1781,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           read.members.add(position);
           const location = member.location;
           const receiver = (location.kind === "static" && location.qualifier === "name") ||
-            (location.kind === "method" && classQualifiers?.has(nodePosition(location.call.node)) === true)
+            (location.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)
             ? declarationNameExpression(node.expression) : expressionOf(node.expression);
           expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
@@ -1772,7 +1789,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         } else {
           const location = members[position]?.member.location;
           if (!(location?.kind === "static" && location.qualifier === "name") &&
-            !(location?.kind === "method" && classQualifiers?.has(nodePosition(location.call.node)) === true)) visit(node.expression);
+            !(location?.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)) visit(node.expression);
         }
         return;
       case "NewExpression":
@@ -1859,8 +1876,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (building) {
           const expression = expressionOf(node.expression);
           const type = expression.kind === "Identifier" && expression.tsonic.role === "assignment-target"
-            ? expression.tsonic.access.storage
-            : requirePresent(values[nodePosition(node.expression.id)], failure("compiler defect", "an operand without a typed value", node.origin)).convertedType;
+            ? expression.tsonic.access.storage : operandType(node.expression);
           expressions[position] = { ...header(node), kind: "ParenthesizedExpression", expression, tsonic: valueOf(position, type, node.origin) };
         } else {
           visit(node.expression, enclosingLoop, enclosingBreak, frame.calleeOf);
@@ -1910,6 +1926,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       }
       case "Identifier":
+        if (classQualifierTypes?.has(position) === true) {
+          if (building) {
+            const type = variables[position]?.type;
+            if ((type !== undefined && type !== classQualifierTypes.get(position)) || flows[position] !== undefined)
+              return callerDefect("a class name used only as a qualifier cannot carry a value conversion", node.origin);
+            read.variables.add(position);
+            expressions[position] = declarationNameExpression(node);
+          }
+          return;
+        }
         if (building) expressions[position] = identifier(node, position);
         else return admitName(node, position, frame.calleeOf ?? null);
         return;

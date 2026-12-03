@@ -3712,7 +3712,7 @@ const codecProtocolWire = 'TirProtocol(kind="delegate", asynchronous=true, steps
   ["next", "done", "value", "finish", "fail", "await", "dispose", "completion"]
     .map(role => `TirProtocolStep(role="${role}", operation=${codecTypedOperationWire}, callee=null)`).join(", ") +
   '], value=t:0, completion=t:0, sent=t:0, thrown=t:0)';
-const codecTirApplication = { callee: codecCallee, receiver: { node: 5 }, arguments: [
+const codecTirApplication = { callee: codecCallee, receiver: { node: 5, sequenceTerminal: null }, arguments: [
   { kind: "provided", parameter: 0, expression: 6 },
   { kind: "omitted", parameter: 1, value: { kind: "initializer", instance: { body: bodyId, bindings: { kind: "parametric" } } } },
   { kind: "omitted", parameter: 2, value: { kind: "absence" } },
@@ -3720,7 +3720,7 @@ const codecTirApplication = { callee: codecCallee, receiver: { node: 5 }, argume
   { kind: "rest", parameter: 4, parts: [{ kind: "value", expression: 6 }, { kind: "spread", expression: 6, tuple: [0, 0] },
     { kind: "spread", expression: 6, tuple: null }] },
 ] };
-const codecTirApplicationWire = `TirApplication(callee=${codecCalleeWire}, receiver=ClassCallQualifier(node=n:5), arguments=[provided(parameter=0, expression=n:6), ` +
+const codecTirApplicationWire = `TirApplication(callee=${codecCalleeWire}, receiver=ClassCallQualifier(node=n:5, sequenceTerminal=null), arguments=[provided(parameter=0, expression=n:6), ` +
   `omitted(parameter=1, value=initializer(instance=BodyInstance(body=body:"${bodyId}", bindings=parametric()))), ` +
   'omitted(parameter=2, value=absence()), omitted(parameter=3, value=empty-rest()), ' +
   'rest(parameter=4, parts=[value(expression=n:6), spread(expression=n:6, tuple=[t:0, t:0]), spread(expression=n:6, tuple=null)])])';
@@ -9432,7 +9432,7 @@ test("an unrefined non-null occurrence retains the same already-present typed op
     for (const narrowing of [null, { kind: "identity", type }]) {
       const tsonic = { ...typedValue(type), narrowing, evidenceIndex: null };
       const findings = [];
-      verifyOccurrenceOperation({ ...header(4, 2), kind: "NonNullExpression", expression, tsonic }, table, null,
+      verifyOccurrenceOperation({ ...header(4, 2), kind: "NonNullExpression", expression, tsonic }, table, null, null,
         rule => findings.push(rule));
       assert.deepEqual(findings, expected, `type ${type}, operand ${operand}, refinement ${narrowing?.kind ?? "none"}`);
     }

@@ -4111,9 +4111,12 @@ export interface CheckedClassStaticField {
 export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
 export interface CheckedClassCallQualifier {
   readonly node: NodeId;
+  readonly sequenceTerminal: NodeId | null;
 }
 export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
   read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
+export type ClassQualifierTerminalOf = <P extends Phase>(expression: Expression<P>, admit: () => boolean,
+  sequence: (operand: BinaryExpression<P>) => void) => Identifier<P> | null;
 export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";
 export type CheckedClassFieldPlacementOf = (
   field: PropertyDeclaration<CheckedPhase>, admit: () => boolean,

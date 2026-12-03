@@ -144,7 +144,9 @@ export function readTargetAccessText<Root>(cursor: Cursor, finish: (value: Targe
 function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "ClassCallQualifier"), fields =>
     fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
-      atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node }, finish))));
+      fieldText<NodeId | null, Root>(cursor, fields, "sequenceTerminal",
+        (next, done) => nullableText(next, (next, done) => atomicText(next, readNodeId, done), done), sequenceTerminal =>
+        atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node, sequenceTerminal }, finish)))));
 }
 
 export function readTirApplicationText<Root>(cursor: Cursor, finish: (value: TirApplication) => TextStep<Root>): TextStep<Root> {

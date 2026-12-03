@@ -776,10 +776,10 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
     return withPlan(prepareCallee(scan, value.callee, execution), callee => {
       const receiver = value.receiver;
       if (receiver !== null) {
-        const stop = inventoryRecord(scan, 1);
+        const stop = inventoryRecord(scan, 2);
         if (stop !== null) return { kind: "refused", stop };
       }
-      const qualifier = receiver === null ? null : { node: receiver.node };
+      const qualifier = receiver === null ? null : { node: receiver.node, sequenceTerminal: receiver.sequenceTerminal };
       return { kind: "copied", value: image => {
         const selected = callee(image);
         return { receiver: qualifier, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };

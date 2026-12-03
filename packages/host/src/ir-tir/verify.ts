@@ -1226,7 +1226,20 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     const qualified = checkedComparisonPayload(input, node, original, fields);
     const comparisonStop = fields.stop();
     if (comparisonStop !== null) return { kind: "resource-stop", stop: comparisonStop };
-    verifyOccurrenceOperation(node, input.types, qualified, emit);
+    let qualifierType: TyId | null = null;
+    if (node.kind === "BinaryExpression" && node.tsonic.role === "sequence" && node.right.kind === "Identifier"
+      && node.right.tsonic.role === "declaration-name-expression") {
+      const paid = admit({ kind: "row" });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const checked = original?.kind === "BinaryExpression" && original.tsonic.role === "sequence" ? original.right : null;
+      const read = checked?.kind === "Identifier" && checked.id === node.right.id && checked.tsonic.role === "value"
+        ? checked.tsonic.value.views.read : null;
+      if (read?.kind === "available") {
+        const term = input.types.terms[read.value];
+        if (term?.kind === "declared" && term.facet === "value") qualifierType = read.value;
+      }
+    }
+    verifyOccurrenceOperation(node, input.types, qualified, qualifierType, emit);
     const write = verifyOptionalReferenceWrite(input, inventory, node, original, fields, admit, emit);
     if (write !== null) return { kind: "resource-stop", stop: write };
     if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "value" && node.tsonic.narrowing?.kind === "narrowed") {
@@ -1511,7 +1524,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           const callee = node.kind === "CallExpression" ? unparenthesizedExpression<TypedPhase>(node.expression) : null;
           const member = callee?.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
             && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
-          if (actual === null || actual.node !== call.receiver?.node
+          if (actual === null || actual.node !== call.receiver?.node || actual.sequenceTerminal !== call.receiver.sequenceTerminal
             || signature.receiver !== null || member?.location.kind !== "method" || member.location.call.body !== body.body
             || member.location.call.node !== node.id || member.primary !== call.callee.decision.api.declaration)
             emit("call-endpoints", node, "a static call requires its actual checked qualifier and no physical receiver");

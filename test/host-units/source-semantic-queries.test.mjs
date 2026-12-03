@@ -4558,7 +4558,7 @@ test("qualified static method applications retain the actual method binding with
     assert.ok(body);
     const call = body.tir.root.statements.nodes[0].expression;
     const application = call.tsonic.application.decision;
-    assert.deepEqual(application.receiver, { node: call.expression.expression.id });
+    assert.deepEqual(application.receiver, { node: call.expression.expression.id, sequenceTerminal: null });
     assert.equal(call.expression.expression.tsonic.role, "declaration-name-expression");
     assert.match(application.callee.decision.api.declaration, /;Box\/choose\]$/u);
     assert.deepEqual(application.callee.decision.bindings.classBindings, []);
@@ -4579,7 +4579,7 @@ test("qualified static method applications retain the actual method binding with
     const decoded = parseTir(text);
     assert.equal(decoded.kind, "parsed");
     assert.equal(printTir(decoded.value) === text, true);
-    const bare = text.replace(`ClassCallQualifier(node=n:${application.receiver.node})`, `n:${application.receiver.node}`);
+    const bare = text.replace(`ClassCallQualifier(node=n:${application.receiver.node}, sequenceTerminal=null)`, `n:${application.receiver.node}`);
     assert.notEqual(text, bare);
     assert.equal(parseTir(bare).kind, "invalid-text");
   }
@@ -4595,6 +4595,87 @@ test("qualified static method applications retain the actual method binding with
     }`, ["held"]);
   assert.throws(() => analyzeHostProgram(held), error => error.cause?.owner === "elaborate"
     && error.cause?.message === "not elaborated yet: the exact dispatch and evaluation of a computed class-value qualifier");
+});
+
+test("a sequenced static class qualifier evaluates its prefix once before the argument", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box<T> { static choose<U>(value:U):U { return value; } }
+    function first(fail:boolean, value:string):string { if (fail) throw value; return value; }
+    function second(value:string):string { return value; }
+    function argument(value:string):string { return value; }
+    export function run(fail:boolean, value:string):string {
+      return (first(fail, value), (second(value), Box)).choose<string>(argument(value));
+    }
+  `, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(candidate => candidate.module === input.snapshot.entryPoint);
+  const row = chapter.bodies.find(candidate => candidate.kind === "selected" && candidate.tir.owner.endsWith(";run]"));
+  const call = row.tir.root.statements.nodes[0].expression;
+  const qualifier = call.expression.expression;
+  const prefix = qualifier.expression;
+  const tail = prefix.right.expression;
+  const receiver = call.tsonic.application.decision.receiver;
+  assert.deepEqual(receiver, { node: qualifier.id, sequenceTerminal: tail.right.id });
+  assert.equal(tail.right.tsonic.role, "declaration-name-expression");
+  const reachedTerminal = tail.right;
+  const edges = [[qualifier, "expression"], [prefix, "operatorToken"], [prefix, "right"],
+    [prefix.right, "expression"], [tail, "operatorToken"], [tail, "right"]];
+  const reads = [];
+  const slots = edges.map(([node, key], index) => {
+    const descriptor = Object.getOwnPropertyDescriptor(node, key);
+    Object.defineProperty(node, key, { configurable: true, get: () => { reads.push(index); return descriptor.value; } });
+    return [node, key, descriptor];
+  });
+  try {
+    for (let cap = 0; cap <= edges.length; cap += 1) {
+      reads.length = 0;
+      let admitted = 0;
+      const effects = [];
+      const actual = fixture.hir.classQualifierTerminalOf(qualifier, () => admitted++ < cap, node => effects.push(node.left.id));
+      assert.equal(actual === (cap === edges.length ? reachedTerminal : null), true);
+      assert.deepEqual(reads, edges.slice(0, cap).map((_, index) => index));
+      assert.deepEqual(effects, [prefix.left.id, tail.left.id].slice(0, cap < 3 ? 0 : cap < 6 ? 1 : 2));
+    }
+  } finally {
+    for (const [node, key, descriptor] of slots) Object.defineProperty(node, key, descriptor);
+  }
+  const calls = row.mir.blocks.filter(block => block.terminator.kind === "call");
+  assert.deepEqual(calls.map(block => block.terminator.tir.node), [prefix.left.id, tail.left.id, call.arguments.nodes[0].id, call.id]);
+  for (const [position, block] of calls.entries()) {
+    const { terminator } = block;
+    if (position < calls.length - 1) assert.equal(terminator.next, calls[position + 1].id);
+    assert.equal(terminator.unwind.kind, "escape");
+    assert.equal(terminator.callee.kind, "direct");
+    assert.equal(terminator.receiver, null);
+  }
+  assert.equal(row.mir.locals.some(local => result.value.index.types.terms[local.storage].facet === "value"), false);
+  for (const [text, parse, print] of [
+    [printTir(row.tir), parseTir, printTir],
+    [printModuleBodies(result.value.index, chapter), text => parseModuleBodies(result.value.index, text),
+      module => printModuleBodies(result.value.index, module)],
+  ]) {
+    const decoded = parse(text);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(print(decoded.value) === text, true);
+  }
+  const elaborate = wiring.elaborate.elaborate;
+  const crossed = tester.mock.method(wiring.elaborate, "elaborate", (deps, request) => {
+    const selected = elaborate(deps, request);
+    if (selected.kind !== "ok" || !selected.value.owner.endsWith(";run]")) return selected;
+    const expression = selected.value.root.statements.nodes[0].expression;
+    const application = expression.tsonic.application.decision;
+    const argumentName = expression.arguments.nodes[0].expression;
+    application.receiver = { ...application.receiver, sequenceTerminal: argumentName.id };
+    return selected;
+  });
+  assert.throws(() => analyzeHostProgram(input), error => error.cause?.owner === "pipeline"
+    && error.cause?.message === "The actual typed body violates occurrence-role.");
+  assert.ok(crossed.mock.callCount() > 0);
 });
 
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {
