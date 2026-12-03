@@ -56,6 +56,7 @@ export const verifyDeclarationNames = <Stop extends object>(
 ): Stop | null => {
   const parents = new Map<NodeId, Extract<TirNode, { readonly kind: "PropertySignature" | "MethodSignature" }>>();
   const eligible = new Set<NodeId>();
+  let intrinsicSymbols: Set<NodeId> | null = null;
   const markName = (root: TirNode): void => {
     const pending = [root];
     for (let child = pending.pop(); child !== undefined; child = pending.pop()) {
@@ -130,6 +131,24 @@ export const verifyDeclarationNames = <Stop extends object>(
         }
       }
     }
+    if (node.kind === "ComputedPropertyName" && node.tsonic.kind === "constant"
+      && node.expression.kind === "PropertyAccessExpression" && node.expression.tsonic.role === "intrinsic-symbol") {
+      const paid = admit({ kind: "source-field-proof", work: 6, records: intrinsicSymbols === null ? 2 : 1 });
+      if (paid !== null) return paid;
+      const original = originals.get(node.id);
+      const member = original?.parent === null || original?.parent === undefined ? undefined : originals.get(original.parent);
+      const owner = member?.parent === null || member?.parent === undefined ? undefined : originals.get(member.parent);
+      if (original?.kind !== "ComputedPropertyName" || !original.tsonic.directGlobalSymbol || owner?.kind !== "ClassDeclaration"
+        || member === undefined || member.kind !== "PropertyDeclaration" && member.kind !== "MethodDeclaration"
+          && member.kind !== "GetAccessor" && member.kind !== "SetAccessor"
+        || member.name !== original || original.expression.id !== node.expression.id)
+        emit("occurrence-role", node, "an intrinsic symbol belongs to its actual qualified class name");
+      else {
+        (intrinsicSymbols ??= new Set()).add(node.expression.id);
+        markName(node.expression.expression);
+        markName(node.expression.name);
+      }
+    }
     if (node.kind !== "ComputedPropertyName" || node.tsonic.kind !== "declaration") continue;
     const checked = originals.get(node.id);
     const originalParent = checked?.parent === null || checked?.parent === undefined ? undefined : originals.get(checked.parent);
@@ -162,9 +181,14 @@ export const verifyDeclarationNames = <Stop extends object>(
     if (!same) emit("occurrence-role", node, "a declaration name retains its one original checked key fact and causes");
     markName(node.expression);
   }
-  for (const node of nodes) if (node.tsonic !== null && "role" in node.tsonic
-    && node.tsonic.role === "declaration-name-expression" && !eligible.has(node.id))
-    emit("occurrence-role", node, "a nonexecuting name-expression role cannot replace an executable value or member decision");
+  for (const node of nodes) {
+    if (node.tsonic !== null && "role" in node.tsonic
+      && node.tsonic.role === "declaration-name-expression" && !eligible.has(node.id))
+      emit("occurrence-role", node, "a nonexecuting name-expression role cannot replace an executable value or member decision");
+    else if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
+      && node.tsonic.role === "intrinsic-symbol" && !intrinsicSymbols?.has(node.id))
+      emit("occurrence-role", node, "an intrinsic symbol requires its actual verified class name");
+  }
   return null;
 };
 

@@ -8,7 +8,7 @@ import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, Constr
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
@@ -21,6 +21,34 @@ const failure = (kind: string, what: string, origin: Origin | null): InvariantFa
 const notElaboratedYet = (what: string, origin: Origin | null): never => throwInvariant(failure("not elaborated yet", what, origin));
 const callerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("caller defect", what, origin));
 const compilerDefect = (what: string, origin: Origin | null): never => throwInvariant(failure("compiler defect", what, origin));
+
+type ClassKeyPlan =
+  | { readonly kind: "expression"; readonly root: Expression<CheckedPhase> }
+  | { readonly kind: "symbol"; readonly key: Extract<MemberKey, { readonly kind: "symbol" }>;
+      readonly expression: PropertyAccessExpression<TypedPhase> };
+
+function* executingClassKeys(keys: Iterable<ClassKeyPlan> | undefined): Generator<Expression<CheckedPhase>> {
+  if (keys !== undefined) for (const key of keys)
+    if (key.kind === "expression") yield key.root;
+}
+
+function symbolKey<State>(deps: ElaborateDeps<State>, name: ComputedPropertyName<CheckedPhase>,
+  root: Expression<CheckedPhase>): Extract<ClassKeyPlan, { readonly kind: "symbol" }> {
+  const key = name.tsonic.key;
+  if (root.kind !== "PropertyAccessExpression" || root.questionDotToken !== null || root.expression.kind !== "Identifier"
+    || root.name.kind !== "Identifier" || root.tsonic.role !== "value" || root.tsonic.value.views.read.kind !== "available"
+    || key.kind !== "available" || key.value.kind !== "symbol")
+    return callerDefect("a native symbol key requires its actual checked global property read", name.origin);
+  const type = root.tsonic.value.views.read.value;
+  const selected = deps.typeOf(type);
+  if (selected.kind !== "literal" || selected.value.kind !== "unique-symbol"
+    || selected.value.declaration !== key.value.declaration)
+    return callerDefect("a native symbol key must retain its actual selected symbol identity", name.origin);
+  return { kind: "symbol", key: key.value, expression: { ...header(root), kind: "PropertyAccessExpression", expression: declarationNameExpression(root.expression),
+    name: { ...header(root.name), kind: "Identifier", text: root.name.text, tsonic: { role: "declaration-name-expression" } },
+    questionDotToken: null, tsonic: { type, convertedType: type, conversion: { kind: "identity" }, narrowing: null,
+      evidenceIndex: null, demand: { kind: "always" }, role: "intrinsic-symbol" } } };
+}
 
 function matchesNumericLiteral(node: HirNode | undefined, value: LiteralValue): boolean {
   if (node?.kind !== "NumericLiteral" || node.tsonic.role !== "value" || value.kind !== "number") return false;
@@ -314,17 +342,22 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   for (const [id, child] of childStates) if (!("kind" in child)) children.set(id, child);
 
   const skipped: NodeId[] = [];
-  let classKeys: Map<NodeId, ReadonlyMap<NodeId, Expression<CheckedPhase>>> | null = null;
+  let classKeys: Map<NodeId, ReadonlyMap<NodeId, ClassKeyPlan>> | null = null;
   if (moduleStatements !== null) {
     for (const statement of moduleStatements) {
       if (!isInlineModuleStatement(statement)) skipped.push(statement.id);
       if (statement.kind !== "ClassDeclaration" || deps.cuts.syntax(statement) !== null) continue;
-      let expressions: Map<NodeId, Expression<CheckedPhase>> | null = null;
+      let expressions: Map<NodeId, ClassKeyPlan> | null = null;
       const stop = visitCheckedClassKeys(statement, work => admitTypePublicationStep(deps.typeWork, work),
         node => deps.cuts.syntax(node) === null, (name, expression) => {
-          const paid = admitTypePublicationStep(deps.typeWork, 1, expressions === null ? 2 : 1);
+          const role = admitTypePublicationStep(deps.typeWork);
+          if (role !== null) return role;
+          const direct = name.tsonic.directGlobalSymbol;
+          const paid = admitTypePublicationStep(deps.typeWork, direct ? 12 : 1, (expressions === null ? 3 : 2) + (direct ? 6 : 0));
           if (paid !== null) return paid;
-          (expressions ??= new Map()).set(name.id, expression);
+          const key: ClassKeyPlan = direct ? symbolKey(deps, name, expression)
+            : { kind: "expression", root: expression };
+          (expressions ??= new Map()).set(name.id, key);
           return null;
         });
       const unit = { query: "elaborateBody", key: body.body };
@@ -348,7 +381,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
   }
   const nodes = root.kind === "SourceFile"
-    ? walkCheckedModuleExecution(root, skipped, statement => classKeys?.get(statement.id)?.values() ?? null)
+    ? walkCheckedModuleExecution(root, skipped, statement => {
+      const keys = classKeys?.get(statement.id);
+      return keys === undefined ? null : executingClassKeys(keys.values());
+    })
     : walkSyntaxTree(root, skipped);
   const first = root.id;
   const modulePositions = moduleStatements === null && skipped.length === 0 ? null : new Map<NodeId, number>();
@@ -2256,7 +2292,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         const expressions = classKeys?.get(statement.id);
         if (expressions === undefined) continue;
         const stackStart = stack.length;
-        for (const expression of expressions.values()) visit(expression);
+        for (const expression of executingClassKeys(expressions.values())) visit(expression);
         for (let begin = stackStart, end = stack.length - 1; begin < end; ++begin, --end) {
           const earlier = requirePresent(stack[begin], failure("compiler defect", "a class key was not scheduled", statement.origin));
           stack[begin] = requirePresent(stack[end], failure("compiler defect", "a class key was not scheduled", statement.origin));
@@ -2278,11 +2314,13 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     kind: "ready", template: { body: body.body, lexicalBindings, dependence },
     statementOf: statement => blocked.get(statement.id) ?? statementOf(statement),
     classKeyOf: (owner, name): ComputedPropertyName<TypedPhase> | ElaborationNoResult | null => {
-      const source = classKeys?.get(owner.id)?.get(name.id);
-      if (source === undefined) return null;
-      const unavailable = blocked.get(source.id);
+      const planned = classKeys?.get(owner.id)?.get(name.id);
+      if (planned === undefined) return null;
+      if (planned.kind === "symbol")
+        return { ...header(name), kind: "ComputedPropertyName", expression: planned.expression, tsonic: { kind: "constant", key: planned.key } };
+      const unavailable = blocked.get(planned.root.id);
       if (unavailable !== undefined) return unavailable;
-      const expression = expressionOf(source);
+      const expression = expressionOf(planned.root);
       const value = expression.tsonic;
       if (name.tsonic.key.kind !== "available" || value === null || !("convertedType" in value))
         return notElaboratedYet("a computed class key without its selected name and executable value", name.origin);

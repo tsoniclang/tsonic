@@ -31,3 +31,13 @@ export function analysisInput(fixture, library, source = "export function add(a:
     },
   };
 }
+
+export function sdkMinimalComputedNameWork(program) {
+  const names = program.modules.flatMap(({ tree }) => tree.kind !== "checked-root" ? [] :
+    tree.root.statements.nodes.flatMap(statement => statement.kind !== "InterfaceDeclaration" ? [] :
+      statement.members.nodes.flatMap(member => member.kind === "PropertySignature" && member.name.kind === "ComputedPropertyName"
+        ? [member.name.expression] : [])));
+  assert.deepEqual(names.map(expression => expression.kind === "PropertyAccessExpression" && expression.expression.kind === "Identifier"
+    ? [expression.expression.text, expression.name.text] : [expression.kind]), [["Symbol", "toStringTag"]]);
+  return names.length;
+}

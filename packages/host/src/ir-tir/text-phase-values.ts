@@ -552,6 +552,11 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
       .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation) => ({
         type, convertedType, conversion, narrowing, evidenceIndex, demand, role, operation,
       })));
+  const intrinsicSymbol = defineRecord<Extract<TypedMember, { readonly role: "intrinsic-symbol" }>>("TypedMember@intrinsic-symbol", "TypedMember",
+    { field: "role", value: "intrinsic-symbol" }, "TypedMember", null, null, fields => typedValueFields(fields)
+      .field("role", "'intrinsic-symbol", value => scalarWork("'intrinsic-symbol", value.role), literalReader<"intrinsic-symbol">("'intrinsic-symbol", ["intrinsic-symbol"]))
+      .finish((type, convertedType, conversion, narrowing, evidenceIndex, demand, role) =>
+        ({ type, convertedType, conversion, narrowing, evidenceIndex, demand, role })));
   const work_TypedMember_assignment_target: TirRecordCodec<TypedMember & { readonly role: "assignment-target" }> = defineRecord<TypedMember & { readonly role: "assignment-target" }>("TypedMember@assignment-target", "TypedMember", { field: "role", value: "assignment-target" }, "TypedMember", null, null, fields => fields
     .field("role", "'assignment-target", value => scalarWork("'assignment-target", value.role), literalReader<(TypedMember & { readonly role: "assignment-target" })["role"]>("'assignment-target", ["assignment-target"]))
     .field("selection", "O<MemberSelection>", value => read.work_O_MemberSelection_.write(value.selection), lazyReader(() => read.work_O_MemberSelection_.reader))
@@ -793,10 +798,11 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     switch (value.role) {
       case "value": return work_TypedMember_value.write(value);
       case "enum-member": return enumMember.write(value);
+      case "intrinsic-symbol": return intrinsicSymbol.write(value);
       case "array-extent": return arrayExtent.write(value);
       case "assignment-target": return work_TypedMember_assignment_target.write(value);
     }
-  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, arrayExtent.reader]);
+  }, () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, intrinsicSymbol.reader, arrayExtent.reader]);
   const indexDecision = defineRecord<IndexDecision>("IndexDecision", "IndexDecision", null, "IndexDecision", null, null, fields => fields
     .field("carrier", "IndexCarrier", value => scalarWork("IndexCarrier", value.carrier), literalReader<IndexDecision["carrier"]>("IndexCarrier", ["array", "fixed-array"]))
     .field("holding", "ReceiverAccess", value => scalarWork("ReceiverAccess", value.holding), literalReader<IndexDecision["holding"]>("ReceiverAccess", ["in-place", "by-reference"]))
@@ -820,7 +826,7 @@ export const createPhaseValuesText = (kernel: TirTextKernel, read: PhaseValuesTe
     .finish((role, index, access) => ({ role, index, access })));
   const work_TypedElement = unionRecord<TypedElement>("TypedElement", value =>
     "index" in value ? value.role === "value" ? indexValue.write(value) : indexTarget.write(value) : work_TypedMember.write(value),
-  () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader,
+  () => [declarationNameExpression.reader, work_TypedMember_value.reader, work_TypedMember_assignment_target.reader, enumMember.reader, intrinsicSymbol.reader,
     indexValue.reader, indexTarget.reader]);
   const work_TypedConstruction: TirRecordCodec<TypedConstruction> = unionRecord<TypedConstruction>("TypedConstruction", (value: TypedConstruction): TirTypedRecordWork => {
     switch (value.role) {

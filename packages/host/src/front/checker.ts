@@ -221,6 +221,7 @@ export function programModules(deps: CaptureDeps, program: CheckedProgram): Prog
 function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, inputs: SessionInputs,
   actualPath: (path: string) => string, geometry: PlatformFacts): readonly Omit<OpenedFile, "displacement">[] {
   const providers = ExtensionTable.providers(table);
+  const bundledPaths = new Set([...inputs.selectedLibraries.values()].map(actualPath));
   const layoutRegistry = geometry.layouts.length === 0 ? null :
     new Map(geometry.layouts.map(row => [platformDeclarationKey(row.declaration), row.layout]));
   const found = new Map<ModuleId, Omit<OpenedFile, "displacement">>();
@@ -235,7 +236,8 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
     const module = inputs.modules.get(path);
     if (module !== undefined) {
       const text = requirePresent(inputs.files.get(path), invariant("A snapshot module of the opened program has no captured text."));
-      add(module, { file, origin: { kind: "snapshot", module }, text, providerModel: null, platformLayouts: null });
+      add(module, { file, origin: { kind: "snapshot", module }, text, providerModel: null, platformLayouts: null,
+        bundledLibrary: bundledPaths.has(path) });
       return;
     }
     const document = checked.sourceFacts.getVirtualDeclarationDocument(name);
@@ -263,7 +265,7 @@ function programFiles(checked: CheckedSourceProgram, table: CheckerExtensions, i
       }
     }
     add(session.module, { file, origin: { kind: "session-document", document: session }, text: session.text,
-      providerModel: session.artifact === "public" ? document.declarationModel : null, platformLayouts });
+      providerModel: session.artifact === "public" ? document.declarationModel : null, platformLayouts, bundledLibrary: false });
   });
   return [...found.entries()].sort((left, right) => left[0] < right[0] ? -1 : 1).map(entry => entry[1]);
 }

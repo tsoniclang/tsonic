@@ -129,6 +129,19 @@ test("a checked computed symbol key distinguishes its direct global reference fr
   assert.equal(execution.filter(node => node === expression).length, 1);
   assert.equal(execution.includes(alias.expression), false);
   assert.equal(execution.includes(owner.members.nodes[0].body), false);
+
+  const localInput = analysisInput(fixture, "sdk-minimal", `
+    interface SymbolConstructor { readonly iterator: unique symbol; }
+    declare var Symbol: SymbolConstructor;
+    class Declared { [Symbol.iterator]():boolean { return true; } }
+    export function run():boolean { return true; }
+  `, ["run"]);
+  const declared = captureSourceBarrier(localInput);
+  assert.equal(declared.kind, "ok", JSON.stringify(declared.diagnostics));
+  const local = declared.value.modules.find(row => row.module.module === localInput.snapshot.entryPoint);
+  const [written] = computedNames(local.module.tree);
+  assert.equal(written.tsonic.key.value.kind, "symbol");
+  assert.equal(written.tsonic.directGlobalSymbol, false);
 });
 
 test("a checked static field requires its actual receiver and declaring storage", async () => {

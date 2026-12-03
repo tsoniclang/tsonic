@@ -14,6 +14,7 @@ export interface OpenedFile {
   readonly displacement: number;
   readonly providerModel: ProviderDeclarationModel | null;
   readonly platformLayouts: ReadonlyMap<string, PlatformLayout> | null;
+  readonly bundledLibrary: boolean;
 }
 
 /** One file's numbering: its nodes in identity order (preorder) and each node's identity. */

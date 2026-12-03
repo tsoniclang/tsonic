@@ -698,7 +698,12 @@ function capturedPropertyKey(scope: CaptureScope, node: Node | undefined, mapped
   if (scope.meter.refusal !== null) return null;
   if (source === null) return throwInvariant(invariant("A selected unique-symbol key requires its admitted original source declaration."));
   const wellKnown = scope.checker.getResolvedWellKnownSymbolInfo(node);
-  return { kind: "symbol", declaration: source, directGlobalSymbol: wellKnown?.directGlobalReference === true };
+  let directGlobalSymbol = false;
+  if (wellKnown?.directGlobalReference === true && wellKnown.wellKnownDeclaration === declaration) {
+    if (!admit(scope, "edges")) return null;
+    directGlobalSymbol = OpenedProgram.file(scope.program, source.module)?.bundledLibrary === true;
+  }
+  return { kind: "symbol", declaration: source, directGlobalSymbol };
 }
 
 function capturedInventoryKey(scope: CaptureScope, declaration: Node): RawMemberKey | null {

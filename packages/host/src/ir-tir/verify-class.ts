@@ -120,12 +120,33 @@ export function verifyClassDeclaration<Stop extends object>(input: TirSemanticVe
     if (checked.kind !== "ComputedPropertyName" && name.kind !== "ComputedPropertyName") return null;
     const paid = admit({ kind: "source-field-proof", work: 5, records: 0 });
     if (paid !== null) return paid;
-    if (checked.kind !== "ComputedPropertyName" || name.kind !== "ComputedPropertyName" || name.id !== checked.id
-      || name.expression.id !== checked.expression.id || name.expression.parent !== name.id
-      || (executable ? checked.tsonic.key.kind !== "available" || name.tsonic.kind !== "computed"
-        || typedValueOf(name.expression)?.convertedType !== name.tsonic.type : name.tsonic.kind !== "declaration"))
+    const reject = (): null => {
       emit("occurrence-role", name, "a class must retain its actual computed name and executable key expression");
-    return null;
+      return null;
+    };
+    if (checked.kind !== "ComputedPropertyName" || name.kind !== "ComputedPropertyName" || name.id !== checked.id
+      || name.expression.id !== checked.expression.id || name.expression.parent !== name.id) return reject();
+    if (!executable) return name.tsonic.kind === "declaration" ? null : reject();
+    const source = checked.tsonic.key;
+    if (source.kind !== "available") return reject();
+    if (!checked.tsonic.directGlobalSymbol) return name.tsonic.kind === "computed"
+      && typedValueOf(name.expression)?.convertedType === name.tsonic.type ? null : reject();
+    const read = admit({ kind: "source-field-proof", work: 8, records: 0 });
+    if (read !== null) return read;
+    const actual = name.expression.kind === "PropertyAccessExpression" ? name.expression.tsonic : null;
+    const original = checked.expression.kind === "PropertyAccessExpression" ? checked.expression.tsonic : null;
+    const selected = name.tsonic.kind === "constant" ? name.tsonic.key : null;
+    if (source.value.kind !== "symbol" || selected?.kind !== "symbol" || actual?.role !== "intrinsic-symbol"
+      || original?.role !== "value" || original.value.views.read.kind !== "available"
+      || original.value.views.read.value !== actual.type || actual.type !== actual.convertedType
+      || actual.conversion.kind !== "identity" || actual.narrowing !== null || actual.evidenceIndex !== null
+      || actual.demand.kind !== "always") return reject();
+    const term = input.types.terms[actual.type];
+    if (term?.kind !== "literal" || term.value.kind !== "unique-symbol") return reject();
+    const identity = admit({ kind: "source-field-proof",
+      work: source.value.declaration.length + selected.declaration.length + term.value.declaration.length, records: 0 });
+    if (identity !== null) return identity;
+    return selected.declaration === source.value.declaration && term.value.declaration === source.value.declaration ? null : reject();
   };
   const placement = (member: ClassElement<TypedPhase>, id: BodyId, definition: DefId, root: TirNode, completion: TyId | null): Stop | null => {
     const instance: BodyInstance = { body: id, bindings };

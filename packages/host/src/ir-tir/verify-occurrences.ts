@@ -611,8 +611,9 @@ export const verifyOccurrenceRole = (node: TirNode, original: HirNode | undefine
   const sourceRole = original.tsonic.role;
   const targetRole = node.tsonic.role;
   const receiver = node.kind === "ThisKeyword" || node.kind === "SuperKeyword";
-  const matches = sourceRole === targetRole || receiver && sourceRole === "value" &&
-    (targetRole === "receiver" || targetRole === "super");
+  const matches = sourceRole === targetRole || sourceRole === "value" &&
+    (receiver && (targetRole === "receiver" || targetRole === "super")
+      || node.kind === "PropertyAccessExpression" && targetRole === "intrinsic-symbol");
   if (!matches) {
     emit("occurrence-role", node, "typed occurrence does not retain its authored occurrence role");
     if (node.kind === "Identifier" || node.kind === "PrivateIdentifier" || node.kind === "QualifiedName") {

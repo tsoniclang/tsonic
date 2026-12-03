@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { accountFailure, createAccount } from "../../../packages/host/dist/dataflow/index.js";
 import { checkReachedProofCuts } from "./dataflow-cuts.mjs";
+import { sdkMinimalComputedNameWork } from "./front/analysis-input.mjs";
 
 const limits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 
@@ -107,8 +108,8 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
     `, policy);
 }
 
-function checkWalkthroughLimits(analyze, input, workWithoutOffers, records, checkedCalls) {
-  const work = workWithoutOffers + checkedCalls * 8;
+function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, records, checkedCalls) {
+  const work = workWithoutOffers + checkedCalls * 8 + sdkMinimalComputedNameWork(program);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
@@ -169,7 +170,7 @@ export async function checkDocumentedRefinementWalkthrough() {
       kind: "invalidated", sites: [{ kind: "call", at: { body: body.tir.body, node: clear.expression.id } }],
     } },
   ]);
-  checkWalkthroughLimits(analyzeHostProgram, input, 118199, 20124, 2);
+  checkWalkthroughLimits(analyzeHostProgram, input, answer.value, 118199, 20124, 2);
 }
 
 export async function checkNativeRefinementWalkthrough() {
@@ -208,7 +209,7 @@ export async function checkNativeRefinementWalkthrough() {
       { kind: "unproven", node: fieldChecks[1].tir.node, guards: [guard.expression.id],
         reason: { kind: "invalidated", sites: [{ kind: "call", at: clear.tir }] } },
     ]);
-    checkWalkthroughLimits(analyzeHostProgram, prepared, work, records, 2);
+    checkWalkthroughLimits(analyzeHostProgram, prepared, result.value, work, records, 2);
   }
 }
 

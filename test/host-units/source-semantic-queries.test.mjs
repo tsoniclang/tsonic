@@ -4795,6 +4795,43 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   }
 });
 
+test("a bundled well-known class key retains one value decision without a runtime receiver lookup", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { printModuleBodies, parseModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    class Sample { [Symbol.iterator]():boolean { return true; } }
+    export function run():boolean { return true; }
+  `, ["run"]);
+  const analyzed = analyzeHostProgram(input);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const { index, modules } = analyzed.value;
+  const entry = index.initialization.modules.at(-1);
+  const chapter = modules.find(module => module.bodies.some(row => row.kind === "selected" && row.instance.body === entry.instance.body));
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === entry.instance.body);
+  const keyOf = body => body.root.statements.nodes.find(row => row.kind === "ready-statement"
+    && row.node.kind === "ClassDeclaration").node.members.nodes[0].name;
+  const name = keyOf(selected.tir);
+  assert.equal(name.tsonic.kind, "constant");
+  assert.equal(name.expression.kind, "PropertyAccessExpression");
+  assert.equal(name.expression.tsonic.role, "intrinsic-symbol");
+  assert.equal(name.expression.expression.tsonic.role, "declaration-name-expression");
+  const term = index.types.terms[name.expression.tsonic.type];
+  assert.equal(term.kind, "literal");
+  assert.deepEqual(term.value, { kind: "unique-symbol", declaration: name.tsonic.key.declaration });
+  assert.equal(selected.mir.blocks.some(block => block.terminator.tir.node === name.expression.id), false);
+  const bodyText = printTir(selected.tir);
+  const decoded = parseTir(bodyText);
+  assert.equal(decoded.kind, "parsed", decoded.kind === "parsed" ? undefined : JSON.stringify(decoded));
+  assert.equal(printTir(decoded.value), bodyText);
+  assert.deepEqual(keyOf(decoded.value).expression.tsonic, name.expression.tsonic);
+  const chapterText = printModuleBodies(index, chapter);
+  const decodedChapter = parseModuleBodies(index, chapterText);
+  assert.equal(decodedChapter.kind, "parsed", decodedChapter.kind === "parsed" ? undefined : JSON.stringify(decodedChapter));
+  assert.equal(printModuleBodies(index, decodedChapter.value), chapterText);
+});
+
 test("selected iterator verifies the exact calls and each reached result arm in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

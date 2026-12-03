@@ -522,7 +522,10 @@ function classKeyRoots(deps: InferenceInputs, owner: ClassDeclaration<CheckedPha
   TypePublicationStop | { readonly kind: "complete"; readonly roots: readonly Expression<CheckedPhase>[] } {
   let roots: Expression<CheckedPhase>[] | null = null;
   const stop = visitCheckedClassKeys(owner, work => admitTypePublicationStep(deps.typeWork, work),
-    node => deps.cuts.syntax(node) === null, (_name, root) => {
+    node => deps.cuts.syntax(node) === null, (name, root) => {
+      const role = admitTypePublicationStep(deps.typeWork);
+      if (role !== null) return role;
+      if (name.tsonic.directGlobalSymbol) return null;
       const paid = admitTypePublicationStep(deps.typeWork, 1, roots === null ? 2 : 1);
       if (paid !== null) return paid;
       (roots ??= []).push(root);
