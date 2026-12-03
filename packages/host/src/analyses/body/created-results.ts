@@ -1,6 +1,6 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BodyId, BoundProducerId, DefId } from "../../ids/contract.js";
+import type { BlockId, BodyId, BoundProducerId, DefId, PlaceId } from "../../ids/contract.js";
 import { decodeBodyId } from "../../ids/index.js";
 import type { AppliedProducerValue, Producer, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
@@ -8,6 +8,16 @@ import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
+
+export interface ProjectedBinding {
+  readonly producer: BoundProducerId;
+  readonly projected: ReadonlyMap<number, number> | null;
+}
+
+export interface ProjectedReceiverCall extends ProjectedBinding {
+  readonly summary: Summary;
+  readonly receiver: PlaceId;
+}
 
 interface CreatedReturnSource {
   readonly summary: Summary;

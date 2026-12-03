@@ -37,6 +37,58 @@ function possiblyAbsent(arena, id) {
   return { ...arena, origins: arena.origins.map(row => row.id === id ? { ...row, includesAbsence: true } : row) };
 }
 
+export async function checkReceiverFieldExits() {
+  for (const writesBeforeEveryExit of [true, false]) {
+    const constructor = writesBeforeEveryExit
+      ? "constructor(public flag: boolean, stop: boolean) { if (stop) throw this.flag; }"
+      : "flag: boolean; constructor(flag: boolean, stop: boolean) { if (stop) throw flag; this.flag = flag; if (flag) throw stop; }";
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box { ${constructor} read(): boolean { return this.flag; } }
+      export function run(flag: boolean, stop: boolean): boolean { return ((new Box(flag, stop)).read)(); }
+    `, ["run"]);
+    const { actual, account, typed } = await stage(input);
+    const selected = [...actual.summaries.values()].map(answer => answer.value).find(summary => !("kind" in summary)
+      && summary.key.kind === "body" && actual.verification.types.signatures[summary.signature].kind === "construct");
+    assert.equal(selected.returns, true);
+    assert.equal(selected.unwinds, true);
+    const owner = { kind: "summary", key: selected.key };
+    const proof = actual.verification.projectedExitOf(owner);
+    assert.equal(proof.length, 1);
+    const expected = proof[0];
+    const { id, role, occurrence } = expected.row;
+    assert.equal(role.anchor.kind, "held");
+    assert.equal(selected.arena.producers[selected.arena.boundProducers[role.anchor.producer].producer].kind, "receiver");
+    assert.equal(occurrence.source.kind, "write");
+    assert.equal(selected.arena.projections[role.path].projection.member.decision.key.value, "flag");
+    assert.notEqual(expected.onReturn, null);
+    assert.equal(expected.onUnwind !== null, writesBeforeEveryExit);
+    assert.deepEqual(selected.contentsOnReturn, [{ target: id, value: expected.onReturn }]);
+    assert.deepEqual(selected.contentsOnUnwind, writesBeforeEveryExit ? selected.contentsOnReturn : []);
+    assert.deepEqual(selected.resultCells, []);
+    const parsed = parseSummary(printSummary(selected));
+    assert.equal(parsed.kind, "parsed");
+    const resources = () => ({ account: createAccount(limits), conditionRefusal: { kind: "refused", diagnostics: [] } });
+    verifyCompleted(verifySummary(parsed.value, actual.verification, resources()));
+    const crossed = { ...parsed.value, contentsOnUnwind: writesBeforeEveryExit ? [] : parsed.value.contentsOnReturn };
+    const refused = verifySummary(crossed, actual.verification, resources());
+    assert.equal(refused.kind, "complete");
+    assert.equal(refused.violations.some(finding => finding.rule === "summary-finite" && finding.site.cell === id), true);
+    const program = succeed(publishHostProgram(input, typed, actual, account));
+    const caller = program.modules.flatMap(module => module.bodies).find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [facts] = caller.facts;
+    const projected = facts.arena.cells.find(cell => cell.role.kind === "projected" && cell.occurrence.source.kind === "application");
+    const { source, point } = projected.occurrence;
+    const call = caller.mir.blocks[point.block].terminator;
+    const read = caller.mir.blocks[call.next].terminator;
+    assert.equal(call.callee.kind, "construction");
+    assert.equal(read.callee.kind, "virtual");
+    assert.deepEqual(call.receiver, read.receiver);
+    assert.equal(source.cell, id);
+    assert.equal(source.summary.execution.instance.body, selected.key.execution.instance.body);
+    assert.equal(facts.arena.producers[facts.arena.boundProducers[projected.role.anchor.producer].producer].kind, "allocation");
+  }
+}
+
 export async function checkReturningField() {
   for (const binding of ["let item:Box; item = make(choice);", "const item = make(choice);"]) {
     const input = await specimen("if (choice) item.flag = true; else item.flag = false;", binding);
@@ -109,6 +161,52 @@ export async function checkReturningField() {
     assert.equal(live.some(body => body.facts.some(facts => facts.origins.reads.some(row =>
       body.mir.places[row.place]?.base.projection?.kind === "field"))), true);
   }
+}
+
+export async function checkPlacedFormalRead() {
+  const width = 16;
+  const formals = Array.from({ length: width - 1 }, (_, index) => `arg${index}: boolean`);
+  const actuals = formals.map(() => "flag");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      constructor(${formals.join(", ")}, public value: boolean) {}
+      read(): boolean { return this.value; }
+    }
+    export function run(flag: boolean): boolean { return ((new Box(${actuals.join(", ")}, flag)).read)(); }
+  `, ["run"]);
+  const { actual } = await stage(input);
+  const selected = [...actual.summaries.values()].map(answer => answer.value).find(summary => !("kind" in summary)
+    && summary.key.kind === "body" && actual.verification.types.signatures[summary.signature].kind === "construct");
+  assert.equal(selected.contentsOnReturn.length, 1);
+  const owner = { kind: "summary", key: selected.key };
+  const original = actual.verification.tirBody(selected.key.execution.instance);
+  assert.equal(original.params.length, width);
+  const run = maximumWork => {
+    const account = createAccount({ ...limits, maximumWork });
+    const reads = [];
+    const params = [];
+    for (const [index, formal] of original.params.entries())
+      Object.defineProperty(params, index, { get() {
+        reads.push({ index, work: InvocationAccount.stateOf(account).work });
+        return formal;
+      } });
+    const observed = { ...original, params };
+    const context = { ...actual.verification, tirBody(instance) {
+      const tir = actual.verification.tirBody(instance);
+      return tir === original ? observed : tir;
+    } };
+    const verify = () => verifyCells(selected.arena, owner, context, account);
+    return { account, reads, verify, result: verify() };
+  };
+  const complete = run(limits.maximumWork);
+  verifyCompleted(complete.result);
+  assert.deepEqual(complete.reads.map(row => row.index), [width - 1]);
+  const cut = run(complete.reads[0].work - 1);
+  assert.deepEqual(cut.reads, []);
+  const stop = accountFailure(cut.account);
+  assert.notEqual(stop, null);
+  assert.equal(cut.result === stop && cut.verify() === stop, true);
+  assert.deepEqual(cut.reads, []);
 }
 
 export async function checkCrossedReferent() {

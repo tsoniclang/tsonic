@@ -56,8 +56,16 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   }
   if (virtual !== null && virtual.provided !== provided) return { kind: "complete", value: null };
   const held = chargeResultEntries(account, 2);
-  if (held !== null) return held;
-  const key: SummaryKey = { kind: "body", execution: { instance, provided } };
+  return held ?? qualifiedBodySummary({ kind: "body", execution: { instance, provided } }, context, account);
+}
+
+export function selectedBodySummary(execution: Execution, context: FactsVerificationContext,
+  account: DataflowAccount): DataflowResult<Summary | null> {
+  const held = chargeResultEntries(account, 1);
+  return held ?? qualifiedBodySummary({ kind: "body", execution }, context, account);
+}
+
+function qualifiedBodySummary(key: SummaryKey, context: FactsVerificationContext, account: DataflowAccount): DataflowResult<Summary | null> {
   const qualified = admitSummaryIdentity(key, account);
   if (qualified !== null) return qualified;
   const selected = context.summaryOf(key);

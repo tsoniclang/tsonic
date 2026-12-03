@@ -66,6 +66,14 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await suite.test("an actual sibling guard cannot prove presence of the saved nullable local", checkSavedLocalRefinementGuard);
   await suite.test("copied receivers distinguish older field samples from later field invalidations", checkCopiedFieldSampleTiming);
   await suite.test("an ordered field store uses its saved receiver across the actual call effect", checkFieldStoreAcrossCall);
+  await suite.test("an actual constructor receiver-field transfer separates the normal and unwind exits", async () => {
+    const { checkReceiverFieldExits } = await import("./projected-cell-exits.cases.mjs");
+    await checkReceiverFieldExits();
+  });
+  await suite.test("an actual parameter-property store reads only its independently retained formal", async () => {
+    const { checkPlacedFormalRead } = await import("./projected-cell-exits.cases.mjs");
+    await checkPlacedFormalRead();
+  });
   await suite.test("projected exits authenticate the actual result, placed/direct calls and both paid verification frontiers", async () => {
     const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
     const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

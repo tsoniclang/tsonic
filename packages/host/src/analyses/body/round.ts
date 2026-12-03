@@ -12,9 +12,9 @@ import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallError, ReadAppliedValue, ReadCallSource } from "./calls.js";
-import type { CreatedReturn } from "./created-results.js";
+import type { CreatedReturn, ProjectedReceiverCall } from "./created-results.js";
 import { createdReturnSource, isCreatedProducer } from "./created-results.js";
-import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellIndex, callReceiverOrigins, isCallError, isLeastCall, scalarArgument } from "./calls.js";
+import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellIndex, callReceiverOrigins, checkProjectedReceiver, isCallError, isLeastCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState } from "./storage.js";
@@ -23,8 +23,8 @@ import { noCallBoundaries, noCallBoundary, openCallTransport } from "./open-call
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
 import { projectionEffects as createProjectionEffects, heldProjections, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
-import { bindReturnedProjections, finishReturnedProjections, joinReturnedFields, projectedFields } from "./projected-fields.js";
-import type { InitializedFields, ProjectedState } from "./projected-fields.js";
+import { bindReceiverProjections, bindReturnedProjections, finishReturnedProjections, joinReturnedFields, projectedFields } from "./projected-fields.js";
+import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./projected-fields.js";
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
@@ -170,6 +170,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let referenceFormals: Map<number, "field" | "array"> | null = null;
   let referenceCaptures: Set<number> | null = null;
   let referenceReceiver = false;
+  let receiverLocal: LocalId | null = null;
   let arrayLocals: Set<LocalId> | null = null;
   let objectValues: Map<LocalId, "reference" | "reference-optional"> | null = null;
   let inlineRoots: Map<number, ReadonlySet<TyId> | null> | null = null;
@@ -198,6 +199,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (local.storage !== tir.classReceiver.storage || local.mode !== "by-value" || local.source !== null)
         return bodyFrontier("An incoming class receiver retains its actual reference storage, not an authored local.");
       referenceReceiver = true;
+      receiverLocal = local.id;
       kind = "reference";
     } else if (local.role.kind === "exception") {
       const admit = chargeWork(account, 2);
@@ -437,6 +439,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const imported: { value: StaticCallInventory | null } = { value: null };
   const calledSlot: StaticCalleeCells = (summary, sourceCell) => imported.value?.slotOf(summary, sourceCell);
   let hasOpenCalls = false;
+  let hasReceiverCalls = false;
   let appliedReceiverFields: Set<MemberSelection> | null = null;
   const rememberReceiverFields = (summary: Summary, paths: readonly ProjectionPathId[], access: "read" | "write"): DataflowStop | null => {
     for (const path of paths) {
@@ -467,6 +470,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     hasOpenCalls ||= summary.arena.boundaries.length !== 0;
     if (summary.arena.cells.length === 0) return null;
+    hasReceiverCalls ||= call.callee.kind === "construction" && call.destination === null;
     if (imported.value === null) {
       const inventory = staticCallInventory(deps, input, directStatics, locationCaptureCount,
         (additional, absence) => bounded("maximumRelationalRecordsPerBody",
@@ -578,7 +582,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     arguments: signature.parameters.map((_, index) => index !== rest && index >= execution.provided ? { kind: "omitted" }
       : { kind: "provided", origins: requirePresent(parameterOrigins[index],
         { owner: "analyses/body", query: null, origin: null, message: "Every supplied formal retains its entry origins." }) }), captures: entryCaptures }];
-  const referenceInput = referenceFormals !== null || referenceCaptures !== null || referenceReceiver && projections !== null;
+  const referenceInput = referenceFormals !== null || referenceCaptures !== null || referenceReceiver && (projections !== null || hasReceiverCalls);
   const ownedProjection = (projections !== null || appliedReceiverFields !== null) && (solved.value.classes !== null || objectValues !== null);
   if (projections !== null && !referenceInput && !ownedProjection)
     return bodyFrontier("A held projection needs its independently verified incoming reference.");
@@ -695,10 +699,6 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       createdReturns.set(block, { ...ready.value, producer: bound, projected: null });
     }
   }
-  const referenceProof = arrays === null && createdReturns === null ? null : chargeResultEntries(account, 1);
-  if (referenceProof !== null) return referenceProof;
-  const preparedReferenceOrigins = arrays === null && createdReturns === null ? null
-    : { arrayStages: arrays, returns: createdReturns };
   const admitDepth = (depth: number) => bounded("maximumProjectionDepth", depth);
   const callBindings = { lexical: tir.lexicalBindings, scopeOf: deps.bindingScopeOf };
   if (appliesProjectedResult && !referenceInput && !ownedProjection) {
@@ -709,11 +709,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     : createProjectionEffects(deps, referenceFormals, referenceCaptures, referenceReceiver,
       arena.projections, admitRelations, admitDepth, callBindings);
   const localEffects = projectionEffects;
-  const fieldFlow = localEffects === null || !appliesProjectedResult && (projections === null && appliedReceiverFields === null
+  const incomingReceiver = signature.kind === "construct" && (projections !== null || hasReceiverCalls) ? receiverLocal : null;
+  const fieldFlow = localEffects === null || incomingReceiver === null && !appliesProjectedResult && (projections === null && appliedReceiverFields === null
     || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
     : projectedFields(mir, account, projections, appliedReceiverFields, member => localEffects.remember({ kind: "field", member }, null));
   if (fieldFlow !== null && fieldFlow.kind !== "complete") return fieldFlow;
   const localFields = fieldFlow?.value ?? null;
+  const receiverFields = incomingReceiver === null ? null : localFields?.incoming(incomingReceiver) ?? null;
+  if (receiverFields !== null && receiverFields.kind !== "complete") return receiverFields;
   const boundarySetup = hasOpenCalls ? chargeResultEntries(account, 3) : null;
   if (boundarySetup !== null) return boundarySetup;
   const transport = hasOpenCalls ? openCallTransport(deps, input, producers, boundaries, admitRelations) : null;
@@ -729,6 +732,56 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const appliedProjections = !appliesProjectedResult || createdReturns === null || localEffects === null ? null
     : bindReturnedProjections(account, execution, createdReturns, cells, localEffects.resultPath, admitRelations);
   if (appliedProjections !== null && appliedProjections.kind !== "complete") return appliedProjections;
+  let appliedFields = appliedProjections?.value ?? null;
+  let receiverCalls: Map<BlockId, ProjectedReceiverCall> | null = null;
+  if (buildFacts && hasReceiverCalls && solved.value.calls !== null && localEffects !== null) {
+    let allocationsByPlace: Map<PlaceId, BlockId> | null = null;
+    for (const [block, selected] of solved.value.calls) {
+      const entered = chargeWork(account, 1);
+      if (entered !== null) return entered;
+      if (isCallError(selected) || isLeastCall(selected) || selected.arena.cells.length === 0) continue;
+      const call = mir.blocks[block]?.terminator;
+      if (call?.kind !== "call" || call.callee.kind !== "construction" || call.destination !== null) continue;
+      if (call.receiver?.kind !== "place") return bodyFrontier("A receiver-field application requires its actual physical receiver.");
+      const place = call.receiver.place;
+      const paid = chargeWork(account, 2);
+      if (paid !== null) return paid;
+      const base = mir.places[place]?.base;
+      let subject: OriginsId | null = null;
+      if (base?.kind === "local" && base.local === receiverLocal) subject = receiverOrigins;
+      else if (classAllocations !== null && completedClasses !== null) {
+        if (allocationsByPlace === null) {
+          const reserve = chargeResultEntries(account, 1);
+          if (reserve !== null) return reserve;
+          allocationsByPlace = new Map();
+          for (const [id, allocation] of completedClasses) {
+            const row = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+            if (row !== null) return row;
+            allocationsByPlace.set(allocation.destination, id);
+          }
+        }
+        const id = allocationsByPlace.get(place);
+        const allocation = id === undefined ? undefined : completedClasses.get(id);
+        if (id !== undefined && allocation?.tir.body === call.tir.body && allocation.tir.node === call.tir.node)
+          subject = classAllocations.get(id) ?? null;
+      }
+      const roots = subject === null ? undefined : arena.origins[subject];
+      const producer = roots?.kind === "complete" && !roots.includesAbsence && roots.producers.length === 1 ? roots.producers[0] : undefined;
+      if (producer === undefined) return bodyFrontier("A receiver-field application retains the exact allocated or incoming receiver.");
+      const bound = bindReceiverProjections(account, execution, block, selected, place, producer, cells, appliedFields,
+        localEffects.resultPath, admitRelations);
+      if (bound.kind !== "complete") return bound;
+      appliedFields = bound.value.proof;
+      if (bound.value.binding === null) continue;
+      const keep = chargeResultEntries(account, receiverCalls === null ? 2 : 1);
+      if (keep !== null) return keep;
+      (receiverCalls ??= new Map()).set(block, bound.value.binding);
+    }
+  }
+  const referenceProof = arrays === null && createdReturns === null && receiverCalls === null ? null : chargeResultEntries(account, 1);
+  if (referenceProof !== null) return referenceProof;
+  const preparedReferenceOrigins = arrays === null && createdReturns === null && receiverCalls === null ? null
+    : { arrayStages: arrays, returns: createdReturns, ...(receiverCalls === null ? {} : { receiverCalls }) };
   const localSubjects = boundProducers.length - firstLocalBound;
   const initialized = new Map<NodeId, Map<PlaceId, InitializationFact>>();
   const readIndices = new Map<NodeId, Map<PlaceId, number>>();
@@ -750,6 +803,18 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   let resultOrigins = empty;
   let thrownOrigins = empty;
   let returnedFields: InitializedFields | null | undefined;
+  let returnedReceiver: InitializedFields | null | undefined;
+  let unwoundReceiver: InitializedFields | null | undefined;
+  const retainReceiverExit = (exit: "return" | "unwind", state: ProjectedState): DataflowStop | null => {
+    if (incomingReceiver === null || localFields === null) return null;
+    const fields = localFields.initialized(state, incomingReceiver);
+    if (fields.kind !== "complete") return fields;
+    const merged = joinReturnedFields(account, exit === "return" ? returnedReceiver : unwoundReceiver, fields.value);
+    if (merged.kind !== "complete") return merged;
+    if (exit === "return") returnedReceiver = merged.value;
+    else unwoundReceiver = merged.value;
+    return null;
+  };
   const admitUnion = (count: number, retain: boolean): DataflowStop | null => {
     const alternatives = bounded("maximumOriginAlternatives", count);
     if (alternatives !== null || !retain) return alternatives;
@@ -790,7 +855,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     : projectionEffects.appliedValue(call, summary, producer, path, actual, values.value, boundProducers, producers, admitUnion);
   const flow = buildFacts && (hasReference || hasOptional || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
-    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, referenceRead, projectAppliedValue, classAllocations, localFields) : null;
+    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, referenceRead, projectAppliedValue, classAllocations,
+    localFields, receiverFields?.value ?? null) : null;
   if (flow !== null && flow.kind !== "complete") return flow;
   let causalNeed: CallError | null = null;
   let directFailures: Map<NodeId, UninitializedRead> | null = null;
@@ -1167,12 +1233,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       if (summary === null) continue;
       const createdReturn = createdReturns?.get(block.id) ?? null;
+      const receiverApplication = receiverCalls?.get(block.id) ?? null;
       const cellBindings: { readonly kind: "cell"; readonly index: number }[] = [];
       for (const cell of summary.arena.cells) {
         const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (work !== null) return work;
         if (!buildFacts && cell.role.kind === "projected") continue;
-        const actual = callCellIndex(summary, cell.id, callCaptures, staticCallees, createdReturn);
+        const actual = callCellIndex(summary, cell.id, callCaptures, staticCallees, createdReturn, receiverApplication);
         if (actual === undefined) return bodyFrontier("A selected callee cell requires its actual static, capture or created-cell binding.");
         cellBindings.push({ kind: "cell", index: actual });
       }
@@ -1188,6 +1255,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const contextArguments = provided + (selectedRest?.kind === "array-rest" ? 1 : 0);
       const receiver = callReceiverOrigins(deps, terminator, originsOf);
       if (receiver !== null && typeof receiver !== "number") return receiver;
+      const receiverStop = checkProjectedReceiver(deps, terminator, summary, arena, receiver, receiverApplication);
+      if (receiverStop !== null) return receiverStop;
       const references = contextArguments + (receiver === null ? 0 : 1);
       const bound = bounded("maximumRelationalRecordsPerBody", arena.cells.length + arena.boundProducers.length
         + arena.producers.length + arena.contexts.length + arena.origins.length + arena.boundaries.length + lifetimeRecords + 1)
@@ -1391,6 +1460,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         callThrown = value;
       }
       if (summary.unwinds && terminator.unwind.kind === "escape") {
+        const fields = localFields === null || receiverApplication === null ? null
+          : localFields.apply(currentFields, receiverApplication.receiver, receiverApplication, applied.value, arena, "unwind");
+        if (fields !== null && fields.kind !== "complete") return fields;
+        const receiverExit = retainReceiverExit("unwind", fields === null ? currentFields : fields.value);
+        if (receiverExit !== null) return receiverExit;
         const joined = joinOrigins(deps, values.value, thrownOrigins, callThrown, admitUnion);
         if (typeof joined !== "number") return joined;
         thrownOrigins = joined;
@@ -1401,7 +1475,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         unwindAssigned = initialized.value;
         if (flow !== null && cellLocals.length !== 0) {
           const contents = applyExitContents(deps, terminator, applied.value, cellLocals, "unwind", flow.value.exit[block.id], values.value,
-            admitUnion, null, boundary, null);
+            admitUnion, null, boundary, null, arena, receiverApplication);
           if (contents.kind !== "complete") return contents;
           const collected = collectExitContents(deps, contents.value.origins, localOrigins, contents.value.contents,
             cellLocals, unwindContents, values.value, admitUnion);
@@ -1435,7 +1509,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (descriptor !== null) return descriptor;
         const destination = localDestination === null ? null : rootSlot(mir, localDestination, storageSlots);
         const next = applyExitContents(deps, terminator, applied.value, cellLocals, "return", flow.value.exit[block.id], values.value,
-          admitUnion, destination === null ? null : { local: destination, tracked: false }, boundary, createdReturn?.producer ?? null, arena);
+          admitUnion, destination === null ? null : { local: destination, tracked: false }, boundary, createdReturn?.producer ?? null, arena,
+          receiverApplication);
         if (next.kind !== "complete") return next;
         currentOrigins = next.value.origins;
       }
@@ -1567,6 +1642,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (collected !== null) return collected;
     }
     if (terminator.kind === "return") {
+      const receiverExit = retainReceiverExit("return", currentFields);
+      if (receiverExit !== null) return receiverExit;
       const state = cellMustAtExit(deps, boundarySlots, assigned.written, returnAssigned);
       if (state.kind !== "complete") return state;
       returnAssigned = state.value;
@@ -1590,6 +1667,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (retained !== null) return retained;
       }
     } else if (escapesExecution) {
+      const receiverExit = retainReceiverExit("unwind", currentFields);
+      if (receiverExit !== null) return receiverExit;
       const state = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
       if (state.kind !== "complete") return state;
       unwindAssigned = state.value;
@@ -1698,18 +1777,30 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const unchanged = removeUnchangedContents(deps, normalContents, cellLocals, localOrigins, values.value)
     ?? removeUnchangedContents(deps, unwindContents, cellLocals, localOrigins, values.value);
   if (unchanged !== null) return unchanged;
+  let receiverExits: ReceiverFieldExits | null = null;
+  if (returnedReceiver != null && returnedReceiver.size !== 0 || unwoundReceiver != null && unwoundReceiver.size !== 0) {
+    const receiverRead = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+    if (receiverRead !== null) return receiverRead;
+    const actual = receiverOrigins === null ? undefined : arena.origins[receiverOrigins];
+    const receiver = actual?.kind === "complete" && !actual.includesAbsence && actual.producers.length === 1 ? actual.producers[0] : undefined;
+    if (receiver === undefined || arena.producers[arena.boundProducers[receiver]?.producer ?? -1]?.kind !== "receiver")
+      return bodyFrontier("A completed receiver field retains its exact incoming receiver.");
+    receiverExits = { receiver, returned: returnedReceiver ?? null, unwound: unwoundReceiver ?? null };
+  }
   const projectedReturn = finishReturnedProjections(account, execution, arena, cells, boundarySlots.length, resultOrigins, empty,
-    returnedFields, appliedProjections?.value ?? null, admitRelations);
+    returnedFields, appliedFields, receiverExits, admitRelations);
   if (projectedReturn.kind !== "complete") return projectedReturn;
   const projectedCells = projectedReturn.value;
   let summaryReturnContents: readonly Summary["contentsOnReturn"][number][] | null = null;
+  let summaryUnwindContents: readonly Summary["contentsOnUnwind"][number][] | null = null;
   if (projectedCells !== null) for (const entry of projectedCells.proof.body) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    if (entry.onReturn === null) continue;
-    const growth = chargeResultEntries(account, 1);
+    if (entry.onReturn === null && entry.onUnwind === null) continue;
+    const growth = chargeResultEntries(account, (entry.onReturn === null ? 0 : 1) + (entry.onUnwind === null ? 0 : 1));
     if (growth !== null) return growth;
-    normalContents.set(entry.row.id, entry.onReturn);
+    if (entry.onReturn !== null) normalContents.set(entry.row.id, entry.onReturn);
+    if (entry.onUnwind !== null) unwindContents.set(entry.row.id, entry.onUnwind);
   }
   const normal = collectCellWrites(deps, cells.length, boundarySlots.length, normalContents);
   if (normal.kind !== "complete") return normal;
@@ -1730,6 +1821,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (growth !== null) return growth;
     summaryReturnContents = [...normal.value.boundary, ...projectedCells.contents];
   }
+  if (projectedCells?.unwound !== undefined) {
+    const length = unwound.value.boundary.length + projectedCells.unwound.length;
+    const growth = chargeWork(account, length) ?? chargeResultEntries(account, length + 1);
+    if (growth !== null) return growth;
+    summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
+  }
   const summaryArena = contexts.length === 1 && projectedCells === null ? arena : { ...arena,
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),
     producers: summarySubjects?.producers ?? (contexts.length === 1 ? producers : producers.slice(0, producers.length - localSubjects)),
@@ -1739,7 +1836,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const summary: Summary = { key: { kind: "body", execution }, signature: tir.signature, arena: summaryArena,
     parameters: [], captures: [],
     result: resultOrigins, thrown: thrownOrigins, writes: written.value.boundary, retention: summarySubjects?.retention ?? retained.value.retention, callbacks: [],
-    concurrentWrites: [], contentsOnReturn: summaryReturnContents ?? normal.value.boundary, contentsOnUnwind: unwound.value.boundary,
+    concurrentWrites: [], contentsOnReturn: summaryReturnContents ?? normal.value.boundary,
+    contentsOnUnwind: summaryUnwindContents ?? unwound.value.boundary,
     returns, unwinds: unwindAssigned !== null,
     initialization: { cells: boundarySlots.map((_, index) => index), events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
       points: initializationPoints, rows: initializationState },

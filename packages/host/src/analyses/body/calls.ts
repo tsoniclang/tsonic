@@ -15,7 +15,7 @@ import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from ".
 import { valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
-import type { CreatedReturn } from "./created-results.js";
+import type { CreatedReturn, ProjectedReceiverCall } from "./created-results.js";
 import { admitCreatedReturn, isCreatedProducer } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
 
@@ -467,14 +467,28 @@ export type CallValueEffects =
   | { readonly kind: "applied"; readonly value: AppliedSummary };
 
 export function callCellIndex(summary: Summary, source: number, captures: readonly CallCaptureTransport[],
-  statics: StaticCalleeCells | null, created: CreatedReturn | null): number | undefined {
+  statics: StaticCalleeCells | null, created: CreatedReturn | null, receiver: ProjectedReceiverCall | null): number | undefined {
   const role = summary.arena.cells[source]?.role;
   if (role?.kind === "capture") {
     const transport = captures[role.index];
     return transport?.kind === "location" ? transport.binding.cell : undefined;
   }
   if (role?.kind === "static" && statics !== null) return statics(summary, source);
-  return role?.kind === "projected" && created?.summary === summary ? created.projected?.get(source) : undefined;
+  if (role?.kind !== "projected") return undefined;
+  if (role.anchor.kind === "held") return receiver?.summary === summary ? receiver.projected?.get(source) : undefined;
+  return created?.summary === summary ? created.projected?.get(source) : undefined;
+}
+
+export function checkProjectedReceiver(deps: BodyRoundDeps, call: Call, summary: Summary, arena: RelationalArena,
+  actual: OriginsId | null, fields: ProjectedReceiverCall | null): DataflowStop | null {
+  if (fields === null) return null;
+  const paid = chargeWork(deps.account, 2);
+  if (paid !== null) return paid;
+  const origin = actual === null ? undefined : arena.origins[actual];
+  if (fields.summary !== summary || call.receiver?.kind !== "place" || call.receiver.place !== fields.receiver
+    || origin?.kind !== "complete" || origin.includesAbsence || origin.producers.length !== 1 || origin.producers[0] !== fields.producer)
+    return frontier(call, "An applied receiver field must retain the actual reaching physical receiver.");
+  return null;
 }
 
 export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirTerminator, { readonly kind: "call" }>,
@@ -506,8 +520,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, point: MirPoint, summary: Summary,
   arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
-  createdReturn: CreatedReturn | null, project: ReadAppliedValue): DataflowResult<CallValueEffects> {
-  let usePrimitiveContents = true;
+  createdReturn: CreatedReturn | null, project: ReadAppliedValue, receiverFields: ProjectedReceiverCall | null): DataflowResult<CallValueEffects> {
+  let usePrimitiveContents = receiverFields === null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
@@ -522,7 +536,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
     const classified = accountFailure(deps.account);
     if (classified !== null) return classified;
     if (kind === null) return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
-    usePrimitiveContents = kind !== "reference" && kind !== "array-reference" && kind !== "primitive-optional" && kind !== "reference-optional";
+    usePrimitiveContents &&= kind !== "reference" && kind !== "array-reference" && kind !== "primitive-optional" && kind !== "reference-optional";
   }
   const unwind = operation.unwind;
   const handled = summary.unwinds && unwind.kind === "handler";
@@ -561,6 +575,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   const entries: ValueEntryBinding[] = [];
   const receiver = callReceiverOrigins(deps, operation, readValue);
   if (receiver !== null && typeof receiver !== "number") return receiver;
+  const receiverStop = checkProjectedReceiver(deps, operation, summary, arena, receiver, receiverFields);
+  if (receiverStop !== null) return receiverStop;
   const captureOrigins = (place: PlaceId) => readValue({ kind: "place", place });
   const parameterOrigins = (index: number) => {
     const slot = arguments_[index];
@@ -580,7 +596,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   if (cellWork !== null) return cellWork;
   const cells: SummaryApplicationInput["cells"][number][] = [];
   for (const cell of summary.arena.cells) {
-    const location = callCellIndex(summary, cell.id, captures, statics, createdReturn);
+    const location = callCellIndex(summary, cell.id, captures, statics, createdReturn, receiverFields);
     if (location === undefined) return frontier(operation, "A selected callee cell requires its actual static, capture or created-cell binding.");
     cells.push({ kind: "cell", index: location });
   }

@@ -359,10 +359,11 @@ let collectRetainedValues;
 const unexpectedExpandedApplication = () => assert.fail("An ordinary fixed argument does not request an expanded application.");
 
 test("projected cells retain their actual producer and finite exit", async suite => {
-  const { checkReturningField, checkCrossedReferent, checkProjectedWorkStop,
+  const { checkReturningField, checkCrossedReferent, checkProjectedWorkStop, checkReceiverFieldExits,
     checkCrossedProvided, checkMissingWrite, checkProjectedRoundCuts, checkNullableNominalReturn,
     checkProducedNullableReturn } = await import("./projected-cell-exits.cases.mjs");
   await suite.test("a direct or placed factory result transports its actual scalar field only on a complete returning edge", checkReturningField);
+  await suite.test("an actual constructor receiver-field transfer separates the normal and unwind exits", checkReceiverFieldExits);
   await suite.test("the returned field cannot use a different allocated referent at the same Origins ordinal", checkCrossedReferent);
   await suite.test("projected verification stops before opening the first unadmitted cell and reuses the original work stop", checkProjectedWorkStop);
   await suite.test("omitted and provided calls cannot substitute the other's projected exit evidence and unwind has no result", checkCrossedProvided);
@@ -1948,7 +1949,7 @@ test("an omitted reference formal is initialized by its real body, with no ficti
   const state = current.input.mir.locals.map(() => supplied.origins);
   assert.throws(() => callValueEffects(deps, current.input, operation, invocation.point, invented, pair.facts.arena,
     operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("An omitted formal cannot request a projected value.")),
+    () => assert.fail("An omitted formal cannot request a projected value."), null),
     /actual provided argument/);
 });
 
@@ -5938,7 +5939,7 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
   const invoke = (changed = operation, answer = summary, overrides = {}) => callValueEffects({ ...current.deps,
     account: createAccount(limits), ...overrides }, current.input, changed, point, answer, pair.facts.arena,
     operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("The selected reference formal has no projected producer."));
+    () => assert.fail("The selected reference formal has no projected producer."), null);
   assert.throws(() => invoke({ ...operation, callee: { kind: "body", instance: current.execution.instance, captures: [] } }),
     /A selected callee entry value requires its actual argument or capture transport/u);
   assert.throws(() => invoke({ ...operation, arguments: [{ kind: "place", place: 0 }] }), /actual operand/);
@@ -6358,7 +6359,7 @@ test("Origins rows are interned by complete payload within their actual arena, n
   const count = actual.rows.length;
   const repeated = callValueEffects({ ...current.deps, account: createAccount(limits) }, current.input, operation,
     point, summary, pair.facts.arena, operand => operandOrigins(current.input, [], state, operand, null, null, null), [], null, null, null,
-    () => assert.fail("The repeated call has only its direct reference argument."));
+    () => assert.fail("The repeated call has only its direct reference argument."), null);
   assert.equal(repeated.kind, "complete");
   assert.equal(repeated.value.kind, "applied");
   const result = appliedOrigins({ ...current.deps, account: createAccount(limits) }, actual, repeated.value.value.result, (_count, retain) => {

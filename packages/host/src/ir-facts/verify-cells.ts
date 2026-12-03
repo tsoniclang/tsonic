@@ -3,15 +3,15 @@ import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { BoundProducerId, OriginsId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
-import { executionKey } from "../ir-types/index.js";
+import { bindingVectorKey, executionKey } from "../ir-types/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirStatement } from "../ir-mir/contract.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
 import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
-import { admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
-import { admitSummaryIdentity, plainCallSummary, summaryKey } from "./summary-key.js";
+import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 
 export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
@@ -69,6 +69,64 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (admission !== null) return admission;
     return encodeKey(fieldProjectionIdentityData(first)) === encodeKey(fieldProjectionIdentityData(second));
   };
+  const receiverProducer = (scope: RelationalArena, identity: BoundProducerId): boolean | DataflowStop => {
+    const paid = chargeWork(account, 2);
+    if (paid !== null) return paid;
+    const bound = scope.boundProducers[identity];
+    const producer = bound?.id === identity ? scope.producers[bound.producer] : undefined;
+    return producer?.kind === "receiver" && producer.path === null;
+  };
+  const placedFormalField = (mir: MirBody, store: Extract<MirStatement, { readonly kind: "assign" }>, at: MirStatement["tir"],
+    execution: Execution, member: MemberSelection): boolean | DataflowStop => {
+    const initial = chargeWork(account, 2);
+    if (initial !== null) return initial;
+    const { value, tir: node } = store;
+    if (node.body !== at.body || node.node !== at.node || value.kind !== "use" || mir.bindings.kind !== "instantiated") return false;
+    const operand = value.operand;
+    if (operand.kind !== "place") return false;
+    const place = validIndex(operand.place, mir.places.length) ? mir.places[operand.place] : undefined;
+    if (place?.id !== operand.place) return false;
+    const base = place.base;
+    if (base.kind !== "local") return false;
+    const localRead = chargeWork(account, 1);
+    if (localRead !== null) return localRead;
+    const local = validIndex(base.local, mir.locals.length) ? mir.locals[base.local] : undefined;
+    if (local?.id !== base.local) return false;
+    const { role, source } = local;
+    if (role.kind !== "parameter" || source === null) return false;
+    const entered = chargeWork(account, 1);
+    if (entered !== null) return entered;
+    const tir = context.tirBody(execution.instance);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+    if (tir === null || tir.classReceiver === undefined || node.body !== tir.body || source.body !== tir.body) return false;
+    const step = chargeWork(account, 1);
+    if (step !== null) return step;
+    const { index } = role;
+    const params = tir.params;
+    const formal = validIndex(index, params.length) ? params[index] : undefined;
+    if (formal?.id !== node.node) return false;
+    const selected = chargeWork(account, 2);
+    if (selected !== null) return selected;
+    const phase = formal.tsonic;
+    const name = formal.name;
+    const formalLocal = phase.local;
+    if (phase.receiverField === undefined || formalLocal?.body !== node.body || formalLocal.local !== source.local
+      || name.kind !== "Identifier") return false;
+    const spelling = name.text;
+    const admitted = admitBindingIdentity(mir.bindings.bindings, account) ?? admitSelectionIdentity(member, account)
+      ?? chargeWork(account, spelling.length + phase.declaration.length);
+    if (admitted !== null) return admitted;
+    const { decision } = member;
+    const { key, location, origins, selectedDeclarations, primary } = decision;
+    const origin = origins.length === 1 ? origins[0] : undefined;
+    return key.kind === "text" && key.value === spelling && primary === phase.declaration
+      && selectedDeclarations.length === 1 && selectedDeclarations[0] === primary && origin?.kind === "declared" && origin.declaration === primary
+      && location.kind === "data" && location.receiver === "by-reference" && location.check.kind === "none"
+      && (decision.read === null || decision.read === phase.storage) && decision.write === phase.storage
+      && decision.getter === null && decision.setter === null
+      && member.getter === null && member.setter === null && bindingVectorKey(decision.bindings) === bindingVectorKey(mir.bindings.bindings);
+  };
   let completedArena: RelationalArena | null | undefined;
   const resultAnchor = (id: OriginsId): DataflowResult<readonly BoundProducerId[] | null> => {
     if (completedArena === undefined) {
@@ -115,30 +173,53 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const place = validIndex(source.place, mir.places.length) ? mir.places[source.place] : undefined;
-      if (place?.id !== source.place || place.base.kind !== "place" || place.base.projection.kind !== "field"
-        || role.anchor.kind !== "result" || member.decision.write !== place.storage) return false;
-      const field = sameField(member, place.base.projection.member);
+      if (place?.id !== source.place || place.base.kind !== "place" || member.decision.write !== place.storage) return false;
+      const projected = place.base.projection;
+      let field: boolean | DataflowStop = false;
+      if (projected.kind === "field") field = sameField(member, projected.member);
+      else if (projected.kind === "initialization-field" && projected.placement === "formal" && role.anchor.kind === "held") {
+        const at = place.base.tir;
+        if (projected.field.node === at.node && projected.field.owner === member.decision.primary)
+          field = placedFormalField(mir, actual, at, occurrence.execution, member);
+      }
       if (field !== true) return field;
+      if (role.anchor.kind === "held") return receiverProducer(arena, role.anchor.producer);
       const anchor = resultAnchor(role.anchor.value);
       return anchor.kind === "complete" ? anchor.value !== null : anchor;
     }
     if (point.statement !== null) return false;
     const call = block.terminator;
-    if (call.kind !== "call" || call.destination === null) return false;
-    const actual = plainCallSummary(call, context, account, occurrence.execution);
+    if (call.kind !== "call" || call.destination === null && call.callee.kind !== "construction") return false;
+    const actual = call.callee.kind === "construction" ? selectedBodySummary(call.callee.execution, context, account)
+      : plainCallSummary(call, context, account, occurrence.execution);
     if (actual.kind !== "complete") return actual;
-    if (actual.value === null || !actual.value.returns) return false;
+    if (actual.value === null || !actual.value.returns && !actual.value.unwinds) return false;
     const chosen = admitSummaryIdentity(source.summary, account) ?? chargeWork(account, 4);
     if (chosen !== null) return chosen;
     if (summaryKey(actual.value.key) !== summaryKey(source.summary)) return false;
     const cells = actual.value.arena.cells;
     const sourceCell = validIndex(source.cell, cells.length) ? cells[source.cell] : undefined;
-    if (sourceCell?.id !== source.cell || sourceCell.role.kind !== "projected" || sourceCell.role.anchor.kind !== "result"
-      || sourceCell.role.anchor.value !== actual.value.result) return false;
+    if (sourceCell?.id !== source.cell || sourceCell.role.kind !== "projected") return false;
     const path = actual.value.arena.projections[sourceCell.role.path];
     if (path?.id !== sourceCell.role.path || path.parent !== null || path.projection.kind !== "field") return false;
     const same = sameField(member, path.projection.member);
     if (same !== true) return same;
+    if (sourceCell.role.anchor.kind === "held") {
+      const selected = receiverProducer(actual.value.arena, sourceCell.role.anchor.producer);
+      if (selected !== true) return selected;
+      if (role.anchor.kind !== "held" || call.receiver?.kind !== "place" || call.callee.kind !== "construction") return false;
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const place = mir.places[call.receiver.place];
+      const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
+      const bound = arena.boundProducers[role.anchor.producer];
+      const producer = bound?.id === role.anchor.producer ? arena.producers[bound.producer] : undefined;
+      if (producer?.kind === "receiver") return local?.role.kind === "receiver" && producer.path === null;
+      return local?.role.kind === "temporary" && producer?.kind === "allocation" && producer.path === null
+        && producer.at.kind === "node" && producer.at.node.kind === "body" && producer.at.node.value.body === call.tir.body
+        && producer.at.node.value.node === call.tir.node;
+    }
+    if (!actual.value.returns || sourceCell.role.anchor.value !== actual.value.result || call.destination === null) return false;
     const isCallResult = (identity: number): boolean | DataflowStop => {
       const work = chargeWork(account, 2);
       if (work !== null) return work;
