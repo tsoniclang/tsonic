@@ -74,6 +74,10 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const { checkPlacedFormalRead } = await import("./projected-cell-exits.cases.mjs");
     await checkPlacedFormalRead();
   });
+  await suite.test("a returned construction transfers only its own actual receiver contents", async () => {
+    const { checkReturnedConstructionField } = await import("./projected-cell-exits.cases.mjs");
+    await checkReturnedConstructionField();
+  });
   await suite.test("projected exits authenticate the actual result, placed/direct calls and both paid verification frontiers", async () => {
     const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
     const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

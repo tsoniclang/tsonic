@@ -209,6 +209,52 @@ export async function checkPlacedFormalRead() {
   assert.deepEqual(cut.reads, []);
 }
 
+export async function checkReturnedConstructionField() {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { constructor(public flag: boolean) {} }
+    function make(flag: boolean): Box {
+      new Box(!flag);
+      return new Box(flag);
+    }
+    export function run(flag: boolean): boolean { const box = make(flag); return box.flag; }
+  `, ["run"]);
+  const { actual } = await stage(input);
+  const summary = [...actual.summaries.values()].map(answer => answer.value).find(value => !("kind" in value)
+    && value.resultCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
+  const decoded = parseSummary(printSummary(summary));
+  assert.equal(decoded.kind, "parsed");
+  const candidate = decoded.value;
+  const [result] = candidate.resultCells;
+  const cell = candidate.arena.cells[result.cell];
+  assert.equal(cell.role.anchor.kind, "result");
+  assert.equal(cell.role.anchor.value, candidate.result);
+  const returned = candidate.arena.origins[candidate.result];
+  const allocationAt = origin => {
+    if (origin.kind !== "complete" || origin.includesAbsence || origin.producers.length !== 1) return null;
+    const producer = candidate.arena.producers[candidate.arena.boundProducers[origin.producers[0]].producer];
+    return producer.kind === "allocation" && producer.at.kind === "node" && producer.at.node.kind === "body" ? producer.at.node.value : null;
+  };
+  const allocated = allocationAt(returned);
+  const peer = candidate.arena.origins.find(row => {
+    const at = allocationAt(row);
+    return at !== null && at.body === allocated.body && at.node !== allocated.node;
+  });
+  assert.equal(peer !== undefined, true);
+  const mir = actual.mir.get(instanceKey(candidate.key.execution.instance));
+  const call = mir.blocks[cell.occurrence.point.block].terminator;
+  assert.equal(call.callee.kind, "construction");
+  assert.deepEqual(allocated, call.tir);
+  const resources = () => ({ account: createAccount(limits), conditionRefusal: { kind: "refused", diagnostics: [] } });
+  verifyCompleted(verifySummary(candidate, actual.verification, resources()));
+  const crossed = { ...candidate, arena: { ...candidate.arena, origins: candidate.arena.origins.map(row =>
+    row === returned ? { ...row, producers: peer.producers } : row) } };
+  const rejected = verifySummary(crossed, actual.verification, resources());
+  assert.equal(rejected.kind, "complete");
+  assert.equal(rejected.violations.some(row => row.rule === "summary-finite" && row.site.cell === cell.id
+    && row.detail.length === 1 && row.detail[0].kind === "text"
+    && row.detail[0].value === "A projected cell retains its independent completed binding and actual qualified store or application."), true);
+}
+
 export async function checkCrossedReferent() {
   const input = await specimen("let peer:Box; peer = new Box(); peer.flag = choice; item.flag = choice;", "const item = make(choice);");
   const { actual } = await stage(input);

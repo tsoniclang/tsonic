@@ -80,6 +80,46 @@ test("a constructed receiver applies the exact selected virtual execution and pu
   assert.deepEqual(context.arguments, [{ kind: "provided", origins: readArgument.origins }]);
 });
 
+test("a factory receiver takes its virtual target from the actual returned allocation", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      constructor(public flag: boolean) {}
+      read(): boolean { return this.flag; }
+    }
+    function make(flag: boolean): Box { return (new Box(flag)); }
+    export function run(flag: boolean): boolean { return make(flag).read(); }
+  `, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const factory = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";make]"));
+  const reader = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";Box/read]"));
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const statement = caller.tir.root.statements.nodes[0];
+  const actual = statement.expression;
+  const callee = actual.expression.expression;
+  const dependencies = result.value.index.dependencyInventory.dependencies.filter(edge => edge.at.body === caller.tir.body);
+  assert.deepEqual(dependencies.map(edge => [edge.reason, edge.at.node, edge.target.execution.instance.body]).sort(), [
+    ["call", callee.id, factory.tir.body], ["dispatch", actual.id, reader.tir.body],
+  ]);
+  const facts = caller.facts[0];
+  const applied = facts.origins.activations.find(row => row.node === actual.id);
+  const bound = facts.arena.origins[facts.arena.contexts[applied.context].receiver].producers[0];
+  const producer = facts.arena.producers[facts.arena.boundProducers[bound].producer];
+  assert.equal(producer.kind, "call-result");
+  assert.deepEqual(producer.at, { body: caller.tir.body, node: callee.id });
+
+  const borrowed = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `
+    class Box { read(): boolean { return true; } }
+    function same(value: Box): Box { return value; }
+    export function run(value: Box): boolean { return same(value).read(); }
+  `, ["run"]));
+  assert.equal(borrowed.kind, "refused");
+  assert.equal(borrowed.diagnostics.some(row => row.source === "pipeline"
+    && row.message === "The virtual call has no verified construction and placed implementation for its actual receiver."), true);
+});
+
 test("independent dispatch readiness rejects a crossed, omitted or relabelled dependency", async () => {
   const { input, captured, call } = await captureDispatch();
   const account = createAccount(input.limits.dataflow);

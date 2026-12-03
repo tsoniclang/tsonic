@@ -155,6 +155,22 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     }
     return { kind: "complete", value: producers };
   };
+  const anchorMatches = (anchor: ProjectedCell["anchor"], matches: (producer: BoundProducerId) => boolean | DataflowStop): boolean | DataflowStop => {
+    if (anchor.kind === "held") return matches(anchor.producer);
+    const anchored = resultAnchor(anchor.value);
+    if (anchored.kind !== "complete") return anchored;
+    const producers = anchored.value;
+    if (producers === null) return false;
+    for (let index = 0; index < producers.length; index += 1) {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      const producer = producers[index];
+      if (producer === undefined) return false;
+      const sameProducer = matches(producer);
+      if (sameProducer !== false) return sameProducer;
+    }
+    return false;
+  };
   const verifyProjected = (role: ProjectedCell, occurrence: ProjectedCellOccurrence): boolean | DataflowStop => {
     const selected = body(occurrence.execution);
     if (selected.kind !== "complete") return selected;
@@ -207,40 +223,32 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (sourceCell.role.anchor.kind === "held") {
       const selected = receiverProducer(actual.value.arena, sourceCell.role.anchor.producer);
       if (selected !== true) return selected;
-      if (role.anchor.kind !== "held" || call.receiver?.kind !== "place" || call.callee.kind !== "construction") return false;
-      const paid = chargeWork(account, 3);
+      if (call.receiver?.kind !== "place" || call.callee.kind !== "construction"
+        || role.anchor.kind === "result" && !actual.value.returns) return false;
+      const paid = chargeWork(account, 2);
       if (paid !== null) return paid;
       const place = mir.places[call.receiver.place];
       const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
-      const bound = arena.boundProducers[role.anchor.producer];
-      const producer = bound?.id === role.anchor.producer ? arena.producers[bound.producer] : undefined;
-      if (producer?.kind === "receiver") return local?.role.kind === "receiver" && producer.path === null;
-      return local?.role.kind === "temporary" && producer?.kind === "allocation" && producer.path === null
-        && producer.at.kind === "node" && producer.at.node.kind === "body" && producer.at.node.value.body === call.tir.body
-        && producer.at.node.value.node === call.tir.node;
+      const localRole = local?.role.kind;
+      if (localRole !== "receiver" && localRole !== "temporary") return false;
+      return anchorMatches(role.anchor, identity => {
+        const read = chargeWork(account, 2);
+        if (read !== null) return read;
+        const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
+        const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
+        return localRole === "receiver" ? role.anchor.kind === "held" && producer?.kind === "receiver" && producer.path === null
+          : producer?.kind === "allocation" && producer.path === null && producer.at.kind === "node" && producer.at.node.kind === "body"
+            && producer.at.node.value.body === call.tir.body && producer.at.node.value.node === call.tir.node;
+      });
     }
     if (!actual.value.returns || sourceCell.role.anchor.value !== actual.value.result || call.destination === null) return false;
-    const isCallResult = (identity: number): boolean | DataflowStop => {
+    return anchorMatches(role.anchor, identity => {
       const work = chargeWork(account, 2);
       if (work !== null) return work;
       const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
       const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
       return producer?.kind === "call-result" && producer.path === null && producer.at.body === call.tir.body && producer.at.node === call.tir.node;
-    };
-    if (role.anchor.kind === "held") return isCallResult(role.anchor.producer);
-    const anchored = resultAnchor(role.anchor.value);
-    if (anchored.kind !== "complete") return anchored;
-    const producers = anchored.value;
-    if (producers === null) return false;
-    for (let index = 0; index < producers.length; index += 1) {
-      const work = chargeWork(account, 1);
-      if (work !== null) return work;
-      const producer = producers[index];
-      if (producer === undefined) return false;
-      const matches = isCallResult(producer);
-      if (matches !== false) return matches;
-    }
-    return false;
+    });
   };
   for (let index = 0; index < arena.cells.length; index += 1) {
     const step = chargeWork(account, 1);

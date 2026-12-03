@@ -8,7 +8,7 @@ import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir
 import type { DispatchCoverage, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
-import type { TirArgument, TirBody } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirArgument, TirBody } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
@@ -504,12 +504,33 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       }
       return retainDeclared(request, provided, signature, site, scope, item.tsonic, role);
     };
+    let receiverCalls: Map<NodeId, { readonly callee: ResolvedCallee; readonly target: BodyOperation }> | null = null;
+    const selectCallee = (at: NodeRef, callee: ResolvedCallee, use: "occurrence" | "receiver-producer"): SummaryKey | null => {
+      if (receiverCalls !== null) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return null;
+        const ready = receiverCalls.get(at.node);
+        if (ready !== undefined) {
+          if (at.body !== body.body || ready.callee !== callee)
+            return fail("A returned receiver must borrow its exact selected producer call.");
+          return ready.target;
+        }
+      }
+      const ready = calleeAt(at, callee);
+      if (use === "occurrence" || ready?.kind !== "body") return ready;
+      const retained = chargeResultEntries(account, receiverCalls === null ? 3 : 2);
+      if (retained !== null) return null;
+      (receiverCalls ??= new Map()).set(at.node, { callee, target: ready });
+      return ready;
+    };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
-      signatureOf: signature => readSignature(source.types, signature), calleeAt, accessorAt, initializerAt,
+      signatureOf: signature => readSignature(source.types, signature),
+      calleeAt: (at, callee) => selectCallee(at, callee, "occurrence"), accessorAt, initializerAt,
       virtualAt: (at, call, application) => {
         const setup = chargeResultEntries(account, 2);
         if (setup !== null) return setup;
         const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit,
+          receiverCallAt: (at, callee) => selectCallee(at, callee, "receiver-producer"),
           memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null }, body, at, call, application);
         if (resolved.kind !== "complete") return resolved;
         const { instance, signature, authored, decision } = resolved.value;

@@ -3,13 +3,13 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { UnitRequest } from "../diag/contract.js";
 import { hostDiagnosticCode, throwInvariant } from "../diag/index.js";
 import type { NodeId, NodeRef } from "../ids/contract.js";
-import type { CallExpression, HirApplication, HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { CallExpression, CheckedPhase, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ClassMethodSlot, RuleTable } from "../ir-infer/contract.js";
-import type { ExecutionDispatchAt } from "../ir-facts/contract.js";
+import type { ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
-import type { TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
 import type { BodyInstance, Execution, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, readType } from "../ir-types/index.js";
+import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, readSignature, readType } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
@@ -55,6 +55,7 @@ interface DispatchDeps {
   readonly sources: CheckedSourceViews;
   readonly readDeclared: (request: SignatureRequest) => Signature | null;
   readonly memberInventory: (node: NodeId) => MemberInventory | null;
+  readonly receiverCallAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
   readonly correspond: RuleTable<never>["correspondImplementation"];
   readonly unit: UnitRequest;
 }
@@ -68,6 +69,60 @@ interface VirtualDispatch {
 
 const sameEndpoint = (left: HirCallableEndpoint, right: HirCallableEndpoint): boolean =>
   left.role === right.role && left.signature === right.signature && left.declaration === right.declaration && left.body === right.body;
+
+function capturedAllocation(node: NewExpression<CheckedPhase>): HirConstructSelection | null {
+  const fact = node.tsonic.application;
+  return fact.kind === "available" && fact.value.kind === "construct" ? fact.value.selection : null;
+}
+
+function returnedAllocation(deps: DispatchDeps, at: NodeRef, producer: CallExpression<TypedPhase>):
+  DataflowResult<HirConstructSelection | null> {
+  const { account, sources, source } = deps;
+  const initial = chargeWork(account, 2);
+  if (initial !== null) return initial;
+  const phase = producer.tsonic;
+  if (!("application" in phase)) return { kind: "complete", value: null };
+  const application = phase.application;
+  if (application.kind !== "decided") return { kind: "complete", value: null };
+  const selected = application.decision;
+  if ("kind" in selected) return { kind: "complete", value: null };
+  const { callee } = selected;
+  if (callee.activation === null) return { kind: "complete", value: null };
+  const target = deps.receiverCallAt(at, callee);
+  const stopped = accountFailure(account);
+  if (stopped !== null) return stopped;
+  if (target?.kind !== "body") return { kind: "complete", value: null };
+  const body = target.execution.instance.body;
+  const entered = chargeWork(account, 3 + body.length);
+  if (entered !== null) return entered;
+  const checked = sources.bodies.get(body);
+  if (checked === undefined) return { kind: "complete", value: null };
+  const { root, owner } = checked;
+  const decision = callee.decision;
+  if (root.kind !== "Block" || owner !== decision.api.declaration || checked.body !== body
+    || checked.asynchronous || checked.generator) return { kind: "complete", value: null };
+  const statements = root.statements.nodes;
+  if (statements.length !== 1) return { kind: "complete", value: null };
+  const statement = chargeWork(account, 1);
+  if (statement !== null) return statement;
+  const actual = statements[0];
+  if (actual?.kind !== "ReturnStatement" || actual.parent !== root.id) return { kind: "complete", value: null };
+  let value = actual.expression;
+  if (value === null) return { kind: "complete", value: null };
+  while (value.kind === "ParenthesizedExpression") {
+    const wrapper = chargeWork(account, 1);
+    if (wrapper !== null) return wrapper;
+    value = value.expression;
+  }
+  if (value.kind !== "NewExpression") return { kind: "complete", value: null };
+  const read = chargeWork(account, 3 + body.length);
+  if (read !== null) return read;
+  if (sources.nodeOf({ kind: "body", value: { body, node: value.id } }) !== value) return { kind: "complete", value: null };
+  const allocated = capturedAllocation(value);
+  const signature = readSignature(source.types, decision.completion.signature);
+  return { kind: "complete", value: allocated !== null && allocated.instance === signature.result
+    && phase.type === signature.result ? allocated : null };
+}
 
 export function resolveVirtualDispatch(deps: DispatchDeps, body: TirBody, at: NodeRef, call: CallExpression<TypedPhase>,
   application: TirVirtualApplication): DataflowResult<VirtualDispatch> {
@@ -129,42 +184,47 @@ export function resolveVirtualDispatch(deps: DispatchDeps, body: TirBody, at: No
     receiver = receiver.expression;
     typedReceiver = typedReceiver.expression;
   }
-  if (receiver.kind !== "NewExpression") return unproved();
+  if (receiver.kind !== "NewExpression" && receiver.kind !== "CallExpression") return unproved();
   const allocationRead = read(2 + caller.length);
   if (allocationRead !== null) return allocationRead;
-  if (typedReceiver.kind !== "NewExpression" || typedReceiver.id !== receiver.id
+  if (typedReceiver.kind !== receiver.kind || typedReceiver.id !== receiver.id
     || sources.nodeOf({ kind: "body", value: { body: caller, node: receiver.id } }) !== receiver)
     return crossed();
-  const allocationFact = receiver.tsonic.application;
-  const allocation = allocationFact.kind === "available" ? allocationFact.value : null;
-  if (allocation?.kind !== "construct") return unproved();
-  const reached = allocation.selection;
+  let reached: HirConstructSelection | null;
+  if (receiver.kind === "NewExpression" && typedReceiver.kind === "NewExpression") reached = capturedAllocation(receiver);
+  else if (typedReceiver.kind === "CallExpression") {
+    const returned = returnedAllocation(deps, { body: caller, node: receiver.id }, typedReceiver);
+    if (returned.kind !== "complete") return returned;
+    reached = returned.value;
+  } else return crossed();
   if (reached === null) return unproved();
-  const constructedPhase = typedReceiver.tsonic;
-  const constructed = constructedPhase.classConstruction;
-  const construction = constructed.decision;
-  if (construction.execution.kind !== "allocation") return unproved();
   const { carrier, decision } = callee;
-  const selected = construction.selection;
   const { targetClass, instance } = reached;
-  const constructedClass = selected.targetClass;
   const owner = targetClass.owner;
-  const selectedOwner = constructedClass.owner;
-  const receiverClass = constructed.receiver.declaration;
-  const originalConstructor = reached.originalOwner;
-  const selectedConstructor = selected.originalOwner;
-  const classRead = read(5 + owner.length + selectedOwner.length + receiverClass.owner.length
-    + originalConstructor.owner.length + selectedConstructor.owner.length);
-  if (classRead !== null) return classRead;
+  let shapeWork = 5 + owner.length;
+  if (typedReceiver.kind === "NewExpression") {
+    const constructedPhase = typedReceiver.tsonic;
+    const { decision: construction, receiver: actual } = constructedPhase.classConstruction;
+    if (construction.execution.kind !== "allocation") return unproved();
+    const selected = construction.selection;
+    const selectedClass = selected.targetClass;
+    shapeWork += selectedClass.owner.length + actual.declaration.owner.length + reached.originalOwner.owner.length + selected.originalOwner.owner.length;
+    const selectedRead = read(shapeWork);
+    if (selectedRead !== null) return selectedRead;
+    if (selectedClass.owner !== owner || selectedClass.node !== targetClass.node
+      || actual.declaration.owner !== owner || actual.declaration.node !== targetClass.node
+      || selected.originalOwner.owner !== reached.originalOwner.owner || selected.originalOwner.node !== reached.originalOwner.node
+      || selected.originalSignature !== reached.originalSignature || selected.instance !== instance
+      || constructedPhase.type !== instance || actual.storage !== instance)
+      return unproved();
+  } else {
+    const selectedRead = read(shapeWork);
+    if (selectedRead !== null) return selectedRead;
+  }
   const klass = sources.nodeOf({ kind: "item", value: targetClass });
   const term = readType(source.types, instance);
   if (klass?.kind !== "ClassDeclaration" && klass?.kind !== "ClassExpression" || klass.tsonic.definition !== owner
-    || term.kind !== "declared" || term.facet !== "instance" || term.extent !== null || term.definition !== owner
-    || selectedOwner !== owner || constructedClass.node !== targetClass.node
-    || receiverClass.owner !== owner || receiverClass.node !== targetClass.node
-    || selectedConstructor.owner !== originalConstructor.owner || selectedConstructor.node !== originalConstructor.node
-    || selected.originalSignature !== reached.originalSignature || selected.instance !== instance
-    || constructedPhase.type !== instance || constructed.receiver.storage !== instance || carrier !== instance)
+    || term.kind !== "declared" || term.facet !== "instance" || term.extent !== null || term.definition !== owner || carrier !== instance)
     return unproved();
 
   const slotRead = read(2);
