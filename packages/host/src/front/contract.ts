@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, DefinitionSegment, LibraryExportIdentity, LibraryModuleIdentity, ModuleId, NodeId, Origin, SourceNodeRef, RawCandidateListId, RawComponentId,
   RawDataLayoutId, RawMemberTableId, RawMemoryFieldId, RawMemoryLayoutId, RawSignatureId, RawSymbolId, RawTypeId, TyId } from "../ids/contract.js";
 import type { CheckedClassDescription, DeclaredFacet, DeclaredMemberArms, IntrinsicMemberOrigin, MemberDescriptionRecipe, NativePrimitive, PassingMode, TypeEvidence, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
-import type { CheckedPhase, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
+import type { CheckedPhase, ForOfStatement, HirModule, HirModuleBinding, HirModuleExport, IntrinsicValueResolution, ModuleEvaluation, NativeArrayAnnotation, PropertyAccessExpression, SourceFile, SyntaxKind, SyntaxPhase } from "../ir-hir/contract.js";
 import type { LibraryModuleModel, WellKnownSymbol } from "../libraries/contract.js";
 import type { ExtensionReferenceEntry, ImportPreparation, PreparedSource, ProjectSnapshot, SourcePreparationInput } from "../snapshot/contract.js";
 import type { CompilerPreparation, ExtensionTable, OpenedProgram } from "./handles.js";
@@ -609,6 +609,7 @@ export interface RawIteratorCall {
   readonly member: RawNodeRef;
   readonly declaration: RawNodeRef;
   readonly signature: RawSignatureId;
+  readonly declaringApplication: RawTypeId | null;
 }
 
 export interface RawIteratorRead {
@@ -941,21 +942,32 @@ export type CaptureModules = (
 
 export type CaptureProgramModules = (deps: CaptureDeps, program: CheckedProgram) => ProgramModuleSet;
 
-export interface NativeArrayMemberSource {
-  readonly node: PropertyAccessExpression<CheckedPhase>;
+export interface NativeArrayApplicationSource {
   readonly carrier: TyId;
   readonly readonly: boolean;
   readonly element: TyId;
   readonly application:
     | { readonly kind: "single"; readonly declaration: DefId; readonly parameter: DefId }
     | { readonly kind: "group"; readonly evidence: RawInterfaceGroupEvidence };
+}
+
+export interface NativeArrayMemberSource extends NativeArrayApplicationSource {
+  readonly role: "member";
+  readonly node: PropertyAccessExpression<CheckedPhase>;
   readonly arms: DeclaredMemberArms;
+}
+
+export interface NativeArrayIteratorSource extends NativeArrayApplicationSource {
+  readonly role: "iterator-acquire";
+  readonly node: ForOfStatement<CheckedPhase>;
+  readonly declaration: DefId;
 }
 
 export interface LoweredModule {
   readonly module: HirModule;
   readonly nativeArrayAnnotationOf: (node: NodeId) => NativeArrayAnnotation | null;
   readonly nativeArrayMemberOf: (node: NodeId) => NativeArrayMemberSource | null;
+  readonly nativeArrayIteratorOf: (node: NodeId) => NativeArrayIteratorSource | null;
   readonly interfaceDescriptions: readonly { readonly ordinal: number; readonly recipe: MemberDescriptionRecipe }[];
   readonly classDescriptions: readonly CheckedClassDescription[];
 }

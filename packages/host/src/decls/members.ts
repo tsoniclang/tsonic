@@ -3,7 +3,7 @@ import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
   readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
-import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionRecipe,
+import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, ConstructorCorrespondence,
   Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
@@ -12,7 +12,7 @@ import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
 type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
 type NominalType = DeclaredType | Extract<TypeTerm, { readonly kind: "self" }>;
-type BoundDescription = { readonly recipe: MemberDescriptionRecipe; readonly bindings: BindingVector };
+type BoundDescription = { readonly description: CheckedClassDescription | CheckedInterfaceDescription; readonly bindings: BindingVector };
 
 function ready<Value>(value: Value): Result<Value> { return { kind: "ok", value, diagnostics: [] }; }
 
@@ -44,7 +44,7 @@ function interfaceBindings(deps: DeclsDeps, term: DeclaredType, unit: UnitReques
 
 function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (position: number) => TyId | undefined,
   admit: () => Result<never> | null): Result<BoundDescription> {
-  const { group, recipe } = selected;
+  const { group } = selected;
   const classBindings: TypeBinding[] = [];
   const capturedBindings: TypeBinding[] = [];
   for (let position = 0; position < group.slots.length; ++position) {
@@ -62,7 +62,7 @@ function bindInterfaceSlots(selected: CheckedInterfaceDescription, argumentAt: (
       bindings.push({ kind: "bound", parameter, type });
     }
   }
-  return ready({ recipe, bindings: { classBindings, capturedBindings, methodBindings: [], selfBindings: [] } });
+  return ready({ description: selected, bindings: { classBindings, capturedBindings, methodBindings: [], selfBindings: [] } });
 }
 
 function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<BoundDescription> {
@@ -85,7 +85,7 @@ function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType,
       || scope.selfOwners.at(-1) !== definition || selected.parameters.length !== scope.classParameters.length
       || selected.parameters.some((parameter, position) => parameter !== scope.classParameters[position]))
       throw new TypeError("decls: a lexical receiver must retain its actual class and rigid source binding scope");
-    return ready({ recipe: selected.recipe, bindings: rigidBindings(scope) });
+    return ready({ description: selected, bindings: rigidBindings(scope) });
   }
   const reserve = admitTypePublicationStep(deps.typeWork, 1, term.facet === "instance" ? 5 : 2);
   if (reserve !== null) return refuseTypeConstruction(deps.typeWork, reserve, selected.recipe.origin, unit);
@@ -101,7 +101,7 @@ function descriptionBindings(deps: DeclsDeps, receiver: TyId, term: NominalType,
     if (parameter === undefined || type === undefined) throw new TypeError("decls: a class description must retain every actual argument");
     classBindings.push({ kind: "bound", parameter, type });
   }
-  return ready({ recipe: selected.recipe, bindings: { classBindings, capturedBindings: [], methodBindings: [],
+  return ready({ description: selected, bindings: { classBindings, capturedBindings: [], methodBindings: [],
     selfBindings: term.facet === "instance" ? [{ kind: "bound", owner: term.definition, type: receiver }] : [] } });
 }
 
@@ -119,7 +119,7 @@ function bindMemberValues(deps: DeclsDeps, values: MemberTypes, selected: BoundD
   if (read !== null) roots.push(read);
   if (write !== null && write !== read) roots.push(write);
   const result = finishTypeTransform(deps, substitute(deps.types, roots, selected.bindings, deps.typeExpansion, deps.typeWork),
-    selected.recipe.origin, unit);
+    selected.description.recipe.origin, unit);
   if (result.kind === "refused") return result;
   const at = (position: number): TyId => {
     const value = result.value[position];
@@ -249,13 +249,13 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     throw new TypeError("decls: an accessor needs its actual nominal receiver application");
   const bound = descriptionBindings(deps, receiverType, carrier, unit);
   if (bound.kind === "refused") return bound;
-  return bindNominalEndpoint(input, endpoint, declaration.parent, checkedDeclaration.parent, receiverType, carrier, bound.value, "accessor",
+  return bindNominalEndpoint(input, endpoint, declaration.parent, checkedDeclaration.parent, receiverType, bound.value, "accessor",
     admit, stopped, (request, qualifiedUnit) =>
       ready({ kind: "qualified", arm: { selection, endpoint, request, unit: qualifiedUnit } }));
 };
 
 function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marker>, endpoint: HirCallableEndpoint,
-  parent: NodeId | null, declaringOwner: DefId | null, receiverType: TyId, carrier: NominalType, bound: BoundDescription,
+  parent: NodeId | null, declaringOwner: DefId | null, receiverType: TyId, bound: BoundDescription,
   role: "accessor" | "iterator method",
   admit: (work?: number, retained?: number) => TypePublicationStop | null, stopped: (stop: TypePublicationStop) => Result<never>,
   finish: (request: SignatureRequest, qualifiedUnit: UnitRequest) => Result<Value>): Result<Value> {
@@ -279,16 +279,13 @@ function bindNominalEndpoint<Value, Marker>(input: MemberQualificationDeps<Marke
     if (interfaceNode?.kind !== "InterfaceDeclaration" || interfaceNode.id !== ownerRef.value.node || interfaceNode.tsonic.definition !== owner)
       throw new TypeError(`decls: an ${role} Self needs its actual declaring interface`);
     let fragment = false;
-    if (carrier.kind === "declared" && carrier.facet === "instance") {
-      const selectedOwner = carrier.definition;
-      const paid = admit(1 + selectedOwner.length + owner.length);
-      if (paid !== null) return stopped(paid);
-      fragment = selectedOwner === owner;
-    } else if (carrier.kind === "merged-interface") {
-      for (let position = 0; position < carrier.definitions.length; ++position) {
+    const description = bound.description;
+    if ("group" in description) {
+      const definitions = description.group.definitions;
+      for (let position = 0; position < definitions.length; ++position) {
         const acquire = admit();
         if (acquire !== null) return stopped(acquire);
-        const actual = carrier.definitions[position];
+        const actual = definitions[position];
         if (actual === undefined) throw new TypeError(`decls: a merged ${role} must retain each actual receiver fragment`);
         const compare = admit(actual.length + owner.length);
         if (compare !== null) return stopped(compare);
@@ -352,7 +349,8 @@ export const qualifyIteratorCall: QualifyIteratorCall = (input, selection, unit)
   if (original === null) return ready({ kind: "unavailable" });
   const receiver = role === "acquire" ? iterable : readSignature(deps.types, execution.acquire.signature).result;
   const carrier = readType(deps.types, receiver);
-  if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self")
+  if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self"
+    && !(carrier.kind === "array" && role === "acquire"))
     return ready({ kind: "unavailable" });
   const choice = admit(3);
   if (choice !== null) return stopped(choice);
@@ -379,9 +377,24 @@ export const qualifyIteratorCall: QualifyIteratorCall = (input, selection, unit)
     if (formal === undefined || formal.kind !== "rest" && !formal.acceptsOmission)
       return ready({ kind: "unavailable" });
   }
-  const bound = descriptionBindings(deps, receiver, carrier, unit);
+  let bound: Result<BoundDescription>;
+  if (carrier.kind === "array") {
+    const source = deps.checkedArrayIteratorOf(selection, admit);
+    if (source.kind === "resource-limit") return stopped(source);
+    if (source.kind === "unavailable") return ready({ kind: "unavailable" });
+    const paid = admit(4);
+    if (paid !== null) return stopped(paid);
+    const { value } = source;
+    if (value.loop !== loop || value.carrier !== receiver || value.element !== carrier.element || value.readonly !== carrier.readonly
+      || value.declaration !== reference.owner)
+      throw new TypeError("decls: an array iterator method requires its own checked acquisition and interface application");
+    bound = bindInterfaceSlots(value.description, position => position === 0 ? carrier.element : undefined, () => {
+      const stop = admit();
+      return stop === null ? null : stopped(stop);
+    });
+  } else bound = descriptionBindings(deps, receiver, carrier, unit);
   if (bound.kind === "refused") return bound;
-  const inventory = bound.value.recipe.inventory(unit);
+  const inventory = bound.value.description.recipe.inventory(unit);
   if (inventory.kind === "refused") return inventory;
   const optional = close?.kind === "optional";
   let matched = false;
@@ -408,9 +421,23 @@ export const qualifyIteratorCall: QualifyIteratorCall = (input, selection, unit)
     }
   }
   if (!matched) return ready({ kind: "unavailable" });
+  const applicationRead = admit();
+  if (applicationRead !== null) return stopped(applicationRead);
+  const application = original.declaringApplication;
+  let lexical = bound.value;
+  if (application !== null) {
+    const paid = admit();
+    if (paid !== null) return stopped(paid);
+    const ancestor = readType(deps.types, application);
+    if (ancestor.kind !== "merged-interface" && (ancestor.kind !== "declared" || ancestor.facet !== "instance"))
+      throw new TypeError("decls: an inherited iterator method needs its actual declaring interface application");
+    const selected = interfaceBindings(deps, ancestor, unit);
+    if (selected.kind === "refused") return selected;
+    lexical = selected.value;
+  }
   const next = admit(1, 3);
   if (next !== null) return stopped(next);
-  return bindNominalEndpoint(input, endpoint, declaration.parent, checked.parent, receiver, carrier, bound.value, "iterator method", admit,
+  return bindNominalEndpoint(input, endpoint, declaration.parent, checked.parent, receiver, lexical, "iterator method", admit,
     stopped, (request, qualifiedUnit) => ready({ kind: "qualified",
       call: { selection, original, receiver, optional, endpoint, request, unit: qualifiedUnit } }));
 };
@@ -482,7 +509,7 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInv
 function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<MemberInventory> {
   const selected = descriptionBindings(deps, receiver, term, unit);
   if (selected.kind === "refused") return selected;
-  const { recipe, bindings } = selected.value;
+  const { description: { recipe }, bindings } = selected.value;
   const rows = recipe.inventory(unit);
   if (rows.kind === "refused") return rows;
   const row = rows.value;
@@ -585,7 +612,7 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
       return stopped === null ? null : refuseTypeConstruction(deps.typeWork, stopped, selector.origin, unit);
     });
     if (selected.kind === "refused") return settle(selected);
-    const values = selected.value.recipe.member(unit, arms, request.access);
+    const values = selected.value.description.recipe.member(unit, arms, request.access);
     if (values.kind === "refused") return settle(values);
     if (values.value.access !== request.access)
       throw new TypeError("decls: a selected native member must retain its exact requested access");
@@ -595,7 +622,7 @@ export const memberTypeOf: MemberTypeOf = (deps, request) => {
   if (receiver.kind === "merged-interface" || receiver.kind === "declared" || receiver.kind === "self") {
     const selected = descriptionBindings(deps, request.receiver, receiver, unit);
     if (selected.kind === "refused") return settle(selected);
-    const values = selected.value.recipe.member(unit, selector, request.access);
+    const values = selected.value.description.recipe.member(unit, selector, request.access);
     if (values.kind === "refused") return settle(values);
     if (values.value.access !== request.access) throw new TypeError("decls: a selected nominal member must retain its exact requested access");
     return settle(bindMemberValues(deps, values.value, selected.value, unit));

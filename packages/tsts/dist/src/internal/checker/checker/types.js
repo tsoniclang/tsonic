@@ -25,7 +25,7 @@ import { CombineSurrogatePairs } from "../../stringutil/util.js";
 import { ParseValidBigInt } from "../../jsnum/pseudobigint.js";
 import { AnyToString } from "../../evaluator/evaluator.js";
 import { IsExternalModuleNameRelative } from "../../tspath/path.js";
-import { Checker_instantiateTypeWithAliasAndCapture } from "./symbols.js";
+import { Checker_instantiateTypeWithAliasAndCapture, readIteratorMethodApplication } from "./symbols.js";
 import { Checker_getConditionalTypeInstantiationWithCapture } from "./inference.js";
 import { TypeMapper_Map, appendTypeMapping, Checker_combineTypeMappers, newSimpleTypeMapper, prependTypeMapping } from "../mapper.js";
 import { Checker_createNormalizedTupleTypeEx, Checker_createTypeReferenceEx, Checker_addDiagnostic } from "../checker.js";
@@ -1687,8 +1687,9 @@ function checkedIteratorCall(checker, receiverType, symbol, signature, resultTyp
     const memberDeclaration = iteratorMemberDeclaration(checker, symbol);
     if (memberDeclaration === undefined)
         return undefined;
+    const declaringApplication = readIteratorMethodApplication(checker, receiverType, symbol);
     admitNativeChecker(checker, "retained");
-    return { receiverType, symbol, memberDeclaration, declaration, signature, resultType };
+    return { receiverType, declaringApplication, symbol, memberDeclaration, declaration, signature, resultType };
 }
 function checkedIteratorRead(checker, symbol, type) {
     const declaration = iteratorMemberDeclaration(checker, symbol);

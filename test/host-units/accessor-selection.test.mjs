@@ -231,7 +231,7 @@ test("accessor qualification keeps the actual getter and setter independent at t
   const declarations = work => ({ modules: source.modules, types: source.types, typeWork: work,
     typeExpansion: input.limits.instantiation.typeExpansion, bindingScopeOf: definition => source.descriptions.get(definition).generics,
     interfaceDescriptionOf: source.interfaceDescriptionOf, classDescriptionOf: source.classDescriptionOf,
-    checkedArrayMemberOf: source.checkedArrayMemberOf });
+    checkedArrayMemberOf: source.checkedArrayMemberOf, checkedArrayIteratorOf: source.checkedArrayIteratorOf });
   const receiver = callable.parameters.nodes[0].type.tsonic.type.value;
   const inventory = decls.membersOf(declarations(source.typeWork), receiver).value;
   assert.equal(inventory.kind, "ok");

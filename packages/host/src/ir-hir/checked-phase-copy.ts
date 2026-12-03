@@ -391,8 +391,11 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function iteratorCall(row: HirIteratorCall): SyntaxCopyResult<HirIteratorCall, Stop> {
-    return admit(3, 1, () => following(project.signature(row.signature), signature =>
-      copied({ signature, member: row.member, declaration: row.declaration })));
+    return admit(4, 1, () => following(project.signature(row.signature), signature => {
+      const original = row.declaringApplication;
+      return following<TyId | null, HirIteratorCall, Stop>(original === null ? copied(null) : project.type(original), declaringApplication =>
+        copied({ signature, member: row.member, declaration: row.declaration, declaringApplication }));
+    }));
   }
 
   function iteratorRead(row: HirIteratorRead): SyntaxCopyResult<HirIteratorRead, Stop> {

@@ -9,7 +9,7 @@ import { admitTypePublicationStep } from "../ir-types/index.js";
 import { sameSource } from "./bindings.js";
 import type {
   RawAtomicIteration, RawFact, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawNodeRef,
-  RawProtocol, RawProtocolCapture, RawSynchronousIteratorExecution,
+  RawIterationSelection, RawProtocol, RawProtocolCapture, RawSynchronousIteratorExecution,
 } from "./contract.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
 import { convertRawType, signatureOf } from "./type-conversion.js";
@@ -35,14 +35,19 @@ function item(conversion: TypeConversion, reference: RawNodeRef): Selection<Item
 }
 
 function iteratorCall(conversion: TypeConversion, raw: RawIteratorCall): Selection<HirIteratorCall> {
-  const stop = admitTypePublicationStep(conversion.typeWork, 3, 1);
+  const stop = admitTypePublicationStep(conversion.typeWork, 4, 1);
   if (stop !== null) return stop;
   const member = item(conversion, raw.member);
   if (member.kind !== "complete") return member;
   const declaration = item(conversion, raw.declaration);
   if (declaration.kind !== "complete") return declaration;
   const signature = signatureOf(conversion, raw.signature);
-  return signature.kind === "complete" ? complete({ member: member.value, declaration: declaration.value, signature: signature.value }) : signature;
+  if (signature.kind !== "complete") return signature;
+  const declaring = raw.declaringApplication;
+  const application = declaring === null ? complete(null) : iterationType(conversion, declaring);
+  return application.kind === "complete"
+    ? complete({ member: member.value, declaration: declaration.value, signature: signature.value, declaringApplication: application.value })
+    : application;
 }
 
 function iteratorRead(conversion: TypeConversion, raw: RawIteratorRead): Selection<HirIteratorRead> {
@@ -185,17 +190,19 @@ function selectedIteration(conversion: TypeConversion, raw: Extract<RawProtocol,
   return mechanism.kind === "complete" ? complete({ subject, iterable: iterable.value, element: element.value, mechanism: mechanism.value }) : mechanism;
 }
 
-export function lowerForOfIteration(conversion: TypeConversion, indexes: ReadonlyMap<NodeId, RawProtocolCapture> | null,
-  statement: NodeId, expression: NodeId, receiver: () => RawFact<RawTypeId> | undefined): ConversionResult<CapturedFact<HirIteration>> {
+export function lowerForOfIteration<Value>(conversion: TypeConversion, indexes: ReadonlyMap<NodeId, RawProtocolCapture> | null,
+  statement: NodeId, expression: NodeId, receiver: () => RawFact<RawTypeId> | undefined,
+  finish: (iteration: CapturedFact<HirIteration>, original: RawIterationSelection | null) => ConversionResult<Value>,
+): ConversionResult<Value> {
   const stop = admitTypePublicationStep(conversion.typeWork, 2, 1);
   if (stop !== null) return stop;
   const row = indexes?.get(statement);
   if (row === undefined) {
     const source = receiver();
-    return source?.kind === "unavailable" ? complete(source) : throwInvariant(invalidIteration);
+    return source?.kind === "unavailable" ? finish(source, null) : throwInvariant(invalidIteration);
   }
   const receipt = row.fact;
-  if (receipt.kind === "unavailable") return complete(receipt);
+  if (receipt.kind === "unavailable") return finish(receipt, null);
   const raw = receipt.value;
   if (raw?.kind !== "iteration") return throwInvariant(invalidIteration);
   const identity = admitTypePublicationStep(conversion.typeWork, 3);
@@ -204,6 +211,8 @@ export function lowerForOfIteration(conversion: TypeConversion, indexes: Readonl
   if (raw.form !== "for-of" || !sameSource(raw.occurrence, { module, node: statement }) ||
     !sameSource(raw.operand, { module, node: expression })) return throwInvariant(invalidIteration);
   const result = selectedIteration(conversion, raw, expression);
-  if (result.kind === "unavailable") return complete(result);
-  return result.kind === "complete" ? complete({ kind: "available", value: result.value }) : result;
+  if (result.kind === "unavailable") return finish(result, null);
+  return result.kind === "complete" && raw.selection.kind === "available"
+    ? finish({ kind: "available", value: result.value }, raw.selection.value)
+    : result.kind === "complete" ? throwInvariant(invalidIteration) : result;
 }

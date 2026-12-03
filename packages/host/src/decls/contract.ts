@@ -1,7 +1,7 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
-import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
+import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
@@ -118,6 +118,21 @@ export type CheckedArrayMemberOf = (selection: CheckedMemberSelector,
   | { readonly kind: "unavailable" }
   | TypePublicationStop;
 
+export interface CheckedArrayIterator {
+  readonly loop: ForOfStatement<CheckedPhase>;
+  readonly carrier: TyId;
+  readonly element: TyId;
+  readonly readonly: boolean;
+  readonly description: CheckedInterfaceDescription;
+  readonly declaration: DefId;
+}
+
+export type CheckedArrayIteratorOf = (selection: IteratorCallRequest,
+  admit: (work: number, records: number) => TypePublicationStop | null) =>
+  | { readonly kind: "complete"; readonly value: CheckedArrayIterator }
+  | { readonly kind: "unavailable" }
+  | TypePublicationStop;
+
 export interface HeritageOfDeps {
   readonly types: TypeInterner;
   readonly typeWork: TypePublicationWork;
@@ -146,6 +161,7 @@ export interface DeclsDeps {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
+  readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
 }
 
 /** Part 1, `describeDefinitions`: one verified checked module and its ready scope and export projections. */

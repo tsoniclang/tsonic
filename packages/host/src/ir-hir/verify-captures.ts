@@ -51,7 +51,8 @@ export function createHirSchema(): HirSchema {
   const syntaxRange: HirRecordShape = hirRecord("TextRange", range);
   const commentKinds: readonly string[] = (["SingleLineCommentTrivia", "MultiLineCommentTrivia"]);
   const commentFields: readonly HirField[] = ([...range, ["hasTrailingNewLine", "boolean"]]);
-  const iteratorCall = hirRecord("HirIteratorCall", [["member", "ItemNodeRef"], ["declaration", "ItemNodeRef"], ["signature", "SigId"]]);
+  const iteratorCall = hirRecord("HirIteratorCall", [["member", "ItemNodeRef"], ["declaration", "ItemNodeRef"], ["signature", "SigId"],
+    ["declaringApplication", hirNullable("TyId")]]);
   const iteratorRead = hirRecord("HirIteratorRead", [["declaration", "ItemNodeRef"], ["type", "TyId"]]);
   const resultArm = hirRecord("HirIteratorResultArm", [["type", "TyId"], ["done",
     hirChoice(hirVariant("absent", []), hirVariant("read", [["member", iteratorRead], ["optional", "boolean"]]))],

@@ -126,8 +126,9 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
     const member = read("member", readers().record_8);
     const declaration = read("declaration", readers().record_8);
     const signature = read("signature", readers().identity_sig);
-    return { fields: [member, declaration, signature], value: () => ({
-      member: member.value(), declaration: declaration.value(), signature: signature.value(),
+    const declaringApplication = read("declaringApplication", unionReader<Ids.TyId | null>(() => [readers().identity_t, readers().scalar_null]));
+    return { fields: [member, declaration, signature, declaringApplication], value: () => ({
+      member: member.value(), declaration: declaration.value(), signature: signature.value(), declaringApplication: declaringApplication.value(),
     }) };
   });
   const iteratorRead = recordReader<Hir.HirIteratorRead>("HirIteratorRead", read => {

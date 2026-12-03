@@ -40,6 +40,18 @@ test("selected iterator calls qualify their actual receiver and endpoint without
       for (const value of input) { return value; }
       return false;
     }
+    export function immutable(input: readonly boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function peer(input: readonly boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
+    export function mutable(input: boolean[]): boolean {
+      for (const value of input) { return value; }
+      return false;
+    }
   `);
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
@@ -60,7 +72,7 @@ test("selected iterator calls qualify their actual receiver and endpoint without
   const limits = { maximumWork: 100000, maximumCreatedRecords: 100000 };
   const read = (qualification, request) => declarations.qualifyIteratorCall(qualification, request,
     { query: "qualifyIteratorCall", key: [request.occurrence.body, request.occurrence.node, request.role] });
-  const [concrete, structural] = functions;
+  const [concrete, structural, immutable, peer, mutable] = functions;
   for (const callable of functions) {
     const loop = callable.body.statements.nodes[0];
     const iteration = loop.tsonic.iteration.value;
@@ -85,8 +97,41 @@ test("selected iterator calls qualify their actual receiver and endpoint without
       assert.equal(bound.endpoint.role, callable === concrete ? "api-body" : "api-signature");
       assert.equal(bound.endpoint.body === null, callable !== concrete);
       assert.equal(bound.optional, role === "close");
+      if (callable !== concrete && callable !== structural && role !== "acquire") {
+        const actual = bound.original.declaringApplication;
+        assert.notEqual(actual, null);
+        const lexical = fixture.types.readType(checked.types, actual);
+        assert.equal(lexical.kind, "declared");
+        const method = checked.checked.nodeOf({ kind: "item", value: bound.original.declaration });
+        assert.equal(lexical.definition, method.tsonic.parent);
+        const { bindings } = bound.request.bindings;
+        assert.deepEqual(bindings.classBindings.map(row => row.type), lexical.arguments);
+        assert.equal(bindings.selfBindings[0].type, bound.receiver);
+      }
     }
   }
+  const arrayRequest = qualities(immutable, "acquire");
+  const peerRequest = qualities(peer, "acquire");
+  const mutableRequest = qualities(mutable, "acquire");
+  const receipt = key => checked.checkedArrayIteratorOf(key, () => null).value;
+  assert.equal(receipt(arrayRequest).carrier, receipt(peerRequest).carrier);
+  assert.notEqual(receipt(arrayRequest).declaration, receipt(mutableRequest).declaration);
+  const crossed = declarationsOf(fixture.types.createTypePublicationWork(limits));
+  assert.throws(() => read({
+    ...crossed,
+    declarations: { ...crossed.declarations,
+      checkedArrayIteratorOf: (_selection, admit) => checked.checkedArrayIteratorOf(peerRequest, admit) },
+  }, arrayRequest), /own checked acquisition/u, "equal-carrier acquisition cannot borrow its peer's checked application");
+  const arraySample = fixture.types.createTypePublicationWork(limits);
+  assert.equal(read(declarationsOf(arraySample), arrayRequest).value.kind, "qualified");
+  const arrayCut = fixture.types.createTypePublicationWork({ maximumWork: usedPublicationWork(arraySample) - 1,
+    maximumCreatedRecords: usedPublicationRecords(arraySample) });
+  const stopped = declarationsOf(arrayCut);
+  const firstStop = read(stopped, arrayRequest);
+  assert.equal(firstStop.kind, "refused");
+  assert.equal(firstStop === fixture.types.typePublicationRefusalOf(arrayCut), true);
+  assert.equal(read({ ...stopped, declarations: { ...stopped.declarations,
+    checkedArrayIteratorOf: () => assert.fail("the stopped owner cannot reopen the independent array receipt") } }, arrayRequest) === firstStop, true);
   const request = qualities(concrete, "next");
   const ample = fixture.types.createTypePublicationWork(limits);
   assert.equal(read(declarationsOf(ample), request).value.kind, "qualified");

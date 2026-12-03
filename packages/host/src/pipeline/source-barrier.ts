@@ -1,14 +1,14 @@
-import type { CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
+import type { CheckedArrayIteratorOf, CheckedArrayMemberOf, DeclsModule, DefinitionDescription, DefinitionExport } from "../decls/contract.js";
 import type { Result } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeId } from "../ids/contract.js";
 import { decodeBodyId, decodeModuleId } from "../ids/index.js";
-import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
+import type { LowerDeps, LoweredModule, ModuleDefinitions, ModuleExports, ModuleSourceOccurrence, NativeArrayApplicationSource, RawInterfaceGroupEvidence, RawModule, RawNodeRef } from "../front/contract.js";
 import type { CheckedPhase, EnumDeclaration, HirBindingViews, HirCallableFamilyMember, HirDeclarationScopes, NativeArrayAnnotation } from "../ir-hir/contract.js";
 import { createModuleBindingViews, deriveDeclarationScopes, indexSyntaxTree, resolveModuleExport, verifyHir } from "../ir-hir/index.js";
 import type { AdmittedNativeGuarantee, Libraries, ProviderLibraryModel, ProviderLibraryOrigin, ProviderLibraryText } from "../libraries/contract.js";
 import { bindProviderLibraries } from "../libraries/index.js";
-import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
+import type { CheckedClassDescription, CheckedInterfaceDescription, ClassDescriptionOf, InterfaceDeclarationSlots, MemberDescriptionRecipe, MemberOrigin, NominalDefinition, TypeInterner, TypePublicationStop, TypePublicationWork } from "../ir-types/contract.js";
 import { admitTypePublicationStep, createTypeInterner, createTypePublicationWork, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { PackageModule } from "../snapshot/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -44,6 +44,7 @@ export interface SourceBarrier extends HirBindingViews {
   readonly interfaceDescriptionOf: (definition: DefId) => CheckedInterfaceDescription | null;
   readonly classDescriptionOf: ClassDescriptionOf;
   readonly checkedArrayMemberOf: CheckedArrayMemberOf;
+  readonly checkedArrayIteratorOf: CheckedArrayIteratorOf;
   readonly libraries: Libraries;
   readonly nativeGuaranteeOf: (declaration: DefId) => AdmittedNativeGuarantee | null;
   readonly callableFamilyOf: (declaration: DefId) => HirCallableFamilyMember | null;
@@ -339,6 +340,26 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   const classDescriptionOf: ClassDescriptionOf = (definition, facet) => classDescriptions?.get(definition)?.get(facet) ?? null;
   const table = viewTypes(types);
+  function arrayDescription(row: NativeArrayApplicationSource, admit: (work: number, records: number) => TypePublicationStop | null):
+    CheckedInterfaceDescription | TypePublicationStop {
+    const groupRead = admit(1, 0);
+    if (groupRead !== null) return groupRead;
+    const application = row.application;
+    const group = application.kind === "single" ? groups.get(application.declaration) : exactGroups.get(application.evidence);
+    const description = group === undefined ? undefined : interfaceDescriptions.get(group);
+    const slot = description?.group.slots[0];
+    if (description === undefined || description.group.slots.length !== 1 || slot?.scope !== "local"
+      || slot.parameters.length !== description.group.definitions.length
+      || application.kind === "single" && (group?.kind !== "single-interface" || description.group.definitions.length !== 1
+        || description.group.definitions[0] !== application.declaration || slot.parameters[0] !== application.parameter))
+      return fail("A native array selection must borrow its actual checked interface application and sole ordered slot.");
+    const carrierRead = admit(1, 0);
+    if (carrierRead !== null) return carrierRead;
+    const carrier = table.terms[row.carrier];
+    if (carrier?.kind !== "array" || carrier.element !== row.element || carrier.readonly !== row.readonly)
+      return fail("A checked array selection must preserve its verified application independently of the canonical carrier.");
+    return description;
+  }
   const checkedArrayMemberOf: CheckedArrayMemberOf = (selection, admit) => {
     const accessRead = admit(1, 0);
     if (accessRead !== null) return accessRead;
@@ -376,26 +397,33 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
       if (step?.kind !== "member" || !matches(step.origins, arms.write))
         return fail("A writable native member must retain its independently checked write origin.");
     }
-    const groupRead = admit(1, 0);
-    if (groupRead !== null) return groupRead;
-    const application = row.application;
-    const group = application.kind === "single" ? groups.get(application.declaration) : exactGroups.get(application.evidence);
-    const description = group === undefined ? undefined : interfaceDescriptions.get(group);
-    const slot = description?.group.slots[0];
-    if (description === undefined || description.group.slots.length !== 1 || slot?.scope !== "local"
-      || slot.parameters.length !== description.group.definitions.length
-      || application.kind === "single" && (group?.kind !== "single-interface" || description.group.definitions.length !== 1
-        || description.group.definitions[0] !== application.declaration || slot.parameters[0] !== application.parameter))
-      return fail("A native member selection must borrow its actual checked interface application and sole ordered slot.");
-    const carrierRead = admit(1, 0);
-    if (carrierRead !== null) return carrierRead;
-    const carrier = table.terms[row.carrier];
-    if (carrier?.kind !== "array" || carrier.element !== row.element || carrier.readonly !== row.readonly)
-      return fail("A checked array member must preserve its verified application independently of the canonical carrier.");
+    const description = arrayDescription(row, admit);
+    if ("kind" in description) return description;
     const finish = admit(1, 1);
     if (finish !== null) return finish;
     return { kind: "complete", value: { occurrence, receiver, carrier: row.carrier, element: row.element,
       readonly: row.readonly, description, arms } };
+  };
+  const checkedArrayIteratorOf: CheckedArrayIteratorOf = (selection, admit) => {
+    const read = admit(2, 0);
+    if (read !== null) return read;
+    if (selection.role !== "acquire") return { kind: "unavailable" };
+    const { occurrence } = selection;
+    const body = sources.bodies.get(occurrence.body);
+    const loop = sources.nodeOf({ kind: "body", value: occurrence });
+    if (body === undefined || loop?.kind !== "ForOfStatement" || loop.origin !== selection.origin)
+      return { kind: "unavailable" };
+    const fetch = admit(2, 0);
+    if (fetch !== null) return fetch;
+    const module = paths.get(body.owner)?.module;
+    const row = module === undefined ? null : checked.get(module)?.nativeArrayIteratorOf(loop.id) ?? null;
+    if (row?.node !== loop) return { kind: "unavailable" };
+    const description = arrayDescription(row, admit);
+    if ("kind" in description) return description;
+    const finish = admit(1, 2);
+    if (finish !== null) return finish;
+    return { kind: "complete", value: { loop, carrier: row.carrier, element: row.element, readonly: row.readonly,
+      description, declaration: row.declaration } };
   };
   let callableFamilies: Map<DefId, HirCallableFamilyMember> | null = null;
   for (const { module } of modules) {
@@ -533,6 +561,7 @@ export function captureSourceBarrier(inputs: HostAnalysisInputs): Result<SourceB
   }
   return { kind: "ok", diagnostics: opened.diagnostics,
     value: { checked: sources, modules, types, typeWork, descriptions, enums, enumInitializers, layoutOperands, definitionPaths: paths, nominalOf, interfaceDescriptionOf, classDescriptionOf, libraries: admitted.value,
-      nativeArrayAnnotationOf, checkedArrayMemberOf, nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
+      nativeArrayAnnotationOf, checkedArrayMemberOf, checkedArrayIteratorOf,
+      nativeGuaranteeOf: declaration => nativeGuarantees?.get(declaration) ?? null, bindingOf: views.bindingOf,
       callableFamilyOf: declaration => callableFamilies?.get(declaration) ?? null } };
 }

@@ -13247,6 +13247,10 @@ function inheritedMethodAnchor(receiver, owner, name, member) {
     return structured !== undefined && structured.members?.get(name) === member
         ? resolvedMethodApplication(receiver, owner, structured, name, member) : undefined;
 }
+export function readIteratorMethodApplication(checker, receiver, member) {
+    admitNativeChecker(checker, "work");
+    return inheritedMethodAnchor(checker, receiver, member.Name, member) ?? null;
+}
 /**
  * @tsgo-unit {"id":"github.com/microsoft/typescript-go::internal/checker/checker.go::method::Checker.resolveDeclaredMembers","kind":"method","status":"implemented","sigHash":"ebbc7376a9f5c3d77dc74d2dd70a2a736293155bb00cd82acf9a265bcc86c8ea","bodyHash":"cd1ec7855c64058bc9603b1f07627bb05ff875bc20d04a0ee0369143bf077220"}
  *

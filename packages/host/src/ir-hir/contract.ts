@@ -4068,6 +4068,7 @@ export interface HirIteratorCall {
   readonly member: ItemNodeRef;
   readonly declaration: ItemNodeRef;
   readonly signature: SigId;
+  readonly declaringApplication: TyId | null;
 }
 
 export interface HirIteratorRead {

@@ -6703,14 +6703,21 @@ function retainIteratorReceiver(scope: CaptureScope, receiver: Type): boolean {
 }
 
 function captureIteratorCall(scope: CaptureScope, root: RawNodeRef, call: CheckedSelectedIterator["acquire"], receiver: Type): RawIteratorCall | null {
-  if (!admit(scope, "edges", 3) || !admit(scope, "facts")) return null;
+  if (!admit(scope, "edges", 4) || !admit(scope, "facts")) return null;
   const member = iteratorDeclaration(scope, call.memberDeclaration);
   if (member === null) return null;
   const declaration = iteratorDeclaration(scope, call.declaration);
   if (declaration === null) return null;
   if (!retainIteratorReceiver(scope, receiver)) return null;
   const signature = rawSignature(scope, call.signature, root, "call");
-  return signature === null ? null : { member, declaration, signature };
+  if (signature === null) return null;
+  const lexical = call.declaringApplication;
+  if (lexical === null || lexical === receiver) return { member, declaration, signature, declaringApplication: null };
+  if (!retainIteratorReceiver(scope, lexical)) return null;
+  const position = component(scope, root, { kind: "receiver", signature });
+  if (position === null) return null;
+  const declaringApplication = rawType(scope, () => withoutTypeCause(lexical), position, null);
+  return declaringApplication === null ? null : { member, declaration, signature, declaringApplication };
 }
 
 function captureIteratorRead(scope: CaptureScope, root: RawNodeRef, result: RawComponentId,

@@ -7,7 +7,7 @@ import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSynta
 import type { BindingVector, MemberKey, MemberOrigin, TypeBinding } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
+import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
 import { lowerExportDeclaration } from "./lower-exports.js";
@@ -16,6 +16,7 @@ import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
 import { lowerForOfIteration } from "./lower-iteration.js";
+import { withNativeArrayApplication } from "./lower-array-selection.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
 import { lowerObjectProperties } from "./lower-members.js";
@@ -326,7 +327,7 @@ interface Lowering extends TypeConversion {
   readonly associations: ReadonlyMap<NodeId, RawCallableAssociation>;
   readonly authoredTypes: ReadonlyMap<NodeId, RawTypeId>;
   nativeArrayAnnotations: Map<NodeId, Hir.NativeArrayAnnotation> | null;
-  nativeArrayMembers: Map<NodeId, NativeArrayMemberSource> | null;
+  nativeArraySelections: Map<NodeId, NativeArrayMemberSource | NativeArrayIteratorSource> | null;
   readonly bodies: Hir.HirBody[];
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
   readonly captures: Map<BodyId, { readonly ordered: LocalRef[]; readonly members: Map<BodyId, Set<LocalRef["local"]>> }>;
@@ -869,7 +870,7 @@ function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpressio
   if (selected.callCallee || selected.nativeExtent !== null || form === null
     || (form.kind !== "declared" && form.kind !== "merged-interface-dependency") || form.nativeArrayReadonly === null)
     return { kind: "complete", value: undefined };
-  const prior = admitTypePublicationStep(lowering.typeWork, 1, lowering.nativeArrayMembers === null ? 4 : 3);
+  const prior = admitTypePublicationStep(lowering.typeWork, 1, lowering.nativeArraySelections === null ? 4 : 3);
   if (prior !== null) return prior;
   const read = readOrigins.length === 1 && readOrigins[0]?.kind === "declared" ? readOrigins[0].declaration : null;
   const write = writeOrigins.length === 1 && writeOrigins[0]?.kind === "declared" ? writeOrigins[0].declaration : null;
@@ -879,46 +880,41 @@ function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpressio
   const arms: NativeArrayMemberSource["arms"] = read === null
     ? { access: "write", write: write ?? throwInvariant(invariant("A writable selection requires its declaration.")) }
     : write === null ? { access: "read", read } : { access: "read-write", read, write };
-  if (arms.access !== access || form.arguments.length !== 1)
+  if (arms.access !== access)
     return throwInvariant(invariant("A selected native array member retains its exact access and sole actual local argument."));
-  const readArgument = admitTypePublicationStep(lowering.typeWork);
-  if (readArgument !== null) return readArgument;
-  let application: NativeArrayMemberSource["application"];
-  let argument: RawTypeId;
-  if (form.kind === "declared") {
-    const slot = form.arguments[0];
-    if (form.facet !== "instance" || slot?.scope !== "local" || slot.argument.kind !== "available" || form.parameters.length !== 1
-      || !sameSource(form.parameters[0], slot.parameter))
-      return throwInvariant(invariant("A selected native array member retains the actual declared application's local slot."));
-    argument = slot.argument.value;
-    application = { kind: "single", declaration: lowering.deps.definitionOf(form.declaration),
-      parameter: lowering.deps.definitionOf(slot.parameter) };
-  } else {
-    const slot = form.group.evidence.slots[0];
-    const source = form.arguments[0];
-    if (lowering.raw.types.interfaceGroups[form.group.ordinal] !== form.group || form.group.evidence.slots.length !== 1
-      || slot?.scope !== "local" || source === undefined)
-      return throwInvariant(invariant("A selected native array member retains its actual complete application group."));
-    argument = source;
-    application = { kind: "group", evidence: form.group.evidence };
-  }
-  const argumentSite = admitTypePublicationStep(lowering.typeWork);
-  if (argumentSite !== null) return argumentSite;
-  const actual = lowering.raw.types.types[argument];
-  const component = actual === undefined ? undefined : lowering.raw.types.components[actual.component];
-  if (actual?.id !== argument || !sameSource(component?.root, selected.receiver) ||
-    component?.path?.step.kind !== "argument-place" || component.path.step.index !== 0 || component.path.prefix !== null)
-    return throwInvariant(invariant("The native element argument must belong to this selected receiver occurrence."));
-  const element = typeOf(lowering, argument);
-  if (element.kind !== "complete") return element;
-  const receiver = typeOf(lowering, selected.receiverType);
-  if (receiver.kind !== "complete") return receiver;
-  const carrier = readType(lowering.deps.types, receiver.value);
-  if (carrier.kind !== "array" || carrier.readonly !== form.nativeArrayReadonly || carrier.element !== element.value)
-    return throwInvariant(invariant("A selected native array application must agree with its carrier without supplying authority from it."));
-  const members = lowering.nativeArrayMembers ?? (lowering.nativeArrayMembers = new Map());
-  members.set(node.id, { node, application, readonly: form.nativeArrayReadonly, carrier: receiver.value, element: element.value, arms });
-  return { kind: "complete", value: undefined };
+  return withNativeArrayApplication(lowering, form, selected.receiverType, selected.receiver, (application, carrier, element, readonly) => {
+    const selections = lowering.nativeArraySelections ??= new Map();
+    selections.set(node.id, { role: "member", node, application, carrier, element, readonly, arms });
+  });
+}
+
+function retainArrayIterator(lowering: Lowering, node: Hir.ForOfStatement<Checked>, original: RawIterationSelection | null): ConversionResult<Hir.ForOfStatement<Checked>> {
+  if (original === null) return { kind: "complete", value: node };
+  const mechanismRead = admitTypePublicationStep(lowering.typeWork);
+  if (mechanismRead !== null) return mechanismRead;
+  const checked = node.tsonic.iteration;
+  if (checked.kind !== "available") return throwInvariant(invariant("A qualified iteration needs its actual completed selection."));
+  const { mechanism, iterable } = checked.value;
+  if (mechanism.kind !== "synchronous-iterator-protocol" || mechanism.execution.kind !== "selected")
+    return { kind: "complete", value: node };
+  const typeRead = admitTypePublicationStep(lowering.typeWork);
+  if (typeRead !== null) return typeRead;
+  if (readType(lowering.deps.types, iterable).kind !== "array") return { kind: "complete", value: node };
+  const paid = admitTypePublicationStep(lowering.typeWork, 5, lowering.nativeArraySelections === null ? 4 : 3);
+  if (paid !== null) return paid;
+  const source = lowering.raw.types.types[original.iterable];
+  const component = source === undefined ? undefined : lowering.raw.types.components[source.component];
+  const receiver = { module: lowering.raw.module, node: node.expression.id };
+  const form = source?.form;
+  if (source?.id !== original.iterable || component?.path !== null || !sameSource(component.root, receiver)
+    || form?.kind !== "available" || (form.value.kind !== "declared" && form.value.kind !== "merged-interface-dependency"))
+    return throwInvariant(invariant("A native iterator acquisition needs the actual checked operand application."));
+  const declaration = mechanism.execution.acquire.declaration.owner;
+  return withNativeArrayApplication(lowering, form.value, original.iterable, receiver, (application, carrier, element, readonly) => {
+    const selections = lowering.nativeArraySelections ??= new Map();
+    selections.set(node.id, { role: "iterator-acquire", node, application, carrier, element, readonly, declaration });
+    return node;
+  });
 }
 
 function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax>, value: Hir.CheckedValue,
@@ -1601,12 +1597,10 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         initializer = list.value;
       } else if (isExpression(authored)) initializer = expression(lowering, authored);
       else return throwInvariant(invariant("An unwritten for-of initializer passed the written-forms check."));
-      const iteration = lowerForOfIteration(lowering, lowering.protocols, node.id, node.expression.id,
-        () => lowering.views.get(node.expression.id)?.read);
-      if (iteration.kind !== "complete") return iteration;
-      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, awaitModifier: null, initializer,
-        expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
-        tsonic: { core: coreOf(lowering, node.id), iteration: iteration.value } } };
+      return lowerForOfIteration(lowering, lowering.protocols, node.id, node.expression.id, () => lowering.views.get(node.expression.id)?.read,
+        (iteration, original) => retainArrayIterator(lowering, { ...headerOf(node), kind: node.kind, awaitModifier: null, initializer,
+          expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
+          tsonic: { core: coreOf(lowering, node.id), iteration } }, original));
     }
     case "ExpressionStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ExpressionStatement", expression: expression(lowering, node.expression), tsonic: null } };
@@ -2295,7 +2289,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
     calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), protocols, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
-    authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArrayMembers: null,
+    authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArraySelections: null,
   };
   for (const { node, mutable, local, role } of structure.variables) {
     if (node.name?.kind !== "Identifier") return throwInvariant(invariant("A storage declaration has no actual identifier name."));
@@ -2417,10 +2411,17 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
       recipe: memberDescriptionRecipe(conversion, inventory, owner.origin, row.facet === "value" ? row.owner : null) });
   }
   const nativeArrayAnnotations = lowering.nativeArrayAnnotations;
-  const nativeArrayMembers = lowering.nativeArrayMembers;
+  const nativeArraySelections = lowering.nativeArraySelections;
   return { kind: "ok", diagnostics: [], value: { interfaceDescriptions, classDescriptions,
     nativeArrayAnnotationOf: node => nativeArrayAnnotations?.get(node) ?? null,
-    nativeArrayMemberOf: node => nativeArrayMembers?.get(node) ?? null, module: {
+    nativeArrayMemberOf: node => {
+      const selection = nativeArraySelections?.get(node);
+      return selection?.role === "member" ? selection : null;
+    },
+    nativeArrayIteratorOf: node => {
+      const selection = nativeArraySelections?.get(node);
+      return selection?.role === "iterator-acquire" ? selection : null;
+    }, module: {
     module: raw.module, tree, items, bodies, exports: exported.entries,
     bindings: exported.bindings, moduleLinks: links, callableFamilies: callables.value.families,
     checkerDiagnostics: raw.checkerDiagnostics, obligations: [] } } };

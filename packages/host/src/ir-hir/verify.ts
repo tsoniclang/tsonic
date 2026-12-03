@@ -568,7 +568,8 @@ function sameItem(left: ItemNodeRef, right: ItemNodeRef): boolean {
 }
 
 function sameIteratorCall(left: HirIteratorCall, right: HirIteratorCall): boolean {
-  return left.signature === right.signature && sameItem(left.member, right.member) && sameItem(left.declaration, right.declaration);
+  return left.signature === right.signature && sameItem(left.member, right.member) && sameItem(left.declaration, right.declaration)
+    && left.declaringApplication === right.declaringApplication;
 }
 
 function sameIteratorRead(left: HirIteratorRead | null, right: HirIteratorRead | null): boolean {

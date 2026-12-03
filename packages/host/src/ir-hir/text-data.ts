@@ -272,7 +272,8 @@ function protocolData(value: Hir.HirProtocolFact): HirDataWork {
 
 function iteratorCallData(value: Hir.HirIteratorCall): HirDataWork {
   return recordData("HirIteratorCall", value, () => [fieldData("member", itemRefData(value.member)),
-    fieldData("declaration", itemRefData(value.declaration)), fieldData("signature", signatureData(value.signature))]);
+    fieldData("declaration", itemRefData(value.declaration)), fieldData("signature", signatureData(value.signature)),
+    fieldData("declaringApplication", nullableData(value.declaringApplication, typeData))]);
 }
 
 function iteratorReadData(value: Hir.HirIteratorRead): HirDataWork {
