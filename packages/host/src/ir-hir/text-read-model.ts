@@ -214,8 +214,7 @@ export interface HirReadGroup6 {
   readonly record_183: HirReader<Hir.CheckedExpression>;
   readonly record_184: HirReader<Hir.CheckedProtocol>;
   readonly record_185: HirReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact; }>;
-  readonly record_186: HirReader<{ readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: Ids.NodeId; readonly iterator: Ids.TyId; readonly element: Ids.TyId; readonly completion: Ids.TyId; readonly sent: Ids.TyId; readonly next: Ids.SigId; readonly finish: Ids.SigId | null; readonly fail: Ids.SigId | null; }>;
-  readonly record_187: HirReader<{ readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: Ids.NodeId; readonly iterator: Ids.TyId; readonly element: Ids.TyId; readonly completion: Ids.TyId; readonly sent: Ids.TyId; readonly next: Ids.SigId; readonly finish: Ids.SigId | null; readonly fail: Ids.SigId | null; }>;
+  readonly record_187: HirReader<Extract<Hir.HirProtocolFact, { readonly kind: "spread" }>>;
   readonly record_188: HirReader<{ readonly kind: "await"; readonly subject: Ids.NodeId; readonly completion: Ids.TyId; }>;
   readonly record_189: HirReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>;
   readonly record_190: HirReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>;
@@ -285,7 +284,7 @@ export interface HirReadGroup8 {
   readonly record_249: HirReader<Hir.HirCoreCarrier & { readonly role: "value"; readonly value: Hir.CheckedValue; }>;
   readonly record_250: HirReader<Extract<Hir.CheckedInstantiation, { readonly role: "heritage" }>>;
   readonly record_251: HirReader<Hir.CheckedIteration>;
-  readonly record_252: HirReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact | null; }>;
+  readonly record_252: HirReader<{ readonly kind: "available"; readonly value: Hir.HirIteration }>;
   readonly record_253: HirReader<Hir.NodeList<Hir.ExpressionWithTypeArguments<Hir.CheckedPhase>>>;
   readonly record_254: HirReader<Hir.HirCoreCarrier & { readonly role: "value"; readonly value: Hir.CheckedValue; readonly resolution: Hir.HirResolution; }>;
   readonly record_255: HirReader<{ readonly core: Hir.HirCoreCapture; readonly role: "assignment-target"; readonly resolution: Hir.HirResolution; readonly views: Hir.HirCheckerViews; readonly place: Hir.CapturedFact<Hir.HirStoragePlace>; readonly access: "read-write" | "write" }>;

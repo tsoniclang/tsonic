@@ -1,5 +1,5 @@
 import type { Violation } from "../diag/contract.js";
-import type { BodyId, DefId, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, ModuleId, NodeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { ExactRational, LiteralTypeValue, LiteralValue } from "../ir-types/contract.js";
 import { encodeDefId, encodeKey } from "../ids/index.js";
 import { bindingVectorKey, memberStorageData } from "../ir-types/index.js";
@@ -16,7 +16,7 @@ import { checkedParameterHeadersOf, hasOverloadEndpoints, selectedEndpointRoleFa
 import { verifyExportBindings } from "./verify-export-bindings.js";
 import { hirChildPath, hirDataPathText, unparenthesizedExpression } from "./walk.js";
 import type { HirDataPath } from "./walk.js";
-import type { InferredStorageBound, InferredStorageCandidate } from "./contract.js";
+import type { HirIteration, HirIterationAtom, HirIteratorCall, HirIteratorExecution, HirIteratorRead, InferredStorageBound, InferredStorageCandidate } from "./contract.js";
 import { collectInferredStorageSources } from "./storage-inputs.js";
 import { checkedLayoutConstructionOf, checkedLayoutGeometryOf, readLayoutSelector } from "./layout.js";
 
@@ -527,37 +527,104 @@ function verificationRoots(module: HirModule, inventory: HirInventory): readonly
   return roots;
 }
 
-type HirProtocolNode = AwaitExpression<CheckedPhase> | SpreadElement<CheckedPhase> | YieldExpression<CheckedPhase> |
-  ForInStatement<CheckedPhase> | ForOfStatement<CheckedPhase>;
+type HirProtocolNode = AwaitExpression<CheckedPhase> | SpreadElement<CheckedPhase> | YieldExpression<CheckedPhase>;
 
 interface HirProtocolSyntax {
-  readonly kind: "await" | "spread" | "yield" | "delegate" | "iterate";
+  readonly kind: "await" | "spread" | "yield" | "delegate";
   readonly subject: NodeId | null;
-  readonly asynchronous: boolean | null;
 }
 
 function protocolSyntax(node: HirProtocolNode): HirProtocolSyntax {
   switch (node.kind) {
-    case "AwaitExpression": return { kind: "await", subject: node.expression.id, asynchronous: null };
-    case "SpreadElement": return { kind: "spread", subject: node.expression.id, asynchronous: null };
+    case "AwaitExpression": return { kind: "await", subject: node.expression.id };
+    case "SpreadElement": return { kind: "spread", subject: node.expression.id };
     case "YieldExpression": return { kind: node.asteriskToken === null ? "yield" : "delegate",
-      subject: node.expression === null ? null : node.expression.id, asynchronous: null };
-    case "ForInStatement": return { kind: "iterate", subject: node.expression.id, asynchronous: false };
-    case "ForOfStatement": return { kind: "iterate", subject: node.expression.id, asynchronous: node.awaitModifier !== null };
+      subject: node.expression === null ? null : node.expression.id };
   }
 }
 
 function verifyProtocol(node: HirProtocolNode, site: HirSite, report: HirReport): void {
   const captured = node.tsonic.protocol;
-  if (captured.kind === "unavailable" || captured.value === null) return;
+  if (captured.kind === "unavailable") return;
   const protocol = captured.value;
   const expected = protocolSyntax(node);
   if (protocol.kind !== expected.kind) report("protocol-kind", site, "protocol must match its syntactic operation");
   if (!Object.is(protocol.subject, expected.subject))
     report("protocol-kind", site, "protocol subject must be the actual syntactic operand");
-  if (expected.asynchronous !== null && (protocol.kind === "iterate" || protocol.kind === "spread") &&
-    protocol.asynchronous !== expected.asynchronous)
-    report("protocol-kind", site, "iteration protocol must retain authored asynchronous mode");
+}
+
+function sameItem(left: ItemNodeRef, right: ItemNodeRef): boolean {
+  return left.owner === right.owner && left.node === right.node;
+}
+
+function sameIteratorCall(left: HirIteratorCall, right: HirIteratorCall): boolean {
+  return left.signature === right.signature && sameItem(left.member, right.member) && sameItem(left.declaration, right.declaration);
+}
+
+function sameIteratorRead(left: HirIteratorRead | null, right: HirIteratorRead | null): boolean {
+  return left === null || right === null ? left === right : left.type === right.type && sameItem(left.declaration, right.declaration);
+}
+
+function sameIteratorExecution(left: HirIteratorExecution, right: HirIteratorExecution): boolean {
+  if (left.kind === "type-only") return right.kind === "type-only";
+  if (left.kind === "unavailable") return right.kind === "unavailable" && left.role === right.role;
+  if (right.kind !== "selected" || !sameIteratorCall(left.acquire, right.acquire) || !sameIteratorCall(left.next, right.next)
+    || left.resultArms.length !== right.resultArms.length || left.resultArms.length === 0) return false;
+  for (let index = 0; index < left.resultArms.length; index += 1) {
+    const actual = left.resultArms[index];
+    const expected = right.resultArms[index];
+    if (actual === undefined || expected === undefined || actual.type !== expected.type || actual.mayComplete !== expected.mayComplete
+      || !sameIteratorRead(actual.value, expected.value)) return false;
+    if (actual.done.kind === "absent") {
+      if (expected.done.kind !== "absent") return false;
+    } else if (expected.done.kind !== "read" || actual.done.optional !== expected.done.optional
+      || !sameIteratorRead(actual.done.member, expected.done.member)) return false;
+  }
+  return left.close.kind === "none" ? right.close.kind === "none"
+    : right.close.kind === left.close.kind && sameIteratorCall(left.close.call, right.close.call);
+}
+
+function sameIterationAtom(left: HirIterationAtom, right: HirIterationAtom): boolean {
+  if (left.kind !== right.kind || left.source !== right.source) return false;
+  switch (left.kind) {
+    case "array-like-index": return right.kind === "array-like-index" && left.indexedElement === right.indexedElement;
+    case "synchronous-iterator-protocol": return right.kind === "synchronous-iterator-protocol"
+      && sameIteratorExecution(left.execution, right.execution);
+    case "string-code-unit-index": case "untyped-dynamic-iteration": return true;
+  }
+}
+
+function sameIteration(left: HirIteration, right: HirIteration): boolean {
+  if (left.subject !== right.subject || left.iterable !== right.iterable || left.element !== right.element) return false;
+  const actual = left.mechanism;
+  const expected = right.mechanism;
+  if (actual.kind !== "union") return expected.kind !== "union" && sameIterationAtom(actual, expected);
+  if (expected.kind !== "union" || actual.alternatives.length !== expected.alternatives.length || actual.alternatives.length === 0) return false;
+  for (let index = 0; index < actual.alternatives.length; index += 1) {
+    const alternative = actual.alternatives[index];
+    const original = expected.alternatives[index];
+    if (alternative === undefined || original === undefined || !sameIterationAtom(alternative, original)) return false;
+  }
+  return true;
+}
+
+function verifyIteration(node: ForInStatement<CheckedPhase> | ForOfStatement<CheckedPhase>, original: HirNode | null,
+  site: HirSite, report: HirReport): void {
+  const captured = node.tsonic.iteration;
+  const offered = original?.kind === "ForOfStatement" ? original.tsonic.iteration : null;
+  if (captured.kind === "unavailable") {
+    if (offered?.kind === "available") report("protocol-kind", site, "a Checked loop must retain its actual selected iteration");
+    return;
+  }
+  if (node.kind !== "ForOfStatement" || node.awaitModifier !== null) {
+    report("protocol-kind", site, "a synchronous iteration selection requires an actual synchronous for-of");
+    return;
+  }
+  const iteration = captured.value;
+  if (iteration.subject !== node.expression.id) report("protocol-kind", site, "iteration subject must be the actual syntactic operand");
+  else if (original?.kind !== "ForOfStatement" || original.initializer.id !== node.initializer.id
+    || offered?.kind !== "available" || !sameIteration(iteration, offered.value))
+    report("protocol-kind", site, "a Checked loop must retain its actual selected iteration");
 }
 
 function verifyNativeArrayAnnotation(node: HirNode, module: ModuleId, context: HirVerificationContext, site: HirSite, report: HirReport): void {
@@ -1057,8 +1124,13 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
         : selectedEndpointRoleFaults(false, endpoint, endpoint) !== 0);
       if (faulted) report("candidate-endpoints", site, "callable endpoint roles must form one family: advertised rows only with an API endpoint, API bodies with their body");
     }
-    if (node.kind === "AwaitExpression" || node.kind === "SpreadElement" || node.kind === "YieldExpression" ||
-      node.kind === "ForOfStatement" || node.kind === "ForInStatement") verifyProtocol(node, site, report);
+    if (node.kind === "AwaitExpression" || node.kind === "SpreadElement" || node.kind === "YieldExpression") verifyProtocol(node, site, report);
+    if (node.kind === "ForOfStatement" || node.kind === "ForInStatement") {
+      const source = localSourceNode(entry.source, module, inventory, paths);
+      if (originalModule === undefined) originalModule = context.moduleOf(module.module);
+      const original = source !== node ? null : originalModule === module ? node : context.nodeOf(entry.source);
+      verifyIteration(node, original, site, report);
+    }
     if (metadata !== null && "disposal" in metadata) for (const fact of metadata.disposal)
       if (fact.kind === "available" && fact.value.kind !== "dispose")
         report("protocol-kind", site, "disposal list must contain disposal protocols");

@@ -258,7 +258,7 @@ function candidateListData(value: Hir.HirCandidateList): HirDataWork {
 
 function protocolData(value: Hir.HirProtocolFact): HirDataWork {
   switch (value.kind) {
-    case "iterate": case "spread": return recordData(value.kind, value, () => [fieldData("asynchronous", scalarData(value.asynchronous)),
+    case "spread": return recordData(value.kind, value, () => [fieldData("asynchronous", scalarData(value.asynchronous)),
       fieldData("subject", nodeIdData(value.subject)), fieldData("iterator", typeData(value.iterator)), fieldData("element", typeData(value.element)),
       fieldData("completion", typeData(value.completion)), fieldData("sent", typeData(value.sent)), fieldData("next", signatureData(value.next)),
       fieldData("finish", nullableData(value.finish, signatureData)), fieldData("fail", nullableData(value.fail, signatureData))]);
@@ -268,6 +268,54 @@ function protocolData(value: Hir.HirProtocolFact): HirDataWork {
     case "dispose": return recordData(value.kind, value, () => [fieldData("subject", nodeIdData(value.subject)),
       fieldData("asynchronous", scalarData(value.asynchronous)), fieldData("signature", signatureData(value.signature))]);
   }
+}
+
+function iteratorCallData(value: Hir.HirIteratorCall): HirDataWork {
+  return recordData("HirIteratorCall", value, () => [fieldData("member", itemRefData(value.member)),
+    fieldData("declaration", itemRefData(value.declaration)), fieldData("signature", signatureData(value.signature))]);
+}
+
+function iteratorReadData(value: Hir.HirIteratorRead): HirDataWork {
+  return recordData("HirIteratorRead", value, () => [fieldData("declaration", itemRefData(value.declaration)), fieldData("type", typeData(value.type))]);
+}
+
+function iteratorResultArmData(value: Hir.HirIteratorResultArm): HirDataWork {
+  return recordData("HirIteratorResultArm", value, () => [fieldData("type", typeData(value.type)),
+    fieldData("done", recordData(value.done.kind, value.done, () => value.done.kind === "absent" ? [] :
+      [fieldData("member", iteratorReadData(value.done.member)), fieldData("optional", scalarData(value.done.optional))])),
+    fieldData("mayComplete", scalarData(value.mayComplete)), fieldData("value", nullableData(value.value, iteratorReadData))]);
+}
+
+function iteratorExecutionData(value: Hir.HirIteratorExecution): HirDataWork {
+  switch (value.kind) {
+    case "type-only": return recordData(value.kind, value, () => []);
+    case "unavailable": return recordData(value.kind, value, () => [fieldData("role", scalarData(value.role))]);
+    case "selected": return recordData(value.kind, value, () => [fieldData("acquire", iteratorCallData(value.acquire)),
+      fieldData("next", iteratorCallData(value.next)), fieldData("resultArms", arrayData(value.resultArms, iteratorResultArmData)),
+      fieldData("close", recordData(value.close.kind, value.close, () => value.close.kind === "none" ? [] :
+        [fieldData("call", iteratorCallData(value.close.call))]))]);
+  }
+}
+
+function iterationAtomData(value: Hir.HirIterationAtom): HirDataWork {
+  switch (value.kind) {
+    case "synchronous-iterator-protocol":
+      return recordData(value.kind, value, () => [fieldData("source", typeData(value.source)), fieldData("execution", iteratorExecutionData(value.execution))]);
+    case "array-like-index":
+      return recordData(value.kind, value, () => [fieldData("source", typeData(value.source)), fieldData("indexedElement", typeData(value.indexedElement))]);
+    case "string-code-unit-index": case "untyped-dynamic-iteration":
+      return recordData(value.kind, value, () => [fieldData("source", typeData(value.source))]);
+  }
+}
+
+function iterationSelectionData(value: Hir.HirIteration): HirDataWork {
+  return recordData("HirIteration", value, () => {
+    const mechanism = value.mechanism;
+    return [fieldData("subject", nodeIdData(value.subject)), fieldData("iterable", typeData(value.iterable)),
+      fieldData("element", typeData(value.element)), fieldData("mechanism", mechanism.kind === "union"
+        ? recordData(mechanism.kind, mechanism, () => [fieldData("alternatives", arrayData(mechanism.alternatives, iterationAtomData))])
+        : iterationAtomData(mechanism))];
+  });
 }
 
 function placeBaseData(value: Hir.HirStoragePlace["base"]): HirDataWork {
@@ -731,7 +779,7 @@ function bindingListData(value: Hir.CheckedBindingList): HirDataWork {
   return recordData("CheckedBindingList", value, () => [...coreFields(value), fieldData("disposal", arrayData(value.disposal, fact => capturedData(fact, protocolData)))]);
 }
 function iterationData(value: Hir.CheckedIteration): HirDataWork {
-  return recordData("CheckedIteration", value, () => [...coreFields(value), fieldData("protocol", capturedData(value.protocol, fact => nullableData(fact, protocolData)))]);
+  return recordData("CheckedIteration", value, () => [...coreFields(value), fieldData("iteration", capturedData(value.iteration, iterationSelectionData))]);
 }
 function moduleMetadataData(value: Hir.CheckedModule): HirDataWork { return recordData("CheckedModule", value, () => [...declarationFields(value), fieldData("body", bodyData(value.body))]); }
 function typeParameterData(value: Hir.CheckedTypeParameter): HirDataWork { return recordData("CheckedTypeParameter", value, () => [...declarationFields(value), fieldData("parameter", parameterData(value.parameter))]); }

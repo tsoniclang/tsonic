@@ -7,10 +7,11 @@ import type {
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
   HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirConstructSelection, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
+  HirIteration, HirIterationAtom, HirIteratorCall, HirIteratorClose, HirIteratorExecution, HirIteratorRead, HirIteratorResultArm,
   HirProtocolFact, HirStoragePlace, ProjectCheckedContent, ProofObligation, SyntaxCopyResult, SyntaxForest, SyntaxImage, SyntaxPhaseCopy, SyntaxRootSlot, SyntaxWalkAdmission,
 } from "./contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
-import { requirePresent } from "../diag/index.js";
+import { requirePresent, throwInvariant } from "../diag/index.js";
 import { copied, holdSyntaxPayload } from "./copy-node.js";
 import { createSyntaxCopyState } from "./copy-syntax.js";
 import { createSyntaxForest } from "./walk.js";
@@ -22,6 +23,10 @@ function following<Before, After, Stop>(result: SyntaxCopyResult<Before, Stop>,
   next: (value: Before) => SyntaxCopyResult<After, Stop>,
 ): SyntaxCopyResult<After, Stop> {
   return result.kind === "refused" ? result : next(result.value);
+}
+
+function isNonempty<Value>(rows: readonly Value[]): rows is readonly [Value, ...Value[]] {
+  return rows.length !== 0;
 }
 
 function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
@@ -265,7 +270,6 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   function protocol(row: HirProtocolFact): SyntaxCopyResult<HirProtocolFact, Stop> {
     return admit<HirProtocolFact>(1, 0, () => {
       switch (row.kind) {
-        case "iterate":
         case "spread": return admit(10, 1, () =>
           following(project.type(row.iterator), iterator => following(project.type(row.element), element =>
             following(project.type(row.completion), completion => following(project.type(row.sent), sent =>
@@ -383,7 +387,76 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
 
   function iteration(row: CheckedIteration): SyntaxCopyResult<CheckedIteration, Stop> {
     return admit(2, 1, () => following(project.core(row.core), core =>
-      following(captured(row.protocol, optional(protocol)), protocol => copied({ core, protocol }))));
+      following(captured(row.iteration, iterationSelection), iteration => copied({ core, iteration }))));
+  }
+
+  function iteratorCall(row: HirIteratorCall): SyntaxCopyResult<HirIteratorCall, Stop> {
+    return admit(3, 1, () => following(project.signature(row.signature), signature =>
+      copied({ signature, member: row.member, declaration: row.declaration })));
+  }
+
+  function iteratorRead(row: HirIteratorRead): SyntaxCopyResult<HirIteratorRead, Stop> {
+    return admit(2, 1, () => following(project.type(row.type), type => copied({ type, declaration: row.declaration })));
+  }
+
+  function iteratorDone(row: HirIteratorResultArm["done"]): SyntaxCopyResult<HirIteratorResultArm["done"], Stop> {
+    return admit<HirIteratorResultArm["done"]>(1, 0, () => {
+      const kind = row.kind;
+      return kind === "absent" ? copied(row) :
+        admit(2, 1, () => following(iteratorRead(row.member), member => copied({ kind, member, optional: row.optional })));
+    });
+  }
+
+  function iteratorResult(row: HirIteratorResultArm): SyntaxCopyResult<HirIteratorResultArm, Stop> {
+    return admit(4, 1, () => following(project.type(row.type), type =>
+      following(iteratorDone(row.done), done => following(optional(iteratorRead)(row.value), value =>
+        copied({ type, done, mayComplete: row.mayComplete, value })))));
+  }
+
+  function iteratorClose(row: HirIteratorClose): SyntaxCopyResult<HirIteratorClose, Stop> {
+    return admit<HirIteratorClose>(1, 0, () => {
+      const kind = row.kind;
+      return kind === "none" ? copied(row) : admit(1, 1, () => following(iteratorCall(row.call), call => copied({ kind, call })));
+    });
+  }
+
+  function iteratorExecution(row: HirIteratorExecution): SyntaxCopyResult<HirIteratorExecution, Stop> {
+    return admit<HirIteratorExecution>(1, 0, () => {
+      const kind = row.kind;
+      if (kind === "type-only") return copied(row);
+      if (kind === "unavailable") return admit(1, 0, () => copied(row));
+      return admit(4, 1, () => following(iteratorCall(row.acquire), acquire => following(iteratorCall(row.next), next =>
+        following(vector(row.resultArms, iteratorResult), resultArms => {
+          if (!isNonempty(resultArms)) return throwInvariant(missingEvidence);
+          return following(iteratorClose(row.close), close => copied({ kind: "selected", acquire, next, resultArms, close }));
+        }))));
+    });
+  }
+
+  function iterationMechanism(row: HirIterationAtom): SyntaxCopyResult<HirIterationAtom, Stop>;
+  function iterationMechanism(row: HirIteration["mechanism"]): SyntaxCopyResult<HirIteration["mechanism"], Stop>;
+  function iterationMechanism(row: HirIteration["mechanism"]): SyntaxCopyResult<HirIteration["mechanism"], Stop> {
+    return admit<HirIteration["mechanism"]>(1, 0, () => {
+      const kind = row.kind;
+      if (kind === "union")
+        return admit(1, 1, () => following(vector(row.alternatives, atom => iterationMechanism(atom)), alternatives => copied({ kind, alternatives })));
+      return admit<HirIterationAtom>(kind === "array-like-index" || kind === "synchronous-iterator-protocol" ? 2 : 1, 1, () =>
+        following<TyId, HirIterationAtom, Stop>(project.type(row.source), source => {
+          switch (kind) {
+            case "array-like-index":
+              return following(project.type(row.indexedElement), indexedElement => copied({ kind, source, indexedElement }));
+            case "synchronous-iterator-protocol":
+              return following(iteratorExecution(row.execution), execution => copied({ kind, source, execution }));
+            case "string-code-unit-index": case "untyped-dynamic-iteration": return copied({ kind, source });
+          }
+        }));
+    });
+  }
+
+  function iterationSelection(row: HirIteration): SyntaxCopyResult<HirIteration, Stop> {
+    return admit(4, 1, () => following(project.type(row.iterable), iterable =>
+      following(project.type(row.element), element => following(iterationMechanism(row.mechanism), mechanism =>
+        copied({ subject: row.subject, iterable, element, mechanism })))));
   }
 
   function typeParameter(row: CheckedTypeParameter): SyntaxCopyResult<CheckedTypeParameter, Stop> {

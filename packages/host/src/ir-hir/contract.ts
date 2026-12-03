@@ -4056,13 +4056,53 @@ export interface HirCandidateList {
 }
 
 export type HirProtocolFact =
-  | { readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
+  | { readonly kind: "spread"; readonly asynchronous: boolean; readonly subject: NodeId;
       readonly iterator: TyId; readonly element: TyId; readonly completion: TyId; readonly sent: TyId;
       readonly next: SigId; readonly finish: SigId | null; readonly fail: SigId | null }
   | { readonly kind: "await"; readonly subject: NodeId; readonly completion: TyId }
   | { readonly kind: "yield" | "delegate"; readonly subject: NodeId | null; readonly yielded: TyId;
       readonly sent: TyId; readonly completion: TyId }
   | { readonly kind: "dispose"; readonly subject: NodeId; readonly asynchronous: boolean; readonly signature: SigId };
+
+export interface HirIteratorCall {
+  readonly member: ItemNodeRef;
+  readonly declaration: ItemNodeRef;
+  readonly signature: SigId;
+}
+
+export interface HirIteratorRead {
+  readonly declaration: ItemNodeRef;
+  readonly type: TyId;
+}
+
+export interface HirIteratorResultArm {
+  readonly type: TyId;
+  readonly done: { readonly kind: "absent" } | { readonly kind: "read"; readonly member: HirIteratorRead; readonly optional: boolean };
+  readonly mayComplete: boolean;
+  readonly value: HirIteratorRead | null;
+}
+
+export type HirIteratorClose =
+  | { readonly kind: "none" }
+  | { readonly kind: "required" | "optional"; readonly call: HirIteratorCall };
+
+export type HirIteratorExecution =
+  | { readonly kind: "type-only" }
+  | { readonly kind: "unavailable"; readonly role: "acquire" | "next" | "result" | "close" }
+  | { readonly kind: "selected"; readonly acquire: HirIteratorCall; readonly next: HirIteratorCall;
+      readonly resultArms: readonly [HirIteratorResultArm, ...HirIteratorResultArm[]]; readonly close: HirIteratorClose };
+
+export type HirIterationAtom =
+  | { readonly kind: "synchronous-iterator-protocol"; readonly source: TyId; readonly execution: HirIteratorExecution }
+  | { readonly kind: "array-like-index"; readonly source: TyId; readonly indexedElement: TyId }
+  | { readonly kind: "string-code-unit-index" | "untyped-dynamic-iteration"; readonly source: TyId };
+
+export interface HirIteration {
+  readonly subject: NodeId;
+  readonly iterable: TyId;
+  readonly element: TyId;
+  readonly mechanism: HirIterationAtom | { readonly kind: "union"; readonly alternatives: readonly HirIterationAtom[] };
+}
 
 export interface HirStoragePlace {
   readonly base:
@@ -4705,7 +4745,7 @@ export interface CheckedBindingList extends HirCoreCarrier {
 }
 
 export interface CheckedIteration extends HirCoreCarrier {
-  readonly protocol: CapturedFact<HirProtocolFact | null>;
+  readonly iteration: CapturedFact<HirIteration>;
 }
 
 export interface CheckedModule extends CheckedDeclaration {

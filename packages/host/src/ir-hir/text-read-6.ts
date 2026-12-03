@@ -72,22 +72,10 @@ export function createReadGroup6(readers: () => HirTextReaders): HirReadGroup6 {
       return { fields: [field_views, field_place, field_memory, field_observation, field_core, field_protocol], value: () => ({ views: field_views.value(), place: field_place.value(), memory: field_memory.value(), observation: field_observation.value(), core: field_core.value(), protocol: field_protocol.value() }) };
     });
   const record_185 = recordReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact; }>("available", read => {
-      const field_value = read("value", unionReader<Hir.HirProtocolFact>(() => [readers().record_186, readers().record_187, readers().record_188, readers().record_189, readers().record_190, readers().record_191]));
+      const field_value = read("value", unionReader<Hir.HirProtocolFact>(() => [readers().record_187, readers().record_188, readers().record_189, readers().record_190, readers().record_191]));
       return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
     });
-  const record_186 = recordReader<{ readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: Ids.NodeId; readonly iterator: Ids.TyId; readonly element: Ids.TyId; readonly completion: Ids.TyId; readonly sent: Ids.TyId; readonly next: Ids.SigId; readonly finish: Ids.SigId | null; readonly fail: Ids.SigId | null; }>("iterate", read => {
-      const field_asynchronous = read("asynchronous", readers().scalar_boolean);
-      const field_subject = read("subject", readers().identity_n);
-      const field_iterator = read("iterator", readers().identity_t);
-      const field_element = read("element", readers().identity_t);
-      const field_completion = read("completion", readers().identity_t);
-      const field_sent = read("sent", readers().identity_t);
-      const field_next = read("next", readers().identity_sig);
-      const field_finish = read("finish", unionReader<Ids.SigId | null>(() => [readers().scalar_null, readers().identity_sig]));
-      const field_fail = read("fail", unionReader<Ids.SigId | null>(() => [readers().scalar_null, readers().identity_sig]));
-      return { fields: [field_asynchronous, field_subject, field_iterator, field_element, field_completion, field_sent, field_next, field_finish, field_fail], value: () => ({ kind: "iterate", asynchronous: field_asynchronous.value(), subject: field_subject.value(), iterator: field_iterator.value(), element: field_element.value(), completion: field_completion.value(), sent: field_sent.value(), next: field_next.value(), finish: field_finish.value(), fail: field_fail.value() }) };
-    });
-  const record_187 = recordReader<{ readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: Ids.NodeId; readonly iterator: Ids.TyId; readonly element: Ids.TyId; readonly completion: Ids.TyId; readonly sent: Ids.TyId; readonly next: Ids.SigId; readonly finish: Ids.SigId | null; readonly fail: Ids.SigId | null; }>("spread", read => {
+  const record_187 = recordReader<Extract<Hir.HirProtocolFact, { readonly kind: "spread" }>>("spread", read => {
       const field_asynchronous = read("asynchronous", readers().scalar_boolean);
       const field_subject = read("subject", readers().identity_n);
       const field_iterator = read("iterator", readers().identity_t);
@@ -219,5 +207,5 @@ export function createReadGroup6(readers: () => HirTextReaders): HirReadGroup6 {
       const field_value = read("value", readers().record_140);
       return { fields: [field_core, field_role, field_value], value: () => ({ core: field_core.value(), role: field_role.value(), value: field_value.value() }) };
     });
-  return { record_180, record_181, record_182, record_fieldSelector, record_183, record_184, record_185, record_186, record_187, record_188, record_189, record_190, record_191, record_192, record_193, record_194, record_195, record_196, record_197, record_198, record_199, record_200, record_201, record_202, record_203, record_204, record_205, record_206, record_207, record_208, record_209 };
+  return { record_180, record_181, record_182, record_fieldSelector, record_183, record_184, record_185, record_187, record_188, record_189, record_190, record_191, record_192, record_193, record_194, record_195, record_196, record_197, record_198, record_199, record_200, record_201, record_202, record_203, record_204, record_205, record_206, record_207, record_208, record_209 };
 }

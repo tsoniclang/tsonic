@@ -1,8 +1,8 @@
 import type * as Hir from "./contract.js";
 import type * as Ids from "../ids/contract.js";
 import type * as Types from "../ir-types/contract.js";
-import { literalReader, recordReader, sequenceReader, unionReader } from "./text-construction.js";
-import type { ReadField } from "./text-construction.js";
+import { literalReader, nonemptySequenceReader, recordReader, sequenceReader, unionReader } from "./text-construction.js";
+import type { HirReader, ReadField } from "./text-construction.js";
 import type { HirTextReaders, HirReadGroup8 } from "./text-read-model.js";
 export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
   const arrayExtent = recordReader<Extract<Hir.CheckedMember, { readonly role: "array-extent" }>>("CheckedMember", read => {
@@ -122,15 +122,103 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       return { fields: [field_core, field_role, field_type, field_declarations], value: () => ({
         core: field_core.value(), role: field_role.value(), type: field_type.value(), declarations: field_declarations.value() }) };
     });
+  const iteratorCall = recordReader<Hir.HirIteratorCall>("HirIteratorCall", read => {
+    const member = read("member", readers().record_8);
+    const declaration = read("declaration", readers().record_8);
+    const signature = read("signature", readers().identity_sig);
+    return { fields: [member, declaration, signature], value: () => ({
+      member: member.value(), declaration: declaration.value(), signature: signature.value(),
+    }) };
+  });
+  const iteratorRead = recordReader<Hir.HirIteratorRead>("HirIteratorRead", read => {
+    const declaration = read("declaration", readers().record_8);
+    const type = read("type", readers().identity_t);
+    return { fields: [declaration, type], value: () => ({ declaration: declaration.value(), type: type.value() }) };
+  });
+  const iteratorDone = unionReader<Hir.HirIteratorResultArm["done"]>(() => [
+    recordReader("absent", () => ({ fields: [], value: () => ({ kind: "absent" }) })),
+    recordReader("read", read => {
+      const member = read("member", iteratorRead);
+      const optional = read("optional", readers().scalar_boolean);
+      return { fields: [member, optional], value: () => ({ kind: "read", member: member.value(), optional: optional.value() }) };
+    }),
+  ]);
+  const resultArm = recordReader<Hir.HirIteratorResultArm>("HirIteratorResultArm", read => {
+    const type = read("type", readers().identity_t);
+    const done = read("done", iteratorDone);
+    const mayComplete = read("mayComplete", readers().scalar_boolean);
+    const value = read("value", unionReader<Hir.HirIteratorRead | null>(() => [iteratorRead, readers().scalar_null]));
+    return { fields: [type, done, mayComplete, value], value: () => ({
+      type: type.value(), done: done.value(), mayComplete: mayComplete.value(), value: value.value(),
+    }) };
+  });
+  const iteratorClose = unionReader<Hir.HirIteratorClose>(() => [
+    recordReader("none", () => ({ fields: [], value: () => ({ kind: "none" }) })),
+    ...(["required", "optional"] satisfies readonly Hir.HirIteratorClose["kind"][]).map(kind =>
+      recordReader<Hir.HirIteratorClose>(kind, read => {
+        const call = read("call", iteratorCall);
+        return { fields: [call], value: () => ({ kind, call: call.value() }) };
+      })),
+  ]);
+  const iteratorExecution = unionReader<Hir.HirIteratorExecution>(() => [
+    recordReader("type-only", () => ({ fields: [], value: () => ({ kind: "type-only" }) })),
+    recordReader("unavailable", read => {
+      const role = read("role", literalReader<"acquire" | "next" | "result" | "close">(["acquire", "next", "result", "close"]));
+      return { fields: [role], value: () => ({ kind: "unavailable", role: role.value() }) };
+    }),
+    recordReader("selected", read => {
+      const acquire = read("acquire", iteratorCall);
+      const next = read("next", iteratorCall);
+      const resultArms = read("resultArms", nonemptySequenceReader(resultArm));
+      const close = read("close", iteratorClose);
+      return { fields: [acquire, next, resultArms, close], value: () => ({
+        kind: "selected", acquire: acquire.value(), next: next.value(), resultArms: resultArms.value(), close: close.value(),
+      }) };
+    }),
+  ]);
+  function simpleIterationAtom(kind: "string-code-unit-index" | "untyped-dynamic-iteration"): HirReader<Hir.HirIterationAtom> {
+    return recordReader(kind, read => {
+      const source = read("source", readers().identity_t);
+      return { fields: [source], value: () => ({ kind, source: source.value() }) };
+    });
+  }
+  const iterationAtom = unionReader<Hir.HirIterationAtom>(() => [
+    recordReader("synchronous-iterator-protocol", read => {
+      const source = read("source", readers().identity_t);
+      const execution = read("execution", iteratorExecution);
+      return { fields: [source, execution], value: () => ({ kind: "synchronous-iterator-protocol", source: source.value(), execution: execution.value() }) };
+    }),
+    recordReader("array-like-index", read => {
+      const source = read("source", readers().identity_t);
+      const indexedElement = read("indexedElement", readers().identity_t);
+      return { fields: [source, indexedElement], value: () => ({ kind: "array-like-index", source: source.value(), indexedElement: indexedElement.value() }) };
+    }),
+    simpleIterationAtom("string-code-unit-index"), simpleIterationAtom("untyped-dynamic-iteration"),
+  ]);
+  const iterationSelection = recordReader<Hir.HirIteration>("HirIteration", read => {
+    const subject = read("subject", readers().identity_n);
+    const iterable = read("iterable", readers().identity_t);
+    const element = read("element", readers().identity_t);
+    const mechanism = read("mechanism", unionReader<Hir.HirIteration["mechanism"]>(() => [
+      iterationAtom,
+      recordReader("union", fields => {
+        const alternatives = fields("alternatives", sequenceReader(iterationAtom));
+        return { fields: [alternatives], value: () => ({ kind: "union", alternatives: alternatives.value() }) };
+      }),
+    ]));
+    return { fields: [subject, iterable, element, mechanism], value: () => ({
+      subject: subject.value(), iterable: iterable.value(), element: element.value(), mechanism: mechanism.value(),
+    }) };
+  });
   const record_251 = recordReader<Hir.CheckedIteration>("CheckedIteration", read => {
-      const field_core = read("core", readers().record_84);
-      const field_protocol = read("protocol", unionReader<Hir.CapturedFact<Hir.HirProtocolFact | null>>(() => [readers().record_252, readers().record_10]));
-      return { fields: [field_core, field_protocol], value: () => ({ core: field_core.value(), protocol: field_protocol.value() }) };
-    });
-  const record_252 = recordReader<{ readonly kind: "available"; readonly value: Hir.HirProtocolFact | null; }>("available", read => {
-      const field_value = read("value", unionReader<Hir.HirProtocolFact | null>(() => [readers().scalar_null, unionReader<{ readonly kind: "iterate" | "spread"; readonly asynchronous: boolean; readonly subject: Ids.NodeId; readonly iterator: Ids.TyId; readonly element: Ids.TyId; readonly completion: Ids.TyId; readonly sent: Ids.TyId; readonly next: Ids.SigId; readonly finish: Ids.SigId | null; readonly fail: Ids.SigId | null; }>(() => [readers().record_186, readers().record_187]), readers().record_188, unionReader<{ readonly kind: "delegate" | "yield"; readonly subject: Ids.NodeId | null; readonly yielded: Ids.TyId; readonly sent: Ids.TyId; readonly completion: Ids.TyId; }>(() => [readers().record_189, readers().record_190]), readers().record_191]));
-      return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
-    });
+    const core = read("core", readers().record_84);
+    const iteration = read("iteration", unionReader<Hir.CapturedFact<Hir.HirIteration>>(() => [readers().record_252, readers().record_10]));
+    return { fields: [core, iteration], value: () => ({ core: core.value(), iteration: iteration.value() }) };
+  });
+  const record_252 = recordReader<{ readonly kind: "available"; readonly value: Hir.HirIteration }>("available", read => {
+    const value = read("value", iterationSelection);
+    return { fields: [value], value: () => ({ kind: "available", value: value.value() }) };
+  });
   const record_253 = recordReader<Hir.NodeList<Hir.ExpressionWithTypeArguments<Hir.CheckedPhase>>>("NodeList", read => {
       const field_loc = read("loc", readers().record_81);
       const field_nodes = read("nodes", sequenceReader(readers().syntax_33));

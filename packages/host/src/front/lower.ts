@@ -7,7 +7,7 @@ import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSynta
 import type { BindingVector, MemberKey, MemberOrigin, TypeBinding } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
+import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
 import { programIdentities, sourceIdentityName, sourcePropertyNames } from "./identities.js";
 import { bindingOccurrence, lowerBindingFact, lowerBindingTarget, lowerBindings, lowerMemberKey, lowerMemberOrigin, sameSource, sourceOccurrence } from "./bindings.js";
 import { lowerExportDeclaration } from "./lower-exports.js";
@@ -15,6 +15,7 @@ import { childSourceBody, enterSourceBody, layoutSourceRoles } from "./source-bo
 import type { LayoutSelectorRole, LayoutSourceRoles } from "./source-bodies.js";
 import type { SourceBodyScope, SourceBodyTransition } from "./source-bodies.js";
 import { lowerImportDeclaration } from "./lower-imports.js";
+import { lowerForOfIteration } from "./lower-iteration.js";
 import { constructionMode, lowerCall, lowerRejectedCall, verifyFiniteCallTransport } from "./lower-calls.js";
 import { lowerLayoutApplication } from "./lower-layout.js";
 import { lowerObjectProperties } from "./lower-members.js";
@@ -47,7 +48,7 @@ const invariant = (message: string): InvariantFailure => ({ owner: "front", quer
  */
 const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeyword", "DefaultKeyword", "FunctionDeclaration", "Parameter",
   "Identifier", "NumberKeyword", "StringKeyword", "BooleanKeyword", "BigIntKeyword", "AnyKeyword", "UnknownKeyword", "NeverKeyword", "ObjectKeyword", "UndefinedKeyword", "VoidKeyword",
-  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "BreakStatement", "ContinueStatement",
+  "Block", "ReturnStatement", "ThrowStatement", "IfStatement", "WhileStatement", "DoStatement", "ForStatement", "ForOfStatement", "BreakStatement", "ContinueStatement",
   "SwitchStatement", "CaseBlock", "CaseClause", "DefaultClause", "TryStatement", "CatchClause",
   "EmptyStatement", "DebuggerStatement", "LabeledStatement",
   "BinaryExpression", "ConditionalExpression", "ColonToken", "PrefixUnaryExpression", "PostfixUnaryExpression", "PlusToken", "EqualsToken",
@@ -116,6 +117,10 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
       return initializer === null || initializer.kind === "VariableDeclarationList" || isExpression(initializer)
         ? null : "ForStatement with a missing initializer declaration";
     }
+    case "ForOfStatement":
+      return node.awaitModifier !== null ? "asynchronous ForOfStatement"
+        : node.initializer.kind === "VariableDeclarationList" || isExpression(node.initializer) && unparenthesizedExpression(node.initializer).kind === "Identifier"
+          ? null : "ForOfStatement without a supported selected binding target";
     case "PropertyAssignment":
       return node.name.kind !== "Identifier" || node.modifiers !== null || node.postfixToken !== null || node.type !== null
         ? "PropertyAssignment without a plain identifier name and initializer" : null;
@@ -329,6 +334,7 @@ interface Lowering extends TypeConversion {
   absentCore: Hir.HirCoreCapture | null;
   readonly storage: Map<NodeId, RawStorageCapture>;
   readonly calls: ReadonlyMap<NodeId, RawCallSelection>;
+  readonly protocols: ReadonlyMap<NodeId, RawProtocolCapture> | null;
   readonly candidateLists: Map<BodyId, Hir.HirCandidateList[]>;
   readonly expressions: Map<NodeId, Hir.Expression<Checked>>;
   readonly statements: Map<NodeId, Hir.Statement<Checked>>;
@@ -395,6 +401,8 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
       if (node.operatorToken.kind === "EqualsToken") assignmentTargets.set(unparenthesizedExpression(node.left).id, "write");
       else if (writtenCompoundAssignmentKinds.includes(node.operatorToken.kind)) assignmentTargets.set(unparenthesizedExpression(node.left).id, "read-write");
     }
+    if (node.kind === "ForOfStatement" && isExpression(node.initializer))
+      assignmentTargets.set(unparenthesizedExpression(node.initializer).id, "write");
     if (node.kind === "PostfixUnaryExpression" || node.kind === "PrefixUnaryExpression"
       && (node.operator === "PlusPlusToken" || node.operator === "MinusMinusToken"))
       assignmentTargets.set(unparenthesizedExpression(node.operand).id, "read-write");
@@ -1582,6 +1590,23 @@ function buildStatement(lowering: Lowering, node: Hir.Statement<Syntax>, owner: 
         incrementor: node.incrementor === null ? null : expression(lowering, node.incrementor),
         statement: statement(lowering, node.statement), tsonic: null } };
     }
+    case "ForOfStatement": {
+      if (node.awaitModifier !== null) return throwInvariant(invariant("An unwritten for-await passed the written-forms check."));
+      const authored = node.initializer;
+      let initializer: Hir.ForInitializer<Checked>;
+      if (authored.kind === "VariableDeclarationList") {
+        const list = variableList(lowering, authored, owner);
+        if (list.kind !== "complete") return list;
+        initializer = list.value;
+      } else if (isExpression(authored)) initializer = expression(lowering, authored);
+      else return throwInvariant(invariant("An unwritten for-of initializer passed the written-forms check."));
+      const iteration = lowerForOfIteration(lowering, lowering.protocols, node.id, node.expression.id,
+        () => lowering.views.get(node.expression.id)?.read);
+      if (iteration.kind !== "complete") return iteration;
+      return { kind: "complete", value: { ...headerOf(node), kind: node.kind, awaitModifier: null, initializer,
+        expression: expression(lowering, node.expression), statement: statement(lowering, node.statement),
+        tsonic: { core: coreOf(lowering, node.id), iteration: iteration.value } } };
+    }
     case "ExpressionStatement":
       return { kind: "complete", value: { ...headerOf(node), kind: "ExpressionStatement", expression: expression(lowering, node.expression), tsonic: null } };
     case "Block": return { kind: "complete", value: { ...headerOf(node), kind: "Block", statements: { loc: node.statements.loc,
@@ -1925,6 +1950,11 @@ function* checkedChildren(work: CheckedWork, ownerOf: (node: NodeId) => DefId): 
         yield* declarationInitializers(child, owner);
       }
       else if (isExpression(child)) yield { kind: "expression", node: child, owner };
+    } else if (node.kind === "ForOfStatement") {
+      if (child === node.statement) yield { kind: "statement", node: node.statement, owner };
+      else if (child === node.expression) yield { kind: "expression", node: node.expression, owner };
+      else if (child === node.initializer && isExpression(node.initializer))
+        yield { kind: "expression", node: node.initializer, owner };
     } else if (node.kind === "VariableStatement" && child === node.declarationList) {
       yield* declarationInitializers(child, owner);
     } else if (node.kind === "EnumDeclaration" && child.kind === "EnumMember") {
@@ -2235,6 +2265,20 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
   const definitionAt = structure.definitions;
   const variableLocals = new Map<BodyId, Hir.HirLocal[]>();
   const conversion = createTypeConversion(deps, raw);
+  let protocols: Map<NodeId, RawProtocolCapture> | null = null;
+  if (raw.protocols.length !== 0) {
+    const setup = admitTypePublicationStep(conversion.typeWork, 1, 1);
+    if (setup !== null) return publicationRefusal(raw, setup);
+    protocols = new Map();
+    for (let index = 0; index < raw.protocols.length; index += 1) {
+      const stop = admitTypePublicationStep(conversion.typeWork, 1, 1);
+      if (stop !== null) return publicationRefusal(raw, stop);
+      const row = raw.protocols[index];
+      if (row === undefined || row.node.module !== raw.module || protocols.has(row.node.node))
+        return throwInvariant(invariant("A captured protocol requires a unique actual local source occurrence."));
+      protocols.set(row.node.node, row);
+    }
+  }
   const lowering: Lowering = {
     ...conversion, bodyOf: structure.bodyOf, definitionAt, captureParent: structure.captureParent, captures: new Map(),
     enums: new Map(raw.enums.map(row => [row.declaration.node, row])),
@@ -2248,7 +2292,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), candidateLists: new Map(),
+    calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), protocols, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
     authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArrayMembers: null,
   };

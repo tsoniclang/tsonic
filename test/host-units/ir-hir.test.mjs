@@ -1655,7 +1655,7 @@ function constructorMetadata(node) {
       return { core: absentCore(), role: "value", value: emptyValue(), origins: unavailable(), accessor: unavailable() };
     case "AwaitExpression": case "SpreadElement": case "YieldExpression": return { ...expressionMetadata(), protocol: unavailable() };
     case "ArrowFunction": case "FunctionExpression": return { ...expressionMetadata(), body: bodyIdentity, captures: [] };
-    case "ForInStatement": case "ForOfStatement": return { core: absentCore(), protocol: unavailable() };
+    case "ForInStatement": case "ForOfStatement": return { core: absentCore(), iteration: unavailable() };
     case "SourceFile": return { ...declaration(), body: bodyIdentity };
     case "TypeParameter": return { ...declaration(), parameter: {
       declaration: definitionIdentity, constraint: null, default: null,
@@ -4796,30 +4796,19 @@ test("HIR actual await protocol and minimally wrong closed arm have independent 
   ]);
 });
 
-function iterationProtocol(kind, subject, asynchronous = false, nullableEndpoints = false) {
-  return { kind, asynchronous, subject, iterator: 0, element: 0, completion: 0, sent: 0,
+function spreadProtocol(subject, asynchronous, nullableEndpoints) {
+  return { kind: "spread", asynchronous, subject, iterator: 0, element: 0, completion: 0, sent: 0,
     next: 0, finish: nullableEndpoints ? null : 0, fail: nullableEndpoints ? null : 0 };
 }
 
-test("HIR iteration, spread, yield and delegation retain their exact syntax, async mode and complete endpoints", () => {
+test("HIR spread, yield and delegation retain their exact syntax, async mode and complete endpoints", () => {
   const rows = [];
   for (const asynchronous of [false, true]) for (const nullableEndpoints of [false, true]) {
     const spread = syntax("SpreadElement", 0, { expression: nameExpression(), tsonic: { ...expressionMetadata(), protocol: unavailable() } });
     const spreadModule = expressionModule(spread);
-    spread.tsonic.protocol = available(iterationProtocol("spread", spread.expression.id, asynchronous, nullableEndpoints));
+    spread.tsonic.protocol = available(spreadProtocol(spread.expression.id, asynchronous, nullableEndpoints));
     rows.push([spreadModule, `spread/${asynchronous}/${nullableEndpoints}`]);
-    const loop = syntax("ForOfStatement", 0, { awaitModifier: asynchronous ? syntax("AwaitKeyword", 0) : null,
-      initializer: nameExpression("target"), expression: nameExpression("iterable"), statement: syntax("EmptyStatement", 0),
-      tsonic: { core: absentCore(), protocol: unavailable() } });
-    const loopModule = moduleWith([loop]);
-    loop.tsonic.protocol = available(iterationProtocol("iterate", loop.expression.id, asynchronous, nullableEndpoints));
-    rows.push([loopModule, `for-of/${asynchronous}/${nullableEndpoints}`]);
   }
-  const enumeration = syntax("ForInStatement", 0, { awaitModifier: null, initializer: nameExpression("key"), expression: nameExpression("object"),
-    statement: syntax("EmptyStatement", 0), tsonic: { core: absentCore(), protocol: unavailable() } });
-  const enumerationModule = moduleWith([enumeration]);
-  enumeration.tsonic.protocol = available(iterationProtocol("iterate", enumeration.expression.id));
-  rows.push([enumerationModule, "for-in"]);
   for (const kind of ["yield", "delegate"]) for (const present of [false, true]) {
     const expression = syntax("YieldExpression", 0, { asteriskToken: kind === "delegate" ? syntax("AsteriskToken", 0) : null,
       expression: present ? nameExpression() : null, tsonic: { ...expressionMetadata(), protocol: unavailable() } });
@@ -4831,27 +4820,6 @@ test("HIR iteration, spread, yield and delegation retain their exact syntax, asy
     const decoded = roundtrip((value), name);
     const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: null })] } });
     assert.deepStrictEqual(product.verifyHir(decoded.value, context), [], name);
-  }
-  const wrong = syntax("ForOfStatement", 0, { awaitModifier: syntax("AwaitKeyword", 0), initializer: nameExpression("target"), expression: nameExpression("iterable"),
-    statement: syntax("EmptyStatement", 0), tsonic: { core: absentCore(), protocol: available(iterationProtocol("iterate", 4, false, true)) } });
-  const wrongModule = (moduleWith([wrong]));
-  assert.deepStrictEqual(product.verifyHir(wrongModule, contextFor(wrongModule, {
-    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: null })] },
-  })), [violation("protocol-kind", nodeSite(1), "iteration protocol must retain authored asynchronous mode")]);
-  const wrongEnumeration = syntax("ForInStatement", 0, { awaitModifier: null, initializer: nameExpression("key"),
-    expression: nameExpression("object"), statement: syntax("EmptyStatement", 0),
-    tsonic: { core: absentCore(), protocol: unavailable() } });
-  const wrongEnumerationModule = moduleWith([wrongEnumeration]);
-  wrongEnumeration.tsonic.protocol = available(iterationProtocol("iterate", wrongEnumeration.expression.id, true));
-  assert.deepStrictEqual(product.verifyHir((wrongEnumerationModule), contextFor(wrongEnumerationModule, {
-    types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature({ declaration: null })] },
-  })), [violation("protocol-kind", nodeSite(1), "iteration protocol must retain authored asynchronous mode")]);
-  for (const kind of ["ForInStatement", "ForOfStatement"]) {
-    const empty = syntax(kind, 0, { awaitModifier: null, initializer: nameExpression("target"), expression: nameExpression("iterable"),
-      statement: syntax("EmptyStatement", 0), tsonic: { core: absentCore(), protocol: available(null) } });
-    const emptyModule = moduleWith([empty]);
-    const decoded = roundtrip((emptyModule), `${kind}/absent-protocol`);
-    assert.deepStrictEqual(product.verifyHir(decoded.value, contextFor(decoded.value)), []);
   }
 });
 
@@ -4924,12 +4892,128 @@ test("HIR kind-fixed case and default fields roundtrip as their declared arms an
   assertInvalidText(extra, defaultField + "expression=".length, ["null"]);
 });
 
+test("Checked for-of retains its original next result, separate reads and optional close", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: undefined; }
+    interface Cursor { next(): Item | Finished; return?(): Finished; }
+    interface Stream { [Symbol.iterator](): Cursor; }
+    export function read(input: Stream): boolean {
+      for (const value of input) { if (value) return true; }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { types: interner, modules } = captured.value;
+  const checked = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const others = modules.flatMap(row => row.module === checked ? [] : [row.module]);
+  const { parseHir, printHir } = product;
+  const callable = checked.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+  const [loop] = callable.body.statements.nodes;
+  assert.equal(loop.kind, "ForOfStatement");
+  assert.equal(loop.initializer.declarations.nodes[0].initializer, null);
+  assert.equal(loop.tsonic.iteration.kind, "available");
+  const { subject, mechanism } = loop.tsonic.iteration.value;
+  assert.equal(subject, loop.expression.id);
+  assert.equal(mechanism.kind, "synchronous-iterator-protocol");
+  const { acquire, next, resultArms, close } = mechanism.execution;
+  assert.equal(mechanism.execution.kind, "selected");
+  assert.notEqual(acquire.signature, next.signature);
+  assert.deepEqual(resultArms.map(arm => [arm.done.kind, arm.mayComplete, arm.value !== null]),
+    [["read", true, false], ["read", false, true]]);
+  assert.equal(close.kind, "optional");
+  const { createInstantiationMeter, admitCheckedProjection } =
+    await import("../../packages/host/dist/ir-program/work.js");
+  const { accountFailure } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const yieldedArm = resultArms.find(arm => arm.value !== null);
+  const originalDone = yieldedArm.done.member;
+  const originalValue = yieldedArm.value;
+  const reads = [];
+  let currentMeter;
+  Object.defineProperty(yieldedArm.done, "member", { get() {
+    reads.push(["done", InvocationAccount.stateOf(currentMeter.account).work, currentMeter.created]);
+    return originalDone;
+  } });
+  Object.defineProperty(yieldedArm, "value", { get() {
+    reads.push(["value", InvocationAccount.stateOf(currentMeter.account).work, currentMeter.created]);
+    return originalValue;
+  } });
+  const walk = { root: () => null, edge: () => null, node: () => null, initializer: () => null,
+    structure: () => null, list: () => null };
+  const hold = value => ({ kind: "copied", value });
+  const project = (maximumWork, maximumCreatedRecords) => {
+    reads.length = 0;
+    const forest = product.walkSyntaxForest([checked.tree, ...checked.bodies.map(body => body.root)]
+      .map(node => ({ path: "checked for-of", read: () => node })), walk);
+    assert.equal(forest.kind, "complete");
+    const meter = createInstantiationMeter({ ...input.limits.instantiation, maximumWork, maximumCreatedRecords });
+    currentMeter = meter;
+    const result = product.copyCheckedModule(checked, forest.value, {
+      admit: (work, records) => admitCheckedProjection(meter, work, records), syntaxNode: () => null,
+      type: hold, signature: hold, bindings: hold, parameter: hold, component: hold, core: hold,
+    });
+    return { result, stop: meter.failure ?? accountFailure(meter.account) };
+  };
+  const projected = project(1000000, 1000000).result;
+  assert.equal(projected.kind, "copied");
+  assert.deepEqual(reads.map(read => read[0]), ["done", "value"]);
+  const [, work, records] = reads[0];
+  for (const [workCap, recordCap] of [[work - 1, 1000000], [1000000, records - 1]]) {
+    const stopped = project(workCap, recordCap);
+    assert.equal(stopped.result.kind, "refused");
+    assert.equal(stopped.result.stop === stopped.stop, true);
+    assert.deepEqual(reads, []);
+  }
+  Object.defineProperty(yieldedArm.done, "member", { value: originalDone, enumerable: true });
+  Object.defineProperty(yieldedArm, "value", { value: originalValue, enumerable: true });
+  assert.equal(projected.value.syntax.nodeOf(loop).tsonic.iteration === loop.tsonic.iteration, false);
+  assert.equal(printHir(projected.value.module), printHir(checked));
+  const decoded = parseHir(printHir(projected.value.module));
+  assert.equal(decoded.kind, "parsed");
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, others, undefined, checked), []);
+  const copied = decoded.value.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration").body.statements.nodes[0];
+  const copiedArms = copied.tsonic.iteration.value.mechanism.execution.resultArms;
+  const yielded = copiedArms.find(arm => arm.value !== null);
+  [yielded.done.member, yielded.value] = [yielded.value, yielded.done.member];
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, others, undefined, checked).map(finding => finding.rule), ["protocol-kind"]);
+});
+
 function iterationModule(kind, awaited) {
   const statement = syntax(kind, 0, { awaitModifier: awaited ? syntax("AwaitKeyword", 0) : null,
     initializer: nameExpression("binding"), expression: nameExpression("source"), statement: syntax("EmptyStatement", 0),
-    tsonic: { core: absentCore(), protocol: unavailable() } });
+    tsonic: { core: absentCore(), iteration: unavailable() } });
   return { value: moduleWith([statement]), statement };
 }
+
+test("Checked indexed iteration retains the index result's element, not a numeric cursor", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "es5", `
+    export function read(input: readonly boolean[]): boolean {
+      for (const value of input) { if (value) return true; }
+      return false;
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const loop = module.tree.statements.nodes[0].body.statements.nodes[0];
+  const selected = loop.tsonic.iteration;
+  assert.equal(selected.kind, "available");
+  const { iterable, element, mechanism } = selected.value;
+  assert.equal(mechanism.kind, "array-like-index");
+  assert.equal(mechanism.source, iterable);
+  assert.equal(mechanism.indexedElement, element);
+  assert.deepEqual(fixture.types.readType(captured.value.types, element), { kind: "primitive", primitive: "bool" });
+  const restored = roundtrip(module, "actual native indexed selection").value;
+  assert.deepEqual(restored.tree.statements.nodes[0].body.statements.nodes[0].tsonic.iteration, selected);
+});
 
 for (const [kind, awaited] of [["ForInStatement", false], ["ForOfStatement", false], ["ForOfStatement", true]])
   test(`HIR kind-fixed ${kind} retains ${awaited ? "await" : "null"} without manufacturing an illegal ForIn arm`, () => {
@@ -7434,17 +7518,27 @@ for (const invalid of [false, true])
     ] : []);
   });
 
-for (const invalid of [false, true])
-  test(`HIR iteration protocol keeps its real ${invalid ? "spread and asynchronous mismatch" : "iterate and synchronous"} union data`, () => {
-    const { value, statement } = iterationModule("ForInStatement", false);
-    statement.tsonic.protocol = available({ kind: invalid ? "spread" : "iterate", asynchronous: invalid, subject: statement.expression.id,
-      iterator: ids.tyId(0), element: ids.tyId(0), completion: ids.tyId(0), sent: ids.tyId(0), next: ids.sigId(0), finish: null, fail: null });
-    const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature()] } });
-    assert.deepStrictEqual(product.verifyHir((value), context), invalid ? [
-      violation("protocol-kind", nodeSite(statement.id), "protocol must match its syntactic operation"),
-      violation("protocol-kind", nodeSite(statement.id), "iteration protocol must retain authored asynchronous mode"),
-    ] : []);
+for (const [kind, awaited, expected] of [["ForOfStatement", false, []], ["ForOfStatement", true, ["protocol-kind"]],
+  ["ForInStatement", false, ["protocol-kind"]]]) {
+  test(`HIR synchronous iterator selection does not stand for ${kind}/${awaited}`, () => {
+    const { value, statement } = iterationModule(kind, awaited);
+    statement.tsonic.iteration = available({ subject: statement.expression.id, iterable: ids.tyId(0), element: ids.tyId(0),
+      mechanism: { kind: "string-code-unit-index", source: ids.tyId(0) } });
+    const decoded = roundtrip(value, `selected/${kind}/${awaited}`).value;
+    const context = contextFor(value, { types: { terms: [{ kind: "primitive", primitive: "string" }], signatures: [] } });
+    assert.deepEqual(product.verifyHir(decoded, context).map(finding => finding.rule), expected);
+    if (expected.length === 0) {
+      decoded.tree.statements.nodes[0].tsonic.iteration.value.subject = statement.initializer.id;
+      assert.deepEqual(product.verifyHir(decoded, context), [
+        violation("protocol-kind", nodeSite(statement.id), "iteration subject must be the actual syntactic operand"),
+      ]);
+      const old = product.printHir(value).replace("iteration=available", "protocol=available");
+      const field = old.indexOf("protocol=available");
+      assert.equal(field >= 0, true);
+      assertInvalidText(old, field, ["iteration"]);
+    }
   });
+}
 
 for (const invalid of [false, true])
   test(`HIR actual candidate applied signature ${invalid ? "NaN scalar data" : "existing zero"} uses its own table domain`, () => {

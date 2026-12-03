@@ -634,7 +634,7 @@ export type RawAtomicIteration = { readonly source: RawTypeId } & (
   | { readonly kind: "synchronous-iterator-protocol"; readonly execution: RawSynchronousIteratorExecution }
   | { readonly kind: "asynchronous-iterator-protocol" | "synchronous-iterator-adapted-to-async"; readonly witness: RawIteratorWitness }
   | { readonly kind: "array-like-index" | "array-like-index-adapted-to-async";
-      readonly index: RawTypeId }
+      readonly indexedElement: RawTypeId }
   | { readonly kind: "string-code-unit-index" | "string-code-unit-index-adapted-to-async" | "untyped-dynamic-iteration" }
 );
 

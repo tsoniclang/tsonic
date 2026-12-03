@@ -6754,8 +6754,8 @@ function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, sourc
     }
     case "array-like-index": {
       const position = component(scope, occurrence, null);
-      const index = rawType(scope, () => withoutTypeCause(mechanism.selectedIndexType), position, null);
-      return index === null ? null : { kind: mechanism.kind, source, index };
+      const indexedElement = rawType(scope, () => withoutTypeCause(mechanism.selectedIndexType), position, null);
+      return indexedElement === null ? null : { kind: mechanism.kind, source, indexedElement };
     }
     case "string-code-unit-index":
     case "untyped-dynamic-iteration": return { kind: mechanism.kind, source };

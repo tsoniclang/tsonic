@@ -51,6 +51,21 @@ export function createHirSchema(): HirSchema {
   const syntaxRange: HirRecordShape = hirRecord("TextRange", range);
   const commentKinds: readonly string[] = (["SingleLineCommentTrivia", "MultiLineCommentTrivia"]);
   const commentFields: readonly HirField[] = ([...range, ["hasTrailingNewLine", "boolean"]]);
+  const iteratorCall = hirRecord("HirIteratorCall", [["member", "ItemNodeRef"], ["declaration", "ItemNodeRef"], ["signature", "SigId"]]);
+  const iteratorRead = hirRecord("HirIteratorRead", [["declaration", "ItemNodeRef"], ["type", "TyId"]]);
+  const resultArm = hirRecord("HirIteratorResultArm", [["type", "TyId"], ["done",
+    hirChoice(hirVariant("absent", []), hirVariant("read", [["member", iteratorRead], ["optional", "boolean"]]))],
+    ["mayComplete", "boolean"], ["value", hirNullable(iteratorRead)]]);
+  const iteratorClose = hirChoice(hirVariant("none", []),
+    hirVariant("required", [["call", iteratorCall]]), hirVariant("optional", [["call", iteratorCall]]));
+  const iteratorExecution = hirChoice(hirVariant("type-only", []),
+    hirVariant("unavailable", [["role", hirLiteral("acquire", "next", "result", "close")]]),
+    hirVariant("selected", [["acquire", iteratorCall], ["next", iteratorCall], ["resultArms", hirArray(resultArm)], ["close", iteratorClose]]));
+  const iterationAtom = hirChoice(
+    hirVariant("synchronous-iterator-protocol", [["source", "TyId"], ["execution", iteratorExecution]]),
+    hirVariant("array-like-index", [["source", "TyId"], ["indexedElement", "TyId"]]),
+    hirVariant("string-code-unit-index", [["source", "TyId"]]),
+    hirVariant("untyped-dynamic-iteration", [["source", "TyId"]]));
 
   return ({
     ...createSyntaxSchema(),
@@ -172,14 +187,16 @@ export function createHirSchema(): HirSchema {
     ]])),
     HirCandidateList: hirRecord("HirCandidateList", [["id", "CandidateListId"], ["candidates", hirArray("HirCandidate")]]),
     HirProtocolFact: variants("HirProtocolFact", "kind", [
-      ...["iterate", "spread"].map<readonly [string, readonly HirField[]]>(kind => [kind, [["asynchronous", "boolean"],
+      ["spread", [["asynchronous", "boolean"],
         ["subject", "NodeId"], ["iterator", "TyId"], ["element", "TyId"], ["completion", "TyId"], ["sent", "TyId"],
-        ["next", "SigId"], ["finish", hirNullable("SigId")], ["fail", hirNullable("SigId")]]]),
+        ["next", "SigId"], ["finish", hirNullable("SigId")], ["fail", hirNullable("SigId")]]],
       ["await", [["subject", "NodeId"], ["completion", "TyId"]]],
       ...["yield", "delegate"].map<readonly [string, readonly HirField[]]>(kind => [kind, [["subject", hirNullable("NodeId")],
         ["yielded", "TyId"], ["sent", "TyId"], ["completion", "TyId"]]]),
       ["dispose", [["subject", "NodeId"], ["asynchronous", "boolean"], ["signature", "SigId"]]],
     ]),
+    HirIteration: hirRecord("HirIteration", [["subject", "NodeId"], ["iterable", "TyId"], ["element", "TyId"],
+      ["mechanism", hirChoice(iterationAtom, hirVariant("union", [["alternatives", hirArray(iterationAtom)]]))]]),
     HirStoragePlace: hirRecord("HirStoragePlace", [["base", hirChoice(hirVariant("root", [["resolution", "HirResolution"]]),
       hirVariant("place", [["node", "NodeId"]]), hirVariant("receiver", [["node", "NodeId"]]))], ["step", hirNullable(hirChoice(hirVariant("member", [["key", "MemberKey"],
         ["origins", hirArray("MemberOrigin")]]), hirVariant("index", [["expression", "NodeId"]]), hirVariant("deref", [])))],
@@ -336,7 +353,7 @@ export function createHirSchema(): HirSchema {
     CheckedProperty: hirRecord("CheckedProperty", [...core, ["key", captured("MemberKey")], ["origins", captured(hirArray("MemberOrigin"))]]),
     CheckedBinding: hirRecord("CheckedBinding", [...core, ["declaration", hirNullable("DeclarationTarget")], ["declaredType", captured(hirNullable("TyId"))]]),
     CheckedBindingList: hirRecord("CheckedBindingList", [...core, ["disposal", hirArray(captured("HirProtocolFact"))]]),
-    CheckedIteration: hirRecord("CheckedIteration", [...core, ["protocol", captured(hirNullable("HirProtocolFact"))]]),
+    CheckedIteration: hirRecord("CheckedIteration", [...core, ["iteration", captured("HirIteration")]]),
     CheckedModule: hirRecord("CheckedModule", [...declaration, ["body", "BodyId"]]),
     CheckedTypeParameter: hirRecord("CheckedTypeParameter", [...declaration, ["parameter", "TypeParameterData"]]),
     HirLocal: hirRecord("HirLocal", [["id", "LocalId"], ["declaration", sourceReference], ["name", "string"],
