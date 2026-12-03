@@ -556,7 +556,7 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   }
   const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, texts, meter) : [];
   if (meter.exhausted) return refusal;
-  const storage = verifyStorage(body, places, control, meter);
+  const storage = verifyStorage(body, places, control, values.fieldReceivers, meter);
   if (meter.exhausted) return refusal;
   const laws = verifyLaws(body, input, nodes, texts, places, control, meter);
   // Past the limit the body is neither accepted nor found invalid: the findings gathered so far are not an answer,

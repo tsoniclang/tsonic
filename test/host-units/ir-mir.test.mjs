@@ -269,6 +269,7 @@ before(async () => {
 await import("./ir-mir-laws.cases.mjs");
 // The cases of storage liveness (ir-mir/verify-storage.ts), loaded the same way.
 await import("./ir-mir-storage.cases.mjs");
+await import("./ir-mir-memory-backing.cases.mjs");
 
 const bodyIdentity = "B[D[M[P[p];m];run];function;0]";
 const emptyValue = { body: bodyIdentity, bindings: { kind: "parametric" }, entries: [], locals: [], constants: [], places: [], blocks: [], result: 0 };
@@ -1742,7 +1743,7 @@ test("MIR decision-root collection shares admission across bindings, components 
   const stopped = { spent: 0, maximum: 0, exhausted: true };
   const unread = new Proxy({}, { get() { assert.fail("stopped root collection must not read any later input"); } });
   same(decisionReferences(unread, unread, [], [], stopped), [], "already-refused decision roots have no later read");
-  same(verifyValues(unread, unread, unread, unread, stopped), { violations: [], types: [], signatures: [], stages: false },
+  same(verifyValues(unread, unread, unread, unread, stopped), { violations: [], types: [], signatures: [], stages: false, fieldReceivers: null },
     "already-refused value roots have no later read and no staged array evidence");
   const valueMeter = { spent: 0, maximum: 100000, exhausted: false };
   const expectedValues = verifyValues(body, context, new Map(), new Map(), valueMeter);
