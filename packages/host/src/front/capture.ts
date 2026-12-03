@@ -1,5 +1,5 @@
 import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
-import type { NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
+import type { CompletedRestTupleUnion, NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
 import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, providerVirtualDeclarationFactKey,
   sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
 import type { Cause, CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
@@ -161,7 +161,7 @@ interface InterfaceDescriptionUse {
   readonly target: Type;
 }
 type BindingUse = ReceiverUse | CallableUse | MethodCalleeUse | SelectedMethodResult | UnionArmUse | AuthoredFormalArms | DeclaredArgumentsUse | TupleProjectionUse
-  | ContextualTupleUse | BindingPatternTuple | LiteralTupleUse | DirectResultUse | ComposedUnionUse | DeclaredRestUse | InterfaceDescriptionUse | ClassSlotUse;
+  | AppliedRestTupleUnion | ContextualTupleUse | BindingPatternTuple | LiteralTupleUse | DirectResultUse | ComposedUnionUse | DeclaredRestUse | InterfaceDescriptionUse | ClassSlotUse;
 type FormalUse = Node | CallbackInputUse | ReceiverProjectionUse | RestInput | ComposedUnionUse | SelectedMethodTuple;
 
 interface ReceiverProjectionUse {
@@ -196,6 +196,12 @@ interface UnionArmUse {
 interface AuthoredFormalArms {
   readonly kind: "authored-formal-arms";
   readonly sources: ReadonlyMap<Type, Node>;
+}
+
+interface AppliedRestTupleUnion {
+  readonly kind: "applied-rest-tuple-union";
+  readonly position: RawComponentId;
+  readonly proof: CompletedRestTupleUnion;
 }
 
 interface RestArraySyntax {
@@ -339,7 +345,7 @@ type ProjectedOperandUse = AppliedTupleResult | AppliedTupleSlot | SelectedMetho
   readonly type: Type;
 } & (
   | { readonly role: "indexed-result" | "indexed-tuple-object" | "declared-tuple-argument" | "receiver-tuple-result" }
-  | { readonly role: "tuple-element" | "spread-union-member"; readonly parent: RawComponent; readonly ordinal: number }
+  | { readonly role: "tuple-element" | "spread-union-member" | "rest-union-member"; readonly parent: RawComponent; readonly ordinal: number }
   | { readonly role: "spread-tuple-element"; readonly invocation: RawNodeRef; readonly ordinal: number }
   | { readonly role: "spread-element-view"; readonly occurrence: RawNodeRef; readonly tuples: ReadonlySet<Type> }
 ));
@@ -1908,7 +1914,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     || projection?.role === "receiver-tuple-result" || projection?.role === "applied-tuple-result" || projection?.role === "binding-tuple-slot"
     || projection?.role === "selected-method-tuple"
     || projection?.role === "tuple-element" || projection?.role === "spread-tuple-element"
-    || projection?.role === "spread-element-view" || projection?.role === "spread-union-member";
+    || projection?.role === "spread-element-view" || projection?.role === "spread-union-member" || projection?.role === "rest-union-member";
   const prefix = parent.path?.prefix;
   if (nativeProjection && (projection.type !== type || originalUse !== null || binding !== null
     || (projection.role === "receiver-tuple-result" ? parent.path?.step.kind !== "result" || prefix !== null
@@ -1918,10 +1924,11 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       : projection.role === "selected-method-tuple" ? parent.path?.step.kind === "parameter" ? prefix !== null
         : parent.path?.step.kind !== "argument-place" || parent.path.step.index !== 0
       : projection.role === "indexed-tuple-object" ? parent.path?.step.kind !== "projection-source"
-      : projection.role === "tuple-element" || projection.role === "spread-union-member" ? parent.root !== projection.parent.root
+      : projection.role === "tuple-element" || projection.role === "spread-union-member" || projection.role === "rest-union-member" ? parent.root !== projection.parent.root
         || prefix !== (projection.parent.path === null ? null : projection.parent.id)
         || parent.path?.step.kind !== (projection.role === "tuple-element" ? "tuple-element" : "union-member")
         || parent.path.step.index !== projection.ordinal
+        || projection.role === "rest-union-member" && projection.parent.path?.step.kind !== "parameter"
       : projection.role === "spread-tuple-element" ? parent.root !== projection.invocation
         || prefix !== null || parent.path?.step.kind !== "argument-place" || parent.path.step.index !== projection.ordinal
       : projection.role === "spread-element-view" ? parent.root !== projection.occurrence || parent.path !== null || !projection.tuples.has(type)
@@ -3489,6 +3496,10 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       || originalUse !== null || bindingUse !== null))
       return throwInvariant(invariant("A spread union view must retain its actual checked occurrence."));
     const actual = shape.getUnionOrIntersectionTypes(type);
+    const rest = bindingUse?.kind === "applied-rest-tuple-union" ? bindingUse : null;
+    if (rest !== null && (kind !== "union" || rest.position !== position || rest.proof.selected !== type
+      || parent.path?.step.kind !== "parameter" || parent.path.prefix !== null || originalUse !== null || spread !== null))
+      return throwInvariant(invariant("An applied rest union must retain its actual selected formal component."));
     let written = bindingUse?.kind === "authored-formal-arms" ? bindingUse : null;
     const syntaxKind = scope.checked.ast.kindName(syntax);
     if (bindingUse === null && (syntaxKind === "KindUnionType" || syntaxKind === "KindIntersectionType") && syntax !== undefined) {
@@ -3514,6 +3525,13 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
       const operator = source === null || source === undefined ? null : signatureAnnotationOperator(scope, source, source);
       if (scope.meter.refusal !== null) return null;
       let use: TypeBindingUse | null = association;
+      if (rest !== null) {
+        if (!admit(scope, "edges")) return null;
+        if (rest.proof.arms[index]?.selected !== member)
+          return throwInvariant(invariant("An applied rest union must retain the selected tuple at its actual original arm."));
+        if (!admit(scope, "facts")) return null;
+        use = { kind: "projected-operand", role: "rest-union-member", type: member, parent, ordinal: index };
+      }
       if (spread !== null && shape.isTuple(member)) {
         if (!spread.tuples.has(member))
           throw new TypeError("front: a spread union tuple member requires its actual effective argument at this authored spread");
@@ -5523,7 +5541,23 @@ function captureSignatureParameter(scope: CaptureScope, draft: SignatureDraft, i
       draft.signature.parameters[index] === symbol ? authoredCompoundArms(scope, parameter.type, originalUse, role,
         () => scope.shape.getUnionOrIntersectionTypes(parameter.type)) : null;
     if (scope.meter.refusal !== null) return;
-    const use = draft.use?.formals?.get(index) ?? authoredArms ?? undefined;
+    let use: FormalUse | AuthoredFormalArms | AppliedRestTupleUnion | undefined = draft.use?.formals?.get(index) ?? authoredArms ?? undefined;
+    if (use === undefined && role === "rest" && draft.target !== null && scope.shape.isUnion(parameter.type)) {
+      const acquired = scope.shape.acquireCompletedRestTupleUnion(draft.signature, index, parameter.type, nativeCaptureAdmission(scope));
+      if (acquired.kind === "refused") {
+        if (acquired.stop !== scope.meter.refusal)
+          return throwInvariant(invariant("A projected rest formal must retain its original capture refusal."));
+        return;
+      }
+      if (acquired.kind === "complete") {
+        const proof = acquired.value;
+        if (!admit(scope, "edges")) return;
+        if (proof.original !== draft.signature.target || proof.declaration !== parameterNode || proof.selected !== parameter.type)
+          return throwInvariant(invariant("A projected rest union must retain its actual original and applied formals."));
+        if (!admit(scope, "facts")) return;
+        use = { kind: "applied-rest-tuple-union", position, proof };
+      }
+    }
     let origin = operator ?? originalUse;
     if (use === undefined && originalUse !== null && operator === null && parameter.parameterKind === "rest"
       && parameterSyntax?.DotDotDotToken !== undefined && scope.shape.isTuple(parameter.type)) {

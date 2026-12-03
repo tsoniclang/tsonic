@@ -4128,6 +4128,61 @@ test("a rejected nested spread retains its actual candidate and original checker
   assert.equal(typed.diagnostics[0] === original, true);
 });
 
+test("the bundled Array iterator retains its selected next signature's mapped rest tuple alternatives", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "es2024", `
+    export function read(input: readonly boolean[]): boolean {
+      for (const value of input) { if (value) return true; }
+      return false;
+    }
+  `);
+  const { front } = fixture;
+  const opened = fixture.openAndCapture(input.snapshot);
+  const module = input.snapshot.entryPoint;
+  const captured = captureSingleModule(front, opened.deps, opened.program, module);
+  assert.equal(captured.kind, "ok");
+  const raw = captured.value;
+  const loop = raw.tree.statements.nodes[0].body.statements.nodes[0];
+  const iteration = raw.protocols.find(row => row.node.node === loop.id).fact.value;
+  assert.equal(iteration.operand.node, loop.expression.id);
+  const mechanism = iteration.selection.value.mechanism;
+  assert.equal(mechanism.kind, "synchronous-iterator-protocol");
+  assert.equal(mechanism.execution.kind, "selected");
+  const next = mechanism.execution.next;
+  const signature = raw.types.signatures[next.signature];
+  const [rest] = signature.parameters;
+  assert.deepEqual(signature.declaration, next.declaration);
+  assert.deepEqual(raw.types.signatures[signature.target].declaration, next.declaration);
+  assert.equal(rest.kind, "rest");
+  assert.equal(rest.acceptsOmission, true);
+  const union = raw.types.types[rest.type].form.value;
+  assert.equal(union.kind, "union");
+  const parts = union.members.map((member, index) => {
+    const captured = raw.types.types[member];
+    const component = raw.types.components[captured.component];
+    assert.deepEqual(component.root, { module, node: loop.id });
+    assert.deepEqual(component.path, { prefix: rest.component, step: { kind: "union-member", index } });
+    assert.equal(captured.authoredTypeNode, null);
+    const tuple = captured.form.value;
+    assert.equal(tuple.kind, "tuple");
+    return tuple.elements.length;
+  });
+  assert.deepEqual(parts.sort(), [0, 1]);
+
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const chapter = checked.value.modules.find(row => row.module.module === module).module;
+  const retained = chapter.tree.statements.nodes[0].body.statements.nodes[0].tsonic.iteration.value;
+  const table = fixture.types.viewTypes(checked.value.types);
+  const selected = table.signatures[retained.mechanism.execution.next.signature];
+  assert.equal(table.terms[retained.iterable].kind, "array");
+  assert.match(selected.declaration, /;Iterator\/next\]$/u);
+  assert.equal(selected.parameters[0].kind, "rest");
+  assert.equal(table.terms[selected.parameters[0].type].kind, "union");
+});
+
 test("a rejected call does not gain applicability from its complete argument association", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
