@@ -125,7 +125,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (point.statement !== null) return false;
     const call = block.terminator;
     if (call.kind !== "call" || call.destination === null) return false;
-    const actual = plainCallSummary(call, context, account);
+    const actual = plainCallSummary(call, context, account, occurrence.execution);
     if (actual.kind !== "complete") return actual;
     if (actual.value === null || !actual.value.returns) return false;
     const chosen = admitSummaryIdentity(source.summary, account) ?? chargeWork(account, 4);

@@ -682,6 +682,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       signatureIdOf: request => signatureRequests.get(signatureRequestKey(request)) ?? null,
       tirBody: selected => { const record = bodyRows.get(selected.body); assert.equal(record !== undefined, true, "named actual TIR lookup"); return record; },
       mirBody: selected => selected.body === body ? originalMir : null,
+      dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
       bodyOwner: selected => { assert.equal(bodyOwners.has(selected), true, "named actual body owner inventory"); return bodyOwners.get(selected); },
       definitionExists: selected => { assert.equal(Object.values(definitions).includes(selected), true, "named definition inventory"); return selected !== definitions.missing; },
       libraryExportExists: selected => { equal(selected, libraryIdentity, "named actual library export"); return true; },

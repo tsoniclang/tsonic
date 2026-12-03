@@ -181,7 +181,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;
           const ready = deps.virtualAt(at, node, applied);
-          stop = ready.kind === "complete" ? add(at, "call", ready.value) : ready;
+          stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
         } else stop = application(at, applied, "call");
         if (stop !== null) return stop;
         selectedTarget = true;

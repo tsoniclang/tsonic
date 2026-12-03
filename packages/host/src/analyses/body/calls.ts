@@ -36,9 +36,9 @@ export function bindIncomingValue(project: ReadAppliedValue, call: Call, summary
     const capture = captures[producer.index];
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
     actual = readCapture(capture.place);
-  } else if (producer?.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction"))
+  } else if (producer?.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction" || call.callee.kind === "virtual"))
     actual = readParameter(producer.index);
-  else if (producer?.kind === "receiver" && (call.callee.kind === "construction" || call.callee.kind === "body"))
+  else if (producer?.kind === "receiver" && hasPhysicalReceiver(call))
     actual = readReceiver();
   else return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
   if (typeof actual !== "number" || producer.path === null) return actual;
@@ -71,7 +71,7 @@ export function isLeastCall(value: SelectedCall): value is RoundLeast {
   return "kind" in value && value.kind === "least";
 }
 
-export function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" }>): BodyInstance {
+function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" }>): BodyInstance {
   if (operation.callee.kind === "body") {
     return operation.callee.instance;
   } else if (operation.callee.kind === "construction") {
@@ -93,12 +93,17 @@ export function scalarArgument(deps: BodyRoundDeps, operation: Extract<MirTermin
 
 export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
   readValue: (operand: MirOperand) => OriginsId | DataflowStop): OriginsId | DataflowStop | null {
-  if (operation.callee.kind !== "construction" && (operation.callee.kind !== "body" || operation.receiver === null)) return null;
+  if (!hasPhysicalReceiver(operation)) return null;
   const read = chargeWork(deps.account, 1);
   if (read !== null) return read;
   if (operation.receiver?.kind !== "place")
-    return frontier(operation, "A construction call requires its actual physical receiver place.");
+    return frontier(operation, "A receiver call requires its actual physical receiver place.");
   return readValue(operation.receiver);
+}
+
+function hasPhysicalReceiver(operation: Call): boolean {
+  return operation.callee.kind === "construction" || operation.callee.kind === "virtual"
+    || operation.callee.kind === "body" && operation.receiver !== null;
 }
 
 export function callSummary(deps: BodyRoundDeps, body: MirBody,
@@ -109,11 +114,14 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
-  if (callee.kind === "virtual")
+  const dispatch = callee.kind === "virtual" ? deps.dispatchAt(operation.tir) : null;
+  if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
+  const virtual = dispatch?.value ?? null;
+  if (callee.kind === "virtual" && virtual === null)
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of a virtual call.");
   const declaredCallee = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee : null;
-  const instance = declaredCallee === null ? callInstance(operation) : null;
+  const instance = declaredCallee === null ? virtual?.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredCallee !== null) {
     const read = chargeWork(deps.account, 1);
@@ -135,7 +143,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   const receiver = operation.receiver;
   if (callee.kind === "body" ? operation.arguments.length !== 0 || receiver !== null && receiver.kind !== "place"
-    : callee.kind === "construction" ? receiver?.kind !== "place" : receiver !== null)
+    : hasPhysicalReceiver(operation) ? receiver?.kind !== "place" : receiver !== null)
     return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
   let construction = null;
   if (callee.kind === "construction") {
@@ -151,7 +159,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         return frontier(operation, "A field initializer retains its actual zero-argument entry and projected destination.");
     } else if (target?.kind === "declared") construction = target;
   }
-  const ordinary = callee.kind === "direct" || callee.kind === "indirect" ? callee.resolution.decision : null;
+  const ordinary = callee.kind === "direct" || callee.kind === "indirect" ? callee.resolution.decision
+    : callee.kind === "virtual" ? callee.slot.decision : null;
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
@@ -196,6 +205,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
     return frontier(operation, "A construction call retains the actual constructor entry and provided count.");
+  if (virtual !== null && virtual.provided !== provided)
+    return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
   let key: SummaryKey;
   if (declared !== null) key = declared;
   else if (instance !== null) key = { kind: "body", execution: { instance, provided } };
@@ -266,20 +277,19 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   }
   if (signature.receiver !== null || signature.parameters.length !== operation.arguments.length)
     return frontier(operation, "BodyAnalysis requires the actual selected argument mapping of this callee signature.");
-  if (operation.callee.kind === "direct" && (operation.callee.resolution.decision.parameters.length !== operation.arguments.length
-    || operation.callee.resolution.decision.completion.signature !== signatureId
-    || operation.callee.resolution.decision.result !== signature.result))
+  if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null && (ordinary.parameters.length !== operation.arguments.length
+    || ordinary.completion.signature !== signatureId || ordinary.result !== signature.result))
     return frontier(operation, "A direct call retains its actual selected completion and result association.");
   if (construction !== null && (construction.signature !== signatureId || construction.parameters.length !== operation.arguments.length))
     return frontier(operation, "A construction call retains its actual selected constructor signature.");
-  if (operation.callee.kind === "direct") {
+  if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null) {
     let authored = -1;
     let component: number | null = null;
     let application: TirApplication | null = null;
     for (let index = 0; index < provided; index += 1) {
       const read = chargeWork(deps.account, 1);
       if (read !== null) return read;
-      const mapping = operation.callee.resolution.decision.parameters[index];
+      const mapping = ordinary.parameters[index];
       const formal = signature.parameters[index];
       if (formal?.passing !== "by-value" || mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
         || mapping.parameter !== index || mapping.passing !== "by-value"
@@ -395,7 +405,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const producer = summary.arena.producers[bound.producer];
     if (isCreatedProducer(summary, producer) && value.subjects[index]?.kind === "callee") continue;
     if (producer === undefined || producer.kind !== "parameter" && producer.kind !== "capture"
-      && !(producer.kind === "receiver" && (operation.callee.kind === "construction" || operation.callee.kind === "body")
+      && !(producer.kind === "receiver" && hasPhysicalReceiver(operation)
         && operation.receiver !== null)
       || value.subjects[index]?.kind !== "caller")
       return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
@@ -404,7 +414,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
     if ((parameter.source.reads.paths.length !== 0 || parameter.source.writes.paths.length !== 0) && parameter.source.slot.kind === "receiver"
-      && ((operation.callee.kind !== "body" && operation.callee.kind !== "construction") || operation.receiver?.kind !== "place"))
+      && (!hasPhysicalReceiver(operation) || operation.receiver?.kind !== "place"))
       return frontier(operation, "An applied receiver field effect requires its actual physical caller receiver.");
     if (parameter.source.reads.paths.length !== 0) {
       const stopped = onProjectionEffect("read", parameter);

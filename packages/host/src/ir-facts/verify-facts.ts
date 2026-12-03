@@ -327,7 +327,7 @@ for (const violation of rows) {
     if (step !== null) return step;
  { const stop = node(read.node); if (stop !== null) return stop; } { const stop = place(read.place, at(read.node)); if (stop !== null) return stop; } }
   const sourceOf = (node: NodeId) => nodes.get(node);
-  const summaryAt = (_block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => plainCallSummary(call, context, account);
+  const summaryAt = (_block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => plainCallSummary(call, context, account, facts.execution);
   let loopProofs: DataflowResult<CountedLoopProofs> | null = null;
   const provedLoops = (): DataflowResult<CountedLoopProofs> =>
     loopProofs ??= countedLoops(account, mir, provided, {
@@ -1034,9 +1034,11 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
+      const dispatch = call.callee.kind === "virtual" ? context.dispatchAt(account, facts.execution, call.tir) : null;
+      if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance
-        : call.callee.kind === "virtual" ? null : call.callee.resolution.activation;
+        : call.callee.kind === "virtual" ? dispatch?.value?.instance ?? null : call.callee.resolution.activation;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
         if (work !== null) return work;
@@ -1044,15 +1046,36 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (selected === null || selected.body !== activated.body || !sameBindings(selected.bindings, activated.bindings)) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the complete selected instance of its actual MIR callee.");
         if (stop !== null) return stop;
-      } else if (call.callee.kind === "construction" || call.callee.kind === "body" && call.receiver !== null) {
+      } else if (call.callee.kind === "construction" || call.callee.kind === "virtual" || call.callee.kind === "body" && call.receiver !== null) {
         const paid = chargeWork(account, 1);
         if (paid !== null) return paid;
-        const receiver = facts.arena.contexts[activation.context]?.receiver;
+        const contextOfCall = facts.arena.contexts[activation.context];
+        const receiver = contextOfCall?.receiver;
         const actual = call.receiver?.kind === "place" ? readOriginsAt(activation.node, call.receiver.place) : null;
         if (actual !== null && typeof actual !== "number") return actual;
         if (actual === null || receiver !== actual) {
-          const stop = report("cross-owner-qualified", site, "A construction activation retains its actual physical receiver argument.");
+          const stop = report("cross-owner-qualified", site, call.callee.kind === "virtual"
+            ? "A dispatch activation retains its actual physical receiver argument."
+            : "A construction activation retains its actual physical receiver argument.");
           if (stop !== null) return stop;
+        }
+        if (call.callee.kind === "virtual") {
+          const arguments_ = contextOfCall?.arguments;
+          let exact = arguments_?.length === call.arguments.length;
+          if (exact) for (let ordinal = 0; ordinal < call.arguments.length; ++ordinal) {
+            const argumentRead = chargeWork(account, 1);
+            if (argumentRead !== null) return argumentRead;
+            const argument = call.arguments[ordinal];
+            const retained = arguments_?.[ordinal];
+            if (argument === undefined || retained === undefined || (argument.kind === "omitted") !== (retained.kind === "omitted")) {
+              exact = false;
+              break;
+            }
+          }
+          if (!exact) {
+            const stop = report("context-arguments-total", site, "A dispatch activation retains the actual supplied and omitted slots of its call.");
+            if (stop !== null) return stop;
+          }
         }
       } else if (call.callee.kind !== "body" && !selectedActivations.has(selectedActivationKey(activation.point, activation.node, activation.context, activated))) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the selected invocation alternative at its exact MIR point and value context.");

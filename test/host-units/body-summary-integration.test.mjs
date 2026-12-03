@@ -38,6 +38,7 @@ function prepared(name) {
   const verification = { types: TABLE, limits, diagnostics: [],
     tirBody: instance => instance.body === program.tir.body ? program.tir : null,
     mirBody: instance => instance.body === lowered.value.body ? lowered.value : null,
+    dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
     bodyOwner: body => body === program.tir.body ? program.tir.owner : null,
     definitionExists: definition => definition === program.tir.owner,
     declarationSourceOf: definition => definition === program.tir.owner

@@ -1,5 +1,5 @@
 import { encodeKey } from "../ids/index.js";
-import type { ArtifactBindings } from "../ir-types/contract.js";
+import type { ArtifactBindings, Execution } from "../ir-types/contract.js";
 import { declaredExecutionKey, executionKey } from "../ir-types/index.js";
 import type { AdmitSummaryIdentity, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
 import { admitOwnerIdentity } from "./verification.js";
@@ -27,24 +27,34 @@ export const summaryDefinition = (key: SummaryKey, context: FactsVerificationCon
   ? context.bodyOwner(key.execution.instance.body) : key.execution.request.definition;
 
 export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
-  account: DataflowAccount): DataflowResult<Summary | null> {
+  account: DataflowAccount, caller: Execution): DataflowResult<Summary | null> {
   const paid = chargeWork(account, 1);
   if (paid !== null) return paid;
   const callee = call.callee;
-  const instance = callee.kind === "body" ? callee.instance
-    : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null;
+  const dispatched = callee.kind === "virtual" ? context.dispatchAt(account, caller, call.tir) : null;
+  if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
+  const virtual = dispatched?.value ?? null;
+  const instance = virtual?.instance ?? (callee.kind === "body" ? callee.instance
+    : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null);
   if (instance === null) return { kind: "complete", value: null };
   const arguments_ = call.arguments;
-  if (call.receiver !== null || callee.kind === "body" && arguments_.length !== 0) return { kind: "complete", value: null };
+  if ((virtual === null ? call.receiver !== null : call.receiver?.kind !== "place") || callee.kind === "body" && arguments_.length !== 0)
+    return { kind: "complete", value: null };
   let provided = 0;
   for (let index = 0; index < arguments_.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const argument = arguments_[index];
     if (argument?.kind === "omitted") continue;
+    if (callee.kind === "virtual" && callee.slot.decision.parameters[index]?.kind === "array-rest") {
+      if (argument?.kind !== "value" || argument.operand.kind !== "place" || argument.passing !== "by-value")
+        return { kind: "complete", value: null };
+      continue;
+    }
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
     provided += 1;
   }
+  if (virtual !== null && virtual.provided !== provided) return { kind: "complete", value: null };
   const held = chargeResultEntries(account, 2);
   if (held !== null) return held;
   const key: SummaryKey = { kind: "body", execution: { instance, provided } };

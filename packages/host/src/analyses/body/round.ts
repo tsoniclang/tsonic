@@ -14,7 +14,7 @@ import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } f
 import type { CallError, ReadAppliedValue, ReadCallSource } from "./calls.js";
 import type { CreatedReturn } from "./created-results.js";
 import { createdReturnSource, isCreatedProducer } from "./created-results.js";
-import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellIndex, callInstance, callReceiverOrigins, isCallError, isLeastCall, scalarArgument } from "./calls.js";
+import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellIndex, callReceiverOrigins, isCallError, isLeastCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState } from "./storage.js";
@@ -1089,6 +1089,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (callRead !== null) return callRead;
       const selected = selectedCallAt(solved.value.calls, block.id);
       const point = { block: block.id, statement: null };
+      const ordinaryCall = terminator.callee.kind === "direct" || terminator.callee.kind === "virtual";
       const least = isLeastCall(selected);
       const summary = least || isCallError(selected) ? null : selected;
       let fieldInitialization = false;
@@ -1106,7 +1107,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         fieldInitialization = isFieldInitialization(mir, terminator.destination);
         if (!fieldInitialization) construction = sourceTransport(terminator);
       }
-      if ((!buildFacts || least) && (terminator.callee.kind === "direct" || construction !== null)) {
+      if ((!buildFacts || least) && (ordinaryCall || construction !== null)) {
         const provided = least ? selected.execution.provided : isCallError(selected) ? selected.provided : selected.key.execution.provided;
         const source = (construction ?? sourceTransport(terminator)).arguments;
         for (let index = 0; index < provided; index += 1) {
@@ -1175,7 +1176,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (typeof actual !== "number") return actual;
         entryBindings.push({ formal: bound.id, actual });
       }
-      if (terminator.callee.kind === "direct" || construction !== null) {
+      if (ordinaryCall || construction !== null) {
         const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (setup !== null) return setup;
         const formals = new Map<number, ProducerId>();
@@ -1377,7 +1378,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (next.kind !== "complete") return next;
         currentOrigins = next.value.origins;
       }
-      if (summary.key.kind === "body") activations.push({ node: terminator.tir.node, point, activation: callInstance(terminator), context,
+      if (summary.key.kind === "body") activations.push({ node: terminator.tir.node, point, activation: summary.key.execution.instance, context,
         caller: valueContextId(0), entry: null });
       if (terminator.callee.kind === "direct") {
         const invocationWork = chargeWork(account, 1) ?? chargeResultEntries(account, 6);

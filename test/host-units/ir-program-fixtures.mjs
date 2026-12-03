@@ -75,6 +75,7 @@ function contextFor(input, lookup) {
       limits: input.context.analysisLimits, types: input.index.types, diagnostics: input.index.diagnostics,
       tirBody: instance => lookup("tirBody", instance),
       mirBody: instance => lookup("mirBody", instance),
+      dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
       bodyOwner: body => lookup("bodyOwner", body),
       signatureIdOf: request => lookup("signatureIdOf", [request.definition, request.endpoint, request.ordinal, request.bindings]),
       declarationSourceOf: definition => lookup("declarationSourceOf", definition),

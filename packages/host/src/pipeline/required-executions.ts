@@ -5,7 +5,7 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
-import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
+import type { DispatchCoverage, ExecutionDependency, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { TirArgument, TirBody } from "../ir-tir/contract.js";
@@ -17,7 +17,8 @@ import type { DeclaredParameterTransport } from "../summaries/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
-import { resolveVirtualDispatch } from "./receiver-dispatch.js";
+import type { DispatchIndex } from "./receiver-dispatch.js";
+import { dispatchReader, resolveVirtualDispatch, retainDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -40,6 +41,8 @@ export interface RequiredExecutions {
   readonly operationIdentities: readonly string[];
   readonly operationsByBody: ReadonlyMap<BodyId, readonly BodyOperation[]>;
   readonly dependencies: readonly ExecutionDependency[];
+  readonly dispatchAt: ExecutionDispatchAt;
+  readonly dispatchCoverage: DispatchCoverage | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly provided: ReadonlyMap<string, readonly number[]>;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
@@ -161,6 +164,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   const operationsByBody = new Map<BodyId, BodyOperation[]>();
   const known = new Set<string>();
   const dependencies: ExecutionDependency[] = [];
+  let dispatch: DispatchIndex | null = null;
+  let firstDispatch: NodeRef | null = null;
+  let dispatchCount = 0;
   const moduleExecutions = new Map<ModuleId, Execution>();
   const counts = new Map<string, { readonly values: Set<number>; minimum: number; maximum: number }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
@@ -529,6 +535,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     for (const edge of discovered.value.dependencies) {
       const stop = chargeResultEntries(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
+      if (edge.reason === "dispatch") {
+        if (edge.target.kind !== "body") return fail("A proved virtual dispatch reaches its actual body execution.");
+        const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, edge.target.execution);
+        if (retained.kind !== "complete") return analysisStop(retained, unit);
+        dispatch = retained.value;
+        firstDispatch ??= edge.at;
+        ++dispatchCount;
+      }
       dependencies.push(edge);
     }
   }
@@ -548,6 +562,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     provided.set(key, ordered);
   }
+  const coverage = firstDispatch === null ? null : chargeResultEntries(account, 1);
+  if (coverage !== null) return analysisStop(coverage, unit);
   return { kind: "ok", diagnostics: [], value: { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, provided,
+    dispatchAt: dispatchReader(dispatch), dispatchCoverage: firstDispatch === null ? null : { first: firstDispatch, count: dispatchCount },
     declared, declaredPlacements } };
 }

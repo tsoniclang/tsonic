@@ -3,6 +3,9 @@ import { test } from "node:test";
 import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
 import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
+import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
+import { verifyDependencyInventory } from "../../packages/host/dist/ir-facts/index.js";
 import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
 import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
@@ -43,12 +46,67 @@ test("a constructed class receiver demands the selected method entry, not its lo
   assert.equal(operationsByBody.has(peerRead.tsonic.body), false);
   const matching = dependencies.filter(edge => edge.at.body === run.tsonic.body && edge.at.node === call.id);
   assert.deepEqual(matching.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
-    [["call", read.tsonic.body, 1]]);
+    [["dispatch", read.tsonic.body, 1]]);
   const chapter = typed.value.modules.get(input.snapshot.entryPoint);
   const selectedRun = chapter.bodies.find(body => body.body === run.tsonic.body && body.bindings.kind === "instantiated");
   const selectedCall = selectedRun.root.statements.nodes[1].expression.tsonic.application.decision;
   assert.equal(selectedCall.kind, "virtual");
   assert.equal(selectedCall.callee.receiver, call.tsonic.application.value.receiver);
+});
+
+test("a constructed receiver applies the exact selected virtual execution and publishes its activation", async () => {
+  const { input, run, read, call } = await captureDispatch();
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === run.tsonic.body);
+  const callee = chapter.bodies.find(row => row.kind === "selected" && row.tir.body === read.tsonic.body);
+  const block = caller.mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
+  assert.equal(block.terminator.callee.kind, "virtual");
+  assert.equal(block.terminator.receiver.kind, "place");
+  const related = result.value.index.dependencyInventory.dependencies.filter(edge =>
+    edge.at.body === caller.tir.body && edge.at.node === call.id);
+  assert.deepEqual(related.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
+    [["dispatch", callee.tir.body, 1]]);
+  const facts = caller.facts.find(row => row.execution.provided === 1);
+  const activation = facts.origins.activations.find(row => row.node === call.id && row.point.block === block.id);
+  assert.equal(activation.point.statement, null);
+  assert.deepEqual(activation.activation, callee.instance);
+  const at = facts.origins.reads.find(row => row.node === call.id && row.place === block.terminator.receiver.place);
+  const context = facts.arena.contexts[activation.context];
+  assert.equal(context.receiver, at.origins);
+  const supplied = block.terminator.arguments[0].operand;
+  const readArgument = facts.origins.reads.find(row => row.node === call.arguments.nodes[0].id && row.place === supplied.place);
+  assert.deepEqual(context.arguments, [{ kind: "provided", origins: readArgument.origins }]);
+});
+
+test("independent dispatch readiness rejects a crossed, omitted or relabelled dependency", async () => {
+  const { input, captured, call } = await captureDispatch();
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const { inventory, verification } = analyzed.value;
+  const edge = inventory.dependencies.find(row => row.at.node === call.id && row.reason === "dispatch");
+  assert.equal(edge.target.kind, "body");
+  const check = dependencies => verifyDependencyInventory({ ...inventory, dependencies }, verification, createAccount(input.limits.dataflow));
+  assert.deepEqual(check(inventory.dependencies), { kind: "complete", violations: [] });
+  const crossed = check(inventory.dependencies.map(row => row === edge ? { ...row, target: { kind: "body", execution: row.dependent } } : row));
+  assert.equal(crossed.kind, "complete");
+  assert.equal(crossed.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === call.id), true);
+  for (const dependencies of [inventory.dependencies.filter(row => row !== edge),
+    inventory.dependencies.map(row => row === edge ? { ...row, reason: "call" } : row)]) {
+    const missing = check(dependencies);
+    assert.equal(missing.kind, "complete");
+    assert.equal(missing.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === call.id), true);
+  }
+  const unread = new Proxy({}, { get() { assert.fail("The stopped reader does not open its later operand."); } });
+  for (const dimension of ["work", "result-entries"]) {
+    const stopped = createAccount({ maximumWork: 0, maximumResultEntries: 0 });
+    const original = dimension === "work" ? chargeWork(stopped, 1) : chargeResultEntries(stopped, 1);
+    assert.equal(verification.dispatchAt(stopped, unread, unread) === original, true);
+  }
 });
 
 test("a same-carrier allocation cannot replace the authored receiver before dispatch", async tester => {

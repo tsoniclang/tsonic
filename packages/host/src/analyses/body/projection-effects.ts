@@ -244,6 +244,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   const references = new Set<LocalId>();
   let includesAbsence = false;
   let hasWriteOnly = false;
+  let heldTuple = false;
   let fields: ((node: NodeId) => DataflowResult<SourceObjectField | null>) | null = null;
   for (let position = 0; position < projections.length; position += 1) {
     const admission = chargeWork(account, 4);
@@ -343,6 +344,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     if (member !== null) places.set(place.id, { holder: holder.id, kind: "field", member, value, sourceReference });
     else {
       const product = tupleSlots !== null && kind !== null && typeof kind === "object" ? kind : null;
+      heldTuple ||= tupleSlots !== null && isOriginFreeProduct(kind);
       const extra = product === null ? null : chargeWork(account, 1);
       if (extra !== null) return extra;
       const id = holder.id;
@@ -356,7 +358,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     holders.set(holder.id, receiverSource);
     references.add(holder.id);
   }
-  if (tupleSlots !== null && places.size !== 0) for (const slot of tupleSlots) {
+  if (tupleSlots !== null && heldTuple) for (const slot of tupleSlots) {
     const paid = chargeWork(account, 1);
     if (paid !== null) return paid;
     const base = slot.base;

@@ -1,16 +1,53 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { UnitRequest } from "../diag/contract.js";
 import { hostDiagnosticCode, throwInvariant } from "../diag/index.js";
 import type { NodeId, NodeRef } from "../ids/contract.js";
 import type { CallExpression, HirApplication, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { ApplicationDecision, ClassMethodSlot, RuleTable } from "../ir-infer/contract.js";
-import { admitArtifactIdentity, admitBindingIdentity } from "../ir-facts/index.js";
+import type { ExecutionDispatchAt } from "../ir-facts/contract.js";
+import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BodyInstance, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { bindingVectorKey, compareAdmittedMemberKeys, readType } from "../ir-types/index.js";
+import type { BodyInstance, Execution, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
+import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, readType } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
+
+export type DispatchIndex = Map<string, Map<NodeId, Execution>>;
+
+export function retainDispatch(account: DataflowAccount, index: DispatchIndex | null, dependent: Execution, at: NodeRef,
+  target: Execution): DataflowResult<DispatchIndex> {
+  const stop = chargeWork(account, 1) ?? admitSummaryIdentity({ kind: "body", execution: dependent }, account);
+  if (stop !== null) return stop;
+  const site = chargeWork(account, at.body.length);
+  if (site !== null) return site;
+  if (dependent.instance.body !== at.body)
+    return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch retains its actual caller occurrence." });
+  const key = executionKey(dependent);
+  const prior = index?.get(key);
+  if (prior?.has(at.node) === true)
+    return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A virtual occurrence has one actual reached execution." });
+  const retain = chargeResultEntries(account, 1 + (index === null ? 2 : 0) + (prior === undefined ? 2 : 0));
+  if (retain !== null) return retain;
+  const result = index ?? new Map<string, Map<NodeId, Execution>>();
+  const rows = prior ?? new Map<NodeId, Execution>();
+  rows.set(at.node, target);
+  if (prior === undefined) result.set(key, rows);
+  return { kind: "complete", value: result };
+}
+
+const noDispatch: ExecutionDispatchAt = account => accountFailure(account) ?? { kind: "complete", value: null };
+
+export function dispatchReader(index: DispatchIndex | null): ExecutionDispatchAt {
+  if (index === null) return noDispatch;
+  return (account, execution, at) => {
+    const prior = chargeWork(account, 1);
+    if (prior !== null) return prior;
+    const paid = chargeWork(account, 1 + at.body.length) ?? admitSummaryIdentity({ kind: "body", execution }, account);
+    if (paid !== null) return paid;
+    return { kind: "complete", value: execution.instance.body === at.body ? index.get(executionKey(execution))?.get(at.node) ?? null : null };
+  };
+}
 
 interface DispatchDeps {
   readonly account: DataflowAccount;

@@ -669,11 +669,19 @@ export interface ObservationVerificationContext extends BindingVerificationConte
   readonly observationSourceOf: (account: DataflowAccount, instance: BodyInstance, node: NodeId) => DataflowResult<ObservationSourceEvidence | null>;
 }
 
+export type ExecutionDispatchAt = (account: DataflowAccount, execution: Execution, at: NodeRef) => DataflowResult<Execution | null>;
+export interface DispatchCoverage {
+  readonly first: NodeRef;
+  readonly count: number;
+}
+
 export interface FactsVerificationContext extends MetadataVerificationContext, ObservationVerificationContext {
   readonly limits: AnalysisLimits;
   readonly nativeFacts: SelectedNativeFacts;
   readonly tirBody: (instance: BodyInstance) => TirBody;
   readonly mirBody: (instance: BodyInstance) => MirBody | null;
+  readonly dispatchAt: ExecutionDispatchAt;
+  readonly dispatchCoverage: DispatchCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
   readonly diagnostics: readonly Diagnostic[];

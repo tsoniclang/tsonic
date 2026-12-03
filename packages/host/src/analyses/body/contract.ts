@@ -40,6 +40,7 @@ export type RoundCallRead = SummaryAnswer | RoundLeast
 export interface BodyRoundDeps extends BodyRoundEnvironment {
   readonly summaryOf: (key: SummaryKey, admittedKey: string) => RoundCallRead;
   readonly declaredAt: (at: NodeRef) => Extract<SummaryKey, { readonly kind: "declared" }> | null;
+  readonly dispatchAt: (at: NodeRef) => DataflowResult<Execution | null>;
   readonly account: DataflowAccount;
   readonly unit: UnitRequest;
 }

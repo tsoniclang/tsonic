@@ -95,6 +95,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
     }
   }
   const edges = new Set<string>();
+  let exactDispatches = 0;
   for (let position = 0; position < inventory.dependencies.length; position += 1) {
     const row = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (row !== null) return row;
@@ -128,10 +129,27 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       const stop = report("dependency-unique", site, "A complete dependent, occurrence, target and reason identify one dependency.");
       if (stop !== null) return stop;
     } else {
+      if (dependency.reason === "dispatch") {
+        const expected = context.dispatchAt(account, dependency.dependent, dependency.at);
+        if (expected.kind !== "complete") return expected;
+        const chosen = expected.value === null ? null : { kind: "body", execution: expected.value } satisfies SummaryKey;
+        const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);
+        if (paid !== null) return paid;
+        if (chosen === null || summaryKey(chosen) !== summaryKey(dependency.target)) {
+          const stop = report("dependency-resolves", site, "A dispatch edge retains the independently reached implementation and entry of its actual call.");
+          if (stop !== null) return stop;
+        } else ++exactDispatches;
+      }
       const entry = chargeResultEntries(account, 1);
       if (entry !== null) return entry;
       edges.add(identity);
     }
+  }
+  const dispatch = context.dispatchCoverage;
+  if (dispatch !== null && dispatch.count !== exactDispatches) {
+    const stop = report("dependency-resolves", { kind: "node", at: { kind: "body", value: dispatch.first } },
+      "The dependency inventory retains every independently selected dispatch edge exactly once.");
+    if (stop !== null) return stop;
   }
   const connected = stronglyConnectedComponents({ successors }, account);
   if (connected.kind !== "complete") return connected;

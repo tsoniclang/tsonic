@@ -1,5 +1,5 @@
 import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
-import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result } from "../diag/contract.js";
 import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { DefId, ItemNodeRef, ModuleId, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -21,7 +21,7 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
+import type { BodyFacts, ExecutionDispatchAt, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
@@ -53,6 +53,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   const storage = new Map<string, TyId | null>();
   const members = new Map<string, TirMemberEvidence>();
   const typedBodies = new Map<string, TirBody>();
+  let dispatchCallers: Map<string, BodyInstance> | null = null;
   let layoutOperands: Map<string, Expression<TypedPhase>> | null = null;
   const requiredEntries = new Map<string, readonly number[]>();
   const graphs = new Map<string, MirBody>();
@@ -162,6 +163,11 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
         const provided = originalTir.requiredEntriesOf(originalInstance);
         if (provided === null) return fail("A selected final body requires its actual independently sealed entries.");
         requiredEntries.set(key, provided);
+        if (typed.required.dispatchCoverage !== null) {
+          const retain = admit(dispatchCallers === null ? 3 : 1);
+          if (retain !== null) return retain;
+          (dispatchCallers ??= new Map()).set(key, originalInstance);
+        }
       }
       const originalScopes = originalTir.bindingScopesOf<DataflowStop>({ kind: "body", instance: originalInstance }, originalBody, null);
       if (originalScopes.kind !== "complete") return originalScopes.stop;
@@ -351,6 +357,25 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   }
   const signatureIdOf = (definition: DefId, endpoint: SignatureRecord["kind"], ordinal: number, bindings: BodyInstance["bindings"]): SigId | null =>
     signatures.get(signatureRequestKey({ definition, endpoint, ordinal, bindings })) ?? null;
+  const pairedCallers = dispatchCallers;
+  const dispatchAt: ExecutionDispatchAt = pairedCallers === null ? analysis.verification.dispatchAt : (meter, execution, at) => {
+    const prior = accountFailure(meter);
+    if (prior !== null) return prior;
+    const read = admitSummaryIdentity({ kind: "body", execution }, meter);
+    if (read !== null) return read;
+    const oldCaller = pairedCallers.get(instanceKey(execution.instance));
+    if (oldCaller === undefined) return { kind: "complete", value: null };
+    const reached = typed.required.dispatchAt(meter, { instance: oldCaller, provided: execution.provided }, at);
+    if (reached.kind !== "complete" || reached.value === null) return reached;
+    const target = reached.value;
+    const lookup = admitSummaryIdentity({ kind: "body", execution: target }, meter);
+    if (lookup !== null) return lookup;
+    const oldBody = typed.bodies.get(instanceKey(target.instance));
+    const final = oldBody === undefined ? null : image.tirOf(oldBody);
+    if (final === null) return fail("A reached dispatch target retains its actual final body image.");
+    const retain = chargeResultEntries(meter, 2);
+    return retain ?? { kind: "complete", value: { instance: { body: final.body, bindings: final.bindings }, provided: target.provided } };
+  };
   return { kind: "complete", value: {
     initialization, nativeFactsKey: selectedNativeFactsKey, selectedNativeFacts: inputs.snapshot.nativeFacts, resources,
     conditionRefusal, mirVerification: inputs.limits.mirVerification,
@@ -368,6 +393,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
         : analysis.verification.sourceBindingScopesOf(target),
       tirBody: instance => bodyOf(instance) ?? fail("An exact final Facts owner requires its actual typed body."),
       mirBody: instance => graphs.get(instanceKey(instance)) ?? null,
+      dispatchAt,
       signatureIdOf: request => signatureIdOf(request.definition, request.endpoint, request.ordinal, request.bindings),
       arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,

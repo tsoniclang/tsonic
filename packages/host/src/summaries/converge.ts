@@ -12,6 +12,8 @@ type RoundCallRead = ReturnType<Parameters<ConvergenceDeps["analyzeBodyRound"]>[
 type RoundLeast = Extract<RoundCallRead, { readonly kind: "least" }>;
 type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
 const noDeclaredCall = () => null;
+type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
+const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
 
 interface PreparedMember {
   readonly member: ConvergenceMember;
@@ -19,6 +21,7 @@ interface PreparedMember {
   readonly key: string;
   readonly identity: string;
   readonly declaredAt: (at: NodeRef) => DeclaredTarget | null;
+  readonly dispatchAt: DispatchAt;
   readonly least: RoundLeast | null;
 }
 
@@ -159,7 +162,13 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const keep = chargeResultEntries(account, 1);
       if (keep !== null) return keep;
     }
+    const dispatch = deps.verification.dispatchCoverage !== null;
+    if (dispatch) {
+      const keep = chargeResultEntries(account, 1);
+      if (keep !== null) return keep;
+    }
     ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
+      dispatchAt: dispatch ? at => deps.verification.dispatchAt(account, member.execution, at) : noDispatch,
       declaredAt: calls === undefined ? noDeclaredCall : at => at.body === member.execution.instance.body ? calls.get(at.node) ?? null : null });
   }
   type Prior = { readonly read: RoundCallRead; readonly keys: readonly string[] };
@@ -195,6 +204,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const { member, liveness, key, identity } = selected;
       const round = deps.analyzeBodyRound({ ...deps.environment, summaryOf,
         declaredAt: selected.declaredAt,
+        dispatchAt: selected.dispatchAt,
         account, unit: member.unit }, {
         execution: member.execution, mir: member.mir, tir: member.tir, liveness,
       });

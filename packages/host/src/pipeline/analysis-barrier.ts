@@ -288,6 +288,8 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     },
     bodyOwner: body => sources.bodies.get(body)?.owner ?? null, tirBody: readyBody,
     mirBody: instance => mir.get(instanceKey(instance)) ?? null,
+    dispatchAt: typed.required.dispatchAt,
+    dispatchCoverage: typed.required.dispatchCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
     diagnostics: source.modules.flatMap(module => module.module.checkerDiagnostics),
     bindingDependentOf: definition => bindingDependence.get(definition) ?? null,
