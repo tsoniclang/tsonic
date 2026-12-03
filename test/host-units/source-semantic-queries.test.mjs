@@ -4795,22 +4795,25 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   }
 });
 
-test("selected iterator solves the exact acquire, next and optional close requests in order", async () => {
+test("selected iterator solves the exact calls and reached result projections in order", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
   const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
-  const input = analysisInput(fixture, "es2024", `
+  const structural = `
     interface Item { done?: false; value: boolean; }
     interface Finished { done: true; value: undefined; }
     interface Cursor { next(): Item | Finished; return?(): Finished; }
     interface Stream { [Symbol.iterator](): Cursor; }
-    export function run(input: Stream): boolean {
+  `;
+  const solve = (native, crossed) => {
+    const input = analysisInput(fixture, "es2024", `
+    ${native ? "" : structural}
+    export function run(input: ${native ? "readonly boolean[]" : "Stream"}): boolean {
       for (const value of input) { if (value) return value; }
       return false;
     }
-  `, ["run"]);
-  const solve = crossed => {
+    `, ["run"]);
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
     const { modules, types } = captured.value;
@@ -4826,12 +4829,27 @@ test("selected iterator solves the exact acquire, next and optional close reques
     const elaborate = wiring.elaborate.elaborate;
     const boundary = new Error("reached the actual verified inference solution");
     const reached = [];
+    const projected = [];
     try {
       wiring.infer.resumeSolveGroup = (deps, paused, answers) => {
         if (paused.kind !== "iteration") return resume(deps, paused, answers);
-        const [{ request }] = paused.requests;
+        const [{ kind, request }] = paused.requests;
         const [answer] = answers;
         assert.equal(answers.length, 1);
+        if (kind === "iterator-result") {
+          assert.equal(answer.kind, "iterator-result");
+          assert.equal(answer.request === request, true);
+          const role = request.call.selection.role;
+          const selected = reached.at(-1);
+          assert.equal(selected.role, role);
+          assert.equal(request.signature.id, selected.signature);
+          assert.equal(fixture.types.readType(types, request.signature.result).kind, "alias-application");
+          assert.equal(answer.signature.result, fixture.types.readSignature(types, original[role].signature).result);
+          assert.deepEqual(answer.signature.parameters, request.signature.parameters);
+          projected.push(role);
+          selected.signature = answer.signature.id;
+          return resume(deps, paused, [crossed === "result" ? { ...answer, request: { ...request } } : answer]);
+        }
         assert.equal(answer.kind, "iterator-call");
         assert.equal(answer.value, "applied");
         assert.equal(answer.call.selection === request, true);
@@ -4841,7 +4859,7 @@ test("selected iterator solves the exact acquire, next and optional close reques
         assert.equal(answer.call.optional, request.role === "close");
         assert.equal(answer.error, null);
         reached.push({ role: request.role, receiver: answer.call.receiver, endpoint: answer.call.endpoint, signature: answer.signature.id });
-        if (crossed) return resume(deps, paused, [{ ...answer, call: { ...answer.call, selection: { ...request } } }]);
+        if (crossed === "call") return resume(deps, paused, [{ ...answer, call: { ...answer.call, selection: { ...request } } }]);
         return resume(deps, paused, answers);
       };
       wiring.elaborate.elaborate = (deps, current) => {
@@ -4863,12 +4881,18 @@ test("selected iterator solves the exact acquire, next and optional close reques
         throw boundary;
       };
       const run = () => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
-      if (crossed) {
+      if (crossed === "call") {
         assert.throws(run, /iteration requires the actual pending role answer/u);
         assert.deepEqual(reached.map(row => row.role), ["acquire"]);
+        assert.deepEqual(projected, []);
+      } else if (crossed === "result") {
+        assert.throws(run, /iteration requires the actual pending alias result projection/u);
+        assert.deepEqual(reached.map(row => row.role), ["acquire", "next"]);
+        assert.deepEqual(projected, ["next"]);
       } else {
         assert.throws(run, error => error === boundary);
         assert.deepEqual(reached.map(row => row.role), ["acquire", "next", "close"]);
+        assert.deepEqual(projected, native ? ["next", "close"] : []);
         const iterator = fixture.types.readSignature(types, actual.acquire.signature).result;
         assert.deepEqual(reached.map(row => row.receiver), [iteration.iterable, iterator, iterator]);
       }
@@ -4877,8 +4901,10 @@ test("selected iterator solves the exact acquire, next and optional close reques
       wiring.elaborate.elaborate = elaborate;
     }
   };
-  solve(false);
-  solve(true);
+  solve(false, null);
+  solve(false, "call");
+  solve(true, null);
+  solve(true, "result");
 });
 
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {

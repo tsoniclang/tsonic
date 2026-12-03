@@ -46,7 +46,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   if (paused.kind === "iteration") {
     const pending = takeIteratorSolve(deps, paused);
     const answer = answers[0];
-    if (answers.length !== 1 || answer?.kind !== "iterator-call")
+    if (answers.length !== 1 || answer === undefined || answer.kind !== paused.requests[0].kind)
       return callerDefect(RESUME, "iteration must receive its actual next selected call answer");
     return pending.resume(answer);
   }
@@ -72,7 +72,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
     if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf"
-      || answer.kind === "construction-signature" || answer.kind === "iterator-call" || request.kind !== answer.kind)
+      || answer.kind === "construction-signature" || answer.kind === "iterator-call" || answer.kind === "iterator-result" || request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");

@@ -1,7 +1,8 @@
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, QualifyAccessorArm, QualifyIteratorCall, ResumeDeclaredSignatureOf } from "./contract.js";
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ProjectIteratorResult, QualifyAccessorArm, QualifyIteratorCall, ResumeDeclaredSignatureOf } from "./contract.js";
 import { classifyCycle as classify } from "./cycles.js";
 import { membersOf as inventoryOf, memberTypeOf as typeOfMember, qualifyAccessorArm as qualifyAccessor, qualifyIteratorCall as qualifyIterator } from "./members.js";
 import { heritageOf as classHeritage } from "./heritage.js";
+import { projectIteratorResult as projectIterator } from "./iterator-result.js";
 import { placeSignature as place } from "./placement.js";
 import { describeDefinitions as describe } from "./definitions.js";
 import type { EnumOf, HeritageOf, ProduceType, ResumeEnumOf, ResumeProduceType } from "./contract.js";
@@ -19,6 +20,7 @@ export const membersOf: MembersOf = inventoryOf;
 export const memberTypeOf: MemberTypeOf = typeOfMember;
 export const qualifyAccessorArm: QualifyAccessorArm = qualifyAccessor;
 export const qualifyIteratorCall: QualifyIteratorCall = qualifyIterator;
+export const projectIteratorResult: ProjectIteratorResult = projectIterator;
 export const heritageOf: HeritageOf = classHeritage;
 export const produceType: ProduceType = produce;
 export const resumeProduceType: ResumeProduceType = resumeProduction;

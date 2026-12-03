@@ -1,4 +1,4 @@
-import type { BodyId, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
+import type { BodyId, ItemNodeRef, NodeId, TyId, SigId, DefId, KeyData, SourceNodeRef, LocalRef, Origin } from "../ids/contract.js";
 import type { Result, TextParseResult, UnitRequest, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BodyInstance, CategoryEvidence, ConstantReference, ExactRational, Execution, IndexInventoryEntry, LiteralTypeValue, MemberInventoryEntry, MemberKey, MemberStorageSelection, MemberTypes, NativeBinaryFloatPrimitive, NativeIntegerPrimitive, NativeSignedIntegerPrimitive, NativePrimitive, ComponentSelector, TypeTerm, Signature, SignatureInput, TypeTable, BindingVector, TypeEvidence, TypeProductionRequest } from "./data.js";
 import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, MemberTypeRequest } from "./data.js";
@@ -278,6 +278,7 @@ export interface MemberDescriptionRecipe {
   readonly origin: Origin;
   readonly inventory: (unit: UnitRequest) => Result<MemberDescriptionInventory>;
   readonly member: (unit: UnitRequest, selector: number | DeclaredMemberArms, access: MemberTypeAccess) => Result<MemberTypes>;
+  readonly declaresMethod: (unit: UnitRequest, declaration: ItemNodeRef, optional: boolean) => Result<boolean>;
 }
 
 export interface CheckedInterfaceDescription {

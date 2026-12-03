@@ -2,7 +2,7 @@ import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRe
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
 import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
-  ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, MemberRuleNeed, ProtocolConstraint, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
+  ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, IteratorResultRequest, MemberRuleNeed, ProtocolConstraint, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 
 const authority: { readonly owner: "infer" } = { owner: "infer" };
@@ -121,10 +121,9 @@ export interface ConstructionSolvePause<Suspension> {
   readonly suspension: Suspension;
 }
 
-export interface IteratorSolveRequest {
-  readonly kind: "iterator-call";
-  readonly request: IteratorCallRequest;
-}
+export type IteratorSolveRequest =
+  | { readonly kind: "iterator-call"; readonly request: IteratorCallRequest }
+  | { readonly kind: "iterator-result"; readonly request: IteratorResultRequest };
 
 export interface IteratorSolvePause<Suspension> {
   readonly kind: "iteration";
@@ -211,9 +210,10 @@ export function takeConstructionSolve<Deps, Continuation>(deps: Deps,
 export function issueIteratorSolve<Deps, Continuation>(deps: Deps, request: IteratorSolveRequest,
   continuation: Continuation): IteratorSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
   const state: PendingSolve<Deps, never, never, Continuation> = { kind: "iteration", deps, continuation, issued: null };
+  const occurrence = request.kind === "iterator-call" ? request.request.occurrence : request.request.call.selection.occurrence;
   return SolveSuspension.issue(authority, state,
     (suspension: SolveSuspension<Deps, never, never, Continuation>) =>
-      ({ kind: "iteration", occurrence: request.request.occurrence, requests: [request], suspension }));
+      ({ kind: "iteration", occurrence, requests: [request], suspension }));
 }
 
 export function takeIteratorSolve<Deps, Continuation>(deps: Deps,

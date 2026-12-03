@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, U
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 
@@ -246,6 +246,9 @@ export type IteratorCallQualification<Marker> = { readonly kind: "qualified"; re
 
 export type QualifyIteratorCall = <Marker>(deps: MemberQualificationDeps<Marker>, request: IteratorCallRequest, unit: UnitRequest) =>
   Result<IteratorCallQualification<Marker>>;
+
+export type ProjectIteratorResult = <Marker>(deps: MemberQualificationDeps<Marker>, request: IteratorResultRequest, unit: UnitRequest) =>
+  Result<{ readonly kind: "projected"; readonly signature: Signature } | { readonly kind: "protected"; readonly marker: Marker }>;
 
 export interface SelectedIndexedRead {
   readonly type: TyId;

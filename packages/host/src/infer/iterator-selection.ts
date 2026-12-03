@@ -1,8 +1,8 @@
 import type { Diagnostic, ErrorValue, Result, UnitRequest } from "../diag/contract.js";
 import type { Origin, TyId } from "../ids/contract.js";
 import type { HirIteratorCall } from "../ir-hir/contract.js";
-import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, ProtocolConstraint } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, readSignature, refuseTypeConstruction } from "../ir-types/index.js";
+import type { IteratorCallDecision, IteratorCallRequest, IteratorDecision, IteratorResultRequest, ProtocolConstraint } from "../ir-infer/contract.js";
+import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest, IteratorSolveContinuation } from "./contract.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
 import { issueIteratorSolve } from "./solve-pause.js";
@@ -38,6 +38,8 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
     const continuation: IteratorSolveContinuation<State> = { resume: answer => {
       const returned = admitTypePublicationStep(typeWork, 4);
       if (returned !== null) return refuse(refuseTypeConstruction(typeWork, returned, origin, unit));
+      if (answer.kind !== "iterator-call")
+        return callerDefect("ResumeSolveGroup", "iteration requires its selected call before projecting its result");
       if ((answer.value === "applied" ? answer.call.selection : answer.selection) !== request)
         return callerDefect("ResumeSolveGroup", "iteration requires the actual pending role answer");
       if (answer.value === "unavailable")
@@ -52,8 +54,7 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
       const recordWork = admitTypePublicationStep(typeWork, answer.error === null ? 6 : 3, answer.error === null ? 1 : 3);
       if (recordWork !== null) return refuse(refuseTypeConstruction(typeWork, recordWork, origin, unit));
       if (answer.error !== null) return finish({ kind: "error", causes: [{ kind: "unit", unit: answer.origin }] });
-      if (signature.kind !== "call" || signature.declaration !== call.endpoint.declaration || readSignature(deps.types, signature.id) !== signature
-        || signature.result !== readSignature(deps.types, original.signature).result)
+      if (signature.kind !== "call" || signature.declaration !== call.endpoint.declaration || readSignature(deps.types, signature.id) !== signature)
         return callerDefect("ResumeSolveGroup", "iteration requires the actual applied call signature");
       for (let position = 0; position < signature.parameters.length; position += 1) {
         const formalWork = admitTypePublicationStep(typeWork);
@@ -62,7 +63,24 @@ export function selectIteration<State>(deps: InferDeps<State>, constraint: Proto
         if (formal === undefined || formal.kind !== "rest" && !formal.acceptsOmission)
           return callerDefect("ResumeSolveGroup", "iteration must retain its actual zero-operand call geometry");
       }
-      return next({ endpoint: call.endpoint, signature: signature.id, bindings: call.request.bindings.bindings });
+      const bindings = call.request.bindings.bindings;
+      const expected = readSignature(deps.types, original.signature).result;
+      if (signature.result === expected) return next({ endpoint: call.endpoint, signature: signature.id, bindings });
+      const project = admitTypePublicationStep(typeWork, 2, 6);
+      if (project !== null) return refuse(refuseTypeConstruction(typeWork, project, origin, unit));
+      if (readType(deps.types, signature.result).kind !== "alias-application")
+        return callerDefect("ResumeSolveGroup", "iteration requires the actual applied result type");
+      const selection: IteratorResultRequest = { call, signature };
+      const projected: IteratorSolveContinuation<State> = { resume: answer => {
+        const before = admitTypePublicationStep(typeWork, 4);
+        if (before !== null) return refuse(refuseTypeConstruction(typeWork, before, origin, unit));
+        if (answer.kind !== "iterator-result" || answer.request !== selection || answer.signature.result !== expected
+          || readSignature(deps.types, answer.signature.id) !== answer.signature || answer.signature.declaration !== signature.declaration)
+          return callerDefect("ResumeSolveGroup", "iteration requires the actual pending alias result projection");
+        return next({ endpoint: call.endpoint, signature: answer.signature.id, bindings });
+      } };
+      const pending = issueIteratorSolve(deps, { kind: "iterator-result", request: selection }, projected);
+      return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };
     } };
     const pending = issueIteratorSolve(deps, { kind: "iterator-call", request }, continuation);
     return { kind: "paused", paused: pending, requests: pending.requests, earned: hand() };

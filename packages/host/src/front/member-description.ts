@@ -188,5 +188,39 @@ export function memberDescriptionRecipe(conversion: TypeConversion, original: Ra
     const write = role(() => selected.source.write);
     return write.kind === "ok" ? done({ access, read: read.value, write: write.value }) : write;
   };
-  return { origin, inventory: inventoryOf, member };
+  const declaresMethod: MemberDescriptionRecipe["declaresMethod"] = (unit, declaration, optional) => {
+    const first = admit(unit, 2);
+    if (first !== null) return first;
+    const { owner, node } = declaration;
+    const rows = original.members;
+    let matched = false;
+    for (let position = 0; position < rows.length; ++position) {
+      const paid = admit(unit, 3);
+      if (paid !== null) return paid;
+      const candidate = rows[position];
+      if (candidate === undefined) throw new TypeError("front: each native member description row must be present");
+      if (candidate.readKind !== "method" || candidate.optional !== optional) continue;
+      const origins = candidate.origins;
+      for (let index = 0; index < origins.length; ++index) {
+        const reached = admit(unit, 3);
+        if (reached !== null) return reached;
+        const source = origins[index];
+        if (source === undefined) throw new TypeError("front: each native member origin must be present");
+        if (source.kind !== "declaration" || source.access !== "read") continue;
+        const reference = source.declaration;
+        if (reference.node !== node) continue;
+        const identity = admit(unit, 1 + reference.module.length + owner.length);
+        if (identity !== null) return identity;
+        const definition = deps.definitionOf(reference);
+        const compared = admit(unit, definition.length);
+        if (compared !== null) return compared;
+        if (definition !== owner) continue;
+        if (matched) return done(false);
+        matched = true;
+        break;
+      }
+    }
+    return done(matched);
+  };
+  return { origin, inventory: inventoryOf, member, declaresMethod };
 }

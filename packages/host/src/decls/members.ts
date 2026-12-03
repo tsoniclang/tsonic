@@ -394,33 +394,10 @@ export const qualifyIteratorCall: QualifyIteratorCall = (input, selection, unit)
     });
   } else bound = descriptionBindings(deps, receiver, carrier, unit);
   if (bound.kind === "refused") return bound;
-  const inventory = bound.value.description.recipe.inventory(unit);
-  if (inventory.kind === "refused") return inventory;
   const optional = close?.kind === "optional";
-  let matched = false;
-  const members = inventory.value.members;
-  for (let index = 0; index < members.length; index += 1) {
-    const memberRead = admit();
-    if (memberRead !== null) return stopped(memberRead);
-    const member = members[index];
-    if (member === undefined) throw new TypeError("decls: a retained iterator member inventory must be dense");
-    if (member.kind !== "method" || member.optional !== optional) continue;
-    const origins = member.readOrigins;
-    for (let index = 0; index < origins.length; index += 1) {
-      const originRead = admit();
-      if (originRead !== null) return stopped(originRead);
-      const origin = origins[index];
-      if (origin === undefined) throw new TypeError("decls: a retained iterator member must have dense origins");
-      if (origin.kind !== "declared") continue;
-      const compared = admit(origin.declaration.length + reference.owner.length);
-      if (compared !== null) return stopped(compared);
-      if (origin.declaration === reference.owner) {
-        if (matched) return ready({ kind: "unavailable" });
-        matched = true;
-      }
-    }
-  }
-  if (!matched) return ready({ kind: "unavailable" });
+  const selectedMethod = bound.value.description.recipe.declaresMethod(unit, reference, optional);
+  if (selectedMethod.kind === "refused") return selectedMethod;
+  if (!selectedMethod.value) return ready({ kind: "unavailable" });
   const applicationRead = admit();
   if (applicationRead !== null) return stopped(applicationRead);
   const application = original.declaringApplication;

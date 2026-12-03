@@ -963,6 +963,17 @@ export type IteratorCallAnswer =
   | { readonly kind: "iterator-call"; readonly value: "applied"; readonly call: QualifiedIteratorCall;
       readonly signature: Signature; readonly origin: UnitRef; readonly error: ErrorValue | null };
 
+export interface IteratorResultRequest {
+  readonly call: QualifiedIteratorCall;
+  readonly signature: Signature;
+}
+
+export interface IteratorResultAnswer {
+  readonly kind: "iterator-result";
+  readonly request: IteratorResultRequest;
+  readonly signature: Signature;
+}
+
 export interface IteratorCallDecision {
   readonly endpoint: HirCallableEndpoint;
   readonly signature: SigId;

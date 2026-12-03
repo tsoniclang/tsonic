@@ -9,7 +9,7 @@ import type { DefId, GroupId, NodeRef, Origin, SourceNodeRef, TyId } from "../id
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
-import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest,
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest,
   MemberTypeAnswer, MemberTypeNeed, PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
@@ -300,7 +300,8 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.kind === "constraints") {
       const actual = answers.map(answer => !("part" in answer) &&
         (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" ||
-          answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature" || answer.kind === "iterator-call")
+          answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature"
+          || answer.kind === "iterator-call" || answer.kind === "iterator-result")
         ? fail("Constraint generation cannot consume a solving answer.") : answer);
       return finishConstraints(paused.group, paused.unit, current,
         pipelineWiring.infer.resumeConstraintsOf(current, paused.state, actual));
@@ -324,7 +325,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
     if (paused.state.kind === "iteration") {
-      const actual = answers.map(answer => !("part" in answer) && answer.kind === "iterator-call"
+      const actual = answers.map(answer => !("part" in answer) && (answer.kind === "iterator-call" || answer.kind === "iterator-result")
         ? answer : fail("Iteration must consume its actual selected call answer."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
@@ -442,7 +443,8 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
 
   function iteratorCallRoute(selection: IteratorCallRequest, paused: InferencePause):
     Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
-    if (paused.kind !== "solve" || paused.state.kind !== "iteration" || paused.state.requests[0].request !== selection)
+    if (paused.kind !== "solve" || paused.state.kind !== "iteration" || paused.state.requests[0].kind !== "iterator-call"
+      || paused.state.requests[0].request !== selection)
       return fail("An iterator method must belong to its actual pending iteration.");
     const selected = pipelineWiring.decls.qualifyIteratorCall({
       declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,
@@ -451,24 +453,40 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (selected.kind === "refused") return { way: "abandon", diagnostics: selected.diagnostics };
     if (selected.value.kind === "protected")
       return formCutRoute(selected.value.marker, { kind: "body", value: selection.occurrence });
-    if (selected.value.kind === "unavailable") {
-      return nestedRoute<SourceSemanticInputs, InferenceAnswer, never, never, never, InferenceAnswer,
-        SourceSemanticWitness, DeclaredSignatureErrorData>({
-        start: actual => {
-          sameInputs(actual);
-          return { kind: "done", value: { kind: "ok", value: { kind: "iterator-call", value: "unavailable", selection },
-            diagnostics: [], emissions: [], positions: [] } };
-        },
-        resume: () => fail("An unavailable iterator call has no signature request."),
-        route: () => fail("An unavailable iterator call has no pending fact."),
-        witness: () => fail("An unavailable iterator call has no unresolved dependency."),
-        answer: answer => answer,
-      });
-    }
+    if (selected.value.kind === "unavailable") return readyIteratorAnswer({ kind: "iterator-call", value: "unavailable", selection });
     const call = selected.value.call;
     type Answer = Extract<SolveAnswer, { readonly kind: "iterator-call"; readonly value: "applied" }>;
     return selectedSignatureRoute(call, selection.occurrence, paused, (signature, origin, error): Answer =>
       ({ kind: "iterator-call", value: "applied", call, signature, origin, error }), answer => answer.call);
+  }
+
+  function iteratorResultRoute(request: IteratorResultRequest, paused: InferencePause):
+    Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
+    if (paused.kind !== "solve" || paused.state.kind !== "iteration" || paused.state.requests[0].kind !== "iterator-result"
+      || paused.state.requests[0].request !== request)
+      return fail("An iterator result projection must belong to its actual pending call.");
+    const projected = pipelineWiring.decls.projectIteratorResult({
+      declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,
+      protectionOf: inputs.sources.formOfDeclaration,
+    }, request, paused.unit);
+    if (projected.kind === "refused") return { way: "abandon", diagnostics: projected.diagnostics };
+    if (projected.value.kind === "protected")
+      return formCutRoute(projected.value.marker, { kind: "body", value: request.call.selection.occurrence });
+    return readyIteratorAnswer({ kind: "iterator-result", request, signature: projected.value.signature });
+  }
+
+  function readyIteratorAnswer(value: InferenceAnswer): Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
+    return nestedRoute<SourceSemanticInputs, InferenceAnswer, never, never, never, InferenceAnswer,
+      SourceSemanticWitness, DeclaredSignatureErrorData>({
+      start: actual => {
+        sameInputs(actual);
+        return { kind: "done", value: { kind: "ok", value, diagnostics: [], emissions: [], positions: [] } };
+      },
+      resume: () => fail("A ready iterator answer has no signature request."),
+      route: () => fail("A ready iterator answer has no pending fact."),
+      witness: () => fail("A ready iterator answer has no unresolved dependency."),
+      answer: answer => answer,
+    });
   }
 
   function selectedSignatureRoute<Selected extends { readonly request: SignatureRequest; readonly unit: UnitRequest }, Answer extends InferenceAnswer>(
@@ -583,6 +601,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       if (request.kind === "memberTypeOf") return memberRoute(request.request);
       if (request.kind === "accessorArm") return accessorRoute(request.request, state);
       if (request.kind === "iterator-call") return iteratorCallRoute(request.request, state);
+      if (request.kind === "iterator-result") return iteratorResultRoute(request.request, state);
       const placement = request.placement;
       const site = placement.kind === "endpoint" ? inputs.sources.formOfDeclaration(placement.request.definition)
         : inputs.sources.formOfBody(placement.instance.body);

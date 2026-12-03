@@ -4,7 +4,7 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { BoundMethodCallee, IteratorCallAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ConstructionSolvePause, ConstructionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
@@ -82,7 +82,7 @@ export type PlacementAnswer =
 export type ConstructionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
   | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
 
-export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer | IteratorCallAnswer;
+export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer | IteratorCallAnswer | IteratorResultAnswer;
 
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
@@ -137,7 +137,7 @@ export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveC
   | IteratorSolvePause<SolveSuspension<InferDeps<State>, never, never, IteratorSolveContinuation<State>>>;
 
 export interface IteratorSolveContinuation<State> {
-  readonly resume: (answer: IteratorCallAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+  readonly resume: (answer: IteratorCallAnswer | IteratorResultAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 }
 
 export interface ConstructionSolveContinuation<State> {

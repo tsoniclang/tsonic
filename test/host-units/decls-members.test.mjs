@@ -123,7 +123,18 @@ test("selected iterator calls qualify their actual receiver and endpoint without
       checkedArrayIteratorOf: (_selection, admit) => checked.checkedArrayIteratorOf(peerRequest, admit) },
   }, arrayRequest), /own checked acquisition/u, "equal-carrier acquisition cannot borrow its peer's checked application");
   const arraySample = fixture.types.createTypePublicationWork(limits);
-  assert.equal(read(declarationsOf(arraySample), arrayRequest).value.kind, "qualified");
+  const exactReceipt = declarationsOf(arraySample);
+  assert.equal(read({
+    ...exactReceipt,
+    declarations: { ...exactReceipt.declarations, checkedArrayIteratorOf: (request, admit) => {
+      const answer = checked.checkedArrayIteratorOf(request, admit);
+      if (answer.kind !== "complete") return answer;
+      const { description } = answer.value;
+      return { ...answer, value: { ...answer.value, description: { ...description, recipe: { ...description.recipe,
+        inventory: () => assert.fail("an exact selected method must not open the receiver's unrelated inventory"),
+      } } } };
+    } },
+  }, arrayRequest).value.kind, "qualified");
   const arrayCut = fixture.types.createTypePublicationWork({ maximumWork: usedPublicationWork(arraySample) - 1,
     maximumCreatedRecords: usedPublicationRecords(arraySample) });
   const stopped = declarationsOf(arrayCut);
