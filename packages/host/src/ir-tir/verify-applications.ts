@@ -1,11 +1,11 @@
-import type { BodyId, NodeId, SigId, TyId } from "../ids/contract.js";
+import type { BodyId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndpoint, HirCandidate, HirNode, HirProtocolFact, NewExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
-import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
+import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
+import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
-import type { MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
@@ -616,7 +616,8 @@ export const verifyMemberDecision = (
     if (declared.size !== 0 && !declared.has(declaration)) origins = false;
   }
   if (!origins) emit("member-origin", node, "member selection does not retain a real member key and its actual declared origins");
-  if ((decision.location.kind === "accessor") !== (decision.getter !== null || decision.setter !== null))
+  if ((decision.location.kind === "accessor") !== (decision.getter !== null || decision.setter !== null)
+    || member !== undefined && (member.member.kind === "accessor") !== (decision.location.kind === "accessor"))
     emit("access-location", node, "member location is an accessor exactly when a getter or setter is selected");
   if ((decision.location.kind === "method" || member?.member.kind === "method")
     && (decision.location.kind !== "method" || node.kind !== "PropertyAccessExpression" || node.tsonic.role !== "value"
@@ -633,27 +634,65 @@ export const verifyMemberSelection = (
   const decision = selection.decision;
   const actualOrigins = verifyMemberDecision(decision, node, inventory, emit, pay);
   if (actualOrigins === null) return;
-  let activation = true;
-  const getter = selection.getter;
-  const setter = selection.setter;
-  if (getter?.decision.parameters.some(parameter => parameter.kind === "array-rest") === true
-    || setter?.decision.parameters.some(parameter => parameter.kind === "array-rest") === true) activation = false;
-  if (getter !== null && !sameEndpoint(decision.getter, getter.decision.api) ||
-    setter !== null && !sameEndpoint(decision.setter, setter.decision.api)) activation = false;
-  if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") && node.tsonic.role === "assignment-target") {
-    if (node.tsonic.access.kind === "write" && getter !== null) activation = false;
-    if (decision.setter !== null && setter === null || node.tsonic.access.kind === "read-write" && decision.getter !== null && getter === null) activation = false;
-  } else {
-    if (setter !== null || decision.getter !== null && getter === null) activation = false;
-  }
-  const accessors: readonly { readonly endpoint: ResolvedCallee | null; readonly role: "getter" | "setter" }[] =
-    [{ endpoint: getter, role: "getter" }, { endpoint: setter, role: "setter" }];
-  if (inventory !== null) for (const { endpoint, role } of accessors) {
-    if (endpoint === null) continue;
-    if (!actualOrigins.some(origin => inventory.accessors.get(origin)?.[role] === endpoint.decision.api.declaration)) activation = false;
-  }
-  if (!activation) emit("accessor-activation", node, "selected accessor activation does not retain the actual member endpoint and access role");
+  if (decision.location.kind !== "accessor" && (selection.getter !== null || selection.setter !== null))
+    emit("accessor-activation", node, "a non-accessor cannot carry a getter or setter selection");
 };
+
+export function verifyReachedAccessor<Stop extends object>(input: TirSemanticVerifierInput, at: NodeRef, operand: NodeRef,
+  receiver: TyId, access: MemberTypeAccess, role: "getter" | "setter", endpoint: HirCallableEndpoint | null,
+  application: TirAccessorApplication | null, proof: AppliedAccessorArm | null, value: TyId | null,
+  members: TirMemberInventory, node: TirNode, emit: TirOccurrenceEmit, admit: TirReadyReadAdmission<Stop>): Stop | "invalid" | null {
+  const invalid = (): "invalid" => {
+    emit("accessor-activation", node, "a reached accessor requires its own completed checked role, signature and receiver");
+    return "invalid";
+  };
+  if (application === null || endpoint === null || proof === null) return invalid();
+  const paid = admit({ kind: "source-field-proof", work: 8, records: 0 });
+  if (paid !== null) return paid;
+  const { qualified, origin } = proof;
+  const { selection, request } = qualified;
+  if (selection.role !== role || selection.access !== access || selection.occurrence.body !== at.body
+    || selection.occurrence.node !== at.node || selection.operand.body !== operand.body || selection.operand.node !== operand.node
+    || proof.receiver !== receiver || origin.position.kind !== "result" || origin.request !== qualified.unit
+    || request.bindings.kind !== "instantiated" || application.signature !== proof.signatureId)
+    return invalid();
+  const identity = admit({ kind: "source-declaration", definition: endpoint.declaration })
+    ?? admit({ kind: "source-declaration", definition: qualified.endpoint.declaration });
+  if (identity !== null) return identity;
+  if (!sameEndpoint(endpoint, qualified.endpoint) || endpoint.role !== "api-signature" || endpoint.body !== null
+    || application.activation !== null || request.definition !== endpoint.declaration || request.endpoint !== endpoint.role)
+    return invalid();
+  let corresponding = false;
+  for (let position = 0; position < selection.origins.length; position += 1) {
+    const pull = admit({ kind: "row" });
+    if (pull !== null) return pull;
+    const actual = selection.origins[position];
+    if (actual?.kind !== "declared") continue;
+    const key = admit({ kind: "source-declaration", definition: actual.declaration });
+    if (key !== null) return key;
+    if (actual.declaration === endpoint.declaration && members.accessors.get(memberOriginKey(actual))?.[role] === endpoint.declaration) {
+      corresponding = true;
+      break;
+    }
+  }
+  if (!corresponding) return invalid();
+  const bindings = application.bindings;
+  const expected = request.bindings.bindings;
+  if (bindings !== expected) {
+    const stop = admit({ kind: "bindings", bindings }) ?? admit({ kind: "bindings", bindings: expected });
+    if (stop !== null) return stop;
+    if (bindingVectorKey(bindings) !== bindingVectorKey(expected)) return invalid();
+  }
+  const signature = input.types.signatures[application.signature];
+  if (signature?.id !== application.signature || signature.kind !== "call" || signature.declaration !== endpoint.declaration)
+    return invalid();
+  if (role === "getter") return signature.parameters.length === 0 && signature.result === value ? null : invalid();
+  const slot = admit({ kind: "row" });
+  if (slot !== null) return slot;
+  const formal = signature.parameters[0];
+  return signature.parameters.length === 1 && formal?.kind === "required" && formal.type === value
+    && formal.passing === "by-value" && !formal.acceptsOmission && formal.initializer === null ? null : invalid();
+}
 
 export const verifyProtocolRecord = (
   protocol: TirProtocol, node: TirNode, source: HirProtocolFact | null, types: TypeTable, emit: TirOccurrenceEmit,

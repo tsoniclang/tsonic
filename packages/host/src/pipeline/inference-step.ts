@@ -4,9 +4,9 @@ import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
-import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument } from "../ir-infer/contract.js";
+import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
-import type { ArtifactBindings, BodyInstance, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
@@ -19,7 +19,7 @@ export interface InferencePublication extends Omit<GroupSolution, "memberInvento
   readonly group: InferenceGroup;
   readonly constraints: GroupConstraints;
   readonly signatureVariables: ReadonlyMap<string, Extract<InferenceVariable, { readonly kind: "signature" }>>;
-  readonly memberInventories: ReadonlyMap<BodyId, ReadonlyMap<NodeId, MemberInventory>>;
+  readonly memberInventories: ReadonlyMap<BodyId, ReadonlyMap<NodeId, ReadyMemberSelection>>;
   readonly placed: ReadonlyMap<BodyId, PlacedSignature>;
 }
 
@@ -304,12 +304,13 @@ export function completeInference(group: InferenceGroup, constraints: GroupConst
   if (declared.size !== count || results !== 1)
     return fail("An inference publication needs every actual finalized-variable position and one result.");
   const { memberInventories: ready, ...typing } = result;
-  const memberInventories = new Map<BodyId, Map<NodeId, MemberInventory>>();
-  for (const { occurrence, inventory } of ready) {
+  const memberInventories = new Map<BodyId, Map<NodeId, ReadyMemberSelection>>();
+  for (const member of ready) {
+    const { occurrence } = member;
     let body = memberInventories.get(occurrence.body);
     if (body === undefined) { body = new Map(); memberInventories.set(occurrence.body, body); }
     if (body.has(occurrence.node)) return fail("A member occurrence has two selected inventories.");
-    body.set(occurrence.node, inventory);
+    body.set(occurrence.node, member);
   }
   return { group, constraints, ...typing, placed, signatureVariables, memberInventories };
 }

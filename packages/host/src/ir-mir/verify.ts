@@ -4,7 +4,7 @@ import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, LiteralValue, PassingMode, TypeComponent, TypeTable } from "../ir-types/contract.js";
 import { artifactBindingsData, artifactBindingsKey, constantReferenceKey, instanceKey } from "../ir-types/index.js";
 import type { ApplicationDecision, EmbeddingDecision, InferenceDeclaration, NativeArrayConstructionOperation } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TypedOperation } from "../ir-tir/contract.js";
 import type { MirBody, MirConstantValue, MirRule, MirVerification, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, createWireTexts, densePosition, sourceNodes, validOrigin, verifyCompletionControl, verifyEdges, verifySelections } from "./verify-control.js";
 import type { WorkMeter } from "./verify-control.js";
@@ -344,11 +344,22 @@ export function decisionReferences(
     if (meter.exhausted) return;
     if (decision.read !== null) types.push({ type: decision.read, site });
     if (decision.write !== null) types.push({ type: decision.write, site });
-    if (decision.getter !== null) signatures.push({ signature: decision.getter.signature, site });
-    if (decision.setter !== null) signatures.push({ signature: decision.setter.signature, site });
-    if (value.getter !== null) callee(value.getter, site);
+    const declaredGetter = decision.getter;
+    const declaredSetter = decision.setter;
+    if (declaredGetter !== null) signatures.push({ signature: declaredGetter.signature, site });
+    if (declaredSetter !== null) signatures.push({ signature: declaredSetter.signature, site });
+    const accessor = (application: TirAccessorApplication, endpoint: typeof decision.getter): void => {
+      if (!admit(1)) return;
+      signatures.push({ signature: application.signature, site });
+      vector(application.bindings, endpoint?.declaration ?? null, site);
+      if (meter.exhausted) return;
+      if (application.activation !== null) instance(application.activation, site);
+    };
+    const getter = value.getter;
+    if (getter !== null) accessor(getter, declaredGetter);
     if (meter.exhausted) return;
-    if (value.setter !== null) callee(value.setter, site);
+    const setter = value.setter;
+    if (setter !== null) accessor(setter, declaredSetter);
   };
   const operation = (value: TypedOperation, site: MirViolationSite, path: TextPath): void => {
     if (!admit(value.decision.operands.length + 1)) return;

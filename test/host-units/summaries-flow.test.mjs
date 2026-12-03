@@ -19,7 +19,7 @@ const root = statements => node("SourceFile", 0, { statements: { nodes: statemen
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
 const dependencyDeps = current => ({ account: current, signatureOf: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
-  virtualAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
+  virtualAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };
 

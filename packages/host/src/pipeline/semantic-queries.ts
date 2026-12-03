@@ -9,8 +9,8 @@ import type { DefId, GroupId, Origin, SourceNodeRef, TyId } from "../ids/contrac
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
-import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed,
-  PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType,
+  MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
 import type { BindingScope, MemberInventory, MemberTypeRequest, MemberTypes, Signature, SignatureRequest, TypeEvidence,
@@ -66,11 +66,11 @@ type InferencePause =
   | { readonly kind: "solve"; readonly unit: UnitRequest; readonly group: InferenceGroup;
       readonly constraints: GroupConstraints; readonly state: InferPaused<MemberRuleContinuation>; readonly inference: InferDeps<MemberRuleContinuation> };
 
-type SemanticWorkWitness = { readonly target: DeclarationCycleTarget | MemberRuleNeed | TypeProductionNeed |
+type SemanticWorkWitness = { readonly target: DeclarationCycleTarget | MemberTypeNeed | TypeProductionNeed |
   Extract<SolveRequest, { readonly kind: "heritageOf" }>; readonly source: SourceNodeRef } & (
   | { readonly kind: "declared-signature"; readonly state: DeclaredSignaturePause; readonly ready: readonly InferredPartType[] }
   | { readonly kind: "inference"; readonly state: InferencePause; readonly ready: readonly InferenceAnswer[] }
-  | { readonly kind: "type-production"; readonly state: TypeProductionPause; readonly ready: readonly (MemberRuleAnswer | TypeProductionAnswer)[] }
+  | { readonly kind: "type-production"; readonly state: TypeProductionPause; readonly ready: readonly (MemberTypeAnswer | TypeProductionAnswer)[] }
 );
 export type SourceSemanticWitness = SemanticWorkWitness | { readonly kind: "forms-prerequisite";
   readonly source: SourceNodeRef; readonly site: FormDiagnosticSite }
@@ -296,7 +296,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     const current = paused.inference;
     if (paused.kind === "constraints") {
       const actual = answers.map(answer => !("part" in answer) &&
-        (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" ||
+        (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" ||
           answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature")
         ? fail("Constraint generation cannot consume a solving answer.") : answer);
       return finishConstraints(paused.group, paused.unit, current,
@@ -320,7 +320,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
-    const actual = answers.map(answer => "part" in answer || (answer.kind !== "membersOf" && answer.kind !== "memberTypeOf")
+    const actual = answers.map(answer => "part" in answer || (answer.kind !== "membersOf" && answer.kind !== "memberTypeOf" && answer.kind !== "accessorArm")
       ? fail("A member continuation requires its actual member answer.") : answer);
     return finishSolve(paused.group, paused.constraints, paused.unit, current,
       pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
@@ -400,18 +400,57 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     answerPolicy: { kind: "refusal-only" },
   });
 
-  const inventoryRoute = (receiver: TyId) => factRoute(membersOf, receiver, (value, errorOf): Extract<MemberRuleAnswer, { readonly kind: "membersOf" }> => {
+  const inventoryRoute = (receiver: TyId) => factRoute(membersOf, receiver, (value, errorOf): Extract<MemberTypeAnswer, { readonly kind: "membersOf" }> => {
     const read = errorOf({ request: { query: membersOf.name, key: membersOf.keyData(receiver) }, position: { kind: "result" } });
     if (read.kind !== "completed" || read.error !== null || value.receiver !== receiver)
       return fail("A member inventory requires its actual ready receiver answer.");
     return { kind: "membersOf", value };
   });
-  const memberRoute = (request: MemberTypeRequest) => factRoute(memberTypeOf, request, (value, errorOf): Extract<MemberRuleAnswer, { readonly kind: "memberTypeOf" }> => {
+  const memberRoute = (request: MemberTypeRequest) => factRoute(memberTypeOf, request, (value, errorOf): Extract<MemberTypeAnswer, { readonly kind: "memberTypeOf" }> => {
     const origin: UnitRef = { request: { query: memberTypeOf.name, key: memberTypeOf.keyData(request) }, position: { kind: "result" } };
     const read = errorOf(origin);
     if (read.kind !== "completed") return fail("A member type requires its actual completed result position.");
     return { kind: "memberTypeOf", request, value, origin, error: read.error };
   });
+  function accessorRoute(selection: AccessorArmRequest, paused: InferencePause):
+    Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
+    if (paused.kind !== "solve" || paused.state.kind !== "member" || paused.state.requests[0].kind !== "accessorArm"
+      || paused.state.requests[0].request !== selection)
+      return fail("An accessor arm must belong to its actual pending member contribution.");
+    const selected = pipelineWiring.decls.qualifyAccessorArm({
+      declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,
+      protectionOf: inputs.sources.formOfDeclaration,
+    }, selection, paused.unit);
+    if (selected.kind === "refused") return { way: "abandon", diagnostics: selected.diagnostics };
+    if (selected.value.kind === "protected")
+      return formCutRoute(selected.value.marker, { kind: "body", value: selection.occurrence });
+    const arm = selected.value.arm;
+    type Answer = Extract<SolveAnswer, { readonly kind: "accessorArm" }>;
+    return nestedRoute<SourceSemanticInputs, Answer, SignatureRequest, Answer, QualifiedAccessorArm, InferenceAnswer,
+      SourceSemanticWitness, DeclaredSignatureErrorData>({
+      start: actual => {
+        sameInputs(actual);
+        return { kind: "paused", requests: [arm.request], paused: arm, earned: [] };
+      },
+      resume: (qualified, answers) => {
+        const answer = answers[0];
+        if (answers.length !== 1 || answer?.arm.qualified !== qualified)
+          return fail("An accessor requires its exact selected declaration's completed signature.");
+        return { kind: "done", value: { kind: "ok", value: answer, diagnostics: [], emissions: [], positions: [] } };
+      },
+      route: (request, qualified) => factRoute(declaredSignatureOf, request, (signature, errorOf): Answer => {
+        if (request !== qualified.request) return fail("An accessor cannot open another signature request.");
+        const origin: UnitRef = { request: qualified.unit, position: { kind: "result" } };
+        const read = errorOf(origin);
+        if (read.kind !== "completed") return fail("An accessor must retain its actual completed signature position.");
+        return { kind: "accessorArm", arm: { qualified, signature, signatureId: signature.id,
+          receiver: qualified.selection.receiver, origin }, error: read.error };
+      }),
+      witness: request => ({ kind: "inference", state: paused, ready: [],
+        source: { kind: "body", value: selection.occurrence }, target: { kind: "declared-signature", request } }),
+      answer: answer => answer,
+    });
+  }
   function typeRoute(request: TypeProductionRequest): Route<SourceSemanticInputs, TypeProductionAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
     const root = request.component.root;
     const node = inputs.sources.nodeOf(root);
@@ -431,7 +470,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     });
   }
   const produceType: SourceSemanticQueries["produceType"] = defineQuery<
-    SourceSemanticInputs, TypeProductionRequest, TypeEvidence, MemberRuleNeed | TypeProductionNeed, MemberRuleAnswer | TypeProductionAnswer,
+    SourceSemanticInputs, TypeProductionRequest, TypeEvidence, MemberTypeNeed | TypeProductionNeed, MemberTypeAnswer | TypeProductionAnswer,
     TypeProductionPause, SourceSemanticWitness, DeclaredSignatureErrorData>({
     name: "produceType", keyData: typeProductionRequestData,
     producer: {
@@ -471,7 +510,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       },
       resume: resumeInference,
     },
-    route: request => {
+    route: (request, state) => {
       if (request.kind === "forms-prerequisite") return factRoute(inputs.forms, request.site, (cut, errorOf): FormPrerequisiteAnswer =>
         ({ kind: "forms-prerequisite", site: request.site, cut: completedFormCut(request.site, cut, errorOf) }));
       if (request.kind === "form-cut") {
@@ -494,6 +533,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       if (request.kind === "produceType") return typeRoute(request.request);
       if (request.kind === "membersOf") return inventoryRoute(request.receiver);
       if (request.kind === "memberTypeOf") return memberRoute(request.request);
+      if (request.kind === "accessorArm") return accessorRoute(request.request, state);
       const placement = request.placement;
       const site = placement.kind === "endpoint" ? inputs.sources.formOfDeclaration(placement.request.definition)
         : inputs.sources.formOfBody(placement.instance.body);

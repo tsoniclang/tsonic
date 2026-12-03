@@ -15,7 +15,7 @@ import type {
 } from "../ir-types/contract.js";
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { ArgumentConversion } from "../ir-infer/contract.js";
 import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
@@ -582,10 +582,15 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("receiver", () => nodeWire, value => value.receiver, receiver =>
         field("carrier", () => typeWire, value => value.carrier, carrier => finish(() => ({ decision, receiver, carrier }))))));
 
+  const accessorWire = record<TirAccessorApplication>("TirAccessorApplication", () =>
+    field("signature", () => signatureWire, value => value.signature, signature =>
+      field("bindings", () => bindingsWire, value => value.bindings, bindings =>
+        field("activation", () => nullable(() => instanceWire), value => value.activation, activation =>
+          finish(() => ({ signature, bindings, activation }))))));
   const selectionWire = record<MemberSelection>("MemberSelection", () =>
     field("decision", () => memberDecision, value => value.decision, decision =>
-      field("getter", () => nullable(() => calleeWire), value => value.getter, getter =>
-        field("setter", () => nullable(() => calleeWire), value => value.setter, setter => finish(() => ({ decision, getter, setter }))))));
+      field("getter", () => nullable(() => accessorWire), value => value.getter, getter =>
+        field("setter", () => nullable(() => accessorWire), value => value.setter, setter => finish(() => ({ decision, getter, setter }))))));
 
   const constructionPart = record<ConstructionPartDecision>("ConstructionPartDecision", () =>
     field("part", () => numberWire, value => value.part, part =>

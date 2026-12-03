@@ -2,7 +2,7 @@ import type { BodyId, DefId, ItemNodeRef, KeyData, LocalId, LocalRef, ModuleId, 
 import type { Diagnostic, TextParseResult, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, BodyInstance, ExactRational, Execution, MemberInventory, MemberKey, NominalDefinition, PassingMode, TypeComponent, TypeExpansionLimits, TypeEvidence, TypeInterner, TypeParameter, TypeTable, TypeTransform } from "../ir-types/contract.js";
 import type { Block, CapturedFact, CheckedPhase, CheckedUnopenedDeclaration, DeclarationTarget, DefaultInitializerOwner, Expression, FunctionDeclaration, FunctionDeclarationHeader, HirAttribute, HirBindingViews, HirBody, HirCallableEndpoint, HirLexicalScope, HirModule, HirNode, ImportTarget, IntrinsicValueResolution, NodeList, NonFunctionStatement, ParameterDeclaration, Phase, SourceFile, SourceFileHeader, SyntaxNode } from "../ir-hir/contract.js";
-import type { ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
+import type { AppliedAccessorSelection, ApplicationDecision, BodyCaptureRow, ClosureDecision, ConstructionPartDecision, DeferredDecision, EmbeddingDecision, FlowRole, IndexDecision, InferenceDeclaration, MemberDecision, OperationDecision, OperationIdentity, PlacedSignature, RefinementDecision, RuleOutcome } from "../ir-infer/contract.js";
 import type { ClassConstructionDecision, InferenceNativeFacts, NativeArrayConstructionPart, ParameterMapping } from "../ir-infer/contract.js";
 import type { ArrowFunction, CheckedClassCallQualifier, CheckedLayoutAlias, ClassFieldPlacement, LayoutCallRole, ObjectLiteralExpression, TextRange, VariableDeclaration } from "../ir-hir/contract.js";
 
@@ -60,6 +60,12 @@ export interface ResolvedCallee {
   readonly activation: BodyInstance | null;
 }
 
+export interface TirAccessorApplication {
+  readonly signature: SigId;
+  readonly bindings: BindingVector;
+  readonly activation: BodyInstance | null;
+}
+
 export interface TirVirtualCallee {
   readonly decision: ApplicationDecision;
   readonly receiver: NodeId;
@@ -68,8 +74,8 @@ export interface TirVirtualCallee {
 
 export interface MemberSelection {
   readonly decision: MemberDecision;
-  readonly getter: ResolvedCallee | null;
-  readonly setter: ResolvedCallee | null;
+  readonly getter: TirAccessorApplication | null;
+  readonly setter: TirAccessorApplication | null;
 }
 
 export type TirArgument =
@@ -869,13 +875,18 @@ export type TirBindingScopesOf = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
+export interface TirMemberEvidence {
+  readonly inventory: MemberInventory | null;
+  readonly accessors?: AppliedAccessorSelection;
+}
+
 export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly types: TypeTable;
   readonly bindingProjection?: { readonly interner: TypeInterner; readonly limits: TypeExpansionLimits };
   readonly selectedNativeFacts: InferenceNativeFacts;
   readonly declarationOf: (definition: DefId) => InferenceDeclaration | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
-  readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => MemberInventory | null;
+  readonly memberTableOf: (instance: BodyInstance, occurrence: TirMemberOccurrence) => TirMemberEvidence | null;
   readonly requiredEntriesOf: (instance: BodyInstance) => readonly number[] | null;
   readonly bodyOf: (instance: BodyInstance) => TirBody | null;
   readonly layoutOperandOf: (instance: BodyInstance) => Expression<TypedPhase> | null;

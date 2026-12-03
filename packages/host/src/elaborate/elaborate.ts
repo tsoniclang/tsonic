@@ -2,10 +2,10 @@ import type { InvariantFailure, Result, UnitRequest } from "../diag/contract.js"
 import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
-import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
-import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
+import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
+import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -855,6 +855,62 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const built = (node: HirNode): string => `a ${node.kind} read before it was typed`;
   const statementOf = (node: HirNode): Statement<TypedPhase> => requirePresent(statements[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
   const expressionOf = (node: HirNode): Expression<TypedPhase> => requirePresent(expressions[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
+  const selectedAccessors = (node: PropertyAccessExpression<CheckedPhase>, member: MemberDecision): Result<MemberSelection> => {
+    const unit: UnitRequest = { query: "elaborateBody", key: body.body };
+    const refuse = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
+    const open = admitTypePublicationStep(deps.typeWork, 1 + body.body.length, 1);
+    if (open !== null) return refuse(open);
+    const ready = deps.memberSelectionOf({ body: body.body, node: node.id });
+    if (ready?.accessors === undefined || ready.occurrence.body !== body.body || ready.occurrence.node !== node.id)
+      return callerDefect("an accessor needs its actual completed member selection", node.origin);
+    const accessors = ready.accessors;
+    const checked = node.tsonic;
+    const access = checked.role === "assignment-target" ? checked.access : "read";
+    const receiver = expressionOf(node.expression);
+    const armOf = (role: "getter" | "setter", reached: boolean, endpoint: HirCallableEndpoint | null): Result<TirAccessorApplication | null> => {
+      if (!reached) {
+        if (endpoint !== null) return callerDefect("an unused accessor role cannot carry a selected endpoint", node.origin);
+        return { kind: "ok", value: null, diagnostics: [] };
+      }
+      const read = admitTypePublicationStep(deps.typeWork, 1);
+      if (read !== null) return refuse(read);
+      const proof = accessors[role];
+      if (endpoint === null || proof == null) return callerDefect("a reached accessor role needs its actual endpoint", node.origin);
+      const paid = admitTypePublicationStep(deps.typeWork, 5, 1);
+      if (paid !== null) return refuse(paid);
+      const { qualified, origin, signature } = proof;
+      const { selection, request } = qualified;
+      if (qualified.endpoint !== endpoint || selection.role !== role || selection.access !== access
+        || selection.occurrence.body !== body.body || selection.occurrence.node !== node.id
+        || selection.operand.body !== body.body || selection.operand.node !== receiver.id
+        || values[nodePosition(receiver.id)]?.convertedType !== proof.receiver
+        || origin.request !== qualified.unit || origin.position.kind !== "result"
+        || deps.signatureOf(proof.signatureId) !== signature || signature.declaration !== endpoint.declaration
+        || request.bindings.kind !== "instantiated")
+        return callerDefect("an accessor needs its actual completed role, receiver and applied signature", node.origin);
+      if (endpoint.body !== null)
+        return notElaboratedYet("the actual selected accessor receiver dispatch and implementation", node.origin);
+      if (role === "getter") {
+        if (signature.parameters.length !== 0 || signature.result !== member.read)
+          return callerDefect("a getter retains the actual zero-formal read result", node.origin);
+      } else {
+        const readFormal = admitTypePublicationStep(deps.typeWork);
+        if (readFormal !== null) return refuse(readFormal);
+        const [formal] = signature.parameters;
+        if (signature.parameters.length !== 1 || formal?.kind !== "required" || formal.acceptsOmission || formal.initializer !== null
+          || formal.type !== member.write)
+          return callerDefect("a setter retains the actual required assigned-value formal", node.origin);
+        if (formal.passing !== "by-value")
+          return notElaboratedYet("the actual selected accessor setter passing mode", node.origin);
+      }
+      return { kind: "ok", value: { signature: proof.signatureId, bindings: request.bindings.bindings, activation: null }, diagnostics: [] };
+    };
+    const getter = armOf("getter", access !== "write", member.getter);
+    if (getter.kind === "refused") return getter;
+    const setter = armOf("setter", access !== "read", member.setter);
+    if (setter.kind === "refused") return setter;
+    return { kind: "ok", value: { decision: member, getter: getter.value, setter: setter.value }, diagnostics: [] };
+  };
   const operandType = (node: HirNode): TyId => {
     const position = nodePosition(node.id);
     return requirePresent(values[position]?.convertedType ?? classQualifierTypes?.get(position),
@@ -1176,6 +1232,10 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       let calculation: RuleOutcome<TypedOperation> | null = null;
       let selection: TirSelection | null = null;
       const endpoint = values[nodePosition(node.right.id)];
+      if (!compound && logical === null && (target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression")
+        && "selection" in target.tsonic && target.tsonic.selection.kind === "decided"
+        && target.tsonic.selection.decision.setter !== null && endpoint?.convertedType !== storage)
+        return callerDefect("an accessor assignment retains its actual converted assigned value", node.origin);
       if (compound) {
         const operation = operations[position] ?? compilerDefect("open position: no compound assignment decision", node.origin);
         const operands = operation.decision.operands;
@@ -1819,10 +1879,11 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const { member, refinement } = members[position] ?? compilerDefect("a property access has no actual selected member decision", node.origin);
           if (node.questionDotToken !== null || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
             return callerDefect("a property access retains its actual checked nonoptional name", node.origin);
-          if (member.getter !== null || member.setter !== null)
-            return notElaboratedYet("the actual selected accessor application transport", node.origin);
           const checked = node.tsonic;
-          const selection = { kind: "decided", decision: { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
+          const selected = member.location.kind === "accessor" ? selectedAccessors(node, member) : null;
+          if (selected?.kind === "refused") return selected;
+          const selection = { kind: "decided",
+            decision: selected?.value ?? { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
           let tsonic: TypedMember;
           if (checked.role === "assignment-target") {
             const storage = checkedMemberStorageOf(node);

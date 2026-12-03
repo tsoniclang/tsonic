@@ -60,7 +60,7 @@ test("real LowerMir output is discovered, scheduled, analyzed and handoff-verifi
   const current = prepared("integrated.scalar.add");
   const account = createAccount(flowLimits);
   const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, callableEntriesAt: unexpected, calleeAt: unexpected,
-    virtualAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected },
+    virtualAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected },
   { execution: current.execution, tir: current.program.tir });
   assert.equal(required.kind, "complete");
   assert.deepEqual(required.value.dependencies, []);

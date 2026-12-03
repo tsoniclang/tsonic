@@ -1,13 +1,16 @@
-import type { NodeId, SigId, TyId } from "../ids/contract.js";
+import type { NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
+import type { AppliedAccessorSelection, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { MemberInventory } from "../ir-types/contract.js";
 import { compareIndexSignatures } from "../ir-types/index.js";
 import { chargeWork } from "../dataflow/index.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { TirSpecializationMembers } from "./contract.js";
+import { prepareAccessorEvidence } from "./instantiate-phase.js";
+import type { PhaseProject } from "./instantiate-phase.js";
 import type { ProjectionInventory, ProjectionResult } from "./program-values.js";
 import type { InstantiationStop } from "./work.js";
 import {
-  copiedProjection, inventoryFields, inventorySignature, inventoryType, orderProjection, projectRead, projectRecord, projectRows,
+  copiedProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType, orderProjection, projectRead, projectRecord, projectRows,
 } from "./program-values.js";
 
 type IndexRow = { -readonly [Field in keyof MemberInventory["indexes"][number]]: MemberInventory["indexes"][number][Field] };
@@ -101,7 +104,18 @@ export function projectMemberInventory(scan: ProjectionInventory, image: TypeRef
   return copyMemberInventory(scan, value, { kind: "remap", image });
 }
 
-type Inventories = Map<NodeId, OwnedMemberInventory>;
+interface PreparedMember {
+  readonly kind: "prepared";
+  readonly occurrence: NodeRef;
+  readonly inventory: OwnedMemberInventory;
+  readonly accessors: PhaseProject<AppliedAccessorSelection>;
+}
+
+type OwnedReadyMember = {
+  readonly occurrence: NodeRef;
+  readonly inventory: OwnedMemberInventory;
+} & ({ readonly accessors?: never } | { readonly accessors: AppliedAccessorSelection });
+type Inventories = Map<NodeId, PreparedMember | OwnedReadyMember>;
 
 export function prepareSpecializedMembers(scan: ProjectionInventory, values: TirSpecializationMembers): ProjectionResult<Inventories> {
   return projectRecord(scan, 1, () => {
@@ -112,10 +126,17 @@ export function prepareSpecializedMembers(scan: ProjectionInventory, values: Tir
       const item = projectRecord(scan, 0, () => {
         const entry = entries.next();
         if (entry.done) throw new TypeError("Specialization needs its actual member evidence rows.");
-        const [node, original] = entry.value;
+        const [node, row] = entry.value;
         if (owned.has(node)) throw new TypeError("Specialization needs distinct member evidence rows.");
-        const inventory = copyMemberInventory(scan, original, { kind: "collect" });
-        if (inventory.kind !== "refused") owned.set(node, inventory.value);
+        const inventory = copyMemberInventory(scan, row.inventory, { kind: "collect" });
+        if (inventory.kind === "refused") return inventory;
+        const original = row.accessors;
+        if (original === undefined) owned.set(node, { occurrence: row.occurrence, inventory: inventory.value });
+        else {
+          const accessors = prepareAccessorEvidence(scan, original);
+          if (accessors.kind === "refused") return accessors;
+          owned.set(node, { kind: "prepared", occurrence: row.occurrence, inventory: inventory.value, accessors: accessors.value });
+        }
         return inventory;
       });
       if (item.kind === "refused") return item;
@@ -126,7 +147,8 @@ export function prepareSpecializedMembers(scan: ProjectionInventory, values: Tir
 
 export function finishSpecializedMembers(scan: ProjectionInventory, values: Inventories, image: TypeReferenceRewrite):
   ProjectionResult<TirSpecializationMembers> {
-  for (const value of values.values()) {
+  for (const [node, row] of values) {
+    const value = row.inventory;
     const work = inventoryFields(scan, 1 + value.indexes.length + value.calls.length + value.constructs.length + value.constructors.length);
     if (work !== null) return { kind: "refused", stop: work };
     value.receiver = image.type(value.receiver);
@@ -136,6 +158,20 @@ export function finishSpecializedMembers(scan: ProjectionInventory, values: Inve
     for (const row of value.constructors) row.signature = image.signature(row.signature);
     const stop = orderInventory(scan, value);
     if (stop !== null) return { kind: "refused", stop };
+    if ("kind" in row) {
+      const retain = inventoryRecord(scan, 1);
+      if (retain !== null) return { kind: "refused", stop: retain };
+      values.set(node, { occurrence: row.occurrence, inventory: value, accessors: row.accessors(image) });
+    }
   }
-  return projectRecord(scan, 3, () => copiedProjection({ size: values.size, get: node => values.get(node), entries: () => values.entries() }));
+  const ready = (row: PreparedMember | ReadyMemberSelection): ReadyMemberSelection => {
+    if ("kind" in row) throw new TypeError("A specialized member requires its completed evidence row.");
+    return row;
+  };
+  return projectRecord(scan, 3, () => copiedProjection({ size: values.size, get: node => {
+    const row = values.get(node);
+    return row === undefined ? undefined : ready(row);
+  }, entries: function* (): IterableIterator<readonly [NodeId, ReadyMemberSelection]> {
+    for (const [node, row] of values) yield [node, ready(row)];
+  } }));
 }

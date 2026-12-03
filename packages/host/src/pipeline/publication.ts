@@ -9,10 +9,10 @@ import type {
   ProgramVerificationWork, SignatureRecord,
 } from "../ir-program/contract.js";
 import { admitProgramReadyRow, canonicalizeProgram, createProgramVerificationWork, verifyModuleBodies, verifyProgramIndex } from "../ir-program/index.js";
-import type { BindingScope, BodyInstance, MemberInventory } from "../ir-types/contract.js";
+import type { BindingScope, BodyInstance } from "../ir-types/contract.js";
 import { executionKey, exportTypes, instanceKey, nativeFactsKey, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { InferenceDeclaration } from "../ir-infer/contract.js";
-import type { TirBody, TirMemberOccurrence, TirVerifierInput } from "../ir-tir/contract.js";
+import type { TirBody, TirMemberEvidence, TirMemberOccurrence, TirVerifierInput } from "../ir-tir/contract.js";
 import type { Expression } from "../ir-hir/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -50,7 +50,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   const declarations = new Map<DefId, InferenceDeclaration>();
   const signatures = new Map<string, SigId>();
   const storage = new Map<string, TyId | null>();
-  const members = new Map<string, MemberInventory | null>();
+  const members = new Map<string, TirMemberEvidence>();
   const typedBodies = new Map<string, TirBody>();
   let layoutOperands: Map<string, Expression<TypedPhase>> | null = null;
   const requiredEntries = new Map<string, readonly number[]>();
@@ -99,7 +99,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     const identity = chargeWork(account, row.instance.body.length) ?? admitArtifactIdentity(row.instance.bindings, account);
     if (identity !== null) return identity;
     const key = memberKey(row.instance, row.occurrence);
-    if (key !== null) members.set(key, row.inventory);
+    if (key !== null) members.set(key, row);
   }
   const operands = evidence.layoutOperands;
   if (operands !== null) for (let position = 0; position < operands.length; position += 1) {

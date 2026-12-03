@@ -1,15 +1,15 @@
 import type {
-  ApplicationDecision, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
+  AppliedAccessorArm, AppliedAccessorSelection, ApplicationDecision, CandidateArgument, CandidateEndpoint, ClosureCaptureEvidence, ConstructionPartDecision, DeferredDecision, DeferredInvocation, EmbeddingDecision,
   EmbeddingProof, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolStepDecision,
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
-  ConversionDecision, MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
+  ConversionDecision, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
 } from "../ir-tir/contract.js";
 import type {
-  CapturedFact, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
+  CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
 } from "../ir-hir/contract.js";
-import type { ArtifactBindings, BindingVector, TypeEvidence } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingVector, BodyInstance, TypeEvidence } from "../ir-types/contract.js";
 import type { TyId } from "../ids/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { InvariantFailure } from "../diag/contract.js";
@@ -18,7 +18,7 @@ import type { PreparedReferenceProjection, ProjectionInventory, SpecializationRe
 import type { InstantiationStop } from "./work.js";
 import {
   deferComponentProjection, deferProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType,
-  prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
+  prepareArtifactBindings, prepareArtifactBindingsWith, prepareBindingsProjection, prepareEndpoint, prepareEvidenceProjection, prepareInstance, prepareInstanceWith, prepareProjectionRows, prepareProjectionRowsWith,
 } from "./program-values.js";
 import { chargeInstantiationWork, reserveInstantiationRecord } from "./work.js";
 import type { DataflowResult } from "../dataflow/contract.js";
@@ -98,6 +98,11 @@ function prepareMember(scan: ProjectionInventory, value: MemberDecision): Prepar
   const getter = rawGetter === null ? () => null : deferProjection(scan, () => prepareEndpoint(scan, () => rawGetter, "image"));
   const rawSetter = value.setter;
   const setter = rawSetter === null ? () => null : deferProjection(scan, () => prepareEndpoint(scan, () => rawSetter, "image"));
+  return prepareMemberFields(scan, value, getter, setter);
+}
+
+function prepareMemberFields(scan: ProjectionInventory, value: MemberDecision, getter: PhaseProject<HirCallableEndpoint | null>,
+  setter: PhaseProject<HirCallableEndpoint | null>): PreparedPhase<MemberDecision> {
   const read = value.read;
   const readStop = inventoryType(scan, read);
   if (readStop !== null) return { kind: "refused", stop: readStop };
@@ -697,22 +702,92 @@ export function prepareCallee(scan: ProjectionInventory, value: ResolvedCallee, 
   });
 }
 
+function completeAccessorReads<Value>(scan: ProjectionInventory, build: () => PreparedPhase<Value>): PreparedPhase<Value> {
+  const boundary = scan.pending.length;
+  const prepared = build();
+  if (prepared.kind === "refused") return prepared;
+  while (scan.pending.length > boundary) {
+    const next = requirePresent(scan.pending.pop(), { owner: "ir-program", origin: null, query: null,
+      message: "An accessor projection must retain its admitted reads." });
+    const stop = next();
+    if (stop !== null) return { kind: "refused", stop };
+  }
+  return prepared;
+}
+
+function prepareAccessorApplication(scan: ProjectionInventory, value: TirAccessorApplication): PreparedPhase<TirAccessorApplication> {
+  return paidPhase(scan, 3, () => {
+    const signature = value.signature;
+    const signatureStop = inventorySignature(scan, signature);
+    if (signatureStop !== null) return { kind: "refused", stop: signatureStop };
+    const bindings = prepareBindingsProjection(scan, value.bindings);
+    if (bindings.kind === "refused") return bindings;
+    const activation = value.activation;
+    const prepared: PreparedPhase<BodyInstance | null> = activation === null ? holdPhase(null) : prepareInstance(scan, activation, null);
+    return withPlan(prepared, materialize => ({ kind: "copied", value: rewrite => ({
+      signature: rewrite.signature(signature), bindings: bindings.value(rewrite), activation: materialize(rewrite),
+    }) }));
+  });
+}
+
+function prepareAccessorProof(scan: ProjectionInventory, value: AppliedAccessorArm): PreparedPhase<AppliedAccessorArm> {
+  return paidPhase(scan, 5, () => {
+    const { qualified, origin, signature, signatureId, receiver } = value;
+    const ids = inventorySignature(scan, signatureId) ?? inventoryType(scan, receiver);
+    if (ids !== null) return { kind: "refused", stop: ids };
+    const header = inventoryRecord(scan, 4);
+    if (header !== null) return { kind: "refused", stop: header };
+    const endpoint = prepareEndpoint(scan, () => qualified.endpoint, "image");
+    if (endpoint.kind === "refused") return endpoint;
+    const requestHeader = inventoryRecord(scan, 4);
+    if (requestHeader !== null) return { kind: "refused", stop: requestHeader };
+    const { definition, endpoint: role, ordinal, bindings } = qualified.request;
+    const actual = prepareArtifactBindings(scan, bindings);
+    if (actual.kind === "refused") return actual;
+    const { selection, unit } = qualified;
+    return { kind: "copied", value: rewrite => ({
+      signature, signatureId: rewrite.signature(signatureId), receiver: rewrite.type(receiver), origin,
+      qualified: { selection, unit, endpoint: endpoint.value(rewrite),
+        request: { definition, endpoint: role, ordinal, bindings: actual.value(rewrite) } },
+    }) };
+  });
+}
+
+export function prepareAccessorEvidence(scan: ProjectionInventory, value: AppliedAccessorSelection): PreparedPhase<AppliedAccessorSelection> {
+  return paidPhase(scan, 2, () => {
+    const getter = value.getter;
+    const first: PreparedPhase<AppliedAccessorArm | null> = getter === null ? holdPhase(null)
+      : completeAccessorReads(scan, () => prepareAccessorProof(scan, getter));
+    if (first.kind === "refused") return first;
+    const setter = value.setter;
+    const second: PreparedPhase<AppliedAccessorArm | null> = setter === null ? holdPhase(null)
+      : completeAccessorReads(scan, () => prepareAccessorProof(scan, setter));
+    return withPlan(second, ready => ({ kind: "copied", value: rewrite => ({ getter: first.value(rewrite), setter: ready(rewrite) }) }));
+  });
+}
+
 export function prepareSelection(scan: ProjectionInventory, value: MemberSelection): PreparedReferenceProjection<MemberSelection> {
-  const header = inventoryRecord(scan, 3);
-  if (header !== null) return { kind: "refused", stop: header };
-  const decision = prepareMember(scan, value.decision);
-  if (decision.kind === "refused") return decision;
-  const rawGetter = value.getter;
-  const getter: PreparedReferenceProjection<ResolvedCallee | null> = rawGetter === null
-    ? { kind: "copied", value: () => null } : prepareCallee(scan, rawGetter, "transport");
-  if (getter.kind === "refused") return getter;
-  const rawSetter = value.setter;
-  const setter: PreparedReferenceProjection<ResolvedCallee | null> = rawSetter === null
-    ? { kind: "copied", value: () => null } : prepareCallee(scan, rawSetter, "transport");
-  if (setter.kind === "refused") return setter;
-  return { kind: "copied", value: rewrite => ({
-    decision: decision.value(rewrite), getter: getter.value(rewrite), setter: setter.value(rewrite),
-  }) };
+  const selectionHeader = inventoryRecord(scan, 3);
+  if (selectionHeader !== null) return { kind: "refused", stop: selectionHeader };
+  const member = value.decision;
+  const decisionHeader = inventoryRecord(scan, 10);
+  if (decisionHeader !== null) return { kind: "refused", stop: decisionHeader };
+  const absent = (): null => null;
+  const prepareArm = (role: "getter" | "setter", settle: (endpoint: PhaseProject<HirCallableEndpoint | null>,
+    application: PhaseProject<TirAccessorApplication | null>) => PreparedPhase<MemberSelection>): PreparedPhase<MemberSelection> => {
+    const original = member[role];
+    const endpoint = original === null ? null : prepareEndpoint(scan, () => original, "image");
+    if (endpoint?.kind === "refused") return endpoint;
+    const at = endpoint?.value ?? absent;
+    const application = value[role];
+    if (application === null) return settle(at, absent);
+    const prepared = completeAccessorReads(scan, () => prepareAccessorApplication(scan, application));
+    return withPlan(prepared, ready => settle(at, ready));
+  };
+  return prepareArm("getter", (getter, read) => prepareArm("setter", (setter, write) =>
+    withPlan(prepareMemberFields(scan, member, getter, setter), decision => ({
+      kind: "copied", value: rewrite => ({ decision: decision(rewrite), getter: read(rewrite), setter: write(rewrite) }),
+    }))));
 }
 
 function prepareRestPart(scan: ProjectionInventory, read: () => TirRestPart): PreparedPhase<TirRestPart> {

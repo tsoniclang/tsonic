@@ -456,10 +456,6 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     const protocols: TirProtocol[] = [];
     const bodies = new Set<BodyId>();
     const operation = (selected: TypedOperation): void => { operations.add(texts.operation(selected)); };
-    const selection = (selected: MemberSelection): void => {
-      if (selected.getter !== null) callees.add(texts.callee(selected.getter));
-      if (selected.setter !== null) callees.add(texts.callee(selected.setter));
-    };
     const payload = node.tsonic;
     if (payload !== null) {
       if ("operation" in payload && payload.operation !== null && payload.operation.kind === "decided") operation(payload.operation.decision);
@@ -494,11 +490,6 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
           }
         }
       }
-      if ("selection" in payload && payload.selection !== null && payload.selection.kind === "decided") {
-        selection(payload.selection.decision);
-      }
-      if ("member" in payload && payload.member.kind === "decided") selection(payload.member.decision);
-      if (node.kind === "BindingElement" && node.tsonic.role === "field-binding") selection(node.tsonic.field);
       if ("protocol" in payload && payload.protocol.kind === "decided") protocols.push(payload.protocol.decision);
       if ("protocols" in payload) {
         const offered = payload.protocols;
@@ -538,6 +529,11 @@ export function validOrigin(origin: Origin): boolean {
   return Number.isSafeInteger(origin.start) && !Object.is(origin.start, -0) && origin.start >= 0
     && Number.isSafeInteger(origin.length) && !Object.is(origin.length, -0) && origin.length >= 0
     && Number.isSafeInteger(origin.start + origin.length);
+}
+
+export function isPhysicalFieldSelection(location: MemberSelection["decision"]["location"]["kind"], hasAccessor: boolean,
+  use: "place" | "aggregate"): boolean {
+  return !hasAccessor && (location === "data" || use === "place" && location === "static");
 }
 
 export function verifySelections(
@@ -716,8 +712,22 @@ export function verifySelections(
       if (value.kind === "unary" || value.kind === "binary" || value.kind === "convert")
         operation(value.operation, source, site, value.kind === "convert" ? value.operand : null);
       if (meter.exhausted) return violations;
-      if (value.kind === "aggregate" && (value.aggregate.kind === "object" || value.aggregate.kind === "record"))
-        for (const field of value.aggregate.fields) member(field.member, site);
+      if (value.kind === "aggregate" && (value.aggregate.kind === "object" || value.aggregate.kind === "record")) {
+        const fields = value.aggregate.fields;
+        for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex += 1) {
+          if (!admitWork(meter, 1)) return violations;
+          const field = fields[fieldIndex];
+          if (field === undefined) {
+            report("operation-selected", site);
+            continue;
+          }
+          const selection = field.member;
+          const { location, getter, setter } = selection.decision;
+          if (!isPhysicalFieldSelection(location.kind, getter !== null || setter !== null
+            || selection.getter !== null || selection.setter !== null, "aggregate")) report("operation-selected", site);
+          member(selection, site);
+        }
+      }
       if (value.kind === "closure" && source !== undefined) {
         if (source.node.kind !== "ArrowFunction" && source.node.kind !== "FunctionExpression") report("operation-selected", site);
         else {

@@ -1,6 +1,6 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { hostDiagnosticCode, orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, GroupId, ItemNodeRef, ModuleId, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, GroupId, ItemNodeRef, ModuleId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import { decodeBodyId } from "../ids/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
@@ -12,7 +12,7 @@ import type { BindingScope, BodyInstance, Signature, SignatureRequest } from "..
 import { instanceKey, internType, readSignature, readType, signatureRequestKey, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ProgramEvidenceInput, ProgramMemberEvidence, ProgramStaticStorageEvidence, ProgramVerificationWork, TirSpecializationMembers, TirSpecializationPlacement } from "../ir-program/contract.js";
 import { createProgramVerificationWork, specializeTir, tirReadyReadAdmission } from "../ir-program/index.js";
-import type { StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirModule,
+import type { StaticStorageOf, TirBindingOwnerVisit, TirBody, TirInitializerSource, TirInitializerSourceOf, TirMemberOccurrence, TirModule,
   TirPrivateExecution, TirPrivateVerifierInput, TirSemanticVerifierInput, TirVerifierInput } from "../ir-tir/contract.js";
 import { layoutBindingOf, verifyTir, verifyTirModule } from "../ir-tir/index.js";
 import type { HostAnalysisInputs } from "./contract.js";
@@ -318,6 +318,10 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const elaboration = { cuts, types: source.types, typeWork: source.typeWork, rules: inference.rules, nodeOf: sources.nodeOf,
     bodyOf: (body: BodyId) => sources.bodies.get(body) ?? null, itemOf,
+    memberSelectionOf: ({ body, node }: NodeRef) => {
+      const ready = groupOf.get(body)?.result;
+      return ready === undefined || "kind" in ready ? null : ready.memberInventories.get(body)?.get(node) ?? null;
+    },
     bindingOf: source.bindingOf, nominalOf: source.nominalOf, bindingScopeOf: scopeOf, staticStorageOf, enumValueTypeOf,
     typeOf: (type: Parameters<typeof readType>[1]) => readType(source.types, type),
     signatureOf: (signature: Parameters<typeof readSignature>[1]) => readSignature(source.types, signature),
@@ -1099,8 +1103,16 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         if (admission !== null) return admission;
         const member = entries.next();
         if (member.done) return fail("The actual member evidence inventory is dense.");
-        const [node, inventory] = member.value;
-        members.push({ instance: { body: body.body, bindings: body.bindings }, occurrence: { kind: "selection", node, ordinal: 0 }, inventory });
+        const [node, selected] = member.value;
+        const instance = { body: body.body, bindings: body.bindings };
+        const occurrence: TirMemberOccurrence = { kind: "selection", node, ordinal: 0 };
+        const { inventory, accessors } = selected;
+        if (accessors === undefined) members.push({ instance, occurrence, inventory });
+        else {
+          const retained = chargeWork(account, 1);
+          if (retained !== null) return retained;
+          members.push({ instance, occurrence, inventory, accessors });
+        }
       }
     }
     const declared = required.value.declaredPlacements;

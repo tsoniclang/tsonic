@@ -225,7 +225,6 @@ type TirApplicationUse =
   | { readonly kind: "callee"; readonly value: ResolvedCallee; readonly node: TirNode };
 
 type TirSemanticWork = TirApplicationUse
-  | { readonly kind: "member"; readonly value: MemberSelection; readonly node: TirNode }
   | { readonly kind: "operation"; readonly value: TypedOperation; readonly node: TirNode }
   | { readonly kind: "protocol"; readonly value: TirProtocol; readonly node: TirNode; readonly ordinal: number | null }
   | { readonly kind: "deferred"; readonly value: DeferredDecision; readonly node: TirNode };
@@ -260,8 +259,7 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
       : { kind: "deferred", value: value.deferred, node });
   };
   const member = (value: RuleOutcome<MemberSelection>, node: TirNode): void => {
-    pending.push(value.kind === "decided" ? { kind: "member", value: value.decision, node }
-      : { kind: "deferred", value: value.deferred, node });
+    if (value.kind === "deferred") pending.push({ kind: "deferred", value: value.deferred, node });
   };
   const protocol = (value: RuleOutcome<TirProtocol>, node: TirNode, ordinal: number | null): void => {
     pending.push(value.kind === "decided" ? { kind: "protocol", value: value.decision, node, ordinal }
@@ -323,10 +321,6 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
     switch (work.kind) {
       case "application": case "callee":
         applications.push(work);
-        break;
-      case "member":
-        if (work.value.getter !== null) pending.push({ kind: "callee", value: work.value.getter, node });
-        if (work.value.setter !== null) pending.push({ kind: "callee", value: work.value.setter, node });
         break;
       case "operation": {
         operations.push(work);

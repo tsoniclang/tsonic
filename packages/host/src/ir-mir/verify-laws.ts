@@ -5,7 +5,7 @@ import type { BlockId, NodeId, PlaceId } from "../ids/contract.js";
 import type {
   MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStepRef, MirVerificationContext, MirViolationSite,
 } from "./contract.js";
-import { controlAt, densePosition, edgePosition, findSourceNode, readContinuation } from "./verify-control.js";
+import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
 import { chargeWork, read, reversePostorder } from "./verify-control.js";
 import type { ControlFlow, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { PlaceLocation } from "./verify-storage.js";
@@ -228,7 +228,15 @@ export function verifyLaws(
     // Laws 1 and 4, from the decision of the view. A view is checked exactly where its decision requires a check
     // ("no check is absent because it might be proved", and none is made up); the check fails as the decision says;
     // a receiver reached by reference is a value captured once: a local's own cell, written once and not handed out.
-    const view = decisionOfView(place.base, sourceOf(place.base.tir));
+    const source = sourceOf(place.base.tir);
+    const projection = place.base.projection;
+    if (projection.kind === "field") {
+      const member = projection.member;
+      const { location, getter, setter } = member.decision;
+      if (!isPhysicalFieldSelection(location.kind, getter !== null || setter !== null || member.getter !== null || member.setter !== null, "place")
+        || sourceSelectsAccessor(source)) reportPlace("operation-selected", place.id);
+    }
+    const view = decisionOfView(place.base, source);
     if (view !== null) {
       if ((view.check.kind !== "none") !== (place.base.kind === "checked")) reportPlace("check-place-exact", place.id);
       if (view.check.kind === "required" && Object.is(place.id, position)) failureOf[position] = view.check.failure === "abort" ? 2 : 1;
@@ -835,6 +843,14 @@ interface ViewDecision {
 /** An access through an accessor is a call, not a view: it decides nothing about a place. */
 function decisionOfLocation(location: AccessLocation): ViewDecision | null {
   return location.kind === "data" ? { check: location.check, receiver: location.receiver } : null;
+}
+
+function sourceSelectsAccessor(source: SourceNode | undefined): boolean {
+  const node = source?.node;
+  if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression") return false;
+  const payload = node.tsonic;
+  return "selection" in payload && payload.selection.kind === "decided"
+    && payload.selection.decision.decision.location.kind === "accessor";
 }
 
 /**

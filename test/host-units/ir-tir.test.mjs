@@ -16,6 +16,7 @@ import { analysisInput } from "./fixtures/front/analysis-input.mjs";
 import { checkDeclaredNullableWriteQualification } from "./fixtures/saved-reference-presence.mjs";
 import { readyModuleRoot, readyModuleStatements } from "./fixtures/chapter-syntax.mjs";
 import { typeParameterDeclaration } from "./fixtures/type-parameter-declarations.mjs";
+import { accesses, interfaceSource } from "./fixtures/accessor-source.mjs";
 import { checkCallShapedComputedDeclarationName } from "./fixtures/computed-declaration-name.mjs";
 import {
   available, bodyId, bodyScopeReader, checkerViews, checkedValue, completeScopes, emptyBindings, emptyCore, emptyModuleBody,
@@ -55,6 +56,38 @@ let structureOf;
 
 const readyStatement = node => ({ kind: "ready-statement", node });
 const readyChapter = root => ({ kind: "ready-root", root });
+
+test("authored accessor role evidence survives the independent Typed wire boundary", async () => {
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const fixture = await loadFrontFixture();
+  for (const [access, source] of accesses) {
+    const input = analysisInput(fixture, "sdk-minimal", `${interfaceSource}\n${source}`, ["use"]);
+    const checked = captureSourceBarrier(input);
+    assert.equal(checked.kind, "ok");
+    const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const reader = typed.value.verifierOf(input.snapshot.entryPoint);
+    const [, callable] = reader.source.tree.statements.nodes;
+    const body = reader.bodyOf({ body: callable.tsonic.body, bindings: { kind: "parametric" } });
+    assert.ok(body);
+    assert.deepEqual(product.verifyTir(reader, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body), {
+      kind: "complete", violations: [],
+    });
+    const text = product.printTir(body);
+    const parsed = product.parseTir(text);
+    assert.equal(parsed.kind, "parsed", access);
+    const expression = parsed.value.root.statements.nodes[0].expression;
+    const selection = (access === "read" ? expression : expression.left).tsonic.selection.decision;
+    assert.deepEqual([selection.getter !== null, selection.setter !== null], [access !== "write", access !== "read"], access);
+    assert.equal(product.printTir(parsed.value) === text, true, access);
+    const retired = text.replace("TirAccessorApplication(", "ResolvedCallee(");
+    assert.notEqual(retired, text);
+    assert.equal(product.parseTir(retired).kind, "invalid-text", access);
+  }
+});
 
 test("an identity assertion carries the actual contextual tuple product without a second conversion", async () => {
   const fixture = await loadFrontFixture();
@@ -320,7 +353,7 @@ test("TIR field bindings read the independently checked destination and default 
   const requests = [];
   const verifyBody = verifyTir({ ...reader, memberTableOf(instance, occurrence) {
     const table = reader.memberTableOf(instance, occurrence);
-    requests.push([instance.body, instance.bindings.kind, occurrence.kind, occurrence.node, occurrence.ordinal, table?.receiver]);
+    requests.push([instance.body, instance.bindings.kind, occurrence.kind, occurrence.node, occurrence.ordinal, table?.inventory?.receiver]);
     return table;
   } }, tirReadyReadAdmission(createAccount(input.limits.dataflow)));
   assert.deepEqual(verifyBody(body), { kind: "complete", violations: [] });
@@ -1412,7 +1445,8 @@ function genericObjectScenario() {
     replaceScopeInventory(input, scopes.get(body));
     input.memberTableOf = (instance, occurrence) => {
       queries.push({ instance, occurrence });
-      return facts.find(fact => isDeepStrictEqual(fact.instance, instance) && isDeepStrictEqual(fact.occurrence, occurrence))?.table ?? null;
+      const fact = facts.find(fact => isDeepStrictEqual(fact.instance, instance) && isDeepStrictEqual(fact.occurrence, occurrence));
+      return fact === undefined ? null : { inventory: fact.table };
     };
     return input;
   };
@@ -1736,7 +1770,7 @@ function nestedPartScenario(holder) {
   const queries = [];
   fixture.input.memberTableOf = (instance, occurrence) => {
     queries.push({ instance, occurrence });
-    return isDeepStrictEqual(instance, fact.instance) && isDeepStrictEqual(occurrence, fact.occurrence) ? fact.table : null;
+    return isDeepStrictEqual(instance, fact.instance) && isDeepStrictEqual(occurrence, fact.occurrence) ? { inventory: fact.table } : null;
   };
   bodyScopes(fixture.input, fixture.body).push(emptyScope());
   return { ...fixture, node, fact, queries };
@@ -2244,13 +2278,10 @@ test("the member selection key separates two selections that differ in any one f
   const endpoint = { declaration: owner, role: "advertised", signature: 0, body };
   const rigid = { kind: "rigid", parameter: typeParameterDeclaration(owner, 0) };
   const vector = changes => ({ classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [], ...changes });
-  const callee = { decision: { candidate: 0, advertised: endpoint, api: { ...endpoint, role: "api-body" }, bindings: vector({}),
-    implementationBindings: vector({}), parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }],
-    completion: { signature: 0, completion: 0, yielded: null, sent: null }, result: 0, activation: null },
-  activation: null };
+  const accessor = { signature: 0, bindings: vector({}), activation: null };
   const base = { decision: { key: { kind: "text", value: "x" }, origins: [{ kind: "declared", declaration: owner }],
     selectedDeclarations: [owner], primary: owner, read: 0, write: 0, getter: null, setter: null, bindings: vector({}),
-    location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: callee, setter: null };
+    location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: accessor, setter: null };
   const decisionChanges = [
     { key: { kind: "text", value: "y" } }, { key: { kind: "symbol", declaration: owner } },
     { key: { kind: "number", value: { numerator: 0n, denominator: 1n, negativeZero: false } } },
@@ -2265,44 +2296,32 @@ test("the member selection key separates two selections that differ in any one f
     { location: { kind: "data", check: { kind: "required", failure: "unwind" }, receiver: "in-place" } },
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },
   ];
-  const calleeDecisionChanges = [
-    { candidate: 1 }, { advertised: { ...endpoint, signature: 1 } }, { advertised: { ...endpoint, declaration: other } },
-    { api: { ...endpoint, role: "api-signature" } }, { api: { ...endpoint, role: "api-body", body: null } },
-    { bindings: vector({ classBindings: [rigid] }) }, { implementationBindings: vector({ classBindings: [rigid] }) }, { parameters: [] },
-    { parameters: [{ kind: "argument", parameter: 0, argument: 0, component: 0, passing: "by-value" }] },
-    { parameters: [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "move" }] },
-    { parameters: [{ kind: "default", parameter: 0, initializer: body }] }, { parameters: [{ kind: "omitted", parameter: 0, type: 0 }] },
-    { parameters: [{ kind: "rest", parameter: 0, arguments: [0], passing: "by-value" }] },
-    { parameters: [{ kind: "rest", parameter: 0, arguments: [0, 1], passing: "by-value" }] },
-    { completion: { signature: 1, completion: 0, yielded: null, sent: null } }, { completion: { signature: 0, completion: 1, yielded: null, sent: null } },
-    { completion: { signature: 0, completion: 0, yielded: 0, sent: null } }, { completion: { signature: 0, completion: 0, yielded: null, sent: 0 } },
-    { result: 1 }, { activation: "at-creation" }, { activation: "when-first-driven" },
-  ];
-  const calleeChanges = [
+  const accessorChanges = [
+    { signature: 1 }, { bindings: vector({ classBindings: [rigid] }) }, { bindings: vector({ methodBindings: [rigid] }) },
+    { bindings: vector({ capturedBindings: [rigid] }) }, { bindings: vector({ selfBindings: [{ kind: "rigid", owner }] }) },
     { activation: { body, bindings: { kind: "parametric" } } }, { activation: { body, bindings: { kind: "instantiated", bindings: vector({}) } } },
     { activation: { body, bindings: { kind: "instantiated", bindings: vector({ classBindings: [rigid] }) } } },
   ];
   const variants = [
     ...decisionChanges.map(change => ({ ...base, decision: { ...base.decision, ...change } })),
-    ...calleeDecisionChanges.map(change => ({ ...base, getter: { ...callee, decision: { ...callee.decision, ...change } } })),
-    ...calleeChanges.map(change => ({ ...base, getter: { ...callee, ...change } })),
-    { ...base, getter: null }, { ...base, setter: callee }, { ...base, getter: null, setter: callee },
+    ...accessorChanges.map(change => ({ ...base, getter: { ...accessor, ...change } })),
+    { ...base, getter: null }, { ...base, setter: accessor }, { ...base, getter: null, setter: accessor },
   ];
   const keys = [base, ...variants].map(member => JSON.stringify(product.memberSelectionKey(member),
     (_name, value) => typeof value === "bigint" ? `${value}n` : value));
   assert.equal(new Set(keys).size, keys.length, "every one-field change gives a different key");
-  assert.equal(keys.length, 1 + decisionChanges.length + calleeDecisionChanges.length + calleeChanges.length + 3);
+  assert.equal(keys.length, 1 + decisionChanges.length + accessorChanges.length + 3);
   assertCompleteValue(product.memberSelectionKey(structuredClone(base)), product.memberSelectionKey(base));
   const holes = structuredClone(base);
   holes.decision.origins = new Array(2);
   holes.decision.selectedDeclarations = new Array(1);
-  holes.getter.decision.parameters = [undefined, { kind: "rest", parameter: 0, arguments: new Array(1), passing: "by-value" }];
-  holes.getter.decision.bindings = vector({ classBindings: new Array(1) });
+  holes.getter.bindings = vector({ classBindings: new Array(1) });
+  holes.getter.activation = { body, bindings: { kind: "instantiated", bindings: vector({ methodBindings: new Array(1) }) } };
   const holed = product.memberSelectionKey(holes);
   assertCompleteValue(holed[0][1], [null, null]);
   assertCompleteValue(holed[0][2], [null]);
-  assertCompleteValue(holed[6][3], [[null], [], [], []]);
-  assertCompleteValue(holed[6][5], [null, ["rest", 0, [null], "by-value"]]);
+  assertCompleteValue(holed[6][1], [[null], [], [], []]);
+  assertCompleteValue(holed[6][2], [body, ["instantiated", [[], [null], [], []]]]);
 });
 
 test("the binding vector key encodes each position of each family on its own, a hole included", () => {
@@ -3700,6 +3719,10 @@ test("actual prefix type-literal/update and postfix update roles use their own m
 const codecCallee = { decision: codecApplicationDecision, activation: { body: bodyId, bindings: { kind: "instantiated", bindings: emptyBindings() } } };
 const codecCalleeWire = `ResolvedCallee(decision=${codecApplicationDecisionWire}, activation=BodyInstance(body=body:"${bodyId}", ` +
   `bindings=instantiated(bindings=${codecBindingsWire})))`;
+const codecAccessor = { signature: codecApplicationDecision.completion.signature, bindings: codecApplicationDecision.bindings,
+  activation: codecCallee.activation };
+const codecAccessorWire = `TirAccessorApplication(signature=sig:0, bindings=${codecBindingsWire}, ` +
+  `activation=BodyInstance(body=body:"${bodyId}", bindings=instantiated(bindings=${codecBindingsWire})))`;
 const codecTypedOperation = { decision: { kind: "selected", operation: { kind: "discard" }, operands: [0], result: 0, execution: { kind: "pure" } }, permissionScope: 4 };
 const codecTypedOperationWire = 'TypedOperation(decision=selected(operation=discard(), operands=[t:0], result=t:0, execution=pure()), permissionScope=n:4)';
 const codecProtocol = { kind: "delegate", asynchronous: true, steps: [
@@ -3757,8 +3780,8 @@ for (const kind of ["ForInStatement", "ForOfStatement"]) {
 }
 for (const kind of ["PropertyAccessExpression", "ElementAccessExpression"]) {
   test(`actual ${kind} retains non-null getter/setter activations and the complete assignment access record`, () => {
-    const selection = { decision: codecMemberDecision, getter: codecCallee, setter: codecCallee };
-    const selectionWire = `MemberSelection(decision=${codecMemberDecisionWire}, getter=${codecCalleeWire}, setter=${codecCalleeWire})`;
+    const selection = { decision: codecMemberDecision, getter: codecAccessor, setter: codecAccessor };
+    const selectionWire = `MemberSelection(decision=${codecMemberDecisionWire}, getter=${codecAccessorWire}, setter=${codecAccessorWire})`;
     const memberField = kind === "PropertyAccessExpression" ? "name" : "argumentExpression";
     const access = { kind: "read-write", storage: 0, read: 0, narrowing: { kind: "identity", type: 0 }, evidenceIndex: 0 };
     assertSyntaxPayload({ ...header(4, 2), kind, expression: codecName(5, 4), questionDotToken: { ...header(6, 4), kind: "QuestionDotToken", tsonic: null },
@@ -3864,7 +3887,7 @@ test("qualified/private names and an omitted expression retain their distinct re
 });
 for (const kind of ["PropertyAssignment", "ShorthandPropertyAssignment"]) {
   test(`actual ${kind} retains nullable syntax fields and its independently supplied member association`, () => {
-    const selection = { decision: codecMemberDecision, getter: codecCallee, setter: codecCallee };
+    const selection = { decision: codecMemberDecision, getter: codecAccessor, setter: codecAccessor };
     const phaseType = kind === "PropertyAssignment" ? "TypedProperty" : "TypedShorthand";
     const fields = kind === "PropertyAssignment" ? { initializer: codecName(8, 4) }
       : { equalsToken: { ...header(8, 4), kind: "EqualsToken", tsonic: null }, objectAssignmentInitializer: codecName(9, 4) };
@@ -3874,7 +3897,7 @@ for (const kind of ["PropertyAssignment", "ShorthandPropertyAssignment"]) {
       `${kind}(${syntaxHeaderWire(4, 2)}, modifiers=ModifierList(loc=TextRange(pos=0, end=0), nodes=[]), name=n:5, postfixToken=n:6, type=n:7, ` +
         `${kind === "PropertyAssignment" ? "initializer=n:8" : "equalsToken=n:8, objectAssignmentInitializer=n:9"}, ` +
         `tsonic=${phaseType}(key=${codecKeyWire}, member=decided(decision=MemberSelection(decision=${codecMemberDecisionWire}, ` +
-        `getter=${codecCalleeWire}, setter=${codecCalleeWire}))))`,
+        `getter=${codecAccessorWire}, setter=${codecAccessorWire}))))`,
       codecNameWire(5, 4), `QuestionToken(${syntaxHeaderWire(6, 4)}, tsonic=null)`, codecTypeWire(7, 4),
       ...(kind === "PropertyAssignment" ? [codecNameWire(8, 4)] : [`EqualsToken(${syntaxHeaderWire(8, 4)}, tsonic=null)`, codecNameWire(9, 4)]),
     ], kind);
@@ -4868,14 +4891,14 @@ for (const disposition of ["true", "false", "dynamic"]) {
 for (const kind of ["PropertyAccessExpression", "ElementAccessExpression"]) {
   for (const mode of ["plain", "accessors", "deferred"]) {
     test(`F4 complete ${kind} value selection ${mode}`, () => {
-      const selection = { decision: codecMemberDecision, getter: mode === "accessors" ? codecCallee : null,
-        setter: mode === "accessors" ? codecCallee : null };
+      const selection = { decision: codecMemberDecision, getter: mode === "accessors" ? codecAccessor : null,
+        setter: mode === "accessors" ? codecAccessor : null };
       const [, memberInput, memberInputWire] = savedInvocationCases.find(([rule]) => rule === "member");
       const outcome = mode === "deferred" ? { kind: "deferred", deferred: { invocation: { rule: "member", input: memberInput }, result: 0 } }
         : { kind: "decided", decision: selection };
       const selectionWire = mode === "deferred" ? `deferred(deferred=DeferredDecision(invocation=DeferredInvocation(rule="member", input=${memberInputWire}), result=t:0))`
-        : `decided(decision=MemberSelection(decision=${codecMemberDecisionWire}, getter=${mode === "accessors" ? codecCalleeWire : "null"}, ` +
-          `setter=${mode === "accessors" ? codecCalleeWire : "null"}))`;
+        : `decided(decision=MemberSelection(decision=${codecMemberDecisionWire}, getter=${mode === "accessors" ? codecAccessorWire : "null"}, ` +
+          `setter=${mode === "accessors" ? codecAccessorWire : "null"}))`;
       const field = kind === "PropertyAccessExpression" ? "name" : "argumentExpression";
       assertSyntaxPayload({ ...header(4, 2), kind, expression: codecName(5, 4), questionDotToken: null,
         [field]: codecName(6, 4), tsonic: { ...typedValue(), role: "value", selection: outcome } }, [
@@ -7714,11 +7737,10 @@ function attachActualGetter(fixture) {
     endpoints: [advertised, api] } : originalDeclarationOf(actual);
   fixture.decision.getter = api;
   fixture.decision.location = { kind: "accessor" };
-  fixture.selection.getter = { activation: null, captures: [], decision: { candidate: 0, advertised, api,
-    bindings: emptyBindings(), implementationBindings: emptyBindings(), parameters: [],
-    completion: { signature: 1, completion: 0, yielded: null, sent: null }, result: 0, activation: null } };
+  fixture.selection.getter = { signature: 1, bindings: emptyBindings(), activation: null };
+  fixture.table.members[0].kind = "accessor";
   fixture.table.accessors = [{ origin: fixture.decision.origins[0], getter: definition, setter: null }];
-  bodyScopes(fixture.input, fixture.body).push(emptyScope(), emptyScope());
+  bodyScopes(fixture.input, fixture.body).push(emptyScope());
   const source = fixture.input.source.tree.statements.nodes[0].expression.tsonic;
   if ("accessor" in source) source.accessor = available({ kind: "accessor-get", receiver: 3, arguments: [], typeArguments: [],
     candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(1), authoredOffers: null });
@@ -7780,26 +7802,25 @@ function attachActualSetter(fixture) {
     : selected === parameter ? { scope: emptyScope(), parameterCount: 0, endpoints: [] } : declarationOf(selected);
   fixture.decision.setter = api;
   fixture.decision.location = { kind: "accessor" };
-  fixture.selection.setter = { activation: null, captures: [], decision: { candidate: 0, advertised, api,
-    bindings: emptyBindings(), implementationBindings: emptyBindings(), parameters: [
-      { kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }],
-    completion: { signature, completion: 0, yielded: null, sent: null }, result: 0, activation: null } };
+  fixture.selection.setter = { signature, bindings: emptyBindings(), activation: null };
   fixture.table.accessors = [{ origin: fixture.decision.origins[0], getter: fixture.decision.getter?.declaration ?? null, setter: definition }];
   fixture.sourceMember.tsonic.accessor = available({ kind: "accessor-set", receiver: 3,
     arguments: [{ kind: "value", expression: 12 }], typeArguments: [],
     candidates: { kind: "unavailable", reason: "not-provided", causes: [] }, resolvedSignature: available(signature), authoredOffers: null });
-  bodyScopes(fixture.input, fixture.body).push(emptyScope(), emptyScope());
+  bodyScopes(fixture.input, fixture.body).push(emptyScope());
 }
 
+const missingAccessorProof = node => nodeViolation("accessor-activation", node,
+  "an accessor must retain the actual checked access, receiver and enclosing assigned-value role");
+
 for (const holder of ["property-access", "element-access", "property", "shorthand"]) {
-  test(`actual bodyless accessor endpoints are retained for ${holder}`, () => {
+  test(`inventoried accessor endpoints cannot stand in for applied Checked evidence: ${holder}`, () => {
     const fixture = memberScenario(holder);
     attachActualGetter(fixture);
-    assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+    assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(fixture.memberNode)]);
     fixture.selection.getter = null;
-    bodyScopes(fixture.input, fixture.body).splice(-2);
-    assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("accessor-activation", fixture.memberNode,
-      "selected accessor activation does not retain the actual member endpoint and access role")]);
+    bodyScopes(fixture.input, fixture.body).splice(-1);
+    assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(fixture.memberNode)]);
   });
 }
 
@@ -8079,10 +8100,9 @@ test("F4 a selected getter's genuine endpoint cannot become a null decision endp
   const actual = fixture.decision.getter;
   fixture.decision.getter = null;
   assertCompleteValue(verifyBody(fixture.input, fixture.body), [
-    nodeViolation("access-location", 2, "member location is an accessor exactly when a getter or setter is selected"),
-    nodeViolation("accessor-activation", 2, "selected accessor activation does not retain the actual member endpoint and access role")]);
+    missingAccessorProof(2), nodeViolation("access-location", 2, "member location is an accessor exactly when a getter or setter is selected")]);
   fixture.decision.getter = actual;
-  assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+  assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(2)]);
 });
 
 test("a member location is an accessor exactly when the decision selects a getter or a setter", () => {
@@ -8092,12 +8112,13 @@ test("a member location is an accessor exactly when the decision selects a gette
   field.decision.location = data;
   assertCompleteValue(verifyBody(field.input, field.body), []);
   field.decision.location = { kind: "accessor" };
-  assertCompleteValue(verifyBody(field.input, field.body), [finding]);
+  assertCompleteValue(verifyBody(field.input, field.body), [missingAccessorProof(2), finding]);
   const accessor = memberScenario("property-access");
   attachActualGetter(accessor);
-  assertCompleteValue(verifyBody(accessor.input, accessor.body), []);
+  assertCompleteValue(verifyBody(accessor.input, accessor.body), [missingAccessorProof(2)]);
   accessor.decision.location = data;
-  assertCompleteValue(verifyBody(accessor.input, accessor.body), [finding]);
+  assertCompleteValue(verifyBody(accessor.input, accessor.body), [finding,
+    nodeViolation("accessor-activation", 2, "a non-accessor cannot carry a getter or setter selection")]);
 });
 
 for (const family of ["classBindings", "methodBindings", "capturedBindings", "selfBindings"]) {
@@ -8607,7 +8628,7 @@ test("F4 a real outside-body source node provides no disposal capture for this u
 
 for (const access of ["write", "read-write"]) {
   for (const mismatch of ["decision-endpoint", "missing-setter", "table-endpoint", "getter-role"]) {
-    test(`F4 authentic ${access} accessor ${mismatch} retains its complete activation vector`, () => {
+    test(`F4 ${access} accessor ${mismatch} cannot manufacture an applied role from inventoried endpoints`, () => {
       const fixture = assignmentMemberScenario(access);
       const sourceStatement = fixture.input.source.tree.statements.nodes[0];
       const assignment = sourceStatement.expression;
@@ -8615,13 +8636,14 @@ for (const access of ["write", "read-write"]) {
       attachActualGetter(fixture);
       sourceStatement.expression = assignment;
       const actualGetter = fixture.selection.getter;
+      const actualGetterEndpoint = fixture.decision.getter;
       if (access === "write") {
         fixture.selection.getter = null;
         fixture.decision.getter = null;
         replaceScopeInventory(fixture.input, Array.from({ length: 3 }, emptyScope));
       }
       attachActualSetter(fixture);
-      assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+      assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(2)]);
       const setter = fixture.selection.setter;
       const getter = fixture.selection.getter;
       const endpoint = fixture.decision.setter;
@@ -8633,21 +8655,20 @@ for (const access of ["write", "read-write"]) {
         if (access === "read-write") fixture.selection.getter = null;
         else {
           fixture.selection.getter = actualGetter;
-          fixture.decision.getter = actualGetter.decision.api;
-          fixture.table.accessors[0].getter = actualGetter.decision.api.declaration;
+          fixture.decision.getter = actualGetterEndpoint;
+          fixture.table.accessors[0].getter = actualGetterEndpoint.declaration;
         }
       }
-      replaceScopeInventory(fixture.input, Array.from({ length: 3 + (fixture.selection.getter === null ? 0 : 2) +
-        (fixture.selection.setter === null ? 0 : 2) }, emptyScope));
-      assertCompleteValue(verifyBody(fixture.input, fixture.body), [nodeViolation("accessor-activation", 2,
-        "selected accessor activation does not retain the actual member endpoint and access role")]);
+      replaceScopeInventory(fixture.input, Array.from({ length: 3 + (fixture.selection.getter === null ? 0 : 1) +
+        (fixture.selection.setter === null ? 0 : 1) }, emptyScope));
+      assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(2)]);
       fixture.selection.setter = setter;
       fixture.selection.getter = getter;
       fixture.decision.setter = endpoint;
       if (access === "write") fixture.decision.getter = null;
       fixture.table.accessors[0].setter = tableSetter;
-      replaceScopeInventory(fixture.input, Array.from({ length: access === "write" ? 5 : 7 }, emptyScope));
-      assertCompleteValue(verifyBody(fixture.input, fixture.body), []);
+      replaceScopeInventory(fixture.input, Array.from({ length: access === "write" ? 4 : 5 }, emptyScope));
+      assertCompleteValue(verifyBody(fixture.input, fixture.body), [missingAccessorProof(2)]);
     });
   }
 }
@@ -8973,7 +8994,8 @@ test("actual typed numeric binding qualification preserves its own key and origi
   const element = body.root.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes[0];
   const original = element.propertyName.tsonic.key;
   const instance = { body: body.body, bindings: body.bindings };
-  const table = proof.memberTableOf(instance, { kind: "selection", node: element.id, ordinal: 0 });
+  const ready = proof.memberTableOf(instance, { kind: "selection", node: element.id, ordinal: 0 });
+  const table = ready.inventory;
   const sibling = table.members.find(row => row.key.kind === "number" && row.key.value.numerator === 17n);
   const verifyAt = (maximumWork, unreadSibling = false) => {
     const account = createAccount({ ...input.limits.dataflow, maximumWork });
@@ -8981,9 +9003,9 @@ test("actual typed numeric binding qualification preserves its own key and origi
     const requests = [];
     const owner = unreadSibling ? { ...proof, memberTableOf: (body, occurrence) => {
       const offered = proof.memberTableOf(body, occurrence);
-      return offered !== table ? offered : { ...table, members: table.members.map(row => row !== sibling ? row : {
+      return offered !== ready ? offered : { ...offered, inventory: { ...table, members: table.members.map(row => row !== sibling ? row : {
         ...row, get key() { return assert.fail("later numeric inventory key after the first width refusal"); },
-      }) };
+      }) } };
     } } : proof;
     const result = verifyTir(owner, request => {
       requests.push([request.kind, InvocationAccount.stateOf(account).work]);

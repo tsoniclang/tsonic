@@ -192,10 +192,24 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         const value = node.tsonic;
         if ("index" in value || value.role !== "value" && value.role !== "assignment-target") return null;
         const member = selected(value.selection);
+        if (member.decision.location.kind !== "accessor") return null;
+        if (node.kind !== "PropertyAccessExpression")
+          throw new TypeError("A selected accessor requires its actual qualified property access.");
+        const accessor = (role: "getter" | "setter"): DataflowStop | null => {
+          const lookup = chargeWork(account, 1);
+          if (lookup !== null) return lookup;
+          const application = member[role];
+          if (application === null) throw new TypeError("A reached accessor needs its actual selected role.");
+          const target = deps.accessorAt(at, node, role, application);
+          const stopped = accountFailure(account);
+          if (stopped !== null) return stopped;
+          if (target === null) throw new TypeError("A selected accessor needs its actual complete required entry.");
+          return add(at, role, target);
+        };
         const read = value.role === "value" || value.access.kind === "read-write";
-        const getter = read && member.getter !== null ? callee(at, member.getter, "getter") : null;
+        const getter = read ? accessor("getter") : null;
         if (getter !== null) return getter;
-        return value.role === "assignment-target" && member.setter !== null ? callee(at, member.setter, "setter") : null;
+        return value.role === "assignment-target" ? accessor("setter") : null;
       }
       case "VariableDeclaration":
         return !("initializer" in node.tsonic) || node.tsonic.initializer === null || layoutBindingOf(node.initializer) !== null ? null : initializer(at, node.tsonic.initializer);

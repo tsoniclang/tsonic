@@ -2552,22 +2552,20 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     value.input.initialization.conditions[4] = { alternatives: [[0]] };
     verificationStops(run);
   });
-  await suite.test("shared qualified identity admissions pay before every binding, origin and selected callee traversal", async () => {
+  await suite.test("shared qualified identity admissions pay before every binding, origin and selected accessor traversal", async () => {
     const checks = await import("../../packages/host/dist/ir-facts/verification.js");
     const vector = emptyBindings();
     for (const family of ["classBindings", "methodBindings", "capturedBindings"])
       vector[family] = [undefined, { kind: "bound", parameter: parameterDef(definitions.f, 0), type: 0 }];
     vector.selfBindings = [undefined, { kind: "rigid", owner: definitions.f }];
-    const callee = { activation: { body, bindings: { kind: "instantiated", bindings: vector } }, decision: {
-      advertised: { declaration: definitions.f }, api: { declaration: definitions.callee },
-      bindings: vector, implementationBindings: vector,
-      parameters: [undefined, { kind: "rest", arguments: [0, 1] }] } };
+    const getter = { signature: 1, bindings: vector, activation: { body, bindings: { kind: "instantiated", bindings: vector } } };
+    const setter = { signature: 2, bindings: vector, activation: null };
     const selected = { decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: definitions.field }],
       selectedDeclarations: [definitions.field, undefined], primary: definitions.field, read: 0, write: 0, getter: null, setter: null,
       bindings: emptyBindings(), location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null };
     selected.decision.bindings = vector;
     selected.decision.origins.push(undefined);
-    selected.getter = callee; selected.setter = callee;
+    selected.getter = getter; selected.setter = setter;
     for (const check of [
       account => checks.admitBindingIdentity(vector, account),
       account => checks.admitSelectionIdentity(selected, account),
@@ -3661,23 +3659,36 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   }, input => amend(input.arena.projections[2].projection.member.decision.getter),
   [violation(rule, arenaSite("projection", "projection", 2), message)]);
   const accessorSelection = (input, supplied) => {
-    const formal = parameter(); formal.kind = "optional"; formal.acceptsOmission = true;
-    supplied.types.signatures.push(signature(1, [formal], null, definitions.callee));
-    const endpoint = role => ({ declaration: definitions.callee, role, signature: 1, body: null });
-    const selected = member(); selected.decision.getter = endpoint("api-signature"); selected.decision.location = { kind: "accessor" };
-    selected.getter = { decision: { candidate: 0, advertised: endpoint("advertised"), api: endpoint("api-signature"),
-      bindings: emptyBindings(), implementationBindings: emptyBindings(), parameters: [{ kind: "omitted", parameter: 0, type: 0 }],
-      completion: { signature: 1, completion: 1, yielded: null, sent: 0 }, result: 0, activation: null }, activation: null };
+    supplied.types.signatures.push(signature(1, [], null, definitions.callee));
+    const selected = member();
+    selected.decision.getter = { declaration: definitions.callee, role: "api-signature", signature: 1, body: null };
+    selected.decision.location = { kind: "accessor" };
+    selected.getter = { signature: 1, bindings: emptyBindings(), activation: null };
     input.arena.projections.push({ id: 2, parent: null, projection: { kind: "method-value", member: selected } });
-    supplied.scopeRows.body = [emptyScope(), emptyScope(), emptyScope(), emptyScope(), emptyScope()];
+    supplied.scopeRows.body = [emptyScope(), emptyScope(), emptyScope()];
   };
-  for (const [name, amend, rule, message] of [
-    ["completion signature", resolved => { resolved.decision.completion.signature = 99; }, "signature-resolves", "A selected member completion retains its actual signature."],
-    ["omitted type", resolved => { resolved.decision.parameters[0].type = 99; }, "type-resolves", "A selected member type resolves in the actual supplied type table."],
-    ["sent type", resolved => { resolved.decision.completion.sent = 99; }, "type-resolves", "A selected member type resolves in the actual supplied type table."],
-    ["result type", resolved => { resolved.decision.result = 99; }, "type-resolves", "A selected member type resolves in the actual supplied type table."],
-  ]) await factOpposite(`a selected accessor retains its actual ${name}`, accessorSelection,
-    input => amend(input.arena.projections[2].projection.member.getter), [violation(rule, arenaSite("projection", "projection", 2), message)]);
+  await factOpposite("a selected accessor retains its actual applied signature", accessorSelection,
+    input => { input.arena.projections[2].projection.member.getter.signature = 99; },
+    [violation("signature-resolves", arenaSite("projection", "projection", 2), "A selected member completion retains its actual signature.")]);
+  for (const slot of ["result", "bound-self", "crossed-self"]) await factOpposite(`a selected accessor retains its actual ${slot} ${slot === "crossed-self" ? "owner" : "type"}`, (input, supplied) => {
+    accessorSelection(input, supplied);
+    const selected = input.arena.projections[2].projection.member;
+    if (slot === "result") selected.decision.read = 0;
+    else {
+      selected.getter.bindings.selfBindings = [{ kind: "bound", owner: definitions.callee, type: 0 }];
+      const scope = supplied.context.bindingScopeOf;
+      supplied.context.bindingScopeOf = declaration => declaration === definitions.callee
+        ? { ...emptyScope(), selfOwners: [definitions.callee] } : scope(declaration);
+    }
+  }, input => {
+    const selected = input.arena.projections[2].projection.member;
+    if (slot === "result") selected.decision.read = 99;
+    else if (slot === "bound-self") selected.getter.bindings.selfBindings[0].type = 99;
+    else selected.getter.bindings.selfBindings[0].owner = definitions.f;
+  }, [violation(slot === "crossed-self" ? "bindings-complete" : "type-resolves", arenaSite("projection", "projection", 2), slot === "result"
+    ? "A selected member type resolves in the actual supplied type table." : slot === "bound-self"
+      ? "Every bound type resolves in the actual supplied canonical type table."
+      : "A binding vector retains every expected class, method, captured and self binding in canonical owner order.")]);
   await factOpposite("bound member types fail at the type boundary rather than inventing a scope mismatch", (input, supplied) => {
     const { selected, scope } = scopedMember();
     selected.decision.bindings.classBindings = [{ kind: "bound", parameter: parameterDef(definitions.other, 0), type: 0 }];
@@ -4095,6 +4106,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     'argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")',
   ])}, completion=CompletionEndpoint(signature=sig:1, completion=t:1, yielded=null, sent=null), result=t:1, activation=null)`;
   const resolvedText = `ResolvedCallee(decision=${applicationText}, activation=null)`;
+  const accessorText = `TirAccessorApplication(signature=sig:1, bindings=${bindingsText}, activation=null)`;
   for (const passing of ["by-value", "byref-readonly", "byref-readwrite", "byref-writeonly-must-init", "borrow-shared", "borrow-mut", "move"]) {
     const input = bodyFacts(); invocationFixture(input, setup());
     const row = input.origins.invocations[0];
@@ -4128,27 +4140,32 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     await factTransport("symbolic repeated sequence remains one explicit transport", ["origins", "invocations"], "invocations=[]", row,
       `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([`InvocationAlternative(resolution=${callee}, context=context:0, arguments=${arrayText([authored])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`])}, boundaries=[])`);
   }
-  await suite.test("superseded null API environment is rejected at its exact typed field", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${resolvedText}, setter=null)`;
+  await suite.test("an accessor rejects its null binding environment and an ordinary application at the exact field", () => {
+    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${accessorText}, setter=null)`;
     const expected = emptyFactsText.replace("projections=[]", `projections=${arrayText([
       `ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`,
     ])}`);
-    const invalid = expected.replace(`implementationBindings=${bindingsText}`, "implementationBindings=null");
-    const offset = invalid.indexOf("implementationBindings=null") + "implementationBindings=".length;
+    const accessor = expected.indexOf(accessorText);
+    const invalid = expected.replace(accessorText, accessorText.replace(`bindings=${bindingsText}`, "bindings=null"));
+    const offset = invalid.indexOf("bindings=null", accessor) + "bindings=".length;
     const before = invalid.slice(0, offset).split("\n");
     malformed(product.parseFacts, invalid, offset, ["BindingVector"], "null", "null API environment", before.length, before.at(-1).length + 1);
+    const ordinary = expected.replace(accessorText, resolvedText);
+    const position = ordinary.slice(0, accessor).split("\n");
+    malformed(product.parseFacts, ordinary, accessor, ["TirAccessorApplication"], "ResolvedCallee", "ordinary application in an accessor role",
+      position.length, position.at(-1).length + 1);
   });
-  await suite.test("a resolved callee that states its own list of captured locals is rejected at that field", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${resolvedText}, setter=null)`;
+  await suite.test("an accessor that states its own list of captured locals is rejected at that field", () => {
+    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place")), getter=${accessorText}, setter=null)`;
     const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
-    const end = text.indexOf(resolvedText) + resolvedText.length - 1;
+    const end = text.indexOf(accessorText) + accessorText.length - 1;
     const earlier = `${text.slice(0, end)}, captures=[]${text.slice(end)}`;
     const offset = end + 2;
     const before = earlier.slice(0, offset).split("\n");
-    malformed(product.parseFacts, earlier, offset, ["end of record"], "captures", "a resolved callee with its own list", before.length, before.at(-1).length + 1);
+    malformed(product.parseFacts, earlier, offset, ["end of record"], "captures", "an accessor with its own list", before.length, before.at(-1).length + 1);
   });
   await suite.test("an unknown value and a missing last field of the location and activation fields are rejected at the field's own position", () => {
-    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=required(failure="unwind"), receiver="by-reference")), getter=${resolvedText.replace("result=t:1, activation=null", 'result=t:1, activation="when-first-driven"')}, setter=null)`;
+    const decision = `MemberSelection(decision=MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=required(failure="unwind"), receiver="by-reference")), getter=${accessorText}, setter=null)`;
     const text = emptyFactsText.replace("projections=[]", `projections=${arrayText([`ProjectionPath(id=path:0, parent=null, projection=field(member=${decision}))`])}`);
     const refused = (changed, offset, expected, found, label) => {
       const before = changed.slice(0, offset).split("\n");
@@ -4156,7 +4173,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     };
     for (const [slot, unknown, values, found] of [
       ['location=data(check=required(failure="unwind"), receiver="by-reference")', "proved()", ["data", "static", "method", "accessor"], "proved"],
-      ['activation="when-first-driven"', '"proved"', ['"at-creation"', '"when-first-driven"'], '"proved"'],
+      ['activation=null', '"when-first-driven"', ['BodyInstance'], '"when-first-driven"'],
     ]) {
       const start = text.indexOf(slot);
       equal(start >= 0 && text.indexOf(slot, start + 1) === -1, true, `${slot} is stated once`);
@@ -4196,14 +4213,28 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     row.decision.parameters = [mapping]; row.decision.implementationBindings = fullBindings;
     row.decision.completion.yielded = 0; row.decision.completion.sent = 1;
     row.activation = { body, bindings: { kind: "instantiated", bindings: fullBindings } };
-    const selected = member(); selected.getter = row; selected.setter = clone(row);
-    const decision = `MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingsText}, location=data(check=none(), receiver="in-place"))`;
     const application = applicationText.replace(`implementationBindings=${bindingsText}`, `implementationBindings=${fullBindingsText}`)
       .replace(`parameters=${arrayText(['argument(parameter=0, argument=0, component=null, passing="by-value")', 'argument(parameter=1, argument=1, component=null, passing="by-value")'])}`, `parameters=${arrayText([authored])}`)
       .replace("yielded=null, sent=null", "yielded=t:0, sent=t:1");
     const resolved = `ResolvedCallee(decision=${application}, activation=BodyInstance(body=body:"${body}", bindings=instantiated(bindings=${fullBindingsText})))`;
-    await arenaTextCase(`selected accessor full transport mapping ${mapping.kind}`, "projections", [{ id: 0, parent: null, projection: { kind: "method-value", member: selected } }],
-      [`ProjectionPath(id=path:0, parent=null, projection=method-value(member=MemberSelection(decision=${decision}, getter=${resolved}, setter=${resolved})))`]);
+    await factTransport(`ordinary invocation retains complete ${mapping.kind} argument transport`, ["origins", "invocations"], "invocations=[]",
+      input.origins.invocations[0], `call(node=n:1, point=MirPoint(block=b:0, statement=null), alternatives=${arrayText([
+        `InvocationAlternative(resolution=${resolved}, context=context:0, arguments=${arrayText([argumentText(0, definitions.parameter), argumentText(1, definitions.capture)])}, result=origins:0, thrown=origins:0, summary=${calleeSummaryText})`,
+      ])}, boundaries=[])`);
+  }
+  {
+    const selected = member();
+    selected.decision.location = { kind: "accessor" };
+    selected.decision.getter = { declaration: definitions.callee, role: "api-body", signature: 1, body };
+    selected.decision.setter = { declaration: definitions.callee, role: "api-signature", signature: 1, body: null };
+    selected.getter = { signature: 1, bindings: fullBindings, activation: { body, bindings: { kind: "instantiated", bindings: fullBindings } } };
+    selected.setter = { signature: 1, bindings: emptyBindings(), activation: null };
+    const getter = `TirAccessorApplication(signature=sig:1, bindings=${fullBindingsText}, activation=BodyInstance(body=body:"${body}", bindings=instantiated(bindings=${fullBindingsText})))`;
+    const getEndpoint = `HirCallableEndpoint(declaration=def:"${definitions.callee}", role="api-body", signature=sig:1, body=body:"${body}")`;
+    const decision = `MemberDecision(key=text(value="value"), origins=${arrayText([`declared(declaration=def:"${definitions.field}")`])}, selectedDeclarations=${arrayText([`def:"${definitions.field}"`])}, primary=def:"${definitions.field}", read=t:0, write=t:0, getter=${getEndpoint}, setter=${endpointText("api-signature")}, bindings=${bindingsText}, location=accessor())`;
+    await arenaTextCase("selected accessor retains full bindings and its separate optional activation", "projections",
+      [{ id: 0, parent: null, projection: { kind: "method-value", member: selected } }],
+      [`ProjectionPath(id=path:0, parent=null, projection=method-value(member=MemberSelection(decision=${decision}, getter=${getter}, setter=${accessorText})))`]);
   }
   for (const timing of ["synchronous", "deferred", "unknown"]) {
     const input = bodyFacts(); invocationFixture(input, setup()); const argument = input.origins.invocations[0].alternatives[0].arguments[0];
@@ -4515,26 +4546,23 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     supplied.scopeRows.body.push(emptyScope());
   }, (input, supplied) => { supplied.types.terms = new Array(1); },
   [violation("type-resolves", nodeSite(1), "A fact type resolves in the actual supplied type table.")]);
-  for (const field of ["read", "write", "result", "completion", "yielded", "sent", "omitted"]) {
+  for (const field of ["read", "write"]) {
     await factOpposite(`selected ${field} requires an existing in-range type term`, (input, supplied) => {
       accessorSelection(input, supplied); supplied.types.terms.push({ kind: "primitive", primitive: "int32" });
       const selected = input.arena.projections[2].projection.member;
-      if (field === "read" || field === "write") selected.decision[field] = 3;
-      else if (field === "result") selected.getter.decision.result = 3;
-      else if (field === "omitted") selected.getter.decision.parameters[0].type = 3;
-      else selected.getter.decision.completion[field] = 3;
+      selected.decision[field] = 3;
     }, (input, supplied) => { delete supplied.types.terms[3]; },
     [violation("type-resolves", arenaSite("projection", "projection", 2), "A selected member type resolves in the actual supplied type table.")]);
   }
-  for (const field of ["endpoint", "advertised", "api", "completion"]) for (const mode of ["missing", "wrong-id"]) {
+  for (const field of ["endpoint", "application"]) for (const mode of ["missing", "wrong-id"]) {
     await factOpposite(`selected ${field} requires an actual ${mode} signature row`, (input, supplied) => {
       accessorSelection(input, supplied); supplied.types.signatures.push(signature(2, [], null, definitions.callee));
       const selected = input.arena.projections[2].projection.member;
       if (field === "endpoint") selected.decision.getter.signature = 2;
-      else selected.getter.decision[field].signature = 2;
+      else selected.getter.signature = 2;
     }, (input, supplied) => {
       if (mode === "missing") delete supplied.types.signatures[2]; else supplied.types.signatures[2].id = 3;
-    }, [violation("signature-resolves", arenaSite("projection", "projection", 2), field === "completion"
+    }, [violation("signature-resolves", arenaSite("projection", "projection", 2), field === "application"
       ? "A selected member completion retains its actual signature." : "A selected member endpoint resolves in the actual supplied signature table.")]);
   }
   await factOpposite("bound member type lookup cannot confuse an in-range hole with a supplied term", (input, supplied) => {
@@ -4760,9 +4788,59 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       ...captures.map((capturedFrom, index) => ({ id: index + 1, declaration: { kind: "body", value: { body: capturedFrom.body, node: 1 } },
         name: `capture${index}`, role: "capture", capturedFrom: clone(capturedFrom), mutable: true, storage: 0 }))];
     actual.captures = rowsOf(captures); supplied.bodyRows.set(selectedBody, actual); supplied.bodyOwners.set(selectedBody, definitions.callee);
-    resolution.activation = { body: selectedBody, bindings: parametric() }; resolution.decision.api.body = selectedBody;
+    resolution.activation = { body: selectedBody, bindings: parametric() };
+    selected.decision[kind].body = selectedBody;
     supplied.context.localExists = selected => locations.some(actual => actual.body === selected.body && Object.is(actual.local, selected.local));
   };
+  await suite.test("selected accessor captures are opened only after their actual row admission", async () => {
+    const { collectSelectionChecks } = await import("../../packages/host/dist/ir-facts/verify-relations.js");
+    const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+    const limits = { maximumWork: 10000, maximumResultEntries: 10000 };
+    for (const kind of ["getter", "setter"]) {
+      const input = bodyFacts();
+      const supplied = setup(input);
+      capturedAccessor(kind, false, input, supplied);
+      const selection = input.arena.projections[2].projection.member;
+      const arm = selection[kind];
+      const captures = supplied.bodyRows.get(arm.activation.body).captures;
+      const fields = [];
+      for (const field of ["signature", "activation"]) {
+        const value = arm[field];
+        Object.defineProperty(arm, field, { get() { fields.push(field); return value; } });
+      }
+      const reads = [];
+      for (const [position, capture] of captures.entries()) {
+        Object.defineProperty(captures, position, { get() { reads.push(position); return capture; } });
+      }
+      const site = arenaSite("projection", "projection", 2);
+      const verify = (account, context, violations) => collectSelectionChecks(selection, site, context, violations, account);
+      const full = createAccount(limits);
+      const charges = [];
+      const findings = [];
+      assert.equal(verify(full, { ...supplied.context, localExists: local => {
+        charges.push(limits.maximumWork - remainingWork(full));
+        return supplied.context.localExists(local);
+      } }, findings), null);
+      assert.deepEqual(findings, []);
+      assert.deepEqual(fields, ["signature", "activation"]);
+      assert.deepEqual(reads, [0, 1]);
+      assert.equal(charges[1], charges[0] + 1);
+      const complete = limits.maximumWork - remainingWork(full);
+      for (let maximumWork = charges[0] - 1; maximumWork < complete; maximumWork += 1) {
+        reads.length = 0;
+        fields.length = 0;
+        const account = createAccount({ ...limits, maximumWork });
+        const partial = [];
+        const stop = verify(account, supplied.context, partial);
+        assert.notEqual(stop, null);
+        assert.equal(stop === accountFailure(account), true);
+        assert.equal(verify(account, supplied.context, partial) === stop, true);
+        assert.deepEqual(partial, []);
+        assert.deepEqual(fields, ["signature", "activation"]);
+        assert.deepEqual(reads, charges.flatMap((cost, position) => cost <= maximumWork ? [position] : []), kind);
+      }
+    }
+  });
   const accessorLocationMessage = "A selected accessor retains its actual captured storage locations.";
   for (const kind of ["getter", "setter"]) for (const reversed of [false, true]) {
     for (const mode of ["body row hole", "body row naming no local"]) {

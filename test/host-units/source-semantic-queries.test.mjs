@@ -1706,6 +1706,7 @@ test("real bodyless call, method, construct and index formals retain definitions
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const orderedBodies = [...program.checked.bodies.filter(body => body.root.kind !== "SourceFile"),
@@ -1791,6 +1792,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = (body, nestedBodies) => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -2899,6 +2901,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const typed = wiring.elaborate.elaborate(deps, { instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -2993,6 +2996,7 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const elaborate = source => {
@@ -3110,6 +3114,7 @@ test("actual plain local assignment retains the RHS embedding and writable targe
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const input = { instance: { body: body.body, bindings: { kind: "parametric" } }, scope: program.descriptions.get(body.owner).generics,
@@ -3197,6 +3202,7 @@ test("throwing an actual string formal retains the value channel without a retur
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     bindingOf: program.inputs.inference.bindingOf, typeOf: type => fixture.types.readType(program.interner, type),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     signatureOf: signature => fixture.types.readSignature(program.interner, signature), checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const input = { instance: { body: body.body, bindings: { kind: "parametric" } }, scope: program.descriptions.get(body.owner).generics,
@@ -3286,6 +3292,7 @@ for (const [authored, annotation, kind, expected] of [
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const elaborate = body => {
@@ -3372,6 +3379,7 @@ test(`real ${annotation === null ? "inferred" : "annotated"} ${authored} default
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = body => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -3492,6 +3500,7 @@ test("an actual null return completes its inferred declaration and selected body
     nominalOf: program.scopes.nominalOf, bindingScopeOf: program.inputs.inference.bindingScopeOf,
     typeOf: type => types.readType(program.interner, type), signatureOf: signature => types.readSignature(program.interner, signature),
     staticStorageOf: () => null,
+    memberSelectionOf: () => assert.fail("This fixture has no selected accessor."),
     enumValueTypeOf: () => assert.fail("This fixture has no enum value occurrence."),
     checkerDiagnosticsOf: () => program.checked.checkerDiagnostics };
   const inputOf = body => ({ instance: { body: body.body, bindings: { kind: "parametric" } },
@@ -4857,7 +4866,7 @@ test("the authored virtual slot lowers with its actual place and never a direct 
     declarationSourceOf: source.checked.declarationSourceOf, nominalOf: source.nominalOf, bodyOf, nodeOf: source.checked.nodeOf,
     bindingOf: source.bindingOf, localExists: source.checked.localExists, diagnostics: checked.checkerDiagnostics, layoutAliasOf: null,
     staticStorageOf: () => null, memberTableOf: (instance, occurrence) => instance.body === typed.body
-      && occurrence.kind === "selection" && occurrence.node === access.id && occurrence.ordinal === 0 ? members.value.value : null,
+      && occurrence.kind === "selection" && occurrence.node === access.id && occurrence.ordinal === 0 ? { inventory: members.value.value } : null,
     bindingScopesOf: visitBindingScopes(module, bodyOf, scopeOf),
   };
   const verify = await tirFixtureBodyVerifier(verifyTir);

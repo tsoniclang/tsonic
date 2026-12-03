@@ -2,7 +2,7 @@ import { checkedSyntaxReader, lazyReader, literalReader, mapConstruction, nullab
 import type { TirReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec, TirRecordFields, TirSyntaxFields, TirSyntaxHeaderValues, TirTypedWork } from "./text-layouts.js";
-import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirOrdinaryApplication, TirReadyCallable, TirVirtualApplication, TirVirtualCallee } from "./contract.js";
+import type { TirAccessorApplication, TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirOrdinaryApplication, TirReadyCallable, TirVirtualApplication, TirVirtualCallee } from "./contract.js";
 import type { BlockOrExpression, FunctionDeclarationHeader, SourceFileHeader } from "../ir-hir/contract.js";
 import { requirePresent } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -270,10 +270,20 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
       actual => withBindingOwner(read.work_BodyInstance.write(actual), value.decision.api.declaration)),
     nullableReader(lazyReader(() => read.work_BodyInstance.reader)))
     .finish((field_decision, field_activation) => ({ decision: field_decision, activation: field_activation })));
+  const work_TirAccessorApplication = defineRecord<TirAccessorApplication>("TirAccessorApplication", "TirAccessorApplication", null, "TirAccessorApplication", null, null, fields => fields
+    .field("signature", "sig", value => referenceWork("sig", value.signature), signatureReader)
+    .field("bindings", "BindingVector", value => read.work_BindingVector.write(value.bindings), lazyReader(() => read.work_BindingVector.reader))
+    .field("activation", "?BodyInstance", value => nullableWork(value.activation, actual => read.work_BodyInstance.write(actual)),
+      nullableReader(lazyReader(() => read.work_BodyInstance.reader)))
+    .finish((signature, bindings, activation) => ({ signature, bindings, activation })));
   const work_MemberSelection: TirRecordCodec<MemberSelection> = defineRecord<MemberSelection>("MemberSelection", "MemberSelection", null, "MemberSelection", null, value => ({ kind: "member-selection", value }), fields => fields
     .field("decision", "MemberDecision", value => read.work_MemberDecision.write(value.decision), lazyReader(() => read.work_MemberDecision.reader))
-    .field("getter", "?ResolvedCallee", value => nullableWork(value.getter, actual => work_ResolvedCallee.write(actual)), nullableReader(lazyReader(() => work_ResolvedCallee.reader)))
-    .field("setter", "?ResolvedCallee", value => nullableWork(value.setter, actual => work_ResolvedCallee.write(actual)), nullableReader(lazyReader(() => work_ResolvedCallee.reader)))
+    .field("getter", "?TirAccessorApplication", value => nullableWork(value.getter, actual =>
+      withBindingOwner(work_TirAccessorApplication.write(actual), value.decision.getter?.declaration ?? null)),
+    nullableReader(lazyReader(() => work_TirAccessorApplication.reader)))
+    .field("setter", "?TirAccessorApplication", value => nullableWork(value.setter, actual =>
+      withBindingOwner(work_TirAccessorApplication.write(actual), value.decision.setter?.declaration ?? null)),
+    nullableReader(lazyReader(() => work_TirAccessorApplication.reader)))
     .finish((field_decision, field_getter, field_setter) => ({ decision: field_decision, getter: field_getter, setter: field_setter })));
   const work_TirArgument_provided: TirRecordCodec<TirArgument & { readonly kind: "provided" }> = defineRecord<TirArgument & { readonly kind: "provided" }>("TirArgument#provided", "TirArgument", { field: "kind", value: "provided" }, "provided", null, null, fields => fields
     .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)

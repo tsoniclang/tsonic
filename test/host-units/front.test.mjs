@@ -1556,7 +1556,7 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.deepEqual(verifyMir(mir.value, mirVerificationContext(run, body, entries)), { kind: "complete", violations: [] });
   const call = mir.value.blocks.map(row => row.terminator).find(row => row.kind === "call" && row.tir.node === edge.at.node);
   assert.ok(call);
-  const opaque = bindDeclaredSummary({ account, signature: ready.placement.signature, parameters: ready.parameters,
+  const opaque = bindDeclaredSummary({ account, signature: ready.placement.signature, transport: ready,
     source: ready.source, callables: [] }, { kind: "unknown", execution: ready.execution, scope: ready.scope,
     suspends: false, bindingDependent: false });
   assert.equal(opaque.kind, "complete");

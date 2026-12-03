@@ -2,8 +2,8 @@ import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitReq
 import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
-  AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, SolvedConstraint,
+  AppliedAccessorSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -63,7 +63,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   const bodies: BodyTyping[] = [];
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
-    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "heritageOf"
+    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf"
       || answer.kind === "construction-signature" || request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
@@ -222,11 +222,13 @@ function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, d
 }
 
 function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
-  inventory: MemberInventory | null, target: ConstructionTarget | null = null): Step<State> | null {
+  inventory: MemberInventory | null, target: ConstructionTarget | null = null, accessors: AppliedAccessorSelection | null = null): Step<State> | null {
   const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
   if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
   diagnostics.push(...evaluated.diagnostics);
   const outcome = evaluated.value;
+  if ((outcome.decision?.kind === "member" && outcome.decision.member.location.kind === "accessor") !== (accessors !== null))
+    return ruleDefect("an accessor contribution must retain exactly its actual applied arm answers");
   if ("emission" in outcome) frame.emissions.push(outcome.emission);
   const application = item.reached.kind === "call" ? item.reached.constraint.application : null;
   if (outcome.selectedCandidate !== null && (item.reached.kind !== "call" || outcome.decision?.kind !== "call"
@@ -246,7 +248,9 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
       if (inventory === null || item.reached.kind !== "member")
         return ruleDefect("a selected member must retain its completed receiver inventory");
       if (!take(frame, 1)) return exhausted(frame);
-      memberInventories.push({ occurrence: item.reached.constraint.occurrence, inventory });
+      const occurrence = item.reached.constraint.occurrence;
+      const ready: ReadyMemberSelection = accessors === null ? { occurrence, inventory } : { occurrence, inventory, accessors };
+      memberInventories.push(ready);
     }
     if (outcome.decision.kind === "construct") {
       if (target === null || item.reached.kind !== "construct")
@@ -358,13 +362,15 @@ function resumeMember<State>(deps: InferDeps<State>, paused: Extract<InferPaused
   const { frame, pending } = takeMemberSolve(deps, paused);
   if (answers.length !== pending.requests.length)
     return callerDefect(RESUME, `${answers.length} answers for ${pending.requests.length} requests`);
-  const actual = answers.map(answer => answer.kind === "membersOf" || answer.kind === "memberTypeOf" ? answer
+  const actual = answers.map(answer => answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" ? answer
     : callerDefect(RESUME, "a member contribution requires its actual member answers"));
   const next = deps.rules.resumeMember(pending.rule, actual, { typeWork: deps.typeWork, unit: frame.unit });
   const held = actual.find(answer => answer.kind === "membersOf")?.value ?? pending.inventory;
   const item = present(frame.enumerated[pending.index], "the paused atomic contribution");
   if (next.kind === "paused") return pauseMember(frame, next, pending.position, pending.index, item, held);
-  return finishContribution(frame, pending.index, item, contributionOf(next.value), held) ?? continueSolve(frame, pending.position + 1);
+  const accessors = next.value.kind === "ok" && next.value.value.kind === "accessor" ? next.value.value.accessors : null;
+  return finishContribution(frame, pending.index, item, contributionOf(next.value), held, null, accessors)
+    ?? continueSolve(frame, pending.position + 1);
 }
 
 function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
@@ -813,7 +819,8 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
 
 function contributionOf(result: Result<MemberRuleCompletion>): Result<ContributionOutcome> {
   if (result.kind === "refused") return result;
-  if (result.value.kind !== "contribution") return ruleDefect("A paused inference contribution must complete as that contribution.");
+  if (result.value.kind !== "contribution" && result.value.kind !== "accessor")
+    return ruleDefect("A paused inference contribution must complete as that contribution.");
   return { ...result, value: result.value.value };
 }
 

@@ -1,11 +1,13 @@
 import type { Result, UnitRequest, UnitResult } from "../diag/contract.js";
 import type { DefId, SigId, TyId } from "../ids/contract.js";
-import { admitTypePublicationStep, compareIndexSignatures, internType, memberTypeRequestData, readSignature, readType, refuseTypeConstruction, rigidBindings,
-  substitute, substituteSignature, typePublicationRefusalOf } from "../ir-types/index.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
+  readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
+  substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { AccessorCorrespondence, BindingVector, CheckedInterfaceDescription, ConstructorCorrespondence, MemberDescriptionRecipe,
-  Member, MemberInventory, MemberInventoryEntry, MemberTypeAccess, MemberTypes, MemberUnavailableReason, Signature, TypeBinding, TypeTerm } from "../ir-types/contract.js";
+  Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypes, MemberUnavailableReason,
+  Signature, SignatureRequest, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import type { HirNode } from "../ir-hir/contract.js";
-import type { DeclsDeps, MembersOf, MemberTypeOf } from "./contract.js";
+import type { DeclsDeps, MembersOf, MemberTypeOf, QualifyAccessorArm } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
 type DeclaredType = Extract<TypeTerm, { readonly kind: "merged-interface" | "declared" }>;
@@ -136,6 +138,171 @@ function declarationNode(deps: DeclsDeps, declaration: DefId, unit: UnitRequest)
     throw new TypeError("decls: a member correspondence requires its actual checked declaration");
   return node;
 }
+
+export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) => {
+  const deps = input.declarations;
+  const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
+  const stopped = (stop: NonNullable<ReturnType<typeof admit>>) => {
+    const prior = typePublicationRefusalOf(deps.typeWork);
+    return prior?.kind === "refused" ? prior : refuseTypeConstruction(deps.typeWork, stop, selection.origin, unit);
+  };
+  const first = admit(1, 1);
+  if (first !== null) return stopped(first);
+  const { occurrence, operand, access, role } = selection;
+  const sourceWork = admit(2 + occurrence.body.length + operand.body.length, 1);
+  if (sourceWork !== null) return stopped(sourceWork);
+  const node = input.nodeOf({ kind: "body", value: occurrence });
+  if (node?.kind !== "PropertyAccessExpression" || node.id !== occurrence.node || node.origin !== selection.origin
+    || occurrence.body !== operand.body || (role === "getter" ? access === "write" : access === "read"))
+    throw new TypeError("decls: an accessor needs the exact checked occurrence and reached role");
+  const receiverWork = admit(1, 1);
+  if (receiverWork !== null) return stopped(receiverWork);
+  const receiver = input.nodeOf({ kind: "body", value: operand });
+  if (receiver === null || receiver.id !== operand.node || node.expression !== receiver || node.questionDotToken !== null)
+    throw new TypeError("decls: an accessor needs its actual original receiver operand");
+  const selectorWork = admit(3);
+  if (selectorWork !== null) return stopped(selectorWork);
+  const checked = node.tsonic;
+  if (access === "read" ? checked.role !== "value" : checked.role !== "assignment-target" || checked.access !== access)
+    throw new TypeError("decls: an accessor cannot borrow a different checked access mode");
+  const name = node.name;
+  const named = name.kind === "Identifier" ? name.tsonic : null;
+  const nameKey = named?.role === "property-name" ? named.key : null;
+  if (nameKey?.kind !== "available")
+    throw new TypeError("decls: an accessor requires its actual checked member selector");
+  const key = selection.key;
+  const checkSelector = (actual: MemberKey): ReturnType<typeof admit> => {
+    let stop: ReturnType<typeof admit> = null;
+    const compare = compareAdmittedMemberKeys(actual, key, work => { stop ??= admit(work); return stop === null; });
+    if (compare === null) return stop;
+    if (compare !== 0) throw new TypeError("decls: an accessor cannot borrow another member's selector");
+    return null;
+  };
+  const selector = checkSelector(nameKey.value);
+  if (selector !== null) return stopped(selector);
+  const armWork = admit(2);
+  if (armWork !== null) return stopped(armWork);
+  let originals: readonly MemberOrigin[];
+  if (role === "getter") {
+    const origins = checked.role === "value" || checked.role === "assignment-target" ? checked.origins : null;
+    if (origins?.kind !== "available")
+      throw new TypeError("decls: a getter needs the original checked read declaration");
+    originals = origins.value;
+  } else {
+    const place = checked.role === "assignment-target" ? checked.place : null;
+    if (place?.kind !== "available")
+      throw new TypeError("decls: a setter needs the original checked write declaration");
+    const { base, step } = place.value;
+    if (base.kind !== "receiver" || base.node !== operand.node || step?.kind !== "member")
+      throw new TypeError("decls: a setter needs the actual checked receiver and member step");
+    const stepWork = admit(2);
+    if (stepWork !== null) return stopped(stepWork);
+    const writeSelector = checkSelector(step.key);
+    if (writeSelector !== null) return stopped(writeSelector);
+    originals = step.origins;
+  }
+  const originalWork = admit();
+  if (originalWork !== null) return stopped(originalWork);
+  const actual = originals.length === 1 ? originals[0] : undefined;
+  if (actual?.kind !== "declared") throw new TypeError("decls: an accessor needs one actual original declared arm");
+  const definition = actual.declaration;
+  const offeredOrigins = selection.origins;
+  let found = false;
+  for (let position = 0; position < offeredOrigins.length; ++position) {
+    const row = admit();
+    if (row !== null) return stopped(row);
+    const offered = offeredOrigins[position];
+    if (offered?.kind !== "declared") continue;
+    const declared = offered.declaration;
+    const originWork = admit(definition.length + declared.length);
+    if (originWork !== null) return stopped(originWork);
+    if (declared === definition) { found = true; break; }
+  }
+  if (!found) throw new TypeError("decls: an accessor arm must match its independently checked declaration");
+  const declarationWork = admit(1 + definition.length, 1);
+  if (declarationWork !== null) return stopped(declarationWork);
+  const marker = input.protectionOf(definition);
+  if (marker !== null) return ready({ kind: "protected", marker });
+  const declarationRead = admit(1 + definition.length);
+  if (declarationRead !== null) return stopped(declarationRead);
+  const declarationRef = input.declarationSourceOf(definition);
+  if (declarationRef?.kind !== "item" || declarationRef.value.owner !== definition)
+    throw new TypeError("decls: an accessor needs its actual qualified declaration");
+  const declaration = input.nodeOf(declarationRef);
+  if (declaration === null || declaration.id !== declarationRef.value.node
+    || declaration.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor"))
+    throw new TypeError("decls: an accessor needs its actual getter or setter declaration");
+  const row = admit();
+  if (row !== null) return stopped(row);
+  const checkedDeclaration = declaration.tsonic;
+  const endpoints = checkedDeclaration.signatures;
+  const endpoint = endpoints.length === 1 ? endpoints[0] : undefined;
+  const endpointRole = endpoint?.role;
+  if (checkedDeclaration.definition !== definition || endpoint === undefined || endpoint.declaration !== definition
+    || endpointRole === undefined || endpointRole === "advertised" || (endpointRole === "api-body") !== (endpoint.body !== null))
+    throw new TypeError("decls: an accessor needs its actual single API endpoint");
+  const bindingWork = admit(2);
+  if (bindingWork !== null) return stopped(bindingWork);
+  const receiverType = selection.receiver;
+  const carrier = readType(deps.types, receiverType);
+  if (carrier.kind !== "merged-interface" && carrier.kind !== "declared" && carrier.kind !== "self")
+    throw new TypeError("decls: an accessor needs its actual nominal receiver application");
+  const bound = descriptionBindings(deps, receiverType, carrier, unit);
+  if (bound.kind === "refused") return bound;
+  const scopeWork = admit(2 + definition.length);
+  if (scopeWork !== null) return stopped(scopeWork);
+  const scope = deps.bindingScopeOf(definition);
+  let supplied = bound.value.bindings;
+  if (supplied.selfBindings.length === 0 && scope.selfOwners.length !== 0) {
+    const owner = checkedDeclaration.parent;
+    if (owner === null) throw new TypeError("decls: an accessor Self needs its actual declaring interface");
+    const ownerWork = admit(1 + owner.length);
+    if (ownerWork !== null) return stopped(ownerWork);
+    const ownerRef = input.declarationSourceOf(owner);
+    const ownerRead = admit(1 + owner.length);
+    if (ownerRead !== null) return stopped(ownerRead);
+    if (ownerRef?.kind !== "item" || ownerRef.value.owner !== owner || ownerRef.value.node !== declaration.parent)
+      throw new TypeError("decls: an accessor Self needs its actual declaring interface");
+    const parent = input.nodeOf(ownerRef);
+    if (parent?.kind !== "InterfaceDeclaration" || parent.id !== ownerRef.value.node || parent.tsonic.definition !== owner)
+      throw new TypeError("decls: an accessor Self needs its actual declaring interface");
+    let fragment = false;
+    if (carrier.kind === "declared" && carrier.facet === "instance") {
+      const selectedOwner = carrier.definition;
+      const paid = admit(1 + selectedOwner.length + owner.length);
+      if (paid !== null) return stopped(paid);
+      fragment = selectedOwner === owner;
+    } else if (carrier.kind === "merged-interface") {
+      for (let position = 0; position < carrier.definitions.length; ++position) {
+        const acquire = admit();
+        if (acquire !== null) return stopped(acquire);
+        const actual = carrier.definitions[position];
+        if (actual === undefined) throw new TypeError("decls: a merged accessor must retain each actual receiver fragment");
+        const compare = admit(actual.length + owner.length);
+        if (compare !== null) return stopped(compare);
+        if (actual === owner) { fragment = true; break; }
+      }
+    }
+    if (!fragment) throw new TypeError("decls: an accessor Self needs its actual receiver application at the declaring fragment");
+    const selfWork = admit(1, 3);
+    if (selfWork !== null) return stopped(selfWork);
+    supplied = { classBindings: supplied.classBindings, methodBindings: supplied.methodBindings, capturedBindings: supplied.capturedBindings,
+      selfBindings: [{ kind: "bound", owner, type: receiverType }] };
+  }
+  const projected = projectBindingScope(supplied, scope, admit);
+  if (projected.kind === "resource-stop") return stopped(projected.stop);
+  const bindings = projected.value;
+  if (bindings === null) throw new TypeError("decls: an accessor needs its actual receiver bindings in the selected declaration scope");
+  const bindingRows = bindings.classBindings.length + bindings.methodBindings.length + bindings.capturedBindings.length + bindings.selfBindings.length;
+  const retain = admit(5 + definition.length + endpointRole.length + bindingRows, 15 + bindingRows);
+  if (retain !== null) return stopped(retain);
+  const verified = verifyBindings([{ vector: bindings, scope }], viewTypes(deps.types).terms.length, admit);
+  if (verified.kind === "resource-stop") return stopped(verified.stop);
+  if (verified.violations.length !== 0) throw new TypeError("decls: an accessor request needs its complete actual binding identity");
+  const request: SignatureRequest = { definition, endpoint: endpointRole, ordinal: 0, bindings: { kind: "instantiated", bindings } };
+  const qualifiedUnit: UnitRequest = { query: "declaredSignatureOf", key: signatureRequestData(request) };
+  return ready({ kind: "qualified", arm: { selection, endpoint, request, unit: qualifiedUnit } });
+};
 
 function accessorValue(deps: DeclsDeps, member: Member, role: "read" | "write", unit: UnitRequest): Result<TyId | null> {
   const origins = role === "read" ? member.readOrigins : member.writeOrigins;

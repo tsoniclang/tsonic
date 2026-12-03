@@ -2935,13 +2935,12 @@ for (const kind of ["literal", "definition", "observation", "place", "closure-pa
           encodeKey([second.bodyId, ["instantiated", [[], [], [], []]]])));
       }
     } else if (kind === "field-accessors") {
-      const advertised = { declaration: first.definition, role: "advertised", signature: 0, body: null };
-      const callee = { decision: { candidate: 0, advertised, api: { ...advertised, role: "api-signature" }, bindings, implementationBindings: bindings,
-        parameters: [], completion: { signature: 0, completion: 0, yielded: null, sent: null }, result: 0, activation: null }, activation: first.instance };
+      const accessor = { signature: 0, bindings, activation: first.instance };
       const member = { decision: { key: { kind: "text", value: "value" }, origins: [], selectedDeclarations: [], primary: null, read: 2, write: 2,
-        getter: null, setter: null, bindings, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: callee, setter: callee };
+        getter: null, setter: null, bindings, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: accessor, setter: accessor };
       mir.places.push({ id: 1, base: { kind: "place", place: 0, projection: { kind: "field", member }, tir: mir.blocks[0].tir }, storage: 2, origin: mir.places[0].origin });
       first.index.bodies.find(body => body.kind === "selected").mirPlaceCount = 2;
+      expected.push({ rule: "mir-valid", site, detail: [{ kind: "text", value: "operation-selected" }] });
     } else {
       const key = encodeKey([first.definition, ["instantiated", [[], [], [], []]]]);
       first.index.metadata.shift();
@@ -3104,9 +3103,7 @@ test("ir-program complete relational member references retain field, method and 
   const facts = fixture.selected.facts[0];
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const advertised = { declaration: fixture.definition, role: "advertised", signature: 0, body: null };
-  const getter = { decision: { candidate: 0, advertised, api: { ...advertised, role: "api-signature" }, bindings,
-    implementationBindings: bindings, parameters: [], completion: { signature: 0, completion: 0, yielded: null, sent: null }, result: 0, activation: null },
-  activation: fixture.instance };
+  const getter = { signature: 0, bindings, activation: fixture.instance };
   const member = { decision: { key: { kind: "text", value: "selected" }, origins: [], selectedDeclarations: [], primary: null,
     read: 0, write: null, getter: advertised, setter: null, bindings, location: { kind: "accessor" } }, getter, setter: null };
   facts.arena.projections = [{ id: 0, parent: null, projection: { kind: "field", member } },
@@ -3873,8 +3870,9 @@ test("Program transports the exact verified construction-part and its independen
     const original = { ...fixture.input, types: table, memberTableOf: (instance, occurrence) => {
       queries.push({ instance, occurrence });
       if (!isDeepStrictEqual(instance, expected.instance) || !isDeepStrictEqual(occurrence, providedOccurrence)) return null;
-      retained.push({ instance, occurrence, inventory });
-      return inventory;
+      const row = { instance, occurrence, inventory };
+      retained.push(row);
+      return row;
     } };
     const verified = verifyTir(original, product.tirReadyReadAdmission(account))(fixture.body);
     if (verified.kind !== "complete" || verified.violations.length !== 0) return { verified, retained, queries };

@@ -1,20 +1,20 @@
 import type { ErrorValue, Result } from "../diag/contract.js";
 import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
-  AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
+  AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, MemberOrigin, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, isNativeIntegerPrimitive, memberTypeRequestData,
-  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readType, refuseTypeConstruction } from "../ir-types/index.js";
+  nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { decideEmbedding, incompatibleFlow } from "./embed.js";
 import { at as where, callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator } from "./operators.js";
 import { mergeErrors, validateValue } from "./errors.js";
 import { MemberSuspension } from "./member-pause.js";
-import type { MemberDestination, MemberOwner, MemberStep } from "./member-pause.js";
+import type { MemberDestination, MemberOwner, MemberPhase, MemberStep, ReachedAccessorGetter } from "./member-pause.js";
 
 export function variableOf(deps: RulesDeps, type: TyId, occurrence: NodeRef, group: GroupId | null): number | null {
   const term = readType(deps.types, type);
@@ -219,8 +219,88 @@ function hasMethodOrigin(origins: readonly MemberOrigin[], declaration: DefId,
   return false;
 }
 
+function pauseAccessor(owner: MemberOwner, inventory: MemberInventoryEntry,
+  occurrence: NodeRef, operand: NodeRef, receiver: TyId, access: AccessorArmRequest["access"], role: AccessorArmRequest["role"],
+  origin: Origin, getter: ReachedAccessorGetter | null,
+  destination: Extract<MemberDestination, { readonly kind: "contribution" }>, work: RuleWork): MemberStep {
+  const paid = admitTypePublicationStep(work.typeWork, 2, 8);
+  if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, origin, work.unit) };
+  const origins = role === "getter" ? inventory.readOrigins : inventory.writeOrigins;
+  return MemberSuspension.pause(owner, { kind: "accessor", inventory, getter,
+    request: { occurrence, operand, receiver, access, role, key: inventory.key, origins, origin } }, destination, origin);
+}
+
+function resumeAccessor(deps: RulesDeps, owner: MemberOwner, phase: Extract<MemberPhase, { readonly kind: "accessor" }>,
+  destination: MemberDestination, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
+  const { request } = phase;
+  const paid = admitTypePublicationStep(work.typeWork);
+  if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, request.origin, work.unit) };
+  const answer = answers[0];
+  if (destination.kind !== "contribution" || answers.length !== 1 || answer?.kind !== "accessorArm")
+    return callerDefect("an accessor must resume with its own completed qualified endpoint", request.origin);
+  const { arm, error } = answer;
+  const { qualified, origin: completed } = arm;
+  if (qualified.selection !== request || completed.position.kind !== "result" || completed.request !== qualified.unit
+    || qualified.unit.query !== "declaredSignatureOf")
+    return callerDefect("an accessor must resume with its own completed qualified endpoint", request.origin);
+  if (error !== null)
+    return finishMember(deps, destination, { kind: "error", causes: [{ kind: "unit", unit: completed }] });
+  const signatureWork = admitTypePublicationStep(work.typeWork, 5);
+  if (signatureWork !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, signatureWork, request.origin, work.unit) };
+  const { signature } = arm;
+  const { endpoint, request: signatureRequest } = qualified;
+  if (signature.kind !== "call" || readSignature(deps.types, signature.id) !== signature || signature.declaration !== endpoint.declaration
+    || signatureRequest.definition !== endpoint.declaration || signatureRequest.endpoint !== endpoint.role
+    || signatureRequest.bindings.kind !== "instantiated")
+    return callerDefect("an accessor arm needs its actual applied declared signature", request.origin);
+  const parameters = signature.parameters;
+  if (parameters.length !== (request.role === "getter" ? 0 : 1))
+    return callerDefect("an accessor arm needs its actual getter or setter formal list", request.origin);
+  const sourceWork = admitTypePublicationStep(work.typeWork, 1,
+    request.role === "getter" && request.access === "read-write" ? 1 : 0);
+  if (sourceWork !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, sourceWork, request.origin, work.unit) };
+  let read = phase.getter?.read ?? null;
+  if (request.role === "getter") {
+    const result = signature.result;
+    if (request.access === "read-write") {
+      const { occurrence, operand, receiver, access, origin } = request;
+      return pauseAccessor(owner, phase.inventory, occurrence, operand, receiver, access, "setter", origin,
+        { arm, read: result }, destination, work);
+    }
+    read = result;
+  }
+  const getter = request.role === "getter" ? arm : phase.getter?.arm ?? null;
+  const setter = request.role === "setter" ? arm : null;
+  const formal = setter === null ? undefined : parameters[0];
+  if (setter !== null && (formal?.kind !== "required" || formal.initializer !== null || formal.acceptsOmission))
+    return callerDefect("a setter needs its actual required value formal", request.origin);
+  const write = formal?.type ?? null;
+  const valueType = read ?? write;
+  if (valueType === null || (getter !== null) !== (request.access !== "write") || (setter !== null) !== (request.access !== "read"))
+    return callerDefect("an accessor must complete exactly its reached roles", request.origin);
+  const primary = getter?.qualified.endpoint ?? endpoint;
+  const bindings = (getter ?? arm).qualified.request.bindings;
+  if (bindings.kind !== "instantiated")
+    return callerDefect("an accessor must retain its receiver-applied scope", request.origin);
+  const variable = variableOf(deps, destination.result, destination.occurrence, null);
+  if (variable === null && (destination.result !== valueType || (request.access === "read-write" && write !== destination.result)))
+    return notDecidedYet("an accessor whose selected value type differs from the actual closed access", request.origin);
+  const retained = admitTypePublicationStep(work.typeWork, 4, variable === null ? 10 : 16);
+  if (retained !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retained, request.origin, work.unit) };
+  const member: MemberDecision = { key: phase.inventory.key, origins: phase.inventory.origins,
+    selectedDeclarations: getter !== null && setter !== null ? [primary.declaration, setter.qualified.endpoint.declaration] : [primary.declaration],
+    primary: primary.declaration, bindings: bindings.bindings, read, write, getter: getter?.qualified.endpoint ?? null,
+    setter: setter?.qualified.endpoint ?? null, location: { kind: "accessor" } };
+  return { kind: "done", value: ok({ kind: "accessor", accessors: { getter, setter }, value: {
+    bounds: variable === null ? [] : [bound(destination.key, variable, "producer",
+      { value: resultEvidence(deps, valueType, destination.occurrence, []), error: null })],
+    decision: { kind: "member", member, refinement: null }, selectedCandidate: null,
+  } }) };
+}
+
 function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspension, answers: readonly MemberRuleAnswer[], work: RuleWork): MemberStep {
   const { phase, origin, destination } = MemberSuspension.consume(owner, paused);
+  if (phase.kind === "accessor") return resumeAccessor(deps, owner, phase, destination, answers, work);
   const admit = (read = 1, records = 0) => admitTypePublicationStep(work.typeWork, read, records);
   if (phase.kind === "method-inventory" || phase.kind === "method-type") {
     const stop = admit();
@@ -267,7 +347,17 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
             request: { receiver: inventory.receiver, member: middle, access: "read" }, inventory: member, method },
           destination, origin);
         }
-        if (member.kind !== "property") return notDecidedYet("an accessor or method member access", origin);
+        if (member.kind === "accessor") {
+          const header = admit();
+          if (header !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, header, origin, work.unit) };
+          const { receiverEvidence, storage, access, receiver } = phase;
+          const operand = receiverEvidence.component;
+          if (destination.kind !== "contribution" || operand.kind !== "body" || storage !== null)
+            return callerDefect("an accessor needs its exact non-storage checked receiver and contribution", origin);
+          return pauseAccessor(owner, member, destination.occurrence, operand.value, receiver, access,
+            access === "write" ? "setter" : "getter", origin, null, destination, work);
+        }
+        if (member.kind !== "property") return notDecidedYet("a method member access without its selected designator", origin);
         if (phase.access !== "write" && !member.readOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
           return callerDefect("a member read must retain its original readable declaration", origin);
         if (phase.access !== "read" && !member.writeOrigins.some(actual => actual.kind === "declared" && actual.declaration === phase.declaration))
@@ -401,7 +491,7 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
         declaration, origin: context.origin } } }, destination, context.origin);
   }
   return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, declaration: origin.declaration, access,
-    storage },
+    storage, receiverEvidence },
     destination, context.origin);
 }
 

@@ -533,7 +533,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       if (selectedRead !== null) return analysisStop(selectedRead, unit);
       const selected = declared?.get(key);
       if (selected === undefined) return fail("A declared Summary requires its actual selected ready declaration.");
-      const { execution, placement, parameters, scope, guarantee } = selected;
+      const { execution, placement, scope, guarantee } = selected;
       const { signature } = placement;
       const setup = chargeResultEntries(account, 1);
       if (setup !== null) return analysisStop(setup, unit);
@@ -561,10 +561,17 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         const stop = given(signature.receiver, null);
         if (stop !== null) return analysisStop(stop, unit);
       }
-      for (let index = 0; index < parameters.length; index += 1) {
+      if (selected.kind === "setter") {
         const read = chargeWork(account, 1);
         if (read !== null) return analysisStop(read, unit);
-        const mapping = parameters[index];
+        const formal = signature.parameters[0];
+        if (formal === undefined) return fail("A selected declared setter retains its actual assigned-value formal.");
+        const stop = given(formal.type, 0);
+        if (stop !== null) return analysisStop(stop, unit);
+      } else if (selected.kind === "ordinary") for (let index = 0; index < selected.parameters.length; index += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return analysisStop(read, unit);
+        const mapping = selected.parameters[index];
         if (mapping === undefined) return fail("A selected declared call retains ordered actual parameter mappings.");
         if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "rest") continue;
         const formal = signature.parameters[index];
@@ -594,7 +601,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
             returns: true, unwinds: true, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
               points: [{ kind: "return" }, { kind: "unwind" }], rows: [{ point: 0, cell: null, condition: 0 }, { point: 1, cell: null, condition: 0 }] } } };
       }
-      const built = pipelineWiring.summaries.bindDeclaredSummary({ account, signature, parameters, source: selected.source, callables }, binding);
+      const built = pipelineWiring.summaries.bindDeclaredSummary({ account, signature, transport: selected, source: selected.source, callables }, binding);
       if (built.kind !== "complete") return analysisStop(built, unit);
       if (built.value.kind === "refused") return built.value;
       const summary = built.value.value;

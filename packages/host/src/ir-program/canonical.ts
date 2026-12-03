@@ -30,7 +30,7 @@ import type { PreparedModuleSyntax } from "./canonical-syntax.js";
 import type { RememberProgramBody } from "./canonical-syntax.js";
 import type { CheckedChapterImage } from "./syntax-arena.js";
 import { admitCheckedProjection, chargeInstantiationWork, ProgramWork } from "./work.js";
-import { prepareCoreProjection } from "./instantiate-phase.js";
+import { prepareAccessorEvidence, prepareCoreProjection } from "./instantiate-phase.js";
 
 const dense: InvariantFailure = { owner: "ir-program", query: null, origin: null,
   message: "A completed Program projection has dense keyed records." };
@@ -350,8 +350,12 @@ function memberImage(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, r
       destination => copiedProjection({ ...occurrence, destination })));
     if (mapped.kind === "refused") return mapped;
     const inventory = row.inventory;
-    return followingProjection(inventory === null ? copiedProjection(null) : projectMemberInventory(scan, rewrite, inventory),
-      inventory => copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory }));
+    return followingProjection(inventory === null ? copiedProjection(null) : projectMemberInventory(scan, rewrite, inventory), inventory => {
+      const original = row.accessors;
+      if (original === undefined) return copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory });
+      return followingProjection(finishProjection(scan, prepareAccessorEvidence(scan, original), rewrite), accessors =>
+        copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory, accessors }));
+    });
   });
 }
 

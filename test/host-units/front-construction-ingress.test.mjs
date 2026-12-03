@@ -530,13 +530,13 @@ test("specialized field access borrows only its own independently projected memb
   const occurrence = { kind: "selection", node: template.root.id, ordinal: 0 };
   const boundInventories = bound.map(body => context.memberTableOf(body, occurrence));
   const original = context.memberTableOf(template, occurrence);
-  assert.equal(context.types.terms[original.receiver].kind, "self");
-  assert.notEqual(boundInventories[0].receiver, boundInventories[1].receiver);
-  for (const [position, inventory] of boundInventories.entries()) {
-    assert.notEqual(inventory.receiver, original.receiver);
+  assert.equal(context.types.terms[original.inventory.receiver].kind, "self");
+  assert.notEqual(boundInventories[0].inventory.receiver, boundInventories[1].inventory.receiver);
+  for (const [position, { inventory }] of boundInventories.entries()) {
+    assert.notEqual(inventory.receiver, original.inventory.receiver);
     assert.equal(inventory.receiver, bound[position].classReceiver.storage);
-    assert.equal(inventory.members === original.members, true);
-    assert.equal(inventory.accessors === original.accessors, true);
+    assert.equal(inventory.members === original.inventory.members, true);
+    assert.equal(inventory.accessors === original.inventory.accessors, true);
     const body = bound[position];
     const actual = verifyTir(context, tirReadyReadAdmission(createAccount(input.limits.dataflow)))(body);
     assert.deepEqual(actual, { kind: "complete", violations: [] });

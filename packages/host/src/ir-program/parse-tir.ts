@@ -4,7 +4,7 @@ import type { ImportTarget, HirLexicalScope } from "../ir-hir/contract.js";
 import type { BodyCaptureRow, FlowRole, EmbeddingDecision, MemberDecision, ApplicationDecision, OperationDecision, OperationIdentity, DeferredDecision, RefinementDecision } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
-import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirOrdinaryApplication, TirVirtualCallee } from "../ir-tir/contract.js";
+import type { TirAccessorApplication, TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirOrdinaryApplication, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { ChapterReadPorts, SyntaxValue } from "./parse-syntax-values.js";
 import { delimiter, readString, readNumber, choice, readBoolean, readStringChoice, readSignatureId, openRecord, closeRecord, readDefinitionId, readBodyId, readTypeId, readNodeId, readLocalId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeEvidenceText, readBindings, readArtifactBindings, readInstance } from "./parse-types.js";
@@ -228,11 +228,20 @@ export function readTirSelectionText<Root>(cursor: Cursor, finish: (value: TirSe
     }));
 }
 
+function readAccessorApplicationText<Root>(cursor: Cursor, finish: (value: TirAccessorApplication) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TirAccessorApplication"), fields =>
+    fieldText<SigId, Root>(cursor, fields, "signature", (next, done) => atomicText(next, readSignatureId, done), signature =>
+      fieldText<BindingVector, Root>(cursor, fields, "bindings", (next, done) => atomicText(next, readBindings, done), bindings =>
+        fieldText<BodyInstance | null, Root>(cursor, fields, "activation",
+          (next, done) => nullableText(next, (next, done) => atomicText(next, readInstance, done), done), activation =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ signature, bindings, activation }, finish))))));
+}
+
 export function readMemberSelectionText<Root>(cursor: Cursor, finish: (value: MemberSelection) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "MemberSelection"), fields =>
     fieldText<MemberDecision, Root>(cursor, fields, "decision", readMemberDecisionText, decisionValue =>
-    fieldText<ResolvedCallee | null, Root>(cursor, fields, "getter", (next, done) => nullableText(next, readResolvedCalleeText, done), getterValue =>
-      fieldText<ResolvedCallee | null, Root>(cursor, fields, "setter", (next, done) => nullableText(next, readResolvedCalleeText, done), setterValue =>
+    fieldText<TirAccessorApplication | null, Root>(cursor, fields, "getter", (next, done) => nullableText(next, readAccessorApplicationText, done), getterValue =>
+      fieldText<TirAccessorApplication | null, Root>(cursor, fields, "setter", (next, done) => nullableText(next, readAccessorApplicationText, done), setterValue =>
         atomicText(cursor, next => closeRecord(next, fields), () =>
             acceptText({ decision: decisionValue, getter: getterValue, setter: setterValue }, finish))))));
 }

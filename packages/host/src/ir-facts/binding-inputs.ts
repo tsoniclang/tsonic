@@ -1,6 +1,6 @@
 import type { DefId, NodeId } from "../ids/contract.js";
 import type { ArtifactBindings, BindingVector } from "../ir-types/contract.js";
-import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type { BodyFacts, BodyObservations, FactsSite, FactsVerificationContext, MetadataRecord,
   ObservationVerificationContext, RelationalArena, RelationalOwner, Summary } from "./contract.js";
 import type { SummaryPosition } from "./initialization-data.js";
@@ -36,11 +36,18 @@ function* appendCalleeBindings(callee: ResolvedCallee, site: FactsSite, context:
     yield* appendArtifactBindings(callee.activation.bindings, context.tirBody(callee.activation).owner, site);
 }
 
+function* appendAccessorBindings(application: TirAccessorApplication, definition: DefId | null, site: FactsSite,
+  context: FactsVerificationContext): Generator<BindingVisit, void> {
+  yield { vector: application.bindings, definition, site };
+  if (application.activation !== null && application.activation.bindings.kind === "instantiated")
+    yield* appendArtifactBindings(application.activation.bindings, context.tirBody(application.activation).owner, site);
+}
+
 function* appendMemberBindings(member: MemberSelection, site: FactsSite, context: FactsVerificationContext): Generator<BindingVisit, void> {
   yield null;
   yield { vector: member.decision.bindings, definition: member.decision.primary, site };
-  if (member.getter !== null) yield* appendCalleeBindings(member.getter, site, context);
-  if (member.setter !== null) yield* appendCalleeBindings(member.setter, site, context);
+  if (member.getter !== null) yield* appendAccessorBindings(member.getter, member.decision.getter?.declaration ?? null, site, context);
+  if (member.setter !== null) yield* appendAccessorBindings(member.setter, member.decision.setter?.declaration ?? null, site, context);
 }
 
 function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,

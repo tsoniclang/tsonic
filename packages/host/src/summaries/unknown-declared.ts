@@ -40,23 +40,32 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     retention.push({ source: bound, at: { kind: "declared", execution: input.execution, source: deps.source }, into: { kind: "external", boundary } });
     return origin;
   };
+  const provide = (index: number): DataflowStop | null => {
+    const origin = formal("parameter", index);
+    if (typeof origin !== "number") return origin;
+    const keep = chargeResultEntries(account, 2);
+    if (keep !== null) return keep;
+    argumentsOrigins.push({ kind: "provided", origins: origin });
+    return null;
+  };
   if (deps.signature.receiver !== null) {
     const row = formal("receiver", 0);
     if (typeof row !== "number") return row;
     receiver = row;
   }
-  for (let index = 0; index < deps.parameters.length; index += 1) {
+  const transport = deps.transport;
+  if (transport.kind === "setter") {
+    const stop = provide(0);
+    if (stop !== null) return stop;
+  } else if (transport.kind === "ordinary") for (let index = 0; index < transport.parameters.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
-    const mapping = deps.parameters[index];
+    const mapping = transport.parameters[index];
     if (mapping === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
     if (mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument"
       || mapping.kind === "rest" || mapping.kind === "array-rest") {
-      const origin = formal("parameter", mapping.parameter);
-      if (typeof origin !== "number") return origin;
-      const keep = chargeResultEntries(account, 2);
-      if (keep !== null) return keep;
-      argumentsOrigins.push({ kind: "provided", origins: origin });
+      const stop = provide(mapping.parameter);
+      if (stop !== null) return stop;
       continue;
     }
     const keep = chargeResultEntries(account, 10);

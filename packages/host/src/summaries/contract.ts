@@ -4,8 +4,8 @@ import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import type { BodyId, DefId, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureOf } from "../ir-types/contract.js";
-import type { CallExpression } from "../ir-hir/contract.js";
-import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { CallExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { ResolvedCallee, TirAccessorApplication, TirBody, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { AdmittedNativeGuarantee, NativeExportAssociation } from "../libraries/contract.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
@@ -19,10 +19,15 @@ export interface SummaryLimits {
   readonly maximumComponentSize: number;
 }
 
+export type DeclaredParameterTransport =
+  | { readonly kind: "ordinary"; readonly parameters: readonly ParameterMapping[] }
+  | { readonly kind: "getter" }
+  | { readonly kind: "setter" };
+
 export interface DeclaredSummaryDeps {
   readonly account: DataflowAccount;
   readonly signature: Signature;
-  readonly parameters: readonly ParameterMapping[];
+  readonly transport: DeclaredParameterTransport;
   readonly source: SourceNodeRef;
   readonly callables: readonly { readonly slot: ParameterSlot; readonly signatures: readonly [SigId, ...SigId[]] }[];
 }
@@ -49,6 +54,8 @@ export interface DependencyDeps {
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
+  readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase>, role: "getter" | "setter",
+    application: TirAccessorApplication) => SummaryKey | null;
   readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication) =>
     DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;

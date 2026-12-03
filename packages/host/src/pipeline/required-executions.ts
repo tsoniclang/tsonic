@@ -3,16 +3,17 @@ import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
-import type { HirApplication } from "../ir-hir/contract.js";
+import type { HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
-import type { ApplicationDecision, ParameterMapping, PlacedSignature, RuleTable } from "../ir-infer/contract.js";
-import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
+import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
+import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { TirArgument, TirBody } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
+import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
+import type { DeclaredParameterTransport } from "../summaries/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
@@ -26,14 +27,13 @@ function fail(message: string): never {
 type BodyOperation = Extract<SummaryKey, { readonly kind: "body" }>;
 type DeclaredPlacement = PlacedSignature & { readonly request: SignatureRequest };
 
-export interface ReadyDeclaredExecution {
+export type ReadyDeclaredExecution = DeclaredParameterTransport & {
   readonly execution: DeclaredExecution;
   readonly placement: DeclaredPlacement;
   readonly source: SourceNodeRef;
   readonly scope: BindingScope;
-  readonly parameters: readonly ParameterMapping[];
   readonly guarantee: AdmittedNativeGuarantee | null;
-}
+};
 
 export interface RequiredExecutions {
   readonly operations: readonly SummaryKey[];
@@ -151,7 +151,7 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
 
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
   requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
-  memberInventory: (instance: BodyInstance, body: TirBody, node: NodeId) => MemberInventory | null,
+  memberSelection: (instance: BodyInstance, body: TirBody, node: NodeId) => ReadyMemberSelection | null,
   correspond: RuleTable<never>["correspondImplementation"],
   account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> | ElaborationNoResult {
   const setup = chargeResultEntries(account, 7);
@@ -166,6 +166,44 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
   let declaredPlacements: Map<string, DeclaredPlacement> | null = null;
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
+  const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
+    scope: BindingScope, checked: HirCoreCarrier | null, transport: readonly ParameterMapping[] | "getter" | "setter"): SummaryKey | null => {
+    const execution: DeclaredExecution = { request, provided };
+    const key: SummaryKey = { kind: "declared", execution };
+    const stop = admitSummaryIdentity(key, account);
+    if (stop !== null) return null;
+    const actual = readDeclared(request);
+    if (actual !== signature) return fail("A declared execution must borrow its actual completed Decls signature.");
+    const identity = summaryKey(key);
+    const kind = typeof transport === "string" ? transport : "ordinary";
+    const previous = declaredOf(identity);
+    if (previous !== undefined) {
+      if (previous.kind !== kind) return fail("A declared entry cannot borrow another invocation transport.");
+      return { kind: "declared", execution: previous.execution };
+    }
+    const claim = chargeWork(account, 2 * request.definition.length) ?? admitArtifactIdentity(request.bindings, account);
+    if (claim !== null) return null;
+    const placementKey = signatureRequestKey(request);
+    const previousPlacement = declaredPlacements?.get(placementKey);
+    if (previousPlacement !== undefined && previousPlacement.signature !== actual)
+      return fail("A declared request retains one actual completed signature.");
+    const guarantee = source.nativeGuaranteeOf(request.definition);
+    if (guarantee !== null && (checked === null || checked.core.provider.kind !== "available"
+      || checked.core.provider.value !== guarantee.declaration))
+      return fail("A selected native guarantee borrows its actual checked canonical declaration.");
+    const retain = chargeResultEntries(account, 4 + (declared === null ? 1 : 0)
+      + (previousPlacement === undefined ? 4 : 0) + (declaredPlacements === null ? 1 : 0));
+    if (retain !== null) return null;
+    declared ??= new Map();
+    declaredPlacements ??= new Map();
+    const placement = previousPlacement ?? { request, signature: actual };
+    if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
+    const ready: DeclaredExecution = { request: placement.request, provided };
+    declared.set(identity, typeof transport === "string"
+      ? { kind: transport, execution: ready, placement, source: site, scope, guarantee }
+      : { kind: "ordinary", execution: ready, placement, source: site, scope, parameters: transport, guarantee });
+    return { kind: "declared", execution: ready };
+  };
 
   const add = (key: SummaryKey): DataflowStop | null => {
     const work = chargeWork(account, 1);
@@ -392,35 +430,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           if (selected.declaration === decision.api.declaration && selected.body === null && selected.signature === decision.api.signature) {
             const request: SignatureRequest = { definition: selected.declaration, endpoint: selected.role, ordinal,
               bindings: { kind: "instantiated", bindings: decision.implementationBindings } };
-            const execution: DeclaredExecution = { request, provided };
-            const key: SummaryKey = { kind: "declared", execution };
-            const stop = admitSummaryIdentity(key, account);
-            if (stop !== null) return null;
-            const actual = readDeclared(request);
-            if (actual !== signature) return fail("A declared execution must borrow its actual completed Decls signature.");
-            const identity = summaryKey(key);
-            const previous = declaredOf(identity);
-            if (previous !== undefined) return { kind: "declared", execution: previous.execution };
-            const claim = chargeWork(account, 2 * selected.declaration.length) ?? admitArtifactIdentity(request.bindings, account);
-            if (claim !== null) return null;
-            const placementKey = signatureRequestKey(request);
-            const previousPlacement = declaredPlacements?.get(placementKey);
-            if (previousPlacement !== undefined && previousPlacement.signature !== actual)
-              return fail("A declared request retains one actual completed signature.");
-            const guarantee = source.nativeGuaranteeOf(selected.declaration);
-            if (guarantee !== null && (!("core" in endpoint) || endpoint.core.provider.kind !== "available"
-              || endpoint.core.provider.value !== guarantee.declaration))
-              return fail("A selected native guarantee borrows its actual checked canonical declaration.");
-            const retain = chargeResultEntries(account, 4 + (declared === null ? 1 : 0)
-              + (previousPlacement === undefined ? 4 : 0) + (declaredPlacements === null ? 1 : 0));
-            if (retain !== null) return null;
-            declared ??= new Map();
-            declaredPlacements ??= new Map();
-            const placement = previousPlacement ?? { request, signature: actual };
-            if (previousPlacement === undefined) declaredPlacements.set(placementKey, placement);
-            const ready: DeclaredExecution = { request: placement.request, provided };
-            declared.set(identity, { execution: ready, placement, source: site, scope, parameters: decision.parameters, guarantee });
-            return { kind: "declared", execution: ready };
+            return retainDeclared(request, provided, signature, site, scope, "core" in endpoint ? endpoint : null, decision.parameters);
           }
           ordinal += 1;
         }
@@ -431,13 +441,70 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (stop !== null) return null;
       return { kind: "body", execution };
     };
+    const accessorAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["accessorAt"] = (at, node, role, application) => {
+      const reached = chargeWork(account, 1 + at.body.length);
+      if (reached !== null) return null;
+      if (at.body !== body.body || at.node !== node.id) return fail("An accessor belongs to its actual requesting execution and member.");
+      const original = sources.nodeOf({ kind: "body", value: at });
+      if (original?.kind !== "PropertyAccessExpression" || original.expression.id !== node.expression.id) return null;
+      const checked = original.tsonic;
+      const access = checked.role === "value" ? "read" : checked.role === "assignment-target" ? checked.access : null;
+      if (access === null || (role === "getter" ? access === "write" : access === "read")) return null;
+      const current = operation.execution.instance;
+      const proofRead = chargeWork(account, 1 + current.body.length) ?? admitArtifactIdentity(current.bindings, account);
+      if (proofRead !== null) return null;
+      const ready = memberSelection(current, body, at.node);
+      const proof = ready?.accessors?.[role];
+      if (ready === null || proof == null || ready.occurrence.body !== at.body || ready.occurrence.node !== at.node) return null;
+      const arm = chargeWork(account, 7);
+      if (arm !== null) return null;
+      const { qualified, origin } = proof;
+      const { request, selection, endpoint } = qualified;
+      if (selection.role !== role || selection.access !== access || selection.occurrence.body !== at.body || selection.occurrence.node !== at.node
+        || selection.operand.body !== at.body || selection.operand.node !== original.expression.id || proof.receiver !== ready.inventory.receiver
+        || endpoint.role !== "api-signature" || endpoint.body !== null || application.activation !== null
+        || origin.request !== qualified.unit || origin.position.kind !== "result"
+        || request.bindings.kind !== "instantiated" || proof.signatureId !== application.signature)
+        return null;
+      const bindings = application.bindings;
+      const expected = request.bindings.bindings;
+      if (bindings !== expected) {
+        const stop = admitBindingIdentity(bindings, account) ?? admitBindingIdentity(expected, account);
+        if (stop !== null) return null;
+        if (bindingVectorKey(bindings) !== bindingVectorKey(expected)) return null;
+      }
+      const declaration = chargeWork(account, 2 + request.definition.length);
+      if (declaration !== null) return null;
+      const site = sources.declarationSourceOf(request.definition);
+      const item = site === null ? null : sources.nodeOf(site);
+      const scope = source.descriptions.get(request.definition)?.generics;
+      if (site === null || item === null || item.kind !== (role === "getter" ? "GetAccessor" : "SetAccessor") || scope === undefined
+        || item.tsonic.definition !== endpoint.declaration)
+        return null;
+      const endpointRead = chargeWork(account, 1);
+      if (endpointRead !== null) return null;
+      const actual = item.tsonic.signatures.length === 1 ? item.tsonic.signatures[0] : undefined;
+      if (actual?.declaration !== endpoint.declaration || actual.role !== endpoint.role
+        || actual.signature !== endpoint.signature || actual.body !== null || request.ordinal !== 0) return null;
+      const signature = readSignature(source.types, application.signature);
+      const provided = role === "getter" ? 0 : 1;
+      if (signature.declaration !== request.definition || signature.parameters.length !== provided) return null;
+      if (role === "setter") {
+        const slot = chargeWork(account, 1);
+        if (slot !== null) return null;
+        const formal = signature.parameters[0];
+        if (formal?.kind !== "required" || formal.acceptsOmission || formal.initializer !== null || formal.passing !== "by-value")
+          return null;
+      }
+      return retainDeclared(request, provided, signature, site, scope, item.tsonic, role);
+    };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
-      signatureOf: signature => readSignature(source.types, signature), calleeAt, initializerAt,
+      signatureOf: signature => readSignature(source.types, signature), calleeAt, accessorAt, initializerAt,
       virtualAt: (at, call, application) => {
         const setup = chargeResultEntries(account, 2);
         if (setup !== null) return setup;
         const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit,
-          memberInventory: node => memberInventory(operation.execution.instance, body, node) }, body, at, call, application);
+          memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null }, body, at, call, application);
         if (resolved.kind !== "complete") return resolved;
         const { instance, signature, authored, decision } = resolved.value;
         const transportRead = chargeWork(account, 1);

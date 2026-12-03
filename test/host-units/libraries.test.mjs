@@ -219,7 +219,7 @@ async function bindNativeBatch(bound, declared, associations, suppliedRelations 
     const source = { kind: "item", value: { owner: selected.request.definition, node: nodeId(0) } };
     assert.equal(guarantee.statement.callbacks.length === 0 || suppliedRelations !== null, true, "a callback-bearing constructed guarantee supplies actual complete exchange evidence");
     const relations = suppliedRelations ?? constructedNativeRelations(execution, source);
-    const result = bindDeclaredSummary({ signature: selected.signature, parameters, source, callables: [] },
+    const result = bindDeclaredSummary({ signature: selected.signature, transport: { kind: "ordinary", parameters }, source, callables: [] },
       { kind: "native", guarantee, associations, execution, relations,
         cells: constructedNativeCells(execution, guarantee.statement, source) });
     if (result.kind === "refused") diagnostics.push(...result.diagnostics);
@@ -1707,7 +1707,7 @@ test("authored guarantee origins and selected alias agreement are independent ex
   const bindDeclaredSummary = await useDeclaredBinding();
   const execution = summaryExecutionKey(a).execution;
   const source = { kind: "item", value: { owner: binding.request.definition, node: nodeId(0) } };
-  const deps = { signature: binding.signature, parameters: [], source, callables: [] };
+  const deps = { signature: binding.signature, transport: { kind: "ordinary", parameters: [] }, source, callables: [] };
   const bind = associations => bindDeclaredSummary(deps, { kind: "native", guarantee: admitted.value.guarantees[0],
     associations, execution, relations: constructedNativeRelations(execution, source),
     cells: constructedNativeCells(execution, firstRaw, source) });
@@ -2134,13 +2134,7 @@ test("canonical member paths compare complete actual values rather than authored
   const owner = definitionId("member-owner");
   const body = encodeBodyId({ owner, role: "function", ordinal: 0 });
   const endpoint = { declaration: owner, role: "advertised", signature: sigId(0), body };
-  const callee = { decision: { candidate: 0, advertised: endpoint, api: { ...endpoint, role: "api-signature" },
-    bindings: emptyBindings(), implementationBindings: emptyBindings(), parameters: [
-      { kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" },
-      { kind: "default", parameter: 1, initializer: body }, { kind: "omitted", parameter: 2, type: tyId(0) },
-      { kind: "rest", parameter: 3, arguments: [1, 2], passing: "by-value" }],
-    completion: { signature: sigId(0), completion: tyId(0), yielded: null, sent: null }, result: tyId(0), activation: null },
-  activation: { body, bindings: { kind: "parametric" } } };
+  const accessor = { signature: sigId(0), bindings: emptyBindings(), activation: { body, bindings: { kind: "parametric" } } };
   const base = selectedMember();
   const decisionChanges = [
     { key: { kind: "text", value: "other" } },
@@ -2159,22 +2153,18 @@ test("canonical member paths compare complete actual values rather than authored
     { location: { kind: "data", check: { kind: "required", failure: "abort" }, receiver: "in-place" } },
   ];
   const variants = [...decisionChanges.map(change => selectedMember({ decision: { ...base.decision, ...change } })),
-    selectedMember({ getter: callee }), selectedMember({ setter: callee }),
-    selectedMember({ getter: { ...callee, activation: null } }),
-    selectedMember({ getter: { ...callee, activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } } })];
+    selectedMember({ getter: accessor }), selectedMember({ setter: accessor }),
+    selectedMember({ getter: { ...accessor, activation: null } }),
+    selectedMember({ getter: { ...accessor, activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } } })];
   const comparisons = [{ one: base, two: structuredClone(base), different: false },
     ...variants.flatMap(value => [{ one: value, two: structuredClone(value), different: false },
       { one: base, two: value, different: true }]),
     ...[
-      { candidate: 1 }, { advertised: { ...endpoint, signature: sigId(1) } },
-      { api: { ...endpoint, role: "api-signature", body: null } },
+      { signature: sigId(1) },
       { bindings: emptyBindings({ selfBindings: [{ kind: "rigid", owner }] }) },
-      { implementationBindings: emptyBindings({ selfBindings: [{ kind: "rigid", owner }] }) },
-      { parameters: [{ kind: "argument", parameter: 0, argument: 0, component: 0, passing: "by-value" }] },
-      { completion: { ...callee.decision.completion, sent: tyId(0) } }, { result: tyId(1) },
-      { activation: "at-creation" }, { activation: "when-first-driven" },
-    ].map(change => ({ one: selectedMember({ getter: callee }),
-      two: selectedMember({ getter: { ...callee, decision: { ...callee.decision, ...change } } }), different: true }))];
+      { activation: { body, bindings: { kind: "instantiated", bindings: emptyBindings() } } },
+    ].map(change => ({ one: selectedMember({ getter: accessor }),
+      two: selectedMember({ getter: { ...accessor, ...change } }), different: true }))];
   for (const kind of ["field", "method-value"]) {
     for (const comparison of comparisons) {
       const { different } = comparison;
@@ -2454,7 +2444,8 @@ test("late native specialization retains every bound and rigid family and refuse
   }));
   const admitted = product.admitGuarantees({ sources: input.sources, sourceRoles: [] }, [summary], authoredOriginOf([selected]));
   assert.equal(admitted.kind, "ok");
-  const deps = { signature: selected.signature, parameters: [], callables: [], source: { kind: "item", value: { owner, node: nodeId(0) } } };
+  const deps = { signature: selected.signature, transport: { kind: "ordinary", parameters: [] },
+    callables: [], source: { kind: "item", value: { owner, node: nodeId(0) } } };
   const execution = summaryExecutionKey(selected).execution;
   const request = { kind: "native", guarantee: admitted.value.guarantees[0], associations: [selected], execution,
     cells: constructedNativeCells(execution, summary, deps.source), relations: constructedNativeRelations(execution, deps.source) };

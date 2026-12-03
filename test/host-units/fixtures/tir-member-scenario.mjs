@@ -177,7 +177,8 @@ export function memberScenario(holder, duplicatedPart = false) {
   const queries = [];
   input.memberTableOf = (instance, occurrence) => {
     queries.push({ instance, occurrence });
-    return facts.find(fact => isDeepStrictEqual(fact.instance, instance) && isDeepStrictEqual(fact.occurrence, occurrence))?.table ?? null;
+    const fact = facts.find(fact => isDeepStrictEqual(fact.instance, instance) && isDeepStrictEqual(fact.occurrence, occurrence));
+    return fact === undefined ? null : { inventory: fact.table };
   };
   return { body, input, facts, queries, decision, selection, memberNode, table };
 }

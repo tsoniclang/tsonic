@@ -7,7 +7,7 @@ import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recor
 import type { KeyData, LibraryExportIdentity, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
-import type { MemberSelection } from "../ir-tir/contract.js";
+import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import { memberSelectionKey } from "../ir-tir/index.js";
 import type {
   ArtifactBindings, MemberKey, MemberStorageSelection,
@@ -246,38 +246,32 @@ export const collectSelectionChecks = (
     ?? type(member.read) ?? type(member.write) ?? endpoint(member.getter) ?? endpoint(member.setter)
     ?? collectStorageDeclarations(member, site, context, violations, account);
   if (selected !== null) return selected;
-  for (const callee of [selection.getter, selection.setter]) {
+  const checkAccessor = (read: () => TirAccessorApplication | null): DataflowStop | null => {
     const work = chargeWork(account, 1);
     if (work !== null) return work;
-    if (callee === null) continue;
-    const decision = callee.decision;
-    const endpoints = endpoint(decision.advertised) ?? endpoint(decision.api);
-    if (endpoints !== null) return endpoints;
-    if (!validIndex(decision.completion.signature, context.types.signatures.length)
-      || !Object.is(context.types.signatures[decision.completion.signature]?.id, decision.completion.signature)) {
+    const arm = read();
+    if (arm === null) return null;
+    const signature = arm.signature;
+    if (!validIndex(signature, context.types.signatures.length)
+      || !Object.is(context.types.signatures[signature]?.id, signature)) {
       const stop = recordFinding(account, violations, "last", "signature-resolves", site, "A selected member completion retains its actual signature.");
       if (stop !== null) return stop;
     }
-    const completion = type(decision.result) ?? type(decision.completion.completion) ?? type(decision.completion.yielded) ?? type(decision.completion.sent);
-    if (completion !== null) return completion;
-    if (callee.activation !== null) for (const row of context.tirBody(callee.activation).captures) {
+    const activation = arm.activation;
+    if (activation === null) return null;
+    const captures = context.tirBody(activation).captures;
+    for (let position = 0; position < captures.length; position += 1) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
+      const row = captures[position];
       if (row === undefined || !context.localExists(row.local)) {
         const stop = recordFinding(account, violations, "last", "capture-locations-exact", site, "A selected accessor retains its actual captured storage locations.");
         if (stop !== null) return stop;
       }
     }
-    for (const parameter of decision.parameters) {
-      const work = chargeWork(account, 1);
-      if (work !== null) return work;
-      if (parameter.kind === "omitted") {
-        const stop = type(parameter.type);
-        if (stop !== null) return stop;
-      }
-    }
-  }
-  return null;
+    return null;
+  };
+  return checkAccessor(() => selection.getter) ?? checkAccessor(() => selection.setter);
 };
 
 

@@ -1,6 +1,6 @@
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, ResumeDeclaredSignatureOf } from "./contract.js";
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, ErrorSignature, MembersOf, MemberTypeOf, PlaceSignature, QualifyAccessorArm, ResumeDeclaredSignatureOf } from "./contract.js";
 import { classifyCycle as classify } from "./cycles.js";
-import { membersOf as inventoryOf, memberTypeOf as typeOfMember } from "./members.js";
+import { membersOf as inventoryOf, memberTypeOf as typeOfMember, qualifyAccessorArm as qualifyAccessor } from "./members.js";
 import { heritageOf as classHeritage } from "./heritage.js";
 import { placeSignature as place } from "./placement.js";
 import { describeDefinitions as describe } from "./definitions.js";
@@ -17,6 +17,7 @@ export const placeSignature: PlaceSignature = place;
 export const classifyCycle: ClassifyCycle = classify;
 export const membersOf: MembersOf = inventoryOf;
 export const memberTypeOf: MemberTypeOf = typeOfMember;
+export const qualifyAccessorArm: QualifyAccessorArm = qualifyAccessor;
 export const heritageOf: HeritageOf = classHeritage;
 export const produceType: ProduceType = produce;
 export const resumeProduceType: ResumeProduceType = resumeProduction;

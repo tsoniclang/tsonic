@@ -14,7 +14,7 @@ import {
 } from "../ids/index.js";
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
   TypeBinding, MemberStorageSelection, ReferenceArgumentField,
@@ -432,10 +432,15 @@ const resolved: Decode<ResolvedCallee> = (state, input) => then(fields(state, in
     then(readField(state, values, "decision", application), decisionValue =>
     then(readField(state, values, "activation", (state, input) => nullable(state, input, bodyInstance)), activationValue =>
       finishRecord<ResolvedCallee>(state, values, { decision: decisionValue, activation: activationValue }))));
+const accessor: Decode<TirAccessorApplication> = (state, input) => then(fields(state, input, "TirAccessorApplication"), values =>
+    then(readField(state, values, "signature", signature), signatureValue =>
+    then(readField(state, values, "bindings", bindings), bindingsValue =>
+    then(readField(state, values, "activation", (state, input) => nullable(state, input, bodyInstance)), activationValue =>
+      finishRecord<TirAccessorApplication>(state, values, { signature: signatureValue, bindings: bindingsValue, activation: activationValue })))));
 const memberSelection: Decode<MemberSelection> = (state, input) => then(fields(state, input, "MemberSelection"), values =>
     then(readField(state, values, "decision", memberDecision), decisionValue =>
-    then(readField(state, values, "getter", (state, input) => nullable(state, input, resolved)), getterValue =>
-    then(readField(state, values, "setter", (state, input) => nullable(state, input, resolved)), setterValue =>
+    then(readField(state, values, "getter", (state, input) => nullable(state, input, accessor)), getterValue =>
+    then(readField(state, values, "setter", (state, input) => nullable(state, input, accessor)), setterValue =>
       finishRecord<MemberSelection>(state, values, { decision: decisionValue, getter: getterValue, setter: setterValue })))));
 const memberStorageSelection: Decode<MemberStorageSelection> = (state, input) => then(fields(state, input, "MemberStorageSelection"), values =>
     then(readField(state, values, "key", memberKey), keyValue =>

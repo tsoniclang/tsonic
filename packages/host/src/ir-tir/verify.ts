@@ -2,19 +2,19 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, Sour
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
-import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf,
+import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
   checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
-  readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
+  readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
-import type { TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
+import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
-import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord } from "./verify-applications.js";
+import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
@@ -33,6 +33,69 @@ export interface TirSourceInventory {
   readonly typedOfSource: ReadonlyMap<HirNode, TirSyntaxOccurrence>;
   readonly ownNodes: readonly TirSyntaxOccurrence[];
   readonly nestedRoots: ReadonlySet<NodeId>;
+}
+
+function verifyAccessorUse<Stop extends object>(input: TirSemanticVerifierInput, inventory: TirSourceInventory, body: TirBody,
+  original: HirNode | undefined, node: TirNode, selection: MemberSelection | null, evidence: TirMemberEvidence | null,
+  members: TirMemberInventory | null, admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
+  const invalid = (): null => {
+    emit("accessor-activation", node, "an accessor must retain the actual checked access, receiver and enclosing assigned-value role");
+    return null;
+  };
+  const owner = admit({ kind: "row" });
+  if (owner !== null) return owner;
+  if (node.kind !== "PropertyAccessExpression" || original?.kind !== "PropertyAccessExpression"
+    || selection?.decision.location.kind !== "accessor" || evidence?.accessors === undefined || evidence.inventory === null || members === null
+    || node.expression.id !== original.expression.id || inventory.typedOfSource.get(original) !== node)
+    return invalid();
+  const payload = original.tsonic;
+  const access = payload.role === "value" ? "read" : payload.role === "assignment-target" ? payload.access : null;
+  const receiver = typedValueOf(node.expression);
+  if (access === null || receiver?.convertedType !== evidence.inventory.receiver) return invalid();
+  const at = { body: body.body, node: node.id };
+  const operand = { body: body.body, node: original.expression.id };
+  if (access !== "write") {
+    const read = admit({ kind: "row" });
+    if (read !== null) return read;
+    const getter = verifyReachedAccessor(input, at, operand, receiver.convertedType, access, "getter", selection.decision.getter,
+      selection.getter, evidence.accessors.getter, selection.decision.read, members, node, emit, admit);
+    if (getter === "invalid") return null;
+    if (getter !== null) return getter;
+  } else if (selection.getter !== null || selection.decision.getter !== null) return invalid();
+  if (access === "read")
+    return selection.setter === null && selection.decision.setter === null ? null : invalid();
+
+  if (payload.role !== "assignment-target") return invalid();
+  let target: HirNode = original;
+  let assignment: HirNode | undefined;
+  for (;;) {
+    const parent = admit({ kind: "row" });
+    if (parent !== null) return parent;
+    assignment = target.parent === null ? undefined : inventory.sourceNodes.get(target.parent);
+    if (assignment?.kind !== "ParenthesizedExpression" || assignment.expression !== target) break;
+    target = assignment;
+  }
+  const typedTarget = inventory.typedOfSource.get(target);
+  const typed = assignment === undefined ? undefined : inventory.typedOfSource.get(assignment);
+  if (assignment?.kind !== "BinaryExpression" || assignment.tsonic.role !== "assignment" || assignment.left !== target
+    || assignment.tsonic.target !== payload.place || typed?.kind !== "BinaryExpression" || typed.tsonic.role !== "assignment"
+    || typed.left !== typedTarget || typed.right.id !== assignment.right.id || typed.tsonic.storage !== selection.decision.write)
+    return invalid();
+  const operator = assignment.operatorToken.kind;
+  const compound = compoundAssignmentOperatorOf(operator);
+  const logical = shortCircuitOperatorOf(operator, "assignment");
+  const stored = typedValueOf(typed.right);
+  if (compound !== null
+    ? typed.tsonic.calculation?.kind !== "decided" || typed.tsonic.calculation.decision.decision.result !== typed.tsonic.storage
+    : stored?.convertedType !== typed.tsonic.storage || (logical === null
+      ? operator !== "EqualsToken" || typed.tsonic.selection !== null : typed.tsonic.selection?.kind !== logical
+        || typed.tsonic.selection.control !== typed.left.id || typed.tsonic.selection.right !== typed.right.id))
+    return invalid();
+  const read = admit({ kind: "row" });
+  if (read !== null) return read;
+  const setter = verifyReachedAccessor(input, at, operand, receiver.convertedType, access, "setter", selection.decision.setter,
+    selection.setter, evidence.accessors.setter, selection.decision.write, members, node, emit, admit);
+  return setter === "invalid" ? null : setter;
 }
 
 function sourceClassQualifierOf<Stop extends object>(input: TirSemanticVerifierInput, admit: TirReadyReadAdmission<Stop>) {
@@ -1688,7 +1751,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
   for (const member of structure.selectedMembers) {
     const paid = admit({ kind: "member", instance, occurrence: member.occurrence });
     if (paid !== null) return { kind: "resource-stop", stop: paid };
-    const table = input.memberTableOf(instance, member.occurrence);
+    const evidence = input.memberTableOf(instance, member.occurrence);
+    const table = evidence?.inventory ?? null;
     let members: TirMemberInventory | null = null;
     if (table !== null) {
       members = indexMembers(table, payNumericKey);
@@ -1702,6 +1766,14 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     }
     const original = inventory.sourceNodes.get(member.node.id);
     const { location } = member.decision;
+    if (location.kind === "accessor" || evidence?.accessors !== undefined) {
+      const stopped = verifyAccessorUse(input, inventory, body, original, member.node, member.selection, evidence, members, admit, emit);
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      if (member.selection === null) verifyMemberDecision(member.decision, member.node, members, emit, payNumericKey);
+      else verifyMemberSelection(member.selection, member.node, members, emit, payNumericKey);
+      if (unadmittedMemberKey !== null) return { kind: "resource-stop", stop: unadmittedMemberKey };
+      continue;
+    }
     if (location.kind === "method") {
       const row = admit({ kind: "row" });
       if (row !== null) return { kind: "resource-stop", stop: row };

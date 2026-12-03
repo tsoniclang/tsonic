@@ -1697,7 +1697,8 @@ test("MIR decision-root collection shares admission across bindings, components 
   const applied = { ...application, bindings: vector, implementationBindings: vector, completion: { ...application.completion, yielded: 1, sent: 1 },
     parameters: [{ kind: "omitted", type: 1 }] };
   const callable = { decision: applied, activation: instance };
-  const selectedMember = { decision: { ...member.decision, bindings: vector, getter: endpoint, setter: apiEndpoint }, getter: callable, setter: callable };
+  const accessor = { signature: applied.completion.signature, bindings: vector, activation: instance };
+  const selectedMember = { decision: { ...member.decision, bindings: vector, getter: endpoint, setter: apiEndpoint }, getter: accessor, setter: accessor };
   const decisions = [
     { kind: "library", declaration: endpoint.declaration, bindings: vector },
     { kind: "conversion", from: 1, to: 1, embedding: proof },
@@ -2549,7 +2550,7 @@ test("MIR assignment and selected-operation correlation are independent of stora
   same(verified(mismatched, context), [expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 })], "operation absent at exact source node complete vector");
 });
 
-for (const write of [false, true]) test(`MIR preserves the exact selected ${write ? "setter" : "getter"} activation without treating a member name as a callee identity`, () => {
+for (const write of [false, true]) test(`MIR refuses a selected ${write ? "setter" : "getter"} masquerading as an ordinary call or physical field`, () => {
   const base = parsedBody();
   const context = sourceContext(base);
   const definition = name => identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name, ordinal: 0 }] });
@@ -2568,9 +2569,10 @@ for (const write of [false, true]) test(`MIR preserves the exact selected ${writ
     parameters: write ? [{ kind: "argument", parameter: 0, argument: 0, component: null, passing: "by-value" }] : [],
     completion: { signature: identities.sigId(selectedSignature), completion: identities.tyId(result), yielded: null, sent: null },
     result: identities.tyId(result) }, activation: null };
+  const accessor = { signature: activation.decision.completion.signature, bindings: bindingVector, activation: null };
   const selection = { decision: { key: { kind: "text", value: "value" }, origins: [{ kind: "declared", declaration: propertyDefinition }],
     selectedDeclarations: [propertyDefinition], primary: propertyDefinition, read: identities.tyId(1), write: identities.tyId(1),
-    getter: getterEndpoint, setter: setterEndpoint, bindings: bindingVector, location: { kind: "accessor" } }, getter: write ? null : activation, setter: write ? activation : null };
+    getter: getterEndpoint, setter: setterEndpoint, bindings: bindingVector, location: { kind: "accessor" } }, getter: write ? null : accessor, setter: write ? accessor : null };
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
     parent: parent === null ? null : identities.nodeId(parent), flags: [], loc: { pos: 0, end: 0 } });
   const value = type => ({ type: identities.tyId(type), convertedType: identities.tyId(type), conversion: { kind: "identity" },
@@ -2616,16 +2618,26 @@ for (const write of [false, true]) test(`MIR preserves the exact selected ${writ
       destination: write ? null : identities.placeId(1), next: identities.blockId(1), unwind: { kind: "escape" } } },
     { ...base.blocks[0], id: identities.blockId(1), terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(returnNode) } } }] };
   const witness = { ...context, source, types, requiredEntries: [1] };
-  same(verified(body, witness), [], "selected activation is the explicit callee, not the member's primary definition");
+  const ordinaryCall = expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: null });
+  same(verified(body, witness), [ordinaryCall], "the exact selected accessor cannot authenticate an ordinary call");
   context.declarations.set(propertyDefinition, { scope: emptyScope, parameterCount: null, endpoints: [] });
   const field = { id: identities.placeId(2), storage: identities.tyId(1), origin: base.blocks[0].origin,
     base: { kind: "place", place: identities.placeId(0), projection: { kind: "field", member: selection }, tir: nodeRef } };
-  same(verified({ ...body, places: [...places, field] }, witness), [],
-    "the same selected getter or setter retains all actual endpoint and callee references in a field place");
+  same(verified({ ...body, places: [...places, field] }, witness), [ordinaryCall,
+    expectedViolation("operation-selected", { kind: "place", place: 2 })],
+    "the same selected getter or setter also cannot authenticate a physical field place");
+  const disguised = { ...field, base: { ...field.base, tir: body.blocks[0].terminator.tir, projection: { kind: "field", member: {
+    decision: { ...selection.decision, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" }, getter: null, setter: null },
+    getter: null, setter: null,
+  } } } };
+  same(verified({ ...body, places: [...places, disguised] }, witness), [ordinaryCall,
+    expectedViolation("operation-selected", { kind: "place", place: 2 })],
+    "physical storage metadata cannot hide the accessor selected at the actual qualified source");
   const wrongLocal = { ...body, locals: [{ ...locals[0], storage: identities.tyId(2) }, locals[1]] };
   same(verified(wrongLocal, witness), [
     expectedViolation("projection-type", { kind: "local", local: 0 }),
     expectedViolation("projection-type", { kind: "place", place: 0 }),
+    ordinaryCall,
   ], "one changed local storage disagrees with both its real source slot and its unchanged MIR root place");
 });
 
@@ -2873,7 +2885,7 @@ for (const kind of ["array", "tuple", "fixed-array"]) {
   });
 }
 
-for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-construction invoke retain actual member correspondence`, () => {
+for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-construction invoke retain actual member correspondence`, async () => {
   const base = parsedBody();
   const context = sourceContext(base);
   const header = (id, parent) => ({ id: identities.nodeId(id), origin: base.blocks[0].origin,
@@ -2912,6 +2924,46 @@ for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-
       value: { kind: "aggregate", type: identities.tyId(5), aggregate: { kind, fields: [{ member: selected, value: { kind: "constant", constant: constant.id } }] } } },
   ], terminator: { ...base.blocks[0].terminator, tir: { body: base.body, node: identities.nodeId(6) } } }] };
   same(verified(body, input), [], "complete object/member physical aggregate vector");
+  const setter = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "setter", ordinal: 0 }] });
+  const parameter = identities.encodeDefId({ module: base.blocks[0].origin.module,
+    segments: [{ name: "setter", ordinal: 0 }, { name: "value", ordinal: 0 }] });
+  const endpoint = { declaration: setter, role: "api-signature", signature: identities.sigId(1), body: null };
+  context.declarations.set(setter, { scope: { classParameters: [], methodParameters: [], capturedParameters: [], selfOwners: [] },
+    parameterCount: 1, endpoints: [endpoint] });
+  const accessorInput = { ...input, types: { ...input.types, signatures: [...input.types.signatures,
+    { ...input.types.signatures[0], id: endpoint.signature, declaration: setter, parameters: [
+      { declaration: parameter, kind: "required", type: identities.tyId(1), passing: "by-value", initializer: null, acceptsOmission: false },
+    ] }] } };
+  const forged = structuredClone(body);
+  forged.blocks[0].statements[1].value.aggregate.fields[0].member = {
+    decision: { ...decision, location: { kind: "accessor" }, setter: endpoint },
+    getter: null, setter: { signature: endpoint.signature, bindings: bindingVector, activation: null },
+  };
+  same(verified(forged, accessorInput), [expectedViolation("operation-selected", { kind: "instruction", block: 0, statement: 1 })],
+    "a named accessor with the same written type never authenticates a physical aggregate field");
+  const { createWireTexts, sourceNodes, verifySelections } = await import("../../packages/host/dist/ir-mir/verify-control.js");
+  const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
+  const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
+  const texts = createWireTexts(createDecisionWires(createScalarWires()));
+  const sourceIndex = sourceNodes(source, texts, { spent: 0, maximum: 10000, exhausted: false });
+  assert.notEqual(sourceIndex, null);
+  const fieldFrontier = maximum => {
+    const meter = { spent: 0, maximum, exhausted: false };
+    const recorded = [];
+    const candidate = structuredClone(body);
+    const fields = candidate.blocks[0].statements[1].value.aggregate.fields;
+    const field = fields[0];
+    Object.defineProperty(fields, 0, { get() { recorded.push(meter.spent); return field; } });
+    const checked = verifySelections(candidate, input, sourceIndex.nodes, texts, () => undefined, meter);
+    assert.deepEqual(checked, []);
+    return { recorded, exhausted: meter.exhausted };
+  };
+  const complete = fieldFrontier(10000);
+  assert.equal(complete.exhausted, false);
+  assert.equal(complete.recorded.length, 1);
+  const [fieldWork] = complete.recorded;
+  assert.deepEqual(fieldFrontier(fieldWork - 1), { recorded: [], exhausted: true });
+  assert.deepEqual(fieldFrontier(fieldWork).recorded, [fieldWork]);
   const missing = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "missingMember", ordinal: 0 }] });
   const missingPrimary = identities.encodeDefId({ module: base.blocks[0].origin.module, segments: [{ name: "missingPrimary", ordinal: 0 }] });
   context.declarations.set(missing, null);
@@ -4350,8 +4402,10 @@ test("MIR member keys, origins and accessor endpoints retain exact nested select
     const decision = { key, origins, selectedDeclarations: [endpoint.declaration], primary: endpoint.declaration,
       read: null, write: 1, getter, setter: getter, bindings: bindingVector, location: { kind: "accessor" } };
     const decisionText = `MemberDecision(key=${keyText}, origins=[${originsText}], selectedDeclarations=[def:"D[M[P[p];m];run]"], primary=def:"D[M[P[p];m];run]", read=null, write=t:1, getter=${getterText}, setter=${getterText}, bindings=${bindingText}, location=accessor())`;
-    const selected = { decision, getter: callee, setter: callee };
-    const selectedText = `MemberSelection(decision=${decisionText}, getter=${calleeText}, setter=${calleeText})`;
+    const accessor = { signature: application.completion.signature, bindings: bindingVector, activation: null };
+    const accessorText = `TirAccessorApplication(signature=sig:0, bindings=${bindingText}, activation=null)`;
+    const selected = { decision, getter: accessor, setter: accessor };
+    const selectedText = `MemberSelection(decision=${decisionText}, getter=${accessorText}, setter=${accessorText})`;
     const place = { id: 0, storage: 1, base: { kind: "place", place: 1, projection: { kind: "field", member: selected }, tir: nodeRef }, origin };
     roundtrip({ ...emptyValue, places: [place] }, document("", "", `MirPlace(id=p:0, base=place(place=p:1, projection=field(member=${selectedText}), tir=${nodeText}), storage=t:1, origin=${originText})`, ""), `complete ${key.kind} member metadata`);
     const part = { part: 0, source: nodeRef, destination: emptyComponent, member: decision, embedding: { kind: "identity" } };

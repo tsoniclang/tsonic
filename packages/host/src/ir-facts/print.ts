@@ -1,7 +1,7 @@
 import type { ItemNodeRef, LibraryExportIdentity, LibraryModuleIdentity, LocalRef, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import type { DeclarationTarget, HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionEndpoint, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
 import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
@@ -265,9 +265,14 @@ const resolved = (writer: Writer, value: ResolvedCallee): void => record(writer,
   ["decision", () => application(writer, value.decision)],
   ["activation", () => nullable(writer, value.activation, item => bodyInstance(writer, item))],
 ]);
+const accessor = (writer: Writer, value: TirAccessorApplication): void => record(writer, "TirAccessorApplication", [
+  ["signature", () => identity(writer, "sig", value.signature)],
+  ["bindings", () => bindings(writer, value.bindings)],
+  ["activation", () => nullable(writer, value.activation, item => bodyInstance(writer, item))],
+]);
 const memberSelection = (writer: Writer, value: MemberSelection): void => record(writer, "MemberSelection", [
-  ["decision", () => memberDecision(writer, value.decision)], ["getter", () => nullable(writer, value.getter, item => resolved(writer, item))],
-  ["setter", () => nullable(writer, value.setter, item => resolved(writer, item))],
+  ["decision", () => memberDecision(writer, value.decision)], ["getter", () => nullable(writer, value.getter, item => accessor(writer, item))],
+  ["setter", () => nullable(writer, value.setter, item => accessor(writer, item))],
 ]);
 const memberStorageSelection = (writer: Writer, value: MemberStorageSelection): void => record(writer, "MemberStorageSelection", [
   ["key", () => memberKey(writer, value.key)], ["origins", () => sequence(writer, value.origins, item => memberOrigin(writer, item))],

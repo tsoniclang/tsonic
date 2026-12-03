@@ -77,7 +77,7 @@ function verifyReferenceRoots(
   function transport(value: ArgumentTransport, path: string): void {
     arena(value.formal.owner, path + ".formal.owner");
   }
-  function callee(value: ResolvedCallee, path: string): void {
+  function callee(value: Pick<ResolvedCallee, "activation">, path: string): void {
     if (value.activation !== null) instance(value.activation, path + ".activation");
   }
   function selection(value: MemberSelection, path: string): void {

@@ -4,10 +4,10 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { BoundMethodCallee } from "../ir-infer/contract.js";
+import type { BoundMethodCallee, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, ReadyMemberInventory, SolveSuspension,
+  ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
 export type { OfferRequest };
 
@@ -126,7 +126,7 @@ export interface PlacementPaused {
   readonly captures: readonly (readonly CaptureRow[])[];
   readonly constructorCompletion: TyId | null;
   readonly requests: readonly [PlacementRequest, ...PlacementRequest[]];
-  readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
 }
 
@@ -163,7 +163,7 @@ export interface GroupSolution {
   readonly emissions: readonly UnitDiagnostic[];
   readonly solution: Solution;
   readonly contributions: readonly AtomicContribution[];
-  readonly memberInventories: readonly ReadyMemberInventory[];
+  readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
 }
 

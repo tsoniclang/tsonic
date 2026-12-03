@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, U
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, SignaturePlacement, TypePatternMatchOutcome,
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 
@@ -211,6 +211,19 @@ export type MembersOf = (deps: DeclsDeps, type: TyId) => Step<UnitResult<MemberI
 
 export type MemberTypeOf = (deps: DeclsDeps, request: MemberTypeRequest) => DeclsStep<MemberTypes, never>;
 
+export interface AccessorQualificationDeps<Marker> {
+  readonly declarations: DeclsDeps;
+  readonly nodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
+  readonly protectionOf: (definition: DefId) => Marker | null;
+}
+
+export type AccessorQualification<Marker> = { readonly kind: "qualified"; readonly arm: QualifiedAccessorArm }
+  | { readonly kind: "protected"; readonly marker: Marker };
+
+export type QualifyAccessorArm = <Marker>(deps: AccessorQualificationDeps<Marker>, request: AccessorArmRequest, unit: UnitRequest) =>
+  Result<AccessorQualification<Marker>>;
+
 export interface SelectedIndexedRead {
   readonly type: TyId;
   readonly previous: SelectedIndexedRead | null;
@@ -224,11 +237,11 @@ export type TypeProductionPause = { readonly root: SourceNodeRef; readonly origi
       readonly completed: SelectedIndexedRead | null }
 );
 
-export type TypeProductionStep = Step<UnitResult<TypeEvidence>, MemberRuleNeed | TypeProductionNeed, TypeProductionPause, Diagnostic>;
+export type TypeProductionStep = Step<UnitResult<TypeEvidence>, MemberTypeNeed | TypeProductionNeed, TypeProductionPause, Diagnostic>;
 export type ProduceType = (deps: DeclsDeps, request: TypeProductionRequest, checkedOperator: HirNode, unit: UnitRequest,
   match: (check: TypeTerm, pattern: TypeTerm) => TypePatternMatchOutcome) => TypeProductionStep;
 export type ResumeProduceType = (deps: DeclsDeps, paused: TypeProductionPause,
-  answers: readonly (MemberRuleAnswer | TypeProductionAnswer)[]) => TypeProductionStep;
+  answers: readonly (MemberTypeAnswer | TypeProductionAnswer)[]) => TypeProductionStep;
 
 /**
  * Part 1, `declaredSignatureOf`: the declared signature of the endpoint the request names, under its bindings.

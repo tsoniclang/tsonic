@@ -4,7 +4,7 @@ import type { Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingVector, Execution, MemberKey, MemberStorageSelection, TypeBinding } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, artifactBindingsKey } from "../ir-types/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
-import type { MemberSelection, ResolvedCallee } from "../ir-tir/contract.js";
+import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
 import type { EscapeTarget, FactsSite, FactsVerificationContext, RelationalOwner } from "./contract.js";
 
 export function admitEscapeIdentity(target: EscapeTarget, account: DataflowAccount): DataflowStop | null {
@@ -91,29 +91,15 @@ function admitMemberKey(key: MemberKey, account: DataflowAccount): DataflowStop 
   return admitMemberKeyEncoding(key, count => chargeWork(account, count) === null) ? null : accountFailure(account);
 }
 
-function admitCalleeIdentity(callee: ResolvedCallee | null, account: DataflowAccount): DataflowStop | null {
+function admitAccessorIdentity(read: () => TirAccessorApplication | null, account: DataflowAccount): DataflowStop | null {
   const work = chargeWork(account, 1);
-  if (work !== null || callee === null) return work;
-  const decision = callee.decision;
-  const initial = chargeWork(account, decision.advertised.declaration.length + decision.api.declaration.length)
-    ?? chargeResultEntries(account, 5)
-    ?? admitBindingIdentity(decision.bindings, account) ?? admitBindingIdentity(decision.implementationBindings, account);
+  if (work !== null) return work;
+  const arm = read();
+  if (arm === null) return null;
+  const initial = chargeWork(account, 3) ?? chargeResultEntries(account, 1) ?? admitBindingIdentity(arm.bindings, account);
   if (initial !== null) return initial;
-  for (const parameter of decision.parameters) {
-    const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-    if (step !== null) return step;
-    if (parameter === undefined) continue;
-    if (parameter.kind === "rest") for (const _argument of parameter.arguments) {
-      const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-      if (stop !== null) return stop;
-    }
-  }
-  if (callee.activation !== null) {
-    const stop = chargeWork(account, callee.activation.body.length)
-      ?? admitArtifactIdentity(callee.activation.bindings, account);
-    if (stop !== null) return stop;
-  }
-  return null;
+  const active = arm.activation;
+  return active === null ? null : chargeWork(account, active.body.length) ?? admitArtifactIdentity(active.bindings, account);
 }
 
 export function admitStorageIdentity(member: MemberStorageSelection, account: DataflowAccount): DataflowStop | null {
@@ -160,7 +146,7 @@ export function admitSelectionIdentity(selection: MemberSelection, account: Data
     const qualifier = chargeWork(account, location.call.body.length);
     if (qualifier !== null) return qualifier;
   }
-  return admitCalleeIdentity(selection.getter, account) ?? admitCalleeIdentity(selection.setter, account);
+  return admitAccessorIdentity(() => selection.getter, account) ?? admitAccessorIdentity(() => selection.setter, account);
 }
 
 export function selectedMirBody(execution: Execution, context: Pick<FactsVerificationContext, "mirBody">,

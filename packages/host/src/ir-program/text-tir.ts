@@ -1,9 +1,9 @@
-import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirApplication, TirClassReceiver, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
+import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirAccessorApplication, TirApplication, TirClassReceiver, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textSourceNodeRef } from "./text-values.js";
 import { textRefinementDecision, textEmbeddingDecision, textDeferredDecision, textOperationDecision, textMemberDecision, textApplicationDecision } from "./text-inference.js";
 import { textImportTarget } from "./text-core.js";
-import { textArtifactBindings, textBodyInstance } from "./text-types.js";
+import { textArtifactBindings, textBindingVector, textBodyInstance } from "./text-types.js";
 
 export function textTypedValue(value: TypedValue): TextWork {
   return deferred(value, () => record("TypedValue", typedValueFields(value)));
@@ -191,12 +191,20 @@ export function textTirSelection(value: TirSelection): TextWork {
   });
 }
 
+function textAccessorApplication(value: TirAccessorApplication): TextWork {
+  return deferred(value, () => record("TirAccessorApplication", [
+    field("signature", numericIdentity("sig", value.signature)),
+    field("bindings", textBindingVector(value.bindings)),
+    field("activation", value.activation === null ? token("null") : textBodyInstance(value.activation)),
+  ]));
+}
+
 export function textMemberSelection(value: MemberSelection): TextWork {
   return deferred(value, () => {
     return record("MemberSelection", [
       field("decision", textMemberDecision(value.decision)),
-      field("getter", (value.getter === null ? token("null") : textResolvedCallee(value.getter))),
-      field("setter", (value.setter === null ? token("null") : textResolvedCallee(value.setter))),
+      field("getter", (value.getter === null ? token("null") : textAccessorApplication(value.getter))),
+      field("setter", (value.setter === null ? token("null") : textAccessorApplication(value.setter))),
     ]);
   });
 }

@@ -38,14 +38,32 @@ function validateSelection(account: DataflowAccount, deps: DeclaredSummaryDeps, 
     if (!parameter.acceptsOmission) minimum = fixed;
   }
   const provided = input.execution.provided;
-  if (!validOrdinal(provided) || provided < minimum || provided > fixed || deps.parameters.length !== signature.parameters.length) {
+  const transport = deps.transport;
+  if (!validOrdinal(provided) || provided < minimum || provided > fixed) {
     throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   }
+  if (transport.kind !== "ordinary") {
+    const role = transport.kind;
+    if (signature.kind !== "call" || input.execution.request.endpoint !== "api-signature"
+      || provided !== (role === "getter" ? 0 : 1) || signature.parameters.length !== provided)
+      throw new TypeError("A declared accessor uses its exact selected role and provided arity");
+    if (role === "setter") {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const formal = signature.parameters[0];
+      if (formal?.kind !== "required" || formal.initializer !== null || formal.acceptsOmission || formal.passing !== "by-value")
+        throw new TypeError("A declared setter uses its exact required assigned-value formal");
+    }
+    return null;
+  }
+  const { parameters } = transport;
+  if (parameters.length !== signature.parameters.length)
+    throw new TypeError("A declared summary uses an admissible provided-count entry and complete parameter transport");
   let supplied = 0;
-  for (let position = 0; position < deps.parameters.length; position += 1) {
+  for (let position = 0; position < parameters.length; position += 1) {
     const read = chargeWork(account, 2);
     if (read !== null) return read;
-    const mapping = deps.parameters[position];
+    const mapping = parameters[position];
     const parameter = signature.parameters[position];
     if (mapping === undefined || parameter === undefined || mapping.parameter !== position) {
       throw new TypeError("A declared summary retains its ordered parameter mapping");

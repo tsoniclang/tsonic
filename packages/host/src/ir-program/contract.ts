@@ -1,11 +1,11 @@
 import type { TextParseResult, Violation } from "../diag/contract.js";
 import type { DefId, DefinitionPath, ItemNodeRef, ModuleId, ModulePath, NodeId, SigId, TyId } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyInstance, MemberInventory, SelectedNativeFacts, SignatureEndpoint, SignatureRequest, TypeInterner, TypePublication, TypeTable,
+  ArtifactBindings, BindingVector, BodyInstance, SelectedNativeFacts, SignatureEndpoint, SignatureRequest, TypeInterner, TypePublication, TypeTable,
 } from "../ir-types/contract.js";
 import type { CheckedModuleImage, CheckedPhase, DefaultInitializerOwner, Expression, HirCallableFamily, HirModule } from "../ir-hir/contract.js";
-import type { DeferredInvocation, EmbedInput, PlacedSignature } from "../ir-infer/contract.js";
-import type { CompletedConversionDecision, TirApplication, TirBody, TirChapterTree, TirMemberOccurrence, TirReadyReadAdmission, TirVerifierInput, TypedPhase } from "../ir-tir/contract.js";
+import type { DeferredInvocation, EmbedInput, PlacedSignature, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { CompletedConversionDecision, TirApplication, TirBody, TirChapterTree, TirMemberEvidence, TirMemberOccurrence, TirReadyReadAdmission, TirVerifierInput, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody, MirVerificationLimits } from "../ir-mir/contract.js";
 import type { BodyFacts, BodyObservations, FactsVerificationContext, MetadataRecord, Summary } from "../ir-facts/contract.js";
 import type { InstantiationAllocationStop, InstantiationStop, ProgramWork } from "./work.js";
@@ -79,10 +79,9 @@ export type CanonicalizeProgram = (
   | { readonly kind: "complete"; readonly mode: "with-evidence"; readonly value: HostProgram; readonly image: ProgramIdentityImage;
       readonly evidence: ProgramEvidence };
 
-export interface ProgramMemberEvidence {
+export interface ProgramMemberEvidence extends TirMemberEvidence {
   readonly instance: BodyInstance;
   readonly occurrence: TirMemberOccurrence;
-  readonly inventory: MemberInventory | null;
 }
 
 export interface ProgramStaticStorageEvidence {
@@ -130,8 +129,8 @@ export type TirDefaultOwner = DefaultInitializerOwner<TypedPhase>;
 export type ReadSpecializationDefault = (owner: TirDefaultOwner) => DataflowResult<Expression<CheckedPhase>>;
 export interface TirSpecializationMembers {
   readonly size: number;
-  readonly get: (node: NodeId) => MemberInventory | undefined;
-  readonly entries: () => IterableIterator<readonly [NodeId, MemberInventory]>;
+  readonly get: (node: NodeId) => ReadyMemberSelection | undefined;
+  readonly entries: () => IterableIterator<readonly [NodeId, ReadyMemberSelection]>;
 }
 export interface TirSpecializationEvidence {
   readonly replay: ReplayTirCandidate;

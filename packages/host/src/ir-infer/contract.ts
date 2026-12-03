@@ -901,14 +901,55 @@ export interface TypeProductionAnswer {
   readonly error: ErrorValue | null;
 }
 
-export type MemberRuleNeed =
+export type MemberTypeNeed =
   | { readonly kind: "membersOf"; readonly receiver: TyId }
   | { readonly kind: "memberTypeOf"; readonly request: MemberTypeRequest };
 
-export type MemberRuleAnswer =
+export type MemberTypeAnswer =
   | { readonly kind: "membersOf"; readonly value: MemberInventory }
   | { readonly kind: "memberTypeOf"; readonly request: MemberTypeRequest; readonly value: MemberTypes;
       readonly origin: UnitRef; readonly error: ErrorValue | null };
+
+export interface AccessorArmRequest {
+  readonly occurrence: NodeRef;
+  readonly operand: NodeRef;
+  readonly receiver: TyId;
+  readonly access: MemberTypeAccess;
+  readonly role: "getter" | "setter";
+  readonly key: MemberKey;
+  readonly origins: readonly MemberOrigin[];
+  readonly origin: Origin;
+}
+
+export interface QualifiedAccessorArm {
+  readonly selection: AccessorArmRequest;
+  readonly endpoint: HirCallableEndpoint;
+  readonly request: SignatureRequest;
+  readonly unit: UnitRequest;
+}
+
+export interface AppliedAccessorArm {
+  readonly qualified: QualifiedAccessorArm;
+  readonly signature: Signature;
+  readonly signatureId: SigId;
+  readonly receiver: TyId;
+  readonly origin: UnitRef;
+}
+
+export interface AppliedAccessorSelection {
+  readonly getter: AppliedAccessorArm | null;
+  readonly setter: AppliedAccessorArm | null;
+}
+
+export type ReadyMemberSelection = {
+  readonly occurrence: NodeRef;
+  readonly inventory: MemberInventory;
+} & ({ readonly accessors?: never } | { readonly accessors: AppliedAccessorSelection });
+
+export type MemberRuleNeed = MemberTypeNeed | { readonly kind: "accessorArm"; readonly request: AccessorArmRequest };
+
+export type MemberRuleAnswer = MemberTypeAnswer
+  | { readonly kind: "accessorArm"; readonly arm: AppliedAccessorArm; readonly error: ErrorValue | null };
 
 export type MemberRuleStep<Value, State> = Step<Result<Value>, MemberRuleNeed, State, Diagnostic>;
 
@@ -918,7 +959,8 @@ export type MemberRuleResult =
 
 export type MemberRuleCompletion =
   | { readonly kind: "member"; readonly value: MemberRuleResult }
-  | { readonly kind: "contribution"; readonly value: ContributionOutcome };
+  | { readonly kind: "contribution"; readonly value: ContributionOutcome }
+  | { readonly kind: "accessor"; readonly value: ContributionOutcome; readonly accessors: AppliedAccessorSelection };
 
 export interface BoundSourceObjectField {
   readonly field: SourceObjectField;
