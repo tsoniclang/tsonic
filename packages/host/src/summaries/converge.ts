@@ -364,6 +364,9 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
         throw new TypeError("The actual round-produced Facts/Summary pair belongs to the complete selected member execution.");
       const growth = chargeResultEntries(account, 1);
       if (growth !== null) return growth;
+      const projected = pair.projected;
+      const projection = projected === undefined ? null : chargeResultEntries(account, 1);
+      if (projection !== null) return projection;
       const context = { ...deps.verification,
         arenaOf: (owner: RelationalOwner) => {
           const requested = summaryKey(owner.kind === "body" ? { kind: "body", execution: owner.execution } : owner.key);
@@ -373,6 +376,11 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
           return answer?.kind === "ok" && "facts" in answer.value ? answer.value.facts.arena : deps.verification.arenaOf(owner);
         },
         summaryOf: (key: SummaryKey) => summaryAt(summaryKey(key)) ?? deps.verification.summaryOf(key),
+        ...(projected === undefined ? {} : { projectedExitOf: (owner: RelationalOwner) => {
+          const selected = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
+          if (selected === null || executionKey(selected) !== stable.key) return null;
+          return owner.kind === "body" ? projected.body : projected.summary;
+        } }),
       };
       const facts = verifyFacts(pair.facts, member.mir, context, account);
       if (facts.kind !== "complete") return facts;

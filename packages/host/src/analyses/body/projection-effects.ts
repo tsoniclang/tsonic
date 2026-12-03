@@ -837,5 +837,6 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
       parent => callerPath(callee.arena.projections, path, view, parent));
   }
   return { paths: (access: Access, kind: IncomingRole, index: number) => effectsAt(kind, access)?.get(index),
-    projections, remember, observe, value, call, appliedValue };
+    projections, remember, observe, value, call, appliedValue,
+    resultPath: (rows: readonly ProjectionPath[], path: ProjectionPathId) => callerPath(rows, path, null, null) };
 }

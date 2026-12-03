@@ -1,4 +1,4 @@
-import { verificationAccount, completeVerification, conditionRefusal, verificationStops } from "./fixtures/facts-verification.mjs";
+import { analyzeProjectedCellInput, projectedCellInput, verificationAccount, completeVerification, conditionRefusal, verificationStops } from "./fixtures/facts-verification.mjs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -66,6 +66,199 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   await suite.test("an actual sibling guard cannot prove presence of the saved nullable local", checkSavedLocalRefinementGuard);
   await suite.test("copied receivers distinguish older field samples from later field invalidations", checkCopiedFieldSampleTiming);
   await suite.test("an ordered field store uses its saved receiver across the actual call effect", checkFieldStoreAcrossCall);
+  await suite.test("projected exits authenticate the actual result, placed/direct calls and both paid verification frontiers", async () => {
+    const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+    const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+    const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+    const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+    const { plainCallSummary, summaryKey } = await import("../../packages/host/dist/ir-facts/summary-key.js");
+    const { verifyCells, verifyProjectedCellContents } = await import("../../packages/host/dist/ir-facts/verify-cells.js");
+    const fixture = await loadFrontFixture();
+    const input = await projectedCellInput(fixture, "if (choice) throw choice; item.flag = choice;",
+      "let item:Box; item = make(choice); const placed = make();",
+      { formal: "choice:boolean = false", result: "item.flag !== placed.flag" });
+    const { actual } = await analyzeProjectedCellInput(input);
+    const context = actual.verification;
+    const summaryRows = [];
+    for (const answer of actual.summaries.values()) {
+      const selected = answer.value;
+      if (selected.kind === "error" || selected.key.kind !== "body" || selected.resultCells.length === 0) continue;
+      const { key, arena, resultCells } = selected;
+      const owner = { kind: "summary", key };
+      const proof = context.projectedExitOf(owner);
+      assert.equal(proof?.length > 0, true);
+      const parsed = product.parseSummary(product.printSummary(selected));
+      assert.equal(parsed.kind, "parsed");
+      const candidate = parsed.value;
+      const verify = (value, independent = context) => completeVerification(product.verifySummary(value, independent,
+        { account: verificationAccount(), conditionRefusal }));
+      assert.deepEqual(verify(candidate), []);
+      const outer = (value, account) => {
+        let opened = null;
+        let rowsRead = 0;
+        const rows = value.contentsOnReturn.slice();
+        for (let index = 0; index < rows.length; index += 1) {
+          const row = rows[index];
+          Object.defineProperty(rows, index, { get() { rowsRead += 1; return row; } });
+        }
+        const candidate = { ...value, get contentsOnReturn() {
+          const { work, entries } = InvocationAccount.stateOf(account);
+          opened ??= { work, entries };
+          return rows;
+        } };
+        const result = product.verifySummary(candidate, context, { account, conditionRefusal });
+        return { result, opened, rowsRead };
+      };
+      const complete = outer(candidate, verificationAccount());
+      assert.deepEqual(completeVerification(complete.result), []);
+      assert.equal(complete.rowsRead > 0, true);
+      const missing = { ...candidate, contentsOnReturn: [] };
+      const refused = outer(missing, verificationAccount());
+      assert.equal(completeVerification(refused.result).some(row => row.rule === "summary-finite"), true);
+      for (const [value, opened, limits, dimension] of [
+        [candidate, complete.opened, { ...input.limits.dataflow, maximumWork: complete.opened.work }, "work"],
+        [missing, refused.opened, { ...input.limits.dataflow, maximumResultEntries: refused.opened.entries }, "result-entries"],
+      ]) {
+        const account = createAccount(limits);
+        const stopped = outer(value, account);
+        assert.deepEqual(stopped.opened, opened);
+        assert.equal(stopped.rowsRead, 0);
+        assert.equal(stopped.result === accountFailure(account), true);
+        assert.equal(stopped.result.dimension, dimension);
+        assert.equal("violations" in stopped.result, false);
+        const sticky = outer(value, account);
+        assert.equal(sticky.result === stopped.result, true);
+        assert.equal(sticky.opened, null);
+      }
+      const whole = account => verifyCells(candidate.arena, owner, context, account);
+      assert.deepEqual(completeVerification(whole(verificationAccount())), []);
+      verificationStops(whole);
+      const cell = resultCells[0].cell;
+      const expected = proof.find(row => row.row.id === cell);
+      assert.equal(expected?.row.role.anchor.kind, "result");
+      const absentResult = { ...candidate, arena: { ...candidate.arena, origins: candidate.arena.origins.map(row =>
+        row.id === candidate.result ? { ...row, includesAbsence: true } : row) } };
+      assert.equal(verify(absentResult).some(row =>
+        row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === cell), true);
+      const contents = (value, account) => {
+        const violations = [];
+        const stop = verifyProjectedCellContents(value.arena, owner, proof, value.contentsOnReturn, value.contentsOnUnwind,
+          value, violations, account);
+        return stop ?? { kind: "complete", violations };
+      };
+      assert.deepEqual(completeVerification(contents(candidate, verificationAccount())), []);
+      verificationStops(account => contents(candidate, account));
+      for (const changed of [
+        { ...candidate, returns: false },
+        { ...candidate, contentsOnReturn: [] },
+        { ...candidate, contentsOnUnwind: candidate.contentsOnReturn },
+        { ...candidate, resultCells: [...candidate.resultCells, candidate.resultCells[0]] },
+      ]) {
+        const findings = verify(changed);
+        assert.equal(findings.some(row => row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === cell), true);
+        verificationStops(account => contents(changed, account));
+      }
+      assert.equal(verify(candidate, { ...context, projectedExitOf: () => null }).some(row =>
+        row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === cell), true);
+      if (arena.cells[cell].occurrence.source.kind === "write") summaryRows.push(selected);
+    }
+    assert.deepEqual(summaryRows.map(row => row.key.execution.provided).sort(), [0, 1]);
+    const found = new Set();
+    let paidBodyExit = false;
+    for (const selected of actual.facts.values()) {
+      const owner = { kind: "body", execution: selected.execution };
+      const proof = context.projectedExitOf(owner);
+      if (proof === null || !proof.some(entry => entry.row.role.anchor.kind === "held")) continue;
+      const graph = context.mirBody(selected.execution.instance);
+      assert.equal(graph === null, false);
+      const parsed = product.parseFacts(product.printFacts(selected));
+      assert.equal(parsed.kind, "parsed");
+      assert.deepEqual(completeVerification(product.verifyFacts(parsed.value, graph, context, verificationAccount())), []);
+      if (!paidBodyExit && proof.some(row => row.onReturn !== null) && parsed.value.origins.exitContents.onReturn.length !== 0) {
+        const outer = (missing, account) => {
+          const value = parsed.value;
+          const exits = value.origins.exitContents;
+          const rows = missing ? [] : exits.onReturn.slice();
+          let opened = null;
+          let rowsRead = 0;
+          for (let index = 0; index < rows.length; index += 1) {
+            const row = rows[index];
+            Object.defineProperty(rows, index, { get() { rowsRead += 1; return row; } });
+          }
+          const origins = { ...value.origins, get exitContents() {
+            const { work, entries } = InvocationAccount.stateOf(account);
+            opened ??= { work, entries };
+            return { onReturn: rows, onUnwind: exits.onUnwind };
+          } };
+          return { result: product.verifyFacts({ ...value, origins }, graph, context, account), opened, rowsRead };
+        };
+        const complete = outer(false, verificationAccount());
+        assert.deepEqual(completeVerification(complete.result), []);
+        assert.equal(complete.rowsRead > 0, true);
+        const omitted = outer(true, verificationAccount());
+        assert.equal(completeVerification(omitted.result).some(row => row.rule === "cell-role-resolves"
+          && row.site.kind === "cell"), true);
+        for (const [missing, opened, limits, dimension] of [
+          [false, complete.opened, { ...input.limits.dataflow, maximumWork: complete.opened.work + 1 }, "work"],
+          [true, omitted.opened, { ...input.limits.dataflow, maximumResultEntries: omitted.opened.entries }, "result-entries"],
+        ]) {
+          const account = createAccount(limits);
+          const cut = outer(missing, account);
+          assert.deepEqual(cut.opened, opened);
+          assert.equal(cut.rowsRead, 0);
+          assert.equal(cut.result === accountFailure(account), true);
+          assert.equal(cut.result.dimension, dimension);
+          assert.equal("violations" in cut.result, false);
+          const sticky = outer(missing, account);
+          assert.equal(sticky.result === cut.result, true);
+          assert.equal(sticky.opened, null);
+        }
+        paidBodyExit = true;
+      }
+      const whole = account => verifyCells(parsed.value.arena, owner, context, account);
+      assert.deepEqual(completeVerification(whole(verificationAccount())), []);
+      verificationStops(whole);
+      for (const { row } of proof) {
+        if (row.role.anchor.kind !== "held") continue;
+        assert.equal(row.occurrence.source.kind, "application");
+        const call = graph.blocks[row.occurrence.point.block].terminator;
+        assert.equal(call.kind, "call");
+        found.add(call.callee.kind);
+        const key = row.occurrence.source.summary;
+        const independent = context.summaryOf(key);
+        const peer = summaryRows.find(value => summaryKey(value.key) !== summaryKey(key));
+        assert.equal(independent === null || peer === undefined, false);
+        for (const [selectedSummary, expected] of [[independent, independent], [peer, null], [null, null]]) {
+          const verifier = { ...context, summaryOf: offered => {
+            assert.equal(summaryKey(offered), summaryKey(key));
+            return selectedSummary;
+          } };
+          const run = account => plainCallSummary(call, verifier, account);
+          const result = run(verificationAccount());
+          assert.equal(result.kind, "complete");
+          assert.equal(result.value === expected, true);
+          verificationStops(run);
+        }
+      }
+    }
+    assert.equal(paidBodyExit, true);
+    assert.equal(found.has("direct") && found.has("body"), true);
+    const constructedInput = analysisInput(fixture, "sdk-minimal", `
+      class Base { constructor(value:boolean = true) {} }
+      export function omitted():Base { return new Base(); }
+    `, ["omitted"]);
+    const { actual: constructed } = await analyzeProjectedCellInput(constructedInput);
+    const notApplications = new Set();
+    for (const graph of constructed.mir.values()) for (const { terminator: call } of graph.blocks) {
+      if (call.kind !== "call" || call.receiver === null || (call.callee.kind !== "body" && call.callee.kind !== "construction")) continue;
+      notApplications.add(call.callee.kind);
+      const independent = { ...constructed.verification, summaryOf: () => assert.fail("a nonapplication must not look up a summary") };
+      const run = account => plainCallSummary(call, independent, account);
+      assert.deepEqual(run(verificationAccount()), { kind: "complete", value: null });
+      verificationStops(run);
+    }
+    assert.equal(notApplications.has("construction") && notApplications.has("body"), true);
+  });
   await suite.test("Facts and Summary transport the actual captured value of a placed string field default", async () => {
     const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
     const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

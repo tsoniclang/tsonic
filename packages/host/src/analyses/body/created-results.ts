@@ -1,6 +1,6 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, BoundProducerId, DefId } from "../../ids/contract.js";
+import type { BlockId, BodyId, BoundProducerId, DefId } from "../../ids/contract.js";
 import { decodeBodyId } from "../../ids/index.js";
 import type { AppliedProducerValue, Producer, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
@@ -18,13 +18,17 @@ interface CreatedReturnSource {
 
 export interface CreatedReturn extends CreatedReturnSource {
   readonly producer: BoundProducerId;
+  projected: Map<number, number> | null;
 }
 
 export type CreatedReturns = ReadonlyMap<BlockId, CreatedReturn>;
 
 export function isCreatedProducer(summary: Summary, producer: Producer | undefined): boolean {
-  if (summary.key.kind !== "body" || producer?.path !== null) return false;
-  const body = summary.key.execution.instance.body;
+  return summary.key.kind === "body" && isCreatedAt(summary.key.execution.instance.body, producer);
+}
+
+export function isCreatedAt(body: BodyId, producer: Producer | undefined): boolean {
+  if (producer?.path !== null) return false;
   if (producer.kind === "allocation") return producer.at.kind === "node"
     && producer.at.node.kind === "body" && producer.at.node.value.body === body;
   return producer.kind === "call-result" && producer.callee.kind === "direct" && producer.at.body === body;

@@ -21,7 +21,8 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, MetadataRecord, ObservationSourceEvidence, RelationalArena, Summary } from "../ir-facts/contract.js";
+import type { BodyFacts, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
+  RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
 function fail(message: string): never {
@@ -57,6 +58,8 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
   const graphs = new Map<string, MirBody>();
   const arenas = new Map<string, RelationalArena>();
   const summaries = new Map<string, Summary>();
+  let projectedBodies: Map<string, readonly ProjectedCellProof[]> | null = null;
+  let projectedSummaries: Map<string, readonly ProjectedCellProof[]> | null = null;
   const scopes = new Map<string, readonly BindingScope[] | null>();
   const moduleScopes = new Map<ModuleId, readonly BindingScope[] | null>();
   const types = program.index.types;
@@ -217,6 +220,45 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (identity !== null) return identity;
     graphs.set(instanceKey({ body: mapped.body, bindings: mapped.bindings }), mapped);
   }
+  const projectExit = (original: RelationalOwner, mapped: RelationalOwner, key: string): ReturnType<typeof admitProgramReadyRow> => {
+    const reader = analysis.verification.projectedExitOf;
+    if (reader === undefined) return null;
+    const qualify: SummaryKey = original.kind === "body" ? { kind: "body", execution: original.execution } : original.key;
+    const paid = admitSummaryIdentity(qualify, account) ?? admit(0);
+    if (paid !== null) return paid;
+    const source = reader(original);
+    if (source === null || source.length === 0) return null;
+    const final = mapped.kind === "body" ? mapped.execution : mapped.key.kind === "body" ? mapped.key.execution : null;
+    if (final === null || qualify.kind !== "body") return fail("Projected exits need their exact original and final body execution.");
+    const current = mapped.kind === "body" ? projectedBodies : projectedSummaries;
+    const setup = admit(current === null ? 3 : 2);
+    if (setup !== null) return setup;
+    const rows: ProjectedCellProof[] = [];
+    for (let position = 0; position < source.length; position += 1) {
+      const read = admit(3);
+      if (read !== null) return read;
+      const fact = source[position];
+      if (fact === undefined || fact.row.occurrence.execution !== qualify.execution)
+        return fail("A projected completion belongs to the actual original execution.");
+      const { occurrence } = fact.row;
+      let operation = occurrence.source;
+      if (operation.kind === "application") {
+        const identity = admitSummaryIdentity(operation.summary, account) ?? admit(1);
+        if (identity !== null) return identity;
+        const selected = analysis.verification.summaryOf(operation.summary);
+        const transported = selected === null ? null : image.summaryOf(selected);
+        if (transported === null) return fail("Applied projected contents retain the actual independently selected callee image.");
+        operation = { kind: "application", summary: transported.key, cell: operation.cell };
+      }
+      rows.push({ row: { ...fact.row, occurrence: { ...occurrence, execution: final, source: operation } },
+        onReturn: fact.onReturn, onUnwind: fact.onUnwind });
+    }
+    const table = current ?? new Map<string, readonly ProjectedCellProof[]>();
+    table.set(key, rows);
+    if (mapped.kind === "body") projectedBodies = table;
+    else projectedSummaries = table;
+    return null;
+  };
   const originalFacts = analysis.facts.values();
   for (let position = 0; position < analysis.facts.size; position += 1) {
     const stop = admit(1);
@@ -228,7 +270,10 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       return fail("The final Facts arena needs exact independent original execution ownership.");
     const identity = admitSummaryIdentity({ kind: "body", execution: mapped.execution }, account);
     if (identity !== null) return identity;
-    arenas.set(executionKey(mapped.execution), mapped.arena);
+    const key = executionKey(mapped.execution);
+    const projected = projectExit({ kind: "body", execution: row.value.execution }, { kind: "body", execution: mapped.execution }, key);
+    if (projected !== null) return projected;
+    arenas.set(key, mapped.arena);
   }
   const originalSummaries = analysis.summaries.values();
   let declaredCaptures: Map<string, number> | null = null;
@@ -245,6 +290,8 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     const identity = admitSummaryIdentity(mapped.key, account);
     if (identity !== null) return identity;
     const key = summaryKey(mapped.key);
+    const projected = projectExit({ kind: "summary", key: original.key }, { kind: "summary", key: mapped.key }, key);
+    if (projected !== null) return projected;
     if (original.key.kind === "declared") {
       const read = admitSummaryIdentity(original.key, account) ?? admit(declaredCaptures === null ? 2 : 1);
       if (read !== null) return read;
@@ -325,6 +372,8 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,
       summaryOf: key => summaries.get(summaryKey(key)) ?? null,
+      ...(analysis.verification.projectedExitOf === undefined ? {} : { projectedExitOf: (owner: RelationalOwner) => owner.kind === "body"
+        ? projectedBodies?.get(executionKey(owner.execution)) ?? null : projectedSummaries?.get(summaryKey(owner.key)) ?? null }),
       captureCount: key => key.kind === "body" ? bodyOf(key.execution.instance)?.captures.length ?? null
         : declaredCaptures?.get(summaryKey(key)) ?? null,
     },

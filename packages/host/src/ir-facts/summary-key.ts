@@ -4,6 +4,10 @@ import { declaredExecutionKey, executionKey } from "../ir-types/index.js";
 import type { AdmitSummaryIdentity, FactsVerificationContext, SummaryIdentity, SummaryKey, SummaryPositionKey } from "./contract.js";
 import { admitOwnerIdentity } from "./verification.js";
 import type { DefId } from "../ids/contract.js";
+import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
+import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { MirTerminator } from "../ir-mir/contract.js";
+import type { Summary } from "./summary-data.js";
 
 export const summaryKey: SummaryIdentity = key => encodeKey([key.kind, key.kind === "body"
   ? executionKey(key.execution) : declaredExecutionKey(key.execution)]);
@@ -21,3 +25,34 @@ export const summaryBindings = (key: SummaryKey): ArtifactBindings => key.kind =
 
 export const summaryDefinition = (key: SummaryKey, context: FactsVerificationContext): DefId | null => key.kind === "body"
   ? context.bodyOwner(key.execution.instance.body) : key.execution.request.definition;
+
+export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
+  account: DataflowAccount): DataflowResult<Summary | null> {
+  const paid = chargeWork(account, 1);
+  if (paid !== null) return paid;
+  const callee = call.callee;
+  const instance = callee.kind === "body" ? callee.instance
+    : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null;
+  if (instance === null) return { kind: "complete", value: null };
+  const arguments_ = call.arguments;
+  if (call.receiver !== null || callee.kind === "body" && arguments_.length !== 0) return { kind: "complete", value: null };
+  let provided = 0;
+  for (let index = 0; index < arguments_.length; index += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const argument = arguments_[index];
+    if (argument?.kind === "omitted") continue;
+    if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
+    provided += 1;
+  }
+  const held = chargeResultEntries(account, 2);
+  if (held !== null) return held;
+  const key: SummaryKey = { kind: "body", execution: { instance, provided } };
+  const qualified = admitSummaryIdentity(key, account);
+  if (qualified !== null) return qualified;
+  const selected = context.summaryOf(key);
+  if (selected === null) return { kind: "complete", value: null };
+  const supplied = admitSummaryIdentity(selected.key, account);
+  if (supplied !== null) return supplied;
+  return { kind: "complete", value: summaryKey(selected.key) === summaryKey(key) ? selected : null };
+}

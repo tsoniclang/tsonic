@@ -11,7 +11,7 @@ import type { EffectPaths, FactsSite, RelationalOwner, SummaryRule, VerifySummar
 import { compareNumbers, nodeOwnedBy, ownerKey, relationalUsage, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { summaryBindingInputs } from "./binding-inputs.js";
 import { verifyFactBindings } from "./verify-bindings.js";
-import { verifyCells } from "./verify-cells.js";
+import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import { acceptsProvided } from "./execution-entry.js";
 
 interface CallbackFormals {
@@ -59,6 +59,11 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
   if (arena.kind !== "complete") return arena;
   const cells = verifyCells(summary.arena, owner, context, account);
   if (cells.kind !== "complete") return cells;
+  if (cells.projected !== null) {
+    const stop = verifyProjectedCellContents(summary.arena, owner, cells.projected, summary.contentsOnReturn, summary.contentsOnUnwind,
+      summary, cells.violations, account);
+    if (stop !== null) return stop;
+  }
   for (const findings of [arena.violations, cells.violations]) for (const violation of findings) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;

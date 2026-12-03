@@ -1,7 +1,7 @@
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../../dataflow/contract.js";
 import type { ErrorValue, UnitRef, UnitRequest, UnitResult } from "../../diag/contract.js";
 import type { BodyId, DefId, LocalRef, ModuleId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../../ids/contract.js";
-import type { AnalysisLimits, BodyFacts, LivenessFacts, ModuleStaticCellRef, ObservationFact, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
+import type { AnalysisLimits, BodyFacts, LivenessFacts, ModuleStaticCellRef, ObservationFact, ProjectedExecutionProof, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
 import type { MirBody, MirEntry } from "../../ir-mir/contract.js";
 import type { ResolvedCallee, TirBody } from "../../ir-tir/contract.js";
 import type { ArtifactBindings, BindingScope, BodyInstance, ConstantReference, ConstValue, Execution, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
@@ -54,6 +54,7 @@ export interface BodyRoundInput {
 export interface BodyRoundValue {
   readonly facts: BodyFacts;
   readonly summary: Summary;
+  readonly projected?: ProjectedExecutionProof;
 }
 
 export type BodyRoundResult = DataflowResult<UnitResult<BodyRoundValue | ErrorValue>>;

@@ -20,7 +20,7 @@ import type {
   TypeBinding, MemberStorageSelection, ReferenceArgumentField,
 } from "../ir-types/contract.js";
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
-import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, StableReference } from "./cells-data.js";
+import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, ProjectedCellAnchor, ProjectedCellSource, StableReference } from "./cells-data.js";
 import type { BoundProducerRef } from "./relations-data.js";
 import type { Condition } from "./conditions-data.js";
 import type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
@@ -541,9 +541,16 @@ const createdSlot: Decode<CreatedSlot> = (state, input) => then(label(input, ["l
     case "entity": return then(fields(state, input, kind), values => finishRecord<CreatedSlot>(state, values, { kind }));
   }
 });
+const projectedAnchor: Decode<ProjectedCellAnchor> = (state, input) => then(label(input, ["held", "result"]), kind =>
+  then(fields(state, input, kind), values => kind === "result"
+    ? then(readField(state, values, "value", originsIdentity), value => finishRecord<ProjectedCellAnchor>(state, values, { kind, value }))
+    : then(readField(state, values, "producer", bound), producer => finishRecord<ProjectedCellAnchor>(state, values, { kind, producer }))));
 const logicalCell: Decode<LogicalCell> = (state, input) => {
   if (input.kind === "word" && input.text === "detached") return then(fields(state, input, "detached"), values =>
     finishRecord<LogicalCell>(state, values, { kind: "detached" }));
+  if (input.kind === "word" && input.text === "projected") return then(fields(state, input, "projected"), values =>
+    then(readField(state, values, "anchor", projectedAnchor), anchor =>
+    then(readField(state, values, "path", path), path => finishRecord<LogicalCell>(state, values, { kind: "projected", anchor, path }))));
   if (input.kind !== "word" || input.text !== "created") return cellLocation(state, input);
   return then(fields(state, input, "created"), values =>
     then(readField<StableReference | { readonly kind: "result" }>(state, values, "anchor", (state, input) =>
@@ -552,7 +559,13 @@ const logicalCell: Decode<LogicalCell> = (state, input) => {
         : stableReference(state, input)), anchor =>
     then(readField(state, values, "slot", createdSlot), slot => finishRecord<LogicalCell>(state, values, { kind: "created", anchor, slot }))));
 };
-const cellOccurrence: Decode<LogicalCellOccurrence> = (state, input) => then(label(input, ["entry", "statement", "declared"]), kind => {
+const projectedSource: Decode<ProjectedCellSource> = (state, input) => then(label(input, ["write", "application"]), kind =>
+  then(fields(state, input, kind), values => kind === "write"
+    ? then(readField(state, values, "place", place), place => finishRecord<ProjectedCellSource>(state, values, { kind, place }))
+    : then(readField(state, values, "summary", summaryKey), summary =>
+      then(readField(state, values, "cell", (state, input) => numeric(state, input, "cell", value => value)), cell =>
+        finishRecord<ProjectedCellSource>(state, values, { kind, summary, cell })))));
+const cellOccurrence: Decode<LogicalCellOccurrence> = (state, input) => then(label(input, ["entry", "statement", "projected", "declared"]), kind => {
   switch (kind) {
     case "entry": return then(fields(state, input, kind), values =>
       then(readField(state, values, "execution", execution), execution =>
@@ -560,6 +573,11 @@ const cellOccurrence: Decode<LogicalCellOccurrence> = (state, input) => then(lab
     case "statement": return then(fields(state, input, kind), values =>
       then(readField(state, values, "execution", execution), execution =>
       then(readField(state, values, "point", mirPoint), point => finishRecord<LogicalCellOccurrence>(state, values, { kind, execution, point }))));
+    case "projected": return then(fields(state, input, kind), values =>
+      then(readField(state, values, "execution", execution), execution =>
+      then(readField(state, values, "point", mirPoint), point =>
+      then(readField(state, values, "source", projectedSource), source =>
+        finishRecord<LogicalCellOccurrence>(state, values, { kind, execution, point, source })))));
     case "declared": return then(fields(state, input, kind), values =>
       then(readField(state, values, "at", site), at => finishRecord<LogicalCellOccurrence>(state, values, { kind, at })));
   }

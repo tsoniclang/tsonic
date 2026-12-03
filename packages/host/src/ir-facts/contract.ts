@@ -12,6 +12,7 @@ import type { CallerRefusal, DataflowAccount, DataflowResult, DataflowStop } fro
 import type { Condition, ConditionLimits } from "./conditions-data.js";
 import type { MirPoint, RelationalOwner, StoreEdge, SummaryKey } from "./relations-data.js";
 import type { EscapeTarget, PointerBackingOperation, Summary, SummaryWrite } from "./summary-data.js";
+import type { ProjectedCellProof } from "./cells-data.js";
 import type { AppliedSummary, SummaryApplicationInput, SummaryApplicationLimits } from "./application-data.js";
 import type { DependencyInventory } from "./dependency-data.js";
 import type { BoundInitializationRow, InitializationApplicationInput, StaticInitializationCell, StaticInitializationEffect, SummaryPosition } from "./initialization-data.js";
@@ -24,7 +25,8 @@ export type { BoundProducer, CaptureBinding, CaptureLocation, CapturedValue, Ope
 export type { Condition, ConditionLimits } from "./conditions-data.js";
 export type { BoundProducerRef, MirPoint, RelationalOwner, RelationalSite, StoreEdge, SummaryKey } from "./relations-data.js";
 export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRef, LogicalCellRow,
-  ModuleStaticCellRef, StableReference } from "./cells-data.js";
+  ModuleStaticCellRef, ProjectedCell, ProjectedCellAnchor, ProjectedCellOccurrence, ProjectedCellProof, ProjectedCellSource,
+  ProjectedExecutionProof, StableReference } from "./cells-data.js";
 export type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 export type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationApplication,
   InitializationApplicationInput, InitializationBinding, StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
@@ -679,6 +681,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly captureCount: (key: SummaryKey) => number | null;
   readonly callbackSignaturesOf: (key: SummaryKey, subject: BoundProducerId) => readonly SigId[] | null;
   readonly arenaOf: (owner: RelationalOwner) => RelationalArena | null;
+  readonly projectedExitOf?: (owner: RelationalOwner) => readonly ProjectedCellProof[] | null;
   readonly summaryOf: (key: SummaryKey) => Summary | null;
   readonly libraryExportExists: (identity: LibraryExportIdentity) => boolean;
   readonly declaredSiteCount: (identity: LibraryExportIdentity) => number | null;

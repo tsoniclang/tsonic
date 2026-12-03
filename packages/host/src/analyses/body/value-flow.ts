@@ -147,7 +147,7 @@ export function applyExitContents(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, application: AppliedSummary, cellSlots: readonly number[],
   kind: "return" | "unwind", state: ValueState | undefined, values: ValueOrigins, admit: AdmitOrigins,
   destination: { readonly local: number; readonly tracked: boolean } | null, readBoundary: ReadCallBoundary,
-  createdReturn: BoundProducerId | null): DataflowResult<CurrentValues> {
+  createdReturn: BoundProducerId | null, caller: RelationalArena | null = null): DataflowResult<CurrentValues> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 2);
   if (setup !== null) return setup;
   const origins = requirePresent(state?.origins, { owner: "analyses/body", query: null, origin: operation.origin,
@@ -183,7 +183,16 @@ export function applyExitContents(deps: BodyRoundDeps,
       if (admitted !== null) return admitted;
       const target = requirePresent(choices[position], { owner: "analyses/body", query: null, origin: operation.origin,
         message: "An applied finite content retains each actual possible target." });
-      const local = requirePresent(cellSlots[target.cell], { owner: "analyses/body", query: null, origin: operation.origin,
+      const callerLocal = cellSlots[target.cell];
+      if (callerLocal === undefined && kind === "return" && same === target && createdReturn !== null && caller !== null) {
+        const paid = chargeWork(deps.account, 1);
+        if (paid !== null) return paid;
+        const binding = caller.cells[target.cell];
+        if (binding?.role.kind === "projected" && binding.role.anchor.kind === "held"
+          && binding.role.anchor.producer === createdReturn && binding.occurrence.kind === "projected"
+          && binding.occurrence.point.block === application.at.point.block && binding.occurrence.point.statement === null) continue;
+      }
+      const local = requirePresent(callerLocal, { owner: "analyses/body", query: null, origin: operation.origin,
         message: "An applied finite content retains its actual caller slot." });
       if (offered === undefined) {
         const value = appliedOrigins(deps, values, row.value, admit, readBoundary, null);
@@ -382,7 +391,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     return retained ?? { kind: "complete", value: withValues(state, state.origins, state.contents, fields) };
   };
   const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>,
-    created: CreatedReturn | null): DataflowResult<CurrentValues> => {
+    created: CreatedReturn | null, application: AppliedSummary | null): DataflowResult<CurrentValues> => {
     if (projected === null || operation.destination === null) return { kind: "complete", value: state };
     let selected: "unknown" | null = null;
     if (created?.presentCreated === true && objectValues !== null) {
@@ -393,6 +402,10 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     }
     const bound = projected.rebind(state.projected ?? null, operation.destination, selected);
     if (bound.kind !== "complete") return bound;
+    if (created !== null && application !== null && created.projected !== null) {
+      const result = projected.apply(bound.value, operation.destination, created, application, arena);
+      return result.kind === "complete" ? keepFields(state, result.value) : result;
+    }
     const fields = projected.initialize(bound.value, operation);
     return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
   };
@@ -439,7 +452,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         return completion.kind === "complete" ? withCompletion(joined, completion.value) : left;
       },
     },
-    statement: (statement, state) => {
+    statement: (statement, state, _account, block, position) => {
       if (state === null) return state;
       const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference);
       if (next.kind !== "complete") return state;
@@ -450,7 +463,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         : statement.kind === "storage-live" || statement.kind === "storage-dead" ? statement.local : null;
       const changed = local !== null && tracked.has(local) ? currentContent(deps, state.contents, local, statement.kind === "assign") : null;
       if (changed !== null && changed.kind !== "complete") return state;
-      const projection = projected?.statement(state.projected ?? null, statement);
+      const projection = projected?.statement(state.projected ?? null, statement, block, position);
       if (projection !== undefined && projection.kind !== "complete") return state;
       return withValues(state, next.value, changed === null ? state.contents : changed.value, projection?.value);
     },
@@ -563,9 +576,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
           if (typeof boundary !== "function") return outgoing;
           if (selected.returns) {
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
-              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, createdReturn?.producer ?? null);
+              destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, createdReturn?.producer ?? null, arena);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator, createdReturn);
+            const returned = afterReturn(applied.value, terminator, createdReturn, result.value.value);
             if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
           }
           if (unwind !== null) {
@@ -611,7 +624,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (contents.kind !== "complete") return outgoing;
         if (chargeResultEntries(account, 1) !== null) return outgoing;
         next = withValues(next, next.origins, contents.value);
-        const returned = afterReturn(next, terminator, null);
+        const returned = afterReturn(next, terminator, null, null);
         if (returned.kind === "complete") edge(terminator.next, returned.value);
       }
       return outgoing;

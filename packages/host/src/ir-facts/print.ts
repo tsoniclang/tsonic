@@ -384,12 +384,31 @@ const logicalCell = (writer: Writer, value: LogicalCell): void => {
     ["anchor", () => value.anchor.kind === "result" ? record(writer, "result", []) : stableReference(writer, value.anchor)],
     ["slot", () => createdSlot(writer, value.slot)],
   ]);
+  else if (value.kind === "projected") {
+    const { anchor } = value;
+    record(writer, value.kind, [
+      ["anchor", () => record(writer, anchor.kind, anchor.kind === "result"
+        ? [["value", () => identity(writer, "origins", anchor.value)]]
+        : [["producer", () => identity(writer, "bound", anchor.producer)]])],
+      ["path", () => identity(writer, "path", value.path)],
+    ]);
+  }
   else if (value.kind === "detached") record(writer, value.kind, []);
   else stableReference(writer, value);
 };
 
 const cellOccurrence = (writer: Writer, value: LogicalCellOccurrence): void => {
   if (value.kind === "declared") record(writer, value.kind, [["at", () => site(writer, value.at)]]);
+  else if (value.kind === "projected") {
+    const { source } = value;
+    record(writer, value.kind, [
+      ["execution", () => execution(writer, value.execution)],
+      ["point", () => mirPoint(writer, value.point)],
+      ["source", () => record(writer, source.kind, source.kind === "write"
+        ? [["place", () => identity(writer, "p", source.place)]]
+        : [["summary", () => summaryKey(writer, source.summary)], ["cell", () => identity(writer, "cell", source.cell)]])],
+    ]);
+  }
   else record(writer, value.kind, [
     ["execution", () => execution(writer, value.execution)],
     value.kind === "entry" ? ["local", () => identity(writer, "l", value.local)]

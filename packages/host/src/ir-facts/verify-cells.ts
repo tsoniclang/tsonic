@@ -1,17 +1,25 @@
 import type { Violation } from "../diag/contract.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
+import type { BoundProducerId, OriginsId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import { executionKey } from "../ir-types/index.js";
+import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirStatement } from "../ir-mir/contract.js";
-import type { FactsRule, FactsSite, FactsVerification, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
-  RelationalSite, StableReference } from "./contract.js";
-import { collectStorageChecks, nodeOwnedBy, validIndex } from "./verify-relations.js";
+import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
+  ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
+import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
-import { admitExecutionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import { admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import { admitSummaryIdentity, plainCallSummary, summaryKey } from "./summary-key.js";
+import type { MemberSelection } from "../ir-tir/contract.js";
 
 export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
-  context: FactsVerificationContext, account: DataflowAccount): FactsVerification<FactsRule> {
+  context: FactsVerificationContext, account: DataflowAccount): DataflowStop | {
+    readonly kind: "complete";
+    readonly violations: Violation<FactsRule, FactsSite>[];
+    readonly projected: readonly ProjectedCellProof[] | null;
+  } {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
   if (initial !== null) return initial;
   const violations: Violation<FactsRule, FactsSite>[] = [];
@@ -21,6 +29,16 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (stop !== null) return stop;
   }
   const selectedKey = execution === null ? null : executionKey(execution);
+  let proof: readonly ProjectedCellProof[] | null = null;
+  if (context.projectedExitOf !== undefined) {
+    const lookup = chargeWork(account, 1);
+    if (lookup !== null) return lookup;
+    proof = context.projectedExitOf(owner);
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+  }
+  let projectedIndex = 0;
+  const cellSite = (cell: number): FactsSite => ({ kind: "cell", owner, cell });
   const bodies = new Map<string, MirBody | null>();
   const body = (selected: Execution): DataflowResult<MirBody | null> => {
     const stop = admitExecutionIdentity(selected, account);
@@ -46,10 +64,108 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     return { kind: "complete", value: block !== undefined && block.id === point.block && point.statement !== null
       && validIndex(point.statement, block.statements.length) ? block.statements[point.statement] ?? null : null };
   };
-  for (const [index, cell] of arena.cells.entries()) {
+  const sameField = (first: MemberSelection, second: MemberSelection): boolean | DataflowStop => {
+    const admission = admitSelectionIdentity(first, account) ?? admitSelectionIdentity(second, account);
+    if (admission !== null) return admission;
+    return encodeKey(fieldProjectionIdentityData(first)) === encodeKey(fieldProjectionIdentityData(second));
+  };
+  let completedArena: RelationalArena | null | undefined;
+  const resultAnchor = (id: OriginsId): DataflowResult<readonly BoundProducerId[] | null> => {
+    if (completedArena === undefined) {
+      const lookup = chargeWork(account, 1);
+      if (lookup !== null) return lookup;
+      completedArena = context.arenaOf(owner);
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+    }
+    const read = chargeWork(account, 2);
+    if (read !== null) return read;
+    const actual = validIndex(id, arena.origins.length) ? arena.origins[id] : undefined;
+    const expected = completedArena !== null && validIndex(id, completedArena.origins.length) ? completedArena.origins[id] : undefined;
+    if (actual?.id !== id || actual.kind !== "complete" || actual.includesAbsence) return { kind: "complete", value: null };
+    const producers = actual.producers;
+    if (producers.length === 0) return { kind: "complete", value: null };
+    if (actual === expected) return { kind: "complete", value: producers };
+    if (expected?.id !== id || expected.kind !== "complete" || expected.includesAbsence) return { kind: "complete", value: null };
+    const independent = expected.producers;
+    if (producers.length !== independent.length) return { kind: "complete", value: null };
+    for (let index = 0; index < independent.length; index += 1) {
+      const work = chargeWork(account, 2);
+      if (work !== null) return work;
+      const expectedProducer = independent[index];
+      if (expectedProducer === undefined || producers[index] !== expectedProducer) return { kind: "complete", value: null };
+    }
+    return { kind: "complete", value: producers };
+  };
+  const verifyProjected = (role: ProjectedCell, occurrence: ProjectedCellOccurrence): boolean | DataflowStop => {
+    const selected = body(occurrence.execution);
+    if (selected.kind !== "complete") return selected;
+    const paid = chargeWork(account, 4);
+    if (paid !== null) return paid;
+    const mir = selected.value;
+    const { point, source } = occurrence;
+    const projection = validIndex(role.path, arena.projections.length) ? arena.projections[role.path] : undefined;
+    const block = mir !== null && validIndex(point.block, mir.blocks.length) ? mir.blocks[point.block] : undefined;
+    if (projection?.id !== role.path || projection.parent !== null || projection.projection.kind !== "field"
+      || mir === null || block?.id !== point.block) return false;
+    const member = projection.projection.member;
+    if (source.kind === "write") {
+      const actual = point.statement !== null && validIndex(point.statement, block.statements.length) ? block.statements[point.statement] : undefined;
+      if (actual?.kind !== "assign" || actual.place !== source.place) return false;
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const place = validIndex(source.place, mir.places.length) ? mir.places[source.place] : undefined;
+      if (place?.id !== source.place || place.base.kind !== "place" || place.base.projection.kind !== "field"
+        || role.anchor.kind !== "result" || member.decision.write !== place.storage) return false;
+      const field = sameField(member, place.base.projection.member);
+      if (field !== true) return field;
+      const anchor = resultAnchor(role.anchor.value);
+      return anchor.kind === "complete" ? anchor.value !== null : anchor;
+    }
+    if (point.statement !== null) return false;
+    const call = block.terminator;
+    if (call.kind !== "call" || call.destination === null) return false;
+    const actual = plainCallSummary(call, context, account);
+    if (actual.kind !== "complete") return actual;
+    if (actual.value === null || !actual.value.returns) return false;
+    const chosen = admitSummaryIdentity(source.summary, account) ?? chargeWork(account, 4);
+    if (chosen !== null) return chosen;
+    if (summaryKey(actual.value.key) !== summaryKey(source.summary)) return false;
+    const cells = actual.value.arena.cells;
+    const sourceCell = validIndex(source.cell, cells.length) ? cells[source.cell] : undefined;
+    if (sourceCell?.id !== source.cell || sourceCell.role.kind !== "projected" || sourceCell.role.anchor.kind !== "result"
+      || sourceCell.role.anchor.value !== actual.value.result) return false;
+    const path = actual.value.arena.projections[sourceCell.role.path];
+    if (path?.id !== sourceCell.role.path || path.parent !== null || path.projection.kind !== "field") return false;
+    const same = sameField(member, path.projection.member);
+    if (same !== true) return same;
+    const isCallResult = (identity: number): boolean | DataflowStop => {
+      const work = chargeWork(account, 2);
+      if (work !== null) return work;
+      const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
+      const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
+      return producer?.kind === "call-result" && producer.path === null && producer.at.body === call.tir.body && producer.at.node === call.tir.node;
+    };
+    if (role.anchor.kind === "held") return isCallResult(role.anchor.producer);
+    const anchored = resultAnchor(role.anchor.value);
+    if (anchored.kind !== "complete") return anchored;
+    const producers = anchored.value;
+    if (producers === null) return false;
+    for (let index = 0; index < producers.length; index += 1) {
+      const work = chargeWork(account, 1);
+      if (work !== null) return work;
+      const producer = producers[index];
+      if (producer === undefined) return false;
+      const matches = isCallResult(producer);
+      if (matches !== false) return matches;
+    }
+    return false;
+  };
+  for (let index = 0; index < arena.cells.length; index += 1) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-    const site: FactsSite = { kind: "cell", owner, cell: index };
+    const cell = arena.cells[index];
+    const site = cellSite(index);
     const report = (rule: FactsRule, text: string): DataflowStop | null => recordFinding(account, violations, "last", rule, site, text);
     if (cell === undefined || !Object.is(cell.id, index)) {
       const stop = report("cell-id-dense", "Logical cell IDs equal their dense positions in this exact arena.");
@@ -67,6 +183,40 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     };
     const occurrence = cell.occurrence;
     const role = cell.role;
+    if (role.kind === "projected" || occurrence.kind === "projected") {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const expected = proof?.[projectedIndex];
+      projectedIndex += 1;
+      let exact = false;
+      if (expected?.row.id === index && role.kind === "projected" && occurrence.kind === "projected" && cell.lifetimes.length === 0) {
+        const { role: expectedRole, occurrence: expectedOccurrence } = expected.row;
+        const identity = admitExecutionIdentity(expectedOccurrence.execution, account);
+        if (identity !== null) return identity;
+        const anchor = role.anchor.kind === "held" ? expectedRole.anchor.kind === "held" && expectedRole.anchor.producer === role.anchor.producer
+          : expectedRole.anchor.kind === "result" && expectedRole.anchor.value === role.anchor.value;
+        let source = occurrence.source.kind === "write"
+          ? expectedOccurrence.source.kind === "write" && expectedOccurrence.source.place === occurrence.source.place
+          : expectedOccurrence.source.kind === "application" && expectedOccurrence.source.cell === occurrence.source.cell;
+        if (source && occurrence.source.kind === "application" && expectedOccurrence.source.kind === "application") {
+          const keys = admitSummaryIdentity(expectedOccurrence.source.summary, account) ?? admitSummaryIdentity(occurrence.source.summary, account);
+          if (keys !== null) return keys;
+          source = summaryKey(expectedOccurrence.source.summary) === summaryKey(occurrence.source.summary);
+        }
+        exact = anchor && source && role.path === expectedRole.path && occurrence.point.block === expectedOccurrence.point.block
+          && occurrence.point.statement === expectedOccurrence.point.statement && executionKey(expectedOccurrence.execution) === selectedKey;
+        if (exact) {
+          const actual = verifyProjected(role, occurrence);
+          if (typeof actual !== "boolean") return actual;
+          exact = actual;
+        }
+      }
+      if (!exact) {
+        const stop = report("cell-occurrence-resolves", "A projected cell retains its independent completed binding and actual qualified store or application.");
+        if (stop !== null) return stop;
+      }
+      continue;
+    }
     if (role.kind === "static") {
       let matches = false;
       if (occurrence.kind === "declared" && occurrence.at.kind === "node") {
@@ -187,5 +337,89 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       if (stop !== null) return stop;
     }
   }
-  return { kind: "complete", violations };
+  if (proof !== null && projectedIndex !== proof.length) {
+    const stopped = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(0),
+      "The projected-cell inventory equals the actual completed execution's retained bindings.");
+    if (stopped !== null) return stopped;
+  }
+  return { kind: "complete", violations, projected: proof };
+}
+
+export function verifyProjectedCellContents(arena: RelationalArena, owner: RelationalOwner,
+  completed: readonly ProjectedCellProof[] | null, onReturn: readonly SummaryWrite[], onUnwind: readonly SummaryWrite[],
+  result: Pick<Summary, "result" | "resultCells" | "returns"> | null, violations: Violation<FactsRule, FactsSite>[],
+  account: DataflowAccount): DataflowStop | null {
+  if (completed !== null && completed.length !== 0) {
+    const cellSite = (cell: number): FactsSite => ({ kind: "cell", owner, cell });
+    const checkExit = (rows: readonly SummaryWrite[], exit: "onReturn" | "onUnwind"): DataflowStop | null => {
+      let position = 0;
+      const advance = (target: number): DataflowStop | null => {
+        while (position < completed.length) {
+          const work = chargeWork(account, 1);
+          if (work !== null) return work;
+          const expected = completed[position];
+          if (expected === undefined || expected.row.id >= target) break;
+          position += 1;
+          if (expected[exit] !== null) {
+            const stop = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(expected.row.id),
+              "Each completed projected content is present on its exact finite exit.");
+            if (stop !== null) return stop;
+          }
+        }
+        return null;
+      };
+      for (let index = 0; index < rows.length; index += 1) {
+        const work = chargeWork(account, 2);
+        if (work !== null) return work;
+        const row = rows[index];
+        if (row === undefined) continue;
+        const missing = advance(row.target);
+        if (missing !== null) return missing;
+        const expected = completed[position];
+        if (expected?.row.id !== row.target && arena.cells[row.target]?.role.kind !== "projected") continue;
+        if (expected?.row.id === row.target) position += 1;
+        const origin = validIndex(row.value, arena.origins.length) ? arena.origins[row.value] : undefined;
+        if (expected?.row.id !== row.target || expected[exit] !== row.value || origin?.kind !== "complete"
+          || origin.includesAbsence || origin.producers.length !== 0) {
+          const stop = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(row.target),
+            "A projected exit content retains its independent selected value on the applicable finite exit only.");
+          if (stop !== null) return stop;
+        }
+      }
+      return advance(Infinity);
+    };
+    const stop = checkExit(onReturn, "onReturn") ?? checkExit(onUnwind, "onUnwind");
+    if (stop !== null) return stop;
+    if (result !== null) {
+      const open = chargeWork(account, 3);
+      if (open !== null) return open;
+      const { resultCells, result: value, returns } = result;
+      let position = 0;
+      for (let index = 0; index < completed.length; index += 1) {
+        const work = chargeWork(account, 2);
+        if (work !== null) return work;
+        const expected = completed[index];
+        if (expected?.row.role.anchor.kind !== "result") continue;
+        const actual = resultCells[position];
+        position += 1;
+        if (!returns || value !== expected.row.role.anchor.value || actual?.cell !== expected.row.id
+          || actual.path !== expected.row.role.path || actual.value !== expected.row.role.anchor.value) {
+          const stop = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(expected.row.id),
+            "The projected result binding names the exact returned value, cell and relative field path.");
+          if (stop !== null) return stop;
+        }
+      }
+      for (; position < resultCells.length; position += 1) {
+        const work = chargeWork(account, 1);
+        if (work !== null) return work;
+        const row = resultCells[position];
+        if (row !== undefined && arena.cells[row.cell]?.role.kind === "projected") {
+          const stop = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(row.cell),
+            "A projected result binding cannot be duplicated or added outside its independent completion.");
+          if (stop !== null) return stop;
+        }
+      }
+    }
+  }
+  return null;
 }

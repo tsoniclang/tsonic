@@ -4,7 +4,7 @@ import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitReques
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassMemberTemplateOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, Summary,
+import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -64,6 +64,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
   let observationDemands: ObservationDemand[] | null = null;
   const facts = new Map<string, BodyFacts>();
   const summaries = new Map<string, SummaryAnswer>();
+  let projectedExits: Map<string, ProjectedExecutionProof> | null = null;
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
   const bindingDependence = new Map<DefId, boolean>();
   const exposedBodies = typed.exposure.bodies;
@@ -336,6 +337,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     componentKeys.push(first);
   }
   interface PublishedBody {
+    readonly projected?: ProjectedExecutionProof;
     readonly key: string;
     readonly summaryKey: string;
     readonly facts: BodyFacts | null;
@@ -515,12 +517,16 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         for (const entry of row.result.diagnostics) diagnostics.push(entry);
         for (const entry of row.result.emissions) emissions.push(entry);
         const value = row.result.value;
+        const projected = "facts" in value ? value.projected : undefined;
+        const retained = projected === undefined ? null : chargeResultEntries(account, 1);
+        if (retained !== null) return analysisStop(retained, unit);
         const answerPosition: UnitAnswerPosition = {
           position: { kind: "execution-result", execution: row.key }, error: "facts" in value ? null : value,
         };
         endings.push(answerPosition);
         published.push({ key: row.key, summaryKey: row.identity, facts: "facts" in value ? value.facts : null,
-          answer: { value: "facts" in value ? value.summary : value, unit: { request: requested, position: answerPosition.position } } });
+          answer: { value: "facts" in value ? value.summary : value, unit: { request: requested, position: answerPosition.position } },
+          ...(projected === undefined ? {} : { projected }) });
       }
       for (const ending of endings) positions.push(ending);
       return { kind: "ok", value: published, diagnostics, emissions, positions };
@@ -664,6 +670,11 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
       summaries.set(row.summaryKey, row.answer);
       if (row.facts !== null) facts.set(row.key, row.facts);
       else errorValued = true;
+      if (row.projected !== undefined) {
+        const retained = chargeWork(account, 1) ?? chargeResultEntries(account, projectedExits === null ? 2 : 1);
+        if (retained !== null) return analysisStop(retained, unit);
+        (projectedExits ??= new Map()).set(row.key, row.projected);
+      }
     }
   }
   if (errorValued) return refusedAfterConvergence();
@@ -726,6 +737,14 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
   if (planGrowth !== null) return analysisStop(planGrowth, unit);
   const initialization: ProgramInitialization = { entry: inputs.snapshot.entryPoint, external: exposed.value.external,
     modules: plan, entries };
+  const projected = projectedExits;
+  const seal = projected === null ? null : chargeResultEntries(account, 2);
+  if (seal !== null) return analysisStop(seal, unit);
   return { kind: "ok", diagnostics, value: { inventory: components.value, mir, observations, facts, summaries,
-    constants: staticValues.value.constants, metadata: staticValues.value.metadata, verification, initialization } };
+    constants: staticValues.value.constants, metadata: staticValues.value.metadata, initialization,
+    verification: projected === null ? verification : { ...verification, projectedExitOf: owner => {
+      const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
+      const proof = execution === null ? undefined : projected.get(executionKey(execution));
+      return owner.kind === "body" ? proof?.body ?? null : proof?.summary ?? null;
+    } } } };
 }

@@ -30,3 +30,26 @@ export function verificationStops(invoke) {
     }
   }
 }
+
+export async function projectedCellInput(fixture, store, binding, { formal = "choice:boolean", result = "item.flag" } = {}) {
+  const { analysisInput } = await import("./front/analysis-input.mjs");
+  return analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    function make(${formal}):Box { let item:Box; item = new Box(); ${store} return item; }
+    export function use(choice:boolean):boolean { ${binding} return ${result}; }
+  `, ["use"]);
+}
+
+export async function analyzeProjectedCellInput(input) {
+  const { captureSourceBarrier } = await import("../../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../../packages/host/dist/pipeline/analysis-barrier.js");
+  const ready = result => {
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    return result.value;
+  };
+  const captured = ready(captureSourceBarrier(input));
+  const account = createAccount(input.limits.dataflow);
+  const typed = ready(typeSourceBarrier(input, captured, account));
+  return { typed, account, actual: ready(analyzeTypedSource(input, typed, account)) };
+}

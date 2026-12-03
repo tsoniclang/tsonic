@@ -101,6 +101,17 @@ function stableCell(scan: ProjectionInventory, value: StableReference): Ready<St
 
 function cellRole(scan: ProjectionInventory, value: LogicalCell): Ready<LogicalCell> {
   if (value.kind === "detached") return borrowed(scan, 1, value);
+  if (value.kind === "projected") return record(scan, 3, () => {
+    const { path, anchor } = value;
+    return record<LogicalCell>(scan, 2, () => {
+      if (anchor.kind === "held") {
+        const { producer } = anchor;
+        return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "held", producer } }) };
+      }
+      const { value } = anchor;
+      return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "result", value } }) };
+    });
+  });
   if (value.kind !== "created") return value.kind === "static" ? staticCell(scan, value) : borrowed(scan, 2, value);
   return record<LogicalCell>(scan, 3, () => {
     const original = value.anchor;
@@ -129,6 +140,24 @@ function cellRole(scan: ProjectionInventory, value: LogicalCell): Ready<LogicalC
 
 function occurrence(scan: ProjectionInventory, value: LogicalCellOccurrence): Ready<LogicalCellOccurrence> {
   if (value.kind === "declared") return borrowed(scan, 2, value);
+  if (value.kind === "projected") return record(scan, 4, () => after(prepareExecution(scan, value.execution, null), (execution): Ready<LogicalCellOccurrence> => {
+    const { point, source } = value;
+    return record<LogicalCellOccurrence>(scan, 2, () => {
+      const { block, statement } = point;
+      const arm = inventoryFields(scan, 1);
+      if (arm !== null) return { kind: "refused", stop: arm };
+      if (source.kind === "write") return record(scan, 1, () => {
+        const { place } = source;
+        return { kind: "copied", value: rewrite => ({ kind: "projected", execution: execution(rewrite), point: { block, statement },
+          source: { kind: "write", place } }) };
+      });
+      return record(scan, 2, () => after(prepareSummaryKey(scan, source.summary, null), summary => {
+        const cell = source.cell;
+        return { kind: "copied", value: rewrite => ({ kind: "projected", execution: execution(rewrite), point: { block, statement },
+          source: { kind: "application", summary: summary(rewrite), cell } }) };
+      }));
+    });
+  }));
   return record(scan, 3, () => after(prepareExecution(scan, value.execution, null), (execution): Ready<LogicalCellOccurrence> => {
     if (value.kind === "entry") {
       const local = value.local;

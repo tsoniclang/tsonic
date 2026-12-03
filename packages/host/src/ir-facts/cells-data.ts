@@ -1,7 +1,7 @@
-import type { LibraryExportIdentity, LocalId, LocalRef, ProjectionPathId } from "../ids/contract.js";
+import type { BoundProducerId, LibraryExportIdentity, LocalId, LocalRef, OriginsId, PlaceId, ProjectionPathId } from "../ids/contract.js";
 import type { DeclarationRequest, MemberStorageSelection } from "../ir-types/contract.js";
 import type { DeclaredExecution, Execution } from "../ir-types/contract.js";
-import type { MirPoint, RelationalOwner, RelationalSite } from "./relations-data.js";
+import type { MirPoint, RelationalOwner, RelationalSite, SummaryKey } from "./relations-data.js";
 
 export type StableReference =
   | { readonly kind: "local"; readonly local: LocalId }
@@ -16,12 +16,23 @@ export type CreatedSlot =
   | { readonly kind: "field"; readonly member: MemberStorageSelection }
   | { readonly kind: "entity" };
 
+export type ProjectedCellAnchor =
+  | { readonly kind: "held"; readonly producer: BoundProducerId }
+  | { readonly kind: "result"; readonly value: OriginsId };
+
+export interface ProjectedCell {
+  readonly kind: "projected";
+  readonly anchor: ProjectedCellAnchor;
+  readonly path: ProjectionPathId;
+}
+
 export type LogicalCell =
   | { readonly kind: "local"; readonly local: LocalId }
   | { readonly kind: "parameter"; readonly index: number }
   | { readonly kind: "capture"; readonly index: number }
   | { readonly kind: "static"; readonly declaration: DeclarationRequest }
   | { readonly kind: "created"; readonly anchor: StableReference | { readonly kind: "result" }; readonly slot: CreatedSlot }
+  | ProjectedCell
   | { readonly kind: "detached" };
 
 export interface LogicalCellRef {
@@ -33,9 +44,21 @@ export interface ModuleStaticCellRef extends LogicalCellRef {
   readonly owner: { readonly kind: "summary"; readonly key: { readonly kind: "body"; readonly execution: Execution } };
 }
 
+export type ProjectedCellSource =
+  | { readonly kind: "write"; readonly place: PlaceId }
+  | { readonly kind: "application"; readonly summary: SummaryKey; readonly cell: number };
+
+export interface ProjectedCellOccurrence {
+  readonly kind: "projected";
+  readonly execution: Execution;
+  readonly point: MirPoint;
+  readonly source: ProjectedCellSource;
+}
+
 export type LogicalCellOccurrence =
   | { readonly kind: "entry"; readonly execution: Execution; readonly local: LocalId }
   | { readonly kind: "statement"; readonly execution: Execution; readonly point: MirPoint }
+  | ProjectedCellOccurrence
   | { readonly kind: "declared"; readonly at: RelationalSite };
 
 export interface LogicalCellLifetime {
@@ -50,6 +73,17 @@ export interface LogicalCellRow {
   readonly role: LogicalCell;
   readonly occurrence: LogicalCellOccurrence;
   readonly lifetimes: readonly LogicalCellLifetime[];
+}
+
+export interface ProjectedCellProof {
+  readonly row: LogicalCellRow & { readonly role: ProjectedCell; readonly occurrence: ProjectedCellOccurrence };
+  readonly onReturn: OriginsId | null;
+  readonly onUnwind: OriginsId | null;
+}
+
+export interface ProjectedExecutionProof {
+  readonly body: readonly ProjectedCellProof[];
+  readonly summary: readonly ProjectedCellProof[];
 }
 
 export interface DeclaredCellInventory {

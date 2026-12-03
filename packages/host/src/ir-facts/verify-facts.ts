@@ -4,7 +4,7 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirArgument } from "../ir-tir/contract.js";
 import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
-import { summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
+import { plainCallSummary, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, NodeId, NodeRef, OriginsId, PlaceId } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey } from "../ids/index.js";
@@ -13,10 +13,10 @@ import type { MirTerminator } from "../ir-mir/contract.js";
 import type { TirNode } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { instanceKey } from "../ir-types/index.js";
-import { verifyCells } from "./verify-cells.js";
+import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  CountedLoopFact, CountedLoopProofs, FactsVerificationContext, RefinementFact, RetentionFact, Summary, SummaryKey, VerifyFacts,
+  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
@@ -25,38 +25,6 @@ import { bodyNodes } from "./verify-body-nodes.js";
 import { verifyLiveness } from "./verify-liveness.js";
 import { countedLoops, countedSyntax } from "./counted-loops.js";
 import { fieldRefinements } from "./field-refinements.js";
-import { admitSummaryIdentity } from "./summary-key.js";
-
-function refinementCallSummary(call: Extract<MirTerminator, { readonly kind: "call" }>, context: FactsVerificationContext,
-  account: DataflowAccount): DataflowResult<Summary | null> {
-  const paid = chargeWork(account, 1);
-  if (paid !== null) return paid;
-  const callee = call.callee;
-  const instance = callee.kind === "body" ? callee.instance
-    : callee.kind === "direct" && callee.resolution.decision.activation === null ? callee.resolution.activation : null;
-  if (instance === null) return { kind: "complete", value: null };
-  const arguments_ = call.arguments;
-  if (call.receiver !== null || callee.kind === "body" && arguments_.length !== 0) return { kind: "complete", value: null };
-  let provided = 0;
-  for (let index = 0; index < arguments_.length; index += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const argument = arguments_[index];
-    if (argument?.kind === "omitted") continue;
-    if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
-    provided += 1;
-  }
-  const held = chargeResultEntries(account, 2);
-  if (held !== null) return held;
-  const key: SummaryKey = { kind: "body", execution: { instance, provided } };
-  const qualified = admitSummaryIdentity(key, account);
-  if (qualified !== null) return qualified;
-  const selected = context.summaryOf(key);
-  if (selected === null) return { kind: "complete", value: null };
-  const supplied = admitSummaryIdentity(selected.key, account);
-  if (supplied !== null) return supplied;
-  return { kind: "complete", value: summaryKey(selected.key) === summaryKey(key) ? selected : null };
-}
 
 function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
   const paid = chargeWork(account, 1 + actual.guards.length);
@@ -172,6 +140,11 @@ if (diagnostic !== undefined && diagnostic.severity === "error" && diagnostic.si
   if (arena.kind !== "complete") return arena;
   const cells = verifyCells(facts.arena, owner, context, account);
   if (cells.kind !== "complete") return cells;
+  if (cells.projected !== null) {
+    const exits = facts.origins.exitContents;
+    const stop = verifyProjectedCellContents(facts.arena, owner, cells.projected, exits.onReturn, exits.onUnwind, null, cells.violations, account);
+    if (stop !== null) return stop;
+  }
   for (const rows of [arena.violations, cells.violations]) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -354,7 +327,7 @@ for (const violation of rows) {
     if (step !== null) return step;
  { const stop = node(read.node); if (stop !== null) return stop; } { const stop = place(read.place, at(read.node)); if (stop !== null) return stop; } }
   const sourceOf = (node: NodeId) => nodes.get(node);
-  const summaryAt = (_block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => refinementCallSummary(call, context, account);
+  const summaryAt = (_block: BlockId, call: Extract<MirTerminator, { readonly kind: "call" }>) => plainCallSummary(call, context, account);
   let loopProofs: DataflowResult<CountedLoopProofs> | null = null;
   const provedLoops = (): DataflowResult<CountedLoopProofs> =>
     loopProofs ??= countedLoops(account, mir, provided, {

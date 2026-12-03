@@ -372,9 +372,17 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     if (!accepted) return frontier(operation, "A created reference result must retain its actual completed caller application.");
   }
   const effects = value.events.length + value.concurrentWrites.length
-    + value.callbacks.length + value.resultCells.length + value.backing.length;
+    + value.callbacks.length + value.backing.length;
   if (effects !== 0)
     return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
+  for (let index = 0; index < value.resultCells.length; index += 1) {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    const result = value.resultCells[index];
+    if (result?.cell.kind !== "located" || result.cell.same === null
+      || createdReturn?.projected?.get(result.source.cell) !== result.cell.same.cell)
+      return frontier(operation, "An applied result cell requires its actual completed projected result binding.");
+  }
   const written = callWrites(deps, operation, cells, summary.writes, value.writes)
     ?? callWrites(deps, operation, cells, summary.contentsOnReturn, value.contentsOnReturn)
     ?? callWrites(deps, operation, cells, summary.contentsOnUnwind, value.contentsOnUnwind);
@@ -449,13 +457,14 @@ export type CallValueEffects =
   | { readonly kind: "applied"; readonly value: AppliedSummary };
 
 export function callCellIndex(summary: Summary, source: number, captures: readonly CallCaptureTransport[],
-  statics: StaticCalleeCells | null): number | undefined {
+  statics: StaticCalleeCells | null, created: CreatedReturn | null): number | undefined {
   const role = summary.arena.cells[source]?.role;
   if (role?.kind === "capture") {
     const transport = captures[role.index];
     return transport?.kind === "location" ? transport.binding.cell : undefined;
   }
-  return role?.kind === "static" && statics !== null ? statics(summary, source) : undefined;
+  if (role?.kind === "static" && statics !== null) return statics(summary, source);
+  return role?.kind === "projected" && created?.summary === summary ? created.projected?.get(source) : undefined;
 }
 
 export function callCaptureBindings(deps: BodyRoundDeps, operation: Extract<MirTerminator, { readonly kind: "call" }>,
@@ -561,7 +570,7 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   if (cellWork !== null) return cellWork;
   const cells: SummaryApplicationInput["cells"][number][] = [];
   for (const cell of summary.arena.cells) {
-    const location = callCellIndex(summary, cell.id, captures, statics);
+    const location = callCellIndex(summary, cell.id, captures, statics, createdReturn);
     if (location === undefined) return frontier(operation, "A selected callee cell requires its actual static, capture or created-cell binding.");
     cells.push({ kind: "cell", index: location });
   }
