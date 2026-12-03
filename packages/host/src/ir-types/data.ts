@@ -384,6 +384,7 @@ export type SourceObjectHolding = {
 export type SourceObjectField = SourceObjectHolding & {
   readonly occurrence: NodeRef;
   readonly field: DefId;
+  readonly inheritedFrom?: DefId;
   readonly parent: SourceObjectField | null;
   readonly requiredReference: TyId | null;
   readonly presence: SourceObjectFieldPresence | null;

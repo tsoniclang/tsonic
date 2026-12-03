@@ -1,6 +1,7 @@
 import type { UnitResult } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { CheckedPhase, ExpressionWithTypeArguments, HeritageClause } from "../ir-hir/contract.js";
+import { checkedClassBaseSourceOf } from "../ir-hir/index.js";
 import { admitTypePublicationStep, readType, refuseTypeConstruction, substitute, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
 import type { ClassHeritage } from "../ir-infer/contract.js";
@@ -45,48 +46,41 @@ export const heritageOf: HeritageOf = (deps, request, unit, origin) => {
       || binder.type !== type.arguments[position])
       return invalid("A heritage argument must bind that exact checked class parameter.");
   }
-  const header = admit();
-  if (header !== null) return stopped(header);
-  const clauses = owner.heritageClauses?.nodes ?? [];
-  let clause: HeritageClause<CheckedPhase> | null = null;
-  let operand: ExpressionWithTypeArguments<CheckedPhase> | null = null;
-  for (let position = 0; position < clauses.length; position += 1) {
-    const paid = admit();
-    if (paid !== null) return stopped(paid);
-    const actual = clauses[position];
-    if (actual === undefined || actual.parent !== owner.id || actual.origin.module !== owner.origin.module)
-      return invalid("A heritage clause must belong to its actual checked class.");
-    if (actual.token !== "ExtendsKeyword") continue;
-    if (clause !== null || actual.types.nodes.length !== 1)
-      return invalid("A class base must name exactly its authored extends operand.");
-    const read = admit();
-    if (read !== null) return stopped(read);
-    const selected = actual.types.nodes[0];
-    if (selected === undefined || selected.parent !== actual.id || selected.origin.module !== owner.origin.module)
-      return invalid("A class base must retain its actual checked extends operand.");
-    const denied = deps.cuts.syntax(selected);
-    if (denied !== null) return done({ kind: "refused", diagnostics: denied.diagnostics });
-    clause = actual;
-    operand = selected;
-  }
-  const retain = admit(1, 4);
-  if (retain !== null) return stopped(retain);
-  const declaration = { owner: definition, node: owner.id };
-  const ready = (value: ClassHeritage) => done({ kind: "ok", value, diagnostics: [],
-    positions: [{ position: { kind: "result" }, error: null }], emissions: [] });
-  if (clause === null || operand === null) return ready({ kind: "root", instance, declaration });
-  const phase = operand.tsonic;
-  if (phase.role !== "heritage") return invalid("A class base requires its actual checked heritage role.");
-  const fact = phase.type;
-  const at = { clause: clause.id, operand: operand.id };
-  if (fact.kind === "unavailable") return ready({ kind: "unavailable", instance, declaration, ...at, fact });
-  const source = readType(deps.types, fact.value);
-  if (source.kind !== "declared" || source.facet !== "instance" || source.extent !== null || source.definition === definition)
-    return invalid("An available class base must be its actual checked nominal instance.");
-  const applied = finishTypeTransform(deps,
-    substitute(deps.types, [fact.value], bindings, deps.typeExpansion, deps.typeWork), operand.origin, unit);
-  if (applied.kind === "refused") return done(applied);
-  const base = applied.value[0];
-  if (base === undefined) return invalid("Heritage substitution did not return its actual base.");
-  return ready({ kind: "base", instance, declaration, ...at, base });
+  const complete = (clause: HeritageClause<CheckedPhase> | null, operand: ExpressionWithTypeArguments<CheckedPhase> | null) => {
+    const retain = admit(1, 4);
+    if (retain !== null) return stopped(retain);
+    const declaration = { owner: definition, node: owner.id };
+    const ready = (value: ClassHeritage) => done({ kind: "ok", value, diagnostics: [],
+      positions: [{ position: { kind: "result" }, error: null }], emissions: [] });
+    if (clause === null || operand === null) return ready({ kind: "root", instance, declaration });
+    const phase = operand.tsonic;
+    if (phase.role !== "heritage") return invalid("A class base requires its actual checked heritage role.");
+    const fact = phase.type;
+    const at = { clause: clause.id, operand: operand.id };
+    if (fact.kind === "unavailable") return ready({ kind: "unavailable", instance, declaration, ...at, fact });
+    const source = readType(deps.types, fact.value);
+    if (source.kind !== "declared" || source.facet !== "instance" || source.extent !== null || source.definition === definition)
+      return invalid("An available class base must be its actual checked nominal instance.");
+    const applied = finishTypeTransform(deps,
+      substitute(deps.types, [fact.value], bindings, deps.typeExpansion, deps.typeWork), operand.origin, unit);
+    if (applied.kind === "refused") return done(applied);
+    const base = applied.value[0];
+    if (base === undefined) return invalid("Heritage substitution did not return its actual base.");
+    return ready({ kind: "base", instance, declaration, ...at, base });
+  };
+  return checkedClassBaseSourceOf(owner, {
+    admit: () => {
+      const stop = admit();
+      return stop === null ? null : stopped(stop);
+    },
+    check: operand => {
+      const denied = deps.cuts.syntax(operand);
+      return denied === null ? null : done({ kind: "refused", diagnostics: denied.diagnostics });
+    },
+    invalid: role => invalid(role === "clause" ? "A heritage clause must belong to its actual checked class."
+      : role === "base" ? "A class base must name exactly its authored extends operand."
+        : "A class base must retain its actual checked extends operand."),
+    root: () => complete(null, null),
+    base: complete,
+  });
 };

@@ -1003,7 +1003,9 @@ export interface AppliedAccessorSelection {
 export type ReadyMemberSelection = {
   readonly occurrence: NodeRef;
   readonly inventory: MemberInventory;
-} & ({ readonly accessors?: never } | { readonly accessors: AppliedAccessorSelection });
+} & ({ readonly accessors?: never; readonly inheritedField?: never }
+  | { readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
+  | { readonly accessors?: never; readonly inheritedField: BindingVector });
 
 export type MemberRuleNeed = MemberTypeNeed | { readonly kind: "accessorArm"; readonly request: AccessorArmRequest };
 

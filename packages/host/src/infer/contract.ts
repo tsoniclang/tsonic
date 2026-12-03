@@ -7,7 +7,7 @@ import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers,
 import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  ConstructionSolvePause, ConstructionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
+  ClassSelectionSolvePause, ClassSelectionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
 export type { OfferRequest };
 
@@ -72,17 +72,17 @@ export type SolveRequest =
   | MemberRuleNeed
   | OfferRequest
   | IteratorSolveRequest
-  | ConstructionSolveRequest;
+  | ClassSelectionSolveRequest;
 
 type PlacementRequest = DeclaredSignatureRequest | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
 export type PlacementAnswer =
   | { readonly kind: "declaredSignatureOf"; readonly value: Signature }
   | { readonly kind: "placeSignature"; readonly value: PlacedSignature };
 
-export type ConstructionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
+export type ClassSelectionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
   | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
 
-export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer | IteratorCallAnswer | IteratorResultAnswer;
+export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ClassSelectionSolveAnswer | IteratorCallAnswer | IteratorResultAnswer;
 
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
@@ -133,15 +133,15 @@ export interface PlacementPaused {
 
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
   | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>
-  | ConstructionSolvePause<SolveSuspension<InferDeps<State>, never, never, ConstructionSolveContinuation<State>>>
+  | ClassSelectionSolvePause<SolveSuspension<InferDeps<State>, never, never, ClassSelectionSolveContinuation<State>>>
   | IteratorSolvePause<SolveSuspension<InferDeps<State>, never, never, IteratorSolveContinuation<State>>>;
 
 export interface IteratorSolveContinuation<State> {
   readonly resume: (answer: IteratorCallAnswer | IteratorResultAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 }
 
-export interface ConstructionSolveContinuation<State> {
-  readonly resume: (answer: ConstructionSolveAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+export interface ClassSelectionSolveContinuation<State> {
+  readonly resume: (answer: ClassSelectionSolveAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 }
 
 export interface OfferSolveContinuation<State> {

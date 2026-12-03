@@ -1,5 +1,5 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
-  CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
+  CheckedClassBaseSourceOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
@@ -757,21 +757,22 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
   const select = (reached: ReachedField, holding: SourceObjectHolding, memberOwner: DefId,
     container: ObjectContainer, parent: SourceObjectField | null): CheckedField | null => {
     if (!admit(1, 0)) return null;
-    const property = qualifiedSourceField(memberOwner, container, reached.declaration, read);
-    if (property === null) return null;
-    const value = fieldValue(property, read);
-    if (value === undefined) return null;
-    const access = reached.access;
-    const payload = access.tsonic;
-    const presence = value?.presence ?? null;
-    if (presence !== null && (payload.role === "assignment-target" ? checkedMemberStorageOf(access)?.write !== presence.storage
-      : payload.role !== "value" || payload.value.views.read.kind !== "available"
-        || payload.value.views.read.value !== presence.storage && payload.value.views.read.value !== presence.present)) return null;
-    if (!admit(1, fields === null ? 5 : 4)) return null;
-    const row: CheckedField = { access, proof: { ...holding, occurrence: { body: body.body, node: access.id },
-      field: reached.declaration, parent, requiredReference: presence === null ? value?.type ?? null : null, presence }, value };
-    (fields ??= new Map()).set(access.id, row);
-    return row;
+    return qualifiedSourceField(memberOwner, container, reached.declaration, read, (property, inheritedFrom) => {
+      const value = fieldValue(property, read);
+      if (value === undefined) return null;
+      const access = reached.access;
+      const payload = access.tsonic;
+      const presence = value?.presence ?? null;
+      if (presence !== null && (payload.role === "assignment-target" ? checkedMemberStorageOf(access)?.write !== presence.storage
+        : payload.role !== "value" || payload.value.views.read.kind !== "available"
+          || payload.value.views.read.value !== presence.storage && payload.value.views.read.value !== presence.present)) return null;
+      if (!admit(1, fields === null ? 5 : 4)) return null;
+      const row: CheckedField = { access, proof: { ...holding, ...(inheritedFrom === undefined ? null : { inheritedFrom }),
+        occurrence: { body: body.body, node: access.id }, field: reached.declaration, parent,
+        requiredReference: presence === null ? value?.type ?? null : null, presence }, value };
+      (fields ??= new Map()).set(access.id, row);
+      return row;
+    });
   };
   const field = (access: Access, before: LocalRef | null, role: "value" | "assignment-target" | null): HoldingProof<CheckedField> => {
     let current = access;
@@ -926,8 +927,8 @@ function qualifiedSourceProperty(owner: DefId, container: ObjectContainer, defin
   return field.kind === "PropertyDeclaration" && excludesRuntimeDeclaration(field, read) !== false ? null : field;
 }
 
-function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, owner: DefId, container: ClassContainer, definition: DefId,
-  read: CheckedParameterPropertyRead): field is CheckedParameterProperty {
+function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, definition: DefId,
+  read: CheckedParameterPropertyRead, verifyOwner: (parent: DefId, node: NodeId) => boolean): field is CheckedParameterProperty {
   const { admit, itemOf, bodyOf, nodeOf } = read;
   if (!admit(1, 0) || field.name.kind !== "Identifier" || !ordinaryObjectRepresentation(field.tsonic.core)) return false;
   const constructorId = field.tsonic.parent;
@@ -949,9 +950,10 @@ function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, owne
   }
   if (!placed || !admit(1 + constructorId.length, 0)) return false;
   const constructor = itemOf(constructorId);
-  if (constructor?.kind !== "Constructor" || constructor.id !== field.parent || constructor.parent !== container.id
-    || constructor.tsonic.definition !== constructorId || constructor.tsonic.parent !== owner || constructor.body === null
-    || constructor.tsonic.body !== declaration.local.body || !ordinaryObjectRepresentation(constructor.tsonic.core)) return false;
+  if (constructor?.kind !== "Constructor" || constructor.id !== field.parent || constructor.parent === null
+    || constructor.tsonic.definition !== constructorId || constructor.tsonic.parent === null || constructor.body === null
+    || constructor.tsonic.body !== declaration.local.body || !ordinaryObjectRepresentation(constructor.tsonic.core)
+    || !verifyOwner(constructor.tsonic.parent, constructor.parent)) return false;
   const { body, local } = declaration.local;
   if (!admit(1 + body.length, 0)) return false;
   const reached = bodyOf(body);
@@ -961,6 +963,35 @@ function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, owne
     && slot.declaration.kind === "item" && slot.declaration.value.owner === definition && slot.declaration.value.node === field.id
     && admit(1 + definition.length, 0) && nodeOf(slot.declaration) === field;
 }
+
+export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = (owner, read) => {
+  const header = read.admit();
+  if (header !== null) return header;
+  const clauses = owner.heritageClauses?.nodes ?? [];
+  let base: Extract<HirNode, { readonly kind: "HeritageClause" }> | null = null;
+  let operand: Extract<HirNode, { readonly kind: "ExpressionWithTypeArguments" }> | null = null;
+  for (let position = 0; position < clauses.length; position += 1) {
+    const row = read.admit();
+    if (row !== null) return row;
+    const clause = clauses[position];
+    if (clause === undefined || clause.parent !== owner.id || clause.origin.module !== owner.origin.module)
+      return read.invalid("clause");
+    if (clause.token !== "ExtendsKeyword") continue;
+    if (base !== null) return read.invalid("base");
+    const types = clause.types.nodes;
+    if (types.length !== 1) return read.invalid("base");
+    const slot = read.admit();
+    if (slot !== null) return slot;
+    const selected = types[0];
+    if (selected === undefined || selected.parent !== clause.id || selected.origin.module !== owner.origin.module)
+      return read.invalid("operand");
+    const stopped = read.check(selected);
+    if (stopped !== null) return stopped;
+    base = clause;
+    operand = selected;
+  }
+  return base === null || operand === null ? read.root() : read.base(base, operand);
+};
 
 export function checkedDirectBase(
   owner: ClassContainer | Extract<HirNode, { readonly kind: "ClassExpression" }>,
@@ -977,16 +1008,69 @@ export function checkedDirectBase(
 }
 
 export const checkedParameterPropertyPlacementOf: CheckedParameterPropertyPlacementOf = (field, owner, container, definition, read) => {
-  if (!verifyParameterProperty(field, owner, container, definition, read) || !read.admit(1, 0)) return null;
+  if (!verifyParameterProperty(field, definition, read, (parent, node) => parent === owner && node === container.id)
+    || !read.admit(1, 0)) return null;
   const base = checkedDirectBase(container, () => read.admit(1, 0));
   return base === "extends" ? "after-base" : base === "no-base" ? "entry" : null;
 };
 
-function qualifiedSourceField(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead): SourceField | null {
+const noBaseSource: { readonly kind: "no-base" } = { kind: "no-base" };
+
+function declaringClass(container: ClassContainer, target: DefId, read: CheckedSourceObjectRead): ClassContainer | null {
+  if (container.tsonic.definition === target) return container;
+  if (!read.admit(1, 1)) return null;
+  const visited = new Set<DefId>();
+  let current = container;
+  for (;;) {
+    if (!read.admit(1, 0)) return null;
+    const identity = current.tsonic.definition;
+    if (!read.admit(identity.length, 1) || visited.has(identity)) return null;
+    visited.add(identity);
+    const base = checkedClassBaseSourceOf(current, {
+      admit: () => read.admit(1, 0) ? null : noBaseSource,
+      check: () => null,
+      root: () => noBaseSource,
+      invalid: () => noBaseSource,
+      base: (_clause, operand): ClassContainer | typeof noBaseSource => {
+        if (!read.admit(1, 0)) return noBaseSource;
+        const phase = operand.tsonic;
+        if (phase.role !== "heritage" || phase.type.kind !== "available") return noBaseSource;
+        const type = read.typeOf(phase.type.value);
+        if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null
+          || !read.admit(1 + type.definition.length, 0)) return noBaseSource;
+        const next = read.itemOf(type.definition);
+        return next?.kind === "ClassDeclaration" && next.tsonic.definition === type.definition
+          && ordinaryObjectRepresentation(next.tsonic.core) && excludesRuntimeDeclaration(next, read) === false ? next : noBaseSource;
+      },
+    });
+    if (base.kind !== "ClassDeclaration") return null;
+    if (base.tsonic.definition === target) return base;
+    current = base;
+  }
+}
+
+function qualifiedSourceField<Value>(owner: DefId, container: ObjectContainer, definition: DefId, read: CheckedSourceObjectRead,
+  complete: (field: SourceField, inheritedFrom: DefId | undefined) => Value | null): Value | null {
   const field = read.itemOf(definition);
-  if (field?.kind === "Parameter")
-    return container.kind === "ClassDeclaration" && verifyParameterProperty(field, owner, container, definition, read) ? field : null;
-  return qualifiedSourceProperty(owner, container, definition, field, read);
+  let inheritedFrom: DefId | undefined;
+  const selectClass = (parent: DefId, node: NodeId): ClassContainer | null => {
+    if (container.kind !== "ClassDeclaration") return null;
+    const selected = parent === owner ? container : declaringClass(container, parent, read);
+    if (selected?.id !== node || field?.origin.module !== selected.origin.module) return null;
+    if (selected !== container) inheritedFrom = parent;
+    return selected;
+  };
+  let selected: SourceField | null;
+  if (field?.kind === "Parameter") {
+    selected = container.kind === "ClassDeclaration"
+      && verifyParameterProperty(field, definition, read, (parent, node) => selectClass(parent, node) !== null) ? field : null;
+  } else if (field?.kind === "PropertyDeclaration" && field.tsonic.parent !== owner) {
+    const parent = field.tsonic.parent;
+    const node = field.parent;
+    const declaring = parent === null || node === null ? null : selectClass(parent, node);
+    selected = declaring === null || parent === null ? null : qualifiedSourceProperty(parent, declaring, definition, field, read);
+  } else selected = qualifiedSourceProperty(owner, container, definition, field, read);
+  return selected === null ? null : complete(selected, inheritedFrom);
 }
 
 interface ReferenceSurface {
@@ -1206,21 +1290,21 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, e
   if (receiver === null) return null;
   const select: ObjectOperandSelection<SourceObjectField> = (holding, memberOwner, container, parent) => {
     if (!admit(1, 0)) return null;
-    const field = qualifiedSourceField(memberOwner, container, definition, read);
-    if (field === null) return null;
-    if (key.kind === "text") {
-      if (!matchesStaticTextPropertyName(field.name, key.value, admit)) return null;
-    } else {
-      if (field.name.kind !== "NumericLiteral" || !admit(1, 0)) return null;
-      const type = read.typeOf(holding.receiver);
-      const member = type?.kind === "shape" ? findMemberByKey(type.members, key, keyWork) : null;
-      if (member?.kind !== "property" || member.read === null || !directOrigin(member.origins, definition)
-        || !directOrigin(member.readOrigins, definition)) return null;
-    }
-    const value = fieldValue(field, read);
-    return value === undefined || !admit(0, 1) ? null
-      : { ...holding, occurrence, field: definition, parent, requiredReference: value?.presence === null ? value.type : null,
-        presence: value?.presence ?? null };
+    return qualifiedSourceField(memberOwner, container, definition, read, (field, inheritedFrom) => {
+      if (key.kind === "text") {
+        if (!matchesStaticTextPropertyName(field.name, key.value, admit)) return null;
+      } else {
+        if (field.name.kind !== "NumericLiteral" || !admit(1, 0)) return null;
+        const type = read.typeOf(holding.receiver);
+        const member = type?.kind === "shape" ? findMemberByKey(type.members, key, keyWork) : null;
+        if (member?.kind !== "property" || member.read === null || !directOrigin(member.origins, definition)
+          || !directOrigin(member.readOrigins, definition)) return null;
+      }
+      const value = fieldValue(field, read);
+      return value === undefined || !admit(0, 1) ? null
+        : { ...holding, ...(inheritedFrom === undefined ? null : { inheritedFrom }), occurrence,
+          field: definition, parent, requiredReference: value?.presence === null ? value.type : null, presence: value?.presence ?? null };
+    });
   };
   return heldObjectOperand(body, receiver, read, select);
 };

@@ -1,6 +1,6 @@
 import type { NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { AppliedAccessorSelection, ReadyMemberSelection } from "../ir-infer/contract.js";
-import type { MemberInventory } from "../ir-types/contract.js";
+import type { BindingVector, MemberInventory } from "../ir-types/contract.js";
 import { compareIndexSignatures } from "../ir-types/index.js";
 import { chargeWork } from "../dataflow/index.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
@@ -10,7 +10,8 @@ import type { PhaseProject } from "./instantiate-phase.js";
 import type { ProjectionInventory, ProjectionResult } from "./program-values.js";
 import type { InstantiationStop } from "./work.js";
 import {
-  copiedProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType, orderProjection, projectRead, projectRecord, projectRows,
+  copiedProjection, inventoryFields, inventoryRecord, inventorySignature, inventoryType, orderProjection, prepareBindingsProjection,
+  projectRead, projectRecord, projectRows,
 } from "./program-values.js";
 
 type IndexRow = { -readonly [Field in keyof MemberInventory["indexes"][number]]: MemberInventory["indexes"][number][Field] };
@@ -104,17 +105,18 @@ export function projectMemberInventory(scan: ProjectionInventory, image: TypeRef
   return copyMemberInventory(scan, value, { kind: "remap", image });
 }
 
-interface PreparedMember {
-  readonly kind: "prepared";
+type PreparedMember = {
   readonly occurrence: NodeRef;
   readonly inventory: OwnedMemberInventory;
-  readonly accessors: PhaseProject<AppliedAccessorSelection>;
-}
+} & ({ readonly kind: "accessors"; readonly accessors: PhaseProject<AppliedAccessorSelection> }
+  | { readonly kind: "inherited-field"; readonly inheritedField: PhaseProject<BindingVector> });
 
 type OwnedReadyMember = {
   readonly occurrence: NodeRef;
   readonly inventory: OwnedMemberInventory;
-} & ({ readonly accessors?: never } | { readonly accessors: AppliedAccessorSelection });
+} & ({ readonly accessors?: never; readonly inheritedField?: never }
+  | { readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
+  | { readonly accessors?: never; readonly inheritedField: BindingVector });
 type Inventories = Map<NodeId, PreparedMember | OwnedReadyMember>;
 
 export function prepareSpecializedMembers(scan: ProjectionInventory, values: TirSpecializationMembers): ProjectionResult<Inventories> {
@@ -131,12 +133,16 @@ export function prepareSpecializedMembers(scan: ProjectionInventory, values: Tir
         const inventory = copyMemberInventory(scan, row.inventory, { kind: "collect" });
         if (inventory.kind === "refused") return inventory;
         const original = row.accessors;
-        if (original === undefined) owned.set(node, { occurrence: row.occurrence, inventory: inventory.value });
-        else {
+        const inherited = row.inheritedField;
+        if (original !== undefined) {
           const accessors = prepareAccessorEvidence(scan, original);
           if (accessors.kind === "refused") return accessors;
-          owned.set(node, { kind: "prepared", occurrence: row.occurrence, inventory: inventory.value, accessors: accessors.value });
-        }
+          owned.set(node, { kind: "accessors", occurrence: row.occurrence, inventory: inventory.value, accessors: accessors.value });
+        } else if (inherited !== undefined) {
+          const field = prepareBindingsProjection(scan, inherited);
+          if (field.kind === "refused") return field;
+          owned.set(node, { kind: "inherited-field", occurrence: row.occurrence, inventory: inventory.value, inheritedField: field.value });
+        } else owned.set(node, { occurrence: row.occurrence, inventory: inventory.value });
         return inventory;
       });
       if (item.kind === "refused") return item;
@@ -161,7 +167,8 @@ export function finishSpecializedMembers(scan: ProjectionInventory, values: Inve
     if ("kind" in row) {
       const retain = inventoryRecord(scan, 1);
       if (retain !== null) return { kind: "refused", stop: retain };
-      values.set(node, { occurrence: row.occurrence, inventory: value, accessors: row.accessors(image) });
+      values.set(node, row.kind === "accessors" ? { occurrence: row.occurrence, inventory: value, accessors: row.accessors(image) }
+        : { occurrence: row.occurrence, inventory: value, inheritedField: row.inheritedField(image) });
     }
   }
   const ready = (row: PreparedMember | ReadyMemberSelection): ReadyMemberSelection => {

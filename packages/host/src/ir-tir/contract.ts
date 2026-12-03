@@ -880,10 +880,11 @@ export type TirBindingScopesOf = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly scopes: readonly BindingScope[] | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
-export interface TirMemberEvidence {
+export type TirMemberEvidence = {
   readonly inventory: MemberInventory | null;
-  readonly accessors?: AppliedAccessorSelection;
-}
+} & ({ readonly accessors?: never; readonly inheritedField?: never }
+  | { readonly accessors: AppliedAccessorSelection; readonly inheritedField?: never }
+  | { readonly accessors?: never; readonly inheritedField: BindingVector });
 
 export interface TirSemanticVerifierInput extends HirBindingViews {
   readonly types: TypeTable;

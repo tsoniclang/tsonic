@@ -1106,13 +1106,16 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         const [node, selected] = member.value;
         const instance = { body: body.body, bindings: body.bindings };
         const occurrence: TirMemberOccurrence = { kind: "selection", node, ordinal: 0 };
-        const { inventory, accessors } = selected;
-        if (accessors === undefined) members.push({ instance, occurrence, inventory });
-        else {
+        const { inventory, accessors, inheritedField } = selected;
+        if (accessors !== undefined) {
           const retained = chargeWork(account, 1);
           if (retained !== null) return retained;
           members.push({ instance, occurrence, inventory, accessors });
-        }
+        } else if (inheritedField !== undefined) {
+          const retained = chargeWork(account, 1);
+          if (retained !== null) return retained;
+          members.push({ instance, occurrence, inventory, inheritedField });
+        } else members.push({ instance, occurrence, inventory });
       }
     }
     const declared = required.value.declaredPlacements;

@@ -351,6 +351,10 @@ function memberImage(scan: ProjectionInventory, rewrite: TypeReferenceRewrite, r
     if (mapped.kind === "refused") return mapped;
     const inventory = row.inventory;
     return followingProjection(inventory === null ? copiedProjection(null) : projectMemberInventory(scan, rewrite, inventory), inventory => {
+      const field = row.inheritedField;
+      if (field !== undefined)
+        return followingProjection(finishProjection(scan, prepareBindingsProjection(scan, field), rewrite), inheritedField =>
+          copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory, inheritedField }));
       const original = row.accessors;
       if (original === undefined) return copiedProjection({ instance: instance.value, occurrence: mapped.value, inventory });
       return followingProjection(finishProjection(scan, prepareAccessorEvidence(scan, original), rewrite), accessors =>

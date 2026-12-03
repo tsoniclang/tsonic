@@ -557,6 +557,109 @@ test("specialized field access borrows only its own independently projected memb
   }
 });
 
+test("an inherited parameter property uses the actual applied base without rebasing its receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { tirReadyReadAdmission, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Base<T> { constructor(public stored: T) {} }
+    class Mid<U> extends Base<U> { constructor(value: U) { super(value); } }
+    class Leaf<V> extends Mid<V> { constructor(value: V) { super(value); } }
+    export function first(flag: boolean): boolean { const receiver = new Leaf(flag); return receiver.stored; }
+    export function second(value: number): number { const receiver = new Leaf(value); return receiver.stored; }
+  `, ["first", "second"]);
+  const source = captureSourceBarrier(input);
+  assert.equal(source.kind, "ok", source.diagnostics[0]?.message);
+  const checked = source.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [baseClass, , leafClass] = checked.tree.statements.nodes;
+  const baseSlot = leafClass.heritageClauses.nodes[0];
+  const suppliedBase = {
+    admit: () => null, check: () => null, invalid: reason => reason, root: () => "root",
+    base: (clause, operand) => clause === baseSlot && operand === baseSlot.types.nodes[0] ? "actual" : "crossed",
+  };
+  assert.equal(fixture.hir.checkedClassBaseSourceOf(leafClass, suppliedBase), "actual");
+  const duplicate = { ...baseSlot, get types() { assert.fail("a second extends clause must not open its operand"); } };
+  const crossedClass = { ...leafClass, heritageClauses: { ...leafClass.heritageClauses, nodes: [baseSlot, duplicate] } };
+  assert.equal(fixture.hir.checkedClassBaseSourceOf(crossedClass, suppliedBase), "base");
+  const constructor = baseClass.members.nodes.find(member => member.kind === "Constructor");
+  const property = constructor.parameters.nodes[0];
+  const checkedBody = checked.bodies.find(body => body.body === constructor.tsonic.body);
+  const fieldDefinition = checkedBody.locals[property.tsonic.declaration.local.local].declaration.value.owner;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, source.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const context = typed.value.verifierOf(input.snapshot.entryPoint);
+  const [first, second] = ["first", "second"].map(name => {
+    const body = context.module.bodies.find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(`;${name}]`));
+    const access = body.root.statements.nodes.at(-1).expression;
+    const occurrence = { kind: "selection", node: access.id, ordinal: 0 };
+    const member = context.memberTableOf(body, occurrence);
+    const declaring = member.inheritedField.selfBindings.at(-1);
+    const base = context.types.terms[declaring.type];
+    const receiver = context.types.terms[member.inventory.receiver];
+    assert.equal(base.definition, baseClass.tsonic.definition);
+    assert.equal(receiver.definition, leafClass.tsonic.definition);
+    assert.equal(base.arguments[0], receiver.arguments[0]);
+    assert.equal(access.tsonic.selection.decision.decision.primary, fieldDefinition);
+    return { body, occurrence, member };
+  });
+  assert.notEqual(first.member.inheritedField.classBindings[0].type, second.member.inheritedField.classBindings[0].type);
+  const withMember = replacement => ({ ...context, memberTableOf: (instance, occurrence) =>
+    instanceKey(instance) === instanceKey(first.body) && occurrence.kind === "selection" && occurrence.node === first.occurrence.node
+      ? replacement : context.memberTableOf(instance, occurrence) });
+  const verify = (given, work = createAccount(input.limits.dataflow)) => verifyTir(given, tirReadyReadAdmission(work))(first.body);
+  assert.deepEqual(verify(context), { kind: "complete", violations: [] });
+  for (const replacement of [{ inventory: first.member.inventory }, {
+    inventory: first.member.inventory, inheritedField: second.member.inheritedField,
+  }]) {
+    const opposed = verify(withMember(replacement));
+    assert.equal(opposed.kind, "complete");
+    assert.equal(opposed.violations.some(row => row.rule === "binding-vector-complete"), true);
+  }
+  const sample = limits => {
+    const work = createAccount({ ...input.limits.dataflow, ...limits });
+    const reads = [];
+    const original = first.member.inheritedField;
+    const given = withMember({ inventory: first.member.inventory, inheritedField: { ...original, get classBindings() {
+      const { work: spent, entries } = InvocationAccount.stateOf(work);
+      reads.push({ spent, entries });
+      return original.classBindings;
+    } } });
+    return { work, reads, result: verify(given, work) };
+  };
+  const measured = sample({});
+  assert.deepEqual(measured.result, { kind: "complete", violations: [] });
+  const [{ spent, entries }] = measured.reads;
+  for (const cap of [{ maximumWork: spent - 1 }, { maximumResultEntries: entries - 1 }]) {
+    const cut = sample(cap);
+    assert.deepEqual(cut.reads, []);
+    assert.equal(cut.result.kind, "resource-stop");
+    assert.equal(cut.result.stop === accountFailure(cut.work), true);
+  }
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+  const published = publishHostProgram(input, typed.value, analysis.value, account);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const finalBody = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === first.body.owner);
+  const field = finalBody.mir.places.find(place => place.base.kind === "place" && place.base.projection.kind === "field");
+  const physicalReceiver = finalBody.mir.places[field.base.place];
+  const physicalType = published.value.index.types.terms[physicalReceiver.storage];
+  assert.equal(physicalType.definition, leafClass.tsonic.definition);
+  assert.equal(field.base.projection.member.decision.primary, fieldDefinition);
+  const bytes = printModuleBodies(published.value.index, chapter);
+  const decoded = parseModuleBodies(published.value.index, bytes);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printModuleBodies(published.value.index, decoded.value) === bytes, true);
+});
+
 test("a non-returning instance field initializer does not store or activate later fields", async () => {
   const fixture = await loadFrontFixture();
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");

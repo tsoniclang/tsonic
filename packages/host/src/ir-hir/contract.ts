@@ -4150,6 +4150,17 @@ export interface CheckedClassStaticField {
 }
 
 export type CheckedClassStaticFieldOf = (occurrence: NodeRef, read: CheckedSourceObjectRead) => CheckedClassStaticField | null;
+
+export type CheckedClassBaseSourceOf = <Value, Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  read: {
+    readonly admit: () => Stop | null;
+    readonly check: (operand: ExpressionWithTypeArguments<CheckedPhase>) => Stop | null;
+    readonly invalid: (role: "clause" | "base" | "operand") => Value;
+    readonly root: () => Value;
+    readonly base: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Value;
+  },
+) => Value | Stop;
 export interface CheckedClassCallQualifier {
   readonly node: NodeId;
   readonly sequenceTerminal: NodeId | null;

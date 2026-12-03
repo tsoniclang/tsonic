@@ -13,7 +13,7 @@ import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, Visi
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
@@ -31,7 +31,8 @@ import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportSta
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
 import type { CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedParameterPropertyPlacementOf, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceObjectFieldsOf, CheckedSourceResultHoldingOf, CheckedVariableStorageOf, ReadWriteRootStorageOf, WritableRootStorageOf } from "./contract.js";
-import { checkedBindingKeyOf as bindingKey, checkedImmutableInitializerOf as immutableInitializer, checkedIterationOwnerOf as iterationOwner,
+import { checkedBindingKeyOf as bindingKey, checkedClassBaseSourceOf as classBaseSource,
+  checkedImmutableInitializerOf as immutableInitializer, checkedIterationOwnerOf as iterationOwner,
   checkedMemberStorageOf as memberStorage, checkedReferenceArgumentViewOf as referenceArgument, checkedSourceBindingFieldOf as bindingField, checkedSourceObjectHoldingOf as objectHolding, checkedSourceObjectFieldsOf as objectFields, checkedVariableStorageOf as checkedStorage,
   checkedOptionalReferenceReturnOf as optionalReferenceReturn, checkedSourceResultHoldingOf as resultHolding,
   checkedParameterPropertyPlacementOf as parameterProperty, readWriteRootStorageOf as readWriteStorage, writableRootStorageOf as writableStorage } from "./storage.js";
@@ -62,6 +63,7 @@ export const writableRootStorageOf: WritableRootStorageOf = writableStorage;
 export const readWriteRootStorageOf: ReadWriteRootStorageOf = readWriteStorage;
 export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage;
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticField;
+export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = classBaseSource;
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = classCallQualifier;
 export const classQualifierTerminalOf: ClassQualifierTerminalOf = qualifierTerminal;
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;

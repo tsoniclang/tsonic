@@ -79,10 +79,10 @@ export type CanonicalizeProgram = (
   | { readonly kind: "complete"; readonly mode: "with-evidence"; readonly value: HostProgram; readonly image: ProgramIdentityImage;
       readonly evidence: ProgramEvidence };
 
-export interface ProgramMemberEvidence extends TirMemberEvidence {
+export type ProgramMemberEvidence = TirMemberEvidence & {
   readonly instance: BodyInstance;
   readonly occurrence: TirMemberOccurrence;
-}
+};
 
 export interface ProgramStaticStorageEvidence {
   readonly declaration: ItemNodeRef;

@@ -91,6 +91,7 @@ export interface PendingMember<State> {
   readonly requests: MemberNeeds;
   readonly rule: State;
   readonly inventory: MemberInventory | null;
+  readonly inheritedField?: BindingVector;
 }
 
 export interface MemberSolvePause<Suspension> {
@@ -110,14 +111,14 @@ export interface OfferSolvePause<Suspension> {
   readonly suspension: Suspension;
 }
 
-export type ConstructionSolveRequest = Extract<OfferRequest, { readonly kind: "form-cut" }>
+export type ClassSelectionSolveRequest = Extract<OfferRequest, { readonly kind: "form-cut" }>
   | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest }
   | { readonly kind: "construction-signature"; readonly request: SignatureRequest };
 
-export interface ConstructionSolvePause<Suspension> {
-  readonly kind: "construction";
+export interface ClassSelectionSolvePause<Suspension> {
+  readonly kind: "class-selection";
   readonly occurrence: NodeRef;
-  readonly requests: readonly [ConstructionSolveRequest];
+  readonly requests: readonly [ClassSelectionSolveRequest];
   readonly suspension: Suspension;
 }
 
@@ -132,7 +133,7 @@ export interface IteratorSolvePause<Suspension> {
   readonly suspension: Suspension;
 }
 
-type SolveKind = "member" | "offer" | "construction" | "iteration";
+type SolveKind = "member" | "offer" | "class-selection" | "iteration";
 
 type PendingSolve<Deps, Generated, State, Offer> = { issued: object | null } & (
   { readonly kind: "member"; readonly frame: SolveFrame<Deps, Generated>; readonly pending: PendingMember<State> }
@@ -194,17 +195,17 @@ export function takeOfferSolve<Deps, Continuation>(deps: Deps,
   return state.kind === "offer" ? state.continuation : badPause("offer");
 }
 
-export function issueConstructionSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: ConstructionSolveRequest,
-  continuation: Continuation): ConstructionSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
-  const state: PendingSolve<Deps, never, never, Continuation> = { kind: "construction", deps, continuation, issued: null };
+export function issueClassSelectionSolve<Deps, Continuation>(deps: Deps, occurrence: NodeRef, request: ClassSelectionSolveRequest,
+  continuation: Continuation): ClassSelectionSolvePause<SolveSuspension<Deps, never, never, Continuation>> {
+  const state: PendingSolve<Deps, never, never, Continuation> = { kind: "class-selection", deps, continuation, issued: null };
   return SolveSuspension.issue(authority, state,
-    (suspension: SolveSuspension<Deps, never, never, Continuation>) => ({ kind: "construction", occurrence, requests: [request], suspension }));
+    (suspension: SolveSuspension<Deps, never, never, Continuation>) => ({ kind: "class-selection", occurrence, requests: [request], suspension }));
 }
 
-export function takeConstructionSolve<Deps, Continuation>(deps: Deps,
-  pause: ConstructionSolvePause<SolveSuspension<Deps, never, never, Continuation>>): Continuation {
-  const state = SolveSuspension.take(authority, "construction", pause.suspension, pause, deps);
-  return state.kind === "construction" ? state.continuation : badPause("construction");
+export function takeClassSelectionSolve<Deps, Continuation>(deps: Deps,
+  pause: ClassSelectionSolvePause<SolveSuspension<Deps, never, never, Continuation>>): Continuation {
+  const state = SolveSuspension.take(authority, "class-selection", pause.suspension, pause, deps);
+  return state.kind === "class-selection" ? state.continuation : badPause("class-selection");
 }
 
 export function issueIteratorSolve<Deps, Continuation>(deps: Deps, request: IteratorSolveRequest,
@@ -227,6 +228,6 @@ function badPause(kind?: SolveKind): never {
     message: kind === undefined ? "ResumeSolveGroup: only the actual solve can issue a suspension."
       : kind === "member" ? "ResumeSolveGroup: resume the active member contribution once in its actual solve."
       : kind === "offer" ? "ResumeSolveGroup: resume the active authored offer once in its own solve."
-      : kind === "construction" ? "ResumeSolveGroup: resume the active constructor selection once in its own solve."
+      : kind === "class-selection" ? "ResumeSolveGroup: resume the active class selection once in its own solve."
       : "ResumeSolveGroup: resume the active iterator selection once in its own solve." });
 }

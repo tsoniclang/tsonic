@@ -12,13 +12,13 @@ import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import { checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypeTerm } from "../ir-types/contract.js";
-import { encodeKey } from "../ids/index.js";
+import { encodeKey, tyId } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
-import { issueMemberSolve, takeConstructionSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { issueMemberSolve, takeClassSelectionSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
-import { selectConstructionTarget } from "./construction-target.js";
+import { selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
@@ -50,12 +50,12 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
       return callerDefect(RESUME, "iteration must receive its actual next selected call answer");
     return pending.resume(answer);
   }
-  if (paused.kind === "construction") {
-    const pending = takeConstructionSolve(deps, paused);
+  if (paused.kind === "class-selection") {
+    const pending = takeClassSelectionSolve(deps, paused);
     const answer = answers[0];
     if (answers.length !== 1 || answer === undefined
       || (answer.kind !== "construction-signature" && answer.kind !== "heritageOf") || answer.kind !== paused.requests[0].kind)
-      return callerDefect(RESUME, "construction must receive its actual next heritage or signature answer");
+      return callerDefect(RESUME, "class selection must receive its actual next heritage or signature answer");
     return pending.resume(answer);
   }
   if (paused.kind === "offer") {
@@ -90,6 +90,12 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
 type Frame<State> = SolveFrame<InferDeps<State>, GroupConstraints>;
 type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 type MemberStep<State> = MemberRuleStep<MemberRuleCompletion, State>;
+type MemberEvaluation<State> = MemberStep<State> | Result<never>;
+interface InheritedMemberPressure<State> {
+  readonly kind: "inherited-member-pressure";
+  readonly start: (earned: () => readonly Diagnostic[],
+    resume: (value: MemberEvaluation<State>, inheritedField: BindingVector | null) => Step<State>) => Step<State>;
+}
 
 function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: GroupConstraints, unit: UnitRequest): Step<State> {
   const sets = generated.constraints;
@@ -230,7 +236,8 @@ function decide<State>(frame: Frame<State>, set: ConstraintSet, index: number, d
 }
 
 function finishContribution<State>(frame: Frame<State>, index: number, item: Enumerated, evaluated: Result<ContributionOutcome | DetectedFlowContribution>,
-  inventory: MemberInventory | null, target: ConstructionTarget | null = null, accessors: AppliedAccessorSelection | null = null): Step<State> | null {
+  inventory: MemberInventory | null, target: ConstructionTarget | null = null, accessors: AppliedAccessorSelection | null = null,
+  inheritedField: BindingVector | null = null): Step<State> | null {
   const { diagnostics, contributionBounds, bounds, memberInventories, remainingBounds, ready } = frame;
   if (evaluated.kind === "refused") return refused(...diagnostics, ...evaluated.diagnostics);
   diagnostics.push(...evaluated.diagnostics);
@@ -257,7 +264,10 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
         return ruleDefect("a selected member must retain its completed receiver inventory");
       if (!take(frame, 1)) return exhausted(frame);
       const occurrence = item.reached.constraint.occurrence;
-      const ready: ReadyMemberSelection = accessors === null ? { occurrence, inventory } : { occurrence, inventory, accessors };
+      if (inheritedField !== null && (accessors !== null || outcome.decision.member.location.kind !== "data"))
+        return ruleDefect("an inherited field must retain its actual physical storage role");
+      const ready: ReadyMemberSelection = inheritedField !== null ? { occurrence, inventory, inheritedField }
+        : accessors === null ? { occurrence, inventory } : { occurrence, inventory, accessors };
       memberInventories.push(ready);
     }
     if (outcome.decision.kind === "construct") {
@@ -357,10 +367,11 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
 }
 
 function pauseMember<State>(frame: Frame<State>, step: Extract<MemberStep<State>, { readonly kind: "paused" }>,
-  position: number, index: number, item: Enumerated, inventory: MemberInventory | null): Step<State> {
+  position: number, index: number, item: Enumerated, inventory: MemberInventory | null, inheritedField: BindingVector | null = null): Step<State> {
   const earned = [...frame.diagnostics, ...step.earned];
   frame.diagnostics = [];
-  const pending = { position, index, requests: step.requests, rule: step.paused, inventory };
+  const pending = { position, index, requests: step.requests, rule: step.paused, inventory,
+    ...(inheritedField === null ? null : { inheritedField }) };
   return { kind: "paused", earned, requests: step.requests,
     paused: issueMemberSolve(frame, pending, item.reached.constraint.occurrence) };
 }
@@ -375,9 +386,9 @@ function resumeMember<State>(deps: InferDeps<State>, paused: Extract<InferPaused
   const next = deps.rules.resumeMember(pending.rule, actual, { typeWork: deps.typeWork, unit: frame.unit });
   const held = actual.find(answer => answer.kind === "membersOf")?.value ?? pending.inventory;
   const item = present(frame.enumerated[pending.index], "the paused atomic contribution");
-  if (next.kind === "paused") return pauseMember(frame, next, pending.position, pending.index, item, held);
+  if (next.kind === "paused") return pauseMember(frame, next, pending.position, pending.index, item, held, pending.inheritedField ?? null);
   const accessors = next.value.kind === "ok" && next.value.value.kind === "accessor" ? next.value.value.accessors : null;
-  return finishContribution(frame, pending.index, item, contributionOf(next.value), held, null, accessors)
+  return finishContribution(frame, pending.index, item, contributionOf(next.value), held, null, accessors, pending.inheritedField ?? null)
     ?? continueSolve(frame, pending.position + 1);
 }
 
@@ -438,6 +449,17 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       }, complete, failure => refused(...frame.diagnostics, ...failure.diagnostics));
     }
     const evaluated = evaluate(frame, item, reads);
+    if (evaluated.kind === "inherited-member-pressure") {
+      const owned = item;
+      return evaluated.start(() => {
+        const earned = frame.diagnostics;
+        frame.diagnostics = [];
+        return earned;
+      }, (answer, inheritedField) => answer.kind === "paused" ? pauseMember(frame, answer, position, task.index, owned, null, inheritedField)
+        : finishContribution(frame, task.index, owned, answer.kind === "done" ? contributionOf(answer.value) : answer,
+          null, null, null, inheritedField)
+          ?? continueSolve(frame, position + 1));
+    }
     if (evaluated.kind === "construction-target-pressure") {
       const reached = item.reached;
       if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
@@ -670,7 +692,8 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure | ConstructionTargetPressure {
+  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution>
+  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const settledType = (term: TypeTerm) => term.kind === "open" ? reads.find(variable => variable.variable === term.variable)?.value.type : undefined;
@@ -702,6 +725,17 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           : null;
       const stop = admitTypePublicationStep(deps.typeWork, 0);
       if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, origin, unit);
+      const complete = (bound: BoundMemberStorage | null): MemberEvaluation<State> => {
+        let checkedRead: TyId | null = null;
+        if (bound !== null && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+          const read = node.tsonic.value.views.read;
+          if (read.kind === "available") checkedRead = read.value;
+        }
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: bound, checkedRead, method: null },
+          { typeWork: deps.typeWork, unit });
+      };
       let boundStorage: BoundMemberStorage | null = null;
       if (staticField !== null) {
         const definition = staticField.field.owner;
@@ -717,6 +751,46 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const paid = admitTypePublicationStep(deps.typeWork, 1 + declaration.length, 1);
         if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, origin, unit);
         const scope = deps.bindingScopeOf(declaration);
+        const inheritedFrom = storage.inheritedFrom;
+        if (inheritedFrom !== undefined) {
+          if (reads.some(value => value.error !== null)) return complete(null);
+          const receiver = readType(deps.types, storage.receiver);
+          let instance = storage.receiver;
+          if (receiver.kind === "self" && receiver.owner === storage.declaration) {
+            const entered = admitTypePublicationStep(deps.typeWork, 1 + receiver.owner.length, 4);
+            if (entered !== null) return refuseTypeConstruction(deps.typeWork, entered, origin, unit);
+            const lexicalScope = deps.bindingScopeOf(receiver.owner);
+            const table = viewTypes(deps.types);
+            const terms: TypeTerm[] = [];
+            const arguments_: TyId[] = [];
+            for (const parameter of lexicalScope.classParameters) {
+              const row = admitTypePublicationStep(deps.typeWork, 1 + parameter.length, 2);
+              if (row !== null) return refuseTypeConstruction(deps.typeWork, row, origin, unit);
+              arguments_.push(tyId(table.terms.length + terms.length));
+              terms.push({ kind: "param", parameter });
+            }
+            const root = terms.length;
+            terms.push({ kind: "declared", definition: receiver.owner, facet: "instance", extent: null, arguments: arguments_ });
+            const graph = internTypeGraph({ types: deps.types, work: deps.typeWork }, {
+              typeBase: table.terms.length, signatureBase: table.signatures.length, terms, signatures: [],
+            });
+            if (graph.kind !== "complete") return refuseTypeConstruction(deps.typeWork, graph, origin, unit);
+            instance = present(graph.value.types[root], "the lexical class application");
+          } else if (receiver.kind !== "declared" || receiver.facet !== "instance" || receiver.definition !== storage.declaration)
+            return callerDefect(PORT, "an inherited field needs its actual held class instance");
+          const start = admitTypePublicationStep(deps.typeWork, 1 + inheritedFrom.length, 2);
+          if (start !== null) return refuseTypeConstruction(deps.typeWork, start, origin, unit);
+          return { kind: "inherited-member-pressure", start: (earned, resume) =>
+            selectAppliedClass(deps, constraint.occurrence, origin, unit, instance, storage.declaration, inheritedFrom,
+              constraint.bindings, earned, (_terminal, bindings) => {
+                const scoped = projectBindingScope(bindings, scope, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+                if (scoped.kind === "resource-stop") return resume(refuseTypeConstruction(deps.typeWork, scoped.stop, origin, unit), null);
+                if (scoped.value === null) return callerDefect(PORT, "an inherited field needs its actual declaring scope");
+                const retained = admitTypePublicationStep(deps.typeWork, 1, 2);
+                if (retained !== null) return resume(refuseTypeConstruction(deps.typeWork, retained, origin, unit), null);
+                return resume(complete({ field: storage, bindings: scoped.value }), scoped.value);
+              }) };
+        }
         let supplied: BindingVector = constraint.bindings;
         if (storage.parent === null) {
           const receiver = readType(deps.types, storage.receiver);
@@ -747,15 +821,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         if (scoped.value === null) return callerDefect(PORT, "a native field needs its actual selected declaration scope");
         boundStorage = { field: storage, bindings: scoped.value };
       }
-      let checkedRead: TyId | null = null;
-      if ((storage !== null || staticField !== null) && constraint.access === "read" && node?.kind === "PropertyAccessExpression" && node.tsonic.role === "value") {
-        const stopped = admitTypePublicationStep(deps.typeWork);
-        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
-        const read = node.tsonic.value.views.read;
-        if (read.kind === "available") checkedRead = read.value;
-      }
-      return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: boundStorage, checkedRead, method: null },
-        { typeWork: deps.typeWork, unit });
+      return complete(boundStorage);
     }
     case "index": return deps.rules.constraints.index.evaluate({ ...common, constraint: item.reached.constraint, origin: item.reached.origin });
     case "eq": return deps.rules.constraints.eq.evaluate({ ...common, constraint: item.reached.constraint });

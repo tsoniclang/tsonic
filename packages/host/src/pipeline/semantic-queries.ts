@@ -318,7 +318,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
-    if (paused.state.kind === "construction") {
+    if (paused.state.kind === "class-selection") {
       const actual = answers.map(answer => !("part" in answer) && (answer.kind === "heritageOf" || answer.kind === "construction-signature")
         ? answer : fail("Construction must consume its actual lexical producer answer."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,

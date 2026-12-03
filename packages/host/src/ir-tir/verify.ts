@@ -6,8 +6,8 @@ import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutCo
   checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
-import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
-import { admitMemberKeyEncoding, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
+import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
+import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf,
   optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
@@ -1856,6 +1856,26 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     return unadmittedMemberKey === null;
   };
   const payNumericKey = (key: MemberKey) => key.kind !== "number" || admitMemberKeyEncoding(key, keyWork);
+  const checkInheritedField = (node: TirNode, owner: DefId | undefined,
+    selected: BindingVector, ready: BindingVector | undefined): Stop | null => {
+    if (owner === undefined && ready === undefined) return null;
+    if (owner === undefined || ready === undefined) {
+      emit("binding-vector-complete", node, "An inherited field needs its independent declaring class bindings.");
+      return null;
+    }
+    const stopped = admit({ kind: "bindings", bindings: ready })
+      ?? (selected === ready ? null : admit({ kind: "bindings", bindings: selected }));
+    if (stopped !== null) return stopped;
+    const self = ready.selfBindings.at(-1);
+    const payload = admit({ kind: "row" });
+    if (payload !== null) return payload;
+    const instance = self?.kind === "bound" ? input.types.terms[self.type] : undefined;
+    if (self?.kind !== "bound" || self.owner !== owner || instance?.kind !== "declared"
+      || instance.definition !== owner || instance.facet !== "instance" || instance.extent !== null
+      || selected !== ready && bindingVectorKey(selected) !== bindingVectorKey(ready))
+      emit("binding-vector-complete", node, "An inherited field must retain the actual applied declaring class bindings.");
+    return null;
+  };
   for (const member of structure.selectedMembers) {
     const paid = admit({ kind: "member", instance, occurrence: member.occurrence });
     if (paid !== null) return { kind: "resource-stop", stop: paid };
@@ -1941,6 +1961,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
           },
         }) : null;
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      const inherited = checkInheritedField(element, holding?.inheritedFrom, binding.field.decision.bindings, evidence?.inheritedField);
+      if (inherited !== null) return { kind: "resource-stop", stop: inherited };
       if (holding === null || holding.receiver !== table?.receiver || primary !== holding.field
         || location.kind !== "data" || location.receiver !== "by-reference" || location.check.kind !== "none"
         || binding.field.getter !== null || binding.field.setter !== null)
@@ -1986,6 +2008,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const holding = location.kind === "static" ? null : fields.field(original);
       const stopped = fields.stop();
       if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      const inherited = checkInheritedField(member.node, holding?.inheritedFrom, member.decision.bindings, evidence?.inheritedField);
+      if (inherited !== null) return { kind: "resource-stop", stop: inherited };
       if (holding !== null) {
         let sameReceiver = table?.receiver === holding.receiver;
         if (!sameReceiver && table !== null && body.bindings.kind === "instantiated") {

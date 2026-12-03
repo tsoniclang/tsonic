@@ -2330,7 +2330,7 @@ test("new expressions contribute the solved inputs and independent checked const
     const bases = [];
     let firstResume = null;
     let step = wiring.infer.solveGroup(instrumented, group, ready, unit);
-    while (step.kind === "paused" && step.paused.kind === "construction") {
+    while (step.kind === "paused" && step.paused.kind === "class-selection") {
       const [pending] = step.requests;
       requests.push(pending);
       const query = pending.kind === "heritageOf" ? program.queries.heritageOf : program.queries.declaredSignatureOf;
@@ -2369,7 +2369,7 @@ test("new expressions contribute the solved inputs and independent checked const
       assert.notEqual(target.instance, actual.selection.instance);
       assert.equal(target.signature.parameters[0].type, result.arguments[0]);
       assert.notEqual(target.bindings.classBindings[0].parameter, requests[0].request.bindings.classBindings[0].parameter);
-      assert.throws(firstResume, /resume the active constructor selection once/u);
+      assert.throws(firstResume, /resume the active class selection once/u);
       const cross = wiring.infer.solveGroup(deps, group, ready, unit);
       assert.equal(cross.kind, "paused");
       const [firstRequest] = cross.requests;
