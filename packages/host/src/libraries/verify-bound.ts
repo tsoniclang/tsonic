@@ -1,8 +1,9 @@
 import type { LibraryRoleEntry } from "../snapshot/contract.js";
 import type { LibraryExportIdentity } from "../ids/contract.js";
-import type { LibrarySignature, BoundLibraries, Libraries, LibraryRoleVerificationContext } from "./contract.js";
+import type { BoundLibraries, Libraries, LibraryRoleVerificationContext } from "./contract.js";
 import { catalogueIndex, checkLibraryCatalogue, compareExports, exportKey, orderedViolations, violation } from "./verify-catalogue.js";
 import { validateAuthoredSummary } from "./verify-summaries.js";
+import type { CallbackInventories } from "./verify-summaries.js";
 import type { LibraryViolation } from "./verify-catalogue.js";
 
 export function checkBoundLibraries(libraries: BoundLibraries,
@@ -55,7 +56,7 @@ export function checkBoundLibraries(libraries: BoundLibraries,
 export function checkLibraries(libraries: Libraries, context: LibraryRoleVerificationContext): readonly LibraryViolation[] {
   const output: LibraryViolation[] = [...checkBoundLibraries(libraries, context)];
   const index = catalogueIndex({ sources: libraries.sources });
-  const callbacks = new Map<string, readonly LibrarySignature[]>();
+  const callbacks: CallbackInventories = new Map();
   let previous: LibraryExportIdentity | null = null;
   for (const admitted of libraries.guarantees) {
     const identity = admitted.statement.identity;

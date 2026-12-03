@@ -2,10 +2,11 @@ import type { DefId, LibraryExportIdentity } from "../ids/contract.js";
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { LibraryAuthoredSummary } from "../snapshot/contract.js";
-import type { AdmitGuarantees, AdmittedNativeGuarantee, BoundLibraries, Libraries, LibrarySignature } from "./contract.js";
+import type { AdmitGuarantees, AdmittedNativeGuarantee, BoundLibraries, Libraries } from "./contract.js";
 import { catalogueIndex, compareExports, exportKey } from "./verify-catalogue.js";
 import type { CatalogueIndex, LibraryViolation } from "./verify-catalogue.js";
 import { validateAuthoredSummary } from "./verify-summaries.js";
+import type { CallbackInventories } from "./verify-summaries.js";
 
 function diagnostic(identity: LibraryExportIdentity): Diagnostic {
   const rendered = "TSONIC_LIBRARY_SUMMARY_BINDING_INVALID";
@@ -31,7 +32,7 @@ export function admitIndexedGuarantees(bound: BoundLibraries, index: CatalogueIn
   }
   const diagnostics: Diagnostic[] = [];
   const guarantees: AdmittedNativeGuarantee[] = [];
-  const callbacks = new Map<string, readonly LibrarySignature[]>();
+  const callbacks: CallbackInventories = new Map();
   const ordered = [...statements.values()].sort((left, right) => compareExports(left.statement.identity, right.statement.identity));
   for (const group of ordered) {
     const statement = group.statement;

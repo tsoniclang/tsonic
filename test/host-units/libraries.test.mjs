@@ -1493,6 +1493,39 @@ test("callbacks require every callable alternative to admit the inner parameter 
     finding("authored-summary-parameter-range", summarySite(badIdentity, "callback", 0), "callback", encodeKey(0))]);
 });
 
+test("callback claims distinguish scalar-only inventories from opaque and callable alternatives", () => {
+  const module = identity();
+  const selected = exportIdentity(module, "export", null, "signature");
+  const callbackSite = summarySite(selected, "callback", 0);
+  const callback = { parameterIndex: 0, timing: "synchronous", rejection: null, inputs: [] };
+  const inspect = (shapes, claim = callback) => {
+    const types = shapes.map((shape, id) => ({ id, ...shape }));
+    const formal = { name: "candidate", type: types.length - 1, passingMode: "by-value",
+      optional: false, rest: false, defaultType: null };
+    const endpoint = signature({ parameters: [formal] });
+    const exported = declaration({ signatures: [endpoint] });
+    const input = catalogue([moduleValue({ types, exports: [exported] })]);
+    return product.verifyAuthoredSummaries(input, [authoredSummary(selected, { callbacks: [claim] })]);
+  };
+  const noncallable = finding("authored-summary-callback-formal-callable", callbackSite, encodeKey(0));
+  const scalar = { kind: "boolean" };
+  const callable = { kind: "function", signature: signature({ id: "zero-argument" }) };
+  const primitives = ["boolean", "void", "never", "absence", "string", "number", "bigint"].map(kind => ({ kind }));
+  for (const type of [...primitives, { kind: "source-primitive", name: "int64" },
+    { kind: "literal", value: { kind: "boolean", value: true } }]) {
+    assert.deepEqual(inspect([type]), [noncallable], type.kind);
+  }
+  assert.deepEqual(inspect([scalar, { kind: "absence" }, { kind: "union", types: [0, 1] }]), [noncallable]);
+  assert.deepEqual(inspect([scalar, { kind: "any" }, { kind: "intersection", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([scalar, { kind: "union", types: [] }, { kind: "union", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([scalar, callable, { kind: "union", types: [0, 1] }]), []);
+  assert.deepEqual(inspect([callable]), []);
+  const outOfRange = finding("authored-summary-parameter-range", callbackSite, "callback", encodeKey(0));
+  const withRejection = { ...callback, rejection: 0 };
+  assert.deepEqual(inspect([callable], withRejection), [outOfRange]);
+  assert.deepEqual(inspect([scalar], withRejection), expectedSummaryOrder([noncallable, outOfRange]));
+});
+
 test("all unused required/optional/default/rest formals retain dense identities, origins and no-flow rows", async () => {
   const module = identity();
   const summary = authoredSummary(exportIdentity(module, "export", null, "signature"));

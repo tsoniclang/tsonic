@@ -215,6 +215,7 @@ export type LibraryRule =
   | "authored-summary-identity-resolves" | "authored-summaries-order" | "authored-summary-identity-unique"
   | "authored-summary-id-dense" | "authored-summary-reference-resolves" | "authored-summary-path-parent-precedes"
   | "authored-summary-parameter-range" | "authored-summary-capture-range" | "authored-summary-site-integral"
+  | "authored-summary-callback-formal-callable"
   | "authored-summary-producer-unique" | "authored-summary-origins-order" | "authored-summary-effects-order"
   | "summary-binding-definition-exact";
 

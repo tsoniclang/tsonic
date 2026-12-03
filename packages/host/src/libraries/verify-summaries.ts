@@ -27,9 +27,12 @@ function producerData(producer: LibrarySummaryProducer): readonly KeyData[] {
   }
 }
 
-function callbackSignatures(entry: ExportEntry, parameter: number,
-  cache: Map<string, readonly LibrarySignature[]>): readonly LibrarySignature[] {
-  const formal = entry.signature?.parameters[parameter];
+type CallbackInventory = readonly LibrarySignature[] | "noncallable";
+export type CallbackInventories = Map<string, CallbackInventory>;
+
+function callbackInventory(entry: ExportEntry, parameter: number, cache: CallbackInventories): CallbackInventory {
+  const parameters = entry.signature?.parameters;
+  const formal = parameters !== undefined && ordinal(parameter, parameters.length) ? parameters[parameter] : undefined;
   if (formal === undefined) return [];
   const key = encodeKey([moduleIdentityData(entry.module.identity), formal.type]);
   const previous = cache.get(key);
@@ -37,22 +40,43 @@ function callbackSignatures(entry: ExportEntry, parameter: number,
   const work: LibraryTypeId[] = [formal.type];
   const visited = new Set<LibraryTypeId>();
   const signatures: LibrarySignature[] = [];
+  let scalar = false;
+  let unresolved = false;
   for (const identifier of work) {
     if (visited.has(identifier)) continue;
     visited.add(identifier);
     const type = entry.module.types[identifier];
-    if (type === undefined) continue;
-    if (type.kind === "function") signatures.push(type.signature);
-    if (type.kind === "union" || type.kind === "intersection") {
-      for (const child of type.types) work.push(child);
+    if (type === undefined) {
+      unresolved = true;
+      continue;
+    }
+    switch (type.kind) {
+      case "function":
+        signatures.push(type.signature);
+        break;
+      case "union": case "intersection": {
+        const children = type.types;
+        if (children.length === 0) unresolved = true;
+        for (const child of children) work.push(child);
+        break;
+      }
+      case "void": case "never": case "absence": case "boolean": case "string": case "number": case "bigint":
+      case "source-primitive": case "literal":
+        scalar = true;
+        break;
+      case "any": case "unknown": case "object": case "source-global": case "type-parameter":
+      case "array": case "tuple": case "provider-ref":
+        unresolved = true;
+        break;
     }
   }
-  cache.set(key, signatures);
-  return signatures;
+  const inventory: CallbackInventory = scalar && !unresolved && signatures.length === 0 ? "noncallable" : signatures;
+  cache.set(key, inventory);
+  return inventory;
 }
 
 export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: CatalogueIndex,
-  output: LibraryViolation[], callbacks: Map<string, readonly LibrarySignature[]>): boolean {
+  output: LibraryViolation[], callbacks: CallbackInventories): boolean {
   const initial = output.length;
   const site = (table: "projection" | "producer" | "origins" | "boundary" | "parameter" | "capture" |
     "write" | "retention" | "callback", position: number | null): LocatedSite =>
@@ -239,9 +263,13 @@ export function validateAuthoredSummary(summary: LibraryAuthoredSummary, index: 
     }
     previousCallback = callback.parameterIndex;
     if (entry !== undefined && entry !== null) {
-      const signatures = callbackSignatures(entry, callback.parameterIndex, callbacks);
+      const inventory = callbackInventory(entry, callback.parameterIndex, callbacks);
+      if (inventory === "noncallable") {
+        output.push(violation("authored-summary-callback-formal-callable", owner, encodeKey(callback.parameterIndex)));
+      }
       const targetParameter = (value: number): void => {
-        if (!integral(value) || signatures.length === 0 || signatures.some(signature => value >= signature.parameters.length)) {
+        if (!integral(value) || inventory === "noncallable" || inventory.length === 0 ||
+          inventory.some(signature => value >= signature.parameters.length)) {
           output.push(violation("authored-summary-parameter-range", owner, "callback", encodeKey(value)));
         }
       };
@@ -266,7 +294,7 @@ export function checkAuthoredSummaries(catalogue: LibraryCatalogue,
   declared: readonly LibraryAuthoredSummary[]): readonly LibraryViolation[] {
   const output: LibraryViolation[] = [...checkLibraryCatalogue(catalogue)];
   const index = catalogueIndex(catalogue);
-  const callbacks = new Map<string, readonly LibrarySignature[]>();
+  const callbacks: CallbackInventories = new Map();
   const identities = new Set<string>();
   let previous: LibraryAuthoredSummary | null = null;
   for (const summary of declared) {
