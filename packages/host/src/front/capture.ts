@@ -5906,12 +5906,23 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
       return throwInvariant(invariant("The selected class must retain its actual authored declaration."));
     classOwner = requiredCallReference(scope, classDeclaration);
     if (classOwner === null) return null;
-    const declaredParameters = ast.typeParameters(classDeclaration);
-    if (selectedClass.typeArguments.length !== declaredParameters.length)
-      return throwInvariant(invariant("The selected class must retain every actual declared type argument."));
-    const captured = vector("class", selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
-    if (captured === null) return null;
-    classArguments = captured;
+    const qualifier = application.kind === "call" ? application.receiver : undefined;
+    let valueFacet = false;
+    if (qualifier !== undefined) {
+      if (!admit(scope, "edges")) return null;
+      const type = qualifier.type;
+      const symbol = scope.checker.getTypeSymbol(type);
+      valueFacet = symbol !== undefined && scope.checker.getSymbolValueDeclaration(symbol) === classDeclaration
+        && scope.checker.getTypeOfSymbol(symbol) === type;
+    }
+    if (!valueFacet) {
+      const declaredParameters = ast.typeParameters(classDeclaration);
+      if (selectedClass.typeArguments.length !== declaredParameters.length)
+        return throwInvariant(invariant("The selected class must retain every actual declared type argument."));
+      const captured = vector("class", selectedClass.typeArguments, constructor ? authored : [], declaredParameters, constructor ? parameters : null);
+      if (captured === null) return null;
+      classArguments = captured;
+    }
   }
   const arguments_ = vector("signature", nativeArguments, constructor ? [] : authored, originalNodes, constructor ? null : parameters);
   if (arguments_ === null) return null;

@@ -63,8 +63,8 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     return fail("a selected class application must retain the actual checked receiver class");
   const staticReceiver = term.kind === "declared" && term.facet === "value";
   const arguments_ = application.classArguments;
-  if (term.kind === "declared" && !staticReceiver && arguments_.length !== term.arguments.length)
-    return fail("a selected class application must retain every actual checked receiver argument");
+  if (term.kind === "declared" && arguments_.length !== term.arguments.length || staticReceiver && arguments_.length !== 0)
+    return fail("a selected class application must retain its actual checked receiver argument inventory");
   const scope = admitTypePublicationStep(typeWork, 3 + owner.length + member.length);
   if (scope !== null) return scope;
   const declaration = sourceOccurrence(deps, original);
@@ -75,7 +75,7 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
   if (reserve !== null) return reserve;
   const classBindings: TypeBinding[] | null = fullScope ? [] : null;
   for (let index = 0; index < arguments_.length; index += 1) {
-    const read = admitTypePublicationStep(typeWork, 6, classBindings !== null && !staticReceiver ? 1 : 0);
+    const read = admitTypePublicationStep(typeWork, 6, classBindings === null ? 0 : 1);
     if (read !== null) return read;
     const argument = arguments_[index];
     if (argument === undefined || argument.scope !== "local" || argument.argument.kind !== "available"
@@ -99,9 +99,9 @@ export function projectReceiverBindings(conversion: TypeConversion, application:
     const selected = image.value.type;
     const actual = readType(deps.types, selected);
     if (term.kind === "self" ? actual.kind !== "param" || actual.parameter !== parameter
-      : !staticReceiver && term.arguments[index] !== selected)
+      : term.arguments[index] !== selected)
       return fail("a receiver class argument must agree with its actual checked receiver type");
-    if (!staticReceiver) classBindings?.push({ kind: "bound", parameter, type: selected });
+    classBindings?.push({ kind: "bound", parameter, type: selected });
   }
   if (classBindings === null) return unavailable();
   return { kind: "complete", value: { kind: "available", value: { classBindings,

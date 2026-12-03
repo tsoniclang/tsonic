@@ -1522,6 +1522,71 @@ test("construction and method selections retain distinct class and signature bin
   assert.deepEqual(defaulted.classArguments[0].defaultTypeNode, { module, node: owner.typeParameters.nodes[0].defaultType.id });
 });
 
+test("a generic class value contributes no instance bindings to its selected static method", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `
+    class Box<Item> {
+      constructor(item:Item) {}
+      static choose<Value>(value:Value):Value { return value; }
+      choose(value:Item):Item { return value; }
+    }
+    export function direct(flag:boolean):boolean { return Box.choose<boolean>(flag); }
+    export function held(box:typeof Box, value:string):string { return box.choose<string>(value); }
+    export function instance(box:Box<boolean>, flag:boolean):boolean { return box.choose(flag); }
+  `;
+  const { raw, checked, interner, definitions, exports: exported } = fixture.checkedModuleOf(source);
+  const [owner, direct, held, instance] = checked.tree.statements.nodes;
+  const [, staticMethod, instanceMethod] = owner.members.nodes;
+  const binder = fixture.types.readSignature(interner, staticMethod.tsonic.signatures[0].signature).typeParameters[0].declaration;
+  const at = callable => {
+    const node = callable.body.statements.nodes[0].expression;
+    const application = node.tsonic.application.value;
+    const rawCall = raw.calls.find(row => row.invocation.node === node.id);
+    const selected = raw.types.candidates[rawCall.candidates].candidates[0];
+    const original = checked.bodies.find(body => body.body === callable.tsonic.body).candidateLists[application.candidates.value].candidates[0];
+    assert.deepEqual(selected.application.receiver, { module: checked.module, node: node.expression.expression.id });
+    assert.equal(application.receiver, node.expression.expression.id);
+    return { node, application, rawCall, selected, original };
+  };
+  const statics = [at(direct), at(held)];
+  const actualInstance = at(instance);
+  const values = statics.map(({ node, application, selected, original }) => {
+    assert.deepEqual(selected.application.classOwner, { module: checked.module, node: owner.id });
+    assert.deepEqual(selected.application.classArguments, []);
+    assert.equal(selected.application.signatureArguments[0].explicitTypeNode.node, node.typeArguments.nodes[0].id);
+    assert.equal(original.declaration, staticMethod.tsonic.definition);
+    assert.equal(original.bindings.kind, "available");
+    const { classBindings, methodBindings, selfBindings } = original.bindings.value;
+    assert.deepEqual(classBindings, []);
+    assert.deepEqual(selfBindings, []);
+    assert.deepEqual(methodBindings, [{ kind: "bound", parameter: binder, type: application.typeArguments[0] }]);
+    const receiver = fixture.types.readType(interner, node.expression.expression.tsonic.value.views.read.value);
+    assert.deepEqual([receiver.kind, receiver.facet, receiver.definition], ["declared", "value", owner.tsonic.definition]);
+    return application.typeArguments[0];
+  });
+  assert.notEqual(values[0], values[1]);
+  assert.equal(actualInstance.original.declaration, instanceMethod.tsonic.definition);
+  assert.equal(actualInstance.selected.application.classArguments.length, 1);
+  const instanceArgument = actualInstance.selected.application.classArguments[0];
+  assert.deepEqual(instanceArgument.parameter, { module: checked.module, node: owner.typeParameters.nodes[0].id });
+  const instanceReceiver = fixture.types.readType(interner, actualInstance.node.expression.expression.tsonic.value.views.read.value);
+  assert.deepEqual([instanceReceiver.kind, instanceReceiver.facet, instanceReceiver.definition, instanceReceiver.arguments],
+    ["declared", "instance", owner.tsonic.definition, [values[0]]]);
+
+  const first = statics[0];
+  const misplaced = { ...first.selected.application, classArguments: new Proxy(actualInstance.selected.application.classArguments, {
+    get(target, key, receiver) {
+      if (key === "0") assert.fail("a value facet must not open an instance binding row");
+      return Reflect.get(target, key, receiver);
+    },
+  }) };
+  const crossed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => list.id !== first.rawCall.candidates
+    ? list : { ...list, candidates: [{ ...first.selected, application: misplaced }] }) } };
+  const deps = fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source);
+  assert.throws(() => lowerSingleCheckedModule(fixture.front, { ...deps, exportsOf: () => exported }, crossed),
+    /actual checked receiver argument inventory/u);
+});
+
 test("a rejected constructor retains the actual class, binding and original diagnostic", async () => {
   const fixture = await loadFrontFixture();
   const { deps, program, module } = fixture.openedModule(`
