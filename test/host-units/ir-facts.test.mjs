@@ -155,7 +155,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       const contents = (value, account) => {
         const violations = [];
         const stop = verifyProjectedCellContents(value.arena, owner, proof, value.contentsOnReturn, value.contentsOnUnwind,
-          value, violations, account);
+          value, violations, context, account);
         return stop ?? { kind: "complete", violations };
       };
       assert.deepEqual(completeVerification(contents(candidate, verificationAccount())), []);

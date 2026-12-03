@@ -272,8 +272,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const value = valueKind(deps, place.storage);
       const stop = accountFailure(account);
       if (stop !== null) return stop;
-      if (value !== "primitive" && value !== "primitive-optional")
-        return bodyFrontier("A reference-valued parameter field needs its actual retained reference and projected contents.");
+      if (value !== "primitive" && value !== "primitive-optional" && value !== "reference" && value !== "reference-optional")
+        return bodyFrontier("A parameter field store needs its actual selected value representation.");
       const spelling = name.text;
       const retained = chargeWork(account, spelling.length + field.owner.length) ?? chargeResultEntries(account, 12);
       if (retained !== null) return retained;
@@ -284,9 +284,9 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           read: null, write: place.storage, getter: null, setter: null },
         getter: null, setter: null,
       };
-      const optional = value === "primitive-optional";
-      places.set(place.id, { holder: holder.id, kind: "field", member, value: optional ? "scalar-optional" : "scalar", sourceReference: false, initializes: true });
-      includesAbsence ||= optional;
+      const holding = value === "primitive" ? "scalar" : value === "primitive-optional" ? "scalar-optional" : value;
+      places.set(place.id, { holder: holder.id, kind: "field", member, value: holding, sourceReference: false, initializes: true });
+      includesAbsence ||= holding === "scalar-optional" || holding === "reference-optional";
       references.add(holder.id);
       continue;
     }

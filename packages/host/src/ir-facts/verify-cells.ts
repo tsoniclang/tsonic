@@ -474,9 +474,41 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
 export function verifyProjectedCellContents(arena: RelationalArena, owner: RelationalOwner,
   completed: readonly ProjectedCellProof[] | null, onReturn: readonly SummaryWrite[], onUnwind: readonly SummaryWrite[],
   result: Pick<Summary, "result" | "resultCells" | "returns"> | null, violations: Violation<FactsRule, FactsSite>[],
-  account: DataflowAccount): DataflowStop | null {
+  context: FactsVerificationContext, account: DataflowAccount): DataflowStop | null {
   if (completed !== null && completed.length !== 0) {
     const cellSite = (cell: number): FactsSite => ({ kind: "cell", owner, cell });
+    let canonical: RelationalArena | null | undefined;
+    const matchesValue = (id: OriginsId): boolean | DataflowStop => {
+      if (!validIndex(id, arena.origins.length)) return false;
+      if (canonical === undefined) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        canonical = context.arenaOf(owner);
+        const cut = accountFailure(account);
+        if (cut !== null) return cut;
+      }
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const expected = canonical?.origins[id];
+      const actual = arena.origins[id];
+      if (actual?.id !== id || expected?.id !== id) return false;
+      if (actual === expected) return true;
+      if (actual.kind !== expected.kind || actual.includesAbsence !== expected.includesAbsence
+        || actual.producers.length !== expected.producers.length) return false;
+      const compare = (left: readonly number[], right: readonly number[]): boolean | DataflowStop => {
+        if (left.length !== right.length) return false;
+        for (let position = 0; position < left.length; position += 1) {
+          const work = chargeWork(account, 2);
+          if (work !== null) return work;
+          const admitted = left[position];
+          if (admitted === undefined || admitted !== right[position]) return false;
+        }
+        return true;
+      };
+      const producers = compare(actual.producers, expected.producers);
+      if (producers !== true) return producers;
+      return actual.kind !== "open" || expected.kind !== "open" ? true : compare(actual.boundaries, expected.boundaries);
+    };
     const checkExit = (rows: readonly SummaryWrite[], exit: "onReturn" | "onUnwind"): DataflowStop | null => {
       let position = 0;
       const advance = (target: number): DataflowStop | null => {
@@ -504,9 +536,9 @@ export function verifyProjectedCellContents(arena: RelationalArena, owner: Relat
         const expected = completed[position];
         if (expected?.row.id !== row.target && arena.cells[row.target]?.role.kind !== "projected") continue;
         if (expected?.row.id === row.target) position += 1;
-        const origin = validIndex(row.value, arena.origins.length) ? arena.origins[row.value] : undefined;
-        if (expected?.row.id !== row.target || expected[exit] !== row.value || origin?.kind !== "complete"
-          || origin.includesAbsence || origin.producers.length !== 0) {
+        const actual = expected?.row.id === row.target && expected[exit] === row.value ? matchesValue(row.value) : false;
+        if (typeof actual !== "boolean") return actual;
+        if (!actual) {
           const stop = recordFinding(account, violations, "last", "cell-role-resolves", cellSite(row.target),
             "A projected exit content retains its independent selected value on the applicable finite exit only.");
           if (stop !== null) return stop;

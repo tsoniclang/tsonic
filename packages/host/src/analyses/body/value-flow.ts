@@ -3,7 +3,7 @@ import { accountFailure, chargeResultEntries, chargeWork, solve } from "../../da
 import { requirePresent } from "../../diag/index.js";
 import type { BlockId, BoundProducerId, LocalId, OriginsId, PlaceId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedSummary, RelationalArena, Summary } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, AppliedSummary, RelationalArena, Summary } from "../../ir-facts/contract.js";
 import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
@@ -291,21 +291,21 @@ export function removeUnchangedContents(deps: BodyRoundDeps, output: Map<number,
   }
   return null;
 }
-export type ReferenceRead = (place: PlaceId, state: readonly OriginsId[]) => OriginsId | DataflowStop;
+export type ReferenceRead = (place: PlaceId, state: readonly OriginsId[], projected: ProjectedState) => OriginsId | DataflowStop;
 
 export function operandOrigins(input: BodyRoundInput, constants: readonly OriginsId[], state: readonly OriginsId[], operand: MirOperand,
-  slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null): OriginsId | DataflowStop {
+  slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState): OriginsId | DataflowStop {
   let origins: OriginsId | undefined;
   if (operand.kind === "place") {
     const projection = fields?.places.get(operand.place);
     if (projection !== undefined) {
       if (projection.value === "write-only") return bodyFrontier("A write-only field place cannot supply a value operand.");
       if (projection.value === "reference" || projection.value === "reference-optional")
-        return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state);
+        return reference === null ? bodyFrontier("A reference field requires its actual projected reader.") : reference(operand.place, state, projected);
       return originsId(projection.value === "scalar-optional" || projection.value === "absence" ? 1 : 0);
     }
     if (fields?.refined?.has(operand.place) === true)
-      return reference === null ? bodyFrontier("A checked field requires its actual saved reference reader.") : reference(operand.place, state);
+      return reference === null ? bodyFrontier("A checked field requires its actual saved reference reader.") : reference(operand.place, state, projected);
     const base = input.mir.places[operand.place]?.base;
     if (base?.kind === "checked" && base.projection.kind === "refined") return originsId(0);
     const slot = readSlot(input.mir, operand.place, slots);
@@ -319,7 +319,7 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
 
 export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, constants: readonly OriginsId[],
   initial: readonly OriginsId[], state: readonly OriginsId[], statement: MirStatement, arrays: ArrayOrigins,
-  slots: StorageSlots = null, fields: HeldProjections | null = null, reference: ReferenceRead | null = null):
+  slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState):
   DataflowResult<readonly OriginsId[]> {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -338,7 +338,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       const optional = base?.kind === "local" ? optionals.get(base.local) : undefined;
       if (optional !== undefined) {
         if (optional.statement !== statement) return bodyFrontier("An optional temporary must keep its actual selected materialization.");
-        const origins = operandOrigins(input, constants, state, optional.operand, slots, fields, reference);
+        const origins = operandOrigins(input, constants, state, optional.operand, slots, fields, reference, projected);
         if (typeof origins !== "number") return origins;
         next[local] = origins;
         return { kind: "complete", value: next };
@@ -366,7 +366,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         operand = value.operand;
       }
     }
-    const origins = operand !== null ? operandOrigins(input, constants, state, operand, slots, fields, reference)
+    const origins = operand !== null ? operandOrigins(input, constants, state, operand, slots, fields, reference, projected)
       : requirePresent(initial[local], { owner: "analyses/body", query: null, origin: statement.origin,
         message: "A selected pure scalar operation retains its storage disposition." });
     if (typeof origins !== "number") return origins;
@@ -395,9 +395,10 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   };
   const afterReturn = (state: CurrentValues, operation: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId, summary: Summary,
     created: CreatedReturn | null, application: AppliedSummary | null,
-    receiverFields: ProjectedReceiverCall | null): DataflowResult<CurrentValues> => {
+    receiverFields: ProjectedReceiverCall | null, boundary: ReadCallBoundary): DataflowResult<CurrentValues> => {
+    const resolve = (value: AppliedOriginsValue) => appliedOrigins(deps, values, value, admit, boundary, null);
     if (projected !== null && receiverFields !== null && application !== null) {
-      const fields = projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, application, arena, "return");
+      const fields = projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, application, arena, "return", resolve);
       return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
     }
     if (projected === null || operation.destination === null) return { kind: "complete", value: state };
@@ -411,10 +412,11 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     const bound = projected.rebind(state.projected ?? null, operation.destination, selected);
     if (bound.kind !== "complete") return bound;
     if (created !== null && application !== null && created.projected !== null) {
-      const result = projected.apply(bound.value, operation.destination, created, application, arena, "return");
+      const result = projected.apply(bound.value, operation.destination, created, application, arena, "return", resolve);
       return result.kind === "complete" ? keepFields(state, result.value) : result;
     }
-    const fields = projected.initialize(bound.value, operation, block, summary);
+    const fields = projected.initialize(bound.value, operation, block, summary,
+      () => application === null ? originsId(0) : appliedOrigins(deps, values, application.result, admit, boundary, created?.producer ?? null));
     return fields.kind === "complete" ? keepFields(state, fields.value) : fields;
   };
   return {
@@ -452,7 +454,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         }
         const contents = mergeContents(deps, left.contents, right.contents, null);
         if (contents.kind !== "complete") return left;
-        const fields = projected?.join(account, left.projected ?? null, right.projected ?? null);
+        const fields = projected?.join(account, left.projected ?? null, right.projected ?? null,
+          (before, after) => joinOrigins(deps, values, before, after, admit));
         if (fields !== undefined && fields.kind !== "complete") return left;
         const joined = withValues(null, next, contents.value, fields?.value);
         if (left.completion === undefined && right.completion === undefined) return joined;
@@ -462,7 +465,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     },
     statement: (statement, state, _account, block, position) => {
       if (state === null) return state;
-      const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference);
+      const held = state.projected ?? null;
+      const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference, held);
       if (next.kind !== "complete") return state;
       const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
       if (admission !== null) return state;
@@ -471,7 +475,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         : statement.kind === "storage-live" || statement.kind === "storage-dead" ? statement.local : null;
       const changed = local !== null && tracked.has(local) ? currentContent(deps, state.contents, local, statement.kind === "assign") : null;
       if (changed !== null && changed.kind !== "complete") return state;
-      const projection = projected?.statement(state.projected ?? null, statement, block, position);
+      const projection = projected?.statement(held, statement, block, position,
+        operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, held));
       if (projection !== undefined && projection.kind !== "complete") return state;
       return withValues(state, next.value, changed === null ? state.contents : changed.value, projection?.value);
     },
@@ -558,7 +563,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       else if (terminator.kind === "invoke" || terminator.kind === "check" || terminator.kind === "throw" || terminator.kind === "unwind-propagate") {
         if ((terminator.kind === "invoke" || terminator.kind === "check") && !edge(terminator.next, state)) return outgoing;
         const propagating = terminator.kind === "unwind-propagate";
-        const payload = () => terminator.kind === "throw" ? operandOrigins(input, constants, state.origins, terminator.operand, slots, fields, reference)
+        const payload = () => terminator.kind === "throw"
+          ? operandOrigins(input, constants, state.origins, terminator.operand, slots, fields, reference, state.projected ?? null)
           : propagating ? state.completion?.carried ?? bodyFrontier("A propagated unwind has its actual carried origins.") : originsId(0);
         const from = propagating ? withCompletion(state, { active: state.completion?.active ?? null, carried: null }) : state;
         failure(terminator.unwind, from, payload);
@@ -579,7 +585,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const createdReturn = prepared?.returns?.get(block) ?? null;
         const receiverFields = prepared?.receiverCalls?.get(block) ?? null;
         const result = callValueEffects(deps, input, terminator, { block, statement: null }, selected,
-          arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference),
+          arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
           terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), { owner: "analyses/body", query: null,
             origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }), staticCallees, objectValues, createdReturn, project, receiverFields);
         if (result.kind !== "complete") return outgoing;
@@ -592,7 +598,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,
               destination === null ? null : { local: destination, tracked: tracked.has(destination) }, boundary, createdReturn?.producer ?? null, arena, receiverFields);
             if (applied.kind !== "complete") return outgoing;
-            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, result.value.value, receiverFields);
+            const returned = afterReturn(applied.value, terminator, block, selected, createdReturn, result.value.value, receiverFields, boundary);
             if (returned.kind !== "complete" || !edge(terminator.next, returned.value)) return outgoing;
           }
           if (unwind !== null) {
@@ -604,7 +610,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
               exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, null, arena, receiverFields);
             if (applied.kind !== "complete") return outgoing;
             const updated = projected !== null && receiverFields !== null
-              ? projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, result.value.value, arena, "unwind") : null;
+              ? projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, result.value.value, arena, "unwind",
+                value => appliedOrigins(deps, values, value, admit, boundary, null)) : null;
             if (updated !== null && updated.kind !== "complete") return outgoing;
             const fields = updated === null ? state.projected ?? null : updated.value;
             const projection = place === null ? updated ?? undefined : projected?.rebind(fields, place, null);
@@ -642,7 +649,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (contents.kind !== "complete") return outgoing;
         if (chargeResultEntries(account, 1) !== null) return outgoing;
         next = withValues(next, next.origins, contents.value);
-        const returned = afterReturn(next, terminator, block, selected, null, null, null);
+        const returned = afterReturn(next, terminator, block, selected, null, null, null, noCallBoundary);
         if (returned.kind === "complete") edge(terminator.next, returned.value);
       }
       return outgoing;

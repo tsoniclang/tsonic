@@ -142,7 +142,7 @@ if (diagnostic !== undefined && diagnostic.severity === "error" && diagnostic.si
   if (cells.kind !== "complete") return cells;
   if (cells.projected !== null) {
     const exits = facts.origins.exitContents;
-    const stop = verifyProjectedCellContents(facts.arena, owner, cells.projected, exits.onReturn, exits.onUnwind, null, cells.violations, account);
+    const stop = verifyProjectedCellContents(facts.arena, owner, cells.projected, exits.onReturn, exits.onUnwind, null, cells.violations, context, account);
     if (stop !== null) return stop;
   }
   for (const rows of [arena.violations, cells.violations]) {

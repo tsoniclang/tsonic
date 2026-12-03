@@ -1,9 +1,9 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, BoundProducerId, ItemNodeRef, LocalId, OriginsId, PlaceId, ProjectionPathId, TyId } from "../../ids/contract.js";
-import type { AppliedSummary, LogicalCellRow, MirPoint, ProjectedCellProof, ProjectedCellSource, ProjectedExecutionProof,
+import type { AppliedOriginsValue, AppliedSummary, LogicalCellRow, MirPoint, ProjectedCellProof, ProjectedCellSource, ProjectedExecutionProof,
   RelationalArena, Summary, SummaryResultCell, SummaryWrite } from "../../ir-facts/contract.js";
-import type { MirBody, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
+import type { MirBody, MirOperand, MirStatement, MirTerminator } from "../../ir-mir/contract.js";
 import type { MemberSelection } from "../../ir-tir/contract.js";
 import { visitMirStorageExposures } from "../../ir-mir/index.js";
 import type { HeldProjections } from "./projection-effects.js";
@@ -16,9 +16,12 @@ import type { BindingVector, Execution } from "../../ir-types/contract.js";
 export interface ProjectedStore {
   readonly point: MirPoint;
   readonly source: ProjectedCellSource;
+  readonly value: OriginsId;
 }
 
-export type InitializedFields = ReadonlyMap<ProjectionPathId, ProjectedStore | null>;
+export type InitializedFields = ReadonlyMap<ProjectionPathId, ProjectedStore>;
+type JoinContents = (first: OriginsId, second: OriginsId) => OriginsId | DataflowStop;
+type ResolveContents = (value: AppliedOriginsValue) => OriginsId | DataflowStop;
 
 interface HeldReference {
   readonly initialized: InitializedFields;
@@ -99,10 +102,10 @@ export function bindReturnedProjections(account: DataflowAccount, execution: Exe
 }
 
 export function joinReturnedFields(account: DataflowAccount, before: InitializedFields | null | undefined,
-  after: InitializedFields | null): DataflowResult<InitializedFields | null> {
+  after: InitializedFields | null, joinContents: JoinContents): DataflowResult<InitializedFields | null> {
   if (before === undefined || before === after) return { kind: "complete", value: after };
   if (before === null || after === null) return { kind: "complete", value: null };
-  return intersectInitialized(account, before, after);
+  return intersectInitialized(account, before, after, joinContents);
 }
 
 export interface ReturnedProjections {
@@ -134,7 +137,6 @@ function receiverExits(account: DataflowAccount, incoming: ReceiverFieldExits | 
     for (const [path, actual] of fields) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
-      if (actual === null) continue;
       let row = selected?.get(path);
       if (row === undefined) {
         const retained = chargeResultEntries(account, selected === null ? 3 : 2);
@@ -155,7 +157,7 @@ function receiverExits(account: DataflowAccount, incoming: ReceiverFieldExits | 
 }
 
 export function finishReturnedProjections(account: DataflowAccount, execution: Execution, arena: RelationalArena,
-  bodyCells: LogicalCellRow[], boundaryCount: number, result: OriginsId, scalar: OriginsId,
+  bodyCells: LogicalCellRow[], boundaryCount: number, result: OriginsId,
   fields: InitializedFields | null | undefined, applied: ProjectedCellProof[] | null,
   incoming: ReceiverFieldExits | null, admit: AdmitRelations): DataflowResult<ReturnedProjections | null> {
   const receiver = receiverExits(account, incoming);
@@ -182,7 +184,6 @@ export function finishReturnedProjections(account: DataflowAccount, execution: E
     if (complete) for (const [path, store] of fields) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
-      if (store === null) continue;
       const retained = chargeResultEntries(account, selected === null ? 3 : 2);
       if (retained !== null) return retained;
       (selected ??= []).push({ path, store });
@@ -217,7 +218,7 @@ export function finishReturnedProjections(account: DataflowAccount, execution: E
     const admitted = chargeWork(account, 2) ?? admit(1, 2) ?? chargeResultEntries(account, 12);
     if (admitted !== null) return admitted;
     const { path, store } = entry;
-    const cell = addCell(path, store, { kind: "result", value: result }, scalar, null);
+    const cell = addCell(path, store, { kind: "result", value: result }, store.value, null);
     results.push({ value: result, cell, path });
   }
   if (incoming !== null && receiver.value !== null) for (const row of receiver.value) {
@@ -226,8 +227,7 @@ export function finishReturnedProjections(account: DataflowAccount, execution: E
     const admitted = chargeWork(account, 2) ?? admit(1, 2)
       ?? chargeResultEntries(account, 11 + (row.onReturn === null ? 0 : 1) + (row.onUnwind === null ? 0 : unwound === undefined ? 3 : 1));
     if (admitted !== null) return admitted;
-    addCell(row.path, store, { kind: "held", producer: incoming.receiver },
-      row.onReturn === null ? null : scalar, row.onUnwind === null ? null : scalar);
+    addCell(row.path, store, { kind: "held", producer: incoming.receiver }, row.onReturn?.value ?? null, row.onUnwind?.value ?? null);
   }
   return { kind: "complete", value: { cells, contents, results, proof: { body, summary },
     ...(unwound === undefined ? {} : { unwound }) } };
@@ -235,19 +235,22 @@ export function finishReturnedProjections(account: DataflowAccount, execution: E
 
 type Field = Extract<NonNullable<ReturnType<HeldProjections["places"]["get"]>>, { readonly kind: "field" }>;
 type FieldRead = "initialized" | "uninitialized" | "unknown" | "incoming" | "outside";
+type FieldContent = OriginsId | Exclude<FieldRead, "initialized">;
 
 export interface ProjectedFields {
   readonly join: typeof join;
   readonly equal: typeof equal;
   readonly initialize: (state: ProjectedState, call: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId,
-    summary: Summary) => DataflowResult<ProjectedState>;
+    summary: Summary, resolve: () => OriginsId | DataflowStop) => DataflowResult<ProjectedState>;
   readonly apply: (state: ProjectedState, place: PlaceId, binding: ProjectedBinding,
-    application: AppliedSummary, arena: RelationalArena, exit: "return" | "unwind") => DataflowResult<ProjectedState>;
+    application: AppliedSummary, arena: RelationalArena, exit: "return" | "unwind", resolve: ResolveContents) => DataflowResult<ProjectedState>;
   readonly rebind: (state: ProjectedState, place: PlaceId, contents: HeldReference["initialContents"] | null) => DataflowResult<ProjectedState>;
   readonly incoming: (receiver: LocalId) => DataflowResult<ProjectedState>;
   readonly initialized: (state: ProjectedState, holder: LocalId) => DataflowResult<InitializedFields | null>;
-  readonly statement: (state: ProjectedState, statement: MirStatement, block: BlockId, position: number) => DataflowResult<ProjectedState>;
+  readonly statement: (state: ProjectedState, statement: MirStatement, block: BlockId, position: number,
+    readValue: (operand: MirOperand) => OriginsId | DataflowStop) => DataflowResult<ProjectedState>;
   readonly read: (state: ProjectedState, field: Field) => DataflowResult<FieldRead>;
+  readonly content: (state: ProjectedState, field: Field) => DataflowResult<FieldContent>;
   readonly readAt: (state: ProjectedState, receiver: PlaceId, member: MemberSelection) => DataflowResult<FieldRead>;
   readonly returned: (state: ProjectedState, place: PlaceId) => DataflowResult<InitializedFields | null>;
 }
@@ -269,9 +272,7 @@ function replace(account: DataflowAccount, state: ProjectedState, slot: LocalId,
 }
 
 function store(account: DataflowAccount, state: ReadonlyMap<LocalId, HeldReference>,
-  held: HeldReference, path: ProjectionPathId, witness: ProjectedStore | null): DataflowResult<ProjectedState> {
-  const previous = held.initialized.get(path);
-  if (previous !== undefined && (previous !== null || witness === null)) return complete(state);
+  held: HeldReference, path: ProjectionPathId, witness: ProjectedStore): DataflowResult<ProjectedState> {
   const size = held.initialized.size;
   const stopped = chargeWork(account, state.size + size) ?? chargeResultEntries(account, state.size + size + 4);
   if (stopped !== null) return stopped;
@@ -291,11 +292,11 @@ function compareStores(left: ProjectedStore, right: ProjectedStore): number {
       : left.source.kind < right.source.kind ? -1 : 1);
 }
 
-export function intersectInitialized(account: DataflowAccount, left: InitializedFields, right: InitializedFields):
+function intersectInitialized(account: DataflowAccount, left: InitializedFields, right: InitializedFields, joinContents: JoinContents):
   DataflowResult<InitializedFields> {
   const setup = chargeResultEntries(account, 1);
   if (setup !== null) return setup;
-  const initialized = new Map<ProjectionPathId, ProjectedStore | null>();
+  const initialized = new Map<ProjectionPathId, ProjectedStore>();
   for (const [field, witness] of left) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -303,13 +304,20 @@ export function intersectInitialized(account: DataflowAccount, left: Initialized
     if (other === undefined) continue;
     const kept = chargeResultEntries(account, 1);
     if (kept !== null) return kept;
-    initialized.set(field, witness === null || other === null ? null
-      : compareStores(witness, other) <= 0 ? witness : other);
+    const preferred = compareStores(witness, other) <= 0 ? witness : other;
+    if (witness.value === other.value) initialized.set(field, preferred);
+    else {
+      const value = joinContents(witness.value, other.value);
+      if (typeof value !== "number") return value;
+      const retained = chargeResultEntries(account, 1);
+      if (retained !== null) return retained;
+      initialized.set(field, { point: preferred.point, source: preferred.source, value });
+    }
   }
   return { kind: "complete", value: initialized };
 }
 
-function join(account: DataflowAccount, first: ProjectedState, second: ProjectedState): DataflowResult<ProjectedState> {
+function join(account: DataflowAccount, first: ProjectedState, second: ProjectedState, joinContents: JoinContents): DataflowResult<ProjectedState> {
   if (first === second) return complete(first);
   if (first === null || second === null) return complete(null);
   const setup = chargeResultEntries(account, 2);
@@ -328,7 +336,7 @@ function join(account: DataflowAccount, first: ProjectedState, second: Projected
     if (group === undefined) {
       const retained = chargeResultEntries(account, matches === undefined ? 4 : 2);
       if (retained !== null) return retained;
-      const initialized = intersectInitialized(account, left.initialized, right.initialized);
+      const initialized = intersectInitialized(account, left.initialized, right.initialized, joinContents);
       if (initialized.kind !== "complete") return initialized;
       group = { initialized: initialized.value, initialContents: left.initialContents === right.initialContents ? left.initialContents : "unknown" };
       if (matches === undefined) {
@@ -361,7 +369,7 @@ function equal(account: DataflowAccount, first: ProjectedState, second: Projecte
     for (const [field, witness] of left.initialized) {
       if (chargeWork(account, 1) !== null) return true;
       const other = right.initialized.get(field);
-      if (other === undefined || (witness === null ? other !== null : other === null || compareStores(witness, other) !== 0)) return false;
+      if (other === undefined || witness.value !== other.value || compareStores(witness, other) !== 0) return false;
     }
     if (chargeResultEntries(account, 2) !== null) return true;
     matches.set(left, right);
@@ -370,7 +378,7 @@ function equal(account: DataflowAccount, first: ProjectedState, second: Projecte
   return true;
 }
 
-export function projectedFields(body: MirBody, account: DataflowAccount, projections: HeldProjections | null,
+export function projectedFields(body: MirBody, account: DataflowAccount, projections: HeldProjections | null, scalar: OriginsId,
   fieldOf: (field: ItemNodeRef, bindings: BindingVector, storage: TyId) => DataflowResult<MemberSelection | null>,
   identify: (member: MemberSelection) => ProjectionPathId | DataflowStop): DataflowResult<ProjectedFields> {
   let exposed: Set<LocalId> | null = null;
@@ -413,14 +421,23 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
     paths.set(member, path);
     return path;
   };
-  const readSlot = (state: ProjectedState, holder: LocalId | undefined, member: MemberSelection): DataflowResult<FieldRead> => {
+  const readSlot = (state: ProjectedState, holder: LocalId | undefined, member: MemberSelection): DataflowResult<FieldContent> => {
     const held = holder === undefined ? undefined : state?.get(holder);
     if (held === undefined) return { kind: "complete", value: "outside" };
     const path = pathOf(member);
     if (typeof path !== "number") return path;
-    return { kind: "complete", value: held.initialized.has(path) ? "initialized"
-      : held.initialContents === "empty" ? "uninitialized" : held.initialContents === "incoming" ? "incoming" : "unknown" };
+    const known = held.initialized.get(path);
+    return { kind: "complete", value: known?.value
+      ?? (held.initialContents === "empty" ? "uninitialized" : held.initialContents === "incoming" ? "incoming" : "unknown") };
   };
+  const tracks = (field: Field): boolean => field.value === "scalar" || field.value === "reference" || field.value === "reference-optional";
+  const content = (state: ProjectedState, field: Field): DataflowResult<FieldContent> => {
+    if (state === null || !tracks(field)) return { kind: "complete", value: "outside" };
+    const work = chargeWork(account, 1);
+    return work ?? readSlot(state, field.holder, field.member);
+  };
+  const initializedRead = (read: DataflowResult<FieldContent>): DataflowResult<FieldRead> =>
+    read.kind !== "complete" ? read : { kind: "complete", value: typeof read.value === "number" ? "initialized" : read.value };
   const hold = (state: ProjectedState, slot: LocalId, contents: HeldReference["initialContents"] | null): DataflowResult<ProjectedState> => {
     if (exposed?.has(slot) === true) return complete(state);
     if (contents === null) return replace(account, state, slot, undefined);
@@ -434,7 +451,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
   };
   let placements: Map<MirTerminator, ProjectionPathId | null> | null = null;
   const initialize = (state: ProjectedState, call: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId,
-    summary: Summary): DataflowResult<ProjectedState> => {
+    summary: Summary, resolve: () => OriginsId | DataflowStop): DataflowResult<ProjectedState> => {
     if (state === null || call.destination === null || call.callee.kind !== "construction") return complete(state);
     const read = chargeWork(account, 2);
     if (read !== null) return read;
@@ -463,14 +480,17 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       if (keep !== null) return keep;
       (placements ??= new Map()).set(call, path);
     }
-    if (path === null || held.initialized.get(path) != null) return complete(state);
+    if (path === null) return complete(state);
+    const value = resolve();
+    if (typeof value !== "number") return value;
+    if (held.initialized.get(path)?.value === value) return complete(state);
     const retained = chargeResultEntries(account, 3);
     return retained ?? store(account, state, held, path, { point: { block, statement: null },
-      source: { kind: "initializer", place: call.destination, summary: summary.key } });
+      source: { kind: "initializer", place: call.destination, summary: summary.key }, value });
   };
   return { kind: "complete", value: {
     join, equal, initialize,
-    apply(state, place, binding, application, arena, exit) {
+    apply(state, place, binding, application, arena, exit, resolve) {
       if (binding.projected === null || state === null) return complete(state);
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -488,15 +508,18 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         const { occurrence, role } = row;
         if (role.anchor.kind !== "held" || occurrence.kind !== "projected" || occurrence.source.kind !== "application"
           || binding.projected.get(occurrence.source.cell) !== row.id) continue;
-        if (role.anchor.producer !== binding.producer || occurrence.point.block !== application.at.point.block
-          || write.value.includesAbsence || write.value.boundaries.length !== 0
-          || write.value.caller.length !== 0 || write.value.callee.length !== 0)
-          return bodyFrontier("An applied scalar result projection needs the exact completed caller binding and value.");
+        if (role.anchor.producer !== binding.producer || occurrence.point.block !== application.at.point.block)
+          return bodyFrontier("An applied field projection needs the exact completed caller binding.");
+        const offers = write.value;
+        const value = !offers.includesAbsence && offers.boundaries.length === 0 && offers.caller.length === 0 && offers.callee.length === 0
+          ? scalar : resolve(offers);
+        if (typeof value !== "number") return value;
         const held = current.get(slot);
-        if (held === undefined) return bodyFrontier("The normal result retains its newly held reference.");
+        if (held === undefined) return bodyFrontier("An applied field retains its currently held reference.");
+        if (held.initialized.get(role.path)?.value === value) continue;
         const kept = chargeResultEntries(account, 1);
         if (kept !== null) return kept;
-        const stored = store(account, current, held, role.path, { point: occurrence.point, source: occurrence.source });
+        const stored = store(account, current, held, role.path, { point: occurrence.point, source: occurrence.source, value });
         if (stored.kind !== "complete" || stored.value === null) return stored;
         current = stored.value;
       }
@@ -514,7 +537,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       return work ?? hold(null, receiver, "incoming");
     },
     initialized,
-    statement(state: ProjectedState, statement: MirStatement, block: BlockId, position: number): DataflowResult<ProjectedState> {
+    statement(state, statement, block, position, readValue) {
       if (state === null) return complete(state);
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -522,15 +545,18 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         return replace(account, state, statement.local, undefined);
       if (statement.kind !== "assign") return complete(state);
       const field = projections?.places.get(statement.place);
-      if (field?.kind === "field" && field.value === "scalar") {
+      if (field?.kind === "field" && tracks(field)) {
         const held = state.get(field.holder);
         if (held === undefined) return complete(state);
         const path = pathOf(field.member);
         if (typeof path !== "number") return path;
-        if (held.initialized.get(path) != null) return complete(state);
+        if (statement.value.kind !== "use") return bodyFrontier("A projected field store retains its actual value operand.");
+        const value = field.value === "scalar" ? scalar : readValue(statement.value.operand);
+        if (typeof value !== "number") return value;
+        if (held.initialized.get(path)?.value === value) return complete(state);
         const witness = chargeResultEntries(account, 3);
         return witness ?? store(account, state, held, path, {
-          point: { block, statement: position }, source: { kind: "write", place: statement.place },
+          point: { block, statement: position }, source: { kind: "write", place: statement.place }, value,
         });
       }
       const slot = local(statement.place);
@@ -545,18 +571,14 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       const slot = local(place);
       return { kind: "complete", value: slot === undefined ? null : state.get(slot)?.initialized ?? null };
     },
-    read(state, field) {
-      if (state === null || field.value !== "scalar") return { kind: "complete", value: "outside" };
-      const work = chargeWork(account, 1);
-      if (work !== null) return work;
-      return readSlot(state, field.holder, field.member);
-    },
+    content,
+    read: (state, field) => initializedRead(content(state, field)),
     readAt(state, receiver, member) {
       const prior = accountFailure(account);
       if (prior !== null) return prior;
       if (state === null) return { kind: "complete", value: "outside" };
       const work = chargeWork(account, 1);
-      return work ?? readSlot(state, local(receiver), member);
+      return work ?? initializedRead(readSlot(state, local(receiver), member));
     },
   } };
 }

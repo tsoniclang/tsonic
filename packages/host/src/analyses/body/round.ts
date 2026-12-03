@@ -452,7 +452,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const kind = valueKind(deps, storage);
       const stop = accountFailure(account);
       if (stop !== null) return stop;
-      if (kind !== "primitive") continue;
+      if (kind !== "primitive" && kind !== "reference" && kind !== "reference-optional") continue;
       const keep = chargeResultEntries(account, appliedReceiverFields === null ? 2 : 1);
       if (keep !== null) return keep;
       (appliedReceiverFields ??= new Set()).add(member);
@@ -731,11 +731,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const incomingReceiver = tir.classReceiver !== undefined && (projections !== null || hasReceiverCalls || hasFieldPlacements) ? receiverLocal : null;
   const fieldFlow = localEffects === null || incomingReceiver === null && !appliesProjectedResult && !hasFieldPlacements && (projections === null && appliedReceiverFields === null && !hasReceiverCalls
     || classAllocations === null && (createdReturns === null || objectValues === null)) ? null
-    : projectedFields(mir, account, projections, (field, bindings, storage) => {
+    : projectedFields(mir, account, projections, empty, (field, bindings, storage) => {
       const kind = valueKind(deps, storage);
       const stopped = accountFailure(account);
       if (stopped !== null) return stopped;
-      if (kind !== "primitive") return { kind: "complete", value: null };
+      if (kind !== "primitive" && kind !== "reference" && kind !== "reference-optional") return { kind: "complete", value: null };
       const key = deps.initializerFieldKeyOf(account, field);
       if (key.kind !== "complete") return key;
       if (key.value === null) return bodyFrontier("An initialized field retains its actual checked key.");
@@ -874,7 +874,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (incomingReceiver === null || localFields === null) return null;
     const fields = localFields.initialized(state, incomingReceiver);
     if (fields.kind !== "complete") return fields;
-    const merged = joinReturnedFields(account, exit === "return" ? returnedReceiver : unwoundReceiver, fields.value);
+    const merged = joinReturnedFields(account, exit === "return" ? returnedReceiver : unwoundReceiver, fields.value, joinContents);
     if (merged.kind !== "complete") return merged;
     if (exit === "return") returnedReceiver = merged.value;
     else unwoundReceiver = merged.value;
@@ -890,6 +890,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     contextReferences += count;
     return null;
   };
+  const joinContents = (before: OriginsId, after: OriginsId) => joinOrigins(deps, values.value, before, after, admitUnion);
   const initializationPoints: InitializationPoint[] = [];
   const initializationState: InitializationRow[] = [];
   const need = (cell: number, point: MirPoint, witness: Extract<InitializationPoint, { readonly kind: "need" }>["witness"],
@@ -897,7 +898,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       { kind: "need", at: { kind: "body", execution, point, edge: null }, cell, witness }, boundarySlots, assigned);
   let currentOrigins: readonly OriginsId[] = localOrigins;
   let currentFields: ProjectedState = null;
-  const referenceRead: ReferenceRead | null = projections === null ? null : (place, state) => {
+  const referenceRead: ReferenceRead | null = projections === null ? null : (place, state, fields) => {
     const prior = chargeWork(account, 1);
     if (prior !== null) return prior;
     const saved = projections.refined?.get(place);
@@ -909,12 +910,19 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     const projection = projections.places.get(place);
     if (projection === undefined || projectionEffects === null)
       return bodyFrontier("A reference field operand retains its actual admitted projection.");
+    if (projection.kind === "field" && localFields !== null) {
+      const loaded = localFields.content(fields, projection);
+      if (loaded.kind !== "complete") return loaded;
+      if (typeof loaded.value === "number") return loaded.value;
+      if (loaded.value === "uninitialized") return empty;
+      if (loaded.value === "unknown") return bodyFrontier("A held reference field needs its actual completed projected contents.");
+    }
     const receiver = requirePresent(state[projection.holder], { owner: "analyses/body", query: null, origin: null,
       message: "A reference field retains its actual receiver slot." });
     return projectionEffects.value(projection, receiver, values.value, boundProducers, producers, admitUnion);
   };
   const originsOf = (operand: MirOperand): OriginsId | DataflowStop =>
-    operandOrigins(input, constantOrigins, currentOrigins, operand, storageSlots, projections, referenceRead);
+    operandOrigins(input, constantOrigins, currentOrigins, operand, storageSlots, projections, referenceRead, currentFields);
   const projectAppliedValue: ReadAppliedValue = (call, summary, producer, path, actual) => projectionEffects === null
     ? bodyFrontier("An applied projected entry requires its actual caller reference inventory.")
     : projectionEffects.appliedValue(call, summary, producer, path, actual, values.value, boundProducers, producers, admitUnion);
@@ -1255,7 +1263,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const place: Extract<MirOperand, { readonly kind: "place" }> = { kind: "place", place: statement.place };
         const local = rootSlot(mir, statement.place, storageSlots);
         const capture = capturedLocals.get(local);
-        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead);
+        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead, currentFields);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
         const storeWork = chargeResultEntries(account, 3);
@@ -1282,12 +1290,12 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           values: [{ source: statement.tir, origins: storedOrigins, reason: null }], boundaries: [] });
       }
       if (buildFacts && statement.kind !== "assign" && (hasReference || hasOptional)) {
-        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead);
+        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead, currentFields);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
       }
       if (localFields !== null) {
-        const next = localFields.statement(currentFields, statement, block.id, position);
+        const next = localFields.statement(currentFields, statement, block.id, position, originsOf);
         if (next.kind !== "complete") return next;
         currentFields = next.value;
       }
@@ -1542,7 +1550,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               if (paid !== null) return paid;
               const field = directReceiverField(summary, path, access);
               if (field === null || appliedReceiverFields?.has(field) !== true)
-                return bodyFrontier("An applied owned field effect retains its actual direct scalar field.");
+                return bodyFrontier("An applied owned field effect retains its actual direct field.");
               const admitted = localFields.readAt(currentFields, terminator.receiver.place, field);
               if (admitted.kind !== "complete") return admitted;
               if (admitted.value === "outside" || admitted.value === "incoming") {
@@ -1581,7 +1589,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       if (summary.unwinds && terminator.unwind.kind === "escape") {
         const fields = localFields === null || receiverApplication === null ? null
-          : localFields.apply(currentFields, receiverApplication.receiver, receiverApplication, applied.value, arena, "unwind");
+          : localFields.apply(currentFields, receiverApplication.receiver, receiverApplication, applied.value, arena, "unwind",
+            value => appliedOrigins(deps, values.value, value, admitUnion, boundary, null));
         if (fields !== null && fields.kind !== "complete") return fields;
         const receiverExit = retainReceiverExit("unwind", fields === null ? currentFields : fields.value);
         if (receiverExit !== null) return receiverExit;
@@ -1771,7 +1780,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const returned = terminator.value?.kind === "place"
           ? localFields.returned(flow?.value.exit[block.id]?.projected ?? null, terminator.value.place) : null;
         if (returned !== null && returned.kind !== "complete") return returned;
-        const merged = joinReturnedFields(account, returnedFields, returned?.value ?? null);
+        const merged = joinReturnedFields(account, returnedFields, returned?.value ?? null, joinContents);
         if (merged.kind !== "complete") return merged;
         returnedFields = merged.value;
       }
@@ -1907,7 +1916,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       return bodyFrontier("A completed receiver field retains its exact incoming receiver.");
     receiverExits = { receiver, returned: returnedReceiver ?? null, unwound: unwoundReceiver ?? null };
   }
-  const projectedReturn = finishReturnedProjections(account, execution, arena, cells, boundarySlots.length, resultOrigins, empty,
+  const projectedReturn = finishReturnedProjections(account, execution, arena, cells, boundarySlots.length, resultOrigins,
     returnedFields, appliedFields, receiverExits, admitRelations);
   if (projectedReturn.kind !== "complete") return projectedReturn;
   const projectedCells = projectedReturn.value;

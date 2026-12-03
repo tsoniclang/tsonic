@@ -5,7 +5,7 @@ import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js"
 import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
 import { analyzeHostProgram } from "../../packages/host/dist/pipeline/index.js";
 import { analyzeTypedSource } from "../../packages/host/dist/pipeline/analysis-barrier.js";
-import { verifyDependencyInventory } from "../../packages/host/dist/ir-facts/index.js";
+import { parseSummary, printSummary, verifyDependencyInventory, verifySummary } from "../../packages/host/dist/ir-facts/index.js";
 import { verifyInitialization } from "../../packages/host/dist/ir-facts/verify-initialization.js";
 import { hasMirValueReadAt } from "../../packages/host/dist/ir-mir/index.js";
 import { parseModuleBodies, parseProgramIndex, printModuleBodies, printProgramIndex } from "../../packages/host/dist/ir-program/index.js";
@@ -189,7 +189,7 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const actualPath = facts.arena.projections.find(row => row.projection.kind === "field"
     && row.projection.member.decision.primary === select.decision.primary).id;
   const account = createAccount(input.limits.dataflow);
-  const projections = projectedFields(caller.mir, account, null, field =>
+  const projections = projectedFields(caller.mir, account, null, 0, field =>
     ({ kind: "complete", value: field.owner === select.decision.primary ? select : null }), member => {
     assert.equal(member === select, true);
     return actualPath;
@@ -204,10 +204,11 @@ test("an applied receiver field read uses the normal exit of its actual placed i
   const placement = operation => caller.mir.blocks.find(block => block.terminator === operation).id;
   const completed = operation => result.value.index.summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === operation.callee.execution.instance.body);
-  const crossed = field.initialize(before.value, sibling, placement(sibling), completed(sibling));
+  const crossed = field.initialize(before.value, sibling, placement(sibling), completed(sibling),
+    () => assert.fail("An unrelated initializer must not read its value."));
   assert.equal(crossed.kind, "complete");
   assert.deepEqual(field.readAt(crossed.value, receiverPlace, select), { kind: "complete", value: "uninitialized" });
-  const ready = field.initialize(crossed.value, initialize, placement(initialize), completed(initialize));
+  const ready = field.initialize(crossed.value, initialize, placement(initialize), completed(initialize), () => 0);
   assert.equal(ready.kind, "complete");
   assert.deepEqual(field.readAt(ready.value, receiverPlace, select), { kind: "complete", value: "initialized" });
   const meter = InvocationAccount.stateOf(account);
@@ -420,6 +421,79 @@ test("virtual writes use the receiver allocated directly or returned by its actu
     assert.equal(application.role.anchor.kind, "held");
     const bound = facts.arena.boundProducers[application.role.anchor.producer];
     assert.equal(facts.arena.producers[bound.producer].kind, receiver === "make()" ? "call-result" : "allocation");
+  }
+});
+
+test("constructed fields carry their actual reference values through the selected constructor and result", async () => {
+  const fixture = await loadFrontFixture();
+  for (const initializer of ["new Box(text, other)", "make(text, other)"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box { constructor(public text: string, public other: string) {} }
+      function make(text: string, other: string): Box { return new Box(text, other); }
+      export function run(text: string, other: string): string {
+        const value = ${initializer};
+        return value.text;
+      }
+    `, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const { index } = result.value;
+    const chapter = result.value.modules.find(module => module.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [facts] = caller.facts;
+    const selectedRead = caller.tir.root.statements.nodes.at(-1).expression;
+    const record = facts.origins.reads.find(row => row.node === selectedRead.id);
+    const actualFormals = (arena, value) => arena.origins[value].producers.map(id => {
+      const producer = arena.producers[arena.boundProducers[id].producer];
+      assert.equal(producer.kind, "parameter");
+      assert.equal(producer.path, null);
+      return producer.index;
+    });
+    assert.deepEqual(actualFormals(facts.arena, record.origins), [0]);
+    const escaped = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+    assert.deepEqual(actualFormals(escaped.arena, escaped.result), [0]);
+    const constructor = chapter.bodies.find(row => row.kind === "selected" && row.mir.places.some(place =>
+      place.base.kind === "place" && place.base.projection.kind === "initialization-field" && place.base.projection.placement === "formal"));
+    const summary = index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === constructor.instance.body);
+    const contents = summary.contentsOnReturn.map(row => {
+      const cell = summary.arena.cells[row.target];
+      assert.equal(cell.role.kind, "projected");
+      assert.equal(cell.role.anchor.kind, "held");
+      const field = summary.arena.projections[cell.role.path].projection.member.decision.key.value;
+      return [field, ...actualFormals(summary.arena, row.value)];
+    });
+    assert.deepEqual(contents.sort(), [["other", 1], ["text", 0]]);
+    assert.deepEqual(summary.contentsOnUnwind, []);
+    if (initializer === "new Box(text, other)") {
+      const captured = captureSourceBarrier(input);
+      assert.equal(captured.kind, "ok");
+      const account = createAccount(input.limits.dataflow);
+      const typed = typeSourceBarrier(input, captured.value, account);
+      assert.equal(typed.kind, "ok");
+      const analysis = analyzeTypedSource(input, typed.value, account);
+      assert.equal(analysis.kind, "ok");
+      const { verification } = analysis.value;
+      const actual = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
+        row.key.kind === "body" && row.key.execution.instance.body === constructor.instance.body);
+      const [first, second] = actual.contentsOnReturn;
+      const verify = candidate => verifySummary(candidate, verification, {
+        account: createAccount(input.limits.dataflow), conditionRefusal,
+      });
+      assert.deepEqual(verify(actual).violations, []);
+      const parsed = parseSummary(printSummary(actual));
+      assert.equal(parsed.kind, "parsed");
+      assert.deepEqual(verify(parsed.value).violations, []);
+      const crossedValue = { ...actual, contentsOnReturn: [{ ...first, value: second.value }, second] };
+      const rows = actual.arena.origins;
+      const crossedPayload = { ...actual, arena: { ...actual.arena, origins: rows.map(row => row.id === first.value
+        ? { ...rows[second.value], id: first.value } : row.id === second.value ? { ...rows[first.value], id: second.value } : row) } };
+      for (const candidate of [crossedValue, crossedPayload]) {
+        const checked = verify(candidate);
+        assert.equal(checked.kind, "complete");
+        assert.equal(checked.violations.some(row => row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === first.target
+          && row.detail[0]?.value === "A projected exit content retains its independent selected value on the applicable finite exit only."), true);
+      }
+    }
   }
 });
 

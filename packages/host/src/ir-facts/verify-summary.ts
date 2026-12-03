@@ -61,7 +61,7 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
   if (cells.kind !== "complete") return cells;
   if (cells.projected !== null) {
     const stop = verifyProjectedCellContents(summary.arena, owner, cells.projected, summary.contentsOnReturn, summary.contentsOnUnwind,
-      summary, cells.violations, account);
+      summary, cells.violations, context, account);
     if (stop !== null) return stop;
   }
   for (const findings of [arena.violations, cells.violations]) for (const violation of findings) {
