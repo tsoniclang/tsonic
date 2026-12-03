@@ -236,6 +236,48 @@ test("a checked return holding borrows the actual authored endpoint and annotati
   }
 });
 
+test("nullable nominal result holding qualifies the actual authored present declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { accountFailure, chargeWork, chargeResultEntries, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { checkReachedProofCuts } = await import("./fixtures/dataflow-cuts.mjs");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag: boolean; }
+    class Peer { flag: boolean; }
+    export function direct(value: Box): Box { return value; }
+    export function optional(value: Box): Box | null { return value; }
+    export function foreign(value: Peer): Peer | undefined { return value; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [box, peer, direct, optional, foreign] = module.tree.statements.nodes;
+  const itemOf = definition => checked.nodeOf(checked.declarationSourceOf(definition));
+  const holder = (account, declaration, lookup = itemOf) => {
+    const [endpoint] = declaration.tsonic.signatures;
+    const { result } = readSignature(types, endpoint.signature);
+    const value = product.checkedSourceResultHoldingOf(declaration, endpoint, result, {
+      bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf: lookup,
+      bindingOf, typeOf: type => readType(types, type),
+      admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
+    });
+    return accountFailure(account) ?? { kind: "complete", value };
+  };
+  const account = () => createAccount(input.limits.dataflow);
+  assert.deepEqual(holder(account(), direct), { kind: "complete", value: "reference" });
+  for (const declaration of [optional, foreign]) {
+    checkReachedProofCuts(InvocationAccount.stateOf, meter => holder(meter, declaration),
+      "reference-optional", declaration.name.text);
+  }
+  const boxIdentity = box.tsonic.definition;
+  assert.deepEqual(holder(account(), optional, definition => definition === boxIdentity ? peer : itemOf(definition)),
+    { kind: "complete", value: null });
+});
+
 test("an unannotated receiving local borrows the exact authored call result's native object holding", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
