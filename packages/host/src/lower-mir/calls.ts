@@ -2,7 +2,7 @@ import { requirePresent } from "../diag/index.js";
 import type { LocalId } from "../ids/contract.js";
 import type { CallExpression, Expression, NewExpression, NodeHeader } from "../ir-hir/contract.js";
 import { classQualifierTerminalOf, unparenthesizedExpression } from "../ir-hir/index.js";
-import type { MirCallArgument } from "../ir-mir/contract.js";
+import type { MirCallArgument, MirOperand } from "../ir-mir/contract.js";
 import type { TirSelectedArguments, TypedApplication, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import { callArgumentOperation } from "../ir-tir/index.js";
 import type { Signature } from "../ir-types/contract.js";
@@ -21,6 +21,24 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   if (signature.kind !== "call")
     return callerDefect("an application has another selected invocation kind", node.origin);
   const callee = unparenthesizedExpression<TypedPhase>(node.expression);
+  const list = node.arguments;
+  if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
+  const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
+    signature: application.callee.decision.completion.signature };
+  if ("kind" in application) {
+    const slot = application.callee;
+    if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== slot.receiver || callee.expression.kind === "SuperKeyword"
+      || callee.tsonic.role !== "value" || callee.tsonic.selection.kind !== "decided")
+      return callerDefect("a virtual call requires its actual selected receiver operand", node.origin);
+    const member = callee.tsonic.selection.decision.decision;
+    if (member.location.kind !== "method" || member.location.call.body !== lowering.body.body
+      || member.location.call.node !== node.id || member.primary !== slot.decision.api.declaration)
+      return callerDefect("a virtual call requires its actual checked method slot", node.origin);
+    lowering.work.push({ kind: "call", node, selected: transport, callee: slot, direct: false });
+    if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+    lowering.work.push({ kind: "expression", node: callee.expression });
+    return true;
+  }
   const directName = callee.kind === "Identifier" && callee.tsonic.role === "value" && callee.tsonic.resolution.kind === "definition";
   const qualifier = application.receiver;
   let effects: Expression<TypedPhase>[] | null = null;
@@ -47,12 +65,8 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
       return callerDefect("a direct call target differs from its selected declaration", node.origin);
   }
-  const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
-    signature: application.callee.decision.completion.signature };
   const direct = directName || qualifier !== null;
   lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, direct });
-  const list = node.arguments;
-  if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
   if (effects !== null) for (let position = effects.length - 1; position >= 0; position -= 1) {
     const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
@@ -278,6 +292,12 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const decision = callee.decision;
   const arguments_ = collectCallArguments(lowering, node, selected);
   const target = pending.direct ? null : popOperand(lowering, failure("an indirect call completed without its evaluated target", node.origin));
+  let receiver: Extract<MirOperand, { readonly kind: "place" }> | null = null;
+  if (!("activation" in callee)) {
+    if (target?.operand.kind !== "place" || target.storage !== callee.carrier)
+      return callerDefect("a virtual method must retain its actual evaluated receiver place", node.origin);
+    receiver = target.operand;
+  }
   if (!saveBeforeControl(lowering, true, true)) return false;
   const site = siteOf(lowering.body, node);
   const type = lowering.typeOf(decision.result);
@@ -293,8 +313,8 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   if (next === null) return false;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
-  terminate(lowering.state, { ...site, kind: "call", callee: target === null ? { kind: "direct", resolution: callee }
-    : { kind: "indirect", operand: target.operand, resolution: callee }, receiver: null,
+  terminate(lowering.state, { ...site, kind: "call", callee: !("activation" in callee) ? { kind: "virtual", slot: callee }
+    : target === null ? { kind: "direct", resolution: callee } : { kind: "indirect", operand: target.operand, resolution: callee }, receiver,
     arguments: arguments_, destination: result, next, unwind, step: null });
   enterBlock(lowering.state, next);
   if (result !== null) pushOperand(lowering, held(result, decision.result, site));

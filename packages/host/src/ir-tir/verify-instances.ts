@@ -92,7 +92,7 @@ export const verifyDeclarationNames = <Stop extends object>(
       const application = node.tsonic.application;
       const deferred = application.kind === "deferred" ? application.deferred.invocation : null;
       const operand = deferred?.rule === "candidate" && deferred.input.kind === "call" ? deferred.input.receiver?.component : undefined;
-      const receiver = application.kind === "decided" ? application.decision.receiver?.node
+      const receiver = application.kind === "decided" ? "kind" in application.decision ? undefined : application.decision.receiver?.node
         : operand?.kind === "body" ? operand.value.node : undefined;
       if (receiver !== undefined) {
         let callee = node.expression;
@@ -106,7 +106,7 @@ export const verifyDeclarationNames = <Stop extends object>(
           const member = callee.tsonic.selection.decision.decision;
           if (member.location.kind === "method" && member.location.call.node === node.id) {
             if (application.kind === "decided") {
-              const qualifier = application.decision.receiver;
+              const qualifier = "kind" in application.decision ? null : application.decision.receiver;
               if (qualifier !== null) {
                 const stopped = markQualifier(callee.expression, qualifier);
                 if (stopped !== null) return stopped;

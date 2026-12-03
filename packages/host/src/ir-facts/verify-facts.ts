@@ -1062,7 +1062,8 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
     }
     if (call !== null) {
       const selected = call.callee.kind === "body" ? call.callee.instance
-        : call.callee.kind === "construction" ? call.callee.execution.instance : call.callee.resolution.activation;
+        : call.callee.kind === "construction" ? call.callee.execution.instance
+        : call.callee.kind === "virtual" ? null : call.callee.resolution.activation;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
         if (work !== null) return work;

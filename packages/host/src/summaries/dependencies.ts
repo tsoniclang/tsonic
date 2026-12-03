@@ -100,6 +100,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return add(at, "initializer", target);
   };
   const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"]): DataflowStop | null => {
+    if ("kind" in value) throw new TypeError("A virtual application requires its actual receiver-specific invocation and effects.");
     const stop = callee(at, value.callee, reason);
     if (stop !== null) return stop;
     for (let position = 0; position < value.arguments.length; position += 1) {

@@ -60,6 +60,12 @@ export interface ResolvedCallee {
   readonly activation: BodyInstance | null;
 }
 
+export interface TirVirtualCallee {
+  readonly decision: ApplicationDecision;
+  readonly receiver: NodeId;
+  readonly carrier: TyId;
+}
+
 export interface MemberSelection {
   readonly decision: MemberDecision;
   readonly getter: ResolvedCallee | null;
@@ -77,11 +83,19 @@ export type TirRestPart =
   | { readonly kind: "value"; readonly expression: NodeId }
   | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: readonly TyId[] | null };
 
-export interface TirApplication {
+export interface TirOrdinaryApplication {
   readonly callee: ResolvedCallee;
   readonly receiver: CheckedClassCallQualifier | null;
   readonly arguments: readonly TirArgument[];
 }
+
+export interface TirVirtualApplication {
+  readonly kind: "virtual";
+  readonly callee: TirVirtualCallee;
+  readonly arguments: readonly TirArgument[];
+}
+
+export type TirApplication = TirOrdinaryApplication | TirVirtualApplication;
 
 export type TirClassConstructionStep =
   | { readonly kind: "initialize-field"; readonly declaration: ItemNodeRef; readonly initializer: BodyInstance }

@@ -109,6 +109,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
+  if (callee.kind === "virtual")
+    return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of a virtual call.");
   const declaredCallee = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee : null;
   const instance = declaredCallee === null ? callInstance(operation) : null;
@@ -525,7 +527,8 @@ export function callValueEffects(deps: BodyRoundDeps, input: BodyRoundInput,
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
     const omitted = operation.callee.kind === "construction" ? argument?.kind === "omitted"
-      : index >= provided && (operation.callee.kind === "body" || operation.callee.resolution.decision.parameters[index]?.kind !== "array-rest");
+      : index >= provided && (operation.callee.kind === "body" || (operation.callee.kind === "virtual"
+        ? operation.callee.slot.decision : operation.callee.resolution.decision).parameters[index]?.kind !== "array-rest");
     if (omitted) {
       arguments_.push({ kind: "omitted" });
       continue;

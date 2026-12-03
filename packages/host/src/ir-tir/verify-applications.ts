@@ -211,7 +211,8 @@ export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
   sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
-): Stop | null => verifySelectedArgumentTransport(application.arguments, application.callee.decision.parameters, application.receiver?.node ?? null,
+): Stop | null => verifySelectedArgumentTransport(application.arguments, application.callee.decision.parameters,
+  "kind" in application ? application.callee.receiver : application.receiver?.node ?? null,
   node, signature, original, sourceNodes, body, types, native, admit, emit);
 
 export function verifySelectedArgumentTransport<Stop extends object>(

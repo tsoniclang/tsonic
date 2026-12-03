@@ -3,7 +3,6 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
-import type { TirApplication } from "../ir-tir/contract.js";
 import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
@@ -11,7 +10,7 @@ import type { ArtifactBindings, BodyInstance, MemberInventory, Signature, Signat
 import { admitTypePublicationStep } from "../ir-types/index.js";
 import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { ElaborateDeps } from "../elaborate/contract.js";
+import type { ElaborateDeps, SelectedCallTarget } from "../elaborate/contract.js";
 import { admitArtifactIdentity } from "../ir-facts/index.js";
 import type { ReplayTirCandidate } from "../ir-program/contract.js";
 import { pipelineWiring } from "./wiring.js";
@@ -55,9 +54,9 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       bodyOf, nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
       admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
     });
-    const complete = (decision: ApplicationDecision, receiver: TirApplication["receiver"]): ReturnType<ReplayTirCandidate> => {
+    const complete = (decision: ApplicationDecision, target: SelectedCallTarget): ReturnType<ReplayTirCandidate> => {
       if (decision.result !== result) return fail("A bound candidate must retain the originally verified result carrier.");
-      const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { receiver, argumentAt: position => {
+      const applied = pipelineWiring.elaborate.elaborateSelectedCall(deps, decision, instance.bindings, { target, argumentAt: position => {
         const argument = input.arguments[position];
         if (argument === undefined) return undefined;
         if (argument.kind === "value") return { kind: "value", expression: argument.occurrence.node };
@@ -105,7 +104,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
         if (selected.kind === "refused") return selected;
         selection = resume(selected.value);
       }
-      return selection.value.kind === "refused" ? selection.value : complete(selection.value.value, null);
+      return selection.value.kind === "refused" ? selection.value : complete(selection.value.value, { kind: "ordinary", qualifier: null });
     }
     const candidateInput = invocation.input;
     const list = authored.candidates;
@@ -134,14 +133,25 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     const argumentsStop = checkArguments();
     if (argumentsStop !== null) return argumentsStop;
     const { advertised, api } = candidate;
-    let receiver: TirApplication["receiver"] = null;
-    if (savedReceiver !== null) {
-      let stopped: DataflowStop | null = null;
-      receiver = checkedClassCallQualifierOf(occurrence, api.declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf,
-        typeOf: deps.typeOf, bindingOf: deps.bindingOf,
-        admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null });
-      if (stopped !== null) return stopped;
-      if (receiver === null) return fail("A replayed static call must retain its actual class qualifier.");
+    let target: SelectedCallTarget = { kind: "ordinary", qualifier: null };
+    if (savedReceiver !== null && authored.receiver !== null) {
+      const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+      if (paid !== null) return paid;
+      const term = deps.typeOf(savedReceiver.type);
+      if (term.kind === "declared" && term.facet === "value") {
+        let stopped: DataflowStop | null = null;
+        const qualifier = checkedClassCallQualifierOf(occurrence, api.declaration, { nodeOf: deps.nodeOf, itemOf: deps.itemOf,
+          typeOf: deps.typeOf, bindingOf: deps.bindingOf,
+          admit: (work, records) => (stopped ??= chargeWork(account, work) ?? chargeResultEntries(account, records)) === null });
+        if (stopped !== null) return stopped;
+        if (qualifier === null) return fail("A replayed static call must retain its actual class qualifier.");
+        target = { kind: "ordinary", qualifier };
+      } else if (term.kind === "declared" && term.facet === "instance" && term.extent === null || term.kind === "merged-interface") {
+        const operand = deps.nodeOf({ kind: "body", value: { body: occurrence.body, node: authored.receiver } });
+        if (operand === null || operand.kind === "SuperKeyword")
+          return fail("A replayed virtual call requires the actual non-super receiver.");
+        target = { kind: "virtual", node: authored.receiver, carrier: savedReceiver.type };
+      } else return fail("A replayed call must retain its actual selected receiver carrier.");
     }
     const split = advertised.declaration !== api.declaration;
     if (advertised.declaration !== candidate.declaration || (!split
@@ -158,8 +168,9 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
       const declaration = deps.itemOf(endpoint.declaration);
-      if (declaration.kind !== "FunctionDeclaration" && declaration.kind !== "MethodDeclaration"
-        || (receiver === null) !== (declaration.kind === "FunctionDeclaration"))
+      if (declaration.kind !== "FunctionDeclaration" && declaration.kind !== "MethodDeclaration" && declaration.kind !== "MethodSignature"
+        || (savedReceiver === null) !== (declaration.kind === "FunctionDeclaration")
+        || declaration.kind === "MethodSignature" && target.kind !== "virtual")
         return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
       let ordinal = 0;
       for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
@@ -193,7 +204,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
     if (settled.kind === "refused") return settled;
     if (settled.value.kind !== "decided")
       return fail("A bound candidate must produce a completed selected application.");
-    return complete(settled.value.decision, receiver);
+    return complete(settled.value.decision, target);
   };
 }
 

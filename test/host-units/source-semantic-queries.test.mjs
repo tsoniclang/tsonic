@@ -345,7 +345,7 @@ test("one evaluated tuple feeds fixed and rest slots without crossing their phys
     const read = [];
     const result = pipelineWiring.elaborate.elaborateSelectedCall({
       signatureOf: signature => index.types.signatures[signature], typeWork: work,
-    }, application.callee.decision, run.tir.bindings, { receiver: null, argumentAt: authored => {
+    }, application.callee.decision, run.tir.bindings, { target: { kind: "ordinary", qualifier: null }, argumentAt: authored => {
       assert.equal(authored, 0);
       return { kind: "spread", expression: sourcePart.expression, tuple: { length: sourcePart.tuple.length,
         typeAt: position => { read.push(position); return sourcePart.tuple[position]; },
@@ -4784,6 +4784,124 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
     assert.equal(stop === fixture.types.typePublicationRefusalOf(limited), true);
     assert.equal(decide(reached, limited) === stop, true);
   }
+});
+
+test("the authored virtual slot lowers with its actual place and never a direct activation", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { printTir, parseTir, verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const mir = await import("../../packages/host/dist/ir-mir/index.js");
+  const lower = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { read(value:boolean):boolean { return value; } }
+    export function run(box:Box, other:Box, flag:boolean):boolean {
+      other;
+      return (box.read)(flag);
+    }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const source = captured.value;
+  const checked = source.modules.find(candidate => candidate.module.module === input.snapshot.entryPoint).module;
+  const originalElaborate = wiring.elaborate.elaborate;
+  const templates = new Map();
+  tester.mock.method(wiring.elaborate, "elaborate", (deps, request) => {
+    const result = originalElaborate(deps, request);
+    if (result.kind === "ok" && result.value.root.origin.module === checked.module && result.value.bindings.kind === "parametric")
+      templates.set(result.value.body, result.value);
+    return result;
+  });
+  const actualDependencies = wiring.summaries.dependenciesOf;
+  const reached = new Error("Capture the exact product of Typed for an independent LowerMir invocation.");
+  let typed;
+  tester.mock.method(wiring.summaries, "dependenciesOf", (deps, request) => {
+    if (request.tir.owner.endsWith(";run]")) { typed = request.tir; throw reached; }
+    return actualDependencies(deps, request);
+  });
+  assert.throws(() => typeSourceBarrier(input, source, createAccount(input.limits.dataflow)), error => error === reached);
+  assert.equal(typed.bindings.kind, "instantiated");
+  const [peerRead, returned] = typed.root.statements.nodes;
+  const call = returned.expression;
+  const slot = call.tsonic.application.decision;
+  assert.equal(slot.kind, "virtual");
+  assert.equal(slot.callee.receiver, call.expression.expression.expression.id);
+  assert.equal("activation" in slot.callee, false);
+  assert.match(slot.callee.decision.api.declaration, /;Box\/read\]$/u);
+  assert.notEqual(slot.callee.decision.api.body, null);
+  assert.deepEqual(parseTir(printTir(typed)), { kind: "parsed", value: typed });
+
+  const itemOf = definition => {
+    const reference = source.checked.declarationSourceOf(definition);
+    return reference === null ? null : source.checked.nodeOf(reference);
+  };
+  const scopeOf = definition => source.descriptions.get(definition)?.generics;
+  const declarationOf = definition => {
+    const owned = itemOf(definition);
+    const scope = scopeOf(definition);
+    return owned === null || scope === undefined ? null : { scope, family: source.callableFamilyOf(definition),
+      parameterCount: "parameters" in owned && "nodes" in owned.parameters ? owned.parameters.nodes.length : null,
+      endpoints: owned.tsonic !== null && "signatures" in owned.tsonic ? owned.tsonic.signatures : [] };
+  };
+  const table = fixture.types.viewTypes(source.types);
+  const bodyOf = instance => instance.bindings.kind === "parametric" ? templates.get(instance.body) ?? null
+    : instance.body === typed.body && fixture.types.artifactBindingsKey(instance.bindings) === fixture.types.artifactBindingsKey(typed.bindings) ? typed : null;
+  const root = [...templates.values()].find(body => body.root.kind === "SourceFile");
+  const module = { module: checked.module, tree: { kind: "ready-root", root: root.root }, bodies: [...templates.values(), typed] };
+  const members = wiring.decls.membersOf({ ...source, typeExpansion: input.limits.instantiation.typeExpansion, bindingScopeOf: scopeOf },
+    slot.callee.carrier);
+  assert.equal(members.value.kind, "ok");
+  const access = call.expression.expression;
+  const verifier = { source: checked, module, types: table, selectedNativeFacts: input.snapshot.nativeFacts, declarationOf,
+    declarationSourceOf: source.checked.declarationSourceOf, nominalOf: source.nominalOf, bodyOf, nodeOf: source.checked.nodeOf,
+    bindingOf: source.bindingOf, localExists: source.checked.localExists, diagnostics: checked.checkerDiagnostics, layoutAliasOf: null,
+    staticStorageOf: () => null, memberTableOf: (instance, occurrence) => instance.body === typed.body
+      && occurrence.kind === "selection" && occurrence.node === access.id && occurrence.ordinal === 0 ? members.value.value : null,
+    bindingScopesOf: visitBindingScopes(module, bodyOf, scopeOf),
+  };
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  assert.deepEqual(verify(verifier, typed).map(row => row.rule), []);
+  const authoredReceiver = slot.callee.receiver;
+  try {
+    slot.callee.receiver = peerRead.expression.id;
+    assert.equal(verify(verifier, typed).some(row => row.rule === "call-endpoints"), true);
+  } finally {
+    slot.callee.receiver = authoredReceiver;
+  }
+
+  const run = { interner: source.types, table, selectedNativeFacts: input.snapshot.nativeFacts,
+    defs: { completionSelector: insertFixtureType(fixture.types, source.types, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: insertFixtureType(fixture.types, source.types, { kind: "intrinsic", intrinsic: "unknown" }) },
+    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf, bodyOf,
+    bodyOwner: identity => source.checked.bodies.get(identity)?.owner ?? null,
+    fieldInitializerOf: () => assert.fail("there is no initializer in this body"),
+  };
+  const provided = [3];
+  const unit = { request: { query: "mirBody", key: typed.body }, position: { kind: "result" } };
+  const lowered = wiring.lowerMir.lowerToMir(lower.lowerMirDeps(run, unit), typed, [], provided);
+  assert.equal(lowered.kind, "ok");
+  const body = lowered.value;
+  const context = lower.mirVerificationContext(run, typed, provided);
+  assert.deepEqual(mir.verifyMir(body, context), { kind: "complete", violations: [] });
+  const wire = mir.printMir(body);
+  const decoded = mir.parseMir(wire);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(mir.printMir(decoded.value) === wire, true);
+  assert.deepEqual(mir.verifyMir(decoded.value, context), { kind: "complete", violations: [] });
+  const block = decoded.value.blocks.find(entry => entry.terminator.kind === "call");
+  const terminal = block.terminator;
+  assert.equal(terminal.callee.kind, "virtual");
+  assert.equal(terminal.receiver.kind, "place");
+  assert.equal(terminal.callee.slot.receiver, slot.callee.receiver);
+  const receiver = decoded.value.places[terminal.receiver.place];
+  assert.equal(decoded.value.locals[receiver.base.local].role.index, 0);
+  const other = decoded.value.places.find(place => place.base.kind === "local" && decoded.value.locals[place.base.local].role.index === 1);
+  assert.equal(other.storage, receiver.storage);
+  block.terminator = { ...terminal, receiver: { kind: "place", place: other.id } };
+  assert.equal(mir.verifyMir(decoded.value, context).violations.some(row => row.rule === "call-receiver-exact"), true);
+  block.terminator = { ...terminal, callee: { ...terminal.callee, slot: { ...terminal.callee.slot, receiver: call.arguments.nodes[0].id } } };
+  assert.equal(mir.verifyMir(decoded.value, context).violations.some(row => row.rule === "operation-selected"), true);
 });
 
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {

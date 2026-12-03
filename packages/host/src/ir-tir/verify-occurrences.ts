@@ -296,12 +296,14 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
     if (application !== null) {
       if (application.kind === "deferred") pending.push({ kind: "deferred", value: application.deferred, node });
       else {
-        pending.push({ kind: "callee", value: application.decision.callee, node });
-        for (const argument of application.decision.arguments) {
+        const selectedApplication = application.decision;
+        if ("kind" in selectedApplication) pending.push({ kind: "application", value: selectedApplication.callee.decision, node });
+        else pending.push({ kind: "callee", value: selectedApplication.callee, node });
+        for (const argument of selectedApplication.arguments) {
           if (argument.kind === "omitted" && argument.value.kind === "initializer") {
-            initializers.push({ value: argument.value.instance, node,
-              signature: application.decision.callee.decision.completion.signature, parameter: argument.parameter,
-              activation: application.decision.callee.activation });
+            if (!("kind" in selectedApplication)) initializers.push({ value: argument.value.instance, node,
+              signature: selectedApplication.callee.decision.completion.signature, parameter: argument.parameter,
+              activation: selectedApplication.callee.activation });
           } else if (argument.kind === "provided" && application.decision.callee.decision.parameters[argument.parameter]?.kind === "converted-argument") {
             const completion = application.decision.callee.decision;
             const selected = callArgumentOperation({ arguments: application.decision.arguments, parameters: completion.parameters,
@@ -562,7 +564,7 @@ export const verifyOccurrenceRole = (node: TirNode, original: HirNode | undefine
     const phase = node.tsonic;
     const layout = "layout" in phase ? phase.layout : null;
     if (layout !== expected || "layout" in phase && phase.application.kind === "decided"
-      && phase.application.decision.callee.activation !== null)
+      && ("kind" in phase.application.decision || phase.application.decision.callee.activation !== null))
       emit("layout-call-exact", node, "layout role must retain its original checked static application without runtime activation");
   }
   if (node.tsonic !== null && "role" in node.tsonic && node.tsonic.role === "declaration-name-expression") return;

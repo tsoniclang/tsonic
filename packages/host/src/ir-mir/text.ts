@@ -90,9 +90,21 @@ export function wireText<Value>(wire: Wire<Value>, value: Value): string {
 }
 
 export function writeWireText<Value>(wire: Wire<Value>, value: Value, write: (fragment: string) => void): void {
+  writeWire(wire, value, write, null);
+}
+
+export function admitWireText<Value>(wire: Wire<Value>, value: Value, admit: (work: number) => boolean): string | null {
+  if (!admit(1)) return null;
+  const output: string[] = [];
+  return writeWire(wire, value, fragment => output.push(fragment), admit) ? output.join("") : null;
+}
+
+function writeWire<Value>(wire: Wire<Value>, value: Value, write: (fragment: string) => void,
+  admit: ((work: number) => boolean) | null): boolean {
   const active = new Set<object>();
   let current: WriteStep = wire.write(value, rootPath, () => ({ kind: "done" }));
   while (current.kind !== "done") {
+    if (admit !== null && !admit(1 + (current.kind === "text" ? current.value.length : 0))) return false;
     switch (current.kind) {
       case "text": write(current.value); break;
       case "enter":
@@ -103,6 +115,7 @@ export function writeWireText<Value>(wire: Wire<Value>, value: Value, write: (fr
     }
     current = current.next();
   }
+  return true;
 }
 
 export function text(value: string, next: () => WriteStep): WriteStep {

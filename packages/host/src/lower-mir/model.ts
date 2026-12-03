@@ -6,7 +6,7 @@ import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultC
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
-import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
@@ -120,7 +120,7 @@ export type Work =
       readonly shared: boolean }
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
-      readonly callee: ResolvedCallee; readonly direct: boolean }
+      readonly callee: ResolvedCallee | TirVirtualCallee; readonly direct: boolean }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;

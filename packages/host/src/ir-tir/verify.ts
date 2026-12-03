@@ -1517,7 +1517,27 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         const original = originalApplication(inventory.sourceNodes.get(node.id));
         const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body.body, input.types, input.selectedNativeFacts, admit, emit);
         if (stop !== null) return { kind: "resource-stop", stop };
-        if (call.receiver !== null || original?.receiver != null) {
+        if ("kind" in call) {
+          const paid = admit({ kind: "row" });
+          if (paid !== null) return { kind: "resource-stop", stop: paid };
+          let callee = node.kind === "CallExpression" ? node.expression : null;
+          while (callee?.kind === "ParenthesizedExpression") {
+            const paid = admit({ kind: "row" });
+            if (paid !== null) return { kind: "resource-stop", stop: paid };
+            callee = callee.expression;
+          }
+          const member = callee?.kind === "PropertyAccessExpression" && callee.tsonic.role === "value"
+            && callee.tsonic.selection.kind === "decided" ? callee.tsonic.selection.decision.decision : null;
+          const receiver = callee?.kind === "PropertyAccessExpression" ? callee.expression : null;
+          const term = input.types.terms[call.callee.carrier];
+          if (receiver === null || receiver.kind === "SuperKeyword" || receiver.id !== original?.receiver
+            || receiver.id !== call.callee.receiver || typedValueOf(receiver)?.convertedType !== call.callee.carrier
+            || term?.kind !== "self" && term?.kind !== "merged-interface"
+              && (term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null)
+            || member?.location.kind !== "method" || member.location.call.body !== body.body
+            || member.location.call.node !== node.id || member.primary !== call.callee.decision.api.declaration)
+            emit("call-endpoints", node, "a virtual call requires its actual physical receiver and checked method slot");
+        } else if (call.receiver !== null || original?.receiver != null) {
           const actual = classQualifier.read({ body: body.body, node: node.id }, call.callee.decision.api.declaration);
           const stopped = classQualifier.stop();
           if (stopped !== null) return { kind: "resource-stop", stop: stopped };

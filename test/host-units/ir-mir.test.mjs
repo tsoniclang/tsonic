@@ -3432,7 +3432,7 @@ function callSetup(passing = "by-value", result = 0, receiver = null) {
   const call = { ...header(2, 1), kind: "CallExpression", expression: { ...header(3, 2), kind: "Identifier", text: "callee",
     tsonic: { ...value(5), role: "value", resolution: { kind: "definition", definition, aliases: [] } } },
   questionDotToken: null, typeArguments: null, arguments: { loc: { pos: 0, end: 0 }, nodes: [argument] },
-  tsonic: { ...value(result), application: { kind: "decided", decision: { callee: selected, receiver: receiver === null ? null : argument.id,
+  tsonic: { ...value(result), application: { kind: "decided", decision: { callee: selected, receiver: null,
     arguments: [{ kind: "provided", parameter: 0, expression: argument.id }] } }, operation: null } };
   const source = { ...context.source, root: { ...context.source.root, statements: { loc: { pos: 0, end: 0 }, nodes: [
     { ...header(1, 0), kind: "ExpressionStatement", expression: call, tsonic: null },

@@ -116,7 +116,7 @@ function verifyReferenceRoots(
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, path + ".terminator.callee.instance");
       else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, path + ".terminator.callee.execution.instance");
-      else callee(block.terminator.callee.resolution, path + ".terminator.callee.resolution");
+      else if (block.terminator.callee.kind !== "virtual") callee(block.terminator.callee.resolution, path + ".terminator.callee.resolution");
     }
   }
   for (const facts of published.facts) {

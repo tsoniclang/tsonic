@@ -454,6 +454,12 @@ export function decisionReferences(
     if (block.terminator.kind === "call") {
       if (block.terminator.callee.kind === "body") instance(block.terminator.callee.instance, site);
       else if (block.terminator.callee.kind === "construction") instance(block.terminator.callee.execution.instance, site);
+      else if (block.terminator.callee.kind === "virtual") {
+        if (!admit(1)) return [];
+        const slot = block.terminator.callee.slot;
+        types.push({ type: slot.carrier, site });
+        application(slot.decision, site);
+      }
       else callee(block.terminator.callee.resolution, site);
     }
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, site, childPath(blockPath, ".terminator.operation"));

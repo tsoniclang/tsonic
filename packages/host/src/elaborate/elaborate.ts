@@ -5,7 +5,7 @@ import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, Expression, HirBody, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
-import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirRestPart, TypedBindingElement,
+import type { MemberSelection, TargetAccess, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { TirEnumResolution } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance, LiteralValue, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
@@ -127,6 +127,16 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
 
 export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, bindings, operands, origin, unit) => {
   const implementation = application.implementationBindings;
+  const target = operands.target;
+  if (target.kind === "virtual") {
+    const reserved = admitTypePublicationStep(deps.typeWork, 1, 2);
+    if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
+    const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
+      { kind: "instantiated", bindings: implementation }, operands, origin, unit);
+    if (prepared.kind === "refused") return prepared;
+    return { kind: "ok", diagnostics: [], value: { kind: "virtual", callee: { decision: application,
+      receiver: target.node, carrier: target.carrier }, arguments: prepared.value } };
+  }
   const parametricSelection = bindings.kind === "parametric" && implementation.classBindings.length === 0
     && implementation.methodBindings.length === 0 && implementation.capturedBindings.length === 0
     && implementation.selfBindings.length === 0;
@@ -135,7 +145,7 @@ export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, 
   const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters,
     activation?.bindings ?? null, operands, origin, unit);
   if (prepared.kind === "refused") return prepared;
-  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: operands.receiver, arguments: prepared.value } };
+  return { kind: "ok", diagnostics: [], value: { callee: { decision: application, activation }, receiver: target.qualifier, arguments: prepared.value } };
 };
 
 function signaturePartType<State>(deps: ElaborateDeps<State>, body: HirBody, typing: BodyTyping, part: InferredSignaturePart): TyId {
@@ -343,7 +353,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const variables: ({ readonly kind: "local" | "literal" | "literal-decision"; readonly id: number; readonly type: TyId }
     | { readonly kind: "contextual-literal"; readonly type: TyId; target: number | null } | undefined)[] = [];
   const applications: (RuleOutcome<ApplicationDecision> | undefined)[] = [];
-  let classQualifiers: Map<number, NonNullable<TirApplication["receiver"]>> | null = null;
+  let classQualifiers: Map<number, NonNullable<TirOrdinaryApplication["receiver"]>> | null = null;
+  let virtualCalls: Map<number, { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId }> | null = null;
   let classQualifierTypes: Map<number, TyId> | null = null;
   let constructions: Map<number, ClassConstructionDecision> | null = null;
   const members: (Extract<ConstraintDecision, { readonly kind: "member" }> | undefined)[] = [];
@@ -529,10 +540,27 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         || decision.deferred.invocation.rule === "candidate" && decision.deferred.invocation.input.kind === "call")) applications[position] = decision;
       else return callerDefect("a call must retain its actual selected or binding-dependent candidate", origin);
       if (constraint.application.receiver !== null) {
+        const unit = { query: "elaborateBody", key: body.body };
+        const price = admitTypePublicationStep(deps.typeWork, 1);
+        if (price !== null) return refuseTypeConstruction(deps.typeWork, price, origin, unit);
+        const receiver = constraint.application.receiver;
+        const carrier = finalType(receiver.type, origin);
+        const term = deps.typeOf(carrier);
+        if (term.kind === "self" || term.kind === "merged-interface"
+          || term.kind === "declared" && term.facet === "instance" && term.extent === null) {
+          const read = admitTypePublicationStep(deps.typeWork, 1, virtualCalls === null ? 3 : 2);
+          if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
+          const operand = nodes[nodePosition(receiver.occurrence.node)];
+          if (receiver.occurrence.body !== body.body || operand?.id !== receiver.occurrence.node)
+            return callerDefect("a virtual call must retain its actual receiver occurrence", origin);
+          if (operand.kind === "SuperKeyword") return notElaboratedYet("the selected nonvirtual super method", origin);
+          (virtualCalls ??= new Map()).set(position, { kind: "virtual", node: operand.id, carrier });
+          calleeTypes.set(node.id, finalType(constraint.application.callee, origin));
+          continue;
+        }
         const selected = decision.kind === "call" ? decision.application.api : decision.deferred.invocation.rule === "candidate"
           ? decision.deferred.invocation.input.candidates[0]?.api : undefined;
         if (selected === undefined) return callerDefect("a static call needs its actual selected method endpoint", origin);
-        const unit = { query: "elaborateBody", key: body.body };
         let stopped: TypePublicationStop | null = null;
         const qualifier = checkedClassCallQualifierOf(constraint.occurrence, selected.declaration,
           { nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
@@ -1815,7 +1843,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (application.kind === "deferred") selected = application;
           else {
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { receiver: classQualifiers?.get(position) ?? null, argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
+              { target: virtualCalls?.get(position) ?? { kind: "ordinary", qualifier: classQualifiers?.get(position) ?? null },
+                argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };
           }

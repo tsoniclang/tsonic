@@ -1124,7 +1124,7 @@ export function verifyValues(
           } else if (terminator.destination !== null) placeType(terminator.destination, site);
           break;
         }
-        const decision = terminator.callee.resolution.decision;
+        const decision = terminator.callee.kind === "virtual" ? terminator.callee.slot.decision : terminator.callee.resolution.decision;
         if (!signatureReference(decision.api.signature, site) || !signatureReference(decision.advertised.signature, site)
           || !signatureReference(decision.completion.signature, site)) return result;
         const signature = densePosition(decision.completion.signature, context.types.signatures.length)
@@ -1144,7 +1144,29 @@ export function verifyValues(
           }
         }
         if (signature !== undefined) {
-          if (signature.receiver === null) {
+          if (terminator.callee.kind === "virtual") {
+            if (terminator.receiver?.kind !== "place") report("call-receiver-exact", site);
+            else {
+              const slot = terminator.callee.slot;
+              match(operandType(terminator.receiver, site), slot.carrier, "call-receiver-exact", site);
+              if (!admitWork(meter, 1)) return result;
+              let authored = findSourceNode(nodes, slot.receiver)?.node;
+              while (authored?.kind === "ParenthesizedExpression") {
+                if (!admitWork(meter, 1)) return result;
+                authored = authored.expression;
+              }
+              const place = body.places[terminator.receiver.place];
+              const root = places.get(terminator.receiver.place)?.root;
+              if (authored?.kind === "ThisKeyword" && (place?.base.kind !== "local" || root?.role.kind !== "receiver"))
+                report("call-receiver-exact", site);
+              if (authored?.kind === "Identifier" && authored.tsonic.role === "value"
+                && authored.tsonic.resolution.kind === "local" && root?.role.kind !== "temporary") {
+                const expected = authored.tsonic.resolution.local;
+                if (place?.base.kind !== "local" || root?.source?.body !== expected.body || root.source.local !== expected.local)
+                  report("call-receiver-exact", site);
+              }
+            }
+          } else if (signature.receiver === null) {
             if (terminator.receiver !== null) { operandType(terminator.receiver, site); report("call-receiver-exact", site); }
           } else if (terminator.receiver === null) report("call-receiver-exact", site);
           else match(operandType(terminator.receiver, site), signature.receiver, "call-receiver-exact", site);

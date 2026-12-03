@@ -55,7 +55,8 @@ export function createdReturnSource(deps: BodyRoundDeps, call: Call, summary: Su
   if (qualified !== null) return qualified;
   if (call.callee.kind === "direct" || call.callee.kind === "indirect") return { kind: "complete", value: {
     summary, origins: created, declaration: call.callee.resolution.decision.api.declaration } };
-  const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.execution.instance.body;
+  const body = call.callee.kind === "body" ? call.callee.instance.body : call.callee.kind === "construction"
+    ? call.callee.execution.instance.body : summary.key.execution.instance.body;
   const read = chargeWork(account, body.length);
   if (read !== null) return read;
   const owner = decodeBodyId(body);

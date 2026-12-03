@@ -16,7 +16,7 @@ import type {
   ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 
 export interface MirSite {
   readonly origin: Origin;
@@ -237,6 +237,7 @@ export type MirCallArgument =
 export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
+  | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
   | { readonly kind: "construction"; readonly placement: number; readonly execution: Execution }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
 
@@ -483,6 +484,7 @@ export interface MirCopyOps<Stop extends object, Failure extends MirCopyRefusal<
   readonly instance: (value: BodyInstance) => MirCopyResult<BodyInstance, Failure>;
   readonly operation: (value: TypedOperation, at: string) => MirCopyResult<TypedOperation, Failure>;
   readonly callee: (value: ResolvedCallee) => MirCopyResult<ResolvedCallee, Failure>;
+  readonly virtualCallee: (value: TirVirtualCallee) => MirCopyResult<TirVirtualCallee, Failure>;
 }
 export type MirConstantOf = (prior: ConstId) => ConstId;
 export interface MirConstantImage {

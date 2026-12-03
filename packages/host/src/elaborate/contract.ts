@@ -70,7 +70,7 @@ export interface SelectedCallDeps {
 }
 
 export interface SelectedCallOperands {
-  readonly receiver: CheckedClassCallQualifier | null;
+  readonly target: SelectedCallTarget;
   readonly argumentAt: (position: number) =>
     | { readonly kind: "value"; readonly expression: NodeId }
     | { readonly kind: "spread"; readonly expression: NodeId; readonly tuple: {
@@ -78,6 +78,10 @@ export interface SelectedCallOperands {
       } | null }
     | undefined;
 }
+
+export type SelectedCallTarget =
+  | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null }
+  | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,
   operands: SelectedCallOperands, origin: Origin, unit: UnitRequest) => Result<TirApplication>;

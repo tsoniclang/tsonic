@@ -4,7 +4,7 @@ import type { ImportTarget, HirLexicalScope } from "../ir-hir/contract.js";
 import type { BodyCaptureRow, FlowRole, EmbeddingDecision, MemberDecision, ApplicationDecision, OperationDecision, OperationIdentity, DeferredDecision, RefinementDecision } from "../ir-infer/contract.js";
 import type { BackedConversionIdentity, ConversionIdentity, TypedOperationOf, TypedOperation, TirResolution, ResolvedCallee, MemberSelection, TirArgument, TirRestPart, TirApplication, TirProtocolStep, TirProtocol, TirSelection, TirDemand, ConversionDecision, TypedValue, TargetAccess, TirLocal, TirBody } from "../ir-tir/contract.js";
 import type { Cursor, RecordFields, TextReader, TextStep } from "./parse-values.js";
-import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal } from "../ir-tir/contract.js";
+import type { TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirOrdinaryApplication, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { ChapterReadPorts, SyntaxValue } from "./parse-syntax-values.js";
 import { delimiter, readString, readNumber, choice, readBoolean, readStringChoice, readSignatureId, openRecord, closeRecord, readDefinitionId, readBodyId, readTypeId, readNodeId, readLocalId, acceptText, atomicText, fieldText, nullableText, arrayText } from "./parse-values.js";
 import { readTypeEvidenceText, readBindings, readArtifactBindings, readInstance } from "./parse-types.js";
@@ -141,7 +141,7 @@ export function readTargetAccessText<Root>(cursor: Cursor, finish: (value: Targe
     }));
 }
 
-function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
+function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullable<TirOrdinaryApplication["receiver"]>) => TextStep<Root>): TextStep<Root> {
   return atomicText(cursor, next => openRecord(next, "ClassCallQualifier"), fields =>
     fieldText<NodeId, Root>(cursor, fields, "node", (next, done) => atomicText(next, readNodeId, done), node =>
       fieldText<NodeId | null, Root>(cursor, fields, "sequenceTerminal",
@@ -149,13 +149,29 @@ function readClassCallQualifier<Root>(cursor: Cursor, finish: (value: NonNullabl
         atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ node, sequenceTerminal }, finish)))));
 }
 
+export function readVirtualCalleeText<Root>(cursor: Cursor, finish: (value: TirVirtualCallee) => TextStep<Root>): TextStep<Root> {
+  return atomicText(cursor, next => openRecord(next, "TirVirtualCallee"), fields =>
+    fieldText<ApplicationDecision, Root>(cursor, fields, "decision", readApplicationDecisionText, decision =>
+      fieldText<NodeId, Root>(cursor, fields, "receiver", (next, done) => atomicText(next, readNodeId, done), receiver =>
+        fieldText<TyId, Root>(cursor, fields, "carrier", (next, done) => atomicText(next, readTypeId, done), carrier =>
+          atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ decision, receiver, carrier }, finish))))));
+}
+
 export function readTirApplicationText<Root>(cursor: Cursor, finish: (value: TirApplication) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => openRecord(next, "TirApplication"), fields =>
-    fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, calleeValue =>
-    fieldText<TirApplication["receiver"], Root>(cursor, fields, "receiver", (next, done) => nullableText(next, readClassCallQualifier, done), receiverValue =>
-      fieldText<readonly (TirArgument)[], Root>(cursor, fields, "arguments", (next, done) => arrayText(next, readTirArgumentText, done), argumentsValue =>
-        atomicText(cursor, next => closeRecord(next, fields), () =>
-            acceptText({ callee: calleeValue, receiver: receiverValue, arguments: argumentsValue }, finish))))));
+  return atomicText(cursor, next => choice(next, ["TirApplication", "TirVirtualApplication"]), kind =>
+    atomicText(cursor, next => delimiter(next, "("), () => {
+      const fields: RecordFields = { given: new Set<string>() };
+      const arguments_ = (done: (value: readonly TirArgument[]) => TextStep<Root>) =>
+        fieldText<readonly TirArgument[], Root>(cursor, fields, "arguments", (next, accept) => arrayText(next, readTirArgumentText, accept), value =>
+          atomicText(cursor, next => closeRecord(next, fields), () => done(value)));
+      return kind === "TirVirtualApplication"
+        ? fieldText<TirVirtualCallee, Root>(cursor, fields, "callee", readVirtualCalleeText, callee =>
+          arguments_(arguments_ => acceptText({ kind: "virtual", callee, arguments: arguments_ }, finish)))
+        : fieldText<ResolvedCallee, Root>(cursor, fields, "callee", readResolvedCalleeText, callee =>
+          fieldText<TirOrdinaryApplication["receiver"], Root>(cursor, fields, "receiver",
+            (next, done) => nullableText(next, readClassCallQualifier, done), receiver =>
+              arguments_(arguments_ => acceptText({ callee, receiver, arguments: arguments_ }, finish))));
+    }));
 }
 
 export function readTirProtocolText<Root>(cursor: Cursor, finish: (value: TirProtocol) => TextStep<Root>): TextStep<Root> {

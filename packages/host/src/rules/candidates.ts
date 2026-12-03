@@ -1,13 +1,13 @@
 import type { ApplicationDecision, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
   ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
-  readSignature, readType, refuseTypeConstruction, rigidBindings } from "../ir-types/index.js";
+  readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { CandidateEndpoint } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
+import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
 import type { RulesDeps } from "./contract.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { mergeErrors } from "./errors.js";
@@ -42,15 +42,18 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
   if (input.kind !== "call")
     return notDecidedYet("the selected argument and receiver application contributions", origin);
   const receiver = input.receiver;
+  let instance = false;
   if (receiver !== null) {
     const admission = admitTypePublicationStep(work.typeWork, 2);
     if (admission !== null) return refuseTypeConstruction(work.typeWork, admission, origin, work.unit);
     const carrier = readType(deps.types, receiver.type);
-    if (carrier.kind !== "declared" || carrier.facet !== "value")
-      return notDecidedYet("the selected instance receiver and runtime method dispatch", origin);
-    if (carrier.arguments.length !== 0 || carrier.extent !== null
-      || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
-      return callerDefect("a class-value qualifier supplies neither instance arguments nor a Self binding", origin);
+    if (carrier.kind === "declared" && carrier.facet === "value") {
+      if (carrier.arguments.length !== 0 || carrier.extent !== null
+        || candidate.bindings.classBindings.length !== 0 || candidate.bindings.selfBindings.length !== 0)
+        return callerDefect("a class-value qualifier supplies neither instance arguments nor a Self binding", origin);
+    } else if (carrier.kind === "self" || carrier.kind === "declared" && carrier.facet === "instance" && carrier.extent === null
+      || carrier.kind === "merged-interface") instance = true;
+    else return notDecidedYet("the actual closed receiver carrier of a selected member", origin);
   }
   const signature = readSignature(deps.types, candidate.apiSignature);
   const original = candidate.api.signature === signature.id ? signature : readSignature(deps.types, candidate.api.signature);
@@ -69,7 +72,22 @@ function originalCandidate(deps: RulesDeps, input: CallOperands, candidate: Call
   if (signature.kind !== "call" || signature.receiver !== null || signature.typeParameters.length !== 0)
     return notDecidedYet("the native applicability of a receiver, formal or generic candidate", origin);
   const callee = readType(deps.types, input.callee.type);
-  const valueSignature = split ? candidate.advertised.signature : original.typeParameters.length !== 0 ? original.id : signature.id;
+  let valueSignature = split ? candidate.advertised.signature : original.typeParameters.length !== 0 ? original.id : signature.id;
+  if (instance && original.typeParameters.length !== 0) {
+    const setup = admitTypePublicationStep(work.typeWork, 1, 1);
+    if (setup !== null) return refuseTypeConstruction(work.typeWork, setup, origin, work.unit);
+    const lexical = substituteSignature(deps.types, [original.id], candidate.bindings, deps.typeExpansion, "lexical", work.typeWork);
+    if (lexical.kind === "resource-limit") {
+      if (lexical.dimension === "work" || lexical.dimension === "created-records")
+        return refuseTypeConstruction(work.typeWork, lexical, origin, work.unit);
+      return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "rules",
+        limit: `type expansion ${lexical.dimension}`, maximum: lexical.maximum, site: { kind: "source", origin },
+        unit: { request: work.unit, position: { kind: "result" } } })] };
+    }
+    const applied = lexical.value[0];
+    if (applied === undefined) return callerDefect("a receiver-bound method value requires its actual lexical signature", origin);
+    valueSignature = applied;
+  }
   if (callee.kind !== "callable") return callerDefect("the callee must contain its actual callable value signature", origin);
   let contains = false;
   if (receiver === null) contains = callee.calls.includes(valueSignature);

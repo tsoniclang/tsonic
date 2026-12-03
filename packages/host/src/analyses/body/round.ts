@@ -1098,7 +1098,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       }
       const provided = summary.key.execution.provided;
       const selectedRest = terminator.callee.kind === "body" ? null : terminator.callee.kind === "construction"
-        ? construction?.parameters.at(-1) : terminator.callee.resolution.decision.parameters.at(-1);
+        ? construction?.parameters.at(-1) : (terminator.callee.kind === "virtual"
+          ? terminator.callee.slot.decision : terminator.callee.resolution.decision).parameters.at(-1);
       const contextArguments = provided + (selectedRest?.kind === "array-rest" ? 1 : 0);
       const receiver = callReceiverOrigins(deps, terminator, originsOf);
       if (receiver !== null && typeof receiver !== "number") return receiver;

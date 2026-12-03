@@ -83,6 +83,7 @@ export const projectMirValues: ProjectMirValues = (ops, constantOf) => {
       case "direct": return ops.record(2, () => then(ops.callee(value.resolution), resolution => copied({ kind: "direct", resolution })));
       case "indirect": return ops.record(3, () => then(ops.callee(value.resolution), resolution =>
         then(operand(() => value.operand), operand => copied({ kind: "indirect", resolution, operand }))));
+      case "virtual": return ops.record(2, () => then(ops.virtualCallee(value.slot), slot => copied({ kind: "virtual", slot })));
       case "body": return ops.record(3, () => then(ops.instance(value.instance), instance =>
         copied({ kind: "body", instance, captures: value.captures })));
       case "construction": return ops.record(5, () => then(ops.instance(value.execution.instance), instance =>

@@ -15,7 +15,7 @@ import type {
 } from "../ir-types/contract.js";
 import type { HirBinaryOperator, HirCallableEndpoint, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { ApplicationDecision, CompletionEndpoint, ConstructionPartDecision, CorrespondenceStep, AccessLocation, CheckRequirement, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, OperationDecision, OperationExecution, OperationIdentity, ParameterMapping, ProtocolKind, ProtocolStepDecision, ProtocolStepOperation } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { ArgumentConversion } from "../ir-infer/contract.js";
 import { choice, createScalarWires, field, finish, identityWire, literals, nullable, numberToken, ownedScalar, record, stringToken, variants, vector } from "./text.js";
@@ -49,6 +49,7 @@ export interface DecisionWires {
   readonly literalWire: Wire<LiteralValue>;
   readonly passingWire: Wire<PassingMode>;
   readonly calleeWire: Wire<ResolvedCallee>;
+  readonly virtualCalleeWire: Wire<TirVirtualCallee>;
   readonly selectionWire: Wire<MemberSelection>;
   readonly operationWire: Wire<TypedOperation>;
   readonly restArrayPlan: Wire<NativeArrayPlan>;
@@ -576,6 +577,10 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("decision", () => applicationWire, value => value.decision, decision =>
       field("activation", () => nullable(() => instanceWire), value => value.activation, activation =>
         finish(() => ({ decision, activation })))));
+  const virtualCalleeWire = record<TirVirtualCallee>("TirVirtualCallee", () =>
+    field("decision", () => applicationWire, value => value.decision, decision =>
+      field("receiver", () => nodeWire, value => value.receiver, receiver =>
+        field("carrier", () => typeWire, value => value.carrier, carrier => finish(() => ({ decision, receiver, carrier }))))));
 
   const selectionWire = record<MemberSelection>("MemberSelection", () =>
     field("decision", () => memberDecision, value => value.decision, decision =>
@@ -746,7 +751,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, selectionWire, operationWire, restArrayPlan };
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, virtualCalleeWire, selectionWire, operationWire, restArrayPlan };
 }
 
 export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {

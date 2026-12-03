@@ -4,7 +4,7 @@ import type {
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
-  ConversionDecision, MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TypedOperation, TypedOperationOf, TypedValue,
+  ConversionDecision, MemberSelection, ResolvedCallee, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
 } from "../ir-tir/contract.js";
 import type {
   CapturedFact, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
@@ -770,9 +770,21 @@ function prepareTirArgument(scan: ProjectionInventory, read: () => TirArgument, 
   }
 }
 
-export function prepareTirApplication(scan: ProjectionInventory, value: TirApplication, execution: CallExecution): PreparedPhase<TirApplication> {
+export function prepareVirtualCallee(scan: ProjectionInventory, value: TirVirtualCallee): PreparedPhase<TirVirtualCallee> {
   return paidPhase(scan, 3, () => {
+    const { decision, receiver, carrier } = value;
+    const type = inventoryType(scan, carrier);
+    if (type !== null) return { kind: "refused", stop: type };
+    return withPlan(prepareApplication(scan, decision), select => ({ kind: "copied",
+      value: image => ({ decision: select(image), receiver, carrier: image.type(carrier) }) }));
+  });
+}
+
+export function prepareTirApplication(scan: ProjectionInventory, value: TirApplication, execution: CallExecution): PreparedPhase<TirApplication> {
+  return paidPhase<TirApplication>(scan, 3, () => {
     const args = prepareTirArguments(scan, value.arguments, execution, null);
+    if ("kind" in value) return withPlan(prepareVirtualCallee(scan, value.callee), callee => ({ kind: "copied",
+      value: image => ({ kind: "virtual", callee: callee(image), arguments: args(image, null) }) }));
     return withPlan(prepareCallee(scan, value.callee, execution), callee => {
       const receiver = value.receiver;
       if (receiver !== null) {
