@@ -9,6 +9,13 @@ if ! git rev-parse --verify main >/dev/null 2>&1; then
 fi
 
 current_branch="$(git branch --show-current)"
+if [[ -z "$current_branch" ]]; then
+  common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+  primary_ref="$(git --git-dir="$common_dir" symbolic-ref --quiet HEAD)" || primary_ref=
+  if [[ "$primary_ref" == refs/heads/* ]] && git merge-base --is-ancestor HEAD "$primary_ref"; then
+    current_branch="${primary_ref#refs/heads/}"
+  fi
+fi
 status=0
 
 while IFS= read -r branch; do
