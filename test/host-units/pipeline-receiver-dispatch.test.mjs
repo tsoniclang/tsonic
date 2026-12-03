@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { accountFailure, chargeResultEntries, chargeWork, createAccount } from "../../packages/host/dist/dataflow/index.js";
+import { InvocationAccount } from "../../packages/host/dist/dataflow/account.js";
+import { captureSourceBarrier } from "../../packages/host/dist/pipeline/source-barrier.js";
+import { typeSourceBarrier } from "../../packages/host/dist/pipeline/typed-barrier.js";
+import { pipelineWiring } from "../../packages/host/dist/pipeline/wiring.js";
+import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
+import { analysisInput } from "./fixtures/front/analysis-input.mjs";
+
+async function captureDispatch() {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      unselected(value:boolean):boolean { return !value; }
+      read(value:boolean):boolean { return value; }
+    }
+    class Peer { read(value:boolean):boolean { return !value; } }
+    export function run(flag:boolean):boolean { new Box(); return ((new Box()).read)(flag); }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [box, peer, run] = checked.tree.statements.nodes;
+  const [unselected, read] = box.members.nodes;
+  const [peerRead] = peer.members.nodes;
+  const [other, returned] = run.body.statements.nodes;
+  return { input, captured, box, run, unselected, read, peerRead, other, call: returned.expression };
+}
+
+test("a constructed class receiver demands the selected method entry, not its loaded siblings", async () => {
+  const { input, captured, box, run, unselected, read, peerRead, call } = await captureDispatch();
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const { operationsByBody, dependencies } = typed.value.required;
+  const chosenEntries = operationsByBody.get(read.tsonic.body);
+  assert.equal(chosenEntries?.length, 1);
+  const [chosen] = chosenEntries;
+  assert.equal(chosen.execution.provided, 1);
+  assert.deepEqual(chosen.execution.instance.bindings.bindings.selfBindings.map(binding => binding.owner), [box.tsonic.definition]);
+  assert.equal(typed.value.placedSignatureOf(chosen.execution.instance)?.request?.definition, read.tsonic.definition);
+  assert.equal(operationsByBody.has(unselected.tsonic.body), false);
+  assert.equal(operationsByBody.has(peerRead.tsonic.body), false);
+  const matching = dependencies.filter(edge => edge.at.body === run.tsonic.body && edge.at.node === call.id);
+  assert.deepEqual(matching.map(edge => [edge.reason, edge.target.execution.instance.body, edge.target.execution.provided]),
+    [["call", read.tsonic.body, 1]]);
+  const chapter = typed.value.modules.get(input.snapshot.entryPoint);
+  const selectedRun = chapter.bodies.find(body => body.body === run.tsonic.body && body.bindings.kind === "instantiated");
+  const selectedCall = selectedRun.root.statements.nodes[1].expression.tsonic.application.decision;
+  assert.equal(selectedCall.kind, "virtual");
+  assert.equal(selectedCall.callee.receiver, call.tsonic.application.value.receiver);
+});
+
+test("a same-carrier allocation cannot replace the authored receiver before dispatch", async tester => {
+  const { input, captured, run, other, call } = await captureDispatch();
+  const dependenciesOf = pipelineWiring.summaries.dependenciesOf;
+  let crossed = 0;
+  tester.mock.method(pipelineWiring.summaries, "dependenciesOf", (deps, request) => {
+    if (request.tir.body !== run.tsonic.body) return dependenciesOf(deps, request);
+    const [prior, returned] = request.tir.root.statements.nodes;
+    const typedCall = returned.expression;
+    const application = typedCall.tsonic.application.decision;
+    assert.equal(typedCall.id, call.id);
+    assert.equal(application.kind, "virtual");
+    assert.equal(prior.expression.id, other.expression.id);
+    assert.notEqual(prior.expression.id, application.callee.receiver);
+    assert.equal(prior.expression.tsonic.classConstruction.decision.selection.instance, application.callee.carrier);
+    const originalExpression = Object.getOwnPropertyDescriptor(typedCall, "expression");
+    Object.defineProperty(typedCall, "expression", { configurable: true, get() {
+      assert.fail("A crossed receiver must stop before the typed callee or member proof is read.");
+    } });
+    const actual = application.callee.receiver;
+    application.callee.receiver = prior.expression.id;
+    crossed += 1;
+    try {
+      return dependenciesOf(deps, request);
+    } finally {
+      application.callee.receiver = actual;
+      Object.defineProperty(typedCall, "expression", originalExpression);
+    }
+  });
+  assert.throws(() => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow)),
+    error => error.cause?.owner === "pipeline"
+      && error.cause.message === "A virtual application must retain its actual checked call and receiver occurrence.");
+  assert.equal(crossed, 1);
+});
+
+test("a virtual dependency reader returns the original work and entry stops before opening the receiver", async tester => {
+  const dependenciesOf = pipelineWiring.summaries.dependenciesOf;
+  let cut;
+  let witnessed = 0;
+  tester.mock.method(pipelineWiring.summaries, "dependenciesOf", (deps, request) =>
+    dependenciesOf({ ...deps, virtualAt: (at, call, application) => {
+      const { limits, work, entries } = InvocationAccount.stateOf(deps.account);
+      const unread = new Proxy(call, { get() { assert.fail("No call slot is read after the original stop."); } });
+      let original;
+      if (cut === "first-work") {
+        assert.equal(chargeWork(deps.account, limits.maximumWork - work), null);
+        original = deps.virtualAt(at, unread, application);
+      } else original = cut === "work" ? chargeWork(deps.account, limits.maximumWork - work + 1)
+        : chargeResultEntries(deps.account, limits.maximumResultEntries - entries + 1);
+      assert.equal(original.kind, "resource-limit");
+      assert.equal(original.dimension, cut === "result-entries" ? cut : "work");
+      assert.equal(deps.virtualAt(at, unread, application) === original, true);
+      assert.equal(deps.virtualAt(at, unread, application) === accountFailure(deps.account), true);
+      witnessed += 1;
+      return original;
+    } }, request));
+  for (cut of ["first-work", "work", "result-entries"]) {
+    const { input, captured } = await captureDispatch();
+    const result = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(result.kind, "refused");
+    assert.equal(result.diagnostics.length, 1);
+  }
+  assert.equal(witnessed, 3);
+});
+
+test("private virtual demand rejects a crossed argument occurrence before offering the method", async tester => {
+  const { input, captured, run, other } = await captureDispatch();
+  const dependenciesOf = pipelineWiring.summaries.dependenciesOf;
+  let reached = false;
+  tester.mock.method(pipelineWiring.summaries, "dependenciesOf", (deps, request) => {
+    if (request.tir.body !== run.tsonic.body) return dependenciesOf(deps, request);
+    return dependenciesOf({ ...deps, virtualAt: (at, call, application) => {
+      const original = application.arguments;
+      const argument = original[0];
+      assert.equal(argument.kind, "provided");
+      assert.notEqual(argument.expression, other.expression.id);
+      reached = true;
+      return deps.virtualAt(at, call, { ...application, arguments: [{ ...argument, expression: other.expression.id }] });
+    } }, request);
+  });
+  assert.throws(() => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow)),
+    error => error.cause?.owner === "pipeline"
+      && error.cause.message === "A virtual entry requires its actual checked supplied arguments.");
+  assert.equal(reached, true);
+});
+
+test("an authored receiver parameter is not a constructed implementation proof", async () => {
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { read(value:boolean):boolean { return value; } }
+    export function run(box:Box, flag:boolean):boolean { return (box.read)(flag); }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const run = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module.tree.statements.nodes[1];
+  const call = run.body.statements.nodes[0].expression;
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "refused");
+  assert.deepEqual(typed.diagnostics.map(diagnostic => [diagnostic.source, diagnostic.message]),
+    [["pipeline", "The virtual call has no verified construction and placed implementation for its actual receiver."]]);
+  assert.equal(typed.diagnostics[0].site.origin.start, call.origin.start);
+});

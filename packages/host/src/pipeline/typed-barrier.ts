@@ -750,7 +750,12 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     return answer?.kind === "completed" ? answer.value : null;
   };
   if (explicit.length === 0 && (hasTemplateError || refusedInstances.size !== 0)) return refusal();
-  const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared, account, unit);
+  const required = prepareRequiredExecutions(source, sources, explicit, requireBody, readDeclared,
+    (instance, body, node) => {
+      const completed = bodies.get(instanceKey(instance));
+      return completed?.body === body ? completed.members?.get(node) ?? null : null;
+    },
+    elaboration.rules.correspondImplementation, account, unit);
   if (required.kind === "refused") return !hasTemplateError && refusedInstances.size === 0 ? required : refusal(required);
   if (required.kind === "no-result" || hasTemplateError || refusedInstances.size !== 0) return refusal();
   let constantEntries: Map<TirBody, readonly number[]> | null = null;

@@ -100,7 +100,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return add(at, "initializer", target);
   };
   const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"]): DataflowStop | null => {
-    if ("kind" in value) throw new TypeError("A virtual application requires its actual receiver-specific invocation and effects.");
+    if ("kind" in value) throw new TypeError("Only an actual call occurrence can supply a virtual application.");
     const stop = callee(at, value.callee, reason);
     if (stop !== null) return stop;
     for (let position = 0; position < value.arguments.length; position += 1) {
@@ -176,7 +176,13 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         }
         if (!("application" in phase)) return null;
         const applied = selected(phase.application);
-        const stop = application(at, applied, "call");
+        let stop: DataflowStop | null;
+        if ("kind" in applied && node.kind === "CallExpression") {
+          const lookup = chargeWork(account, 1);
+          if (lookup !== null) return lookup;
+          const ready = deps.virtualAt(at, node, applied);
+          stop = ready.kind === "complete" ? add(at, "call", ready.value) : ready;
+        } else stop = application(at, applied, "call");
         if (stop !== null) return stop;
         selectedTarget = true;
         return null;

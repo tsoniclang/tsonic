@@ -2,19 +2,21 @@ import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ModuleId, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { HirApplication } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
-import type { ParameterMapping, PlacedSignature } from "../ir-infer/contract.js";
+import type { ApplicationDecision, ParameterMapping, PlacedSignature, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
-import type { TirBody } from "../ir-tir/contract.js";
-import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { TirArgument, TirBody } from "../ir-tir/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, MemberInventory, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { artifactBindingsKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
+import { resolveVirtualDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -46,8 +48,111 @@ export interface RequiredExecutions {
 
 export type RequiredBody = Result<TirBody> | ElaborationNoResult;
 
+function providedAt(account: DataflowAccount, captured: HirApplication, decision: ApplicationDecision,
+  signature: Signature, virtual?: { readonly arguments: readonly TirArgument[]; readonly bindings: ArtifactBindings }): number | DataflowStop | null {
+  let provided = 0;
+  let authored = 0;
+  let component = 0;
+  for (let parameter = 0; parameter < decision.parameters.length; parameter += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const mapping = decision.parameters[parameter];
+    const formal = signature.parameters[parameter];
+    let transport: TirArgument | undefined;
+    if (virtual !== undefined) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      transport = virtual.arguments[parameter];
+      if (transport?.parameter !== parameter) return null;
+    }
+    if (mapping?.kind === "array-rest") {
+      if (parameter !== fixedFormalCount(signature) || parameter !== mapping.parameter || formal?.kind !== "rest"
+        || mapping.plan.result !== formal.type || mapping.passing !== "by-value"
+        || authored + mapping.arguments.length !== captured.arguments.length) return null;
+      if (component !== 0) {
+        const stopped = chargeWork(account, 1);
+        if (stopped !== null) return stopped;
+        const split = captured.arguments[authored];
+        if (split?.kind !== "spread" || split.tuple.kind !== "available" || split.tuple.value === null
+          || component >= split.tuple.value.length || mapping.arguments[0] !== authored) return null;
+      }
+      const length = mapping.arguments.length;
+      if (transport !== undefined && (length === 0 ? transport.kind !== "omitted" || transport.value.kind !== "empty-rest"
+        : transport.kind !== "rest" || transport.parts.length !== length)) return null;
+      for (let position = 0; position < length; position += 1) {
+        const stopped = chargeWork(account, 1);
+        if (stopped !== null) return stopped;
+        if (mapping.arguments[position] !== authored) return null;
+        if (transport?.kind === "rest") {
+          const partRead = chargeWork(account, 2);
+          if (partRead !== null) return partRead;
+          const original = captured.arguments[authored];
+          const part = transport.parts[position];
+          if (original === undefined || part?.kind !== original.kind || part.expression !== original.expression) return null;
+        }
+        authored += 1;
+      }
+      component = 0;
+      continue;
+    }
+    if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument") {
+      if (mapping?.parameter !== parameter || formal === undefined || !formal.acceptsOmission)
+        return fail("The omitted typed disposition requires the actual selected omission capability.");
+      if (mapping.kind === "omitted") {
+        if (formal.kind !== "optional" || formal.initializer !== null || mapping.type !== formal.type)
+          return fail("The selected absence omission requires its actual formal type without an initializer.");
+        if (transport !== undefined && (transport.kind !== "omitted" || transport.value.kind !== "absence")) return null;
+      } else if (mapping.kind !== "default" || formal.kind !== "default" || formal.initializer !== mapping.initializer)
+        return fail("The omitted typed disposition must name its actual selected default.");
+      else if (virtual !== undefined) {
+        if (transport?.kind !== "omitted" || transport.value.kind !== "initializer"
+          || transport.value.instance.body !== mapping.initializer) return null;
+        const actual = transport.value.instance.bindings;
+        if (actual !== virtual.bindings) {
+          const keys = admitArtifactIdentity(actual, account) ?? admitArtifactIdentity(virtual.bindings, account);
+          if (keys !== null) return keys;
+          if (artifactBindingsKey(actual) !== artifactBindingsKey(virtual.bindings)) return null;
+        }
+      }
+      continue;
+    }
+    if (virtual !== undefined) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+    }
+    let original = captured.arguments[authored];
+    while (original?.kind === "spread" && original.tuple.kind === "available" && original.tuple.value?.length === 0) {
+      const stopped = chargeWork(account, 1);
+      if (stopped !== null) return stopped;
+      original = captured.arguments[++authored];
+    }
+    if (parameter !== provided || mapping.parameter !== parameter || mapping.argument !== authored
+      || original === undefined || mapping.passing !== "by-value" || formal?.passing !== mapping.passing) return null;
+    if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
+    if (original.kind === "value") {
+      if (mapping.component !== null) return null;
+      authored += 1;
+    } else {
+      const slots = original.tuple.kind === "available" ? original.tuple.value : null;
+      if (slots === null || component >= slots.length || mapping.component !== component) return null;
+      component += 1;
+      if (component === slots.length) { authored += 1; component = 0; }
+    }
+    provided += 1;
+  }
+  for (; authored < captured.arguments.length; authored += 1) {
+    const stopped = chargeWork(account, 1);
+    if (stopped !== null) return stopped;
+    const trailing = captured.arguments[authored];
+    if (trailing?.kind !== "spread" || trailing.tuple.kind !== "available" || trailing.tuple.value?.length !== 0) return null;
+  }
+  return provided;
+}
+
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
   requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
+  memberInventory: (instance: BodyInstance, body: TirBody, node: NodeId) => MemberInventory | null,
+  correspond: RuleTable<never>["correspondImplementation"],
   account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> | ElaborationNoResult {
   const setup = chargeResultEntries(account, 7);
   if (setup !== null) return analysisStop(setup, unit);
@@ -265,65 +370,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (activation !== null && sources.bodies.get(activation.body)?.owner !== decision.api.declaration || signature.declaration !== decision.api.declaration
         || signature.parameters.length !== decision.parameters.length || signature.receiver !== null)
         return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
-      let provided = 0;
-      let authored = 0;
-      let component = 0;
-      for (let parameter = 0; parameter < decision.parameters.length; parameter += 1) {
-        const read = chargeWork(account, 1);
-        if (read !== null) return null;
-        const mapping = decision.parameters[parameter];
-        const formal = signature.parameters[parameter];
-        if (mapping?.kind === "array-rest") {
-          if (parameter !== fixedFormalCount(signature) || parameter !== mapping.parameter || formal?.kind !== "rest"
-            || mapping.plan.result !== formal.type || mapping.passing !== "by-value"
-            || authored + mapping.arguments.length !== captured.arguments.length) return null;
-          if (component !== 0) {
-            if (chargeWork(account, 1) !== null) return null;
-            const split = captured.arguments[authored];
-            if (split?.kind !== "spread" || split.tuple.kind !== "available" || split.tuple.value === null
-              || component >= split.tuple.value.length || mapping.arguments[0] !== authored) return null;
-          }
-          for (let position = 0; position < mapping.arguments.length; position += 1) {
-            if (chargeWork(account, 1) !== null) return null;
-            if (mapping.arguments[position] !== authored) return null;
-            authored += 1;
-          }
-          component = 0;
-          continue;
-        }
-        if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument") {
-          if (mapping?.parameter !== parameter || formal === undefined || !formal.acceptsOmission)
-            return fail("The omitted typed disposition requires the actual selected omission capability.");
-          if (mapping.kind === "omitted") {
-            if (formal.kind !== "optional" || formal.initializer !== null || mapping.type !== formal.type)
-              return fail("The selected absence omission requires its actual formal type without an initializer.");
-          } else if (mapping.kind !== "default" || formal.kind !== "default" || formal.initializer !== mapping.initializer)
-            return fail("The omitted typed disposition must name its actual selected default.");
-          continue;
-        }
-        let original = captured.arguments[authored];
-        while (original?.kind === "spread" && original.tuple.kind === "available" && original.tuple.value?.length === 0) {
-          if (chargeWork(account, 1) !== null) return null;
-          original = captured.arguments[++authored];
-        }
-        if (parameter !== provided || mapping.parameter !== parameter || mapping.argument !== authored
-          || original === undefined || mapping.passing !== "by-value" || formal?.passing !== mapping.passing) return null;
-        if (original.kind === "value") {
-          if (mapping.component !== null) return null;
-          authored += 1;
-        } else {
-          const slots = original.tuple.kind === "available" ? original.tuple.value : null;
-          if (slots === null || component >= slots.length || mapping.component !== component) return null;
-          component += 1;
-          if (component === slots.length) { authored += 1; component = 0; }
-        }
-        provided += 1;
-      }
-      for (; authored < captured.arguments.length; authored += 1) {
-        if (chargeWork(account, 1) !== null) return null;
-        const trailing = captured.arguments[authored];
-        if (trailing?.kind !== "spread" || trailing.tuple.kind !== "available" || trailing.tuple.value?.length !== 0) return null;
-      }
+      const provided = providedAt(account, captured, decision, signature);
+      if (typeof provided !== "number") return null;
       if (activation === null) {
         if (decision.api.role !== "api-signature" || matched.declaration !== decision.api.declaration) return null;
         const witnessRead = chargeWork(account, 1);
@@ -385,6 +433,25 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
       signatureOf: signature => readSignature(source.types, signature), calleeAt, initializerAt,
+      virtualAt: (at, call, application) => {
+        const setup = chargeResultEntries(account, 2);
+        if (setup !== null) return setup;
+        const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit,
+          memberInventory: node => memberInventory(operation.execution.instance, body, node) }, body, at, call, application);
+        if (resolved.kind !== "complete") return resolved;
+        const { instance, signature, authored, decision } = resolved.value;
+        const transportRead = chargeWork(account, 1);
+        if (transportRead !== null) return transportRead;
+        const arguments_ = application.arguments;
+        if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
+          return fail("A virtual entry requires its actual placed fixed-argument transport.");
+        const provided = providedAt(account, authored, decision, signature, { arguments: arguments_, bindings: instance.bindings });
+        if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
+        if (typeof provided !== "number") return provided;
+        const allocate = chargeResultEntries(account, 3);
+        if (allocate !== null) return allocate;
+        return { kind: "complete", value: { kind: "body", execution: { instance, provided } } };
+      },
       operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });
     if (discovered.kind !== "complete") return analysisStop(discovered, unit);

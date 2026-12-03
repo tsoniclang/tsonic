@@ -36,7 +36,7 @@ function fixture(provided = 0, count = 1) {
   const reads = [];
   const deps = { account: account(), signatureOf: selected => { assert.equal(selected, 0); reads.push("signature"); return signature; },
     callableEntriesAt: () => assert.fail("No callable reference in this body."), calleeAt: () => assert.fail("No surface call in this body."),
-    operationEntriesAt: () => assert.fail("No selected operation in this body."),
+    virtualAt: () => assert.fail("No virtual call in this body."), operationEntriesAt: () => assert.fail("No selected operation in this body."),
     initializerAt: (at, initializer) => {
       const header = params.find(parameter => parameter.id === at.node);
       assert.equal(at.body, body);

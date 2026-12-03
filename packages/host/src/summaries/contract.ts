@@ -4,7 +4,8 @@ import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import type { BodyId, DefId, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureOf } from "../ir-types/contract.js";
-import type { ResolvedCallee, TirBody, TypedOperation } from "../ir-tir/contract.js";
+import type { CallExpression } from "../ir-hir/contract.js";
+import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 import type { AdmittedNativeGuarantee, NativeExportAssociation } from "../libraries/contract.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
@@ -48,6 +49,8 @@ export interface DependencyDeps {
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
   readonly calleeAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
+  readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication) =>
+    DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;
     readonly callee: ResolvedCallee }) => SummaryKey | null;
   readonly operationEntriesAt: (at: NodeRef, operation: TypedOperation) => readonly SummaryKey[] | null;
