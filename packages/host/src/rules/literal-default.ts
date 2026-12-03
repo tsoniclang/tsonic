@@ -72,7 +72,7 @@ export function literalVariableRule(deps: RulesDeps): VariableRule {
         : integerLiteralFit(deps, input.variable.value, input.final.value.type, work);
       if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
       if (fit !== "literal-fit")
-        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", "The initializer does not fit the native carrier required by the compound write.");
+        return storageRefusal(origin, "TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", "The authored literal does not fit its required native carrier.");
       return { kind: "ok", value: { kind: "satisfied", embedding: { kind: "identity" } }, diagnostics: [] };
     },
   };

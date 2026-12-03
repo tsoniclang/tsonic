@@ -1251,7 +1251,39 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const result = present(walk.operators.get(node.id), "the actual operator result position");
     const left = typeAt(walk, node.left);
     const right = typeAt(walk, node.right);
-    walk.draft.constraints.push({ kind: "op", occurrence: refOf(walk, node), operator,
+    const occurrence = refOf(walk, node);
+    if (arithmetic) {
+      const { deps, group } = walk.generation;
+      const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
+        let leaf = source;
+        while (leaf.kind === "ParenthesizedExpression") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return stopped;
+          leaf = leaf.expression;
+        }
+        return leaf;
+      };
+      const leftLeaf = literalOperand(node.left);
+      if (!("id" in leftLeaf)) return refuseTypeConstruction(deps.typeWork, leftLeaf, node.origin, { query: "constraintsOf", key: group.id });
+      const rightLeaf = literalOperand(node.right);
+      if (!("id" in rightLeaf)) return refuseTypeConstruction(deps.typeWork, rightLeaf, node.origin, { query: "constraintsOf", key: group.id });
+      const leftLiteral = leftLeaf.kind === "NumericLiteral";
+      const rightLiteral = rightLeaf.kind === "NumericLiteral";
+      if (leftLiteral !== rightLiteral) {
+        const target = leftLiteral ? left : right;
+        const leaf = leftLiteral ? leftLeaf : rightLeaf;
+        const peer = leftLiteral ? node.right : node.left;
+        const source = leftLiteral ? right : left;
+        if (typeof target === "number" && readType(deps.types, target).kind === "open") {
+          const paid = admitTypePublicationStep(deps.typeWork, 1, 3);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, node.origin, { query: "constraintsOf", key: group.id });
+          walk.draft.constraints.push({ kind: "eq", occurrence, left: source, right: target });
+          walk.draft.evidence.push({ type: source, node: peer, component: { kind: "body", value: refOf(walk, peer) } },
+            { type: target, node: leaf, component: { kind: "body", value: refOf(walk, leaf) } });
+        }
+      }
+    }
+    walk.draft.constraints.push({ kind: "op", occurrence, operator,
       operands: [left, right], result, permissionScope: null });
     const evidence: readonly (readonly [Slot, HirNode])[] = [[left, node.left], [right, node.right], [result, node]];
     for (const [type, source] of evidence)

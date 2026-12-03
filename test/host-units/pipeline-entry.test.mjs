@@ -7463,6 +7463,57 @@ test("authored literal operands select native defaults before the real operator"
   assert.throws(() => analyzeHostProgram(outOfRange), /authored integral literal outside its selected int64 range/u);
 });
 
+test("authored arithmetic literals fit their finalized native peer without changing represented operands", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const analyze = async expression => {
+    const input = await nativeInt32Input(fixture, `export function compute(value:Native):Native { return ${expression}; }`, true, ["compute"]);
+    const nativeFacts = { ...input.snapshot.nativeFacts, integerOverflow: [
+      { carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      { carrier: "int32", operation: "multiply", result: "int32", law: "wrap" },
+      ...input.snapshot.nativeFacts.integerOverflow,
+    ] };
+    return { input, nativeFacts, result: analyzeHostProgram({ ...input, snapshot: { ...input.snapshot, nativeFacts } }) };
+  };
+  for (const [expression, literalSide] of [["((10)) * value + 2", ["left", "right"]], ["2 + value * ((10))", ["right", "left"]]]) {
+    const { input, nativeFacts, result } = await analyze(expression);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const { types } = result.value.index;
+    const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
+    const type = body.tir.completion;
+    assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int32" });
+    assert.equal(body.mir.constants.length, 2);
+    const operations = body.mir.blocks.flatMap(block => block.statements)
+      .filter(row => row.kind === "assign" && row.value.kind === "binary").map(row => row.value);
+    assert.deepEqual(operations.map(({ operation: { decision } }) => [decision.operation.operator, decision.operation.carrier, decision.operands]),
+      [["*", "int32", [type, type]], ["+", "int32", [type, type]]]);
+    assert.deepEqual(operations.map((row, index) => {
+      const side = literalSide[index];
+      assert.equal(row[side === "left" ? "right" : "left"].kind, "place");
+      const operand = row[side];
+      assert.equal(operand.kind, "constant");
+      const constant = body.mir.constants[operand.constant];
+      return [constant.type, constant.value.value.value.numerator];
+    }), [[type, 10n], [type, 2n]]);
+    const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+      selectedNativeFacts: nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir,
+    [{ kind: "number", type, value: { numerator: 3n, denominator: 1n, negativeZero: false } }],
+    "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+    assert.equal(evaluated.kind, "done");
+    assert.equal(evaluated.value.kind, "ok");
+    assert.deepEqual(evaluated.value.value, { kind: "value", value: { kind: "number", type,
+      value: { numerator: 32n, denominator: 1n, negativeZero: false } } });
+  }
+  for (const expression of ["value * 2147483648", "0.5 + value"]) {
+    const { result } = await analyze(expression);
+    assert.equal(result.kind, "refused");
+    assert.deepEqual(result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
+  }
+});
+
 for (const [operator, token, name, operand, expected] of [
   ["+", "PlusToken", "unary identity", 9007199254740993n, 9007199254740993n],
   ["~", "TildeToken", "complement", -9223372036854775808n, 9223372036854775807n],

@@ -440,10 +440,39 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       operations[position] = { decision: decision.operation, permissionScope: null };
     } else if (constraint.kind === "eq") {
       const node = nodes[position];
-      if (node?.kind !== "BinaryExpression" || node.tsonic.role !== "assignment"
-        || compoundAssignmentOperatorOf(node.operatorToken.kind) === null || decision.kind !== "eq" || !decision.equivalent
+      if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || !decision.equivalent
         || finalType(constraint.left, origin) !== finalType(constraint.right, origin))
-        return callerDefect("a compound storage equality must keep both actual positions on the same selected carrier", origin);
+        return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
+      if (node.tsonic.role === "arithmetic") {
+        const unit = { query: "elaborateBody", key: body.body };
+        const admission = admitTypePublicationStep(deps.typeWork, 4);
+        if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
+        const operation = constraints.constraints[solved.constraint.index + 1];
+        let left = node.left;
+        let right = node.right;
+        while (left.kind === "ParenthesizedExpression") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+          left = left.expression;
+        }
+        while (right.kind === "ParenthesizedExpression") {
+          const stopped = admitTypePublicationStep(deps.typeWork);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, origin, unit);
+          right = right.expression;
+        }
+        const literal = left.kind === "NumericLiteral" && right.kind !== "NumericLiteral" ? left
+          : right.kind === "NumericLiteral" && left.kind !== "NumericLiteral" ? right : null;
+        const selected = literal === null ? undefined : variables[nodePosition(literal.id)];
+        const target = deps.typeOf(constraint.right);
+        if (literal === null || selected?.kind !== "literal-decision" || target.kind !== "open"
+          || target.group !== solution.group || selected.id !== target.variable || operation?.kind !== "op"
+          || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
+          || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
+          || operation.operands[literal === left ? 1 : 0] !== constraint.left)
+          return callerDefect("an arithmetic carrier equality must name its actual literal and peer operands", origin);
+      } else if (node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
+        return callerDefect("a storage carrier equality requires its actual compound assignment", origin);
+      }
     } else if (constraint.kind === "flow") {
       if (flows[position] !== undefined) callerDefect("two flow decisions at one occurrence", origin);
       if (decision.kind === "deferred") {
