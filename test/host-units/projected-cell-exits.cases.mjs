@@ -288,3 +288,24 @@ export async function checkNullableNominalReturn() {
     present.tsonic = original;
   }
 }
+
+export function checkProducedNullableReturn(kind) {
+  const produced = kind === "allocation" ? "new Box()" : "fresh()";
+  const declaration = kind === "allocation" ? "" : "function fresh():Box { return new Box(); }";
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    ${declaration}
+    export function make(choice:boolean):Box | null {
+      if (choice) return ${produced};
+      return null;
+    }
+  `, ["make"]);
+  const result = succeed(analyzeHostProgram(input));
+  const summary = result.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";make];function;0]"));
+  assert.equal(summary.returns, true);
+  const value = summary.arena.origins[summary.result];
+  assert.equal(value.kind, "complete");
+  assert.equal(value.includesAbsence, true);
+  assert.deepEqual(value.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), [kind]);
+  assert.deepEqual(summary.resultCells, []);
+}

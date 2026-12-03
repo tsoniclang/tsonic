@@ -287,6 +287,26 @@ function checkedCallResultAnnotation(call: CallExpression<CheckedPhase>, placed:
   return authoredResultAnnotation(read.itemOf(definition), definition, offeredSignature, null, read);
 }
 
+function qualifySourceAllocation(expression: Extract<HirNode, { readonly kind: "NewExpression" }>,
+  type: TyId, read: CheckedSourceObjectRead, accept: (definition: DefId, declaration: ClassContainer) => boolean): boolean {
+  if (!read.admit(2, 0)) return false;
+  const payload = expression.tsonic;
+  const fact = payload.application;
+  const result = payload.views.read;
+  const application = fact.kind === "available" ? fact.value : null;
+  const selection = application?.kind === "construct" ? application.selection : null;
+  if (selection === null || selection.instance !== type || result.kind !== "available" || result.value !== type
+    || !ordinaryObjectRepresentation(payload.core)) return false;
+  const target = selection.targetClass;
+  if (!read.admit(2 + target.owner.length, 0)) return false;
+  const term = read.typeOf(type);
+  if (term?.kind !== "declared" || term.definition !== target.owner || term.facet !== "instance" || term.extent !== null) return false;
+  const owner = read.itemOf(target.owner);
+  return owner?.kind === "ClassDeclaration" && owner.id === target.node && owner.tsonic.definition === target.owner
+    && ordinaryObjectRepresentation(owner.tsonic.core) && excludesRuntimeDeclaration(owner, read) === false
+    && accept(target.owner, owner);
+}
+
 function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,
   body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null): HoldingProof<Proof> {
   let initial: HirLocal | undefined;
@@ -418,22 +438,7 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           if (root.parent !== declaration.id || !admit(1 + initializerBody.length, 0)) return null;
           const placed = read.bodyOf(initializerBody);
           if (placed?.body !== initializerBody || placed.owner !== localRow.declaration.value.owner || placed.root !== root
-            || !admit(2, 0)) return null;
-          const payload = initializer.tsonic;
-          const fact = payload.application;
-          const result = payload.views.read;
-          const application = fact.kind === "available" ? fact.value : null;
-          const selection = application?.kind === "construct" ? application.selection : null;
-          if (selection === null || selection.instance !== type || result.kind !== "available" || result.value !== type
-            || !ordinaryObjectRepresentation(payload.core)) return null;
-          const target = selection.targetClass;
-          if (!admit(2 + target.owner.length, 0)) return null;
-          const term = read.typeOf(type);
-          if (term?.kind !== "declared" || term.definition !== target.owner || term.facet !== "instance" || term.extent !== null) return null;
-          const owner = read.itemOf(target.owner);
-          if (owner?.kind !== "ClassDeclaration" || owner.id !== target.node || owner.tsonic.definition !== target.owner
-            || !ordinaryObjectRepresentation(owner.tsonic.core) || excludesRuntimeDeclaration(owner, read) !== false
-            || !retain(target.owner, owner, null)) return null;
+            || !qualifySourceAllocation(initializer, type, read, (definition, owner) => retain(definition, owner, null))) return null;
           break;
         }
         if (initializer?.kind === "PropertyAccessExpression") {
@@ -529,6 +534,11 @@ export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf 
       || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
     const source = read.typeOf(from);
     return source?.kind === "intrinsic" && source.intrinsic === "absence" ? storage : null;
+  }
+  if (operand?.kind === "NewExpression") return qualifySourceAllocation(operand, from, read, () => true) ? storage : null;
+  if (operand?.kind === "CallExpression") {
+    const annotation = checkedCallResultAnnotation(operand, body, from, read);
+    return referenceResultStorage(annotation, from, read) === "reference" ? storage : null;
   }
   if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local"
     || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;

@@ -11,7 +11,7 @@ import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import { checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
-import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
+import type { BindingVector, BodyInstance, MemberInventory, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -645,10 +645,11 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
   reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution> | CallOfferPressure | ConstructionTargetPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
+  const settledType = (term: TypeTerm) => term.kind === "open" ? reads.find(variable => variable.variable === term.variable)?.value.type : undefined;
   const resolved = (type: TyId) => {
     const term = readType(deps.types, type);
-    const final = term.kind === "open" ? reads.find(variable => variable.variable === term.variable) : undefined;
-    return final === undefined ? term : readType(deps.types, final.value.type);
+    const final = settledType(term);
+    return final === undefined ? term : readType(deps.types, final);
   };
   switch (item.reached.kind) {
     case "member": {
@@ -798,13 +799,15 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         const stopped = admitTypePublicationStep(deps.typeWork, 0);
         if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, source.origin, unit);
         const target = resolved(constraint.to);
-        const incoming = resolved(constraint.from);
+        const raw = readType(deps.types, constraint.from);
+        const from = settledType(raw) ?? constraint.from;
+        const incoming = from === constraint.from ? raw : readType(deps.types, from);
         if (target.kind === "optional" && (incoming.kind === "declared" || incoming.kind === "shape"
           || incoming.kind === "intrinsic" && incoming.intrinsic === "absence")) {
           const paid = admitTypePublicationStep(deps.typeWork, 1 + item.set.body.length, 1);
           if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, unit);
           const presence = checkedOptionalReferenceReturnOf(deps.hirBody(item.set.body), source, destination.value,
-            constraint.from, constraint.to, {
+            from, constraint.to, {
               bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
               typeOf: type => readType(deps.types, type),
               admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
