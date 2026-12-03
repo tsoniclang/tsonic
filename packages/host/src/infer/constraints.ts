@@ -1,8 +1,8 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
-import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { BindingPattern, CallExpression, CapturedFact, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
+import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
@@ -55,7 +55,7 @@ type DraftConstraint =
   | Omit<IndexConstraint, "receiver" | "key"> & { readonly receiver: Slot; readonly key: Slot }
   | Omit<LiteralConstraint, "destination"> & { readonly destination: Slot }
   | Omit<LiteralConstructionConstraint, "parts"> & { readonly parts: readonly DraftLiteralPart[] }
-  | DraftApplication | DefaultConstraint;
+  | DraftApplication | DefaultConstraint | ProtocolConstraint;
 
 interface Draft {
   readonly body: HirBody;
@@ -1773,7 +1773,8 @@ function localBinding(deps: InferenceInputs, reference: LocalRef): {
 }
 
 function iterationBindingType(walk: Walk, local: LocalRef, declaration: VariableDeclaration<CheckedPhase>):
-  { readonly kind: "ready"; readonly loop: ForOfStatement<CheckedPhase>; readonly element: TyId; readonly storage: TyId } | Refusal {
+  { readonly kind: "ready"; readonly loop: ForOfStatement<CheckedPhase>; readonly iteration: HirIteration;
+    readonly element: TyId; readonly storage: TyId } | Refusal {
   const { deps, group } = walk.generation;
   const unit = { query: "constraintsOf", key: group.id };
   const proof = checkedIterationOwnerOf(declaration, local, deps.checkedNodeOf, () => admitTypePublicationStep(deps.typeWork));
@@ -1786,7 +1787,7 @@ function iterationBindingType(walk: Walk, local: LocalRef, declaration: Variable
   if (selection.kind !== "available" || checked.kind !== "available")
     return notInferredYet(PORT, "the actual selected element and checked storage of a for-of binding", declaration.origin);
   const element = selection.value.element;
-  return { kind: "ready", loop: proof.value, element, storage: checked.value ?? element };
+  return { kind: "ready", loop: proof.value, iteration: selection.value, element, storage: checked.value ?? element };
 }
 
 function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal | undefined {
@@ -1807,6 +1808,21 @@ function forOfBinding(walk: Walk, loop: ForOfStatement<CheckedPhase>): Refusal |
   const binding = iterationBindingType(walk, local, declaration);
   if (binding.kind === "refused") return binding;
   if (binding.loop !== loop) return callerDefect(PORT, "a for-of binding must retain its own actual loop");
+  const readMechanism = admitTypePublicationStep(deps.typeWork);
+  if (readMechanism !== null) return refuseTypeConstruction(deps.typeWork, readMechanism, loop.origin, { query: "constraintsOf", key: group.id });
+  const mechanism = binding.iteration.mechanism;
+  if (mechanism.kind === "synchronous-iterator-protocol" && mechanism.execution.kind === "selected") {
+    const retained = admitTypePublicationStep(deps.typeWork, 4, 6);
+    if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, loop.origin, { query: "constraintsOf", key: group.id });
+    const occurrence = refOf(walk, loop);
+    const subject = loop.expression;
+    const iterable = binding.iteration.iterable;
+    walk.generation.selectionContexts.push({ kind: "iteration", occurrence, origin: loop.origin });
+    walk.draft.constraints.push({ kind: "protocol", protocol: "iterate", asynchronous: false, occurrence,
+      subject: iterable, operands: [], result: binding.element, bindings: walk.draft.bindings });
+    walk.draft.evidence.push({ type: iterable, node: subject, component: { kind: "body", value: refOf(walk, subject) } },
+      { type: binding.element, node: loop, component: { kind: "body", value: occurrence } });
+  }
   flow(walk, loop, binding.element, binding.storage, "initialization", { kind: "item", value: { owner: definition, node: declaration.id } });
   return undefined;
 }

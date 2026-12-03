@@ -4,7 +4,7 @@ import { createEvidenceSchemas } from "./text-evidence.js";
 import { createErrorSchemas } from "./text-errors.js";
 import type { ErrorSchemas } from "./text-errors.js";
 import type { ErrorValue } from "../diag/contract.js";
-import type { NarrowedRefinement } from "./contract.js";
+import type { IteratorCallDecision, IteratorDecision, NarrowedRefinement } from "./contract.js";
 import { createCaptureValuesSchemas } from "./text-capture-values.js";
 import { createPointersSchemas } from "./text-pointers.js";
 import { createCapturesSchemas } from "./text-captures.js";
@@ -284,8 +284,34 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
     return { fields: [body, captures, signature, completion, yielded, sent], value: () => ({ body: body.value(), captures: captures.value(), signature: signature.value(), completion: completion.value(), yielded: yielded.value(), sent: sent.value() }) };
   });
 
+  const iteratorCallSchema = recordSchema<IteratorCallDecision>("IteratorCallDecision", "IteratorCallDecision", read => {
+    const endpoint = read("endpoint", () => hirCallableEndpointSchema, value => value.endpoint);
+    const signature = read("signature", () => sigSchema, value => value.signature);
+    const bindings = read("bindings", () => bindingVectorSchema, value => value.bindings);
+    return { fields: [endpoint, signature, bindings], value: () => ({
+      endpoint: endpoint.value(), signature: signature.value(), bindings: bindings.value(),
+    }) };
+  });
+  const iteratorCloseSchema = recordSchema<NonNullable<IteratorDecision["close"]>>("IteratorCloseDecision", "IteratorCloseDecision", read => {
+    const optional = read("optional", () => booleanSchema, value => value.optional);
+    const call = read("call", () => iteratorCallSchema, value => value.call);
+    return { fields: [optional, call], value: () => ({ optional: optional.value(), call: call.value() }) };
+  });
+  const iteratorSchema = recordSchema<IteratorDecision>("IteratorDecision", "IteratorDecision", read => {
+    const receiver = read("receiver", () => tSchema, value => value.receiver);
+    const acquire = read("acquire", () => iteratorCallSchema, value => value.acquire);
+    const next = read("next", () => iteratorCallSchema, value => value.next);
+    const close = read("close", () => nullableSchema(iteratorCloseSchema), value => value.close);
+    return { fields: [receiver, acquire, next, close], value: () => ({
+      receiver: receiver.value(), acquire: acquire.value(), next: next.value(), close: close.value(),
+    }) };
+  });
+  const iterationDecisionSchema = recordSchema<Extract<ConstraintDecision, { readonly kind: "iteration" }>>("IterationDecision", "iteration", read => {
+    const iteration = read("iteration", () => iteratorSchema, value => value.iteration);
+    return { fields: [iteration], value: () => ({ kind: "iteration", iteration: iteration.value() }) };
+  });
   const constraintDecisionSchema: RecordSchema<ConstraintDecision> = unionSchema<ConstraintDecision>("ConstraintDecision",
-    () => [equalityDecisionSchema, flowDecisionSchema, literalDecisionSchema, memberConstraintDecisionSchema, indexConstraintDecisionSchema, callDecisionSchema, constructDecisionSchema, operatorConstraintDecisionSchema, constructionDecisionSchema, protocolDecisionSchema, refinementConstraintDecisionSchema, dischargeDecisionSchema, defaultDecisionSchema, closureConstraintDecisionSchema, deferredConstraintDecisionSchema, errorDecisionSchema], value => {
+    () => [equalityDecisionSchema, flowDecisionSchema, literalDecisionSchema, memberConstraintDecisionSchema, indexConstraintDecisionSchema, callDecisionSchema, constructDecisionSchema, operatorConstraintDecisionSchema, constructionDecisionSchema, protocolDecisionSchema, iterationDecisionSchema, refinementConstraintDecisionSchema, dischargeDecisionSchema, defaultDecisionSchema, closureConstraintDecisionSchema, deferredConstraintDecisionSchema, errorDecisionSchema], value => {
     switch (value.kind) {
       case "error": return errorDecisionSchema.stage(value);
       case "eq": return equalityDecisionSchema.stage(value);
@@ -298,6 +324,7 @@ export function createDecisionsSchemas(captureValues: CaptureValuesSchemas, cons
       case "op": return operatorConstraintDecisionSchema.stage(value);
       case "construct-literal": return constructionDecisionSchema.stage(value);
       case "protocol": return protocolDecisionSchema.stage(value);
+      case "iteration": return iterationDecisionSchema.stage(value);
       case "refine": return refinementConstraintDecisionSchema.stage(value);
       case "discharge": return dischargeDecisionSchema.stage(value);
       case "default": return defaultDecisionSchema.stage(value);

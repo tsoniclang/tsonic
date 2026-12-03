@@ -2,15 +2,15 @@ import type { ConstantCycleMember, DeclarationCycleMember, DeclarationCycleTarge
   TypeProductionPause, TypeProductionStep } from "../decls/contract.js";
 import type { DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, createAccount } from "../dataflow/index.js";
-import type { Diagnostic, Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
+import type { Diagnostic, ErrorValue, Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { DefId, GroupId, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { DefId, GroupId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
-import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType,
-  MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest,
+  MemberTypeAnswer, MemberTypeNeed, PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
 import type { BindingScope, MemberInventory, MemberTypeRequest, MemberTypes, Signature, SignatureRequest, TypeEvidence,
@@ -259,7 +259,10 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
           ? node.tsonic.application.value : null;
         return application?.kind === "call" && application.candidates.kind === "available" && application.candidates.value === list
           ? application.authoredOffers : null;
-      }, inference.readyStaticField);
+      }, inference.readyStaticField, occurrence => {
+        const node = inputs.sources.nodeOf({ kind: "body", value: occurrence });
+        return node?.kind === "ForOfStatement" && node.tsonic.iteration.kind === "available" ? node.tsonic.iteration.value : null;
+      });
     return { kind: "done", value: { kind: "ok", value: { ...publication, checkedCuts: inference.cuts }, positions: publication.positions,
       diagnostics: step.value.diagnostics, emissions: step.value.value.emissions } };
   }
@@ -297,7 +300,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.kind === "constraints") {
       const actual = answers.map(answer => !("part" in answer) &&
         (answer.kind === "placeSignature" || answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" ||
-          answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature")
+          answer.kind === "forms-prerequisite" || answer.kind === "heritageOf" || answer.kind === "construction-signature" || answer.kind === "iterator-call")
         ? fail("Constraint generation cannot consume a solving answer.") : answer);
       return finishConstraints(paused.group, paused.unit, current,
         pipelineWiring.infer.resumeConstraintsOf(current, paused.state, actual));
@@ -317,6 +320,12 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (paused.state.kind === "construction") {
       const actual = answers.map(answer => !("part" in answer) && (answer.kind === "heritageOf" || answer.kind === "construction-signature")
         ? answer : fail("Construction must consume its actual lexical producer answer."));
+      return finishSolve(paused.group, paused.constraints, paused.unit, current,
+        pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
+    }
+    if (paused.state.kind === "iteration") {
+      const actual = answers.map(answer => !("part" in answer) && answer.kind === "iterator-call"
+        ? answer : fail("Iteration must consume its actual selected call answer."));
       return finishSolve(paused.group, paused.constraints, paused.unit, current,
         pipelineWiring.infer.resumeSolveGroup(current, paused.state, actual));
     }
@@ -424,30 +433,69 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     if (selected.kind === "refused") return { way: "abandon", diagnostics: selected.diagnostics };
     if (selected.value.kind === "protected")
       return formCutRoute(selected.value.marker, { kind: "body", value: selection.occurrence });
-    const arm = selected.value.arm;
+    const qualified = selected.value.arm;
     type Answer = Extract<SolveAnswer, { readonly kind: "accessorArm" }>;
-    return nestedRoute<SourceSemanticInputs, Answer, SignatureRequest, Answer, QualifiedAccessorArm, InferenceAnswer,
+    return selectedSignatureRoute(qualified, selection.occurrence, paused, (signature, origin, error): Answer =>
+      ({ kind: "accessorArm", arm: { qualified, signature, signatureId: signature.id, receiver: selection.receiver, origin }, error }),
+      answer => answer.arm.qualified);
+  }
+
+  function iteratorCallRoute(selection: IteratorCallRequest, paused: InferencePause):
+    Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
+    if (paused.kind !== "solve" || paused.state.kind !== "iteration" || paused.state.requests[0].request !== selection)
+      return fail("An iterator method must belong to its actual pending iteration.");
+    const selected = pipelineWiring.decls.qualifyIteratorCall({
+      declarations: inputs.declarations, nodeOf: inputs.sources.nodeOf, declarationSourceOf: inputs.sources.declarationSourceOf,
+      protectionOf: inputs.sources.formOfDeclaration,
+    }, selection, paused.unit);
+    if (selected.kind === "refused") return { way: "abandon", diagnostics: selected.diagnostics };
+    if (selected.value.kind === "protected")
+      return formCutRoute(selected.value.marker, { kind: "body", value: selection.occurrence });
+    if (selected.value.kind === "unavailable") {
+      return nestedRoute<SourceSemanticInputs, InferenceAnswer, never, never, never, InferenceAnswer,
+        SourceSemanticWitness, DeclaredSignatureErrorData>({
+        start: actual => {
+          sameInputs(actual);
+          return { kind: "done", value: { kind: "ok", value: { kind: "iterator-call", value: "unavailable", selection },
+            diagnostics: [], emissions: [], positions: [] } };
+        },
+        resume: () => fail("An unavailable iterator call has no signature request."),
+        route: () => fail("An unavailable iterator call has no pending fact."),
+        witness: () => fail("An unavailable iterator call has no unresolved dependency."),
+        answer: answer => answer,
+      });
+    }
+    const call = selected.value.call;
+    type Answer = Extract<SolveAnswer, { readonly kind: "iterator-call"; readonly value: "applied" }>;
+    return selectedSignatureRoute(call, selection.occurrence, paused, (signature, origin, error): Answer =>
+      ({ kind: "iterator-call", value: "applied", call, signature, origin, error }), answer => answer.call);
+  }
+
+  function selectedSignatureRoute<Selected extends { readonly request: SignatureRequest; readonly unit: UnitRequest }, Answer extends InferenceAnswer>(
+    selected: Selected, occurrence: NodeRef, paused: InferencePause,
+    complete: (signature: Signature, origin: UnitRef, error: ErrorValue | null) => Answer, selectedOf: (answer: Answer) => Selected):
+    Route<SourceSemanticInputs, InferenceAnswer, SourceSemanticWitness, DeclaredSignatureErrorData> {
+    return nestedRoute<SourceSemanticInputs, Answer, SignatureRequest, Answer, Selected, InferenceAnswer,
       SourceSemanticWitness, DeclaredSignatureErrorData>({
       start: actual => {
         sameInputs(actual);
-        return { kind: "paused", requests: [arm.request], paused: arm, earned: [] };
+        return { kind: "paused", requests: [selected.request], paused: selected, earned: [] };
       },
       resume: (qualified, answers) => {
         const answer = answers[0];
-        if (answers.length !== 1 || answer?.arm.qualified !== qualified)
-          return fail("An accessor requires its exact selected declaration's completed signature.");
+        if (answers.length !== 1 || answer === undefined || selectedOf(answer) !== qualified)
+          return fail("A selected call requires its exact declaration's completed signature.");
         return { kind: "done", value: { kind: "ok", value: answer, diagnostics: [], emissions: [], positions: [] } };
       },
       route: (request, qualified) => factRoute(declaredSignatureOf, request, (signature, errorOf): Answer => {
-        if (request !== qualified.request) return fail("An accessor cannot open another signature request.");
+        if (request !== qualified.request) return fail("A selected call cannot open another signature request.");
         const origin: UnitRef = { request: qualified.unit, position: { kind: "result" } };
         const read = errorOf(origin);
-        if (read.kind !== "completed") return fail("An accessor must retain its actual completed signature position.");
-        return { kind: "accessorArm", arm: { qualified, signature, signatureId: signature.id,
-          receiver: qualified.selection.receiver, origin }, error: read.error };
+        if (read.kind !== "completed") return fail("A selected call must retain its actual completed signature position.");
+        return complete(signature, origin, read.error);
       }),
       witness: request => ({ kind: "inference", state: paused, ready: [],
-        source: { kind: "body", value: selection.occurrence }, target: { kind: "declared-signature", request } }),
+        source: { kind: "body", value: occurrence }, target: { kind: "declared-signature", request } }),
       answer: answer => answer,
     });
   }
@@ -534,6 +582,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       if (request.kind === "membersOf") return inventoryRoute(request.receiver);
       if (request.kind === "memberTypeOf") return memberRoute(request.request);
       if (request.kind === "accessorArm") return accessorRoute(request.request, state);
+      if (request.kind === "iterator-call") return iteratorCallRoute(request.request, state);
       const placement = request.placement;
       const site = placement.kind === "endpoint" ? inputs.sources.formOfDeclaration(placement.request.definition)
         : inputs.sources.formOfBody(placement.instance.body);

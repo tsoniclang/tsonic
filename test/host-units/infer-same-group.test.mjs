@@ -96,7 +96,7 @@ function verifyRecord(program, record) {
   return irInfer.verifyInference({ ...record, ...verificationViews(program, record),
     placedSignatureOf: body => record.placements.get(body) ?? null, readySourceField: program.deps.readySourceField,
     readyStaticField: program.deps.readyStaticField,
-    authoredCallOffersOf: () => null });
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null });
 }
 
 test("selected call contributions retain the actual checked receiver before native dispatch", () => {

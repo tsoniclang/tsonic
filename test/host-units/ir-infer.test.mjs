@@ -122,7 +122,7 @@ function verificationInput(records = {}) {
   return { group: { id: group, bodies: [body], signatures: [] }, constraints: [constraintSet()], contributions: [], solution: null,
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
     readySourceField: () => null, readyStaticField: () => null,
-    authoredCallOffersOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
     constructionOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
@@ -3054,6 +3054,21 @@ test("invalid text reports its complete independent lexical item and exact UTF-1
   const protoOffset = proto.indexOf('"__proto__"') + 1;
   fullEqual(product.parseInferenceGroup(proto), { kind: "invalid-text", offset: protoOffset, line: 1, column: protoOffset + 1,
     expected: ["end of record"], found: "__proto__" }, "extra field cannot mutate materialized record prototypes");
+});
+
+test("selected iterator decisions have exact standalone text with and without close", () => {
+  const endpoint = recordGolden("HirCallableEndpoint", { declaration: definitionGolden, role: scalarGolden("api-signature"),
+    signature: signatureGolden, body: nullGolden });
+  const call = recordGolden("IteratorCallDecision", { endpoint, signature: signatureGolden, bindings: bindingGolden });
+  const close = recordGolden("IteratorCloseDecision", { optional: scalarGolden(true), call });
+  const selection = closing => recordGolden("iteration", { iteration: recordGolden("IteratorDecision", {
+    receiver: typeGolden, acquire: call, next: call, close: closing,
+  }) }, "iteration");
+  for (const closing of [nullGolden, close]) {
+    const selected = selection(closing);
+    const golden = solutionGolden([selected]);
+    assertRoundTrip("Solution", golden.value, golden.text, "closed iterator decision");
+  }
 });
 
 test("unknown text retains every scalar prefix boundary and exact malformed lexical position", () => {

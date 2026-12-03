@@ -16,9 +16,10 @@ import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
 import { bodyCaptureModes } from "./captures.js";
-import { issueMemberSolve, takeConstructionSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
+import { issueMemberSolve, takeConstructionSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
 import { selectConstructionTarget } from "./construction-target.js";
+import { selectIteration } from "./iterator-selection.js";
 import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
 
@@ -42,6 +43,13 @@ export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
 export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   validateInferenceLimits(RESUME, deps.limits, deps.graph);
   if (paused.kind === "member") return resumeMember(deps, paused, answers);
+  if (paused.kind === "iteration") {
+    const pending = takeIteratorSolve(deps, paused);
+    const answer = answers[0];
+    if (answers.length !== 1 || answer?.kind !== "iterator-call")
+      return callerDefect(RESUME, "iteration must receive its actual next selected call answer");
+    return pending.resume(answer);
+  }
   if (paused.kind === "construction") {
     const pending = takeConstructionSolve(deps, paused);
     const answer = answers[0];
@@ -64,7 +72,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
     if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf"
-      || answer.kind === "construction-signature" || request.kind !== answer.kind)
+      || answer.kind === "construction-signature" || answer.kind === "iterator-call" || request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
     const captures = present(paused.captures[index], "the actual retained Rules capture rows");
@@ -111,7 +119,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
         (defaults ??= new Map()).set(variable.id, constraint);
       }
       const source = constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
-        || constraint.kind === "construct" || constraint.kind === "construct-literal"
+        || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol"
         ? generated.selectionContexts[selectionPosition++] : undefined;
       const reached = reach(constraint, set.evidence, offset, source);
       let originalCandidate: HirCandidate | null = null;
@@ -414,6 +422,21 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       const final = present(variables[variable], "a completed variable read");
       return final.error === null ? final : { ...final, error: absorbed(unit, group.id, variable) };
     });
+    if (item.reached.kind === "iteration") {
+      const owned = item;
+      const { constraint, origin, evidence } = item.reached;
+      const complete = (answer: Parameters<typeof frame.deps.rules.constraints.protocol.evaluate>[1]): Step<State> =>
+        finishContribution(frame, task.index, owned, frame.deps.rules.constraints.protocol.evaluate({
+          contribution: owned.contribution, candidates: owned.set.candidates, constraint, evidence, reads,
+        }, answer), null) ?? continueSolve(frame, position + 1);
+      const error = evidence.find(value => value.error !== null)?.error;
+      if (error != null) return complete(error);
+      return selectIteration(frame.deps, constraint, origin, unit, () => {
+        const earned = frame.diagnostics;
+        frame.diagnostics = [];
+        return earned;
+      }, complete, failure => refused(...frame.diagnostics, ...failure.diagnostics));
+    }
     const evaluated = evaluate(frame, item, reads);
     if (evaluated.kind === "construction-target-pressure") {
       const reached = item.reached;
@@ -583,7 +606,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
 
 function reach(constraint: Constraint, evidence: readonly InferenceValue[], offset: number, source: SelectionConstraintContext | undefined): Reached {
   if (constraint.kind === "member" || constraint.kind === "index" || constraint.kind === "call"
-    || constraint.kind === "construct" || constraint.kind === "construct-literal") {
+    || constraint.kind === "construct" || constraint.kind === "construct-literal" || constraint.kind === "protocol") {
     if (source?.occurrence.body !== constraint.occurrence.body || source.occurrence.node !== constraint.occurrence.node)
       return callerDefect(PORT, "a selection constraint requires its actual checked occurrence origin in constraint order");
     if (constraint.kind === "member" && source.kind === "member")
@@ -603,6 +626,8 @@ function reach(constraint: Constraint, evidence: readonly InferenceValue[], offs
     if (constraint.kind === "construct-literal" && source.kind === "construction")
       return { kind: "construct-literal", constraint, origin: source.origin, bindings: source.bindings,
         evidence: evidence.slice(offset, offset + constraint.parts.length + (constraint.destination === null ? 1 : 2)) };
+    if (constraint.kind === "protocol" && source.kind === "iteration" && constraint.protocol === "iterate")
+      return { kind: "iteration", constraint, origin: source.origin, evidence: evidence.slice(offset, offset + 2) };
     return callerDefect(PORT, "a selection context must have the same role as its constraint");
   }
   if (constraint.kind === "op") return { kind: "op", constraint, evidence: evidence.slice(offset, offset + constraint.operands.length + 1) };
@@ -629,6 +654,9 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
       : deps.rules.constraints.constructLiteral.enumerate({ ...common, constraint: reached.constraint });
     case "index": return deps.rules.constraints.index.enumerate({ ...common, constraint: reached.constraint });
+    case "iteration": return remainingContributions === 0
+      ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
+      : deps.rules.constraints.protocol.enumerate({ ...common, constraint: reached.constraint });
     case "op": return deps.rules.constraints.op.enumerate({ ...common, constraint: reached.constraint });
     case "eq": return deps.rules.constraints.eq.enumerate({ ...common, constraint: reached.constraint });
     case "flow": return deps.rules.constraints.flow.enumerate({ ...common, constraint: reached.constraint });
@@ -652,6 +680,7 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
     return final === undefined ? term : readType(deps.types, final);
   };
   switch (item.reached.kind) {
+    case "iteration": return ruleDefect("a selected iterator contribution must use its actual role continuation");
     case "member": {
       const { constraint, origin, method } = item.reached;
       if (method !== null)

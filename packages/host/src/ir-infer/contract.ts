@@ -877,6 +877,7 @@ export type ConstraintDecision =
       readonly operation: RuleOutcome<OperationDecision> | null }
   | { readonly kind: "construct"; readonly construction: ClassConstructionDecision }
   | { readonly kind: "op" | "construct-literal" | "protocol"; readonly operation: OperationDecision }
+  | { readonly kind: "iteration"; readonly iteration: IteratorDecision }
   | { readonly kind: "refine"; readonly refinement: RefinementDecision }
   | { readonly kind: "discharge"; readonly proof: DischargeProof }
   | { readonly kind: "default"; readonly type: TyId }
@@ -957,6 +958,24 @@ export interface QualifiedIteratorCall {
   readonly unit: UnitRequest;
 }
 
+export type IteratorCallAnswer =
+  | { readonly kind: "iterator-call"; readonly value: "unavailable"; readonly selection: IteratorCallRequest }
+  | { readonly kind: "iterator-call"; readonly value: "applied"; readonly call: QualifiedIteratorCall;
+      readonly signature: Signature; readonly origin: UnitRef; readonly error: ErrorValue | null };
+
+export interface IteratorCallDecision {
+  readonly endpoint: HirCallableEndpoint;
+  readonly signature: SigId;
+  readonly bindings: BindingVector;
+}
+
+export interface IteratorDecision {
+  readonly receiver: TyId;
+  readonly acquire: IteratorCallDecision;
+  readonly next: IteratorCallDecision;
+  readonly close: { readonly optional: boolean; readonly call: IteratorCallDecision } | null;
+}
+
 export interface AppliedAccessorArm {
   readonly qualified: QualifiedAccessorArm;
   readonly signature: Signature;
@@ -1017,6 +1036,11 @@ export interface MemberContributionScheme<State> {
 export interface ConstraintScheme<ConstraintKind extends Constraint> {
   readonly enumerate: (input: EnumerationInput<ConstraintKind>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<ConstraintKind>) => Result<ContributionOutcome>;
+}
+
+export interface IterationContributionScheme {
+  readonly enumerate: (input: EnumerationInput<ProtocolConstraint>) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ProtocolConstraint>, selection: IteratorDecision | ErrorValue) => Result<ContributionOutcome>;
 }
 
 export interface PaidConstraintScheme<ConstraintKind extends Constraint> {
@@ -1106,7 +1130,7 @@ export interface ConstraintSchemes<State> {
   readonly call: CallContributionScheme;
   readonly construct: ConstructContributionScheme;
   readonly constructLiteral: ConstructionContributionScheme;
-  readonly protocol: ConstraintScheme<ProtocolConstraint>;
+  readonly protocol: IterationContributionScheme;
   readonly refine: ConstraintScheme<RefinementConstraint>;
   readonly discharge: ConstraintScheme<DischargeConstraint>;
   readonly default: ConstraintScheme<DefaultConstraint>;
@@ -1231,6 +1255,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly localExists: (local: LocalRef) => boolean;
   readonly readySourceField: (occurrence: NodeRef) => SourceObjectField | null;
   readonly readyStaticField: (occurrence: NodeRef) => CheckedClassStaticField | null;
+  readonly checkedIterationOf: (occurrence: NodeRef) => HirIteration | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
   readonly constructionOf: ConstructionOf;
 }

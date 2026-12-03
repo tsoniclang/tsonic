@@ -6,7 +6,7 @@ import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js
 import { settleEmbedding } from "./embed.js";
 import { callerDefect, notDecidedYet } from "./frontier.js";
 import { decideOperator } from "./operators.js";
-import { decideIndex, decideIndexedIteration, flowScheme, indexScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
+import { decideIndex, decideIndexedIteration, flowScheme, indexScheme, iteratorScheme, memberRules, narrowOptionalRead, operatorScheme } from "./schemes.js";
 import { localVariableRule, signatureVariableRule } from "./variables.js";
 import { defaultScheme, literalVariableRule, storageEqualityScheme } from "./literal-default.js";
 import { decideLiteralFit, literalScheme } from "./literal-fit.js";
@@ -92,7 +92,7 @@ export const createRuleTable: CreateRuleTable = deps => {
       call: callScheme(deps),
       construct: constructScheme(deps),
       constructLiteral: constructionScheme(deps),
-      protocol: atConstraint("protocol"),
+      protocol: iteratorScheme(deps),
       refine: atConstraint("refinement"),
       discharge: atConstraint("discharge"),
       default: defaultScheme,

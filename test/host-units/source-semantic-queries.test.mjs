@@ -2453,7 +2453,7 @@ test("new expressions contribute the solved inputs and independent checked const
     assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
       solution: null, contributions: footprint, selectedNativeFacts: program.snapshot.nativeFacts,
       placedSignatureOf: () => null, readySourceField: deps.readySourceField, readyStaticField: deps.readyStaticField,
-      authoredCallOffersOf: () => null, constructionOf: () => null }), []);
+      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: () => null }), []);
     if (callable === make) {
       const crossed = construction(peer).tsonic.application.value;
       assert.deepEqual(crossed.selection, actual.selection);
@@ -2508,7 +2508,7 @@ test("new expressions contribute the solved inputs and independent checked const
       solution: decoded.value, selectedNativeFacts: program.snapshot.nativeFacts,
       placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
       readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-      authoredCallOffersOf: () => null,
+      authoredCallOffersOf: () => null, checkedIterationOf: () => null,
       constructionOf: publication.constructionOf };
     assert.deepEqual(irInfer.verifyInference(input), []);
     const replace = construction => ({ ...input, solution: { ...decoded.value, constraints: decoded.value.constraints.map(row =>
@@ -2633,7 +2633,7 @@ test("authored super uses the selected base constructor and completes with check
       constraints: publication.constraints.constraints, contributions: publication.contributions, solution: decoded.value,
       placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
       readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-      authoredCallOffersOf: () => null, constructionOf: publication.constructionOf };
+      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: publication.constructionOf };
     assert.deepEqual(irInfer.verifyInference(input), []);
     for (const execution of [{ kind: "allocation", failure: "abort" },
       { kind: "base-initialization", completion: decisions[0].decision.construction.selection.instance }]) {
@@ -2787,7 +2787,7 @@ test("recursive generic inference defers the candidate with its distinct placed 
     placedSignatureOf: identity => identity === original.body ? original.signature : null,
     readySourceField: program.inputs.inference.readySourceField,
     readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
     ...program.verification(group, publication.constraints, publication) }).map(row => row.rule);
   assert.deepEqual(verify({ ...deferred, invocation: { ...deferred.invocation, input: { ...deferred.invocation.input,
     candidates: [{ ...application, apiSignature: original.signature }],
@@ -2894,7 +2894,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const invalid = irInfer.verifyInference({ group, constraints: publication.constraints.constraints, contributions: publication.contributions,
     solution: crossed, placedSignatureOf: body => placed.get(body) ?? null, readySourceField: program.inputs.inference.readySourceField,
     readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
     ...program.verification(group, publication.constraints, publication) });
   assert.deepEqual(invalid.map(({ rule, detail }) => [rule, detail.map(part => part.value)]), [["endpoint-agreement", ["completion"]]]);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
@@ -4416,7 +4416,7 @@ test("reference argument mapping verifies the actual finalized source slot, not 
     group, constraints: publication.constraints.constraints, contributions: publication.contributions, solution,
     placedSignatureOf: body => publication.placed.get(body)?.signature.id ?? null,
     readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null,
+    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null, checkedIterationOf: () => null,
   });
   assert.deepEqual(verify(publication.solution), []);
   const crossed = { ...mapping, view: { ...mapping.view, caller: mapping.view.formal } };
@@ -4468,7 +4468,7 @@ test("actual selected member constraints retain their checked origins and distin
   const verification = program.verification(group, generated.value.value, null);
   assert.deepEqual(inferIr.verifyInference({ ...verification, group, constraints: generated.value.value.constraints, placedSignatureOf: () => null,
     readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null, contributions: [], solution: null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, contributions: [], solution: null,
     bindingScopes: set.constraints.filter(constraint => constraint.kind === "flow" || constraint.kind === "member")
       .map(() => program.descriptions.get(source.owner).generics) }), []);
   const scheme = program.inputs.inference.rules.constraints.member;
@@ -4793,6 +4793,92 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
     assert.equal(stop === fixture.types.typePublicationRefusalOf(limited), true);
     assert.equal(decide(reached, limited) === stop, true);
   }
+});
+
+test("selected iterator solves the exact acquire, next and optional close requests in order", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: undefined; }
+    interface Cursor { next(): Item | Finished; return?(): Finished; }
+    interface Stream { [Symbol.iterator](): Cursor; }
+    export function run(input: Stream): boolean {
+      for (const value of input) { if (value) return value; }
+      return false;
+    }
+  `, ["run"]);
+  const solve = crossed => {
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+    const { modules, types } = captured.value;
+    const chapter = modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const owner = chapter.tree.statements.nodes.find(node => node.kind === "FunctionDeclaration");
+    const loop = owner.body.statements.nodes[0];
+    const iteration = loop.tsonic.iteration.value;
+    const actual = iteration.mechanism.execution;
+    assert.equal(actual.kind, "selected");
+    assert.equal(actual.close.kind, "optional");
+    const original = { acquire: actual.acquire, next: actual.next, close: actual.close.call };
+    const resume = wiring.infer.resumeSolveGroup;
+    const elaborate = wiring.elaborate.elaborate;
+    const boundary = new Error("reached the actual verified inference solution");
+    const reached = [];
+    try {
+      wiring.infer.resumeSolveGroup = (deps, paused, answers) => {
+        if (paused.kind !== "iteration") return resume(deps, paused, answers);
+        const [{ request }] = paused.requests;
+        const [answer] = answers;
+        assert.equal(answers.length, 1);
+        assert.equal(answer.kind, "iterator-call");
+        assert.equal(answer.value, "applied");
+        assert.equal(answer.call.selection === request, true);
+        assert.equal(answer.call.original === original[request.role], true);
+        assert.equal(answer.origin.request === answer.call.unit, true);
+        assert.equal(answer.origin.position.kind, "result");
+        assert.equal(answer.call.optional, request.role === "close");
+        assert.equal(answer.error, null);
+        reached.push({ role: request.role, receiver: answer.call.receiver, endpoint: answer.call.endpoint, signature: answer.signature.id });
+        if (crossed) return resume(deps, paused, [{ ...answer, call: { ...answer.call, selection: { ...request } } }]);
+        return resume(deps, paused, answers);
+      };
+      wiring.elaborate.elaborate = (deps, current) => {
+        if (current.body.body !== owner.tsonic.body) return elaborate(deps, current);
+        assert.equal(current.typing.kind, "ready");
+        const { solution, constraints } = current.typing;
+        const selected = solution.constraints.find(row => row.decision.kind === "iteration");
+        assert.equal(constraints.constraints[selected.constraint.index].occurrence.node, loop.id);
+        const decision = selected.decision.iteration;
+        assert.equal(decision.receiver, iteration.iterable);
+        assert.equal(decision.close.optional, true);
+        for (const [position, call] of [decision.acquire, decision.next, decision.close.call].entries()) {
+          assert.equal(call.endpoint === reached[position].endpoint, true);
+          assert.equal(call.signature, reached[position].signature);
+        }
+        const decoded = irInfer.parseSolution(irInfer.printSolution(solution));
+        assert.equal(decoded.kind, "parsed");
+        assert.deepEqual(decoded.value.constraints.find(row => row.decision.kind === "iteration").decision, selected.decision);
+        throw boundary;
+      };
+      const run = () => typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+      if (crossed) {
+        assert.throws(run, /iteration requires the actual pending role answer/u);
+        assert.deepEqual(reached.map(row => row.role), ["acquire"]);
+      } else {
+        assert.throws(run, error => error === boundary);
+        assert.deepEqual(reached.map(row => row.role), ["acquire", "next", "close"]);
+        const iterator = fixture.types.readSignature(types, actual.acquire.signature).result;
+        assert.deepEqual(reached.map(row => row.receiver), [iteration.iterable, iterator, iterator]);
+      }
+    } finally {
+      wiring.infer.resumeSolveGroup = resume;
+      wiring.elaborate.elaborate = elaborate;
+    }
+  };
+  solve(false);
+  solve(true);
 });
 
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {

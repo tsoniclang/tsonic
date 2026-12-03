@@ -2,9 +2,9 @@ import type { CaptureModules, CaptureProgramModules, CreateCheckerExtensions, Ex
   LowerModuleExports, OpenCheckedProgram } from "../front/contract.js";
 import { captureModules, captureProgramModules, createCheckerExtensions, extensionReferencesOf, lowerModule, lowerModuleDefinitions,
   lowerModuleExports, openCheckedProgram } from "../front/index.js";
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, QualifyAccessorArm,
+import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, QualifyAccessorArm, QualifyIteratorCall,
   ResumeDeclaredSignatureOf, ResumeEnumOf, ResumeProduceType } from "../decls/contract.js";
-import { classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, qualifyAccessorArm,
+import { classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, qualifyAccessorArm, qualifyIteratorCall,
   resumeDeclaredSignatureOf, resumeEnumOf, resumeProduceType } from "../decls/index.js";
 import type { CreateRuleTable, DecideCaptureModes, TypePatternMatch } from "../rules/contract.js";
 import { createRuleTable, decideCaptureModes, matchTypePattern } from "../rules/index.js";
@@ -65,6 +65,7 @@ export interface DeclsWiring {
   readonly membersOf: MembersOf;
   readonly memberTypeOf: MemberTypeOf;
   readonly qualifyAccessorArm: QualifyAccessorArm;
+  readonly qualifyIteratorCall: QualifyIteratorCall;
   readonly heritageOf: HeritageOf;
   readonly produceType: ProduceType;
   readonly resumeProduceType: ResumeProduceType;
@@ -88,7 +89,7 @@ export const pipelineWiring: PipelineWiring = {
   front: { createCheckerExtensions, extensionReferencesOf, openCheckedProgram, captureProgramModules, captureModules, lowerModuleDefinitions,
     lowerModuleExports, lowerModule },
   decls: { classifyCycle, describeDefinitions, declaredSignatureOf, resumeDeclaredSignatureOf, errorSignature, placeSignature, membersOf, memberTypeOf,
-    qualifyAccessorArm, heritageOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
+    qualifyAccessorArm, qualifyIteratorCall, heritageOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
   rules: { createRuleTable, decideCaptureModes, matchTypePattern },
   infer: { constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
   elaborate: { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion },

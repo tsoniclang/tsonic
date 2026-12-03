@@ -4,10 +4,10 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { BoundMethodCallee, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { BoundMethodCallee, IteratorCallAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
-  ConstructionSolvePause, ConstructionSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
+  ConstructionSolvePause, ConstructionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
 export type { OfferRequest };
 
@@ -71,6 +71,7 @@ export type SolveRequest =
   | PlacementRequest
   | MemberRuleNeed
   | OfferRequest
+  | IteratorSolveRequest
   | ConstructionSolveRequest;
 
 type PlacementRequest = DeclaredSignatureRequest | { readonly kind: "placeSignature"; readonly placement: SignaturePlacement };
@@ -81,7 +82,7 @@ export type PlacementAnswer =
 export type ConstructionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
   | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
 
-export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer;
+export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ConstructionSolveAnswer | IteratorCallAnswer;
 
 export interface ConstraintsPaused {
   readonly group: InferenceGroup;
@@ -132,7 +133,12 @@ export interface PlacementPaused {
 
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
   | OfferSolvePause<SolveSuspension<InferDeps<State>, never, never, OfferSolveContinuation<State>>>
-  | ConstructionSolvePause<SolveSuspension<InferDeps<State>, never, never, ConstructionSolveContinuation<State>>>;
+  | ConstructionSolvePause<SolveSuspension<InferDeps<State>, never, never, ConstructionSolveContinuation<State>>>
+  | IteratorSolvePause<SolveSuspension<InferDeps<State>, never, never, IteratorSolveContinuation<State>>>;
+
+export interface IteratorSolveContinuation<State> {
+  readonly resume: (answer: IteratorCallAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
+}
 
 export interface ConstructionSolveContinuation<State> {
   readonly resume: (answer: ConstructionSolveAnswer) => InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
@@ -150,7 +156,7 @@ export type SelectionConstraintContext = {
 } & ({ readonly kind: "member"; readonly method: BoundMethodCallee | null } | { readonly kind: "index" }
   | { readonly kind: "call"; readonly scope: BindingScope; readonly authored: AuthoredExecutableOffers | null }
   | ({ readonly kind: "construct"; readonly bindings: BindingVector } & CheckedConstruction)
-  | { readonly kind: "construction"; readonly bindings: BindingVector });
+  | { readonly kind: "construction"; readonly bindings: BindingVector } | { readonly kind: "iteration" });
 
 export interface GroupConstraints {
   readonly constraints: readonly ConstraintSet[];

@@ -1,11 +1,11 @@
 import type { Violation } from "../diag/contract.js";
 import type { BodyId, DefId, NodeId, NodeRef, SigId, TyId } from "../ids/contract.js";
 import type { BindingVector, Signature, TypeEvidence } from "../ir-types/contract.js";
-import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { HirCallableEndpoint, HirIteratorCall } from "../ir-hir/contract.js";
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
   CallConstraint, ConstructConstraint, ParameterMapping,
-  IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, SolvedConstraint,
+  IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, ProtocolConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
@@ -37,6 +37,37 @@ function actualEndpoint(input: InferVerificationInput, endpoint: HirCallableEndp
     endpoints.set(owner, values);
   }
   return values.has(callableEndpointKey(endpoint));
+}
+
+function iterationReferences(input: InferVerificationInput, constraint: ProtocolConstraint, decision: IteratorDecision,
+  site: InferSite, endpoints: Map<DefId, ReadonlySet<string>>, output: Violation<InferRule, InferSite>[]): void {
+  const iteration = input.checkedIterationOf(constraint.occurrence);
+  if (constraint.protocol !== "iterate" || constraint.asynchronous || constraint.operands.length !== 0
+    || iteration?.mechanism.kind !== "synchronous-iterator-protocol" || iteration.mechanism.execution.kind !== "selected"
+    || iteration.iterable !== constraint.subject || iteration.iterable !== decision.receiver || iteration.element !== constraint.result) {
+    emit(output, "operation-types", site, "iteration");
+    return;
+  }
+  const { acquire, next, close } = iteration.mechanism.execution;
+  const call = (original: HirIteratorCall, selected: IteratorCallDecision, role: string) => {
+    const { endpoint, signature } = selected;
+    if (endpoint.role === "advertised" || endpoint.declaration !== original.declaration.owner || !actualEndpoint(input, endpoint, endpoints))
+      emit(output, "endpoint-agreement", site, role);
+    const row = ordinal(signature) ? input.types.signatures[signature] : undefined;
+    const observed = ordinal(original.signature) ? input.types.signatures[original.signature] : undefined;
+    if (row?.kind !== "call" || row.declaration !== endpoint.declaration
+      || observed?.kind !== "call" || row.result !== observed.result
+      || row.parameters.some(formal => formal.kind !== "rest" && !formal.acceptsOmission))
+      emit(output, "operation-types", site, role);
+  };
+  call(acquire, decision.acquire, "acquire");
+  call(next, decision.next, "next");
+  if (close.kind === "none" || decision.close === null) {
+    if (close.kind !== "none" || decision.close !== null) emit(output, "endpoint-agreement", site, "close");
+  } else {
+    if (decision.close.optional !== (close.kind === "optional")) emit(output, "endpoint-agreement", site, "close presence");
+    call(close.call, decision.close.call, "close");
+  }
 }
 
 export function executableFamilyMatch(input: InferVerificationInput, advertised: HirCallableEndpoint, api: HirCallableEndpoint): boolean {
@@ -459,6 +490,9 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
     case "construct":
       if (constraint?.value.kind === "construct") constructorReferences(context, decision.construction, constraint.value, site, output);
       break;
+    case "iteration":
+      if (constraint?.value.kind === "protocol") iterationReferences(input, constraint.value, decision.iteration, site, endpoints, output);
+      break;
     case "op": case "construct-literal": case "protocol": pending.push({ kind: "operation", value: decision.operation }); break;
     case "member": {
       memberReferences(input, decision.member, site, endpoints, output);
@@ -682,7 +716,13 @@ function constructionTypes(input: InferVerificationInput, finals: ReadonlyMap<nu
   }
 }
 
-function decisionMatches(decision: ConstraintDecision, constraint: OwnedConstraint): boolean {
+function decisionMatches(input: InferVerificationInput, decision: ConstraintDecision, constraint: OwnedConstraint): boolean {
+  if (constraint.value.kind === "protocol" && constraint.value.protocol === "iterate" && !constraint.value.asynchronous) {
+    if (decision.kind === "iteration") return true;
+    const checked = input.checkedIterationOf(constraint.value.occurrence);
+    if (checked?.mechanism.kind === "synchronous-iterator-protocol" && checked.mechanism.execution.kind === "selected")
+      return decision.kind === "error";
+  }
   return decision.kind === "error" || decision.kind === "deferred" || decision.kind === constraint.value.kind;
 }
 
@@ -764,7 +804,7 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
     const key = constraintKey(record.constraint);
     const target = inventory.constraints.get(key);
     if (target === undefined || !ordinal(record.constraint.index)) emit(output, "constraint-reference", site, "constraint");
-    else if (!decisionMatches(record.decision, target)) emit(output, "decision-kind", site, "decision");
+    else if (!decisionMatches(input, record.decision, target)) emit(output, "decision-kind", site, "decision");
     if (solved.has(key) || previous !== null && (compareText(previous.constraint.body, record.constraint.body) ||
       compareNumber(previous.constraint.index, record.constraint.index)) >= 0) emit(output, "solution-order", site, "constraints");
     solved.add(key); previous = record;
@@ -943,6 +983,12 @@ export function visitBindings(input: InferenceBindingInput,
       const value = task.value;
       if (value.kind === "member") children.push({ kind: "member", value: value.member, site: task.site });
       else if (value.kind === "construct") vector(value.construction.target.bindings, value.construction.target.owner.owner);
+      else if (value.kind === "iteration") {
+        const { acquire, next, close } = value.iteration;
+        vector(acquire.bindings, acquire.endpoint.declaration);
+        vector(next.bindings, next.endpoint.declaration);
+        if (close !== null) vector(close.call.bindings, close.call.endpoint.declaration);
+      }
       else if (value.kind === "call") {
         children.push({ kind: "application", value: value.application, site: task.site });
         if (value.operation?.kind === "decided") children.push({ kind: "operation", value: value.operation.decision, site: task.site });

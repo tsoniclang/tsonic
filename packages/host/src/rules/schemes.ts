@@ -3,7 +3,7 @@ import type { DefId, GroupId, NodeRef, Origin, TyId } from "../ids/contract.js";
 import type {
   AccessorArmRequest, AtomicContribution, BoundMemberStorage, ContributionKey, ContributionOutcome, DetectedFlowContribution, EmbeddingDecision, FlowConstraint, FlowContributionScheme, InferenceValue,
   ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
-  NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
+  IterationContributionScheme, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
 import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, MemberTypeAccess, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
@@ -40,6 +40,30 @@ function ok<Value>(value: Value): Result<Value> {
 
 function one(key: ContributionKey, reads: readonly number[], bounds: readonly number[], reference: AtomicContribution["constraint"]): Result<readonly AtomicContribution[]> {
   return ok([{ key, reads, bounds, constraint: reference }]);
+}
+
+export function iteratorScheme(deps: RulesDeps): IterationContributionScheme {
+  return {
+    enumerate: input => {
+      const { constraint, group, reference } = input;
+      const { occurrence, subject, result } = constraint;
+      if (constraint.protocol !== "iterate" || constraint.asynchronous || subject === null || constraint.operands.length !== 0)
+        return callerDefect("iterator contribution needs a synchronous subject and an element result", null);
+      const evidence = positions(deps, input.evidence, [subject, result], occurrence);
+      if (evidence.some(value => variableOf(deps, value.value.type, occurrence, group) !== null))
+        return callerDefect("iterator selection uses completed checker types, not open variables", null);
+      if (input.remainingContributions === 0) return ok([]);
+      return one({ node: occurrence, candidate: null, role: { kind: "protocol" } }, [], [], reference);
+    },
+    evaluate: (input, selection) => {
+      const evidence = mergeErrors(input.evidence);
+      if ("causes" in selection)
+        return ok({ bounds: [], decision: { kind: "error", error: evidence ?? selection }, selectedCandidate: null });
+      if (evidence !== null || selection.receiver !== input.constraint.subject)
+        return callerDefect("iterator decisions require their completed successful subject", null);
+      return ok({ bounds: [], decision: { kind: "iteration", iteration: selection }, selectedCandidate: null });
+    },
+  };
 }
 
 function resultCategory(operands: readonly TypeEvidence[]): CategoryEvidence {
