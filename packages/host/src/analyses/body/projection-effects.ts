@@ -15,7 +15,7 @@ import { bodyFrontier } from "./places.js";
 import { selectedSourceApplication } from "./source.js";
 import { arrayDestination } from "./storage.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
-import { projectOrigins, valueKind } from "./values.js";
+import { isOriginFreeProduct, projectOrigins, valueKind } from "./values.js";
 
 type ScalarProjection = Extract<Projection, { readonly kind: "field" | "element" | "index" }>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
@@ -25,9 +25,9 @@ type IncomingFamily = "field" | "array";
 type IncomingRole = "parameter" | "capture" | "receiver";
 
 type FieldValue = "scalar" | "scalar-optional" | "reference" | "reference-optional" | "write-only";
-type HeldProjection = { readonly holder: LocalId; readonly value: FieldValue } &
-  (Exclude<ScalarProjection, { readonly kind: "field" }>
-    | Extract<ScalarProjection, { readonly kind: "field" }> & { readonly sourceReference: boolean });
+type HeldProjection = { readonly holder: LocalId } &
+  (Exclude<ScalarProjection, { readonly kind: "field" }> & { readonly value: "origin-free" }
+    | Extract<ScalarProjection, { readonly kind: "field" }> & { readonly value: FieldValue; readonly sourceReference: boolean });
 type ReceiverProducer = LocalRef | NodeId | PropertyAccessExpression<TypedPhase> | Identifier<TypedPhase> | ThisExpression<TypedPhase>;
 
 function isThisExpression(node: TirSyntaxOccurrence): node is ThisExpression<TypedPhase> {
@@ -277,12 +277,13 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const kind = valueKind(deps, place.storage);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
+    const originFree = kind === "primitive" || index !== null && isOriginFreeProduct(kind);
     const optional = member !== null && kind === "primitive-optional";
-    const writeOnly = kind !== "primitive" && !optional && member !== null && member.decision.read === null
+    const writeOnly = !originFree && !optional && member !== null && member.decision.read === null
       && node.kind === "PropertyAccessExpression" && node.tsonic.role === "assignment-target" && node.tsonic.access.kind === "write";
     let value: FieldValue = optional ? "scalar-optional" : writeOnly ? "write-only" : "scalar";
     let sourceReference = false;
-    if (kind !== "primitive" && !optional && !writeOnly) {
+    if (!originFree && !optional && !writeOnly) {
       const fieldRead = node.kind === "PropertyAccessExpression" && node.tsonic.role === "value"
         || node.kind === "BindingElement" && node.tsonic.role === "field-binding";
       if (member !== null && fieldRead && (kind === "reference" || kind === "reference-optional")) {
@@ -339,8 +340,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const retained = chargeResultEntries(account, 4);
     if (retained !== null) return retained;
     places.set(place.id, member !== null ? { holder: holder.id, kind: "field", member, value, sourceReference }
-      : constant !== null ? { holder: holder.id, kind: "index", constant, value: "scalar" }
-        : { holder: holder.id, kind: "element", value: "scalar" });
+      : constant !== null ? { holder: holder.id, kind: "index", constant, value: "origin-free" }
+        : { holder: holder.id, kind: "element", value: "origin-free" });
     holders.set(holder.id, receiverSource);
     references.add(holder.id);
   }

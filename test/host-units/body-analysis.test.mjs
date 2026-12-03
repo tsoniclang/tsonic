@@ -35,6 +35,49 @@ test("S-1: placed binding and array executions reproduce their facts at their ex
 test("a native array result preserves independent borrowed and created producer alternatives", checkNativeArrayAlternatives);
 test("a wholly borrowed native array result creates no new caller backing", checkBorrowedNativeArrayReturn);
 
+test("indexed iteration reads the native tuple element into its real local and preserves the tuple slots", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const run = member => {
+    const original = analysisInput(fixture, "es5", `
+      export function run(input: readonly (readonly [boolean, ${member}])[]): boolean {
+        for (const value of input) {
+          const [first, second] = value;
+          if (first) return second === ${member === "boolean" ? "true" : '""'};
+        }
+        return false;
+      }
+    `, ["run"]);
+    return analyzeHostProgram({ ...original, snapshot: { ...original.snapshot, nativeFacts: {
+      ...original.snapshot.nativeFacts, carrierHolding: [...original.snapshot.nativeFacts.carrierHolding, { carrier: "tuple", holding: "in-place" }],
+    } } });
+  };
+  const completed = run("boolean");
+  assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+  const body = completed.value.modules.flatMap(row => row.bodies).find(row =>
+    row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const loop = body.tir.root.statements.nodes[0];
+  const plan = loop.tsonic;
+  assert.equal(plan.role, "indexed");
+  assert.equal(plan.index.read, plan.storage);
+  const tuple = completed.value.index.types.terms[plan.storage];
+  assert.equal(tuple.kind, "tuple");
+  assert.equal(tuple.readonly, true);
+  assert.deepEqual(tuple.elements.map(slot => [slot.kind, completed.value.index.types.terms[slot.type].primitive]),
+    [["required", "bool"], ["required", "bool"]]);
+  const term = body.mir.blocks.find(block => block.terminator.kind === "indexed-test").terminator;
+  assert.equal(term.tir.node, loop.id);
+  assert.equal(body.mir.places[term.place].storage, plan.storage);
+  const slots = body.mir.places.filter(place => place.base.kind === "place" && place.base.projection.kind === "element");
+  assert.deepEqual(slots.map(place => place.base.projection.index), [0, 1]);
+  assert.equal(slots.every(place => body.mir.places[place.base.place].storage === plan.storage), true);
+  assert.ok(body.facts.some(row => row.execution.provided === 1));
+  assert.throws(() => run("string"), error => error.cause?.owner === "analyses/body"
+    && error.cause.message === "A reference-held non-scalar projection requires its actual projected value Origins and cells.");
+});
+
 test("a joined nested reference preserves both actual input subjects across a presence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -5935,7 +5978,7 @@ test("ordinary reference call results retain their actual producer through direc
 
 test("S-1: a reference-valued field default copies the actual fallback only on the absence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
-  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analysisInput, sdkMinimalComputedNameWork } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
   const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
   export function property(input: { value: string }): string { return input.value; }
@@ -5955,8 +5998,9 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   const bounded = (maximumWork, maximumResultEntries) => analyzeHostProgram({ ...input, limits: { ...input.limits,
     dataflow: { maximumWork, maximumResultEntries },
   } });
-  assert.equal(bounded(140753, 18815).kind, "ok");
-  const maximumWork = 134843;
+  const ample = bounded(140753, 18815);
+  assert.equal(ample.kind, "ok");
+  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value);
   const maximumRecords = 18040;
   const result = bounded(maximumWork, maximumRecords);
   assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));

@@ -55,6 +55,7 @@ interface CaptureTables {
   readonly completedSourceReferences: Map<Node, RawNodeRef>;
   authoredSourceTypes: Map<Node, ResolvedSourceTypeInfo> | null;
   callReads: Map<Node, CallRead> | null;
+  iterations: Map<Node, CheckedSynchronousIteration> | null;
   tupleArgumentContexts: Map<Node, TupleAnnotation> | null;
   tupleContexts: Map<Node, TupleContextAssociation> | null;
   tupleLiteralReads: Map<Node, LiteralTupleUse> | null;
@@ -324,6 +325,7 @@ type ProjectedOperandUse = AppliedTupleResult | AppliedTupleSlot | SelectedMetho
   readonly type: Type;
 } & (
   | { readonly role: "indexed-result" | "indexed-tuple-object" | "declared-tuple-argument" | "receiver-tuple-result" }
+  | { readonly role: "iteration-element"; readonly occurrence: RawNodeRef }
   | { readonly role: "tuple-element" | "spread-union-member" | "rest-union-member"; readonly parent: RawComponent; readonly ordinal: number }
   | { readonly role: "spread-tuple-element"; readonly invocation: RawNodeRef; readonly ordinal: number }
   | { readonly role: "spread-element-view"; readonly occurrence: RawNodeRef; readonly tuples: ReadonlySet<Type> }
@@ -1889,6 +1891,42 @@ function inferredTupleBindingRoot(scope: CaptureScope, occurrence: Node | undefi
   return ast.kindName(pattern) === "KindArrayBindingPattern" ? path === null ? "initializer" : "nested" : null;
 }
 
+function actualIndexedTupleBinding(scope: CaptureScope, occurrence: Node | undefined, type: Type): boolean {
+  if (occurrence === undefined || !admit(scope, "edges")) return false;
+  const { ast } = scope.checked;
+  let declaration = occurrence;
+  if (ast.kindName(occurrence) === "KindIdentifier") {
+    const symbol = scope.checker.getSymbolAtLocation(occurrence);
+    const selected = symbol === undefined ? undefined : scope.checker.getSymbolValueDeclaration(symbol);
+    if (selected === undefined) return false;
+    declaration = selected;
+  }
+  const variable = ast.as.AsVariableDeclaration(declaration);
+  if (variable === undefined || variable.Type !== undefined || variable.Initializer !== undefined || ast.kindName(variable.name) !== "KindIdentifier")
+    return false;
+  if (!admit(scope, "edges", 3)) return false;
+  const list = ast.parent(declaration);
+  const statement = list === undefined ? undefined : ast.parent(list);
+  const loop = ast.as.AsForInOrOfStatement(statement);
+  if (statement === undefined || ast.kindName(statement) !== "KindForOfStatement" || loop === undefined
+    || loop.Initializer !== list || loop.AwaitModifier !== undefined || loop.Expression === undefined) return false;
+  const listId = list === undefined ? undefined : scope.ownNodes.get(list);
+  const declarationId = scope.ownNodes.get(declaration);
+  const original = listId === undefined ? undefined : scope.syntaxOf(listId);
+  if (declarationId === undefined || original?.kind !== "VariableDeclarationList" || original.declarations.nodes.length !== 1
+    || original.declarations.nodes[0]?.id !== declarationId) return false;
+  if (!admit(scope, "edges")) return false;
+  const retained = scope.tables.iterations?.get(statement);
+  const selected = retained ?? readSynchronousIteration(scope, statement, loop.Expression);
+  if (selected?.sourceElementType !== type || selected.mechanism.kind !== "array-like-index" || selected.mechanism.selectedIndexType !== type)
+    return false;
+  if (retained === undefined) {
+    if (!admit(scope, "facts", scope.tables.iterations === null ? 2 : 1)) return false;
+    (scope.tables.iterations ??= new Map()).set(statement, selected);
+  }
+  return true;
+}
+
 function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
   originalUse: OriginalTypeUse | null, binding: TupleProjectionUse | ContextualTupleUse | LiteralTupleUse | BindingPatternTuple | null,
   projection: ProjectedOperandUse | null, contextual: boolean): RawTypeForm | null {
@@ -1896,7 +1934,7 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
   if (parent === undefined) return throwInvariant(invariant("A tuple type requires its actual captured component."));
   const nativeProjection = projection?.role === "indexed-tuple-object" || projection?.role === "declared-tuple-argument"
     || projection?.role === "receiver-tuple-result" || projection?.role === "applied-tuple-result" || projection?.role === "binding-tuple-slot"
-    || projection?.role === "selected-method-tuple"
+    || projection?.role === "selected-method-tuple" || projection?.role === "iteration-element"
     || projection?.role === "tuple-element" || projection?.role === "spread-tuple-element"
     || projection?.role === "spread-element-view" || projection?.role === "spread-union-member" || projection?.role === "rest-union-member";
   const prefix = parent.path?.prefix;
@@ -1908,6 +1946,8 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
       : projection.role === "selected-method-tuple" ? parent.path?.step.kind === "parameter" ? prefix !== null
         : parent.path?.step.kind !== "argument-place" || parent.path.step.index !== 0
       : projection.role === "indexed-tuple-object" ? parent.path?.step.kind !== "projection-source"
+      : projection.role === "iteration-element" ? parent.root !== projection.occurrence
+        || prefix !== null || parent.path?.step.kind !== "element"
       : projection.role === "tuple-element" || projection.role === "spread-union-member" || projection.role === "rest-union-member" ? parent.root !== projection.parent.root
         || prefix !== (projection.parent.path === null ? null : projection.parent.id)
         || parent.path?.step.kind !== (projection.role === "tuple-element" ? "tuple-element" : "union-member")
@@ -1969,8 +2009,10 @@ function captureTuple(scope: CaptureScope, type: Type, position: RawComponentId,
     if (scope.meter.refusal !== null) return null;
     const qualified = inferredTupleBindingRoot(scope, occurrence);
     if (scope.meter.refusal !== null) return null;
-    if (qualified === null)
+    if (qualified === null && !actualIndexedTupleBinding(scope, occurrence, type)) {
+      if (scope.meter.refusal !== null) return null;
       throw new TypeError("front: a tuple requires its actual authored, projected or inferred destructuring association");
+    }
     if (qualified === "nested" && !contextual) {
       const literal = occurrence === undefined ? undefined : tupleLiteralExpression(scope, occurrence);
       if (scope.meter.refusal !== null || !admit(scope, "edges")) return null;
@@ -6777,8 +6819,17 @@ function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, executi
   return call === null ? null : { kind: "selected", acquire, next, resultArms, close: { kind: close.kind, call } };
 }
 
+function captureIterationElement(scope: CaptureScope, original: RawNodeRef, type: Type): RawTypeId | null {
+  const position = component(scope, original, { kind: "element" });
+  if (!admit(scope, "edges")) return null;
+  const tuple = scope.shape.isTuple(type);
+  if (tuple && !admit(scope, "facts")) return null;
+  return rawType(scope, () => withoutTypeCause(type), position, null,
+    tuple ? { kind: "projected-operand", role: "iteration-element", occurrence: original, type } : null);
+}
+
 function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, source: RawTypeId,
-  mechanism: CheckedIterationAtom): RawAtomicIteration | null {
+  mechanism: CheckedIterationAtom, selectedElement: Type | null, element: RawTypeId | null): RawAtomicIteration | null {
   if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
   switch (mechanism.kind) {
     case "synchronous-iterator-protocol": {
@@ -6787,8 +6838,8 @@ function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, sourc
       return execution === null ? null : { kind: mechanism.kind, source, execution };
     }
     case "array-like-index": {
-      const position = component(scope, occurrence, null);
-      const indexedElement = rawType(scope, () => withoutTypeCause(mechanism.selectedIndexType), position, null);
+      const selected = mechanism.selectedIndexType;
+      const indexedElement = selected === selectedElement ? element : captureIterationElement(scope, occurrence, selected);
       return indexedElement === null ? null : { kind: mechanism.kind, source, indexedElement };
     }
     case "string-code-unit-index":
@@ -6797,9 +6848,9 @@ function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, sourc
 }
 
 function captureIterationMechanism(scope: CaptureScope, occurrence: RawNodeRef, operand: RawNodeRef, iterable: RawTypeId,
-  mechanism: CheckedSynchronousIteration["mechanism"]): RawIterationMechanism | null {
+  mechanism: CheckedSynchronousIteration["mechanism"], selectedElement: Type, element: RawTypeId): RawIterationMechanism | null {
   if (!admit(scope, "edges")) return null;
-  if (mechanism.kind !== "union") return captureIterationAtom(scope, occurrence, iterable, mechanism);
+  if (mechanism.kind !== "union") return captureIterationAtom(scope, occurrence, iterable, mechanism, selectedElement, element);
   if (!admit(scope, "edges") || !admit(scope, "facts", 2)) return null;
   const offered = mechanism.alternatives;
   const alternatives: RawAtomicIteration[] = [];
@@ -6810,16 +6861,14 @@ function captureIterationMechanism(scope: CaptureScope, occurrence: RawNodeRef, 
     const position = component(scope, operand, { kind: "union-member", index });
     const source = rawType(scope, () => withoutTypeCause(alternative.sourceIterableType), position, null);
     if (source === null) return null;
-    const selected = captureIterationAtom(scope, occurrence, source, alternative);
+    const selected = captureIterationAtom(scope, occurrence, source, alternative, null, null);
     if (selected === null) return null;
     alternatives.push(selected);
   }
   return { kind: "union", alternatives };
 }
 
-function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
-  iterable: RawTypeId, checked: Type): RawProtocolCapture | null {
-  if (!admit(scope, "facts", 2)) return null;
+function readSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node): CheckedSynchronousIteration | null {
   const acquired = scope.checker.acquireResolvedIteration(statement, nativeCaptureAdmission(scope));
   if (acquired.kind === "refused") {
     if (acquired.stop !== scope.meter.refusal)
@@ -6827,19 +6876,27 @@ function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: 
     return null;
   }
   if (!admit(scope, "edges")) return null;
-  if (acquired.kind === "unavailable")
-    return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of", selection: notProvided() }) };
-  const selected = acquired.value;
-  if (selected.iterationKind !== "for-of" || selected.subject.node !== statement || selected.subject.expression !== rhs)
+  const selected = acquired.kind === "complete" ? acquired.value : null;
+  if (selected !== null && (selected.iterationKind !== "for-of" || selected.subject.node !== statement || selected.subject.expression !== rhs))
     return throwInvariant(invariant("A selected iteration must retain its actual statement and operand."));
+  return selected;
+}
+
+function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
+  iterable: RawTypeId, checked: Type): RawProtocolCapture | null {
+  if (!admit(scope, "facts", 2) || scope.tables.iterations !== null && !admit(scope, "edges")) return null;
+  const selected = scope.tables.iterations?.get(statement) ?? readSynchronousIteration(scope, statement, rhs);
+  if (scope.meter.refusal !== null) return null;
+  if (selected === null)
+    return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of", selection: notProvided() }) };
   if (!admit(scope, "edges", 2)) return null;
   if (selected.sourceIterableType !== checked)
     return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
       selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
-  const position = component(scope, operand, { kind: "element" });
-  const element = rawType(scope, () => withoutTypeCause(selected.sourceElementType), position, null);
-  if (element === null) return null;
-  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, selected.mechanism);
+  const selectedElement = selected.sourceElementType;
+  const element = captureIterationElement(scope, operand, selectedElement);
+  if (element === null || !admit(scope, "edges")) return null;
+  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, selected.mechanism, selectedElement, element);
   if (mechanism === null || !admit(scope, "facts", 2)) return null;
   return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
     selection: available({ iterable, element, mechanism }) }) };
@@ -6878,7 +6935,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
     shape: queries.typeShape, ownNodes, ...closedCoreInventory(program), diagnosticRoots: new Map(), callCore: new Map(),
     fieldSelectors: null, invalidLayout: null, rootAssignmentAnnotations: null,
     tables: { types: [], components: [], signatures: [], members: [], candidates: [], symbols: [], memoryDescriptors: [], completedSourceReferences: new Map(),
-      authoredSourceTypes: null, callReads: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
+      authoredSourceTypes: null, callReads: null, iterations: null, tupleArgumentContexts: null, tupleContexts: null, tupleLiteralReads: null, tupleSpreadViews: null,
       interfaceGroups: { byTarget: new Map(), rows: [] }, interfaceCapture,
       interfaceDescriptions: new Map(),
       classDescriptions: null,

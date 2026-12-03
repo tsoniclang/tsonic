@@ -2956,8 +2956,24 @@ test("the checker's boolean is scalar while a union retains its actual separate 
   assert.equal(forms.some(form => form.kind === "scalar" && form.scalar === "boolean"), true);
 });
 
-test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
+async function observedIterationCapture(opened) {
   const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const checked = OpenedProgram.checked(opened.program);
+  const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
+    entry.kind === "snapshot" ? entry.module : entry.document.module));
+  return (hook, navigation = opened.deps.navigationCapture) => {
+    const borrowed = { ...checked, getSourceFileQueries: file => {
+      const queries = checked.getSourceFileQueries(file);
+      return { ...queries, checker: { ...queries.checker, acquireResolvedIteration: (node, admit) =>
+        hook(queries.checker.acquireResolvedIteration, node, admit) } };
+    } };
+    const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
+  };
+}
+
+test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
   const opened = openedModule(`
     interface Item { done?: false; value: boolean; }
     interface Finished { done: true; value: undefined; }
@@ -2969,19 +2985,7 @@ test("Front retains the actual for-of subject, iterator transfers and result arm
       return false;
     }
   `);
-  const checked = OpenedProgram.checked(opened.program);
-  const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
-    entry.kind === "snapshot" ? entry.module : entry.document.module));
-  const run = (hook, navigation = opened.deps.navigationCapture) => {
-    const borrowed = { ...checked, getSourceFileQueries: file => {
-      const queries = checked.getSourceFileQueries(file);
-      return { ...queries, checker: { ...queries.checker, acquireResolvedIteration: (node, admit) =>
-        hook(queries.checker.acquireResolvedIteration, node, admit) } };
-    } };
-    const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
-      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
-    return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
-  };
+  const run = await observedIterationCapture(opened);
   const acquisitions = [];
   const captured = run((acquire, node, admit) => {
     acquisitions.push(node);
@@ -3077,6 +3081,54 @@ test("Front retains the actual for-of subject, iterator transfers and result arm
     assert.equal(cut.result.diagnostics.includes(cut.meter("work", 0)), true, limit);
     assert.deepEqual(inspect(upper).reads.slice(0, 2), [0, 1], limit);
   }
+});
+
+test("Front borrows the actual indexed tuple selection once for each distinct iteration binding", async () => {
+  const snapshot = projectSnapshot({
+    sourceFiles: { "main.ts": `
+      export function read(first: readonly (readonly [boolean, boolean])[], second: readonly (readonly [boolean, string])[]): boolean {
+        for (const value of first) { value; }
+        for (const value of second) { value; }
+        return false;
+      }
+    ` },
+    libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
+  });
+  const run = await observedIterationCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint });
+  const acquisitions = [];
+  const captured = run((acquire, node, admit) => {
+    acquisitions.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.equal(acquisitions.length, 2);
+  assert.notEqual(acquisitions[0] === acquisitions[1], true);
+  const raw = captured.value;
+  const nodes = raw.tree.statements.nodes[0].body.statements.nodes;
+  for (const [index, tail] of ["boolean", "string"].entries()) {
+    const loop = nodes[index];
+    const selection = raw.protocols[index].fact.value.selection.value;
+    assert.equal(raw.protocols[index].node.node, loop.id);
+    assert.equal(selection.mechanism.kind, "array-like-index");
+    assert.equal(selection.element, selection.mechanism.indexedElement);
+    const tuple = raw.types.types[selection.element];
+    assert.deepEqual(raw.types.components[tuple.component].root, { module: snapshot.entryPoint, node: loop.expression.id });
+    assert.deepEqual(rawComponentPath(raw.types.components, raw.types.components[tuple.component]), [{ kind: "element" }]);
+    const binding = loop.initializer.declarations.nodes[0];
+    const read = loop.statement.statements.nodes[0].expression;
+    for (const node of [binding, read]) {
+      const view = raw.checkerViews.find(row => row.node.node === node.id);
+      const form = raw.types.types[view.read.value].form.value;
+      assert.equal(form.kind, "tuple");
+      assert.deepEqual(form.elements.map(slot => raw.types.types[slot.type].form.value.scalar), ["boolean", tail]);
+    }
+  }
+  let earlier;
+  assert.throws(() => run((acquire, node, admit) => {
+    if (earlier !== undefined) return earlier;
+    earlier = acquire(node, admit);
+    return earlier;
+  }), /actual statement and operand/u);
 });
 
 test("Front does not invent a close for an absent or unselected iterator transfer", () => {
