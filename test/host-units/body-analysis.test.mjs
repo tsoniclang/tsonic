@@ -156,6 +156,39 @@ test("indexed loop headers bind the actual tuple slots before advancing the nati
   }
 });
 
+test("indexed loop headers preserve a named nested tuple and its independent absence slot", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const original = analysisInput(fixture, "es5", `
+    export function run(input: readonly (readonly [readonly [boolean], null, boolean])[]): boolean {
+      for (const [pair, nothing, second] of input) {
+        const [first] = pair;
+        if (nothing === null && first) return second;
+      }
+      return false;
+    }
+  `, ["run"]);
+  const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: {
+    ...original.snapshot.nativeFacts, carrierHolding: [...original.snapshot.nativeFacts.carrierHolding, { carrier: "tuple", holding: "in-place" }],
+  } } };
+  const completed = analyzeHostProgram(input);
+  assert.equal(completed.kind, "ok", JSON.stringify(completed.diagnostics));
+  const chapter = completed.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.root.kind === "Block");
+  const loop = selected.tir.root.statements.nodes[0];
+  const [pair, nothing] = loop.initializer.declarations.nodes[0].name.elements.nodes;
+  const [first] = loop.statement.statements.nodes[0].declarationList.declarations.nodes[0].name.elements.nodes;
+  const facts = selected.facts.find(row => row.execution.provided === 1);
+  const absence = facts.origins.writes.find(row => row.node === nothing.id);
+  assert.equal(facts.arena.origins[absence.values[0].origins].includesAbsence, true);
+  const nested = selected.mir.places.find(place => place.base.kind === "place" && place.base.tir.node === first.id);
+  const local = selected.mir.places[nested.base.place].base;
+  assert.equal(local.kind, "local");
+  assert.deepEqual(selected.mir.locals[local.local].source, pair.tsonic.declaration.local);
+});
+
 test("a joined nested reference preserves both actual input subjects across a presence edge", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

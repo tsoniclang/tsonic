@@ -951,23 +951,35 @@ function tupleBindingSource(scope: CaptureScope, leaf: Node, enclosing: Node, de
     if (ordinal === elements.length || !admit(scope, "facts")) return null;
     path.push(ordinal);
     const owner = ast.parent(pattern);
-    if (ast.kindName(owner) === "KindVariableDeclaration") {
+    if (owner !== undefined && ast.kindName(owner) === "KindVariableDeclaration") {
       const variable = ast.as.AsVariableDeclaration(owner);
-      if (variable?.name !== pattern || variable.Initializer === undefined) return null;
-      const written = variable.Type;
-      const receiver = written === undefined
-        ? sourceType(scope, { kind: "expression", node: variable.Initializer })
-        : sourceType(scope, { kind: "annotation", node: written });
-      if (receiver === undefined || receiver.causes.length !== 0) return null;
-      let type = receiver.type;
-      const initializer = written === undefined && role === "value" ? unparenthesizedTupleValue(scope, variable.Initializer) : variable.Initializer;
-      const read = written ?? valueTupleRead(scope, initializer, receiver);
-      if (scope.meter.refusal !== null) return null;
-      let annotation = read !== null && "Kind" in read ? read : undefined;
-      let literal = role === "value" && read !== null && !("Kind" in read) && read.kind === "literal-tuple" ? read : null;
-      let projected = role === "value" && read !== null && !("Kind" in read) && read.kind === "projected-operand" && read.type === type;
-      if (role === "value" && read === null && initializer !== undefined && ast.kindName(initializer) === "KindArrayLiteralExpression"
-        && scope.shape.isTuple(receiver.type)) literal = retainTupleLiteral(scope, initializer, initializer, receiver.type);
+      if (variable?.name !== pattern) return null;
+      let type: Type;
+      let annotation: Node | undefined;
+      let literal: LiteralTupleUse | null = null;
+      let projected: boolean;
+      if (variable.Initializer === undefined) {
+        if (role !== "value") return null;
+        const selected = indexedTupleBindingSource(scope, owner);
+        if (selected === null) return null;
+        type = selected;
+        projected = true;
+      } else {
+        const written = variable.Type;
+        const receiver = written === undefined
+          ? sourceType(scope, { kind: "expression", node: variable.Initializer })
+          : sourceType(scope, { kind: "annotation", node: written });
+        if (receiver === undefined || receiver.causes.length !== 0) return null;
+        type = receiver.type;
+        const initializer = written === undefined && role === "value" ? unparenthesizedTupleValue(scope, variable.Initializer) : variable.Initializer;
+        const read = written ?? valueTupleRead(scope, initializer, receiver);
+        if (scope.meter.refusal !== null) return null;
+        annotation = read !== null && "Kind" in read ? read : undefined;
+        literal = role === "value" && read !== null && !("Kind" in read) && read.kind === "literal-tuple" ? read : null;
+        projected = role === "value" && read !== null && !("Kind" in read) && read.kind === "projected-operand" && read.type === type;
+        if (role === "value" && read === null && initializer !== undefined && ast.kindName(initializer) === "KindArrayLiteralExpression"
+          && scope.shape.isTuple(receiver.type)) literal = retainTupleLiteral(scope, initializer, initializer, receiver.type);
+      }
       for (let depth = path.length - 1; depth >= 0; depth -= 1) {
         const source = literal === null && !projected ? tupleAnnotationOf(scope, type, annotation) : undefined;
         if (source === undefined && literal === null && !projected || !admit(scope, "edges")) return null;

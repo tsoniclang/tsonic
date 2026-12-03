@@ -3131,6 +3131,48 @@ test("Front borrows the actual indexed tuple selection once for each distinct it
   }), /actual statement and operand/u);
 });
 
+test("Front projects a nested named header binding from its actual native indexed tuple", async () => {
+  const snapshot = projectSnapshot({
+    sourceFiles: { "main.ts": `
+      export function read(first: readonly (readonly [readonly [boolean]])[],
+        second: readonly (readonly [readonly [string]])[]): boolean {
+        for (const [pair] of first) { pair; }
+        for (const [pair] of second) { pair; }
+        return false;
+      }
+    ` },
+    libraries: sdk.getBundledLibraryClosure(["lib.es5.d.ts"]),
+  });
+  const run = await observedIterationCapture({ ...openAndCapture(snapshot), module: snapshot.entryPoint });
+  const acquired = [];
+  const result = run((acquire, node, admit) => {
+    acquired.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+  assert.equal(acquired.length, 2);
+  const raw = result.value;
+  const loops = raw.tree.statements.nodes[0].body.statements.nodes;
+  for (const [index, scalar] of ["boolean", "string"].entries()) {
+    const loop = loops[index];
+    const protocol = raw.protocols[index];
+    assert.equal(protocol.node.node, loop.id);
+    const selected = protocol.fact.value.selection.value;
+    assert.equal(selected.mechanism.kind, "array-like-index");
+    const outer = raw.types.types[selected.element].form.value;
+    const projected = raw.types.types[outer.elements[0].type].form.value;
+    for (const occurrence of [loop.initializer.declarations.nodes[0].name.elements.nodes[0], loop.statement.statements.nodes[0].expression]) {
+      const view = raw.checkerViews.find(row => row.node.node === occurrence.id);
+      const local = raw.types.types[view.read.value].form.value;
+      assert.equal(local.kind, "tuple");
+      assert.equal(local.readonly, projected.readonly);
+      assert.equal(local.elements.length, 1);
+      assert.equal(raw.types.types[local.elements[0].type].form.value.scalar, scalar);
+      assert.equal(raw.types.types[projected.elements[0].type].form.value.scalar, scalar);
+    }
+  }
+});
+
 test("Front does not invent a close for an absent or unselected iterator transfer", () => {
   const opened = openedModule(`
     interface Item { done?: false; value: boolean; }
