@@ -1,5 +1,5 @@
 import type { ArgumentPassingFact, Diagnostic as CheckerDiagnostic, FieldFact, Node, ResolvedAliasTarget, ResolvedCallSelectionEvidence, ResolvedSourceCallInfo, ResolvedSourceTypeInfo, Signature, SourceFile, Symbol as CheckerSymbol, Type, TypeCheckerQueries, TypeIndexInfo, TypeReferenceArgumentInfo, TypeShapeQueries } from "@tsonic/tsts";
-import type { NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
+import type { NativeCheckerAdmission, ResolvedCallInferenceContribution, ResolvedCheckedCallCandidateEvidence, ResolvedCheckedComponentEvidence, ResolvedCheckerBackingConstraint, ResolvedSourceElementAccessInfo, ResolvedSourceIterationInfo, ResolvedSourcePropertyAccessInfo, RetainedTypeAliasApplication, SourceMarkerFact, SourceTypeRequest, TypePropertyHeader, TypePropertyInfo, TypePropertyInventory } from "@tsonic/tsts";
 import { argumentPassingFactKey, defaultValueFactKey, fieldFactKey, hasDeclaredIndexReadEvidence, providerVirtualDeclarationFactKey,
   sourceMarkerFactKey, sourcePrimitiveFactKey, structFactKey, TypeFlagsConditional, TypeFlagsEnumLike, TypeFlagsIndexedAccess, TypeFlagsUniqueESSymbol } from "@tsonic/tsts";
 import type { Cause, CheckerDiagnosticRef, Diagnostic, InvariantFailure, Result } from "../diag/contract.js";
@@ -13,7 +13,8 @@ import type {
 } from "./contract.js";
 import type { RawApplication, RawCallCandidate, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
-  RawMarkers, RawMemberHeader, RawNumericLiteral } from "./contract.js";
+  RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
+  RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
 import { ExtensionTable, OpenedProgram } from "./handles.js";
 import { projectProviderModel } from "./provider-model.js";
 import type { FileNumbering, FileSyntaxEntry } from "./handles.js";
@@ -6650,12 +6651,169 @@ function captureOverloadBody(scope: CaptureScope, symbol: CheckerSymbol): Overlo
     body: available({ module: scope.module, node: implementation.node }), parameters: available(parameters) };
 }
 
+type CheckedSynchronousIteration = Extract<ResolvedSourceIterationInfo, { readonly iterationKind: "for-of" }>;
+type CheckedIterationAtom = Exclude<CheckedSynchronousIteration["mechanism"], { readonly kind: "union" }>;
+type CheckedIteratorExecution = Extract<CheckedIterationAtom, { readonly kind: "synchronous-iterator-protocol" }>["execution"];
+type CheckedSelectedIterator = Extract<CheckedIteratorExecution, { readonly kind: "selected" }>;
+type CheckedIteratorRead = NonNullable<CheckedSelectedIterator["resultArms"][number]["value"]>;
+
+function iteratorDeclaration(scope: CaptureScope, declaration: Node): RawNodeRef | null {
+  const reference = referenceTo(scope, scope.program, declaration);
+  if (reference !== null || scope.meter.refusal !== null) return reference;
+  return throwInvariant(invariant("A selected iterator member retains its actual checked declaration occurrence."));
+}
+
+function captureIteratorCall(scope: CaptureScope, root: RawNodeRef, call: CheckedSelectedIterator["acquire"]): RawIteratorCall | null {
+  if (!admit(scope, "edges", 3) || !admit(scope, "facts")) return null;
+  const member = iteratorDeclaration(scope, call.memberDeclaration);
+  if (member === null) return null;
+  const declaration = iteratorDeclaration(scope, call.declaration);
+  if (declaration === null) return null;
+  const signature = rawSignature(scope, call.signature, root, "call");
+  return signature === null ? null : { member, declaration, signature };
+}
+
+function captureIteratorRead(scope: CaptureScope, root: RawNodeRef, result: RawComponentId,
+  selected: CheckedIteratorRead): RawIteratorRead | null {
+  if (!admit(scope, "edges", 3) || !admit(scope, "facts")) return null;
+  const declaration = iteratorDeclaration(scope, selected.declaration);
+  if (declaration === null) return null;
+  const path = component(scope, root, { kind: "member", declaration, access: "read" }, result);
+  const type = rawType(scope, () => withoutTypeCause(selected.type), path, null);
+  return type === null ? null : { declaration, type };
+}
+
+function captureIteratorExecution(scope: CaptureScope, root: RawNodeRef, execution: CheckedIteratorExecution,
+  iterable: Type): RawSynchronousIteratorExecution | null {
+  if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+  switch (execution.kind) {
+    case "type-only": return { kind: "type-only" };
+    case "unavailable": return admit(scope, "edges") ? { kind: "unavailable", role: execution.role } : null;
+    case "selected": break;
+  }
+  if (!admit(scope, "edges", 5)) return null;
+  const acquisition = execution.acquire;
+  const step = execution.next;
+  const iterator = acquisition.resultType;
+  if (acquisition.receiverType !== iterable || step.receiverType !== iterator)
+    return throwInvariant(invariant("A selected iterator step must receive the actual acquired iterator."));
+  const acquire = captureIteratorCall(scope, root, acquisition);
+  if (acquire === null) return null;
+  const next = captureIteratorCall(scope, root, step);
+  if (next === null) return null;
+  if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+  const offered = execution.resultArms;
+  const position = component(scope, root, { kind: "result", signature: next.signature });
+  if (position === null) return null;
+  let resultArms: [RawIteratorResultArm, ...RawIteratorResultArm[]] | null = null;
+  for (let index = 0; index < offered.length; index += 1) {
+    if (!admit(scope, "edges", 2) || !admit(scope, "facts")) return null;
+    const arm = offered[index];
+    if (arm === undefined) return throwInvariant(invariant("A selected next result must retain its actual dense arms."));
+    const path = component(scope, root, { kind: "union-member", index }, position);
+    if (path === null) return null;
+    const type = rawType(scope, () => withoutTypeCause(arm.type), path, null);
+    if (type === null || !admit(scope, "edges") || !admit(scope, "facts")) return null;
+    const done = arm.done;
+    let test: RawIteratorResultArm["done"];
+    if (done.kind === "absent") test = { kind: "absent" };
+    else {
+      if (!admit(scope, "edges", 2)) return null;
+      const member = captureIteratorRead(scope, root, path, done.member);
+      if (member === null) return null;
+      test = { kind: "read", member, optional: done.optional };
+    }
+    if (!admit(scope, "edges", 2)) return null;
+    const element = arm.value;
+    const value = element === null ? null : captureIteratorRead(scope, root, path, element);
+    if (element !== null && value === null) return null;
+    const row: RawIteratorResultArm = { type, done: test, mayComplete: arm.mayComplete, value };
+    if (resultArms === null) resultArms = [row];
+    else resultArms.push(row);
+  }
+  if (resultArms === null) return throwInvariant(invariant("A selected next result must retain at least one actual arm."));
+  if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+  const close = execution.close;
+  if (close.kind === "none") return { kind: "selected", acquire, next, resultArms, close: { kind: "none" } };
+  if (!admit(scope, "edges", 2)) return null;
+  const operation = close.call;
+  if (operation.receiverType !== iterator)
+    return throwInvariant(invariant("A selected iterator close must receive the actual acquired iterator."));
+  const call = captureIteratorCall(scope, root, operation);
+  return call === null ? null : { kind: "selected", acquire, next, resultArms, close: { kind: close.kind, call } };
+}
+
+function captureIterationAtom(scope: CaptureScope, occurrence: RawNodeRef, source: RawTypeId,
+  mechanism: CheckedIterationAtom): RawAtomicIteration | null {
+  if (!admit(scope, "edges") || !admit(scope, "facts")) return null;
+  switch (mechanism.kind) {
+    case "synchronous-iterator-protocol": {
+      if (!admit(scope, "edges", 2)) return null;
+      const execution = captureIteratorExecution(scope, occurrence, mechanism.execution, mechanism.sourceIterableType);
+      return execution === null ? null : { kind: mechanism.kind, source, execution };
+    }
+    case "array-like-index": {
+      const position = component(scope, occurrence, null);
+      const index = rawType(scope, () => withoutTypeCause(mechanism.selectedIndexType), position, null);
+      return index === null ? null : { kind: mechanism.kind, source, index };
+    }
+    case "string-code-unit-index":
+    case "untyped-dynamic-iteration": return { kind: mechanism.kind, source };
+  }
+}
+
+function captureIterationMechanism(scope: CaptureScope, occurrence: RawNodeRef, operand: RawNodeRef, iterable: RawTypeId,
+  mechanism: CheckedSynchronousIteration["mechanism"]): RawIterationMechanism | null {
+  if (!admit(scope, "edges")) return null;
+  if (mechanism.kind !== "union") return captureIterationAtom(scope, occurrence, iterable, mechanism);
+  if (!admit(scope, "edges") || !admit(scope, "facts", 2)) return null;
+  const offered = mechanism.alternatives;
+  const alternatives: RawAtomicIteration[] = [];
+  for (let index = 0; index < offered.length; index += 1) {
+    if (!admit(scope, "edges")) return null;
+    const alternative = offered[index];
+    if (alternative === undefined) return throwInvariant(invariant("The selected iterator alternatives must be dense."));
+    const position = component(scope, operand, { kind: "union-member", index });
+    const source = rawType(scope, () => withoutTypeCause(alternative.sourceIterableType), position, null);
+    if (source === null) return null;
+    const selected = captureIterationAtom(scope, occurrence, source, alternative);
+    if (selected === null) return null;
+    alternatives.push(selected);
+  }
+  return { kind: "union", alternatives };
+}
+
+function captureSynchronousIteration(scope: CaptureScope, statement: Node, rhs: Node, occurrence: RawNodeRef, operand: RawNodeRef,
+  iterable: RawTypeId, checked: Type): RawProtocolCapture | null {
+  if (!admit(scope, "facts", 2)) return null;
+  const acquired = scope.checker.acquireResolvedIteration(statement, nativeCaptureAdmission(scope));
+  if (acquired.kind === "refused") {
+    if (acquired.stop !== scope.meter.refusal)
+      return throwInvariant(invariant("An iteration acquisition must retain its actual first capture refusal."));
+    return null;
+  }
+  if (!admit(scope, "edges")) return null;
+  if (acquired.kind === "unavailable")
+    return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of", selection: notProvided() }) };
+  const selected = acquired.value;
+  if (selected.iterationKind !== "for-of" || selected.subject.node !== statement || selected.subject.expression !== rhs)
+    return throwInvariant(invariant("A selected iteration must retain its actual statement and operand."));
+  if (!admit(scope, "edges", 2)) return null;
+  if (selected.sourceIterableType !== checked)
+    return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
+      selection: { kind: "unavailable", reason: "incomplete-association", causes: [] } }) };
+  const position = component(scope, operand, { kind: "element" });
+  const element = rawType(scope, () => withoutTypeCause(selected.sourceElementType), position, null);
+  if (element === null) return null;
+  const mechanism = captureIterationMechanism(scope, occurrence, operand, iterable, selected.mechanism);
+  if (mechanism === null || !admit(scope, "facts", 2)) return null;
+  return { node: occurrence, fact: available({ kind: "iteration", occurrence, operand, form: "for-of",
+    selection: available({ iterable, element, mechanism }) }) };
+}
+
 /**
- * The raw capture of one module of the opened program: its syntax tree in HIR's syntax phase and the checker's
- * evidence about it. The categories of evidence written so far are those the checked annotations written so far
- * read: the views of expressions, the references of identifier uses, the symbols and signatures they name, the
- * callable associations, callable inventories and selected calls, and the module's export entries; remaining tables are empty, and
- * lowering refuses a module that holds a kind whose checked annotation is not written (one check, in lowerModule).
+ * Capture one opened module's syntax and original checker evidence. Lowering independently admits the
+ * checked annotation forms it supports.
  */
 function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: ModuleId,
   interfaceCapture: InterfaceCaptureSession): Result<RawModule> {
@@ -6709,6 +6867,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
   const bindings: RawBinding[] = [];
   const propertyNames: RawPropertyName[] = [];
   const memberUses: RawMemberUse[] = [];
+  let protocols: RawProtocolCapture[] | null = null;
   let enumQualifiers: Set<NodeId> | null = null;
   const isEnumQualifier = (node: NodeId): boolean => enumQualifiers?.has(node) === true;
   const enums: RawEnum[] = [];
@@ -6987,6 +7146,15 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       if (!admit(scope, "facts")) break;
       views.push({ node: reference, read: available(read), declared: available(null), contextual: available(contextualType), symbol: available(symbolId),
         inferredStorageAlias: null });
+      if (parent !== undefined && parentId !== undefined && parentId !== null && ast.kindName(parent) === "KindForOfStatement") {
+        if (!admit(scope, "edges")) break;
+        const loop = ast.as.AsForInOrOfStatement(parent);
+        if (loop?.Expression === node && loop.AwaitModifier === undefined) {
+          const captured = captureSynchronousIteration(scope, parent, node, { module, node: parentId }, reference, read, answer.type);
+          if (captured === null || protocols === null && !admit(scope, "facts")) break;
+          (protocols ??= []).push(captured);
+        }
+      }
       if (kind === "KindIdentifier" && symbolId !== null) {
         const captured = scope.tables.symbols[symbolId];
         if (captured === undefined) return throwInvariant(invariant("A reference has no actual captured symbol target."));
@@ -7190,7 +7358,7 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
       classDescriptions: [...(scope.tables.classDescriptions?.values() ?? [])] },
     annotations, checkerViews: views, calls, callableAssociations: associations, callableFamilies,
     providerDeclarations, publicLibraryModule, references, links, exports, bindings,
-    implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: [], storage, core,
+    implementations: [], heritage: [], constructors: [], enums, propertyNames, memberUses, protocols: protocols ?? [], storage, core,
     checkerDiagnostics, diagnosticCoverage,
   };
   return { kind: "ok", value: raw, diagnostics: checkerDiagnostics };

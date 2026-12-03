@@ -2956,6 +2956,154 @@ test("the checker's boolean is scalar while a union retains its actual separate 
   assert.equal(forms.some(form => form.kind === "scalar" && form.scalar === "boolean"), true);
 });
 
+test("Front retains the actual for-of subject, iterator transfers and result arms", async () => {
+  const { OpenedProgram } = await import("../../packages/host/dist/front/handles.js");
+  const opened = openedModule(`
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: undefined; }
+    interface Cursor { next(): Item | Finished; return?(): Finished; }
+    interface Stream { [Symbol.iterator](): Cursor; }
+    export function read(first: Stream, second: Stream): boolean {
+      for (const value of first) { if (value) return true; }
+      for (const value of second) { if (value) return true; }
+      return false;
+    }
+  `);
+  const checked = OpenedProgram.checked(opened.program);
+  const files = OpenedProgram.modules(opened.program).modules.map(entry => OpenedProgram.file(opened.program,
+    entry.kind === "snapshot" ? entry.module : entry.document.module));
+  const run = (hook, navigation = opened.deps.navigationCapture) => {
+    const borrowed = { ...checked, getSourceFileQueries: file => {
+      const queries = checked.getSourceFileQueries(file);
+      return { ...queries, checker: { ...queries.checker, acquireResolvedIteration: (node, admit) =>
+        hook(queries.checker.acquireResolvedIteration, node, admit) } };
+    } };
+    const program = OpenedProgram.create(borrowed, OpenedProgram.table(opened.program), files,
+      OpenedProgram.libraryData(opened.program), OpenedProgram.contributions(opened.program));
+    return captureSingleModule(front, { ...opened.deps, navigationCapture: navigation }, program, opened.module);
+  };
+  const acquisitions = [];
+  const captured = run((acquire, node, admit) => {
+    acquisitions.push(node);
+    return acquire(node, admit);
+  });
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.deepEqual(captured.diagnostics, []);
+  assert.equal(acquisitions.length, 2);
+  assert.equal(acquisitions[0] === acquisitions[1], false);
+  const raw = captured.value;
+  const [item, finished, cursor, stream, callable] = raw.tree.statements.nodes;
+  const [first, second] = callable.body.statements.nodes;
+  const reference = node => ({ module: opened.module, node: node.id });
+  assert.deepEqual(raw.protocols.map(row => row.node), [reference(first), reference(second)]);
+  for (const [index, loop] of [first, second].entries()) {
+    const { fact } = raw.protocols[index];
+    assert.equal(fact.kind, "available");
+    const { kind, occurrence, operand, selection } = fact.value;
+    assert.equal(kind, "iteration");
+    assert.deepEqual(occurrence, reference(loop));
+    assert.deepEqual(operand, reference(loop.expression));
+    assert.equal(selection.kind, "available");
+    const { iterable, element, mechanism } = selection.value;
+    assert.equal(iterable, raw.checkerViews.find(row => row.node.node === operand.node).read.value);
+    assert.deepEqual(raw.types.types[element].form, { kind: "available", value: { kind: "scalar", scalar: "boolean" } });
+    assert.equal(mechanism.kind, "synchronous-iterator-protocol");
+    assert.equal(mechanism.source, iterable);
+    const { execution } = mechanism;
+    assert.equal(execution.kind, "selected");
+    assert.deepEqual(execution.acquire.member, reference(stream.members.nodes[0]));
+    assert.deepEqual(execution.next.member, reference(cursor.members.nodes[0]));
+    assert.equal(execution.close.kind, "optional");
+    assert.deepEqual(execution.close.call.member, reference(cursor.members.nodes[1]));
+    for (const role of [execution.acquire, execution.next, execution.close.call])
+      assert.deepEqual(raw.types.signatures[role.signature].declaration, role.declaration);
+    const yielded = execution.resultArms.find(arm => arm.value !== null);
+    const completed = execution.resultArms.find(arm => arm.mayComplete);
+    assert.deepEqual(yielded.done.member.declaration, reference(item.members.nodes[0]));
+    assert.deepEqual(yielded.value.declaration, reference(item.members.nodes[1]));
+    assert.equal(yielded.done.optional, true);
+    assert.deepEqual(completed.done.member.declaration, reference(finished.members.nodes[0]));
+    assert.equal(completed.value, null);
+  }
+  let firstReceipt = null;
+  assert.throws(() => run((acquire, node, admit) => {
+    if (firstReceipt !== null) return firstReceipt;
+    firstReceipt = acquire(node, admit);
+    return firstReceipt;
+  }), error => error.message === "A selected iteration must retain its actual statement and operand.");
+  let reached = 0;
+  let original = null;
+  const stopped = run((acquire, node, admit) => {
+    reached += 1;
+    return acquire(node, (cost, units) => {
+      original = admit(cost, cost === "work" ? opened.deps.navigationCapture.maximumCapturedEdgesPerModule + 1 : units);
+      return original;
+    });
+  });
+  assert.equal(stopped.kind, "refused");
+  assert.equal(reached, 1);
+  assert.equal(original !== null && stopped.diagnostics.includes(original), true);
+
+  for (const limit of ["maximumCapturedEdgesPerModule", "maximumCapturedFactsPerModule"]) {
+    const inspect = maximum => {
+      const reads = [];
+      let meter = null;
+      const result = run((acquire, node, admit) => {
+        const acquired = acquire(node, admit);
+        if (node !== acquisitions[0] || acquired.kind !== "complete") return acquired;
+        meter = admit;
+        const mechanism = acquired.value.mechanism;
+        const execution = mechanism.execution;
+        const resultArms = new Array(execution.resultArms.length);
+        for (const [index, row] of execution.resultArms.entries())
+          Object.defineProperty(resultArms, index, { get() { reads.push(index); return row; } });
+        return { ...acquired, value: { ...acquired.value, mechanism: { ...mechanism, execution: {
+          ...execution, resultArms, get close() { reads.push("close"); return execution.close; },
+        } } } };
+      }, { ...opened.deps.navigationCapture, [limit]: maximum });
+      return { reads, result, meter };
+    };
+    let lower = 0;
+    let upper = opened.deps.navigationCapture[limit];
+    assert.deepEqual(inspect(upper).reads, [0, 1, "close"]);
+    while (upper - lower > 1) {
+      const middle = Math.floor((lower + upper) / 2);
+      if (inspect(middle).reads.includes(1)) upper = middle;
+      else lower = middle;
+    }
+    const cut = inspect(lower);
+    assert.deepEqual(cut.reads, [0], limit);
+    assert.equal(cut.result.kind, "refused", limit);
+    assert.equal(cut.result.diagnostics.includes(cut.meter("work", 0)), true, limit);
+    assert.deepEqual(inspect(upper).reads.slice(0, 2), [0, 1], limit);
+  }
+});
+
+test("Front does not invent a close for an absent or unselected iterator transfer", () => {
+  const opened = openedModule(`
+    interface Item { done?: false; value: boolean; }
+    interface Finished { done: true; value: string; }
+    interface Cursor { next(): Item | Finished; }
+    interface Ambiguous extends Cursor {
+      return(value?: string): Finished;
+      return(value?: number): Finished;
+    }
+    interface Stream<Iterator> { [Symbol.iterator](): Iterator; }
+    export function read(first: Stream<Cursor>, second: Stream<Ambiguous>): boolean {
+      for (const value of first) { if (value) return true; }
+      for (const value of second) { if (value) return true; }
+      return false;
+    }
+  `);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  assert.deepEqual(captured.diagnostics, []);
+  const [first, second] = captured.value.protocols.map(row => row.fact.value.selection.value.mechanism.execution);
+  assert.equal(first.kind, "selected");
+  assert.deepEqual(first.close, { kind: "none" });
+  assert.deepEqual(second, { kind: "unavailable", role: "close" });
+});
+
 test("Front captures each original indexed operand and selected read or write", () => {
   const input = openedModule(`
     interface Flags { [position: number]: boolean }

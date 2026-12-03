@@ -605,11 +605,36 @@ export interface RawIteratorWitness {
   readonly signatures: readonly RawSignatureId[];
 }
 
-export type RawAtomicIteration = { readonly source: RawComponentId } & (
-  | { readonly kind: "synchronous-iterator-protocol" | "asynchronous-iterator-protocol"
-      | "synchronous-iterator-adapted-to-async"; readonly witness: RawIteratorWitness }
+export interface RawIteratorCall {
+  readonly member: RawNodeRef;
+  readonly declaration: RawNodeRef;
+  readonly signature: RawSignatureId;
+}
+
+export interface RawIteratorRead {
+  readonly declaration: RawNodeRef;
+  readonly type: RawTypeId;
+}
+
+export interface RawIteratorResultArm {
+  readonly type: RawTypeId;
+  readonly done: { readonly kind: "absent" } | { readonly kind: "read"; readonly member: RawIteratorRead; readonly optional: boolean };
+  readonly mayComplete: boolean;
+  readonly value: RawIteratorRead | null;
+}
+
+export type RawSynchronousIteratorExecution =
+  | { readonly kind: "type-only" }
+  | { readonly kind: "unavailable"; readonly role: "acquire" | "next" | "result" | "close" }
+  | { readonly kind: "selected"; readonly acquire: RawIteratorCall; readonly next: RawIteratorCall;
+      readonly resultArms: readonly [RawIteratorResultArm, ...RawIteratorResultArm[]];
+      readonly close: { readonly kind: "none" } | { readonly kind: "required" | "optional"; readonly call: RawIteratorCall } };
+
+export type RawAtomicIteration = { readonly source: RawTypeId } & (
+  | { readonly kind: "synchronous-iterator-protocol"; readonly execution: RawSynchronousIteratorExecution }
+  | { readonly kind: "asynchronous-iterator-protocol" | "synchronous-iterator-adapted-to-async"; readonly witness: RawIteratorWitness }
   | { readonly kind: "array-like-index" | "array-like-index-adapted-to-async";
-      readonly declarations: readonly RawNodeRef[] }
+      readonly index: RawTypeId }
   | { readonly kind: "string-code-unit-index" | "string-code-unit-index-adapted-to-async" | "untyped-dynamic-iteration" }
 );
 
@@ -617,6 +642,12 @@ export type RawIterationMechanism =
   | RawAtomicIteration
   | { readonly kind: "union"; readonly alternatives: readonly RawAtomicIteration[] }
   | { readonly kind: "property-key-enumeration" };
+
+export interface RawIterationSelection {
+  readonly iterable: RawTypeId;
+  readonly element: RawTypeId;
+  readonly mechanism: RawIterationMechanism;
+}
 
 export interface RawDisposalAlternative {
   readonly kind: "sync" | "async";
@@ -633,7 +664,7 @@ export interface RawFlowCondition {
 export type RawProtocol =
   | { readonly kind: "iteration"; readonly occurrence: RawNodeRef; readonly operand: RawNodeRef;
       readonly form: "for-in" | "for-of" | "for-await-of" | "spread";
-      readonly mechanism: RawFact<RawIterationMechanism | null> }
+      readonly selection: RawFact<RawIterationSelection> }
   | { readonly kind: "generator"; readonly declaration: RawNodeRef; readonly form: "sync" | "async";
       readonly signature: RawSignatureId; readonly resultDeclaration: RawNodeRef | null;
       readonly returnTypeBinding: RawNodeRef | null }
