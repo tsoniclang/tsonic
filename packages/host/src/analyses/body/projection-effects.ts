@@ -41,7 +41,7 @@ function sameReceiver(previous: ReceiverProducer, current: ReceiverProducer): bo
   return !("kind" in current) && previous.body === current.body && previous.local === current.local;
 }
 
-interface AbsenceValue {
+interface OptionalValue {
   readonly statement: MirStatement;
   readonly operand: MirOperand;
 }
@@ -55,7 +55,7 @@ export interface HeldProjections {
   readonly references: ReadonlySet<LocalId>;
   readonly places: ReadonlyMap<PlaceId, HeldProjection>;
   readonly includesAbsence: boolean;
-  readonly absenceValues: ReadonlyMap<LocalId, AbsenceValue> | null;
+  readonly optionalValues: ReadonlyMap<LocalId, OptionalValue> | null;
   readonly refined: ReadonlyMap<PlaceId, LocalId> | null;
   readonly saved: ReadonlyMap<LocalId, PlaceId> | null;
   readonly copies: ReadonlyMap<LocalId, ReferenceCopy> | null;
@@ -394,7 +394,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
   }
   const assigned = new Set<LocalId>();
   let savedCount = 0;
-  let absenceValues: Map<LocalId, AbsenceValue> | null = null;
+  let optionalValues: Map<LocalId, OptionalValue> | null = null;
   let copies: Map<LocalId, ReferenceCopy> | null = null;
   for (const block of mir.blocks) {
     const blockWork = chargeWork(account, 1);
@@ -448,7 +448,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         if (statement.value.kind !== "convert") continue;
         const selected = statement.value.operation.decision;
         const operation = selected.kind === "selected" && selected.execution.kind === "pure" && selected.operation.kind === "conversion"
-          && selected.operation.embedding.kind === "conversion" && selected.operation.embedding.conversion === "absence" ? selected.operation : null;
+          && selected.operation.embedding.kind === "conversion" && (selected.operation.embedding.conversion === "absence"
+          || selected.operation.embedding.conversion === "union-injection") ? selected.operation : null;
         if (!hasWriteOnly && operation === null) continue;
         const admission = chargeWork(account, 1);
         if (admission !== null) return admission;
@@ -458,7 +459,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         const paid = chargeWork(account, 2);
         if (paid !== null) return paid;
         const site = source.get(statement.tir.node);
-        if (site?.kind === "CallExpression" && statement.value.operand.kind === "place") {
+        const absent = operation.embedding.conversion === "absence";
+        if (absent && site?.kind === "CallExpression" && statement.value.operand.kind === "place") {
           const proofWork = chargeWork(account, 1);
           if (proofWork !== null) return proofWork;
           const proof = operation.embedding.proof;
@@ -467,20 +469,33 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         }
         const phase = site?.tsonic;
         const conversion = phase !== undefined && phase !== null && "conversion" in phase ? phase.conversion : null;
+        if (!absent && (conversion?.kind !== "convert" || conversion.role !== "return")) continue;
         const checked = conversion?.kind === "convert" ? conversion.operation.decision.operation : null;
         const from = deps.typeOf(operation.from);
         const stop = accountFailure(account);
         if (stop !== null) return stop;
-        if (checked?.kind !== "conversion" || checked.embedding.kind !== "conversion" || checked.embedding.conversion !== "absence"
+        if (!absent && from.kind !== "declared" && from.kind !== "shape") continue;
+        let exactPayload = true;
+        if (!absent) {
+          const typeWork = chargeWork(account, 1);
+          if (typeWork !== null) return typeWork;
+          const to = deps.typeOf(operation.to);
+          const stopped = accountFailure(account);
+          if (stopped !== null) return stopped;
+          exactPayload = to.kind === "optional" && to.value === operation.from;
+        }
+        if (checked?.kind !== "conversion" || checked.embedding.kind !== "conversion"
+          || checked.embedding.conversion !== operation.embedding.conversion
           || checked.from !== operation.from || checked.to !== operation.to || checked.to !== local.storage
-          || from.kind !== "intrinsic" || from.intrinsic !== "absence"
-          || absenceValues?.has(local.id) === true)
-          return bodyFrontier("An absence materialization requires its actual selected source and one temporary destination.");
-        const retention = chargeResultEntries(account, absenceValues === null ? 3 : 2);
+          || (absent ? from.kind !== "intrinsic" || from.intrinsic !== "absence" : !exactPayload)
+          || optionalValues?.has(local.id) === true)
+          return bodyFrontier(absent ? "An absence materialization requires its actual selected source and one temporary destination."
+            : "An optional reference materialization requires its actual selected source and one temporary destination.");
+        const retention = chargeResultEntries(account, optionalValues === null ? 3 : 2);
         if (retention !== null) return retention;
-        absenceValues ??= new Map();
-        absenceValues.set(local.id, { statement, operand: statement.value.operand });
-        includesAbsence = true;
+        optionalValues ??= new Map();
+        optionalValues.set(local.id, { statement, operand: statement.value.operand });
+        includesAbsence ||= absent;
         continue;
       }
       const admission = chargeWork(account, 2);
@@ -546,7 +561,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const stopped = verifyReferenceCopies(mir, copies, account);
     if (stopped !== null) return stopped;
   }
-  return { kind: "complete", value: { references, places, includesAbsence, absenceValues, refined, saved, copies } };
+  return { kind: "complete", value: { references, places, includesAbsence, optionalValues, refined, saved, copies } };
 }
 
 export function projectionEffects(deps: BodyRoundDeps, referenceFormals: ReadonlyMap<number, IncomingFamily> | null,

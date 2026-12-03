@@ -3,7 +3,7 @@ import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
 import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
-  checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
+  checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
@@ -155,9 +155,14 @@ function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, bo
   const staticField = (node: NodeId) => body === undefined ? null
     : checkedClassStaticFieldOf({ body: body.body, node }, { bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
       typeOf: type => input.types.terms[type], admit: work });
+  const optionalReturn = (value: HirNode, annotation: ItemNodeRef, from: TyId, to: TyId) => body === undefined ? null
+    : checkedOptionalReferenceReturnOf(body, value, annotation, from, to, {
+      bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
+      typeOf: type => input.types.terms[type], admit: work,
+    });
   return { field: (access: PropertyAccessExpression<CheckedPhase>) => fields()?.field(access) ?? null,
     presence: (operand: HirNode, access: "read" | "write") => fields()?.presence(operand, access) ?? null,
-    staticField, referenceArgument, work, stop: () => stopped, missing: () => missing };
+    staticField, optionalReturn, referenceArgument, work, stop: () => stopped, missing: () => missing };
 }
 
 function sameReferenceView<Stop extends object>(actual: ReferenceArgumentView, selected: ReferenceArgumentView,
@@ -176,32 +181,50 @@ function sameReferenceView<Stop extends object>(actual: ReferenceArgumentView, s
   return true;
 }
 
-function verifyOptionalReferenceWrite<Stop extends object>(input: TirSemanticVerifierInput, inventory: TirSourceInventory,
+function verifyOptionalReferenceConversion<Stop extends object>(input: TirSemanticVerifierInput, inventory: TirSourceInventory,
   node: TirNode, original: HirNode | undefined, fields: ReturnType<typeof sourceFieldsOf<Stop>>,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit): Stop | null {
   const right = typedValueOf(node);
   if (right?.conversion.kind !== "convert") return null;
   const operation = right.conversion.operation.decision.operation;
-  if (operation.kind !== "conversion" || operation.embedding.kind !== "conversion" || operation.embedding.conversion !== "absence") return null;
+  if (operation.kind !== "conversion" || operation.embedding.kind !== "conversion"
+    || operation.embedding.conversion !== "absence" && operation.embedding.conversion !== "union-injection") return null;
   const destination = input.types.terms[operation.to];
-  if (destination?.kind !== "optional" || input.types.terms[destination.value]?.kind !== "shape") return null;
+  if (destination?.kind !== "optional") return null;
+  const payload = input.types.terms[destination.value];
+  if (payload?.kind !== "shape" && payload?.kind !== "declared") return null;
   const paid = admit({ kind: "row" });
   if (paid !== null) return paid;
   const authored = original?.parent == null ? undefined : inventory.sourceNodes.get(original.parent);
   const parent = authored === undefined ? undefined : inventory.typedOfSource.get(authored);
+  const source = input.types.terms[operation.from];
+  const { proof, conversion } = operation.embedding;
+  const step = proof.steps[0];
+  const body = inventory.original?.body;
+  if (right.conversion.role === "return") {
+    const matched = original !== undefined && authored?.kind === "ReturnStatement" && authored.expression === original
+      && parent?.kind === "ReturnStatement" && parent.expression === node && body !== undefined
+      && operation.embedding.check.kind === "none" && proof.conclusion === 0 && proof.steps.length === 1
+      && step?.rule === conversion && step.premises.length === 0 && step.from.path.length === 0 && step.to.path.length === 0
+      && sameSourceReference(step.from.root, { kind: "body", value: { body, node: node.id } })
+      && (conversion === "absence" ? source?.kind === "intrinsic" && source.intrinsic === "absence" : operation.from === destination.value);
+    const target = step?.to.root;
+    const witness = matched && target?.kind === "item" ? fields.optionalReturn(original, target.value, operation.from, operation.to) : null;
+    const stopped = fields.stop();
+    if (stopped !== null) return stopped;
+    if (witness?.storage !== operation.to || witness.present !== destination.value)
+      emit("operation-type", node, "an optional reference return must retain the actual checked operand and result annotation");
+    return null;
+  }
   const target = authored?.kind === "BinaryExpression" && authored.right === original
     ? unparenthesizedExpression<CheckedPhase>(authored.left) : null;
   const witness = target === null ? null : fields.presence(target, "write");
   const stopped = fields.stop();
   if (stopped !== null) return stopped;
-  const source = input.types.terms[operation.from];
-  const { proof } = operation.embedding;
-  const step = proof.steps[0];
-  const body = inventory.original?.body;
   if (parent?.kind !== "BinaryExpression" || parent.tsonic.role !== "assignment" || parent.right !== node || parent.id !== authored?.id
     || target === null || body === undefined || witness?.storage !== operation.to || witness.present !== destination.value
     || parent.tsonic.storage !== witness.storage
-    || source?.kind !== "intrinsic" || source.intrinsic !== "absence" || right.conversion.role !== "assignment"
+    || conversion !== "absence" || source?.kind !== "intrinsic" || source.intrinsic !== "absence" || right.conversion.role !== "assignment"
     || operation.embedding.check.kind !== "none" || proof.conclusion !== 0 || proof.steps.length !== 1
     || step?.rule !== "absence" || step.premises.length !== 0 || step.from.path.length !== 0 || step.to.path.length !== 0
     || !sameSourceReference(step.from.root, { kind: "body", value: { body, node: node.id } })
@@ -1303,8 +1326,8 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       }
     }
     verifyOccurrenceOperation(node, input.types, qualified, qualifierType, emit);
-    const write = verifyOptionalReferenceWrite(input, inventory, node, original, fields, admit, emit);
-    if (write !== null) return { kind: "resource-stop", stop: write };
+    const reference = verifyOptionalReferenceConversion(input, inventory, node, original, fields, admit, emit);
+    if (reference !== null) return { kind: "resource-stop", stop: reference };
     if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "value" && node.tsonic.narrowing?.kind === "narrowed") {
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };

@@ -3,14 +3,14 @@ import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, QualifiedOperatorPresence, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { compareContributionKeys, inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
 import { admitTypePublicationStep, internType, internTypeGraph, projectBindingScope, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
-import { checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
+import { checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf } from "../ir-hir/index.js";
 import type { BindingVector, BodyInstance, MemberInventory, TypeBinding } from "../ir-types/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
@@ -774,8 +774,9 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
       const work = { typeWork: deps.typeWork, unit };
       if (reached.kind === "literal") return deps.rules.constraints.literal.evaluate({ ...input, constraint: reached.constraint }, work);
       const constraint = reached.constraint;
-      const destination = reached.evidence[1]?.value.component;
-      let optionalTarget = null;
+      const evidence = reached.evidence[1]?.value;
+      const destination = evidence?.component;
+      let optionalTarget: QualifiedOptionalDestination | null = null;
       if ((constraint.role === "assignment" || constraint.role === "member-write") && destination?.kind === "body"
         && destination.value.body === item.set.body) {
         const stopped = admitTypePublicationStep(deps.typeWork, 0);
@@ -787,10 +788,30 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
           const target = deps.checkedNodeOf(destination);
           if ((target?.kind === "PropertyAccessExpression" || target?.kind === "Identifier") && target.tsonic.role === "assignment-target") {
             const presence = deps.sourceFields(item.set.body)?.presence(target, "write");
-            if (presence != null) optionalTarget = { at: destination.value, presence };
+            if (presence != null) optionalTarget = { kind: "write", at: destination.value, presence };
           }
           const stop = admitTypePublicationStep(deps.typeWork, 0);
           if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
+        }
+      }
+      if (constraint.role === "return" && destination?.kind === "item" && evidence?.category.kind === "dynamic") {
+        const stopped = admitTypePublicationStep(deps.typeWork, 0);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, source.origin, unit);
+        const target = resolved(constraint.to);
+        const incoming = resolved(constraint.from);
+        if (target.kind === "optional" && (incoming.kind === "declared" || incoming.kind === "shape"
+          || incoming.kind === "intrinsic" && incoming.intrinsic === "absence")) {
+          const paid = admitTypePublicationStep(deps.typeWork, 1 + item.set.body.length, 1);
+          if (paid !== null) return refuseTypeConstruction(deps.typeWork, paid, source.origin, unit);
+          const presence = checkedOptionalReferenceReturnOf(deps.hirBody(item.set.body), source, destination.value,
+            constraint.from, constraint.to, {
+              bodyOf: deps.hirBody, nodeOf: deps.checkedNodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf,
+              typeOf: type => readType(deps.types, type),
+              admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+            });
+          const stop = admitTypePublicationStep(deps.typeWork, 0);
+          if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, source.origin, unit);
+          if (presence !== null) optionalTarget = { kind: "return", at: destination.value, operand: constraint.occurrence, presence };
         }
       }
       return deps.rules.constraints.flow.evaluate({ ...input, constraint, optionalTarget,

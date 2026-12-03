@@ -206,13 +206,14 @@ const unexpectedExpandedApplication = () => assert.fail("An ordinary fixed argum
 
 test("projected cells retain their actual producer and finite exit", async suite => {
   const { checkReturningField, checkCrossedReferent, checkProjectedWorkStop,
-    checkCrossedProvided, checkMissingWrite, checkProjectedRoundCuts } = await import("./projected-cell-exits.cases.mjs");
+    checkCrossedProvided, checkMissingWrite, checkProjectedRoundCuts, checkNullableNominalReturn } = await import("./projected-cell-exits.cases.mjs");
   await suite.test("a direct or placed factory result transports its actual scalar field only on a complete returning edge", checkReturningField);
   await suite.test("the returned field cannot use a different allocated referent at the same Origins ordinal", checkCrossedReferent);
   await suite.test("projected verification stops before opening the first unadmitted cell and reuses the original work stop", checkProjectedWorkStop);
   await suite.test("omitted and provided calls cannot substitute the other's projected exit evidence and unwind has no result", checkCrossedProvided);
   await suite.test("a write that misses a returning path does not initialize the actual caller's field", checkMissingWrite);
   await suite.test("actual projected producer and consumer retain their original stop at every Body work and entries cut", checkProjectedRoundCuts);
+  await suite.test("a nullable nominal return preserves the actual allocation and one native absence without a definite result cell", checkNullableNominalReturn);
 });
 
 before(async () => {

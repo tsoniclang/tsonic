@@ -223,3 +223,68 @@ export async function checkProjectedRoundCuts() {
   }, ({ tir }) => tir.root.kind === "Block");
   assert.deepEqual(reached.toSorted(), [["Block", 1], ["Block", 1]]);
 }
+
+export async function checkNullableNominalReturn() {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { verifyTir: verifyTirOperation } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { readyModuleRoot, readyModuleStatements } = await import("./fixtures/chapter-syntax.mjs");
+  const { tirFixtureBodyVerifier } = await import("./fixtures/typed-occurrence-witnesses.mjs");
+  const verifyTir = await tirFixtureBodyVerifier(verifyTirOperation);
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box { flag:boolean; }
+    export function make(choice:boolean, explicitNull:boolean):Box | null | undefined {
+      let item:Box; item = new Box(); item.flag = choice;
+      if (choice) return item;
+      if (explicitNull) return null;
+      return undefined;
+    }
+  `, ["make"]);
+  let result;
+  const reached = await checkActualBodyRoundCuts(() => {
+    result = succeed(analyzeHostProgram(input));
+  }, ({ tir }) => tir.root.kind === "Block");
+  assert.deepEqual(reached, [["Block", 2]]);
+  const chapter = result.modules.find(module => module.module === input.snapshot.entryPoint);
+  const declaration = readyModuleStatements(readyModuleRoot(chapter.tree))
+    .find(node => node.kind === "FunctionDeclaration" && node.name.text === "make");
+  const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner === declaration.tsonic.definition);
+  const conversions = body.mir.blocks.flatMap(block => block.statements)
+    .filter(row => row.kind === "assign" && row.value.kind === "convert");
+  assert.deepEqual(conversions.map(row => row.value.operation.decision.operation.embedding.conversion).sort(),
+    ["absence", "absence", "union-injection"]);
+  assert.equal(body.mir.constants.filter(row => row.value.kind === "literal" && row.value.value.kind === "absence").length, 1);
+  const summary = result.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === body.instance.body);
+  assert.equal(summary.returns, true);
+  const origins = summary.arena.origins[summary.result];
+  assert.equal(origins.kind, "complete");
+  assert.equal(origins.includesAbsence, true);
+  assert.deepEqual(origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), ["allocation"]);
+  assert.deepEqual(summary.resultCells, []);
+
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const verifier = typed.value.verifierOf(input.snapshot.entryPoint);
+  const candidate = verifier.module.bodies.find(row => row.bindings.kind === "instantiated" && row.owner === body.tir.owner);
+  const present = candidate.root.statements.nodes.find(node => node.kind === "IfStatement").thenStatement.expression;
+  const original = present.tsonic;
+  const { operation: selected } = original.conversion;
+  const operation = selected.decision.operation;
+  const { proof } = operation.embedding;
+  const [step] = proof.steps;
+  assert.deepEqual(verifyTir(verifier, candidate), []);
+  present.tsonic = { ...original, conversion: { ...original.conversion, operation: { ...selected,
+    decision: { ...selected.decision, operation: { ...operation, embedding: { ...operation.embedding,
+      proof: { ...proof, steps: [{ ...step, to: { ...step.to, root: { kind: "item", value: { owner: candidate.owner, node: present.id } } } }] },
+    } } },
+  } } };
+  try {
+    const crossed = verifyTir(verifier, candidate);
+    assert.equal(crossed.some(row => row.rule === "operation-type" && row.site.node === present.id
+      && row.detail.some(detail => detail.value === "an optional reference return must retain the actual checked operand and result annotation")), true);
+  } finally {
+    present.tsonic = original;
+  }
+}

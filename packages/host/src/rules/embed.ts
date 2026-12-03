@@ -1,8 +1,8 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest, UnitResult } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedReferencePresence, RuleWork } from "../ir-infer/contract.js";
-import type { ExactRational, LiteralTypeValue, SourceObjectFieldPresence, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
+import type { ExactRational, LiteralTypeValue, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -67,7 +67,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
   }
 }
 
-export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null):
+export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
   "identity" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
@@ -97,6 +97,10 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
       || source.value.kind === "string" && target.kind === "string") ? "literal-fit" : null;
   }
   const absent = source.kind === "intrinsic" && source.intrinsic === "absence";
+  if (target.kind === "optional" && optionalTarget?.presence.storage === to && optionalTarget.presence.present === target.value) {
+    if (absent) return "absence";
+    if (optionalTarget.kind === "return" && from === target.value) return "union-injection";
+  }
   const boolean = source.kind === "primitive" && source.primitive === "bool" ? from
     : source.kind === "literal" && source.value.kind === "boolean" ? source.base : null;
   const numericLiteral = source.kind === "literal" && source.value.kind === "number" ? source.value.value : null;
@@ -108,7 +112,6 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   if (!absent && boolean === null && number === null && text === null && integer === null) return null;
   if (absent && target.kind === "primitive" && target.primitive === "bool") return "incompatible-domain";
   if (target.kind !== "optional") return null;
-  if (absent && optionalTarget?.storage === to && optionalTarget.present === target.value) return "absence";
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
   if (absent) return "absence";
@@ -119,14 +122,22 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
 }
 
 export function decideEmbedding(deps: RulesDeps, from: TypeEvidence, to: TypeEvidence, role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork,
-  optionalTarget: QualifiedReferencePresence | null)
+  optionalTarget: QualifiedOptionalDestination | null)
   : Result<EmbeddingDecision> {
-  if (optionalTarget !== null && (role !== "assignment" && role !== "member-write" || to.component.kind !== "body"
-    || optionalTarget.at.body !== to.component.value.body || optionalTarget.at.node !== to.component.value.node
-    || optionalTarget.presence.storage !== to.type || occurrence.body !== optionalTarget.at.body))
-    return callerDefect("an optional reference write requires its actual checked destination", origin);
+  if (optionalTarget !== null) {
+    if (optionalTarget.kind === "write" && (role !== "assignment" && role !== "member-write" || to.component.kind !== "body"
+      || optionalTarget.at.body !== to.component.value.body || optionalTarget.at.node !== to.component.value.node
+      || optionalTarget.presence.storage !== to.type || occurrence.body !== optionalTarget.at.body))
+      return callerDefect("an optional reference write requires its actual checked destination", origin);
+    if (optionalTarget.kind === "return" && (role !== "return" || to.component.kind !== "item"
+      || optionalTarget.at.owner !== to.component.value.owner || optionalTarget.at.node !== to.component.value.node
+      || optionalTarget.presence.storage !== to.type || optionalTarget.operand.body !== occurrence.body
+      || optionalTarget.operand.node !== occurrence.node || from.component.kind !== "body"
+      || from.component.value.body !== occurrence.body || from.component.value.node !== occurrence.node))
+      return callerDefect("an optional reference return requires its actual checked operand and annotation", origin);
+  }
   return decideComponentEmbedding(deps, { type: from.type, at: { root: from.component, path: [] } },
-    { type: to.type, at: { root: to.component, path: [] } }, role, occurrence, origin, work, optionalTarget?.presence ?? null);
+    { type: to.type, at: { root: to.component, path: [] } }, role, occurrence, origin, work, optionalTarget);
 }
 
 interface EmbeddingEndpoint {
@@ -135,7 +146,7 @@ interface EmbeddingEndpoint {
 }
 
 export function decideComponentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
-  role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null): Result<EmbeddingDecision> {
+  role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> {
   const selected = componentEmbedding(deps, from, to, origin, work, optionalTarget);
   if (selected !== null) return selected;
   const source = readType(deps.types, from.type);
@@ -144,7 +155,7 @@ export function decideComponentEmbedding(deps: RulesDeps, from: EmbeddingEndpoin
 }
 
 export function componentEmbedding(deps: RulesDeps, from: EmbeddingEndpoint, to: EmbeddingEndpoint,
-  origin: Origin, work: RuleWork, optionalTarget: SourceObjectFieldPresence | null): Result<EmbeddingDecision> | null {
+  origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> | null {
   const form = embeddingForm(deps, from.type, to.type, work, optionalTarget);
   const ok = (value: EmbeddingDecision): Result<EmbeddingDecision> => ({ kind: "ok", value, diagnostics: [] });
   if (form === "identity") return ok({ kind: "identity" });

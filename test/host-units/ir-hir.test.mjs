@@ -248,7 +248,7 @@ test("nullable nominal result holding qualifies the actual authored present decl
     class Box { flag: boolean; }
     class Peer { flag: boolean; }
     export function direct(value: Box): Box { return value; }
-    export function optional(value: Box): Box | null { return value; }
+    export function optional(value: Box, choice: boolean): Box | null { if (choice) return value; return null; }
     export function foreign(value: Peer): Peer | undefined { return value; }
   `);
   const captured = captureSourceBarrier(input);
@@ -275,6 +275,39 @@ test("nullable nominal result holding qualifies the actual authored present decl
   }
   const boxIdentity = box.tsonic.definition;
   assert.deepEqual(holder(account(), optional, definition => definition === boxIdentity ? peer : itemOf(definition)),
+    { kind: "complete", value: null });
+  const body = checked.bodies.get(optional.tsonic.body);
+  const [condition, absence] = body.root.statements.nodes;
+  const present = condition.thenStatement.expression;
+  const absent = absence.expression;
+  const [endpoint] = optional.tsonic.signatures;
+  const { result } = readSignature(types, endpoint.signature);
+  const reference = { owner: optional.tsonic.definition, node: optional.type.id };
+  const prove = (meter, value, from, at = reference, owner = body) => {
+    const proof = product.checkedOptionalReferenceReturnOf(owner, value, at, from, result, {
+      bodyOf: identity => checked.bodies.get(identity) ?? null, nodeOf: checked.nodeOf, itemOf, bindingOf,
+      typeOf: type => readType(types, type),
+      admit: (work, records) => (chargeWork(meter, work) ?? chargeResultEntries(meter, records)) === null,
+    });
+    return accountFailure(meter) ?? { kind: "complete", value: proof };
+  };
+  const presentType = present.tsonic.value.views.read.value;
+  const absentType = absent.tsonic.value.views.read.value;
+  const expected = { storage: result, present: presentType };
+  const stopped = createAccount({ ...input.limits.dataflow, maximumWork: 0 });
+  const unreadBody = new Proxy(body, { get() { return assert.fail("The first cut must not open the body identity."); } });
+  assert.equal(prove(stopped, present, presentType, reference, unreadBody) === accountFailure(stopped), true);
+  assert.equal(prove(stopped, present, presentType, reference, unreadBody) === accountFailure(stopped), true);
+  const unpaid = createAccount({ ...input.limits.dataflow, maximumWork: 1 });
+  const unreadReturn = { get parent() { return assert.fail("The unpaid body key cannot open the return parent."); } };
+  assert.equal(prove(unpaid, unreadReturn, presentType) === accountFailure(unpaid), true);
+  checkReachedProofCuts(InvocationAccount.stateOf, meter => prove(meter, present, presentType), expected, "present return");
+  checkReachedProofCuts(InvocationAccount.stateOf, meter => prove(meter, absent, absentType), expected, "absent return");
+  for (const [node, type] of [[present, absentType], [absent, presentType]])
+    assert.deepEqual(prove(account(), node, type), { kind: "complete", value: null });
+  const copied = { ...present, get tsonic() { return assert.fail("A different expression cannot lend a return proof."); } };
+  assert.deepEqual(prove(account(), copied, presentType), { kind: "complete", value: null });
+  assert.deepEqual(prove(account(), present, presentType, { owner: foreign.tsonic.definition, node: foreign.type.id }),
     { kind: "complete", value: null });
 });
 
@@ -2364,7 +2397,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

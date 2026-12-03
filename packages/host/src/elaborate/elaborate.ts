@@ -51,7 +51,9 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
   const absence = embedding.conversion === "absence" && destination.kind === "optional"
     && source.kind === "intrinsic" && source.intrinsic === "absence";
   const injection = embedding.conversion === "union-injection"
-    && optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value";
+    && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
+      || role === "return" && destination.kind === "optional" && destination.value === from
+      && (source.kind === "declared" || source.kind === "shape"));
   if (!absence && !injection && embedding.conversion !== "literal-fit")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {

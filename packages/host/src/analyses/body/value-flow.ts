@@ -329,13 +329,13 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
   const next = [...state];
   if (statement.kind === "assign") {
     const local = rootSlot(input.mir, statement.place, slots);
-    const absences = fields?.absenceValues;
-    if (absences != null) {
+    const optionals = fields?.optionalValues;
+    if (optionals != null) {
       const base = input.mir.places[statement.place]?.base;
-      const absence = base?.kind === "local" ? absences.get(base.local) : undefined;
-      if (absence !== undefined) {
-        if (absence.statement !== statement) return bodyFrontier("An absence temporary must keep its actual selected materialization.");
-        const origins = operandOrigins(input, constants, state, absence.operand, slots, fields, reference);
+      const optional = base?.kind === "local" ? optionals.get(base.local) : undefined;
+      if (optional !== undefined) {
+        if (optional.statement !== statement) return bodyFrontier("An optional temporary must keep its actual selected materialization.");
+        const origins = operandOrigins(input, constants, state, optional.operand, slots, fields, reference);
         if (typeof origins !== "number") return origins;
         next[local] = origins;
         return { kind: "complete", value: next };

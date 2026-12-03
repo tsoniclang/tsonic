@@ -200,7 +200,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("A caught payload retains its actual typed exception binding and selected storage.");
       kind = "reference";
     } else kind = projections?.references.has(local.id) === true ? "reference" : projections?.copies?.get(local.id)?.value
-      ?? (projections?.absenceValues?.has(local.id) === true || projections?.saved?.has(local.id) === true
+      ?? (projections?.optionalValues?.has(local.id) === true || projections?.saved?.has(local.id) === true
         ? "reference-optional" : valueKind(deps, local.storage));
     const afterKind = accountFailure(account);
     if (afterKind !== null) return afterKind;
@@ -218,7 +218,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         projections = selected.value;
         hasAbsence ||= projections.includesAbsence;
         hasOptional ||= projections.includesAbsence;
-        if (projections.absenceValues?.has(local.id) === true) kind = "reference-optional";
+        if (projections.optionalValues?.has(local.id) === true) kind = "reference-optional";
       }
       if (kind === null && (storage.kind === "shape" || storage.kind === "optional"
         || storage.kind === "declared" && storage.facet === "instance")) {

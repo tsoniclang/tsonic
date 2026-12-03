@@ -999,7 +999,7 @@ export interface FlowContributionScheme {
   readonly enumerate: (input: EnumerationInput<FlowConstraint>) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<FlowConstraint> & { readonly origin: Origin;
     readonly scopeOf: () => BindingScope;
-    readonly optionalTarget: QualifiedReferencePresence | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
+    readonly optionalTarget: QualifiedOptionalDestination | null }, work: RuleWork) => Result<ContributionOutcome | DetectedFlowContribution>;
 }
 
 export interface DetectedFlowContribution extends ContributionOutcome {
@@ -1011,6 +1011,10 @@ export interface QualifiedReferencePresence {
   readonly at: NodeRef;
   readonly presence: SourceObjectFieldPresence;
 }
+
+export type QualifiedOptionalDestination =
+  | ({ readonly kind: "write" } & QualifiedReferencePresence)
+  | { readonly kind: "return"; readonly at: ItemNodeRef; readonly operand: NodeRef; readonly presence: SourceObjectFieldPresence };
 
 export interface QualifiedOperatorPresence extends QualifiedReferencePresence {
   readonly operand: 0 | 1;

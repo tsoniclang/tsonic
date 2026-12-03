@@ -1,4 +1,4 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf,
   CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
@@ -205,7 +205,7 @@ interface SavedHolding<Proof> {
 
 type HoldingProof<Proof> = Proof | SavedHolding<Proof> | null;
 
-function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId,
+function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, signature: SigId | null,
   offeredBody: BodyId | null, read: CheckedSourceObjectRead): TypeNode<CheckedPhase> | null {
   if (declaration?.kind !== "FunctionDeclaration") return null;
   const details = declaration.tsonic;
@@ -216,7 +216,7 @@ function authoredResultAnnotation(declaration: HirNode | null, identity: DefId, 
   if (endpoints.length !== 1 || !read.admit(1, 0)) return null;
   const actual = endpoints[0];
   if (actual?.role !== "api-body" || actual.declaration !== identity || actual.body !== body
-    || actual.signature !== signature || !read.admit(1, 0)) return null;
+    || signature !== null && actual.signature !== signature || !read.admit(1, 0)) return null;
   if (offeredBody === null) {
     if (!read.admit(3, 0) || declaration.asteriskToken !== null || declaration.typeParameters !== null) return null;
     const modifiers = declaration.modifiers?.nodes;
@@ -495,12 +495,44 @@ export const checkedSourceResultHoldingOf: CheckedSourceResultHoldingOf = (decla
   const body = endpoint.body;
   if (body === null) return null;
   const annotation = authoredResultAnnotation(declaration, endpoint.declaration, endpoint.signature, body, read);
-  return objectAnnotation<"reference" | "reference-optional">(annotation, result, read, "storage", () => read.typeOf(result), (syntax, alias) => {
+  const storage = referenceResultStorage(annotation, result, read);
+  return storage == null ? null : storage === "reference" ? storage : "reference-optional";
+};
+
+function referenceResultStorage(annotation: TypeNode<CheckedPhase> | null, result: TyId, read: CheckedSourceObjectRead):
+  "reference" | SourceObjectFieldPresence | null | undefined {
+  return objectAnnotation(annotation, result, read, "storage", () => read.typeOf(result), (syntax, alias) => {
     if (syntax.kind === "TypeLiteral" || syntax.kind === "InterfaceDeclaration" || syntax.kind === "ClassDeclaration") return "reference";
     if (syntax.kind !== "UnionType" || !read.admit(1, 0)) return null;
     const value = optionalObjectValue(syntax, alias, result, read, "storage", storageContainer);
-    return value?.presence == null ? null : "reference-optional";
-  }) ?? null;
+    return value == null ? value : value.presence;
+  });
+}
+
+export const checkedOptionalReferenceReturnOf: CheckedOptionalReferenceReturnOf = (body, value, annotation, from, to, read) => {
+  if (!read.admit(1, 0)) return null;
+  const { body: bodyId, owner } = body;
+  const offered = annotation.owner;
+  if (!read.admit(3 + bodyId.length + owner.length + offered.length, 0) || offered !== owner) return null;
+  const parent = value.parent;
+  if (parent === null || !read.admit(1, 0)) return null;
+  const statement = read.nodeOf({ kind: "body", value: { body: bodyId, node: parent } });
+  if (statement?.kind !== "ReturnStatement" || statement.expression !== value || !read.admit(1, 0)) return null;
+  const declaration = read.itemOf(owner);
+  const declared = authoredResultAnnotation(declaration, owner, null, bodyId, read);
+  if (declared?.id !== annotation.node) return null;
+  const storage = referenceResultStorage(declared, to, read);
+  if (storage == null || storage === "reference" || !read.admit(1, 0)) return null;
+  const operand = admittedOperand(value, read.admit);
+  if (from !== storage.present) {
+    if (operand?.kind !== "NullKeyword" && operand?.kind !== "Identifier" || operand.tsonic.role !== "value"
+      || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
+    const source = read.typeOf(from);
+    return source?.kind === "intrinsic" && source.intrinsic === "absence" ? storage : null;
+  }
+  if (operand?.kind !== "Identifier" || operand.tsonic.role !== "value" || operand.tsonic.resolution.kind !== "local"
+    || operand.tsonic.value.views.read.kind !== "available" || operand.tsonic.value.views.read.value !== from) return null;
+  return checkedSourceObjectHoldingOf(body, operand.tsonic.resolution.local, from, read) === "reference" ? storage : null;
 };
 
 type InstanceProperty = Extract<HirNode, { readonly kind: "PropertyDeclaration" }>;
