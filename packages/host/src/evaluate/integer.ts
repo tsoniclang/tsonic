@@ -100,10 +100,11 @@ function shiftCount(machine: Machine, carrier: NativePrimitive, bits: number, ri
     const law = row.law;
     if (law.kind === "fail") return integerFault(machine, law.failure, unwind, site, "invalid-shift-count");
     if (!arithmetic(machine, bits, site.origin)) return null;
-    if (law.mask < 0n || BigInt.asUintN(bits, law.mask) !== law.mask)
+    const mask = law.mask;
+    if (mask < 0n || BigInt.asUintN(bits, mask) !== mask)
       return fail("An integer shift requires its supplied mask to fit the selected carrier.", site.origin);
     if (!arithmetic(machine, bits, site.origin)) return null;
-    count &= law.mask;
+    count &= mask;
     if (!arithmetic(machine, bits, site.origin)) return null;
     if (count >= width) return fail("The supplied shift-count mask does not produce a valid count.", site.origin);
   }

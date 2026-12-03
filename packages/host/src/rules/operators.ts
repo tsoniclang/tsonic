@@ -1,7 +1,7 @@
 import type { NodeRef, Origin, TyId } from "../ids/contract.js";
 import type { HirBinaryOperator, HirUnaryOperator } from "../ir-hir/contract.js";
 import type { OperationDecision, QualifiedOperatorPresence } from "../ir-infer/contract.js";
-import type { NativeIntegerOperation, NativePrimitive, TypeEvidence } from "../ir-types/contract.js";
+import type { CheckFailure, NativeIntegerOperation, NativeIntegerPrimitive, NativeOverflow, NativePrimitive, TypeEvidence } from "../ir-types/contract.js";
 import { internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, isNativeSignedIntegerPrimitive, nativeAbsenceComparisonOf, nativeCarrierOf, readType, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -16,18 +16,31 @@ function forms(operator: HirUnaryOperator | HirBinaryOperator): { readonly unary
   }
 }
 
-function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId, family: NativeIntegerOperation,
-  named: string, occurrence: NodeRef, origin: Origin | null): Pick<OperationDecision, "result" | "execution"> {
+function requireOverflowLaw(deps: RulesDeps, carrier: NativePrimitive, family: NativeIntegerOperation,
+  named: string, occurrence: NodeRef, origin: Origin | null): NativeOverflow {
   const overflow = deps.selectedNativeFacts.integerOverflow.find(row => row.carrier === carrier && row.operation === family);
   if (overflow === undefined) {
     const action = family === "add" ? "addition" : family === "subtract" ? "subtraction" : family === "multiply" ? "multiplication"
       : family === "negate" ? "negation" : family === "left-shift" ? "left-shift overflow" : family;
     return notDecidedYet(`the actual selected native ${action} law for ${named} at ${at(occurrence)}`, origin);
   }
-  if ((family === "increment" || family === "decrement") && overflow.result !== carrier)
+  return overflow;
+}
+
+function arithmeticSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId, result: NativeIntegerPrimitive,
+  failure: CheckFailure | null): Pick<OperationDecision, "result" | "execution"> {
+  return { result: result === carrier ? type : internType(deps.types, { kind: "primitive", primitive: result }),
+    execution: failure === null ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure } };
+}
+
+function overflowSelection(deps: RulesDeps, carrier: NativePrimitive, type: TyId, family: NativeIntegerOperation,
+  named: string, occurrence: NodeRef, origin: Origin | null): Pick<OperationDecision, "result" | "execution"> {
+  const overflow = requireOverflowLaw(deps, carrier, family, named, occurrence, origin);
+  const result = overflow.result;
+  if ((family === "increment" || family === "decrement") && result !== carrier)
     return notDecidedYet(`the selected write conversion for native ${family} over ${named} at ${at(occurrence)}`, origin);
-  return { result: overflow.result === carrier ? type : internType(deps.types, { kind: "primitive", primitive: overflow.result }),
-    execution: overflow.law === "wrap" ? { kind: "pure" } : { kind: "invocation", writesStorage: false, failure: overflow.law } };
+  const law = overflow.law;
+  return arithmeticSelection(deps, carrier, type, result, law === "wrap" ? null : law);
 }
 
 export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | HirBinaryOperator, operands: readonly TypeEvidence[],
@@ -118,14 +131,16 @@ export function decideOperator(deps: RulesDeps, operator: HirUnaryOperator | Hir
       const count = deps.selectedNativeFacts.invalidShiftCount.find(row => row.carrier === carrier.primitive);
       if (count === undefined)
         return notDecidedYet(`the actual selected native shift-count law for ${named} at ${at(occurrence)}`, origin);
-      const value: Pick<OperationDecision, "result" | "execution"> = operator === "<<"
-        ? overflowSelection(deps, carrier.primitive, left.type, "left-shift", named, occurrence, origin)
-        : { result: left.type, execution: { kind: "pure" } };
-      if (count.law.kind === "fail" && value.execution.kind === "invocation" && value.execution.failure !== count.law.failure)
+      const overflow = operator === "<<" ? requireOverflowLaw(deps, carrier.primitive, "left-shift", named, occurrence, origin) : null;
+      const countLaw = count.law;
+      const countFailure = countLaw.kind === "fail" ? countLaw.failure : null;
+      const overflowLaw = overflow === null ? null : overflow.law;
+      const overflowFailure = overflowLaw === "wrap" ? null : overflowLaw;
+      if (countFailure !== null && overflowFailure !== null && overflowFailure !== countFailure)
         return notDecidedYet("distinct native shift-count and left-shift overflow continuations", origin);
+      const result = overflow === null ? carrier.primitive : overflow.result;
       return { kind: "selected", operation: { kind: "native-operator", operator, carrier: carrier.primitive },
-        operands: [left.type, right.type], result: value.result, execution: count.law.kind === "mask" ? value.execution
-          : { kind: "invocation", writesStorage: false, failure: count.law.failure } };
+        operands: [left.type, right.type], ...arithmeticSelection(deps, carrier.primitive, left.type, result, countFailure ?? overflowFailure) };
     }
     const division = operator === "/";
     const zero = (division ? deps.selectedNativeFacts.divisionByZero : deps.selectedNativeFacts.remainderByZero)
