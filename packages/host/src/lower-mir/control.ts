@@ -385,9 +385,13 @@ export function endHandler(lowering: Lowering, { scope }: Extract<Work, { readon
 
 export function endCleanup(lowering: Lowering, { scope, entry }: Extract<Work, { readonly kind: "cleanup-end" }>): boolean {
   lowering.protection = scope.outer;
-  if (lowering.state.current !== null) {
-    terminate(lowering.state, { ...siteOf(lowering.body, scope.node), kind: "cleanup-resume", entry });
-    if (scope.normal !== null) enterBlock(lowering.state, scope.normal);
+  const { state, body } = lowering;
+  const resumes = state.current !== null;
+  if (resumes) terminate(state, { ...siteOf(body, scope.node), kind: "cleanup-resume", entry });
+  const normal = scope.normal;
+  if (normal !== null) {
+    enterBlock(state, normal);
+    if (!resumes) terminate(state, { ...siteOf(body, scope.node), kind: "unreachable" });
   }
   return true;
 }

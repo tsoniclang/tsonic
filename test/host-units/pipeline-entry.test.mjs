@@ -5342,10 +5342,13 @@ test("authored finally uses one cleanup graph while preserving the exact pending
   const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
   const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
   const { accountFailure, createAccount, graphOfMir } = await import("../../packages/host/dist/dataflow/index.js");
-  for (const [statements, expected, entryCount] of [
+  for (const [statements, expected, entryCount, discardedNormal] of [
     ["try { return flag; } finally { flag = !flag; }", [false, true], 1],
     ["let result: boolean; try { if (flag) return true; result = flag; } finally { flag = !flag; } return result;", [false, true], 2],
     ["try { return flag; } finally { return !flag; }", [true, false], 1],
+    ["try { flag = !flag; } finally { return flag; }", [true, false], 1, true],
+    ["try { if (flag) return false; flag = true; } finally { return flag; }", [true, true], 2, true],
+    ["try { flag = !flag; } finally { if (flag) return flag; } return flag;", [true, false], 1],
     ["try { try { throw flag; } catch { flag = !flag; } } finally { flag = !flag; } return flag;", [false, true], 1],
     ["try { try { throw flag; } finally { flag = !flag; } } catch { return flag; }", [true, false], 1],
     ["let result: boolean; result = false; outer: while (flag) { try { if (result) break outer; continue outer; } finally { result = !result; } } return result;",
@@ -5369,6 +5372,12 @@ test("authored finally uses one cleanup graph while preserving the exact pending
     const { blocks, entries: roots } = graph.value.qualification;
     assert.deepEqual(roots.map(root => blocks[root]), body.mir.entries.map(row => row.block), statements);
     const resume = body.mir.blocks.find(row => row.terminator.kind === "cleanup-resume");
+    if (discardedNormal) {
+      const cancelled = entries.map(row => row.continuation).filter(target => body.mir.blocks[target].terminator.kind === "unreachable");
+      assert.equal(cancelled.length, 1, statements);
+      assert.equal(blocks.includes(cancelled[0]), false, statements);
+      assert.equal(resume, undefined, statements);
+    }
     if (resume !== undefined) {
       const exits = blocks.flatMap((block, point) => block === resume.id
         ? graph.value.successors[point].map(target => blocks[target]) : []);
