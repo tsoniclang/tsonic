@@ -5082,6 +5082,96 @@ test("selected iterator verifies the exact calls and each reached result arm in 
   solve(true, "signature");
 });
 
+test("an iterator cannot borrow a merged receiver binding from an equal-signature peer", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { accountFailure, createAccount, remainingWork } = await import("../../packages/host/dist/dataflow/index.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const input = analysisInput(fixture, "es2024", `
+    interface Item { done: false; value: boolean; }
+    interface Cursor<T> { next(): Item; }
+    interface Cursor<T> { contents: T; }
+    interface Stream<T> { [Symbol.iterator](): Cursor<T>; }
+    export function run(first: Stream<boolean>, second: Stream<string>): boolean {
+      for (const value of first) { if (value) return value; }
+      for (const value of second) { if (value) return value; }
+      return false;
+    }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const ready = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(ready.kind, "ok");
+  const body = [...ready.value.bodies.values()].find(row => row.owner.endsWith(";run]"));
+  const [first, second] = body.root.statements.nodes;
+  const firstPlan = first.tsonic;
+  const [selected, peer] = [firstPlan.calls.next, second.tsonic.calls.next];
+  assert.equal(selected.signature, peer.signature);
+  assert.deepEqual(selected.endpoint, peer.endpoint);
+  assert.equal(selected.bindings.classBindings.length, 1);
+  assert.equal(peer.bindings.classBindings.length, 1);
+  assert.equal(selected.bindings.classBindings[0].parameter, peer.bindings.classBindings[0].parameter);
+  assert.notEqual(selected.bindings.classBindings[0].type, peer.bindings.classBindings[0].type);
+  const types = captured.value.types;
+  const receiver = fixture.types.readSignature(types, firstPlan.calls.acquire.signature).result;
+  assert.equal(fixture.types.readType(types, receiver).kind, "merged-interface");
+  const verify = await tirFixtureBodyVerifier(verifyTir);
+  const authority = ready.value.verifierOf(input.snapshot.entryPoint);
+  assert.deepEqual(verify(authority, body), []);
+  const declaration = selected.bindings.selfBindings.at(-1).owner;
+  const maximum = input.limits.dataflow.maximumWork;
+  const ample = createAccount(input.limits.dataflow);
+  let lastAdmission;
+  const verifyAt = (input, account) => {
+    const admit = tirReadyReadAdmission(account);
+    lastAdmission = undefined;
+    return verifyTir(input, request => { lastAdmission = request; return admit(request); })(body);
+  };
+  const readingMergedGroup = definition => definition === declaration && lastAdmission?.kind === "native-signature-proof"
+    && lastAdmission.work === declaration.length;
+  let beforeSlots;
+  const observed = { ...authority, nominalOf(definition) {
+    const actual = authority.nominalOf(definition);
+    if (readingMergedGroup(definition) && beforeSlots === undefined) {
+      assert.equal(actual.kind, "merged-interface");
+      beforeSlots = maximum - remainingWork(ample);
+    }
+    return actual;
+  } };
+  assert.deepEqual(verifyAt(observed, ample), { kind: "complete", violations: [] });
+  assert.ok(beforeSlots > 0 && beforeSlots < maximum);
+  const bounded = createAccount({ ...input.limits.dataflow, maximumWork: beforeSlots });
+  let reached = false;
+  const guarded = { ...authority, nominalOf(definition) {
+    assert.equal(accountFailure(bounded), null);
+    const actual = authority.nominalOf(definition);
+    if (!readingMergedGroup(definition)) return actual;
+    reached = true;
+    const definitions = new Proxy(actual.definitions, { get(target, field) {
+      assert.notEqual(field, "0", "the next merged definition row is unread after the cut");
+      return Reflect.get(target, field);
+    } });
+    return { ...actual, definitions };
+  } };
+  const stopped = verifyAt(guarded, bounded);
+  assert.equal(reached, true);
+  assert.equal(stopped.kind, "resource-stop");
+  assert.equal(stopped.stop === accountFailure(bounded), true);
+  assert.deepEqual(stopped.stop, { kind: "resource-limit", dimension: "work", maximum: beforeSlots });
+  try {
+    first.tsonic = { ...firstPlan, calls: { ...firstPlan.calls, next: {
+      ...selected, bindings: { ...selected.bindings, classBindings: peer.bindings.classBindings },
+    } } };
+    const findings = verify(authority, body);
+    assert.equal(findings.some(finding => finding.rule === "protocol-total" && finding.detail.some(part =>
+      part.kind === "text" && part.value === "an iterator cannot substitute a peer next lexical argument")), true);
+  } finally {
+    first.tsonic = firstPlan;
+  }
+});
+
 test("indexed for-of publishes its actual native cursor, element binding and continued loop in Typed", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

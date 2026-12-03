@@ -1,11 +1,85 @@
-import type { TyId } from "../ids/contract.js";
+import type { DefId, TyId } from "../ids/contract.js";
 import type { ForInStatement, ForOfStatement, HirIteratorCall, HirIteratorRead, HirNode } from "../ir-hir/contract.js";
 import type { IteratorCallDecision } from "../ir-infer/contract.js";
 import type { ConversionDecision, TirBody, TirReadyReadAdmission, TirSemanticVerifierInput, TypedIteration, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import { typedValueOf } from "./verify-occurrences.js";
+import type { BindingScope, BindingVector, TypeBinding, TypeTerm } from "../ir-types/contract.js";
 
 type Loop = ForInStatement<TypedPhase> | ForOfStatement<TypedPhase>;
+type MergedInterface = Extract<TypeTerm, { readonly kind: "merged-interface" }>;
+
+function verifyMergedBindings<Stop extends object>(input: TirSemanticVerifierInput, lexical: MergedInterface,
+  scope: BindingScope, vector: BindingVector, pay: (work: number) => Stop | null, invalid: () => null): Stop | null {
+  const start = pay(7);
+  if (start !== null) return start;
+  const owner = scope.selfOwners.at(-1);
+  if (owner === undefined) return invalid();
+  const ownerRead = pay(owner.length);
+  if (ownerRead !== null) return ownerRead;
+  const nominal = input.nominalOf(owner);
+  const definitions = lexical.definitions;
+  const argumentsOf = lexical.arguments;
+  const classes = vector.classBindings;
+  const captures = vector.capturedBindings;
+  const capturedParameters = scope.capturedParameters;
+  if (nominal?.kind !== "merged-interface" || nominal.definitions.length !== definitions.length
+    || nominal.slots.length !== argumentsOf.length || captures.length !== capturedParameters.length
+    || scope.classParameters.length !== classes.length) return invalid();
+  let fragment = -1;
+  for (let position = 0; position < definitions.length; ++position) {
+    const row = pay(2);
+    if (row !== null) return row;
+    const offered = definitions[position];
+    const expected = nominal.definitions[position];
+    if (offered === undefined || expected === undefined) return invalid();
+    const identity = pay(offered.length + expected.length + owner.length);
+    if (identity !== null) return identity;
+    if (offered !== expected) return invalid();
+    if (offered === owner) fragment = position;
+  }
+  if (fragment < 0) return invalid();
+  const matches = (bindings: readonly TypeBinding[], position: number, parameter: DefId, type: TyId): boolean | Stop => {
+    const row = pay(3);
+    if (row !== null) return row;
+    const binding = bindings[position];
+    if (binding?.kind !== "bound") return false;
+    const offered = binding.parameter;
+    const identity = pay(offered.length + parameter.length);
+    return identity ?? (offered === parameter && binding.type === type);
+  };
+  let local = 0;
+  let captured = 0;
+  for (let position = 0; position < nominal.slots.length; ++position) {
+    const read = pay(3);
+    if (read !== null) return read;
+    const slot = nominal.slots[position];
+    const type = argumentsOf[position];
+    if (slot === undefined || type === undefined) return invalid();
+    if (slot.scope === "local") {
+      const parameter = slot.parameters[fragment];
+      if (parameter === undefined) return invalid();
+      const result = matches(classes, local, parameter, type);
+      if (result !== true) return result === false ? invalid() : result;
+      ++local;
+    } else {
+      for (let binder = 0; binder < slot.parameters.length && captured < capturedParameters.length; ++binder) {
+        const row = pay(2);
+        if (row !== null) return row;
+        const parameter = slot.parameters[binder];
+        const expected = capturedParameters[captured];
+        if (parameter === undefined || expected === undefined) return invalid();
+        const identity = pay(parameter.length + expected.length);
+        if (identity !== null) return identity;
+        if (parameter !== expected) continue;
+        const result = matches(captures, captured, parameter, type);
+        if (result !== true) return result === false ? invalid() : result;
+        ++captured;
+      }
+    }
+  }
+  return local === classes.length && captured === captures.length ? null : invalid();
+}
 
 export function hasIterationBinding(node: Loop, body: TirBody, storage: TyId): boolean {
   const bindings = node.initializer.kind === "VariableDeclarationList" ? node.initializer.declarations.nodes : null;
@@ -87,6 +161,10 @@ export function verifyIterator<Stop extends object>(input: TirSemanticVerifierIn
       if (self?.owner !== owner || (self.kind === "bound" ? self.type !== receiver : runtime?.kind !== "self" || runtime.owner !== owner))
         emit("protocol-total", node, "an iterator must retain its actual " + role + " receiver binding");
     }
+    if (lexical?.kind === "merged-interface") return verifyMergedBindings(input, lexical, declaration.scope, vector, pay, () => {
+      emit("protocol-total", node, "an iterator cannot substitute a peer " + role + " lexical argument");
+      return null;
+    });
     if (lexical?.kind === "array" || lexical?.kind === "declared") {
       const length = lexical.kind === "array" ? 1 : lexical.arguments.length;
       if (length !== vector.classBindings.length)
