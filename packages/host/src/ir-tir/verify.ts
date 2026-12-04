@@ -20,7 +20,7 @@ import { publicationMembership, sameBindingScope, sameParameterSelection, verify
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
 import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
-import { sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
 import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
@@ -47,10 +47,23 @@ function verifyAccessorUse<Stop extends object>(input: TirSemanticVerifierInput,
   };
   const owner = admit({ kind: "row" });
   if (owner !== null) return owner;
-  if (node.kind !== "PropertyAccessExpression" || original?.kind !== "PropertyAccessExpression"
+  if ((node.kind !== "PropertyAccessExpression" && node.kind !== "ElementAccessExpression")
+    || (original?.kind !== "PropertyAccessExpression" && original?.kind !== "ElementAccessExpression") || node.kind !== original.kind
     || selection?.decision.location.kind !== "accessor" || evidence?.accessors === undefined || evidence.inventory === null || members === null
     || node.expression.id !== original.expression.id || inventory.typedOfSource.get(original) !== node)
     return invalid();
+  if (original.kind === "ElementAccessExpression") {
+    const keyRead = admit({ kind: "row" });
+    if (keyRead !== null) return keyRead;
+    const key = checkedMemberKeyOf(original);
+    if (node.kind !== "ElementAccessExpression" || inventory.typedOfSource.get(original.argumentExpression) !== node.argumentExpression
+      || typedValueOf(node.argumentExpression) === null || key === null) return invalid();
+    let keyStop: Stop | null = null;
+    const order = compareAdmittedMemberKeys(key, selection.decision.key,
+      work => (keyStop ??= admit({ kind: "source-field-proof", work, records: 0 })) === null);
+    if (keyStop !== null) return keyStop;
+    if (order !== 0) return invalid();
+  }
   const payload = original.tsonic;
   const access = payload.role === "value" ? "read" : payload.role === "assignment-target" ? payload.access : null;
   const receiver = typedValueOf(node.expression);

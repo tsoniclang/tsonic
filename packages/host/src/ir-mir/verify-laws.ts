@@ -2,14 +2,14 @@ import type { ReceiverAccess } from "../ir-types/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { AccessLocation, CheckRequirement } from "../ir-infer/contract.js";
 import type { BlockId, NodeId, PlaceId, TyId } from "../ids/contract.js";
-import type { BindingPattern, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { BindingPattern } from "../ir-hir/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
 import type {
   MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStatement, MirStepRef, MirVerificationContext, MirViolationSite,
 } from "./contract.js";
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
 import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
-import type { ControlFlow, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
 import { ownershipOfMode } from "./local-ownership.js";
 import { accessorLaws } from "./verify-accessors.js";
@@ -22,7 +22,7 @@ import { accessorLaws } from "./verify-accessors.js";
 export function verifyLaws(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>, texts: WireTexts,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
-  accessors: { readonly occurrences: readonly PropertyAccessExpression<TypedPhase>[]; readonly retain: (proof: AccessorFlow) => void } | null,
+  accessors: { readonly occurrences: readonly MirAccessorSyntax[]; readonly retain: (proof: AccessorFlow) => void } | null,
   meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
@@ -115,6 +115,7 @@ export function verifyLaws(
   const handedOut = new Uint8Array(body.locals.length);
   if (accessors !== null && !admitWork(meter, 3)) return violations;
   const accessor = accessors === null ? null : accessorLaws(body, accessors.occurrences, nodes, places, control, meter);
+  if (meter.exhausted) return violations;
   const rootOf = (place: PlaceId | null): number | null => {
     if (place === null) return null;
     const location = places.get(place);

@@ -457,6 +457,68 @@ test("discarding an expression still requires its reached accessor effects", () 
   }
 });
 
+test("a named bracket accessor evaluates the actual key once between its receiver and getter", () => {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      constructor(public held: boolean) {}
+      get 0(): boolean { return this.held; }
+      set 0(next: boolean) { this.held = next; }
+    }
+    function key(flag: boolean): 0 { if (flag) throw flag; return 0; }
+    function rhs(flag: boolean): boolean { return !flag; }
+    export function run(flag: boolean): boolean {
+      try { return new Box(flag)[key(flag)] ||= rhs(flag); }
+      catch (error) { return flag; }
+    }
+  `, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const bodies = published.value.modules.flatMap(row => row.bodies);
+  const selected = bodies.find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
+  assert.ok(selected);
+  const expression = selected.tir.root.statements.nodes[0].tryBlock.statements.nodes[0].expression;
+  const access = expression.left;
+  assert.equal(access.kind, "ElementAccessExpression");
+  assert.equal(access.tsonic.selection.decision.decision.location.kind, "accessor");
+  assert.deepEqual(access.tsonic.selection.decision.decision.key,
+    { kind: "number", value: { numerator: 0n, denominator: 1n, negativeZero: false } });
+  const { blocks } = selected.mir;
+  const keyCalls = blocks.filter(row => row.terminator.kind === "call" && row.terminator.tir.node === access.argumentExpression.id);
+  assert.equal(keyCalls.length, 1);
+  const [key] = keyCalls;
+  assert.equal(key.terminator.unwind.kind, "handler");
+  const getter = blocks[key.terminator.next].terminator;
+  assert.equal(getter.kind, "call");
+  assert.equal(getter.callee.kind, "accessor");
+  assert.equal(getter.callee.role, "getter");
+  assert.equal(getter.tir.node, access.id);
+  const accessorCalls = blocks.map(row => row.terminator).filter(row => row.kind === "call" && row.callee.kind === "accessor");
+  assert.deepEqual(accessorCalls.map(call => call.callee.role), ["getter", "setter"]);
+  assert.deepEqual(accessorCalls[0].receiver, accessorCalls[1].receiver);
+
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const hir = fixture.hir;
+  const checked = capture.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const encoded = hir.printHir(checked);
+  const parsed = hir.parseHir(encoded);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(hir.printHir(parsed.value), encoded);
+  const typed = typeSourceBarrier(input, capture.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: published.value.index.types,
+    limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
+    declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
+    bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
+  assert.deepEqual(mir.verifyMir(selected.mir, context), { kind: "complete", violations: [] });
+  const skip = { ...selected.mir, blocks: blocks.map(row => row !== key ? row : { ...row,
+    terminator: { kind: "goto", origin: key.terminator.origin, tir: key.terminator.tir, target: key.terminator.next },
+  }) };
+  const omitted = mir.verifyMir(skip, context);
+  assert.equal(omitted.kind, "complete");
+  assert.equal(omitted.violations.some(finding => finding.rule === "accessor-path-exact" && finding.site.block === key.terminator.next), true);
+});
+
 test("a caught RHS failure cannot rejoin its accessor setter with the original getter and arguments", () => {
   const input = analysisInput(fixture, "sdk-minimal", `
     class Box {
@@ -614,14 +676,15 @@ test("a calculated setter consumes the real getter and RHS at native storage", a
 
 test("prefix and postfix accessor updates return the new and old value respectively", async () => {
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
-  for (const [operator, postfix] of [["increment", false], ["decrement", true]]) {
+  for (const [operator, postfix, target] of [["increment", false, "new Box(base).value"], ["decrement", true, "new Box(base).value"],
+    ["increment", false, 'new Box(base)["value"]'], ["decrement", true, 'new Box(base)["value"]']]) {
     const base = await nativeInt32Input(fixture, `
       class Box {
         constructor(public held: Native) {}
         get value(): Native { return this.held; }
         set value(next: Native) { this.held = next; }
       }
-      export function run(base: Native): Native { return ${postfix ? "new Box(base).value--" : "++new Box(base).value"}; }
+      export function run(base: Native): Native { return ${postfix ? target + "--" : "++" + target}; }
     `, true, ["run"]);
     const input = { ...base, snapshot: { ...base.snapshot, nativeFacts: { ...base.snapshot.nativeFacts,
       integerOverflow: [{ carrier: "int32", operation: operator, result: "int32", law: "wrap" }] } } };
@@ -644,6 +707,7 @@ test("prefix and postfix accessor updates return the new and old value respectiv
     const returned = blocks[setter.next].terminator;
     assert.equal(returned.kind, "return");
     assert.deepEqual(returned.value, postfix ? previous : assigned);
+    assert.equal(body.mir.constants.some(row => row.value.kind === "literal" && row.value.value.kind === "string"), false);
   }
 });
 

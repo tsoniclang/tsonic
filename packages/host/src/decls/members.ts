@@ -7,6 +7,7 @@ import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, Ch
   Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
+import { checkedMemberKeyOf } from "../ir-hir/index.js";
 import type { DeclsDeps, MemberQualificationDeps, MembersOf, MemberTypeOf, QualifyAccessorArm, QualifyIteratorCall } from "./contract.js";
 import { findAscending, finishTypeTransform, moduleOf } from "./signatures.js";
 
@@ -152,7 +153,7 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   const sourceWork = admit(2 + occurrence.body.length + operand.body.length, 1);
   if (sourceWork !== null) return stopped(sourceWork);
   const node = input.nodeOf({ kind: "body", value: occurrence });
-  if (node?.kind !== "PropertyAccessExpression" || node.id !== occurrence.node || node.origin !== selection.origin
+  if (node?.kind !== "PropertyAccessExpression" && node?.kind !== "ElementAccessExpression" || node.id !== occurrence.node || node.origin !== selection.origin
     || occurrence.body !== operand.body || (role === "getter" ? access === "write" : access === "read"))
     throw new TypeError("decls: an accessor needs the exact checked occurrence and reached role");
   const receiverWork = admit(1, 1);
@@ -165,11 +166,16 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
   const checked = node.tsonic;
   if (access === "read" ? checked.role !== "value" : checked.role !== "assignment-target" || checked.access !== access)
     throw new TypeError("decls: an accessor cannot borrow a different checked access mode");
-  const name = node.name;
-  const named = name.kind === "Identifier" ? name.tsonic : null;
-  const nameKey = named?.role === "property-name" ? named.key : null;
-  if (nameKey?.kind !== "available")
+  const nameKey = checkedMemberKeyOf(node);
+  if (nameKey === null)
     throw new TypeError("decls: an accessor requires its actual checked member selector");
+  if (node.kind === "ElementAccessExpression") {
+    const keyWork = admit(2 + occurrence.body.length, 2);
+    if (keyWork !== null) return stopped(keyWork);
+    const original = node.argumentExpression;
+    if (input.nodeOf({ kind: "body", value: { body: occurrence.body, node: original.id } }) !== original)
+      throw new TypeError("decls: a named bracket accessor needs its exact checked key operand");
+  }
   const key = selection.key;
   const checkSelector = (actual: MemberKey): ReturnType<typeof admit> => {
     let stop: ReturnType<typeof admit> = null;
@@ -178,7 +184,7 @@ export const qualifyAccessorArm: QualifyAccessorArm = (input, selection, unit) =
     if (compare !== 0) throw new TypeError("decls: an accessor cannot borrow another member's selector");
     return null;
   };
-  const selector = checkSelector(nameKey.value);
+  const selector = checkSelector(nameKey);
   if (selector !== null) return stopped(selector);
   const armWork = admit(2);
   if (armWork !== null) return stopped(armWork);

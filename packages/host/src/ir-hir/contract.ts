@@ -4121,6 +4121,7 @@ export interface HirStoragePlace {
 
 export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
 export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
+export type CheckedMemberKeyOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) => MemberKey | null;
 export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) =>
   { readonly read: TyId | null; readonly write: TyId } | null;
 export type SameCheckedMemberTarget = (receiver: NodeId, target: HirStoragePlace, access: HirStoragePlace,
@@ -4641,17 +4642,29 @@ export interface CheckedApplication extends CheckedValue, HirCoreCarrier {
   readonly application: CapturedFact<HirApplication>;
 }
 
-export type CheckedMember = HirCoreCarrier & (
-  | { readonly role: "value"; readonly value: CheckedValue;
-      readonly origins: CapturedFact<readonly MemberOrigin[]>;
-      readonly accessor: CapturedFact<HirApplication | null> }
+export interface CheckedMemberValue extends HirCoreCarrier {
+  readonly role: "value";
+  readonly value: CheckedValue;
+  readonly origins: CapturedFact<readonly MemberOrigin[]>;
+  readonly accessor: CapturedFact<HirApplication | null>;
+}
+
+export interface CheckedMemberTarget extends HirCoreCarrier {
+  readonly role: "assignment-target";
+  readonly views: HirCheckerViews;
+  readonly place: CapturedFact<HirStoragePlace>;
+  readonly access: "write" | "read-write";
+  readonly origins: CapturedFact<readonly MemberOrigin[]>;
+  readonly accessor: CapturedFact<HirApplication | null>;
+}
+
+export type CheckedMember = CheckedMemberValue | CheckedMemberTarget | (HirCoreCarrier & (
   | { readonly role: "enum-member"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
   | { readonly role: "array-extent"; readonly value: CheckedValue; readonly selectedMember: ItemNodeRef }
-  | { readonly role: "assignment-target"; readonly views: HirCheckerViews;
-      readonly place: CapturedFact<HirStoragePlace>; readonly access: "write" | "read-write";
-      readonly origins: CapturedFact<readonly MemberOrigin[]>;
-      readonly accessor: CapturedFact<HirApplication | null> }
-);
+));
+
+export type CheckedNamedElement = (CheckedMemberValue | CheckedMemberTarget) & { readonly key: MemberKey };
+export type CheckedElement = CheckedMemberValue | CheckedMemberTarget | CheckedNamedElement;
 
 export interface CheckedProtocol extends CheckedValue, HirCoreCarrier {
   readonly protocol: CapturedFact<HirProtocolFact>;
@@ -4899,7 +4912,7 @@ export interface CheckedPhase extends Phase {
   readonly SatisfiesExpression: CheckedExpression;
   readonly ConditionalExpression: CheckedExpression;
   readonly PropertyAccessExpression: CheckedMember;
-  readonly ElementAccessExpression: CheckedMember;
+  readonly ElementAccessExpression: CheckedElement;
   readonly CallExpression: CheckedApplication;
   readonly NewExpression: CheckedApplication;
   readonly MetaProperty: CheckedExpression;

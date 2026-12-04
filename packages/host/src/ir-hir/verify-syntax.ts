@@ -127,7 +127,7 @@ type HirSchemaName = HirSyntaxName | "ModuleId" | "BodyId" | "NodeId" | "TyId" |
   | "HirPointerOperationCapture" | "HirFieldBindingCapture" | "HirRecordFieldBindingCapture" | "HirRecordBindingCapture" | "HirAttributeCapture" | "HirSafetySelectionCapture" | "HirSafetyCapture"
   | "HirArgumentPassingCapture" | "HirCoreCapture" | "CheckedValue" | "CheckedExpression" | "CheckedLiteral"
   | "CheckedName" | "CheckedBinary" | "CheckedUnary" | "CheckedKeyword" | "CheckedInstantiation"
-  | "CheckedAggregate" | "CheckedApplication" | "CheckedMember" | "CheckedProtocol" | "CheckedClosure"
+  | "CheckedAggregate" | "CheckedApplication" | "CheckedMember" | "CheckedElement" | "CheckedProtocol" | "CheckedClosure"
   | "CheckedType" | "CheckedCallableType" | "CheckedFieldSelector" | "MemberStorageSelection" | "DeclarationTarget" | "CheckedCallable" | "CheckedClass" | "CheckedClassExpression"
   | "CheckedTypeAlias" | "CheckedVariable" | "CheckedPatternVariable" | "InferredStorageBound" | "CheckedEnumMember" | "EnumValueSource" | "CheckedEnum" | "CheckedNamespace"
   | "CheckedImport" | "CheckedExport" | "CheckedExportBinding" | "CheckedNamespaceExport" | "CheckedExportAssignment" | "CheckedStaticBlock"
@@ -637,6 +637,7 @@ export interface HirSchema extends HirSyntaxSchema {
   readonly CheckedAggregate: HirShapeBody;
   readonly CheckedApplication: HirShapeBody;
   readonly CheckedMember: HirShapeBody;
+  readonly CheckedElement: HirShapeBody;
   readonly CheckedProtocol: HirShapeBody;
   readonly CheckedClosure: HirShapeBody;
   readonly CheckedType: HirShapeBody;
@@ -857,7 +858,7 @@ export function createSyntaxSchema(): HirSyntaxSchema {
     SatisfiesExpression: node("SatisfiesExpression", "CheckedExpression", [["expression", "Expression"], ["type", "TypeNode"]]),
     ConditionalExpression: node("ConditionalExpression", "CheckedExpression", [["condition", "Expression"], ["questionToken", "QuestionToken"], ["whenTrue", "Expression"], ["colonToken", "ColonToken"], ["whenFalse", "Expression"]]),
     PropertyAccessExpression: node("PropertyAccessExpression", "CheckedMember", [["expression", "Expression"], ["questionDotToken", hirNullable("QuestionDotToken")], ["name", "MemberName"]]),
-    ElementAccessExpression: node("ElementAccessExpression", "CheckedMember", [["expression", "Expression"], ["questionDotToken", hirNullable("QuestionDotToken")], ["argumentExpression", "Expression"]]),
+    ElementAccessExpression: node("ElementAccessExpression", "CheckedElement", [["expression", "Expression"], ["questionDotToken", hirNullable("QuestionDotToken")], ["argumentExpression", "Expression"]]),
     CallExpression: node("CallExpression", "CheckedApplication", [["expression", "Expression"], ["questionDotToken", hirNullable("QuestionDotToken")], ["typeArguments", hirNullable(list("TypeNode"))], ["arguments", list("Expression")]]),
     NewExpression: node("NewExpression", "CheckedApplication", [["expression", "Expression"], ["typeArguments", hirNullable(list("TypeNode"))], ["arguments", hirNullable(list("Expression"))]]),
     MetaProperty: node("MetaProperty", "CheckedExpression", [["keywordToken", hirLiteral("ImportKeyword", "NewKeyword")], ["name", "Identifier"]]),

@@ -3055,6 +3055,8 @@ interface ResolvedSourceElementAccessInfoBase {
     readonly sourceDeclaration?: Node;
     readonly selectedSymbol?: Symbol;
     readonly selectedDeclaration?: Node;
+    readonly selectedReadDeclaration?: Node;
+    readonly selectedWriteDeclaration?: Node;
     readonly selectedElementIndex?: number;
     readonly writable: boolean;
     readonly writeFailure?: Diagnostic;

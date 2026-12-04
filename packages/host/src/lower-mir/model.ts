@@ -20,6 +20,12 @@ export interface CheckedWrite {
 export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" }
   | { readonly kind: "static"; readonly definition: DefId };
 
+export type MemberAccess = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+export type AccessorWrite =
+  | { readonly kind: "assignment"; readonly node: BinaryExpression<TypedPhase>;
+      readonly calculation: TypedOperation | null; readonly conditional: boolean }
+  | { readonly kind: "update"; readonly node: NodeHeader; readonly calculation: TypedOperation; readonly postfix: boolean };
+
 export type FieldWrite =
   | { readonly operation: "assignment"; readonly node: BinaryExpression<TypedPhase>; readonly read: TyId;
       readonly value: TypedValue; readonly calculation: TypedOperation | null; readonly conditional: boolean }
@@ -132,19 +138,18 @@ export type Work =
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
       readonly callee: ResolvedCallee | TirVirtualCallee; readonly direct: boolean }
-  | { readonly kind: "accessor-receiver"; readonly node: PropertyAccessExpression<TypedPhase>; readonly member: MemberSelection;
-      readonly write: { readonly kind: "assignment"; readonly node: BinaryExpression<TypedPhase>;
-        readonly calculation: TypedOperation | null; readonly conditional: boolean }
-        | { readonly kind: "update"; readonly node: NodeHeader; readonly calculation: TypedOperation; readonly postfix: boolean } | null }
-  | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: PropertyAccessExpression<TypedPhase>;
+  | { readonly kind: "accessor-receiver"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null }
+  | { readonly kind: "accessor-apply"; readonly node: MemberAccess; readonly member: MemberSelection; readonly write: AccessorWrite | null;
+      readonly receiver: PlaceId }
+  | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: MemberAccess;
       readonly receiver: PlaceId; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;
       readonly selected: TirSelectedArguments; readonly first: number; readonly count: number; readonly shared: boolean }
-  | { readonly kind: "field-read"; readonly node: NodeHeader; readonly member: MemberSelection; readonly storage: TyId;
+  | { readonly kind: "field-read"; readonly node: MemberAccess; readonly member: MemberSelection; readonly storage: TyId;
     readonly receiver: FieldReceiver }
-  | ({ readonly kind: "field-write"; readonly target: PropertyAccessExpression<TypedPhase>;
+  | ({ readonly kind: "field-write"; readonly target: MemberAccess;
       readonly member: MemberSelection; readonly storage: TyId; readonly receiver: FieldReceiver } & FieldWrite)
   | (IndexWork & { readonly kind: "index-receiver" })
   | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })

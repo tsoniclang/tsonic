@@ -4,7 +4,7 @@ import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, Sour
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
-import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
+import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import { sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
@@ -970,7 +970,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   const built = (node: HirNode): string => `a ${node.kind} read before it was typed`;
   const statementOf = (node: HirNode): Statement<TypedPhase> => requirePresent(statements[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
   const expressionOf = (node: HirNode): Expression<TypedPhase> => requirePresent(expressions[nodePosition(node.id)], failure("compiler defect", built(node), node.origin));
-  const selectedAccessors = (node: PropertyAccessExpression<CheckedPhase>, member: MemberDecision): Result<MemberSelection> => {
+  type MemberAccess = PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>;
+  const selectedAccessors = (node: MemberAccess, member: MemberDecision): Result<MemberSelection> => {
     const unit: UnitRequest = { query: "elaborateBody", key: body.body };
     const refuse = (stop: TypePublicationStop) => refuseTypeConstruction(deps.typeWork, stop, node.origin, unit);
     const open = admitTypePublicationStep(deps.typeWork, 1 + body.body.length, 1);
@@ -1051,6 +1052,31 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     values[position] = value;
     return value;
   };
+
+  const memberPayload = (node: MemberAccess, position: number): Result<TypedMember> => {
+    const { member, refinement } = members[position] ?? compilerDefect("a member access has no actual selected member decision", node.origin);
+    const selected = member.location.kind === "accessor" ? selectedAccessors(node, member) : null;
+    if (selected?.kind === "refused") return selected;
+    const selection = { kind: "decided", decision: selected?.value ?? { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
+    const checked = node.tsonic;
+    let tsonic: TypedMember;
+    if (checked.role === "assignment-target") {
+      const storage = checkedMemberStorageOf(node);
+      if (storage === null || member.write !== storage.write || storage.read !== null && member.read !== storage.read)
+        return callerDefect("a member target requires its actual selected writable type", node.origin);
+      const access: TargetAccess = storage.read === null ? { kind: "write", storage: storage.write }
+        : { kind: "read-write", storage: storage.write, read: storage.read, narrowing: null, evidenceIndex: null };
+      tsonic = { role: "assignment-target", selection, access };
+    } else {
+      if (checked.role !== "value" || member.read === null) return callerDefect("a member read requires its actual selected type", node.origin);
+      tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection };
+    }
+    read.members.add(position);
+    return { kind: "ok", value: tsonic, diagnostics: [] };
+  };
+  const declarationReceiver = (location: MemberDecision["location"] | undefined): boolean =>
+    location?.kind === "static" && location.qualifier === "name"
+    || location?.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null;
 
   const block = (node: Block<CheckedPhase>): Block<TypedPhase> => ({ ...header(node), kind: "Block", multiLine: node.multiLine, tsonic: null,
     statements: { loc: node.statements.loc, nodes: node.statements.nodes.map(statementOf) } });
@@ -1962,7 +1988,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
           const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
           if (node.tsonic.role !== "update") return notElaboratedYet("the actual checked update role", node.origin);
-          if (leaf.kind === "PropertyAccessExpression" && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
+          if ((leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression" && "key" in leaf.tsonic)
+            && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
             const storage = checkedMemberStorageOf(leaf);
             const place = leaf.tsonic.place;
             let stopped: TypePublicationStop | null = null;
@@ -1987,7 +2014,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const selected = { operation: outcome, ...valueOf(position, operation.decision.result, node.origin) };
           if (update) {
             const target = unparenthesizedExpression<TypedPhase>(operand);
-            if ((target.kind !== "Identifier" && target.kind !== "PropertyAccessExpression")
+            if ((target.kind !== "Identifier" && target.kind !== "PropertyAccessExpression"
+              && (target.kind !== "ElementAccessExpression" || !("selection" in target.tsonic)))
               || target.tsonic.role !== "assignment-target" || target.tsonic.access.kind !== "read-write")
               return callerDefect("a typed update retains its actual read-write target", node.origin);
             const { storage, read: operandType } = target.tsonic.access;
@@ -2003,11 +2031,24 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         return;
       }
       case "ElementAccessExpression":
-        if (!building) { visit(node.expression); visit(node.argumentExpression); return; }
+        if (!building) {
+          if (!declarationReceiver(members[position]?.member.location)) visit(node.expression);
+          visit(node.argumentExpression);
+          return;
+        }
+        if (node.questionDotToken !== null)
+          return callerDefect("an element access retains its actual nonoptional occurrence", node.origin);
+        if ("key" in node.tsonic) {
+          const result = memberPayload(node, position);
+          if (result.kind === "refused") return result;
+          const receiver = declarationReceiver(members[position]?.member.location)
+            ? declarationNameExpression(node.expression) : expressionOf(node.expression);
+          expressions[position] = { ...header(node), kind: node.kind, expression: receiver, questionDotToken: null,
+            argumentExpression: expressionOf(node.argumentExpression), tsonic: result.value };
+          return;
+        }
         {
           const index = indexes[position] ?? compilerDefect("an element access has no actual selected index decision", node.origin);
-          if (node.questionDotToken !== null || node.tsonic.role === "enum-member")
-            return callerDefect("a native index retains its actual nonoptional index occurrence", node.origin);
           let tsonic: TypedIndex;
           if (node.tsonic.role === "assignment-target") {
             const storage = checkedMemberStorageOf(node);
@@ -2071,38 +2112,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           return;
         }
         if (building) {
-          const { member, refinement } = members[position] ?? compilerDefect("a property access has no actual selected member decision", node.origin);
           if (node.questionDotToken !== null || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name")
             return callerDefect("a property access retains its actual checked nonoptional name", node.origin);
-          const checked = node.tsonic;
-          const selected = member.location.kind === "accessor" ? selectedAccessors(node, member) : null;
-          if (selected?.kind === "refused") return selected;
-          const selection = { kind: "decided",
-            decision: selected?.value ?? { decision: member, getter: null, setter: null } } satisfies RuleOutcome<MemberSelection>;
-          let tsonic: TypedMember;
-          if (checked.role === "assignment-target") {
-            const storage = checkedMemberStorageOf(node);
-            if (storage === null || member.write !== storage.write || storage.read !== null && member.read !== storage.read)
-              return callerDefect("a property target requires its actual selected writable type", node.origin);
-            const access: TargetAccess = storage.read === null ? { kind: "write", storage: storage.write }
-              : { kind: "read-write", storage: storage.write, read: storage.read, narrowing: null, evidenceIndex: null };
-            tsonic = { role: "assignment-target", selection, access };
-          } else {
-            if (member.read === null) return callerDefect("a property read requires its actual selected type", node.origin);
-            tsonic = { role: "value", ...valueOf(position, refinement === null ? member.read : refinement.result, node.origin, refinement), selection };
-          }
-          read.members.add(position);
-          const location = member.location;
-          const receiver = (location.kind === "static" && location.qualifier === "name") ||
-            (location.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)
+          const result = memberPayload(node, position);
+          if (result.kind === "refused") return result;
+          const { member } = members[position] ?? compilerDefect("a property access has no actual selected member decision", node.origin);
+          const receiver = declarationReceiver(member.location)
             ? declarationNameExpression(node.expression) : expressionOf(node.expression);
           expressions[position] = { ...header(node), kind: "PropertyAccessExpression", expression: receiver,
             questionDotToken: null, name: { ...header(node.name), kind: "Identifier", text: node.name.text,
-              tsonic: { role: "property-name", key: member.key } }, tsonic };
+              tsonic: { role: "property-name", key: member.key } }, tsonic: result.value };
         } else {
-          const location = members[position]?.member.location;
-          if (!(location?.kind === "static" && location.qualifier === "name") &&
-            !(location?.kind === "method" && classQualifiers?.get(nodePosition(location.call.node))?.sequenceTerminal === null)) visit(node.expression);
+          if (!declarationReceiver(members[position]?.member.location)) visit(node.expression);
         }
         return;
       case "NewExpression":
@@ -2307,7 +2328,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (variable?.kind === "contextual-literal") {
             const target = variable.target === null ? undefined : nodes[variable.target];
             const storage = variable.target === null ? null : target?.kind === "Identifier" ? names[variable.target]?.storage
-              : target?.kind === "ElementAccessExpression" ? indexes[variable.target]?.write
+              : target?.kind === "ElementAccessExpression" ? "key" in target.tsonic ? members[variable.target]?.member.write : indexes[variable.target]?.write
               : target?.kind === "PropertyAccessExpression" ? members[variable.target]?.member.write : null;
             if (storage !== variable.type)
               return callerDefect("a contextual literal must use its actual qualified assignment destination", node.origin);

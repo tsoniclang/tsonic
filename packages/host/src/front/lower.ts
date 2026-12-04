@@ -96,8 +96,8 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
       const operator = prefixOperatorOf(node.operator);
       if (operator !== "++" && operator !== "--") return null;
       const target = unparenthesizedExpression(node.operand);
-      return target.kind === "Identifier" || target.kind === "PropertyAccessExpression" ? null
-        : `${node.kind} without a selected name or property update target`;
+      return target.kind === "Identifier" || target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression" ? null
+        : `${node.kind} without a selected name or member update target`;
     }
     case "VariableDeclaration": return node.exclamationToken !== null ? "definite-assignment VariableDeclaration"
       : node.name.kind !== "Identifier" && node.initializer === null ? "pattern VariableDeclaration" : null;
@@ -876,7 +876,7 @@ function expression(lowering: Lowering, node: Hir.Expression<Syntax>): Hir.Expre
   return lowering.expressions.get(node.id) ?? throwInvariant(invariant("An expression is not completed before its containing node."));
 }
 
-function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpression<Checked>,
+function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>,
   selected: RawPropertyUse, form: RawTypeForm | null, readOrigins: readonly MemberOrigin[],
   writeOrigins: readonly MemberOrigin[]): ConversionResult<void> {
   if (selected.callCallee || selected.nativeExtent !== null || form === null
@@ -948,18 +948,27 @@ function checkedProperty(lowering: Lowering, node: Hir.PropertyAccessExpression<
     tsonic: selected.extent === null ? tsonic : { core: common.core, role: "array-extent", value, selectedMember: selected.extent } };
 }
 
-function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax>, value: Hir.CheckedValue,
-  access: "read" | "write" | "read-write"): ConversionResult<Hir.PropertyAccessExpression<Checked>> {
+function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax> | Hir.ElementAccessExpression<Syntax>, value: Hir.CheckedValue,
+  access: "read" | "write" | "read-write"): ConversionResult<Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>> {
   const readFact = value.views.read;
   const selected = lowering.memberUses.get(node.id);
   const missing: Hir.CapturedFact<never> = readFact.kind === "unavailable" && readFact.reason === "checker-error" ? readFact
     : { kind: "unavailable", reason: "not-provided", causes: [] };
-  if (selected === undefined) return { kind: "complete", value: checkedProperty(lowering, node, value, access,
-    { key: missing, origins: missing, accessor: missing, place: missing, extent: null }) };
+  if (selected === undefined) {
+    if (node.kind !== "PropertyAccessExpression") return throwInvariant(invariant("An element member requires its actual selected property."));
+    return { kind: "complete", value: checkedProperty(lowering, node, value, access,
+      { key: missing, origins: missing, accessor: missing, place: missing, extent: null }) };
+  }
   if (selected.kind !== "property") return throwInvariant(invariant("An enum member is not a structural property use."));
   if (selected.receiver.module !== lowering.raw.module || selected.receiver.node !== node.expression.id
     || selected.access !== access || selected.optionalChain || selected.chainContinuation || selected.arms.length !== 1)
     throw new TypeError("front: a member use requires its actual receiver, access and selected arm");
+  if (node.kind === "ElementAccessExpression") {
+    const paid = admitTypePublicationStep(lowering.typeWork, 2);
+    if (paid !== null) return paid;
+    if (!sameSource(selected.key, { module: lowering.raw.module, node: node.argumentExpression.id }) || selected.nativeExtent !== null)
+      return throwInvariant(invariant("A named bracket access requires its actual executable key."));
+  } else if (selected.key !== null) return throwInvariant(invariant("A dot selection does not have an executable key."));
   const arm = selected.arms[0];
   if (arm?.kind !== "member" || arm.receiver !== selected.receiverComponent)
     throw new TypeError("front: a property use requires its actual selected member arm");
@@ -1035,9 +1044,20 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
   lowering.memberUses.delete(node.id);
   const accessor = readOrigins.length !== 0 && member.readKind === "accessor"
     || selected.writeDeclarations.some(declaration => member.setters.some(setter => setter.module === declaration.module && setter.node === declaration.node));
-  const actual = checkedProperty(lowering, node, value, access, { key: { kind: "available", value: key.value },
-    origins: { kind: "available", value: access === "write" ? writeOrigins : readOrigins }, accessor: accessor
-      ? { kind: "unavailable", reason: "incomplete-association", causes: [] } : { kind: "available", value: null }, place, extent });
+  const origins = { kind: "available", value: access === "write" ? writeOrigins : readOrigins } satisfies Hir.CapturedFact<readonly MemberOrigin[]>;
+  const application: Hir.CapturedFact<Hir.HirApplication | null> = accessor
+    ? { kind: "unavailable", reason: "incomplete-association", causes: [] } : { kind: "available", value: null };
+  let actual: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>;
+  if (node.kind === "PropertyAccessExpression") actual = checkedProperty(lowering, node, value, access,
+    { key: { kind: "available", value: key.value }, origins, accessor: application, place, extent });
+  else {
+    const core = coreOf(lowering, node.id);
+    const common = { core, key: key.value, origins, accessor: application };
+    const tsonic: Hir.CheckedElement = access === "read" ? { ...common, role: "value", value }
+      : { ...common, role: "assignment-target", views: value.views, access, place };
+    actual = { ...headerOf(node), kind: node.kind, questionDotToken: null, expression: expression(lowering, node.expression),
+      argumentExpression: expression(lowering, node.argumentExpression), tsonic };
+  }
   const captured = receiverRow.form;
   const retained = retainArrayMember(lowering, actual, selected,
     captured.kind === "available" ? captured.value : null, readOrigins, writeOrigins);
@@ -1045,7 +1065,7 @@ function memberUse(lowering: Lowering, node: Hir.PropertyAccessExpression<Syntax
 }
 
 function indexedUse(lowering: Lowering, node: Hir.ElementAccessExpression<Syntax>, value: Hir.CheckedValue):
-  ConversionResult<Hir.CheckedMember> {
+  ConversionResult<Hir.CheckedElement> {
   const access = lowering.assignmentTargets.get(node.id) ?? "read";
   const selected = lowering.memberUses.get(node.id);
   const missing: Hir.CapturedFact<never> = value.views.read.kind === "unavailable" && value.views.read.reason === "checker-error"
@@ -1256,7 +1276,9 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const core = coreOf(lowering, node.id);
       const update = operator === "++" || operator === "--";
       const leaf = update ? unparenthesizedExpression<Checked>(operand) : null;
-      const target = (leaf?.kind === "Identifier" || leaf?.kind === "PropertyAccessExpression") && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write"
+      const target = (leaf?.kind === "Identifier" || leaf?.kind === "PropertyAccessExpression"
+        || leaf?.kind === "ElementAccessExpression" && "key" in leaf.tsonic)
+        && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write"
         ? leaf.tsonic.place : null;
       const checked = { core, value: value.value };
       const tsonic: Hir.CheckedUnary = !update ? { ...checked, role: "value" } : {
@@ -1384,6 +1406,9 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
         tsonic: aggregate } };
     }
     case "ElementAccessExpression": {
+      const use = lowering.memberUses.get(node.id);
+      if (use?.kind === "property" && use.arms[0]?.kind === "member")
+        return memberUse(lowering, node, value.value, lowering.assignmentTargets.get(node.id) ?? "read");
       const selected = indexedUse(lowering, node, value.value);
       if (selected.kind !== "complete") return selected;
       return { kind: "complete", value: { ...headerOf(node), kind: node.kind, expression: expression(lowering, node.expression),

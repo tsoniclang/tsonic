@@ -271,6 +271,8 @@ export interface HirReadGroup7 {
   readonly checkedComputedProperty: HirReader<Hir.CheckedComputedProperty>;
 }
 export interface HirReadGroup8 {
+  readonly elementValue: HirReader<Hir.CheckedNamedElement>;
+  readonly elementTarget: HirReader<Hir.CheckedNamedElement>;
   readonly arrayExtent: HirReader<Extract<Hir.CheckedMember, { readonly role: "array-extent" }>>;
   readonly record_240: HirReader<{ readonly core: Hir.HirCoreCapture; readonly role: "value"; readonly value: Hir.CheckedValue; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>;
   readonly record_241: HirReader<{ readonly kind: "available"; readonly value: Hir.HirApplication | null; }>;

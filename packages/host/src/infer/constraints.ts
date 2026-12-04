@@ -8,7 +8,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
-import { sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedMemberKeyOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -379,7 +379,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         const sequence = node.kind === "BinaryExpression" && node.tsonic.role === "sequence";
         if (frame.node.kind === "BinaryExpression" && (compound || frame.node.tsonic.role === "arithmetic" || frame.node.tsonic.role === "comparison")
           || frame.node.kind === "PrefixUnaryExpression" || frame.node.kind === "PostfixUnaryExpression" || frame.node.kind === "VoidExpression"
-          || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression" || frame.node.kind === "ElementAccessExpression"
+          || frame.node.kind === "CallExpression" || frame.node.kind === "NewExpression"
+          || frame.node.kind === "ElementAccessExpression" && (!("key" in frame.node.tsonic) || frame.node.tsonic.role === "value")
           || frame.node.kind === "PropertyAccessExpression" && (frame.node.tsonic.role === "value" || frame.node.tsonic.role === "array-extent")) {
           const diagnostic = allocate(walk, { kind: "local", local: null, occurrence: refOf(walk, frame.node) });
           if (diagnostic !== null) return refused(diagnostic);
@@ -1149,9 +1150,9 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     walk.typeOf.set(node.id, type.value);
   }
   else if (node.kind === "ObjectLiteralExpression") objectConstruction(walk, node);
-  else if (node.kind === "ElementAccessExpression") {
+  else if (node.kind === "ElementAccessExpression" && !("key" in node.tsonic)) {
     const selected = node.tsonic;
-    if (selected.role === "enum-member" || selected.role === "array-extent" || node.questionDotToken !== null)
+    if (node.questionDotToken !== null)
       return notInferredYet(PORT, "this selected element access", node.origin);
     const access = selected.role === "value" ? "read" : selected.access;
     const checked = selected.role === "value" ? selected.value.views.read : null;
@@ -1170,8 +1171,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       { type: result, node, component: { kind: "body", value: occurrence } });
     walk.typeOf.set(node.id, result);
   }
-  else if (node.kind === "PropertyAccessExpression") {
-    if (node.tsonic.role === "array-extent") {
+  else if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
+    if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "array-extent") {
       const occurrence = refOf(walk, node);
       const receiver = typeAt(walk, node.expression);
       const result = present(walk.operators.get(node.id), "the actual native extent result position");
@@ -1182,7 +1183,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.typeOf.set(node.id, result);
       return undefined;
     }
-    if (node.tsonic.role === "enum-member") {
+    if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "enum-member") {
       const declaration = node.tsonic.selectedMember;
       const member = walk.generation.deps.itemOf(declaration.owner);
       if (member.kind !== "EnumMember" || member.id !== declaration.node)
@@ -1190,11 +1191,14 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       walk.typeOf.set(node.id, enumValueType(walk, member, declaration.owner));
       return undefined;
     }
-    const access = node.tsonic.role === "value" ? methodCallee === undefined ? "read" : "call" : node.tsonic.access;
+    const selected = node.tsonic;
+    if (selected.role !== "value" && selected.role !== "assignment-target")
+      return callerDefect(PORT, "a member selection requires its actual read or write role");
+    const access = selected.role === "value" ? methodCallee === undefined ? "read" : "call" : selected.access;
     const storage = access === "read" || access === "call" ? null : checkedMemberStorageOf(node);
-    if (node.questionDotToken !== null || node.tsonic.origins.kind !== "available"
-      || access !== "read" && access !== "call" && storage === null
-      || node.name.kind !== "Identifier" || node.name.tsonic.role !== "property-name" || node.name.tsonic.key.kind !== "available")
+    const key = checkedMemberKeyOf(node);
+    if (node.questionDotToken !== null || selected.origins.kind !== "available"
+      || access !== "read" && access !== "call" && storage === null || key === null)
       return notInferredYet(PORT, "the actual checked member key and declaration origins", node.origin);
     const result = storage === null ? present(walk.operators.get(node.id), "the actual member result position")
       : storage.read ?? storage.write;
@@ -1202,7 +1206,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const occurrence = refOf(walk, node);
     walk.generation.selectionContexts.push({ kind: "member", occurrence, origin: node.origin, method: methodCallee ?? null });
     walk.draft.constraints.push({ kind: "member", occurrence, receiver,
-      key: node.name.tsonic.key.value, access, result, origins: node.tsonic.origins.value, bindings: walk.draft.bindings });
+      key, access, result, origins: selected.origins.value, bindings: walk.draft.bindings });
     walk.draft.evidence.push({ type: receiver, node: node.expression, component: { kind: "body", value: refOf(walk, node.expression) } },
       { type: result, node, component: { kind: "body", value: refOf(walk, node) } });
     walk.typeOf.set(node.id, result);
@@ -1214,7 +1218,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
       const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
       if (node.tsonic.role !== "update") return notInferredYet(PORT, "the actual checked update role", node.origin);
-      if (leaf.kind === "PropertyAccessExpression" && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
+      if ((leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression" && "key" in leaf.tsonic)
+        && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
         const storage = checkedMemberStorageOf(leaf);
         const place = leaf.tsonic.place;
         const { deps, group } = walk.generation;

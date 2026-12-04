@@ -373,7 +373,7 @@ export interface AccessorFlow {
   readonly completionAt: (terminator: MirTerminator) => number | undefined;
   readonly branches: ReadonlyMap<MirTerminator, { readonly fact: number; readonly target: number;
     readonly completed: number; readonly bypass: number }>;
-  readonly resets: ReadonlyMap<MirTerminator, number>;
+  readonly resets: ReadonlyMap<MirTerminator, readonly number[]>;
 }
 
 /** What one block contributes, and what the forward reading knows of it. */
@@ -558,8 +558,12 @@ export function verifyStorage(
       const required = accessor.completionAt(terminator);
       if (meter.exhausted) return [];
       if (required !== undefined) requireFact(accessorStart + required, terminalSite);
-      const reset = accessor.resets.get(terminator);
-      if (reset !== undefined && !mark(accessorStart + reset, false)) return [];
+      const resets = accessor.resets.get(terminator);
+      if (resets !== undefined) for (let position = 0; position < resets.length; position += 1) {
+        if (!admitWork(meter, 1)) return [];
+        const reset = resets[position];
+        if (reset !== undefined && !mark(accessorStart + reset, false)) return [];
+      }
       const branch = accessor.branches.get(terminator);
       const written = accessor.writes.get(terminator);
       const completed = accessor.completion.get(terminator);
@@ -1434,7 +1438,8 @@ export function verifyValues(
           if (!signatureReference(endpoint.signature, site) || !signatureReference(application.signature, site)) return result;
           const signature = context.types.signatures[application.signature];
           const source = sourceNode?.node;
-          const receiver = source?.kind === "PropertyAccessExpression" ? source.expression : undefined;
+          const receiver = source?.kind === "PropertyAccessExpression" || source?.kind === "ElementAccessExpression"
+            ? source.expression : undefined;
           const value = receiver?.tsonic;
           if (terminator.receiver?.kind !== "place" || value == null || !("convertedType" in value))
             report("call-receiver-exact", site);

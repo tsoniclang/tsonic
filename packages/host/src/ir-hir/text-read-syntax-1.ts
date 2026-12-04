@@ -89,7 +89,8 @@ export function createSyntaxGroup1(readers: () => HirTextReaders): ReadonlyMap<s
       const field_expression = read("expression", readers().syntax_2);
       const field_questionDotToken = read("questionDotToken", unionReader<Hir.QuestionDotToken<Hir.CheckedPhase> | null>(() => [readers().scalar_null, readers().syntax_17]));
       const field_argumentExpression = read("argumentExpression", readers().syntax_2);
-      const field_tsonic = read("tsonic", unionReader<Hir.CheckedMember>(() => [readers().record_240, readers().record_242]));
+      const field_tsonic = read("tsonic", unionReader<Hir.CheckedElement>(() =>
+        [readers().record_240, readers().record_242, readers().elementValue, readers().elementTarget]));
       return { fields: [field_id, field_origin, field_parent, field_flags, field_loc, field_expression, field_questionDotToken, field_argumentExpression, field_tsonic], value: () => ({ kind: "ElementAccessExpression", id: field_id.value(), origin: field_origin.value(), parent: field_parent.value(), flags: field_flags.value(), loc: field_loc.value(), expression: field_expression.value(), questionDotToken: field_questionDotToken.value(), argumentExpression: field_argumentExpression.value(), tsonic: field_tsonic.value() }) };
     }, value => ({ kind: "ElementAccessExpression", value }), accept)],
     ["EmptyStatement", accept => syntaxRecord<Hir.EmptyStatement<Hir.CheckedPhase>>(read => {

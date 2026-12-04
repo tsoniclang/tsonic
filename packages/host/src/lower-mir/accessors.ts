@@ -1,17 +1,17 @@
 import { requirePresent } from "../diag/index.js";
 import type { PlaceId } from "../ids/contract.js";
-import type { NodeHeader, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { NodeHeader } from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
 import type { MirCallArgument } from "../ir-mir/contract.js";
 import type { MemberSelection, TypedPhase } from "../ir-tir/contract.js";
 import { unwindToHandler } from "./bindings.js";
 import { enterShortCircuit } from "./control.js";
-import type { Lowering, Work } from "./model.js";
+import type { AccessorWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, failure, siteOf, workNode } from "./model.js";
 import { held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
 import { enterBlock, newBlock, terminate } from "./state.js";
 
-function emitAccessor(lowering: Lowering, node: PropertyAccessExpression<TypedPhase>, member: MemberSelection,
+function emitAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection,
   role: "getter" | "setter", receiver: PlaceId, arguments_: readonly MirCallArgument[], destination: PlaceId | null,
   continuation: NodeHeader): boolean {
   const application = member[role];
@@ -36,6 +36,17 @@ export function finishAccessorReceiver(lowering: Lowering, pending: Extract<Work
   const receiver = original.kind === "ThisKeyword" && subject.operand.kind === "place"
     ? subject.operand.place : holdReceiver(lowering, subject);
   if (receiver === null) return false;
+  if (node.kind === "ElementAccessExpression") {
+    const key = node.argumentExpression;
+    lowering.work.push({ kind: "accessor-apply", node, member, write, receiver },
+      { kind: "discard", node: key, read: null }, { kind: "expression", node: key });
+    return true;
+  }
+  return applyAccessor(lowering, node, member, write, receiver);
+}
+
+export function applyAccessor(lowering: Lowering, node: MemberAccess, member: MemberSelection, write: AccessorWrite | null,
+  receiver: PlaceId): boolean {
   const site = siteOf(lowering.body, node);
   if (write === null) {
     const next = requirePresent(lowering.work.at(-1), failure("a getter has no consumer", node.origin));

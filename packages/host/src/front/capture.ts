@@ -3882,6 +3882,7 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
 }
 
 type CheckedMember = Extract<ResolvedSourcePropertyAccessInfo, { readonly kind: "member" }>;
+type CheckedMemberAccess = CheckedMember | ResolvedSourceElementAccessInfo;
 
 function capturedIndexUse(scope: CaptureScope, occurrence: RawNodeRef, info: ResolvedSourceElementAccessInfo,
   declaration: Node, viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null):
@@ -3963,7 +3964,7 @@ function isNativeArrayExtent(scope: CaptureScope, info: CheckedMember, primary: 
   return actualOwner !== undefined && actualOwner === scope.checker.getTypeSymbol(scope.shape.getTypeReferenceTarget(receiver));
 }
 
-function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMember,
+function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: CheckedMemberAccess,
   viewRead: { readonly position: RawComponentId; readonly answer: ResolvedSourceTypeInfo } | null): RawMemberUse | null {
   const selector = scope.fieldSelectors?.get(occurrence.node);
   if (selector !== undefined) {
@@ -3977,14 +3978,21 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
       return layoutSyntaxFault(scope, actual, "A physical field selector must read its own authored formal.");
     }
   }
-  if (info.optionalChain || info.selectedIndex !== undefined)
+  if (info.optionalChain || "selectedIndex" in info && info.selectedIndex !== undefined)
     throw new TypeError("front: selected optional or index-backed property transport is not implemented");
   const receiver = referenceTo(scope, scope.program, info.receiver.expression);
   if (scope.meter.refusal !== null) return null;
   if (receiver === null) return throwInvariant(invariant("A selected member receiver requires its actual source occurrence."));
+  let key: RawNodeRef | null = null;
+  if ("argument" in info) {
+    if (!admit(scope, "edges")) return null;
+    key = referenceTo(scope, scope.program, info.argument.expression);
+    if (scope.meter.refusal !== null) return null;
+    if (key === null) return throwInvariant(invariant("A named bracket selection requires its actual source key operand."));
+  }
   const selectedMember = info.selectedDeclaration;
   const ast = scope.checked.ast;
-  if (selectedMember !== undefined && ast.kindName(selectedMember) === "KindEnumMember"
+  if (key === null && selectedMember !== undefined && ast.kindName(selectedMember) === "KindEnumMember"
       && ast.kindName(info.receiver.expression) === "KindIdentifier" && info.accessMode === "read" && !info.callCallee) {
     if (!admit(scope, "edges")) return null;
     const parent = ast.parent(selectedMember);
@@ -4096,9 +4104,9 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
   const readDeclarations = readDeclaration === null ? [] : [readDeclaration];
   const writeDeclarations = writeDeclaration === null ? [] : [writeDeclaration];
-  const nativeExtent = selector === undefined && isNativeArrayExtent(scope, info, primary, member.key) ? selected : null;
+  const nativeExtent = !("argument" in info) && selector === undefined && isNativeArrayExtent(scope, info, primary, member.key) ? selected : null;
   if (scope.meter.refusal !== null) return null;
-  return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key: null, access: info.accessMode, callCallee: info.callCallee,
+  return { kind: "property", occurrence, receiver, receiverComponent, receiverType, key, access: info.accessMode, callCallee: info.callCallee,
     optionalChain: info.optionalChain, chainContinuation: false, selectedDeclaration: selected,
     selectedDeclarations: member.declarations, readDeclarations, writeDeclarations, read, write, nativeExtent,
     arms: [{ kind: "member", receiver: receiverComponent, member,
@@ -7252,6 +7260,14 @@ function captureRawModule(deps: CaptureDeps, program: CheckedProgram, module: Mo
             const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
             const use = capturedIndexUse(scope, reference, selected, declaration, sameRead ? { position: readPosition, answer } : null);
             if (use === null) break;
+            if (sameRead) sharedRead = use.read;
+            memberUses.push(use);
+          } else if (selected.property !== null && !selected.optionalChain && declaration !== undefined
+            && scope.checked.ast.kindName(declaration) !== "KindEnumMember") {
+            const sameRead = answer.causes.length === 0 && selected.sourceReadType === answer.type;
+            const use = capturedMemberUse(scope, reference, selected, sameRead ? { position: readPosition, answer } : null);
+            if (use === null) break;
+            if (use.kind !== "property") return throwInvariant(invariant("A named bracket selection retains its member result."));
             if (sameRead) sharedRead = use.read;
             memberUses.push(use);
           } else if (selected.callCallee && selected.sourceReadType === answer.type && answer.causes.length === 0)

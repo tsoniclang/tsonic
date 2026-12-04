@@ -1,4 +1,4 @@
-import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
+import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedClassBaseSourceOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
@@ -1310,15 +1310,21 @@ export const checkedSourceBindingFieldOf: CheckedSourceBindingFieldOf = (body, e
   return heldObjectOperand(body, receiver, read, select);
 };
 
+export const checkedMemberKeyOf: CheckedMemberKeyOf = access => access.kind === "ElementAccessExpression" ? "key" in access.tsonic ? access.tsonic.key : null
+  : access.name.kind === "Identifier" && access.name.tsonic.role === "property-name" && access.name.tsonic.key.kind === "available"
+    ? access.name.tsonic.key.value : null;
+
 export const checkedMemberStorageOf: CheckedMemberStorageOf = access => {
   const target = access.tsonic;
   if (target.role !== "assignment-target" || target.place.kind !== "available" || access.questionDotToken !== null) return null;
   const { base, step, read, write } = target.place.value;
   if (base.kind !== "receiver" || base.node !== access.expression.id || write.kind !== "available" || write.value === null) return null;
-  if (access.kind === "ElementAccessExpression") {
+  const key = checkedMemberKeyOf(access);
+  if (access.kind === "ElementAccessExpression" && key === null) {
     if (step?.kind !== "index" || step.expression !== access.argumentExpression.id) return null;
-  } else if (step?.kind !== "member" || access.name.kind !== "Identifier" || access.name.tsonic.role !== "property-name"
-    || access.name.tsonic.key.kind !== "available" || compareMemberKeys(step.key, access.name.tsonic.key.value) !== 0) return null;
+  } else {
+    if (step?.kind !== "member" || key === null || compareMemberKeys(step.key, key) !== 0) return null;
+  }
   return target.access === "read-write"
     ? read.kind === "available" ? { read: read.value, write: write.value } : null
     : read.kind === "unavailable" && read.reason === "not-provided" ? { read: null, write: write.value } : null;

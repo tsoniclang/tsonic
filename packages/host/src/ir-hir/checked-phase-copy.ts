@@ -3,7 +3,7 @@ import type {
   CapturedFact, CheckedClosure, CheckedContentImage, CheckedEnum, CheckedEnumMember, CheckedExport, CheckedExportAssignment, CheckedExportBinding, CheckedImport, CheckedModule,
   CheckedNamespace, CheckedNamespaceExport, CheckedProperty, CheckedStaticBlock, CheckedAggregate, CheckedApplication, CheckedBinary, CheckedBinding, CheckedBindingList, CheckedCallable,
   CheckedCallableType, CheckedClass, CheckedClassExpression, CheckedDeclarationFacts, CheckedExpression, CheckedFieldSelector, CheckedInstantiation, CheckedIteration,
-  CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
+  CheckedElement, CheckedKeyword, CheckedLiteral, CheckedMember, CheckedName, CheckedPhase, CheckedProjection, CheckedProtocol, CheckedType,
   CheckedTypeAlias, CheckedTypeParameter, CheckedUnary, CheckedValue, CheckedVariable, CheckedPatternVariable, CopyCheckedContent, CopyCheckedModule, HirApplication,
   HirArgument, HirAuthoredOffers, HirBody, HirCandidate, HirCandidateList, HirCheckerViews, HirConstructSelection, HirCoreCapture, HirCoreCarrier, HirDiagnosticRoot,
   HirLocal, HirMemoryFieldCapture, HirMemoryGeometryCapture, HirMemoryLayoutCapture, HirObservationCapture,
@@ -250,18 +250,22 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
       following(captured(row.application, application), application => copied({ ...ready, core, application })))));
   }
 
-  function member(row: CheckedMember): SyntaxCopyResult<CheckedMember, Stop> {
-    return admit(4, 1, () => following(project.core(row.core), core => {
+  function member(row: CheckedElement): SyntaxCopyResult<CheckedElement, Stop>;
+  function member(row: CheckedMember): SyntaxCopyResult<CheckedMember, Stop>;
+  function member(row: CheckedMember | CheckedElement): SyntaxCopyResult<CheckedMember | CheckedElement, Stop> {
+    const hasKey = "key" in row;
+    return admit(hasKey ? 5 : 4, 1, () => following(project.core(row.core), core => {
       if (row.role === "enum-member" || row.role === "array-extent") return following(valueFields(row.value), value =>
         copied({ role: row.role, core, value, selectedMember: row.selectedMember }));
-      return following(captured(row.accessor, optional(application)), (accessor): SyntaxCopyResult<CheckedMember, Stop> => {
+      return following(captured(row.accessor, optional(application)), (accessor): SyntaxCopyResult<CheckedMember | CheckedElement, Stop> => {
         const origins = row.origins;
+        const key = hasKey ? { key: row.key } : null;
         switch (row.role) {
           case "value": return admit(1, 0, () => following(valueFields(row.value), value =>
-            copied({ role: "value", core, accessor, origins, value })));
+            copied({ role: "value", core, accessor, origins, value, ...key })));
           case "assignment-target": return admit(3, 0, () => following(views(row.views), views =>
             following(captured(row.place, storage), place =>
-              copied({ role: "assignment-target", core, accessor, origins, views, place, access: row.access }))));
+              copied({ role: "assignment-target", core, accessor, origins, views, place, access: row.access, ...key }))));
         }
       });
     }));
@@ -546,7 +550,7 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     ConstructorTypeNode: ready(callableType),
     Decorator: ready(copied),
     DeleteExpression: ready(expression<CheckedExpression>(5)),
-    ElementAccessExpression: ready(member),
+    ElementAccessExpression: ready(row => member(row)),
     EnumDeclaration: ready(declaration<CheckedEnum>(7)),
     EnumMember: ready(enumMember),
     ExportAssignment: ready(declaration<CheckedExportAssignment>(5)),

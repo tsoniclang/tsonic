@@ -13,19 +13,20 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
     return { fields: [core, role, value, selectedMember],
       value: () => ({ core: core.value(), role: role.value(), value: value.value(), selectedMember: selectedMember.value() }) };
   });
-  const record_240 = recordReader<{ readonly core: Hir.HirCoreCapture; readonly role: "value"; readonly value: Hir.CheckedValue; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>("CheckedMember", read => {
+  const memberValue = (read: ReadField) => {
       const field_core = read("core", readers().record_84);
       const field_role = read("role", readers().literal_93);
       const field_value = read("value", readers().record_140);
       const field_origins = read("origins", unionReader<Hir.CapturedFact<readonly Types.MemberOrigin[]>>(() => [readers().record_161, readers().record_10]));
       const field_accessor = read("accessor", unionReader<Hir.CapturedFact<Hir.HirApplication | null>>(() => [readers().record_241, readers().record_10]));
       return { fields: [field_core, field_role, field_value, field_origins, field_accessor], value: () => ({ core: field_core.value(), role: field_role.value(), value: field_value.value(), origins: field_origins.value(), accessor: field_accessor.value() }) };
-    });
+  };
+  const record_240 = recordReader<Hir.CheckedMemberValue>("CheckedMember", memberValue);
   const record_241 = recordReader<{ readonly kind: "available"; readonly value: Hir.HirApplication | null; }>("available", read => {
       const field_value = read("value", unionReader<Hir.HirApplication | null>(() => [readers().scalar_null, unionReader<Hir.HirApplication>(() => [readers().record_220, readers().record_226, readers().record_227, readers().record_228])]));
       return { fields: [field_value], value: () => ({ kind: "available", value: field_value.value() }) };
     });
-  const record_242 = recordReader<{ readonly core: Hir.HirCoreCapture; readonly role: "assignment-target"; readonly views: Hir.HirCheckerViews; readonly place: Hir.CapturedFact<Hir.HirStoragePlace>; readonly access: "read-write" | "write"; readonly origins: Hir.CapturedFact<readonly Types.MemberOrigin[]>; readonly accessor: Hir.CapturedFact<Hir.HirApplication | null> }>("CheckedMember", read => {
+  const memberTarget = (read: ReadField) => {
       const field_core = read("core", readers().record_84);
       const field_role = read("role", readers().literal_114);
       const field_views = read("views", readers().record_141);
@@ -34,7 +35,20 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       const field_origins = read("origins", unionReader<Hir.CapturedFact<readonly Types.MemberOrigin[]>>(() => [readers().record_161, readers().record_10]));
       const field_accessor = read("accessor", unionReader<Hir.CapturedFact<Hir.HirApplication | null>>(() => [readers().record_241, readers().record_10]));
       return { fields: [field_core, field_role, field_views, field_place, field_access, field_origins, field_accessor], value: () => ({ core: field_core.value(), role: field_role.value(), views: field_views.value(), place: field_place.value(), access: field_access.value(), origins: field_origins.value(), accessor: field_accessor.value() }) };
-    });
+  };
+  const record_242 = recordReader<Hir.CheckedMemberTarget>("CheckedMember", memberTarget);
+  const elementKey = (read: ReadField) => read("key", unionReader<Types.MemberKey>(() =>
+    [readers().record_35, readers().record_61, readers().record_63]));
+  const elementValue = recordReader<Hir.CheckedNamedElement>("CheckedNamedElement", read => {
+    const member = memberValue(read);
+    const key = elementKey(read);
+    return { fields: [...member.fields, key], value: () => ({ ...member.value(), key: key.value() }) };
+  });
+  const elementTarget = recordReader<Hir.CheckedNamedElement>("CheckedNamedElement", read => {
+    const member = memberTarget(read);
+    const key = elementKey(read);
+    return { fields: [...member.fields, key], value: () => ({ ...member.value(), key: key.value() }) };
+  });
   const record_243 = recordReader<Hir.NodeList<Hir.EnumMember<Hir.CheckedPhase>>>("NodeList", read => {
       const field_loc = read("loc", readers().record_81);
       const field_nodes = read("nodes", sequenceReader(readers().syntax_26));
@@ -316,5 +330,5 @@ export function createReadGroup8(readers: () => HirTextReaders): HirReadGroup8 {
       const field_nodes = read("nodes", sequenceReader(readers().syntax_50));
       return { fields: [field_loc, field_nodes], value: () => ({ loc: field_loc.value(), nodes: field_nodes.value() }) };
     });
-  return { arrayExtent, record_240, record_241, record_242, record_243, record_244, record_245, record_246, record_248, record_249, record_250, record_251, record_252, record_253, record_254, record_255, record_256, record_257, record_258, record_259, record_260, record_261, record_262, record_263, record_265, record_266, record_267, record_268, record_269, enumMember, patternVariable };
+  return { arrayExtent, record_240, record_241, record_242, elementValue, elementTarget, record_243, record_244, record_245, record_246, record_248, record_249, record_250, record_251, record_252, record_253, record_254, record_255, record_256, record_257, record_258, record_259, record_260, record_261, record_262, record_263, record_265, record_266, record_267, record_268, record_269, enumMember, patternVariable };
 }

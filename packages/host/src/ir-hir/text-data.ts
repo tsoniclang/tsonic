@@ -903,8 +903,14 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
       return "role" in node.tsonic ? fieldSelectorData(node.tsonic) : closureData(node.tsonic);
     case "FunctionExpression":
       return closureData(node.tsonic);
-    case "PropertyAccessExpression": case "ElementAccessExpression":
-      return memberData(node.tsonic);
+    case "PropertyAccessExpression": return memberData(node.tsonic);
+    case "ElementAccessExpression": {
+      const value = node.tsonic;
+      return "key" in value
+        ? recordData("CheckedNamedElement", value, () => [...coreFields(value), fieldData("role", scalarData(value.role)),
+          ...memberFields(value), fieldData("key", memberKeyData(value.key))])
+        : memberData(value);
+    }
     case "CallExpression": case "NewExpression": case "TaggedTemplateExpression":
       return applicationNodeData(node.tsonic);
     case "ArrayLiteralExpression": case "ObjectLiteralExpression":

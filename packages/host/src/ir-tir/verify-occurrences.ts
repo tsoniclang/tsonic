@@ -992,7 +992,8 @@ export const verifyOccurrenceOperation = (node: TirNode, table: TypeTable, quali
   const logical = node.kind === "BinaryExpression" ? shortCircuitOperatorOf(node.operatorToken.kind, "assignment") : null;
   if (node.kind === "BinaryExpression" && node.tsonic.role === "assignment") {
     const target = unparenthesizedExpression<TypedPhase>(node.left);
-    if (target.kind === "PropertyAccessExpression" && target.tsonic.role === "assignment-target"
+    if ((target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression" && "selection" in target.tsonic)
+      && target.tsonic.role === "assignment-target"
       || (compound !== null || logical !== null) && target.kind === "Identifier" && target.tsonic.role === "assignment-target"
         && (target.tsonic.resolution.kind === "local" || compound !== null && target.tsonic.resolution.kind === "static")) {
       const { calculation, storage } = node.tsonic;

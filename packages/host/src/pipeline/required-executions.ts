@@ -482,7 +482,16 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (reached !== null) return reached;
       if (at.body !== body.body || at.node !== node.id) return fail("An accessor belongs to its actual requesting execution and member.");
       const original = sources.nodeOf({ kind: "body", value: at });
-      if (original?.kind !== "PropertyAccessExpression" || original.expression.id !== node.expression.id) return absent();
+      if ((original?.kind !== "PropertyAccessExpression" && original?.kind !== "ElementAccessExpression")
+        || original.kind !== node.kind || original.expression.id !== node.expression.id) return absent();
+      if (original.kind === "ElementAccessExpression") {
+        const key = chargeWork(account, 2 + at.body.length);
+        if (key !== null) return key;
+        if (node.kind !== "ElementAccessExpression" || !("key" in original.tsonic)
+          || original.argumentExpression.id !== node.argumentExpression.id
+          || sources.nodeOf({ kind: "body", value: { body: at.body, node: original.argumentExpression.id } }) !== original.argumentExpression)
+          return absent();
+      }
       const checked = original.tsonic;
       const access = checked.role === "value" ? "read" : checked.role === "assignment-target" ? checked.access : null;
       if (access === null || (role === "getter" ? access === "write" : access === "read")) return absent();
@@ -538,7 +547,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         return { kind: "complete", value: target };
       }
       const typed = node.tsonic;
-      if ((typed.role !== "assignment-target" && typed.role !== "value") || typed.selection.kind !== "decided"
+      if (!("selection" in typed) || (typed.role !== "assignment-target" && typed.role !== "value") || typed.selection.kind !== "decided"
         || typed.selection.decision[role] !== application || typed.selection.decision.decision.location.kind !== "accessor")
         return absent();
       const result = resolveAccessorDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,

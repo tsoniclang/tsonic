@@ -4,7 +4,7 @@ import type { UnitRequest } from "../diag/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { DefId, ItemNodeRef, NodeId, NodeRef, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, ElementAccessExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, RuleContext, RuleTable } from "../ir-infer/contract.js";
 import type { ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
@@ -531,7 +531,8 @@ function withReachedSlot<Value>(deps: DispatchDeps, context: RuleContext, slot: 
 }
 
 export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution, body: TirBody, at: NodeRef,
-  node: PropertyAccessExpression<TypedPhase>, original: PropertyAccessExpression<CheckedPhase>,
+  node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>,
+  original: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>,
   role: "getter" | "setter", key: MemberKey, proof: AppliedAccessorArm, inventory: MemberInventory): DataflowResult<ReachedDispatch> {
   const { account, sources, source } = deps;
   const read = (work = 1) => chargeWork(account, work);
@@ -549,7 +550,7 @@ export function resolveAccessorDispatch(deps: DispatchDeps, execution: Execution
   };
   const ingress = read(2 + at.body.length);
   if (ingress !== null) return ingress;
-  if (at.body !== body.body || original.id !== at.node || node.id !== at.node || original.questionDotToken !== null
+  if (at.body !== body.body || original.id !== at.node || node.id !== at.node || node.kind !== original.kind || original.questionDotToken !== null
     || sources.nodeOf({ kind: "body", value: at }) !== original || node.expression.id !== original.expression.id
     || proof.receiver !== inventory.receiver || inventory.completeness.kind !== "complete")
     return crossed();

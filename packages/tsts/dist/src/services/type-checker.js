@@ -115,8 +115,9 @@ export function createTypeCheckerQueries(program, defaultOptions) {
             if (resolved === undefined)
                 return undefined;
             const nativeArray = nativeArrayIndexOf(checker, selected);
+            const property = selectedSourceProperty(checker, selected);
             admitNativeChecker(checker, "retained", 2);
-            const offered = Object.freeze({ ...resolved, nativeArray });
+            const offered = Object.freeze({ ...resolved, nativeArray, property });
             elementAccessInfos.set(node, offered);
             return offered;
         }));
@@ -682,8 +683,7 @@ function withResolvedPropertyAccessEvidence(checker, selected) {
     const resolved = withResolvedSourceReceiverValueEvidence(checker, access);
     if (resolved === undefined)
         return undefined;
-    const property = selectedIndex !== undefined || selected.sourceSymbol === undefined || selected.selectedSymbol === undefined
-        ? null : Object.freeze(readTypePropertyHeader(checker, selected.sourceSymbol));
+    const property = selectedIndex === undefined ? selectedSourceProperty(checker, selected) : null;
     admitNativeChecker(checker, "retained", selectedIndex === undefined ? 1 : 3);
     const value = {
         kind: "member",
@@ -694,6 +694,11 @@ function withResolvedPropertyAccessEvidence(checker, selected) {
         }),
     };
     return value;
+}
+function selectedSourceProperty(checker, selected) {
+    if (selected.sourceSymbol === undefined || selected.selectedSymbol === undefined)
+        return null;
+    return Object.freeze(readTypePropertyHeader(checker, selected.sourceSymbol));
 }
 function nativeArrayIndexOf(checker, selected) {
     admitNativeChecker(checker, "work");

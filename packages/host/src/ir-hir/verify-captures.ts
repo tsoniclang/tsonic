@@ -2,6 +2,7 @@ import type { ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.j
 import type { HirFieldBindingCapture, HirMemoryFieldCapture, HirMemoryLayoutCapture, HirNode, HirObservationCapture, HirRecordBindingCapture,
   HirSite, HirStoragePlace } from "./contract.js";
 import type { HirBindingRequest, HirSourceNode } from "./verify-bindings.js";
+import { compareMemberKeys } from "../ir-types/index.js";
 import type { HirChoiceShape, HirField, HirInventory, HirNodeEntry, HirRecordShape, HirReport, HirSchema, HirShape } from "./verify-syntax.js";
 import { hirCoreData } from "./text-data.js";
 import { unparenthesizedExpression } from "./walk.js";
@@ -31,6 +32,10 @@ export function createHirSchema(): HirSchema {
     ["memory", captured(hirNullable(hirChoice("HirMemoryLayoutCapture", "HirMemoryFieldCapture")))],
     ["observation", captured(hirNullable("HirObservationCapture"))],
   ]);
+  const memberArms: readonly HirField[] = [["origins", captured(hirArray("MemberOrigin"))], ["accessor", captured(hirNullable("HirApplication"))]];
+  const memberValue: readonly HirField[] = [["value", "CheckedValue"], ...memberArms];
+  const memberTarget: readonly HirField[] = [["views", "HirCheckerViews"], ["place", captured("HirStoragePlace")],
+    ["access", hirLiteral("write", "read-write")], ...memberArms];
   const declarationFacts: readonly HirField[] = ([
     ...core, ["parent", hirNullable("DefId")], ["attributes", hirArray("HirAttribute")],
     ["memory", captured(hirNullable(hirChoice("HirMemoryLayoutCapture", "HirMemoryFieldCapture")))],
@@ -320,11 +325,13 @@ export function createHirSchema(): HirSchema {
     CheckedAggregate: variants("CheckedAggregate", "role", [["value", [["value", "CheckedValue"]]], ["assignment-pattern", [["views", "HirCheckerViews"]]],
       ["layout-quote", [["call", "NodeRef"], ["views", "HirCheckerViews"]]]], core),
     CheckedApplication: hirRecord("CheckedApplication", [...checkedValue, ...core, ["application", captured("HirApplication")]]),
-    CheckedMember: variants("CheckedMember", "role", [["value", [["value", "CheckedValue"], ["origins", captured(hirArray("MemberOrigin"))], ["accessor", captured(hirNullable("HirApplication"))]]],
+    CheckedMember: variants("CheckedMember", "role", [["value", memberValue],
       ["enum-member", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
       ["array-extent", [["value", "CheckedValue"], ["selectedMember", "ItemNodeRef"]]],
-      ["assignment-target", [["views", "HirCheckerViews"], ["place", captured("HirStoragePlace")], ["access", hirLiteral("write", "read-write")],
-        ["origins", captured(hirArray("MemberOrigin"))], ["accessor", captured(hirNullable("HirApplication"))]]]], core),
+      ["assignment-target", memberTarget]], core),
+    CheckedElement: hirChoice(variants("CheckedMember", "role", [["value", memberValue], ["assignment-target", memberTarget]], core),
+      variants("CheckedNamedElement", "role", [["value", [...memberValue, ["key", "MemberKey"]]],
+        ["assignment-target", [...memberTarget, ["key", "MemberKey"]]]], core)),
     CheckedProtocol: hirRecord("CheckedProtocol", [...checkedValue, ...core, ["protocol", captured("HirProtocolFact")]]),
     CheckedClosure: hirRecord("CheckedClosure", [...checkedValue, ...core, ["body", "BodyId"], ["captures", hirArray("LocalRef")]]),
     CheckedType: hirRecord("CheckedType", [...core, ["type", captured("TyId")], ["referencedDefinitions", hirArray("DefId")]]),
@@ -455,10 +462,11 @@ export function verifyHirPlaces(inventory: HirInventory, report: HirReport): voi
     if (entry.place.base.kind === "receiver") {
       const actual = inventory.entriesById.get(entry.place.base.node);
       const step = entry.place.step;
-      const index = step?.kind === "index" ? inventory.entriesById.get(step.expression) : undefined;
+      const argument = node.kind === "ElementAccessExpression" ? inventory.entriesById.get(node.argumentExpression.id) : undefined;
       const matchingStep = node.kind === "PropertyAccessExpression" && step?.kind === "member"
-        || node.kind === "ElementAccessExpression" && step?.kind === "index" && step.expression === node.argumentExpression.id
-        && index?.node === node.argumentExpression && index.body === entry.owner.entry.body;
+        || node.kind === "ElementAccessExpression" && argument?.node === node.argumentExpression && argument.body === entry.owner.entry.body
+        && ("key" in node.tsonic ? step?.kind === "member" && compareMemberKeys(step.key, node.tsonic.key) === 0
+          : step?.kind === "index" && step.expression === node.argumentExpression.id);
       if (entry.owner.entry.body === null || node.kind !== "PropertyAccessExpression" && node.kind !== "ElementAccessExpression"
         || actual?.node !== node.expression || actual.body !== entry.owner.entry.body || !matchingStep)
         report("place-access-base-in-receiver", site, "member receiver must be the actual expression in the same body");

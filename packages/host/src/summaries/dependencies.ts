@@ -224,8 +224,6 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         if ("index" in value || value.role !== "value" && value.role !== "assignment-target") return null;
         const member = selected(value.selection);
         if (member.decision.location.kind !== "accessor") return null;
-        if (node.kind !== "PropertyAccessExpression")
-          throw new TypeError("A selected accessor requires its actual qualified property access.");
         const accessor = (role: "getter" | "setter"): DataflowStop | null => {
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;

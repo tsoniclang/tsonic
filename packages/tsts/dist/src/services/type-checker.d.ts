@@ -71,6 +71,7 @@ export type ResolvedSourcePropertyAccessInfo = (PublicSelectedPropertyAccess<Che
 export type ResolvedSourceElementAccessInfo = CheckerResolvedSourceElementAccessInfo & {
     readonly receiver: CheckerResolvedSourceElementAccessInfo["receiver"] & ResolvedSourceReceiverValueEvidence;
     readonly nativeArray: NativeArrayTypeInfo | null;
+    readonly property: TypePropertyHeader | null;
 };
 export type ResolvedSourceIterationInfo = ExtensionCheckedIterationSelection;
 export type ResolvedSourceObjectLiteralElementKind = "property" | "shorthand" | "method" | "get" | "set";

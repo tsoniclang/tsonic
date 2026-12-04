@@ -1,23 +1,23 @@
 import type { Diagnostic, Result } from "../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import type { BodyId, DefId, LocalId, LocalRef, PlaceId, TyId } from "../ids/contract.js";
-import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, PropertyAccessExpression, Statement } from "../ir-hir/contract.js";
+import type { BinaryExpression, Expression, NodeHeader, ParameterDeclaration, Statement } from "../ir-hir/contract.js";
 import { shortCircuitOperatorOf } from "../ir-hir/index.js";
 import type { MirBody, MirLocalRole, MirOperand, MirUnwind } from "../ir-mir/contract.js";
 import { localOwnershipOfMir } from "../ir-mir/index.js";
-import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
+import type { MemberSelection, TirBody, TirEnumResolution, TirLocal, TypedBinary, TypedMember, TypedOperation, TypedPhase, TypedUnary, TypedValue } from "../ir-tir/contract.js";
 import { layoutObservationOf, rawValueTypeOf as rawType } from "../ir-tir/index.js";
 import type { ConstantReference, LiteralValue } from "../ir-types/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
 import { fixedFormalCount, isNativeIntegerPrimitive } from "../ir-types/index.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
-import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, Work } from "./model.js";
+import type { CheckedWrite, ControlScope, Discard, Evaluated, FieldReceiver, FieldWrite, Lowering, MemberAccess, Work } from "./model.js";
 import { callerDefect, checkDemand, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
 import { held, holdReceiver, observePendingRead, popOperand, pushOperand, readPlace, saveBeforeControl, saveBeforeStore, saveRead, temporary } from "./operands.js";
 import { breaks, continues, endCleanup, endConditionalFalse, endConditionalTrue, endDo, endElse, endFor, endHandler, endLabel, endProtected, endSelected, endShortCircuit, endThen, endWhile, enterConditional, enterDo, enterFor, enterIf, enterIndexedForOf, enterProtected, enterShortCircuit, enterSwitch, enterWhile, finishCondition, finishSwitchTest, loopCondition, nextFor, nextSwitchClause, scheduleCondition } from "./control.js";
 import { conditionStep, shortCircuitSelection } from "./condition.js";
 import { argumentPlace, enterCall, finishCall, finishCallSpread, beginCallRest } from "./calls.js";
-import { finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
+import { applyAccessor, finishAccessorReceiver, finishAccessorSet } from "./accessors.js";
 import { beginLocalScope, declareLocal, declarations, endLocalScope, enterLocalBlock, executePlacedBlock, finishPatternValue, initializeAbsence, initializeLocal, initializePlace, leaveProtectedScopes, nextDeclaration, prepareFunctionLocals, unwindToHandler } from "./bindings.js";
 import { addEntry, constantOperand, createState, emitStatement, enterBlock, finishBody, newBlock, newLocal, newPlace, placeOfLocal, placeOfStatic, terminate } from "./state.js";
 import { placeCheckAvailable, placeCheckStamp } from "./state.js";
@@ -194,6 +194,7 @@ function walk(lowering: Lowering): boolean {
         : next.kind === "argument-place" ? argumentPlace(lowering, next.node)
         : next.kind === "call" ? finishCall(lowering, next)
         : next.kind === "accessor-receiver" ? finishAccessorReceiver(lowering, next)
+        : next.kind === "accessor-apply" ? applyAccessor(lowering, next.node, next.member, next.write, next.receiver)
         : next.kind === "accessor-set" ? finishAccessorSet(lowering, next)
         : next.kind === "construct" ? finishConstruction(lowering, next)
         : next.kind === "call-rest" ? beginCallRest(lowering, next)
@@ -548,6 +549,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
     }
     case "ElementAccessExpression": {
       const payload = node.tsonic;
+      if ("selection" in payload && payload.role === "value") return memberRead(lowering, node, payload);
       if (!("index" in payload) || payload.role !== "value" || node.questionDotToken !== null)
         return notLoweredYet("an element read without its selected native index", node.origin);
       const storage = rawType(payload);
@@ -576,33 +578,7 @@ function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
         return true;
       }
       if (payload.role !== "value") return notLoweredYet(`a property access of role ${payload.role}`, node.origin);
-      if (node.questionDotToken !== null) return notLoweredYet("a selected optional field read", node.origin);
-      if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
-      const member = payload.selection.decision;
-      const access = member.decision.location;
-      if (access.kind === "accessor") {
-        value(lowering, payload, node);
-        lowering.work.push({ kind: "accessor-receiver", node, member, write: null }, { kind: "expression", node: node.expression });
-        return true;
-      }
-      if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
-      if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
-      const storage = rawType(payload);
-      if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
-      value(lowering, payload, node);
-      if (access.kind === "static")
-        return scheduleStaticMember(lowering, node, access.qualifier, { kind: "field-read", node, member, storage,
-          receiver: { kind: "static", definition: access.field.owner } });
-      const receiver = node.expression;
-      const direct = access.receiver === "in-place" ? directStaticValue(receiver) : null;
-      if (direct !== null) {
-        const staticRoot = placeOfStatic(state, direct.definition, direct.storage, receiver.origin);
-        return staticRoot !== null && fieldRead(lowering, { kind: "field-read", node, member, storage,
-          receiver: { kind: "in-place", staticRoot } });
-      }
-      lowering.work.push({ kind: "field-read", node, member, storage, receiver: access.receiver === "in-place"
-        ? { kind: "in-place", staticRoot: null } : { kind: "by-reference" } }, { kind: "expression", node: receiver });
-      return true;
+      return memberRead(lowering, node, payload);
     }
     case "ParenthesizedExpression":
     case "NonNullExpression":
@@ -744,7 +720,8 @@ function assignmentTarget(expression: Expression<TypedPhase>): Expression<TypedP
 function update(lowering: Lowering, node: NodeHeader, operand: Expression<TypedPhase>,
   payload: TypedUnary & { readonly storage: TyId }, postfix: boolean): boolean {
   const leaf = assignmentTarget(operand);
-  if (leaf.kind === "PropertyAccessExpression" && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access.kind === "read-write"
+  if ((leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression") && "selection" in leaf.tsonic
+    && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access.kind === "read-write"
     && leaf.tsonic.access.narrowing === null && leaf.tsonic.access.read === payload.storage
     && leaf.tsonic.access.storage === payload.storage && leaf.tsonic.selection.kind === "decided"
     && payload.operation.kind === "decided") {
@@ -813,14 +790,14 @@ function assignment(lowering: Lowering, node: BinaryExpression<TypedPhase>, payl
     return callerDefect(selection === null ? "a calculated assignment without a selected read" : "a conditional assignment without a selected read", target.origin);
   if (selected.access.kind === "read-write" && selected.access.narrowing !== null) return notLoweredYet("a narrowed assignment read", target.origin);
   const read = selected.access.kind === "read-write" ? selected.access.read : selected.access.storage;
-  if (target.kind === "ElementAccessExpression") {
-    if (!("index" in selected) || target.questionDotToken !== null) return notLoweredYet("an element assignment without its selected native index", target.origin);
+  if (target.kind === "ElementAccessExpression" && "index" in selected) {
+    if (target.questionDotToken !== null) return notLoweredYet("an element assignment without its selected native index", target.origin);
     const { index } = selected;
     if (index.write !== payload.storage || index.read !== (selected.access.kind === "write" ? null : read) || index.writeCheck === null)
       return callerDefect("an index assignment differs from its actual selected access", target.origin);
     return enterIndex(lowering, { kind: "index-receiver", node: target, decision: index, storage: payload.storage, assignment: node });
   }
-  if (target.kind === "PropertyAccessExpression") {
+  if (target.kind === "PropertyAccessExpression" || target.kind === "ElementAccessExpression") {
     if (!("selection" in selected) || selected.selection.kind !== "decided")
       return callerDefect("a field assignment requires its actual selected member", target.origin);
     const member = selected.selection.decision;
@@ -982,11 +959,53 @@ function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<Work, { 
   return true;
 }
 
-function scheduleStaticMember(lowering: Lowering, access: PropertyAccessExpression<TypedPhase>, qualifier: "name" | "evaluate",
+function scheduleFieldKey(lowering: Lowering, access: MemberAccess, pending: Extract<Work, { readonly kind: "field-read" | "field-write" }>): void {
+  lowering.work.push(pending);
+  if (access.kind === "ElementAccessExpression") {
+    const key = access.argumentExpression;
+    lowering.work.push({ kind: "discard", node: key, read: null }, { kind: "expression", node: key });
+  }
+}
+
+function memberRead(lowering: Lowering, node: MemberAccess, payload: Extract<TypedMember, { readonly role: "value" }>): boolean {
+  if (node.questionDotToken !== null) return notLoweredYet("a selected optional field read", node.origin);
+  if (payload.selection.kind !== "decided") return callerDefect("a deferred member read", node.origin);
+  const member = payload.selection.decision;
+  const access = member.decision.location;
+  if (access.kind === "accessor") {
+    value(lowering, payload, node);
+    lowering.work.push({ kind: "accessor-receiver", node, member, write: null }, { kind: "expression", node: node.expression });
+    return true;
+  }
+  if (access.kind === "method") return callerDefect("a selected method designator is not a value operand", node.origin);
+  if (access.kind === "data" && access.check.kind !== "none") return notLoweredYet("a selected checked field read", node.origin);
+  const storage = rawType(payload);
+  if (member.decision.read !== storage) return callerDefect("a field read inconsistent with its selected storage", node.origin);
+  value(lowering, payload, node);
+  if (access.kind === "static")
+    return scheduleStaticMember(lowering, node, access.qualifier, { kind: "field-read", node, member, storage,
+      receiver: { kind: "static", definition: access.field.owner } });
+  const receiver = node.expression;
+  const direct = access.receiver === "in-place" ? directStaticValue(receiver) : null;
+  const staticRoot = direct === null ? null : placeOfStatic(lowering.state, direct.definition, direct.storage, receiver.origin);
+  if (direct !== null && staticRoot === null) return false;
+  const pending: Extract<Work, { readonly kind: "field-read" }> = { kind: "field-read", node, member, storage,
+    receiver: access.receiver === "in-place" ? { kind: "in-place", staticRoot } : { kind: "by-reference" } };
+  if (staticRoot !== null && node.kind === "PropertyAccessExpression") return fieldRead(lowering, pending);
+  scheduleFieldKey(lowering, node, pending);
+  if (staticRoot === null) lowering.work.push({ kind: "expression", node: receiver });
+  return true;
+}
+
+function scheduleStaticMember(lowering: Lowering, access: MemberAccess, qualifier: "name" | "evaluate",
   pending: Extract<Work, { readonly kind: "field-read" | "field-write" }>): boolean {
-  if (qualifier === "name") return pending.kind === "field-read" ? fieldRead(lowering, pending) : fieldWrite(lowering, pending);
-  const receiver = access.expression;
-  lowering.work.push(pending, { kind: "discard", node: receiver, read: null }, { kind: "expression", node: receiver });
+  if (qualifier === "name" && access.kind === "PropertyAccessExpression")
+    return pending.kind === "field-read" ? fieldRead(lowering, pending) : fieldWrite(lowering, pending);
+  scheduleFieldKey(lowering, access, pending);
+  if (qualifier === "evaluate") {
+    const receiver = access.expression;
+    lowering.work.push({ kind: "discard", node: receiver, read: null }, { kind: "expression", node: receiver });
+  }
   return true;
 }
 
@@ -1027,7 +1046,7 @@ function fieldPlace(lowering: Lowering, node: NodeHeader, member: Extract<Work, 
   return place === null ? null : { place, base, source };
 }
 
-function enterFieldWrite(lowering: Lowering, target: PropertyAccessExpression<TypedPhase>, member: MemberSelection,
+function enterFieldWrite(lowering: Lowering, target: MemberAccess, member: MemberSelection,
   storage: TyId, read: TyId | null, write: FieldWrite): boolean {
   const location = member.decision.location;
   if (target.questionDotToken !== null || location.kind === "accessor" || location.kind === "method"
@@ -1043,8 +1062,9 @@ function enterFieldWrite(lowering: Lowering, target: PropertyAccessExpression<Ty
   if (direct !== null && staticRoot === null) return false;
   const pending: Extract<Work, { readonly kind: "field-write" }> = { ...write, kind: "field-write", target, member, storage,
     receiver: location.receiver === "in-place" ? { kind: "in-place", staticRoot } : { kind: "by-reference" } };
-  if (staticRoot !== null) return fieldWrite(lowering, pending);
-  lowering.work.push(pending, { kind: "expression", node: target.expression });
+  if (staticRoot !== null && target.kind === "PropertyAccessExpression") return fieldWrite(lowering, pending);
+  scheduleFieldKey(lowering, target, pending);
+  if (staticRoot === null) lowering.work.push({ kind: "expression", node: target.expression });
   return true;
 }
 

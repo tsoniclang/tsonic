@@ -1,7 +1,7 @@
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
@@ -422,9 +422,11 @@ const mirOccurrenceSlots: ChapterSyntaxSlots = function* (subject) {
   }
 };
 
+export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
-    readonly accessors: readonly PropertyAccessExpression<TypedPhase>[] | null } | null {
+    readonly accessors: readonly MirAccessorSyntax[] | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -460,17 +462,17 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     return edge?.node === node ? edge.ordinal : null;
   };
   let cleanup = false;
-  let accessors: PropertyAccessExpression<TypedPhase>[] | null = null;
+  let accessors: MirAccessorSyntax[] | null = null;
   for (const subject of indexChapterSyntax(roots(), slots, () => admitWork(meter, 1))) {
     if (subject.kind === "checked") continue;
     if (!admitWork(meter, 1)) return null;
     const node = subject.node;
     cleanup ||= node.kind === "TryStatement" && node.finallyBlock !== null;
     let payload: TirSyntaxOccurrence["tsonic"];
-    if (node.kind === "PropertyAccessExpression") {
+    if (node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression") {
       const value = node.tsonic;
       payload = value;
-      if ((value.role === "value" || value.role === "assignment-target") && value.selection.kind === "decided"
+      if ("selection" in value && (value.role === "value" || value.role === "assignment-target") && value.selection.kind === "decided"
         && value.selection.decision.decision.location.kind === "accessor") {
         if (!admitWork(meter, accessors === null ? 2 : 1)) return null;
         (accessors ??= []).push(node);
@@ -897,8 +899,8 @@ export function verifySelections(
         const call = block.terminator;
         const selected = block.terminator.callee;
         const syntax = source?.node;
-        const payload = syntax?.kind === "PropertyAccessExpression" ? syntax.tsonic : null;
-        const member = payload !== null && (payload.role === "value" || payload.role === "assignment-target")
+        const payload = syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "ElementAccessExpression" ? syntax.tsonic : null;
+        const member = payload !== null && "selection" in payload && (payload.role === "value" || payload.role === "assignment-target")
           && payload.selection.kind === "decided" ? payload.selection.decision : null;
         const expected = member?.[selected.role];
         const endpoint = member?.decision[selected.role];

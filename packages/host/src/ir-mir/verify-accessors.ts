@@ -1,24 +1,56 @@
 import type { Violation } from "../diag/contract.js";
 import type { LocalId, NodeId, PlaceId } from "../ids/contract.js";
-import type { BinaryExpression, Expression, PostfixUnaryExpression, PrefixUnaryExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
+import type { BinaryExpression, Expression, PostfixUnaryExpression, PrefixUnaryExpression } from "../ir-hir/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { literalTypeValuesEqual } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirViolationSite } from "./contract.js";
-import type { ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, SourceNode, WorkMeter } from "./verify-control.js";
 import { admitWork } from "./verify-control.js";
 import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
 
-type Accessor = PropertyAccessExpression<TypedPhase>;
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 type Write = Extract<MirStatement, { readonly kind: "assign" }> | MirTerminator;
 type Arm = { readonly block: MirBlock; readonly call: Call };
 type Arms = { getter: Arm | null; setter: Arm | null };
 type AccessorWrite = BinaryExpression<TypedPhase> | PrefixUnaryExpression<TypedPhase> | PostfixUnaryExpression<TypedPhase>;
+type ComputedCall = { readonly kind: "call"; readonly source: Expression<TypedPhase>; arm: Arm | null };
+type KeyWitness = { readonly kind: "key"; readonly steps: readonly ComputedCall[] } | ComputedCall;
 
-export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], nodes: ReadonlyMap<NodeId, SourceNode>,
+export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyntax[], nodes: ReadonlyMap<NodeId, SourceNode>,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, meter: WorkMeter) {
   const definitions = new Map<LocalId, { readonly local: LocalId; readonly write: Write } | null>();
   const applications = new Map<NodeId, Arms>();
+  let keys: Map<NodeId, KeyWitness> | null = null;
+  for (let position = 0; position < occurrences.length; position += 1) {
+    if (!admitWork(meter, 1)) break;
+    const occurrence = occurrences[position];
+    if (occurrence?.kind !== "ElementAccessExpression") continue;
+    if (!admitWork(meter, 2)) break;
+    const pending = [occurrence.argumentExpression];
+    let steps: ComputedCall[] | null = null;
+    while (pending.length !== 0 && admitWork(meter, 1)) {
+      const source = pending.pop();
+      if (source === undefined) break;
+      if (source.kind === "ParenthesizedExpression" || source.kind === "NonNullExpression"
+        || source.kind === "AsExpression" || source.kind === "TypeAssertionExpression") {
+        if (!admitWork(meter, 1)) break;
+        pending.push(source.expression);
+      } else if (source.kind === "BinaryExpression" && source.tsonic.role === "sequence") {
+        if (!admitWork(meter, 2)) break;
+        pending.push(source.right, source.left);
+      } else if (source.kind === "CallExpression" && "application" in source.tsonic && !("layout" in source.tsonic)) {
+        if (!admitWork(meter, 3 + (steps === null ? 1 : 0) + (keys === null ? 1 : 0))) break;
+        const row: ComputedCall = { kind: "call", source, arm: null };
+        (keys ??= new Map()).set(source.id, row);
+        (steps ??= []).push(row);
+      }
+    }
+    if (meter.exhausted) break;
+    if (steps !== null && keys !== null) {
+      if (!admitWork(meter, 2)) break;
+      keys.set(occurrence.id, { kind: "key", steps });
+    }
+  }
   const definition = (destination: PlaceId | null, write: Write): boolean => {
     if (destination === null) return true;
     if (!admitWork(meter, 1)) return false;
@@ -31,7 +63,15 @@ export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], no
   };
   const call = (block: MirBlock, call: Call): boolean => {
     const selected = call.callee;
-    if (selected.kind !== "accessor") return true;
+    if (selected.kind !== "accessor") {
+      if (keys === null) return true;
+      if (!admitWork(meter, 1)) return false;
+      const key = keys.get(call.tir.node);
+      if (key?.kind !== "call") return true;
+      if (!admitWork(meter, 1)) return false;
+      key.arm = { block, call };
+      return true;
+    }
     if (!admitWork(meter, 1)) return false;
     let row = applications.get(call.tir.node);
     if (row === undefined) {
@@ -53,17 +93,18 @@ export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], no
     const expressionCompletion = new Map<NodeId, number>();
     const branches = new Map<MirTerminator, { readonly fact: number; readonly target: number;
       readonly completed: number; readonly bypass: number }>();
-    const resets = new Map<MirTerminator, number>();
+    const resets = new Map<MirTerminator, number[]>();
     let count = 0;
-    const requireFact = (consumer: Write, fact: number): boolean => {
+    const markFact = <Instruction>(table: Map<Instruction, number[]>, consumer: Instruction, fact: number): boolean => {
       if (!admitWork(meter, 1)) return false;
-      const previous = requirements.get(consumer);
+      const previous = table.get(consumer);
       if (previous === undefined) {
         if (!admitWork(meter, 2)) return false;
-        requirements.set(consumer, [fact]);
+        table.set(consumer, [fact]);
       } else previous.push(fact);
       return true;
     };
+    const requireFact = (consumer: Write, fact: number): boolean => markFact(requirements, consumer, fact);
     const findings: Violation<MirRule, MirViolationSite>[] = [];
     const reject = (block: MirBlock, rule: "accessor-path-exact" | "call-receiver-exact"): void => {
       findings.push({ rule, site: { kind: "instruction", body: body.body, block: block.id, statement: null }, detail: [] });
@@ -154,7 +195,7 @@ export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], no
         return actual?.body === resolution.local.body && actual.local === resolution.local.local;
       }
     };
-    const assignment = (node: Accessor): AccessorWrite | null => {
+    const assignment = (node: MirAccessorSyntax): AccessorWrite | null => {
       let target: Expression<TypedPhase> = node;
       while (target.parent !== null && admitWork(meter, 1)) {
         const parent: TirSyntaxOccurrence | undefined = nodes.get(target.parent)?.node;
@@ -195,6 +236,35 @@ export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], no
         const matching = receiver?.kind === "place" && authored(receiver, node.expression, true, arm.call);
         if (meter.exhausted) return [];
         if (!matching) reject(arm.block, "call-receiver-exact");
+      }
+      if (keys !== null && node.kind === "ElementAccessExpression") {
+        if (!admitWork(meter, 1)) return [];
+        const key = keys.get(node.id);
+        const first = getter ?? setter;
+        if (key?.kind === "key" && first !== null) {
+          let previous: number | null = null;
+          for (let position = 0; position < key.steps.length; position += 1) {
+            if (!admitWork(meter, 1)) return [];
+            const step = key.steps[position];
+            if (step === undefined) continue;
+            const fact = count;
+            count += 1;
+            const effect = step.arm;
+            if (effect !== null && exact(effect.call, step.source)) {
+              if (previous === null) {
+                const receiver = first.call.receiver;
+                if (receiver?.kind !== "place" || !authored(receiver, node.expression, true, effect.call)) {
+                  if (meter.exhausted) return [];
+                  reject(effect.block, "call-receiver-exact");
+                }
+              } else if (!requireFact(effect.call, previous) || !markFact(resets, effect.call, previous)) return [];
+              if (!admitWork(meter, 2)) return [];
+              invocationCompletion.set(effect.call, { fact, normal: true });
+            }
+            previous = fact;
+          }
+          if (previous !== null && (!requireFact(first.call, previous) || !markFact(resets, first.call, previous))) return [];
+        }
       }
       if (meter.exhausted) return [];
       if (source === null) continue;
@@ -297,13 +367,11 @@ export function accessorLaws(body: MirBody, occurrences: readonly Accessor[], no
         || bypass.tir.node !== source.left.id && bypass.tir.node !== source.id) {
         reject(getter.block, "accessor-path-exact");
       } else if (setter !== null) {
-        if (!admitWork(meter, 4)) return [];
+        if (!admitWork(meter, 2)) return [];
         const fact = count;
         count += 1;
         branches.set(split, { fact, target: right.id, completed, bypass: bypass.id });
-        resets.set(getter.call, fact);
-        resets.set(setter.call, fact);
-        if (!requireFact(setter.call, fact)) return [];
+        if (!markFact(resets, getter.call, fact) || !markFact(resets, setter.call, fact) || !requireFact(setter.call, fact)) return [];
       }
     }
     if (count !== 0) {
