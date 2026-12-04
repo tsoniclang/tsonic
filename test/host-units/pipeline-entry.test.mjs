@@ -7694,6 +7694,80 @@ test("a selected class predicate reads the original caught value with one MIR op
   assert.equal(checkMir(badMir).violations.some(row => row.rule === "operation-selected"), true);
 });
 
+test("a narrowed catch field read checks its original local with the selected class failure", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { verifyTir, printTir, parseTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const { verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { internType, instanceKey, viewTypes } = await import("../../packages/host/dist/ir-types/index.js");
+  const prepared = await nativeInt32Input(fixture, `
+    class Failure { constructor(readonly code: Native) {} }
+    export function inspect(value: Native): Native {
+      try { throw new Failure(value); }
+      catch (caught) {
+        if (caught instanceof Failure) return caught.code;
+        throw caught;
+      }
+    }
+  `, true, ["inspect"]);
+  for (const failure of ["abort", "unwind"]) {
+    const nativeFacts = { ...prepared.snapshot.nativeFacts, typeTestFailure: failure,
+      absentAccessFailure: failure === "abort" ? "unwind" : "abort" };
+    const input = { ...prepared, snapshot: { ...prepared.snapshot, nativeFacts } };
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, createTypedAccount(input));
+    assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+    const body = [...typed.value.bodies.values()].find(row => row.bindings.kind === "instantiated" && row.owner.endsWith(";inspect]"));
+    const [branch, rethrow] = body.root.statements.nodes[0].catchClause.block.statements.nodes;
+    const guarded = branch.thenStatement.expression.expression;
+    const narrowing = guarded.tsonic.narrowing;
+    assert.equal(narrowing.kind, "class-narrowed");
+    assert.equal(narrowing.failure, failure);
+    assert.deepEqual(narrowing.predicate, { body: body.body, node: branch.expression.id });
+    assert.deepEqual(narrowing.target, branch.expression.tsonic.operation.decision.decision.operation.target);
+    assert.equal(rethrow.expression.tsonic.narrowing, null);
+    const verifier = typed.value.verifierOf(input.snapshot.entryPoint);
+    const verify = candidate => verifyTir(verifier, tirReadyReadAdmission(createTypedAccount(input)))(candidate);
+    const decoded = parseTir(printTir(body));
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printTir(decoded.value), printTir(body));
+    assert.deepEqual(verify(body).violations, []);
+    const crossed = structuredClone(body);
+    const crossedView = crossed.root.statements.nodes[0].catchClause.block.statements.nodes[0].thenStatement.expression.expression;
+    crossedView.tsonic.narrowing.predicate.node = rethrow.expression.id;
+    assert.equal(verify(crossed).violations.some(row => row.rule === "refinement-destination" && row.site.node === guarded.id), true);
+    const interner = captured.value.types;
+    const defs = { completionSelector: internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+    const run = { selectedNativeFacts: nativeFacts, interner, table: viewTypes(interner), defs,
+      lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
+      bodyOwner: identity => captured.value.checked.bodies.get(identity)?.owner ?? null,
+      bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null };
+    const requiredEntries = [1];
+    const unit = { request: { query: "mirBody", key: instanceKey(body) }, position: { kind: "result" } };
+    const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], requiredEntries);
+    assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+    const context = mirVerificationContext(run, body, requiredEntries);
+    assert.deepEqual(verifyMir(lowered.value, context).violations, []);
+    const check = lowered.value.blocks.find(row => row.terminator.kind === "check" && row.terminator.tir.node === guarded.id);
+    assert.equal(check.terminator.unwind.kind, failure === "abort" ? "abort" : "escape");
+    const place = lowered.value.places[check.terminator.place];
+    assert.equal(place.base.projection.kind, "refined");
+    assert.equal(place.storage, narrowing.result);
+    const caught = lowered.value.blocks.find(row => row.terminator.kind === "throw" && row.terminator.unwind.kind === "handler");
+    assert.equal(place.base.place, caught.terminator.unwind.exception);
+    const wrong = structuredClone(lowered.value);
+    wrong.blocks[check.id].terminator.unwind = { kind: failure === "abort" ? "escape" : "abort" };
+    assert.ok(verifyMir(wrong, context).violations.length > 0);
+  }
+});
+
 test("a saved caught operand retains the exact incoming unwind value", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");

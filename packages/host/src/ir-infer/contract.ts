@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, No
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, LiteralValue, MemberInventory, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
-import type { CapturedFact, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
+import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
 
 export type InferredPart =
@@ -799,7 +799,16 @@ export interface NarrowedRefinement {
   readonly failure: CheckFailure;
 }
 
-export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement;
+export interface ClassNarrowedRefinement {
+  readonly kind: "class-narrowed";
+  readonly source: TyId;
+  readonly result: TyId;
+  readonly predicate: NodeRef;
+  readonly target: ItemNodeRef;
+  readonly failure: CheckFailure;
+}
+
+export type RefinementDecision = { readonly kind: "identity"; readonly type: TyId } | NarrowedRefinement | ClassNarrowedRefinement;
 
 export interface InferenceValue {
   readonly value: TypeEvidence;
@@ -1179,7 +1188,7 @@ export interface RuleTable<State> {
   readonly operator: (input: OperatorInput) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
   readonly protocol: (input: ProtocolInput) => Result<RuleOutcome<OperationDecision>>;
-  readonly refinement: (input: RefinementInput, presence: SourceObjectFieldPresence | null) => Result<RuleOutcome<RefinementDecision>>;
+  readonly refinement: (input: RefinementInput, view: SourceObjectFieldPresence | CheckedCatchClassView | null) => Result<RuleOutcome<RefinementDecision>>;
   readonly library: (input: LibraryInput) => Result<RuleOutcome<OperationDecision>>;
   readonly core: (input: CoreInput) => Result<RuleOutcome<OperationDecision>>;
   readonly closure: (input: ClosureInput) => Result<RuleOutcome<ClosureDecision>>;
@@ -1259,6 +1268,7 @@ export interface InferenceNativeFacts {
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;
   readonly absentAccessFailure: CheckFailure;
+  readonly typeTestFailure: CheckFailure;
   readonly destinationCheck: "before-value" | "after-value";
 }
 

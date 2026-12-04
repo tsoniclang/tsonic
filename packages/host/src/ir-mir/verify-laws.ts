@@ -1082,7 +1082,7 @@ function decisionOfView(base: ProjectedBase, source: SourceNode | undefined): Vi
     if (source.node.kind === "BindingElement" && source.node.tsonic.role === "field-binding" && source.node.tsonic.present !== null)
       return { check: { kind: "branch" }, receiver: null };
     const narrowing = payload !== null && "narrowing" in payload ? payload.narrowing : null;
-    return { check: narrowing !== null && narrowing.kind === "narrowed" ? { kind: "required", failure: narrowing.failure } : { kind: "none" }, receiver: null };
+    return { check: narrowing !== null && narrowing.kind !== "identity" ? { kind: "required", failure: narrowing.failure } : { kind: "none" }, receiver: null };
   }
   if (base.projection.kind === "index" && source.node.kind === "ElementAccessExpression" && "index" in source.node.tsonic) {
     const decision = source.node.tsonic.index;

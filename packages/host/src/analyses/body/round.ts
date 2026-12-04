@@ -1803,7 +1803,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (place.base.projection.kind === "refined" &&
         (syntax?.kind === "PropertyAccessExpression" || syntax?.kind === "Identifier" && projections?.refined?.has(place.id) === true)
         && syntax.tsonic.role === "value"
-        && syntax.tsonic.narrowing?.kind === "narrowed" && mir.places[place.base.place]?.base.kind === "local") {
+        && syntax.tsonic.narrowing !== null && syntax.tsonic.narrowing.kind !== "identity" && mir.places[place.base.place]?.base.kind === "local") {
         stopped = read({ kind: "place", place: place.base.place }, syntax, assigned, point);
       } else return bodyFrontier("A check requires its actual admitted typed receiver and index or selected narrowing.");
       if (stopped !== null) return stopped;
@@ -1927,10 +1927,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     hasFor ||= node.kind === "ForStatement";
     if (node.tsonic !== null && "convertedType" in node.tsonic) {
       if (node.tsonic.narrowing !== null) {
-        if ((node.kind !== "PropertyAccessExpression" && node.kind !== "Identifier") ||
-          node.tsonic.role !== "value" || node.tsonic.narrowing.kind !== "narrowed")
+        if ((node.kind !== "PropertyAccessExpression" && node.kind !== "Identifier") || node.tsonic.role !== "value"
+          || node.tsonic.narrowing.kind === "identity" || node.tsonic.narrowing.kind === "class-narrowed" && node.kind !== "Identifier")
           return bodyFrontier("BodyAnalysis requires the actual selected guard proof/invalidation relation for this refinement.");
-        hasNarrowedField = true;
+        hasNarrowedField ||= node.tsonic.narrowing.kind === "narrowed";
       }
       const integerWork = chargeResultEntries(account, 1);
       if (integerWork !== null) return integerWork;

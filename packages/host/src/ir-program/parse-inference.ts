@@ -174,7 +174,7 @@ function readNativeArrayPlan<Root>(cursor: Cursor, finish: (value: NativeArrayPl
 }
 
 export function readRefinementDecisionText<Root>(cursor: Cursor, finish: (value: RefinementDecision) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["identity","narrowed"]), label =>
+  return atomicText(cursor, next => choice(next, ["identity","narrowed","class-narrowed"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -189,6 +189,14 @@ export function readRefinementDecisionText<Root>(cursor: Cursor, finish: (value:
         fieldText<CheckFailure, Root>(cursor, fields, "failure", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["unwind","abort"]), done), failureValue =>
           atomicText(cursor, next => closeRecord(next, fields), () =>
               acceptText({ kind: label, source: sourceValue, result: resultValue, proof: proofValue, failure: failureValue }, finish))))));
+        case "class-narrowed":
+          return fieldText<TyId, Root>(cursor, fields, "source", (next, done) => atomicText(next, readTypeId, done), source =>
+            fieldText<TyId, Root>(cursor, fields, "result", (next, done) => atomicText(next, readTypeId, done), result =>
+              fieldText<NodeRef, Root>(cursor, fields, "predicate", (next, done) => atomicText(next, readNodeRef, done), predicate =>
+                fieldText<ItemNodeRef, Root>(cursor, fields, "target", (next, done) => atomicText(next, readItemNodeRef, done), target =>
+                  fieldText<CheckFailure, Root>(cursor, fields, "failure", (next, done) => atomicText(next, read => readStringChoice(read, ["unwind","abort"]), done), failure =>
+                    atomicText(cursor, next => closeRecord(next, fields), () =>
+                      acceptText({ kind: label, source, result, predicate, target, failure }, finish)))))));
       }
     }));
 }

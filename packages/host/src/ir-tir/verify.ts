@@ -2,7 +2,7 @@ import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, Sour
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
-import { checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedClassTestOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
+import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedClassTestOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
   checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
@@ -164,6 +164,9 @@ function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, bo
   const staticField = (node: NodeId) => body === undefined ? null
     : checkedClassStaticFieldOf({ body: body.body, node }, { bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
       typeOf: type => input.types.terms[type], admit: work });
+  const classView = (node: HirNode) => body === undefined ? null
+    : checkedCatchClassViewOf(body, node, { nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
+      typeOf: type => input.types.terms[type], admit: work });
   const optionalReturn = (value: HirNode, annotation: ItemNodeRef, from: TyId, to: TyId) => body === undefined ? null
     : checkedOptionalReferenceReturnOf(body, value, annotation, from, to, {
       bodyOf, nodeOf: read, itemOf: item, bindingOf: input.bindingOf,
@@ -171,7 +174,7 @@ function sourceFieldsOf<Stop extends object>(input: TirSemanticVerifierInput, bo
     });
   return { field: (access: PropertyAccessExpression<CheckedPhase>) => fields()?.field(access) ?? null,
     presence: (operand: HirNode, access: "read" | "write") => fields()?.presence(operand, access) ?? null,
-    staticField, optionalReturn, referenceArgument, work, stop: () => stopped, missing: () => missing };
+    staticField, classView, optionalReturn, referenceArgument, work, stop: () => stopped, missing: () => missing };
 }
 
 function sameReferenceView<Stop extends object>(actual: ReferenceArgumentView, selected: ReferenceArgumentView,
@@ -1447,6 +1450,20 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         || witness?.storage !== narrowing.source || witness.present !== narrowing.result
         || narrowing.failure !== input.selectedNativeFacts.absentAccessFailure)
         emit("refinement-destination", node, "a narrowed reference local requires its actual saved optional storage and checked read");
+    }
+    const classNarrowing = typedValueOf(node)?.narrowing;
+    if (classNarrowing?.kind === "class-narrowed") {
+      const paid = admit({ kind: "row" });
+      if (paid !== null) return { kind: "resource-stop", stop: paid };
+      const view = node.kind === "Identifier" && original?.kind === "Identifier" ? fields.classView(original) : null;
+      const stopped = fields.stop();
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      if (node.kind !== "Identifier" || node.tsonic.role !== "value" || node.tsonic.resolution.kind !== "local" || view === null
+        || !sameLocalReference(view.local, node.tsonic.resolution.local) || classNarrowing.source !== view.storage
+        || classNarrowing.result !== view.result || classNarrowing.predicate.body !== view.predicate.body
+        || classNarrowing.predicate.node !== view.predicate.node || classNarrowing.target.owner !== view.target.owner
+        || classNarrowing.target.node !== view.target.node || classNarrowing.failure !== input.selectedNativeFacts.typeTestFailure)
+        emit("refinement-destination", node, "a narrowed catch read requires its actual local storage and independently qualified native class view");
     }
     if ((node.kind === "PropertyAccessExpression" || node.kind === "ElementAccessExpression")
       && (node.tsonic.role === "array-extent" || original?.kind === "PropertyAccessExpression" && original.tsonic.role === "array-extent")) {

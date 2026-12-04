@@ -377,7 +377,8 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     }
     const resolution = receiver.kind === "Identifier" && receiver.tsonic.role === "value" ? receiver.tsonic.resolution : null;
     const receiverSource: ReceiverProducer | null = resolution?.kind === "local"
-      ? receiver.kind === "Identifier" && receiver.tsonic.role === "value" && receiver.tsonic.narrowing?.kind === "narrowed"
+      ? receiver.kind === "Identifier" && receiver.tsonic.role === "value"
+        && receiver.tsonic.narrowing !== null && receiver.tsonic.narrowing.kind !== "identity"
         ? receiver : resolution.local
       : receiver.kind === "CallExpression" && "application" in receiver.tsonic && receiver.tsonic.application.kind === "decided" ? receiver.id
       : receiver.kind === "PropertyAccessExpression" && receiver.tsonic.role === "value" && receiver.tsonic.selection?.kind === "decided"
@@ -444,13 +445,18 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
       const temporary = base.kind === "checked" ? mir.places[base.place] : undefined;
       const local = temporary?.base.kind === "local" ? mir.locals[temporary.base.local] : undefined;
       const node = base.kind === "checked" && base.tir.body === tir.body ? source.get(base.tir.node) : undefined;
-      if (node?.kind === "Identifier" && node.tsonic.role === "value" && node.tsonic.narrowing?.kind === "narrowed") {
+      if (node?.kind === "Identifier" && node.tsonic.role === "value" && node.tsonic.narrowing !== null && node.tsonic.narrowing.kind !== "identity") {
         const { narrowing, resolution } = node.tsonic;
         if (resolution.kind !== "local" || local === undefined ||
-          !(local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"
-            || local.role.kind === "capture" && local.mode === "captured-value") ||
           local.source?.body !== resolution.local.body || local.source.local !== resolution.local.local ||
           narrowing.source !== local.storage || narrowing.result !== view.storage)
+          return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");
+        if (narrowing.kind === "class-narrowed") {
+          const producer = caughtValueKind(deps, input, local);
+          if (producer === null) return bodyFrontier("A narrowed class read must retain its original caught payload storage.");
+          if (producer !== "reference") return producer;
+        } else if (!(local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"
+          || local.role.kind === "capture" && local.mode === "captured-value"))
           return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");
         const keep = chargeResultEntries(account, 1);
         if (keep !== null) return keep;

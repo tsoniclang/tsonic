@@ -25,7 +25,7 @@ import { wt1 } from "./fixtures/lower-mir/programs/wt1.mjs";
 import { wt4 } from "./fixtures/lower-mir/programs/wt4.mjs";
 import { wt6 } from "./fixtures/lower-mir/programs/wt6.mjs";
 import { s7 } from "./fixtures/lower-mir/programs/s7.mjs";
-import { s2, s3, s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
+import { s2, s6 } from "./fixtures/lower-mir/programs/cleanup.mjs";
 import { s1, wt5, wt8, wt9, wt11 } from "./fixtures/lower-mir/programs/more.mjs";
 import { loadFrontFixture } from "./fixtures/front/checked-module.mjs";
 import { analysisInput } from "./fixtures/front/analysis-input.mjs";
@@ -5666,36 +5666,44 @@ test("S-2 steps: every record of an iteration names its step; each loop has one 
 // ---- S-3 ------------------------------------------------------------------------------------
 
 for (const variant of ["unwind", "abort"]) {
-  test(`S-3 (${variant}): the call unwinds to the handler; the narrowed use is checked; the rethrow leaves the body`, () => {
-    const programs = s3(variant);
-    const program = programs.program;
-    const mir = lower(program);
-    // S-3, LowerMir: "the unwind edge from the call to the handler; the rethrow". R1: the failure kind of a call inside
-    // `try … catch` is "unwinds to a named handler".
-    const call = at(mir, program.at("risky(n)"), "call");
+  test(`S-3 (${variant}): the call unwinds to the handler; the narrowed use is checked; the rethrow leaves the body`, async () => {
+    const fixture = await loadFrontFixture();
+    const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+    const prepared = await nativeInt32Input(fixture, `
+      class Failure { constructor(readonly code: Native) {} }
+      function risky(n: Native): Native { if (n < 0) throw new Failure(n); return n; }
+      export function s3(n: Native): Native {
+        try { return risky(n); } catch (e) { if (e instanceof Failure) return e.code - 100; throw e; }
+      }
+    `, true, ["s3"]);
+    const facts = prepared.snapshot.nativeFacts;
+    const nativeFacts = { ...facts, typeTestFailure: variant, absentAccessFailure: variant === "abort" ? "unwind" : "abort",
+      integerOverflow: [{ carrier: "int32", operation: "subtract", result: "int32", law: "wrap" }, ...facts.integerOverflow] };
+    const selected = await lowerAuthoredEntries(fixture, { ...prepared, snapshot: { ...prepared.snapshot, nativeFacts } });
+    const { body, mir } = selected("s3");
+    const protectedScope = body.root.statements.nodes[0];
+    const invocation = protectedScope.tryBlock.statements.nodes[0].expression;
+    const [branch, rethrow] = protectedScope.catchClause.block.statements.nodes;
+    const guarded = branch.thenStatement.expression.left.expression;
+    const call = at(mir, invocation.id, "call");
     assert.equal(call.length, 1);
     assert.equal(call[0].failure, "handler");
-    // The handler edge delivers the thrown value into the storage of `e`, and `throw e` reads it (-102 depends on it).
-    assert.equal(rootLocalOf(mir, call[0].record.unwind.exception), sourceLocal(mir, 1));
-    assert.equal(readsLocal(mir, at(mir, program.at("throw e"), "throw")[0], sourceLocal(mir, 1)), true);
-    // `s3(4)` is 4: the normal path executes the call and returns.
+    const caughtLocal = sourceLocal(mir, guarded.tsonic.resolution.local.local);
+    assert.equal(rootLocalOf(mir, call[0].record.unwind.exception), caughtLocal);
+    assert.equal(readsLocal(mir, at(mir, rethrow.id, "throw")[0], caughtLocal), true);
     const normal = walk(mir);
-    assert.deepEqual(labelled(program, nodesOn(normal)), ["risky(n)"]);
+    assert.deepEqual(nodesOn(normal), [invocation.id]);
     assert.equal(normal.end, "return");
-    // `s3(-2)` is -102: the call unwinds, `e instanceof Failure` is true, `e.code` is read through the narrowed `e`.
-    // R1: "every narrowed use carries its check" (WT-10), with the selected failure kind; it stands in the catch block,
-    // outside the protected region.
-    const caught = walk(mir, { decide: point => point.node === program.at("risky(n)") ? "unwind" : point.kind === "switch" ? true : "normal" });
+    const caught = walk(mir, { decide: point => point.node === invocation.id ? "unwind" : point.kind === "switch" ? true : "normal" });
     assert.equal(caught.end, "return");
-    const narrowedUse = checks(mir, program.at("e#narrowed"));
+    const narrowedUse = checks(mir, guarded.id);
     assert.equal(narrowedUse.length, 1);
     assert.equal(narrowedUse[0].failure, variant === "abort" ? "abort" : "escape");
-    assert.deepEqual(labelled(program, nodesOn(caught)), ["risky(n)", "e#narrowed"]);
-    // A caught value that is not a Failure is thrown again and leaves the body.
-    const rethrown = walk(mir, { decide: point => point.node === program.at("risky(n)") ? "unwind" : point.kind === "switch" ? false : "normal" });
+    assert.deepEqual(nodesOn(caught), [invocation.id, guarded.id]);
+    const rethrown = walk(mir, { decide: point => point.node === invocation.id ? "unwind" : point.kind === "switch" ? false : "normal" });
     assert.equal(rethrown.end, "unwind");
-    assert.deepEqual(labelled(program, nodesOn(rethrown)), ["risky(n)", "throw e"]);
-    assert.equal(at(mir, program.at("throw e"), "throw")[0].failure, "escape");
+    assert.deepEqual(nodesOn(rethrown), [invocation.id, rethrow.id]);
+    assert.equal(at(mir, rethrow.id, "throw")[0].failure, "escape");
   });
 }
 

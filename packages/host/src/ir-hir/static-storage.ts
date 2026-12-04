@@ -1,43 +1,7 @@
-import type { DefId } from "../ids/contract.js";
-import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, CheckedName, CheckedSourceObjectRead, ClassQualifierTerminalOf, HirNode, HirResolution, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
-import { resolveModuleBindingOn } from "./bindings.js";
+import type { CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import { className, ordinaryObjectRepresentation } from "./class-source.js";
 import { checkedCallableBodyOf } from "./endpoints.js";
-import { checkedDirectBase, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./storage.js";
-
-function admittedClassName(node: HirNode, admit: CheckedSourceObjectRead["admit"]): Extract<CheckedName, { readonly role: "value" }> | false | null {
-  let current = node;
-  while (current.kind === "ParenthesizedExpression") {
-    if (!admit(1, 0)) return null;
-    current = current.expression;
-  }
-  if (current.kind !== "Identifier") return false;
-  if (!admit(1, 0)) return null;
-  const name = current.tsonic;
-  return name.role === "value" ? name : false;
-}
-
-function resolvesClassName(resolution: HirResolution, definition: DefId,
-  read: Pick<CheckedSourceObjectRead, "bindingOf" | "admit">): boolean | null {
-  if (resolution.kind === "binding") {
-    const reference = resolution.occurrence;
-    const resolved = resolveModuleBindingOn(read, reference, (work, records) => read.admit(work, records) ? null : reference);
-    if (!("target" in resolved)) return null;
-    if (resolved.target.kind !== "available" || resolved.target.value.kind !== "declarations")
-      return false;
-    resolution = resolved.target.value;
-  }
-  if (resolution.kind !== "declarations") return false;
-  for (let position = 0; position < resolution.definitions.length; position += 1) {
-    if (!read.admit(1, 0)) return null;
-    if (resolution.definitions[position] === definition) return true;
-  }
-  return false;
-}
-
-function className(node: HirNode, definition: DefId, read: Pick<CheckedSourceObjectRead, "bindingOf" | "admit">): boolean | null {
-  const name = admittedClassName(node, read.admit);
-  return name === null || name === false ? name : resolvesClassName(name.resolution, definition, read);
-}
+import { checkedDirectBase } from "./storage.js";
 
 export const classQualifierTerminalOf: ClassQualifierTerminalOf = (expression, admit, sequence) => {
   let current = expression;
@@ -108,30 +72,6 @@ export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = (occurre
   const terminal = classQualifierTerminalOf(receiver, () => read.admit(1, 0), () => { sequenced = true; });
   if (terminal === null || className(terminal, type.definition, read) !== true) return null;
   return !read.admit(2, 1) ? null : { node, sequenceTerminal: sequenced ? terminal.id : null };
-};
-
-export const checkedClassTestOf: CheckedClassTestOf = (occurrence, read) => {
-  const { body, node } = occurrence;
-  if (!read.admit(1 + body.length, 0)) return null;
-  const source = read.nodeOf({ kind: "body", value: occurrence });
-  if (source?.kind !== "BinaryExpression" || source.id !== node
-    || source.operatorToken.kind !== "InstanceOfKeyword" || source.tsonic.role !== "comparison") return null;
-  if (!read.admit(2 + 2 * body.length, 0)) return null;
-  const { left, right } = source;
-  if (read.nodeOf({ kind: "body", value: { body, node: left.id } }) !== left
-    || read.nodeOf({ kind: "body", value: { body, node: right.id } }) !== right) return null;
-  const qualifier = admittedClassName(right, read.admit);
-  if (qualifier === null || qualifier === false || !read.admit(1, 0)) return null;
-  const typeView = qualifier.value.views.read;
-  if (typeView.kind !== "available") return null;
-  const type = read.typeOf(typeView.value);
-  if (type?.kind !== "declared" || type.facet !== "value" || type.extent !== null || type.arguments.length !== 0
-    || !read.admit(1 + type.definition.length, 0)) return null;
-  const owner = read.itemOf(type.definition);
-  if (owner?.kind !== "ClassDeclaration" || owner.tsonic.definition !== type.definition
-    || !ordinaryObjectRepresentation(owner.tsonic.core) || excludesRuntimeDeclaration(owner, read) !== false
-    || resolvesClassName(qualifier.resolution, type.definition, read) !== true) return null;
-  return read.admit(4, 2) ? { operand: left.id, qualifier: right.id, target: { owner: type.definition, node: owner.id } } : null;
 };
 
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = (field, admit) => {

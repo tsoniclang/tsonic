@@ -1,9 +1,8 @@
-// S-2, S-3, S-6 (spec/inputs/WALKTHROUGH-PROGRAMS.md): exits through cleanup.
-import { T, arrayIteration, builders, callee, declareType, def, direct, invoking, library, mapped, narrowed, native,
-  operation, protocol, selected, selection, signature, step, typedBody, value } from "../typed.mjs";
+// S-2, S-6 (spec/inputs/WALKTHROUGH-PROGRAMS.md): exits through cleanup.
+import { T, arrayIteration, builders, callee, declareType, def, direct, invoking, library, mapped, native,
+  protocol, selection, signature, step, typedBody } from "../typed.mjs";
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
-const SUB = native("-", "int32", [T.int32, T.int32], T.int32);
 const LESS = native("<", "int32", [T.int32, T.int32], T.bool);
 const EQUAL = native("===", "int32", [T.int32, T.int32], T.bool);
 const member = (owner, key, type) => {
@@ -14,8 +13,6 @@ const member = (owner, key, type) => {
 const FAILURE = declareType("failure", { kind: "shape", members: [member("Failure", "code", T.int32)], indexes: [], calls: [], constructs: [] });
 const RES = declareType("res", { kind: "shape", members: [member("Res", "log", T.int32Array)], indexes: [], calls: [], constructs: [] });
 const SIG_S2 = signature("s2", [["k", T.int32], ["m", T.int32Rows]], T.int32);
-const SIG_RISKY = signature("risky", [["n", T.int32]], T.int32);
-const SIG_S3 = signature("s3", [["n", T.int32]], T.int32);
 const SIG_FAILURE = signature("Failure.constructor", [["code", T.int32]], FAILURE, null, "construct");
 const SIG_RES = signature("Res.constructor", [["log", T.int32Array]], RES, null, "construct");
 const SIG_DISPOSE = signature("Res.dispose", [], T.void, RES);
@@ -62,46 +59,9 @@ export function s2() {
   return { program };
 }
 
-// S-3
-//   class Failure { constructor(readonly code: int32) {} }
-//   function risky(n: int32): int32 { if (n < 0) throw new Failure(n); return n; }
-//   export function s3(n: int32): int32 {
-//     try { return risky(n); } catch (e) { if (e instanceof Failure) return e.code - 100; throw e; }
-//   }
-// `variant` is the selected failure kind of the variant test at the narrowed use of `e`.
 const newFailure = (b, label, argument, argumentLabel) => ({ $: label, ...b.construct(b.global("Failure", "Failure", T.unknown),
   [{ $: argumentLabel, ...argument }], FAILURE, at => ({ callee: callee("Failure.constructor", SIG_FAILURE, [mapped(0, 0)], FAILURE), receiver: null,
     arguments: [{ kind: "provided", parameter: 0, expression: at(argumentLabel) }] })) });
-export function s3(variant) {
-  const r = builders("risky");
-  const risky = typedBody("risky", { signature: SIG_RISKY, completion: T.int32,
-    locals: [["n", "parameter", T.int32]], params: [[0, "required", T.int32]],
-    root: r.block(
-      r.ifElse({ $: "n<0", ...r.comparison(r.id("n", 0, T.int32), "LessThanToken", r.num("0", T.int32), LESS) },
-        { $: "throw", ...r.throws(newFailure(r, "new Failure(n)", r.id("n", 0, T.int32), "n-argument")) }),
-      r.returns(r.id("n", 0, T.int32))) });
-
-  const b = builders("s3");
-  const predicate = b.binary(b.id("e", 1, T.unknown), "InstanceOfKeyword",
-    { $: "class qualifier", kind: "Identifier", text: "Failure", tsonic: { role: "declaration-name-expression" } },
-    at => ({ ...value(T.bool), role: "comparison", operation: operation(selected({ kind: "class-test",
-      target: { owner: def("Failure"), node: 0 }, qualifier: b.nodeRef(at("class qualifier")) }, [T.unknown], T.bool)) }));
-  const program = typedBody("s3", { signature: SIG_S3, completion: T.int32,
-    locals: [["n", "parameter", T.int32], ["e", "catch", T.unknown]], params: [[0, "required", T.int32]],
-    root: b.block({ $: "try", ...b.tryStatement(
-      b.block(b.returns({ $: "risky(n)", ...b.call(b.global("risky", "risky", T.unknown), [{ $: "n-argument", ...b.id("n", 0, T.int32) }], T.int32,
-        at => ({ callee: callee("risky", SIG_RISKY, [mapped(0, 0)], T.int32), receiver: null,
-          arguments: [{ kind: "provided", parameter: 0, expression: at("n-argument") }] })) })),
-      b.catchClause(b.variable(b.declName("e", 1), 1, T.unknown), b.block(
-        b.ifElse({ $: "e instanceof Failure", ...predicate },
-          b.returns(b.arithmetic(
-            { $: "e.code", ...b.property({ $: "e#narrowed", ...b.id("e", 1, FAILURE, { value: { narrowing: narrowed(T.unknown, FAILURE, variant) } }) },
-              "code", b.read(T.int32, selection("code", T.int32, T.int32, direct("by-reference")))) },
-            "MinusToken", b.num("100", T.int32), T.int32, SUB))),
-        { $: "throw e", ...b.throws(b.id("e", 1, T.unknown)) })),
-      null) }) });
-  return { risky, program };
-}
 
 // S-6
 //   class Res { constructor(readonly log: int32[]) {} [Symbol.dispose](): void { this.log.push(1); } }

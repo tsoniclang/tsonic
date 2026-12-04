@@ -140,7 +140,7 @@ export type Work =
   | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "unary" | "binary" }
   | { readonly kind: "operation"; readonly node: NodeHeader; readonly operation: TypedOperation; readonly form: "convert"; readonly to: TyId }
-  | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Extract<NonNullable<TypedValue["narrowing"]>, { readonly kind: "narrowed" }> }
+  | { readonly kind: "narrow"; readonly node: NodeHeader; readonly narrowing: Exclude<NonNullable<TypedValue["narrowing"]>, { readonly kind: "identity" }> }
   | { readonly kind: "label-end"; readonly node: LabeledStatement<TypedPhase>; readonly scope: Extract<ControlScope, { readonly kind: "label" }> }
   | { readonly kind: "for"; readonly node: ForStatement<TypedPhase>; readonly headerScope: LocalScope | null }
   | { readonly kind: "indexed-for-of"; readonly node: ForOfStatement<TypedPhase> }

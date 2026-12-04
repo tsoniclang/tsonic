@@ -28,7 +28,7 @@ export const layoutObservationOf: LayoutObservationOf = node => {
 };
 
 export const rawValueTypeOf: RawValueTypeOf = payload =>
-  payload.narrowing !== null && payload.narrowing.kind === "narrowed" ? payload.narrowing.source : payload.type;
+  payload.narrowing !== null && payload.narrowing.kind !== "identity" ? payload.narrowing.source : payload.type;
 
 export const isLayoutOperandBody: IsLayoutOperandBody = body => {
   const decoded = decodeBodyId(body);

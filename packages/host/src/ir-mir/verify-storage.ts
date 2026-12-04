@@ -851,8 +851,14 @@ export function verifyValues(
     if (holder === undefined) return true;
     if (!admitWork(meter, 1)) return false;
     const input = places.get(operand.place);
-    if (input?.direct !== true) return true;
-    const local = input.root?.source;
+    const classView = source.kind === "Identifier" && source.tsonic.role === "value" && source.tsonic.narrowing?.kind === "class-narrowed";
+    if (classView) {
+      if (!admitWork(meter, 1)) return false;
+      const checked = body.places[operand.place]?.base;
+      if (checked?.kind !== "checked" || checked.projection.kind !== "refined"
+        || checked.tir.body !== context.source.body || checked.tir.node !== source.id) return true;
+    } else if (input?.direct !== true) return true;
+    const local = input?.root?.source;
     if (local == null) return true;
     if (!admitWork(meter, 1)) return false;
     if (instruction.step !== null || !sameAuthoredSpan(instruction.origin, source.origin)) return true;
@@ -1164,16 +1170,19 @@ export function verifyValues(
           report("projection-type", site);
         const payload = source?.tsonic;
         const narrowing = payload != null && "narrowing" in payload ? payload.narrowing : null;
-        if (narrowing?.kind === "narrowed") {
-          if (narrowing.source !== parent.storage || narrowing.failure !== context.selectedNativeFacts.absentAccessFailure)
+        if (narrowing != null && narrowing.kind !== "identity") {
+          const classView = narrowing.kind === "class-narrowed";
+          const failure = classView ? context.selectedNativeFacts.typeTestFailure : context.selectedNativeFacts.absentAccessFailure;
+          if (narrowing.source !== parent.storage || narrowing.failure !== failure)
             report("projection-type", site);
           if (source?.kind === "Identifier" && source.tsonic.role === "value") {
             if (!admitWork(meter, 1)) return result;
-            const local = parent.base.kind === "local" ? body.locals[parent.base.local]?.source : null;
+            const local = parent.base.kind === "local" ? body.locals[parent.base.local] : undefined;
             const resolution = source.tsonic.resolution;
-            if (resolution.kind !== "local" || local?.body !== resolution.local.body || local.local !== resolution.local.local)
+            if (resolution.kind !== "local" || local?.source?.body !== resolution.local.body || local.source.local !== resolution.local.local
+              || classView && local.role.kind !== "exception")
               report("projection-type", site);
-          }
+          } else if (classView) report("projection-type", site);
         }
         break;
       }

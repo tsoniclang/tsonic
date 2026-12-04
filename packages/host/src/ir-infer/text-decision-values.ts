@@ -1,6 +1,6 @@
 import type { AccessLocation, ApplicationDecision, CheckRequirement, CompletionEndpoint, CorrespondenceStep, DischargeObligationProof, DischargeProof, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, ParameterMapping, RefinementDecision } from "./contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
-import type { ArgumentConversion, NativeArrayPlan } from "./contract.js";
+import type { ArgumentConversion, ClassNarrowedRefinement, NativeArrayPlan } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import { arraySchema, enumSchema, nullableSchema, recordSchema, unionSchema } from "./text-data.js";
@@ -352,16 +352,27 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const refinementDecisionSchema: RecordSchema<RefinementDecision> = unionSchema<RefinementDecision>("RefinementDecision",
-    () => [identityRefinementSchema, narrowedRefinementSchema], value => {
+    () => [identityRefinementSchema, narrowedRefinementSchema, classNarrowedRefinementSchema], value => {
     switch (value.kind) {
       case "identity": return identityRefinementSchema.stage(value);
       case "narrowed": return narrowedRefinementSchema.stage(value);
+      case "class-narrowed": return classNarrowedRefinementSchema.stage(value);
     }
   });
 
   const identityRefinementSchema = recordSchema<IdentityRefinementRecord>("IdentityRefinement", "identity", read => {
     const type = read("type", () => tSchema, value => value.type);
     return { fields: [type], value: () => ({ kind: "identity", type: type.value() }) };
+  });
+
+  const classNarrowedRefinementSchema = recordSchema<ClassNarrowedRefinement>("ClassNarrowedRefinement", "class-narrowed", read => {
+    const source = read("source", () => tSchema, value => value.source);
+    const result = read("result", () => tSchema, value => value.result);
+    const predicate = read("predicate", () => nodeRefSchema, value => value.predicate);
+    const target = read("target", () => itemNodeRefSchema, value => value.target);
+    const failure = read("failure", () => checkFailureSchema, value => value.failure);
+    return { fields: [source, result, predicate, target, failure], value: () => ({ kind: "class-narrowed", source: source.value(),
+      result: result.value(), predicate: predicate.value(), target: target.value(), failure: failure.value() }) };
   });
 
   const narrowedRefinementSchema = recordSchema<NarrowedRefinementRecord>("NarrowedRefinement", "narrowed", read => {

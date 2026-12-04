@@ -1,6 +1,6 @@
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
-import type { Constraint, ConstraintScheme, RuleContext, RuleOutcome, ThrowOperandUseInput, VariableRule } from "../ir-infer/contract.js";
+import type { Constraint, ConstraintScheme, RefinementDecision, RuleContext, RuleOutcome, ThrowOperandUseInput, VariableRule } from "../ir-infer/contract.js";
 import { readType } from "../ir-types/index.js";
 import type { CreateRuleTable, RulesDeps, TypePatternMatch } from "./contract.js";
 import { settleEmbedding } from "./embed.js";
@@ -73,9 +73,25 @@ export const createRuleTable: CreateRuleTable = deps => {
       return selected.kind === "refused" ? selected : decided(selected.value);
     },
     protocol: atContext("protocol"),
-    refinement: (input, presence) => {
+    refinement: (input, view) => {
+      if (view !== null && "predicate" in view) {
+        const { source, checked, context: { occurrence, origin } } = input;
+        const qualifies = (component: typeof source.component) => component.kind === "body"
+          && component.value.body === occurrence.body && component.value.node === occurrence.node;
+        const storage = readType(deps.types, source.type);
+        const instance = readType(deps.types, checked.type);
+        if (view.occurrence.body !== occurrence.body || view.occurrence.node !== occurrence.node
+          || view.predicate.body !== occurrence.body || view.local.body !== occurrence.body
+          || !qualifies(source.component) || !qualifies(checked.component) || view.storage !== source.type || view.result !== checked.type
+          || storage.kind !== "intrinsic" || storage.intrinsic !== "unknown"
+          || instance.kind !== "declared" || instance.facet !== "instance" || instance.definition !== view.target.owner
+          || instance.extent !== null || instance.arguments.length !== 0)
+          return callerDefect("a caught class refinement requires its independently qualified source and matching class", origin);
+        return decided<RefinementDecision>({ kind: "class-narrowed", source: source.type, result: checked.type,
+          predicate: view.predicate, target: view.target, failure: deps.selectedNativeFacts.typeTestFailure });
+      }
       if (input.source.type === input.checked.type) return decided({ kind: "identity", type: input.source.type });
-      const refinement = narrowOptionalRead(deps, input.context.occurrence, input.source.type, input.checked.type, presence);
+      const refinement = narrowOptionalRead(deps, input.context.occurrence, input.source.type, input.checked.type, view);
       return refinement === null ? notDecidedYet("the refinement rule", input.context.origin) : decided(refinement);
     },
     library: atContext("library"),

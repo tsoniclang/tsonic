@@ -1,17 +1,13 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
   CheckedClassBaseSourceOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
-  CallExpression, HirBody, HirCoreCapture, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
+  CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
-
-export function ordinaryObjectRepresentation(core: HirCoreCapture): boolean {
-  return core.provider.kind === "available" && core.provider.value === null && core.markers.kind === "available"
-    && core.markers.value.struct === null && core.markers.value.field === null && !core.markers.value.jsString;
-}
+import { checkedCatchClassViewOf, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
 function admittedOperand(node: HirNode, admit: CheckedSourceStorageRead["admit"]): HirNode | null {
   let current = node;
@@ -68,23 +64,6 @@ function objectReferenceOwner(annotation: ObjectAliasReference, read: CheckedSou
 }
 
 type ObjectContainer = TypeLiteral | InterfaceContainer | ClassContainer;
-
-export function excludesRuntimeDeclaration(node: ClassContainer | InstanceProperty,
-  read: Pick<CheckedSourceStorageRead, "admit">): boolean | undefined {
-  if (!read.admit(1, 0)) return undefined;
-  if (node.flags.includes("Ambient")) return true;
-  const modifiers = node.modifiers;
-  const members = modifiers?.nodes;
-  if (members === undefined) return false;
-  for (let position = 0; position < members.length; position += 1) {
-    if (!read.admit(1, 0)) return undefined;
-    const modifier = members[position];
-    if (modifier === undefined || modifier.parent !== node.id) return true;
-    if (modifier.kind === "DeclareKeyword" || node.kind === "PropertyDeclaration"
-      && (modifier.kind === "AbstractKeyword" || modifier.kind === "StaticKeyword")) return true;
-  }
-  return false;
-}
 
 function qualifiedObjectDeclaration(annotation: ObjectAliasReference, declaration: HirNode | null, definition: DefId, carrier: ReadObjectCarrier,
   read: CheckedSourceObjectRead): InterfaceContainer | ClassContainer | null | undefined {
@@ -309,7 +288,7 @@ function qualifySourceAllocation(expression: Extract<HirNode, { readonly kind: "
 }
 
 function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,
-  body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null): HoldingProof<Proof> {
+  body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null, subject: HirNode | null = null): HoldingProof<Proof> {
   let initial: HirLocal | undefined;
   if (local.body === body.body) {
     const own = body.locals[local.local];
@@ -333,6 +312,15 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
     if (!read.admit(1, 0) || local.body === before.body && local.local >= before.local) return null;
     const source = initial.capturedFrom;
     if (source?.body === before.body && source.local >= before.local) return null;
+  }
+  if (initial.role === "catch") {
+    if (subject === null || before !== null) return null;
+    const view = checkedCatchClassViewOf(body, subject, read);
+    if (view === null || view.local.body !== local.body || view.local.local !== local.local
+      || !read.admit(1 + view.target.owner.length, 1)) return null;
+    const owner = read.itemOf(view.target.owner);
+    return owner?.kind === "ClassDeclaration" && owner.tsonic.definition === view.target.owner && owner.id === view.target.node
+      ? accept({ kind: "local", local, declaration: view.target.owner, receiver: view.result }, owner, null) : null;
   }
   const { nodeOf, admit } = read;
   const type = initial.checkerSlot.value;
@@ -837,7 +825,7 @@ function sourceObjectFields(body: HirBody, read: CheckedSourceObjectRead) {
         const actual = presentHolding(receiver, holding, presence, read);
         return actual === null ? null : finish(select({ access: current, declaration }, actual, actual.declaration, container, null));
       },
-        body, receiver.tsonic.resolution.local, read, before);
+        body, receiver.tsonic.resolution.local, read, before, receiver);
     }
   };
   return { field, ready: (node: NodeId) => fields?.get(node)?.proof ?? null };
@@ -908,7 +896,7 @@ function heldObjectOperand<Proof extends object>(body: HirBody, operand: HirNode
       const actual = presentHolding(operand, holding, presence, read);
       return actual === null ? null : select(actual, actual.declaration, container, null);
     },
-      body, operand.tsonic.resolution.local, read), read);
+      body, operand.tsonic.resolution.local, read, null, operand), read);
   if (operand.kind !== "PropertyAccessExpression" || operand.tsonic.role !== "value" || !read.admit(1, 3)) return null;
   const source = settleHolding(sourceObjectFields(body, read).field(operand, null, null), read);
   if (source === null || source.value === null) return null;

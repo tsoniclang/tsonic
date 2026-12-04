@@ -4173,6 +4173,15 @@ export interface CheckedClassTest {
   readonly target: ItemNodeRef;
 }
 export type CheckedClassTestOf = (occurrence: NodeRef, read: CheckedSourceTypeRead) => CheckedClassTest | null;
+export interface CheckedCatchClassView {
+  readonly occurrence: NodeRef;
+  readonly storage: TyId;
+  readonly result: TyId;
+  readonly predicate: NodeRef;
+  readonly target: ItemNodeRef;
+  readonly local: LocalRef;
+}
+export type CheckedCatchClassViewOf = (body: HirBody, node: HirNode, read: CheckedSourceTypeRead) => CheckedCatchClassView | null;
 export type ClassQualifierTerminalOf = <P extends Phase>(expression: Expression<P>, admit: () => boolean,
   sequence: (operand: BinaryExpression<P>) => void) => Identifier<P> | null;
 export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";

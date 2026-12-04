@@ -23,7 +23,7 @@ const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const runtimeNames = ["index","bindings","declaration-scopes","storage","verify-export-bindings","text-read-bindings","pragmas","endpoints","children","walk","print","parse","verify","verify-syntax","verify-bindings","verify-captures","text-syntax","text-data","text-construction","text-read-0","text-read-1","text-read-2","text-read-3","text-read-4","text-read-5","text-read-6","text-read-7","text-read-8","text-read-9","text-read-syntax-0","text-read-syntax-1","text-read-syntax-2","text-read-syntax-3","text-read-syntax-4","text-read-syntax-5","text-read-syntax-6","text-read-syntax-7","text-read-syntax-8","text-read-syntax-9","text-read-syntax-10","text-read-syntax-11","text-read-syntax-12","text-read-syntax-13","text-readers","text-read-scalars","text-causes"];
 runtimeNames.push("copy-auxiliary", "copy-expressions", "copy-node", "copy-statements", "copy-syntax", "copy-types", "checked-phase-copy", "grouping-frontier");
 runtimeNames.push("child-slot-storage", "control-slots", "declaration-slots", "documentation-slots", "expression-slots", "header-slots", "jsx-slots", "module-slots", "type-slots");
-runtimeNames.push("static-storage", "storage-inputs", "layout");
+runtimeNames.push("static-storage", "storage-inputs", "class-source", "layout");
 const runtimeFiles = runtimeNames.map(name => resolve(repository, `packages/host/dist/ir-hir/${name}.js`));
 const ownedSources = ["contract", "capture-data", "binding-data", "text-read-model", ...runtimeNames].map(name => `packages/host/src/ir-hir/${name}.ts`);
 const inspector = new Session();
@@ -273,6 +273,62 @@ test("a native class test authenticates its checked operand and class rather tha
   assert.deepEqual(run(Infinity, Infinity), left);
   for (const work of prefix) assert.equal(run(work - 1, Infinity), null);
   assert.equal(run(Infinity, 1), null);
+});
+
+test("a caught class view qualifies the exact positive branch and the original field receiver", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Failure { flag: boolean = false; }
+    export function inspect(value: Failure): boolean {
+      try { throw value; }
+      catch (caught) {
+        if ((caught instanceof Failure)) { return caught.flag; }
+        throw caught;
+      }
+    }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [failure, inspect] = module.tree.statements.nodes;
+  const body = checked.bodies.get(inspect.tsonic.body);
+  const [branch, outside] = body.root.statements.nodes[0].catchClause.block.statements.nodes;
+  const access = branch.thenStatement.statements.nodes[0].expression;
+  const readers = { nodeOf: checked.nodeOf, bindingOf, bodyOf: id => checked.bodies.get(id) ?? null, admit: () => true,
+    itemOf: definition => {
+      const node = checked.declarationSourceOf(definition);
+      return node === null ? null : checked.nodeOf(node);
+    },
+    typeOf: type => fixture.types.readType(types, type) };
+  const view = product.checkedCatchClassViewOf(body, access.expression, readers);
+  assert.deepEqual(view, { occurrence: { body: body.body, node: access.expression.id }, storage: body.locals[view.local.local].checkerSlot.value,
+    result: access.expression.tsonic.value.views.read.value,
+    predicate: { body: body.body, node: branch.expression.expression.id },
+    target: { owner: failure.tsonic.definition, node: failure.id }, local: access.expression.tsonic.resolution.local });
+  const field = product.checkedSourceObjectFieldsOf(body, readers).field(access);
+  assert.equal(field.kind, "local");
+  assert.deepEqual(field.local, view.local);
+  assert.equal(field.receiver, view.result);
+  assert.equal(field.field, failure.members.nodes[0].tsonic.declaration.definition);
+  assert.equal(product.checkedCatchClassViewOf(body, outside.expression, readers), null);
+  const checkpoints = [];
+  const attempt = limit => {
+    let work = 0;
+    let stopping = false;
+    return product.checkedCatchClassViewOf(body, access.expression, { ...readers,
+      admit: amount => {
+        assert.equal(stopping, false);
+        work += amount;
+        stopping = work > limit;
+        if (!stopping && limit === Infinity) checkpoints.push(work);
+        return !stopping;
+      } });
+  };
+  assert.deepEqual(attempt(Infinity), view);
+  for (const work of checkpoints) assert.equal(attempt(work - 1), null);
 });
 
 test("a mutable reference holds only its actual closed source declarations and selected field", async () => {
@@ -2552,7 +2608,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

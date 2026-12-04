@@ -147,6 +147,14 @@ export function textRefinementDecision(value: RefinementDecision): TextWork {
       field("proof", textEmbeddingProof(value.proof)),
       field("failure", text(value.failure)),
     ]);
+      case "class-narrowed":
+        return record(value.kind, [
+          field("source", numericIdentity("t", value.source)),
+          field("result", numericIdentity("t", value.result)),
+          field("predicate", textNodeRef(value.predicate)),
+          field("target", textItemNodeRef(value.target)),
+          field("failure", text(value.failure)),
+        ]);
     }
   });
 }

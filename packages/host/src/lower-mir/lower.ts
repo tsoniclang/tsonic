@@ -394,7 +394,7 @@ function value(lowering: Lowering, payload: TypedValue, node: NodeHeader): void 
       break;
     case "deferred": return callerDefect("a deferred conversion", node.origin);
   }
-  if (payload.narrowing !== null && payload.narrowing.kind === "narrowed") lowering.work.push({ kind: "narrow", node, narrowing: payload.narrowing });
+  if (payload.narrowing !== null && payload.narrowing.kind !== "identity") lowering.work.push({ kind: "narrow", node, narrowing: payload.narrowing });
   checkDemand(lowering, payload, node);
 }
 
@@ -929,7 +929,7 @@ function operation(lowering: Lowering, pendingOperation: Extract<Work, { readonl
   return true;
 }
 
-function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<NonNullable<TypedValue["narrowing"]>, { readonly kind: "narrowed" }>): boolean {
+function narrow(lowering: Lowering, node: NodeHeader, decision: Extract<Work, { readonly kind: "narrow" }>["narrowing"]): boolean {
   let raw = popOperand(lowering, failure("a narrowing was reached without its value", node.origin));
   const { state, body } = lowering;
   const site = siteOf(body, node);

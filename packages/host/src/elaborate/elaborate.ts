@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
-import { binaryOperatorOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
@@ -855,6 +855,18 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
   for (const rows of captureLocals.values()) for (const slot of rows.values())
     if (slot === null) return callerDefect("a retained capture requires its actual local slot", rootOrigin);
   const readEvidence = new Set<NodeId>();
+  const localClassView = (node: Identifier<CheckedPhase>, storage: TyId, result: TyId) => {
+    if (storage === result) return null;
+    const term = deps.typeOf(storage);
+    if (term.kind !== "intrinsic" || term.intrinsic !== "unknown") return null;
+    const setup = admitTypePublicationStep(deps.typeWork, 1, 1);
+    if (setup !== null) return setup;
+    const view = checkedCatchClassViewOf(body, node, {
+      nodeOf: deps.nodeOf, itemOf: deps.itemOf, bindingOf: deps.bindingOf, typeOf: deps.typeOf,
+      admit: (work, records) => admitTypePublicationStep(deps.typeWork, work, records) === null,
+    });
+    return admitTypePublicationStep(deps.typeWork, 0) ?? view;
+  };
   const localPresence = (node: Identifier<CheckedPhase>, storage: TyId, present: TyId) => {
     if (storage === present || node.tsonic.role !== "value" || node.tsonic.value.views.read.kind !== "available" ||
       node.tsonic.value.views.read.value !== present) return null;
@@ -1201,20 +1213,20 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     if (checked.role === "value" && checked.value.views.read.kind === "available") {
       const present = checked.value.views.read.value;
-      const presence = localPresence(node, storage, present);
-      if (presence !== null) {
-        if ("kind" in presence)
-          return refuseTypeConstruction(deps.typeWork, presence, node.origin, { query: "elaborateBody", key: body.body });
+      const view = localPresence(node, storage, present) ?? localClassView(node, storage, present);
+      if (view !== null) {
+        if ("kind" in view)
+          return refuseTypeConstruction(deps.typeWork, view, node.origin, { query: "elaborateBody", key: body.body });
         const occurrence = { body: body.body, node: node.id };
         const evidence = (type: TyId): TypeEvidence => ({ type, component: { kind: "body", value: occurrence },
           category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null });
         const result = deps.rules.refinement({ context: { occurrence, origin: node.origin,
           bindings: instance.bindings.kind === "instantiated" ? instance.bindings.bindings : rigidBindings(input.scope) },
-        source: evidence(storage), checked: evidence(present) }, presence);
+        source: evidence(storage), checked: evidence(present) }, view);
         if (result.kind === "refused") return result;
         const outcome = result.value;
-        if (outcome.kind !== "decided" || outcome.decision.kind !== "narrowed")
-          return callerDefect("a qualified local read retains its actual optional narrowing", node.origin);
+        if (outcome.kind !== "decided" || outcome.decision.kind !== ("predicate" in view ? "class-narrowed" : "narrowed"))
+          return callerDefect("a qualified local read retains its actual selected narrowing", node.origin);
         names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: "value", narrowing: outcome.decision };
         return;
       }
@@ -1274,7 +1286,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       return { ...header(node), kind: "Identifier", text: node.text,
         tsonic: { role: "assignment-target", resolution: name.resolution, access } };
     }
-    const narrowed = name.narrowing?.kind === "narrowed" ? name.narrowing : null;
+    const narrowed = name.narrowing != null && name.narrowing.kind !== "identity" ? name.narrowing : null;
     return { ...header(node), kind: "Identifier", text: node.text,
       tsonic: { role: "value", resolution: name.resolution, ...valueOf(position, narrowed?.result ?? name.storage, node.origin, narrowed) } };
   };

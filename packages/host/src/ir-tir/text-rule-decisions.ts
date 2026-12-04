@@ -193,6 +193,14 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("proof", "EmbeddingProof", value => work_EmbeddingProof.write(value.proof), lazyReader(() => work_EmbeddingProof.reader))
     .field("failure", "CheckFailure", value => scalarWork("CheckFailure", value.failure), literalReader<(RefinementDecision & { readonly kind: "narrowed" })["failure"]>("CheckFailure", ["unwind","abort"]))
     .finish((field_source, field_result, field_proof, field_failure) => ({ kind: "narrowed", source: field_source, result: field_result, proof: field_proof, failure: field_failure })));
+  const classNarrowed = defineRecord<Extract<RefinementDecision, { readonly kind: "class-narrowed" }>>(
+    "RefinementDecision#class-narrowed", "RefinementDecision", { field: "kind", value: "class-narrowed" }, "class-narrowed", null, null, fields => fields
+      .field("source", "t", value => referenceWork("t", value.source), typeReader)
+      .field("result", "t", value => referenceWork("t", value.result), typeReader)
+      .field("predicate", "NodeRef", value => read.work_NodeRef.write(value.predicate), lazyReader(() => read.work_NodeRef.reader))
+      .field("target", "ItemNodeRef", value => read.work_ItemNodeRef.write(value.target), lazyReader(() => read.work_ItemNodeRef.reader))
+      .field("failure", "CheckFailure", value => scalarWork("CheckFailure", value.failure), literalReader<"unwind" | "abort">("CheckFailure", ["unwind", "abort"]))
+      .finish((source, result, predicate, target, failure) => ({ kind: "class-narrowed", source, result, predicate, target, failure })));
   const work_MemberDecision: TirRecordCodec<MemberDecision> = defineRecord<MemberDecision>("MemberDecision", "MemberDecision", null, "MemberDecision", null, null, fields => fields
     .field("key", "MemberKey", value => read.work_MemberKey.write(value.key), lazyReader(() => read.work_MemberKey.reader))
     .field("origins", "[MemberOrigin]", value => sequenceWork("[MemberOrigin]", value.origins, actual => read.work_MemberOrigin.write(actual)), sequenceReader("[MemberOrigin]", lazyReader(() => read.work_MemberOrigin.reader)))
@@ -329,8 +337,9 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     switch (value.kind) {
       case "identity": return work_RefinementDecision_identity.write(value);
       case "narrowed": return work_RefinementDecision_narrowed.write(value);
+      case "class-narrowed": return classNarrowed.write(value);
     }
-  }, () => [work_RefinementDecision_identity.reader, work_RefinementDecision_narrowed.reader]);
+  }, () => [work_RefinementDecision_identity.reader, work_RefinementDecision_narrowed.reader, classNarrowed.reader]);
   const work_ParameterMapping: TirRecordCodec<ParameterMapping> = unionRecord<ParameterMapping>("ParameterMapping", (value: ParameterMapping): TirTypedRecordWork => {
     switch (value.kind) {
       case "argument": return work_ParameterMapping_argument.write(value);

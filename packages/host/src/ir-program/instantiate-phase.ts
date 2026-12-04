@@ -414,6 +414,17 @@ export function prepareRefinement(scan: ProjectionInventory, value: RefinementDe
           const failure = value.failure;
           return { kind: "copied", value: image => ({ kind: "narrowed", source: source(image), result: result(image), proof: proof(image), failure }) };
         }))));
+    case "class-narrowed": return paidPhase(scan, 6, () =>
+      withPlan(typePhase(scan, value.source), source => withPlan(typePhase(scan, value.result), result =>
+        paidPhase(scan, 2, () => {
+          const { body, node: predicate } = value.predicate;
+          return paidPhase(scan, 2, () => {
+            const { owner, node: target } = value.target;
+            const failure = value.failure;
+            return { kind: "copied", value: image => ({ kind: "class-narrowed", source: source(image), result: result(image),
+              predicate: { body, node: predicate }, target: { owner, node: target }, failure }) };
+          });
+        }))));
   }
 }
 
