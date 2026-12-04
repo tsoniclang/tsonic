@@ -641,6 +641,28 @@ test("a checked optional field type survives constraint capture without granting
   }
 });
 
+test("Infer retains an actual caught unknown operand without inventing a native carrier", () => {
+  const program = ready(`
+    export function inspect(): boolean {
+      try { throw true; } catch (caught) { void caught; return true; }
+    }
+  `);
+  const { body } = program.checked.tree.statements.nodes[0].tsonic;
+  const { expression } = program.domain.bodyOf.get(body).root.statements.nodes[0].catchClause.block.statements.nodes[0];
+  const record = [...drive(program).values()].find(row => row.group.bodies.includes(body));
+  const set = record.constraints.find(row => row.body === body);
+  const position = { body, node: expression.expression.id };
+  const captured = set.evidence.find(row => row.value.component.kind === "body"
+    && row.value.component.value.body === position.body && row.value.component.value.node === position.node);
+  assert.deepEqual(fixture.types.readType(program.interner, captured.value.type), { kind: "intrinsic", intrinsic: "unknown" });
+  assert.deepEqual(captured, { error: null, value: { type: captured.value.type,
+    component: { kind: "body", value: position }, category: { kind: "dynamic" },
+    numeric: null, sum: null, nominal: null, pointer: null } });
+  const selected = record.solution.constraints.find(row => row.decision.kind === "op").decision.operation;
+  assert.deepEqual(selected.operation, { kind: "discard" });
+  assert.deepEqual(selected.operands, [captured.value.type]);
+});
+
 test("native index Rules use the solved key, reached access and carrier's own bounds failure", () => {
   const program = ready("export function keep(flag: boolean): boolean { return flag; }");
   const checked = program.checked.tree.statements.nodes[0];
