@@ -624,7 +624,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
         if (output !== null) return analysisStop(output, unit);
         binding = { kind: "native", guarantee, execution, associations: [{ kind: "callable", identity, request: placement.request,
           signature, scope, member: null, guarantee: identity }], cells: { execution, origin: identity, cells: [], producers: [], captures: [] },
-          relations: { callbacks: [], resultCells: [], backing: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
+          relations: { callbacks: [], completionCells: [], backing: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
             returns: true, unwinds: true, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
               points: [{ kind: "return" }, { kind: "unwind" }], rows: [{ point: 0, cell: null, condition: 0 }, { point: 1, cell: null, condition: 0 }] } } };
       }

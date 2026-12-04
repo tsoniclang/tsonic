@@ -12,7 +12,7 @@ export function constructedNativeCells(execution, statement, source) {
 export function constructedNativeRelations(execution, source, callbacks = []) {
   const points = callbacks.map(callback => ({ kind: "before", at: { kind: "declared", execution, source }, subject: callback.subject }));
   points.push({ kind: "return" });
-  return { callbacks, resultCells: [], backing: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
+  return { callbacks, completionCells: [], backing: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [],
     returns: true, unwinds: false,
     initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points,
       rows: points.map((_point, point) => ({ point, cell: null, condition: 0 })) } };

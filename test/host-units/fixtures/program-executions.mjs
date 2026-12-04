@@ -582,7 +582,7 @@ await suite.test("declared summary publication rewrites complete binding values 
   const key = { kind: "declared", execution: { request: { definition: fixture.definition, endpoint: "api-signature", ordinal: 2, bindings }, provided: 1 } };
   const summary = { key, signature: 0, arena: { cells: [], projections: [], producers: [], contexts: [], boundProducers: [],
     origins: [{ id: 0, kind: "complete", producers: [], includesAbsence: false }], boundaries: [] },
-    parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, resultCells: [], backing: [],
+    parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [], concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [], backing: [],
     suspends: false, bindingDependent: false };
   fixture.index.summaries = [summary];
   const publication = { table: { terms: [{ kind: "string" }, { kind: "intrinsic", intrinsic: "void" }],
@@ -1082,7 +1082,7 @@ await suite.test("Summary artifact selectors retain target, endpoint, ordinal an
   const bindings = { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] };
   const arena = { cells: [], projections: [], producers: [], contexts: [], boundProducers: [], origins: [{ id: 0, kind: "complete", producers: [], includesAbsence: false }], boundaries: [] };
   const common = { signature: 0, arena, parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [],
-    concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, resultCells: [], backing: [], suspends: false, bindingDependent: false };
+    concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [], backing: [], suspends: false, bindingDependent: false };
   const selected = { kind: "declared", execution: { request: { definition: fixture.definition, endpoint: "api-signature", ordinal: 2,
     bindings: { kind: "parametric" } }, provided: 1 } };
   fixture.index.summaries = [{ ...common, key: { kind: "body", execution: { instance: fixture.instance, provided: 0 } } }, { ...common, key: selected }];

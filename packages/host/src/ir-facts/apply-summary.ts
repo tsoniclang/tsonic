@@ -111,7 +111,7 @@ function placedCapture(block: BlockId, call: PlacedCall, summaryAt: RefinementSo
   const actual = summary.value;
   if (actual === null || !actual.returns || actual.unwinds || actual.suspends || actual.arena.boundaries.length !== 0
     || actual.callbacks.length !== 0 || actual.writes.length !== 0 || actual.concurrentWrites.length !== 0
-    || actual.contentsOnReturn.length !== 0 || actual.contentsOnUnwind.length !== 0 || actual.resultCells.length !== 0
+    || actual.contentsOnReturn.length !== 0 || actual.contentsOnUnwind.length !== 0 || actual.completionCells.length !== 0
     || actual.initialization.events.length !== 0 || actual.backing.length !== 0) return noCopy;
   const result = actual.arena.origins[actual.result];
   if (result?.kind !== "complete" || result.id !== actual.result || result.includesAbsence) return noCopy;
@@ -235,7 +235,14 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
   for (const [index, binding] of input.cells.entries()) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    if (!Object.is(pick(source.arena.cells, index).id, index)) throw new TypeError("The summary logical-cell domain is dense");
+    const row = pick(source.arena.cells, index);
+    if (!Object.is(row.id, index)) throw new TypeError("The summary logical-cell domain is dense");
+    if (binding.kind === "discarded-completion") {
+      if (row.role.kind !== "projected" || row.role.anchor.kind !== "completion" || row.role.anchor.exit !== binding.exit)
+        throw new TypeError("Only a projected cell of the actual discarded completion has no caller storage");
+      cells.push(binding);
+      continue;
+    }
     if (binding.kind === "written") { cells.push({ kind: "written" }); continue; }
     const reference = (cell: number): LogicalCellRef => {
       if (!Object.is(pick(input.caller.cells, cell).id, cell)) throw new TypeError("A storage binding retains its actual caller cell");
@@ -295,14 +302,16 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     contexts.push({ receiver: context.receiver === null ? null : pick(values.value.origins, context.receiver), arguments: argumentsValues, captures });
     contextCaptures.push(captured);
   }
-  const writes = (rows: readonly SummaryWrite[]): DataflowResult<readonly AppliedWrite[]> => {
+  const writes = (rows: readonly SummaryWrite[], exit: "return" | "unwind" | null = null): DataflowResult<readonly AppliedWrite[]> => {
     const allocation = grow(limits);
     if (allocation !== null) return allocation;
     const result: AppliedWrite[] = [];
     for (const row of rows) {
       const stop = grow(limits);
       if (stop !== null) return stop;
-      result.push({ target: located(pick(cells, row.target)), value: pick(values.value.origins, row.value) });
+      const target = pick(cells, row.target);
+      if (target.kind === "discarded-completion" && target.exit === exit) continue;
+      result.push({ target: located(target), value: pick(values.value.origins, row.value) });
     }
     return { kind: "complete", value: result };
   };
@@ -310,9 +319,9 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
   if (history.kind !== "complete") return history;
   const concurrent = writes(source.concurrentWrites);
   if (concurrent.kind !== "complete") return concurrent;
-  const returned = writes(source.contentsOnReturn);
+  const returned = writes(source.contentsOnReturn, "return");
   if (returned.kind !== "complete") return returned;
-  const unwound = writes(source.contentsOnUnwind);
+  const unwound = writes(source.contentsOnUnwind, "unwind");
   if (unwound.kind !== "complete") return unwound;
   const formalValues = new Map<string, AppliedSubject[]>();
   const captureEffects = new Map<number, { readonly kind: "value" } | { readonly kind: "location"; readonly cells: AppliedCell[] }>();
@@ -397,11 +406,13 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     if (stop !== null) return stop;
     retention.push({ source: row, value: pick(values.value.subjects, row.source), into: row.into });
   }
-  const resultCells: AppliedSummary["resultCells"][number][] = [];
-  for (const row of source.resultCells) {
+  const completionCells: AppliedSummary["completionCells"][number][] = [];
+  for (const row of source.completionCells) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    resultCells.push({ source: row, value: pick(values.value.origins, row.value), cell: located(pick(cells, row.cell)) });
+    const cell = pick(cells, row.cell);
+    if (cell.kind === "discarded-completion" && cell.exit === row.exit) continue;
+    completionCells.push({ source: row, value: pick(values.value.origins, row.value), cell: located(cell) });
   }
   const backing: AppliedSummary["backing"][number][] = [];
   for (const row of source.backing) {
@@ -413,7 +424,10 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
   for (const cell of source.initialization.cells) {
     const stop = grow(limits);
     if (stop !== null) return stop;
-    initialized.push(pick(input.cells, cell));
+    const binding = pick(input.cells, cell);
+    if (binding.kind === "discarded-completion")
+      throw new TypeError("A discarded completion cell cannot initialize caller storage");
+    initialized.push(binding);
   }
   const initialization = applyInitialization({ application: { owner: { kind: "summary", key: source.key }, arena: source.arena,
     table: source.initialization, binding: { cells: initialized, events: input.eventBindings } }, caller: input.caller, events: input.events }, {
@@ -427,5 +441,5 @@ export function applySummary(input: SummaryApplicationInput, limits: SummaryAppl
     events: input.events, contexts,
     result: pick(values.value.origins, source.result), thrown: pick(values.value.origins, source.thrown), writes: history.value,
     concurrentWrites: concurrent.value, contentsOnReturn: returned.value, contentsOnUnwind: unwound.value,
-    parameters, captures, callbacks, retention, resultCells, backing, initialization: initialization.value } };
+    parameters, captures, callbacks, retention, completionCells, backing, initialization: initialization.value } };
 }

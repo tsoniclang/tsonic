@@ -22,7 +22,7 @@ import type {
   PrintDependencyInventory, PrintFacts, PrintMetadata, PrintSummary, Producer, ProducerRef, Projection, ProjectionPath,
   RawLocationFact, ReadOriginsFact, RefinementFact, RefinementFacts, RefinementInvalidation, RefinementReason,
   RelationalArena, RelationalOwner, RelationalSite, RetentionFact, StoreLiveness, SubjectOriginsFact, Summary,
-  SummaryBacking, SummaryKey, SummaryResultCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
+  SummaryBacking, SummaryKey, SummaryCompletionCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
   WriteFact, WrittenOrigins, WrittenOriginsReason,
 } from "./contract.js";
 import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, StableReference } from "./cells-data.js";
@@ -394,8 +394,8 @@ const logicalCell = (writer: Writer, value: LogicalCell): void => {
   else if (value.kind === "projected") {
     const { anchor } = value;
     record(writer, value.kind, [
-      ["anchor", () => record(writer, anchor.kind, anchor.kind === "result"
-        ? [["value", () => identity(writer, "origins", anchor.value)]]
+      ["anchor", () => record(writer, anchor.kind, anchor.kind === "completion"
+        ? [["exit", () => scalar(writer, anchor.exit)], ["value", () => identity(writer, "origins", anchor.value)]]
         : [["producer", () => identity(writer, "bound", anchor.producer)]])],
       ["path", () => identity(writer, "path", value.path)],
     ]);
@@ -745,7 +745,8 @@ const callbackExchange = (writer: Writer, value: CallbackExchange): void => reco
     ["timing", () => scalar(writer, value.timing)], ["shared", () => sequence(writer, value.shared, row => summaryWrite(writer, row))],
   ] satisfies readonly Field[]),
 ]);
-const resultCell = (writer: Writer, value: SummaryResultCell): void => record(writer, "SummaryResultCell", [
+const completionCell = (writer: Writer, value: SummaryCompletionCell): void => record(writer, "SummaryCompletionCell", [
+  ["exit", () => scalar(writer, value.exit)],
   ["value", () => identity(writer, "origins", value.value)], ["cell", () => identity(writer, "cell", value.cell)],
   ["path", () => nullable(writer, value.path, path => identity(writer, "path", path))],
 ]);
@@ -775,7 +776,7 @@ const summary = (writer: Writer, value: Summary): void => record(writer, "Summar
   ["contentsOnUnwind", () => sequence(writer, value.contentsOnUnwind, item => summaryWrite(writer, item))],
   ["returns", () => scalar(writer, value.returns)], ["unwinds", () => scalar(writer, value.unwinds)],
   ["initialization", () => initializationTable(writer, value.initialization)],
-  ["resultCells", () => sequence(writer, value.resultCells, row => resultCell(writer, row))],
+  ["completionCells", () => sequence(writer, value.completionCells, row => completionCell(writer, row))],
   ["backing", () => sequence(writer, value.backing, row => summaryBacking(writer, row))],
 ]);
 const dependencyComponent = (writer: Writer, value: DependencyComponent): void => record(writer, value.kind, value.kind === "declared"

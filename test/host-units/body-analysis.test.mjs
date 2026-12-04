@@ -4762,7 +4762,7 @@ test("actual string entries retain formal value Origins through reads, returns a
     assert.equal(pair.facts.origins.reads.every(row => row.origins === pair.summary.result), true);
     assert.equal(pair.facts.origins.subjects.every(row => row.origins === pair.summary.result), true);
     assert.deepEqual(arena.cells, [], "a formal value producer asserts no physical holding, logical cell or singleton");
-    assert.deepEqual(pair.summary.resultCells, []);
+    assert.deepEqual(pair.summary.completionCells, []);
     assert.equal(pair.facts.origins.escapes.length, 1);
     const returnedAt = current.input.mir.blocks.find(block => block.terminator.kind === "return");
     assert.deepEqual(pair.facts.origins.escapes[0], { point: { block: returnedAt.id, statement: null },

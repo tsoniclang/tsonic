@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowAccount } from "../dataflow/contract.js";
 import type { BoundProducerId, OriginsId, ValueContextId } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type {
-  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryBacking, SummaryRetention, SummaryResultCell,
+  CallbackExchange, CaptureEffect, EscapeTarget, ParameterEffect, Summary, SummaryBacking, SummaryRetention, SummaryCompletionCell,
 } from "./summary-data.js";
 import type { LogicalCellRef } from "./cells-data.js";
 import type { MirPoint, RelationalOwner, SummaryKey } from "./relations-data.js";
@@ -37,6 +37,11 @@ export interface AppliedValues {
   readonly subjects: readonly AppliedSubject[];
 }
 
+export interface DiscardedCompletionCell {
+  readonly kind: "discarded-completion";
+  readonly exit: "return" | "unwind";
+}
+
 export interface SummaryApplicationInput {
   readonly summary: Summary;
   readonly callee: SummaryKey;
@@ -44,7 +49,7 @@ export interface SummaryApplicationInput {
   readonly context: ValueContextId;
   readonly caller: RelationalArena;
   readonly entries: readonly ValueEntryBinding[];
-  readonly cells: readonly BoundInitializationCell[];
+  readonly cells: readonly (BoundInitializationCell | DiscardedCompletionCell)[];
   readonly events: readonly InitializationEvent[];
   readonly eventBindings: readonly BoundInitializationEvent[];
 }
@@ -59,6 +64,7 @@ export interface SummaryApplicationLimits {
 
 export type AppliedCell =
   | { readonly kind: "written" }
+  | DiscardedCompletionCell
   | { readonly kind: "located"; readonly targets: readonly [LogicalCellRef, ...LogicalCellRef[]]; readonly same: LogicalCellRef | null };
 
 export interface AppliedWrite {
@@ -106,6 +112,6 @@ export interface AppliedSummary {
     readonly into: EscapeTarget }[];
   readonly callbacks: readonly AppliedCallback[];
   readonly initialization: readonly BoundInitializationRow[];
-  readonly resultCells: readonly { readonly source: SummaryResultCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }[];
+  readonly completionCells: readonly { readonly source: SummaryCompletionCell; readonly value: AppliedOriginsValue; readonly cell: AppliedCell }[];
   readonly backing: readonly { readonly source: SummaryBacking; readonly pointer: AppliedOriginsValue; readonly cell: AppliedCell }[];
 }

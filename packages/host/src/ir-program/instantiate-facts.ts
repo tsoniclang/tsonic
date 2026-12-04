@@ -117,13 +117,13 @@ function cellRole(scan: ProjectionInventory, value: LogicalCell): Ready<LogicalC
   if (value.kind === "detached") return borrowed(scan, 1, value);
   if (value.kind === "projected") return record(scan, 3, () => {
     const { path, anchor } = value;
-    return record<LogicalCell>(scan, 2, () => {
-      if (anchor.kind === "held") {
-        const { producer } = anchor;
-        return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "held", producer } }) };
-      }
-      const { value } = anchor;
-      return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "result", value } }) };
+    if (anchor.kind === "held") return record<LogicalCell>(scan, 2, () => {
+      const { producer } = anchor;
+      return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "held", producer } }) };
+    });
+    return record<LogicalCell>(scan, 3, () => {
+      const { exit, value } = anchor;
+      return { kind: "copied", value: () => ({ kind: "projected", path, anchor: { kind: "completion", exit, value } }) };
     });
   });
   if (value.kind !== "created") return value.kind === "static" ? staticCell(scan, value) : borrowed(scan, 2, value);
@@ -437,10 +437,10 @@ export function prepareSummary(scan: ProjectionInventory, source: Summary, selec
       const signatureStop = inventorySignature(scan, signature);
       if (signatureStop !== null) return { kind: "refused", stop: signatureStop };
       return after(prepareRelationalArena(scan, source.arena), arena => after(initialization(scan, source.initialization), initialization => {
-        const { parameters, captures, result, thrown, writes, suspends, bindingDependent, resultCells,
+        const { parameters, captures, result, thrown, writes, suspends, bindingDependent, completionCells,
           concurrentWrites, contentsOnReturn, contentsOnUnwind, returns, unwinds } = source;
         return { kind: "copied", value: rewrite => ({
-          parameters, captures, result, thrown, writes, suspends, bindingDependent, resultCells,
+          parameters, captures, result, thrown, writes, suspends, bindingDependent, completionCells,
           concurrentWrites, contentsOnReturn, contentsOnUnwind, returns, unwinds,
           key: key(rewrite), signature: rewrite.signature(signature), arena: arena(rewrite), initialization: initialization(rewrite),
           retention: retention(rewrite), callbacks: callbacks(rewrite), backing: backing(rewrite),

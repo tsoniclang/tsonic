@@ -94,8 +94,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     const summaryRows = [];
     for (const answer of actual.summaries.values()) {
       const selected = answer.value;
-      if (selected.kind === "error" || selected.key.kind !== "body" || selected.resultCells.length === 0) continue;
-      const { key, arena, resultCells } = selected;
+      if (selected.kind === "error" || selected.key.kind !== "body" || selected.completionCells.length === 0) continue;
+      const { key, arena, completionCells } = selected;
       const owner = { kind: "summary", key };
       const proof = context.projectedExitOf(owner);
       assert.equal(proof?.length > 0, true);
@@ -145,9 +145,10 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       const whole = account => verifyCells(candidate.arena, owner, context, account);
       assert.deepEqual(completeVerification(whole(verificationAccount())), []);
       verificationStops(whole);
-      const cell = resultCells[0].cell;
+      const cell = completionCells[0].cell;
       const expected = proof.find(row => row.row.id === cell);
-      assert.equal(expected?.row.role.anchor.kind, "result");
+      assert.equal(expected?.row.role.anchor.kind, "completion");
+      assert.equal(expected.row.role.anchor.exit, "return");
       const absentResult = { ...candidate, arena: { ...candidate.arena, origins: candidate.arena.origins.map(row =>
         row.id === candidate.result ? { ...row, includesAbsence: true } : row) } };
       assert.equal(verify(absentResult).some(row =>
@@ -164,7 +165,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
         { ...candidate, returns: false },
         { ...candidate, contentsOnReturn: [] },
         { ...candidate, contentsOnUnwind: candidate.contentsOnReturn },
-        { ...candidate, resultCells: [...candidate.resultCells, candidate.resultCells[0]] },
+        { ...candidate, completionCells: [...candidate.completionCells, candidate.completionCells[0]] },
       ]) {
         const findings = verify(changed);
         assert.equal(findings.some(row => row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === cell), true);
@@ -664,7 +665,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const calleeSummaryKey = () => ({ kind: "declared", execution: { request: { definition: definitions.callee, endpoint: "api-signature", ordinal: 0, bindings: parametric() }, provided: 2 } });
   const summary = () => ({ key: summaryKey(), signature: 0, arena: arena(),
     parameters: [], captures: [], result: 1, thrown: 0, writes: [], retention: [], callbacks: [], suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false,
-    initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, resultCells: [], backing: [] });
+    initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [], backing: [] });
   const abi = (width = 64) => ({ key: { definition: definitions[`abi${width}`], bindings: parametric() }, kind: "data-layout",
     occurrence: itemRef(definitions[`abi${width}`]), fingerprint: `abi-${width}`, byteOrder: "little", addressWidth: width });
   const metadata = () => ({ key: { definition: definitions.layout, bindings: parametric() }, kind: "memory-layout", root: 0,
@@ -743,7 +744,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const emptyFactsText = `BodyFacts(execution=Execution(instance=${instanceText}, provided=0), arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=[], boundaries=[]), liveness=LivenessFacts(stores=[], locals=[], bindings=[], captures=[]), initialization=InitializationFacts(reads=[]), refinements=RefinementFacts(refinements=[], integers=[], countedLoops=[]), origins=OriginFacts(points=[], reads=[], subjects=[], writes=[], escapes=[], invocations=[], callbacks=[], activations=[], frontiers=[], constructions=[], instanceRegions=[], exitContents=ExitContents(onReturn=[], onUnwind=[])), suspension=SuspensionFacts(suspensions=[]), errorStorage=ErrorStorageFacts(errors=[]), pointerBacking=PointerBackingFacts(pointers=[]), rawLocations=[], fieldBindings=[], recordBindings=[], memoryBindings=[], selectedMemoryDeclarations=[], closedArrays=[])\n`;
   const emptySummary = () => ({ ...summary(), arena: { cells: [], projections: [], producers: [], contexts: [], boundProducers: [],
     origins: [{ id: 0, producers: [], includesAbsence: false, kind: "complete" }], boundaries: [] }, result: 0 });
-  const emptySummaryText = `Summary(key=body(execution=${executionText}), signature=sig:0, arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=${arrayText(["complete(id=origins:0, producers=[], includesAbsence=false)"])}, boundaries=[]), parameters=[], captures=[], result=origins:0, thrown=origins:0, writes=[], retention=[], callbacks=[], suspends=false, bindingDependent=false, concurrentWrites=[], contentsOnReturn=[], contentsOnUnwind=[], returns=true, unwinds=false, initialization=InitializationTable(cells=[], events=[], conditions=[\n  Condition(alternatives=[]),\n  Condition(alternatives=[\n  []\n])\n], points=[\n  return()\n], rows=[\n  InitializationRow(point=0, cell=null, condition=0)\n]), resultCells=[], backing=[])\n`;
+  const emptySummaryText = `Summary(key=body(execution=${executionText}), signature=sig:0, arena=RelationalArena(cells=[], projections=[], producers=[], contexts=[], boundProducers=[], origins=${arrayText(["complete(id=origins:0, producers=[], includesAbsence=false)"])}, boundaries=[]), parameters=[], captures=[], result=origins:0, thrown=origins:0, writes=[], retention=[], callbacks=[], suspends=false, bindingDependent=false, concurrentWrites=[], contentsOnReturn=[], contentsOnUnwind=[], returns=true, unwinds=false, initialization=InitializationTable(cells=[], events=[], conditions=[\n  Condition(alternatives=[]),\n  Condition(alternatives=[\n  []\n])\n], points=[\n  return()\n], rows=[\n  InitializationRow(point=0, cell=null, condition=0)\n]), completionCells=[], backing=[])\n`;
   const abiText = width => `data-layout(key=${keyText(`abi${width}`)}, occurrence=item(value=ItemNodeRef(owner=def:"${definitions[`abi${width}`]}", node=n:0)), fingerprint="abi-${width}", byteOrder="little", addressWidth=${width})\n`;
   const graphText = `DependencyInventory(operations=${arrayText([bodySummaryText])}, dependencies=[], components=${arrayText([`body(members=${arrayText(["0"])}, rows=[], dependencies=[])`])})\n`;
   const textCase = (name, value, expected, print, parse) => suite.test(name, () => {
@@ -2647,7 +2648,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       input.concurrentWrites = [{ target: 0, value: 0 }, { target: 0, value: 1 }, { target: 1, value: 1 }];
       input.contentsOnReturn = [{ target: 0, value: 1 }];
       input.contentsOnUnwind = [{ target: 1, value: 0 }];
-      input.resultCells = [{ value: 1, cell: 0, path: null }, { value: 1, cell: 1, path: 0 }];
+      input.completionCells = [{ exit: "return", value: 1, cell: 0, path: null }, { exit: "return", value: 1, cell: 1, path: 0 }];
       input.backing = [{ at: input.callbacks[0].at, operation: { family: "typed-location", operation: "allocate", at: nodeRef(1) },
         pointer: 1, cell: 0, use: { kind: "return" } },
         { at: input.callbacks[1].at, operation: { family: "typed-location", operation: "address-of", at: nodeRef(2) },
@@ -2668,9 +2669,9 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
       ["history target", input => { input.concurrentWrites[0].target = 99; }, "write-origins-resolves"],
       ["history value", input => { input.contentsOnReturn[0].value = 99; }, "write-origins-resolves"],
       ["history order", input => { input.concurrentWrites.reverse(); }, "writes-order"],
-      ["result cell", input => { input.resultCells[0].cell = 99; }, "cross-owner-qualified"],
-      ["result value", input => { input.resultCells[0].value = 99; }, "cross-owner-qualified"],
-      ["result path", input => { input.resultCells[1].path = 99; }, "cross-owner-qualified"],
+      ["result cell", input => { input.completionCells[0].cell = 99; }, "cross-owner-qualified"],
+      ["result value", input => { input.completionCells[0].value = 99; }, "cross-owner-qualified"],
+      ["result path", input => { input.completionCells[1].path = 99; }, "cross-owner-qualified"],
       ["backing pointer", input => { input.backing[0].pointer = 99; }, "cross-owner-qualified"],
       ["backing cell", input => { input.backing[0].cell = 99; }, "cross-owner-qualified"],
       ["backing position", input => { input.backing[0].at.point.block = 99; }, "relational-site-resolves"],
@@ -2797,18 +2798,18 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     input.concurrentWrites = [{ target: 0, value: 1 }];
     input.contentsOnReturn = [{ target: 0, value: 0 }];
     input.contentsOnUnwind = [{ target: 0, value: 1 }];
-    input.resultCells = [{ value: 1, cell: 0, path: null }, { value: 1, cell: 0, path: 0 }];
+    input.completionCells = [{ exit: "return", value: 1, cell: 0, path: null }, { exit: "return", value: 1, cell: 0, path: 0 }];
     input.backing = ["allocate", "address-of", "bind-pointer", "project-pointer", "reinterpret"].map((operation, index) => ({
       at: input.callbacks[index % 2].at, operation: { family: operation === "reinterpret" ? "raw-memory" : "typed-location", operation, at: nodeRef(1) },
       pointer: 1, cell: 0, use: index === 0 ? { kind: "return" } : { kind: "argument", callee: calleeSummaryKey(),
         slot: index === 1 ? { kind: "receiver" } : { kind: "parameter", index: 0 }, passing: "borrow-shared" } }));
     const text = product.printSummary(input);
     for (const marker of ["known(subject=BoundProducerRef(", "context=context:1", "handle=BoundProducerRef(",
-      "SummaryResultCell(value=origins:1, cell=cell:0, path=null)", "SummaryBacking(at=body(",
+      'SummaryCompletionCell(exit="return", value=origins:1, cell=cell:0, path=null)', "SummaryBacking(at=body(",
       'family="raw-memory"', 'phase="entry"', 'phase="uncontrolled"'])
       assert.equal(text.includes(marker), true, marker);
     equal(product.parseSummary(text), { kind: "parsed", value: input }, "every supplied relation is retained without semantic producer certification");
-    for (const changed of [text.replace("SummaryBacking(", "PointerBackingProducer("), text.replace("resultCells=", "oldResultCells="),
+    for (const changed of [text.replace("SummaryBacking(", "PointerBackingProducer("), text.replace("completionCells=", "oldResultCells="),
       text.replace("provided=1, context=", "context="), text.replace('phase="entry"', 'phase="unknown"'),
       text.replace('passing="borrow-shared"', 'passing="shared"')])
       assert.equal(product.parseSummary(changed).kind, "invalid-text");

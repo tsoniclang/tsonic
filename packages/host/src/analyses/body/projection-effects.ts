@@ -62,6 +62,7 @@ export interface HeldProjections {
   readonly refined: ReadonlyMap<PlaceId, LocalId> | null;
   readonly saved: ReadonlyMap<LocalId, PlaceId> | null;
   readonly copies: ReadonlyMap<LocalId, ReferenceCopy> | null;
+  readonly caught: boolean;
 }
 
 type ReferenceDestination = MirStatement | Call | ClassAllocation | "control" | "exposure";
@@ -431,6 +432,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     places.set(slot.id, absence ? { ...held, value: "absence" } : held);
     includesAbsence ||= absence;
   }
+  let caught = false;
   let refined: Map<PlaceId, LocalId> | null = null;
   let saved: Map<LocalId, PlaceId> | null = null;
   if (views !== null) {
@@ -455,6 +457,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
           const producer = caughtValueKind(deps, input, local);
           if (producer === null) return bodyFrontier("A narrowed class read must retain its original caught payload storage.");
           if (producer !== "reference") return producer;
+          caught = true;
         } else if (!(local.role.kind === "parameter" && local.mode === "by-value" || local.role.kind === "user" && local.mode === "local"
           || local.role.kind === "capture" && local.mode === "captured-value"))
           return bodyFrontier("A narrowed reference local must retain its actual selected storage and checked value.");
@@ -655,7 +658,7 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
     const stopped = verifyReferenceCopies(mir, copies, account);
     if (stopped !== null) return stopped;
   }
-  return { kind: "complete", value: { references, places, includesAbsence, optionalValues, refined, saved, copies } };
+  return { kind: "complete", value: { references, places, includesAbsence, optionalValues, refined, saved, copies, caught } };
 }
 
 export function projectionEffects(deps: BodyRoundDeps, referenceFormals: ReadonlyMap<number, IncomingFamily> | null,

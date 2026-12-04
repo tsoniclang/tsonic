@@ -195,7 +195,7 @@ function evaluate(input) {
       first.index.summaries = [{ key: { kind: "body", execution: { instance: first.instance, provided: 0 } }, signature: firstSignature, arena: { cells: [], projections: [], producers: [], contexts: [],
         boundProducers: [], origins: [{ id: 0, producers: [], includesAbsence: false, kind: "complete" }], boundaries: [] },
       parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [],
-      suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, resultCells: [], backing: [] }];
+      suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [], backing: [] }];
       first.index.constants = [{ reference: { initializer: first.instance, context: "compile-time" }, value: { kind: "absence", type: voidType } }];
       const publication = { table: { terms: [{ kind: "string" }, { kind: "intrinsic", intrinsic: "void" }],
         signatures: signatures.map(signature => ({ ...signature, result: 1 })) },

@@ -19,7 +19,7 @@ import type { BoundInitializationRow, InitializationApplicationInput, StaticInit
 export type { AppliedCallback, AppliedCell, AppliedContext, AppliedOriginsValue, AppliedProducerValue, AppliedSubject,
   AppliedSummary, AppliedWrite, SummaryApplicationInput, SummaryApplicationLimits, ValueEntryBinding } from "./application-data.js";
 export type { CallbackExchange, CaptureEffect, EffectPaths, EscapeTarget, ParameterEffect, ParameterSlot, PointerBackingOperation,
-  Summary, SummaryAnswer, SummaryBacking, SummaryCompletion, SummaryRelations, SummaryResultCell, SummaryRetention, SummaryWrite } from "./summary-data.js";
+  Summary, SummaryAnswer, SummaryBacking, SummaryCompletion, SummaryRelations, SummaryCompletionCell, SummaryRetention, SummaryWrite } from "./summary-data.js";
 import type { ProducerRef, ProjectionPath, RelationalArena } from "./arena-data.js";
 export type { BoundProducer, CaptureBinding, CaptureLocation, CapturedValue, OpenBoundary, OpenBoundaryRef, Origins, OriginsRef, Producer, ProducerRef, Projection, ProjectionPath, RelationalArena, ValueArgument, ValueContext } from "./arena-data.js";
 export type { Condition, ConditionLimits } from "./conditions-data.js";

@@ -30,21 +30,25 @@ function primitiveLocal(deps: BodyRoundDeps, input: BodyRoundInput,
 
 export function callWrites(deps: BodyRoundDeps,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, cells: SummaryApplicationInput["cells"],
-  source: readonly SummaryWrite[], applied: readonly AppliedWrite[]): DataflowStop | null {
+  source: readonly SummaryWrite[], applied: readonly AppliedWrite[], exit: "return" | "unwind" | null = null): DataflowStop | null {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
-  for (let index = 0; index < applied.length; index += 1) {
+  let actual = 0;
+  for (let index = 0; index < source.length; index += 1) {
     const read = chargeWork(deps.account, 4);
     if (read !== null) return read;
-    const write = requirePresent(applied[index], { owner: "analyses/body", query: null, origin: operation.origin,
-      message: "Canonical application retains every actual write." });
     const selected = requirePresent(source[index], { owner: "analyses/body", query: null, origin: operation.origin,
       message: "An applied write retains its actual source row." });
     const binding = cells[selected.target];
+    if (binding?.kind === "discarded-completion" && binding.exit === exit) continue;
+    const write = requirePresent(applied[actual], { owner: "analyses/body", query: null, origin: operation.origin,
+      message: "Canonical application retains every actual write." });
+    actual += 1;
     if (binding?.kind !== "cell" || write.target.same?.cell !== binding.index || write.target.targets.length !== 1
       || write.target.targets[0].cell !== binding.index || write.value.callee.length !== 0 || write.value.boundaries.length !== 0)
       return frontier(operation, "BodyAnalysis requires the actual created, open or unresolved caller-cell write transport.");
   }
+  if (actual !== applied.length) return frontier(operation, "An applied write requires its original source row.");
   return null;
 }
 

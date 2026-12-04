@@ -30,7 +30,7 @@ export function publicationFixture(fixture = moduleFixture()) {
     result: 0, thrown: 0, writes: [], retention: [], callbacks: [], suspends: false, bindingDependent: false,
     concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: true, unwinds: false,
     initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }],
-      points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, resultCells: [], backing: [] });
+      points: [{ kind: "return" }], rows: [{ point: 0, cell: null, condition: 0 }] }, completionCells: [], backing: [] });
   fixture.index.summaries.sort((left, right) => summaryKey(left.key) < summaryKey(right.key) ? -1 : 1);
   for (const [reader, key, value] of [
     ["bodyOf", instance, tir], ["tirBody", instance, tir], ["mirBody", instance, mir], ["requiredEntriesOf", instance, [0]],

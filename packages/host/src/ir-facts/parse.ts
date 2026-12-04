@@ -37,7 +37,7 @@ import type {
   ParseDependencyInventory, ParseFacts, ParseMetadata, ParseObservations, ParseSummary, Producer, ProducerRef, Projection, ProjectionPath,
   RawLocationFact, ReadOriginsFact, RefinementFact, RefinementFacts, RefinementInvalidation, RefinementReason,
   RelationalArena, RelationalOwner, RelationalSite, RetentionFact, StoreLiveness, SubjectOriginsFact, Summary,
-  SummaryBacking, SummaryKey, SummaryResultCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
+  SummaryBacking, SummaryKey, SummaryCompletionCell, SummaryRetention, SummaryWrite, SuspensionFact, SuspensionFacts, SuspensionValue, ValueContext, ValueFrontier,
   WriteFact, WrittenOrigins, WrittenOriginsReason,
 } from "./contract.js";
 
@@ -548,9 +548,10 @@ const createdSlot: Decode<CreatedSlot> = (state, input) => then(label(input, ["l
     case "entity": return then(fields(state, input, kind), values => finishRecord<CreatedSlot>(state, values, { kind }));
   }
 });
-const projectedAnchor: Decode<ProjectedCellAnchor> = (state, input) => then(label(input, ["held", "result"]), kind =>
-  then(fields(state, input, kind), values => kind === "result"
-    ? then(readField(state, values, "value", originsIdentity), value => finishRecord<ProjectedCellAnchor>(state, values, { kind, value }))
+const projectedAnchor: Decode<ProjectedCellAnchor> = (state, input) => then(label(input, ["held", "completion"]), kind =>
+  then(fields(state, input, kind), values => kind === "completion"
+    ? then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
+      then(readField(state, values, "value", originsIdentity), value => finishRecord<ProjectedCellAnchor>(state, values, { kind, exit, value })))
     : then(readField(state, values, "producer", bound), producer => finishRecord<ProjectedCellAnchor>(state, values, { kind, producer }))));
 const logicalCell: Decode<LogicalCell> = (state, input) => {
   if (input.kind === "word" && input.text === "detached") return then(fields(state, input, "detached"), values =>
@@ -1046,11 +1047,12 @@ const callbackExchange: Decode<CallbackExchange> = (state, input) => then(label(
       then(readField(state, values, "shared", (state, input) => sequence(state, input, summaryWrite)), shared =>
       finishRecord<CallbackExchange>(state, values, { kind, subject, at, signature, provided, context, result, thrown, handle, timing, shared }))))))))));
   })));
-const resultCell: Decode<SummaryResultCell> = (state, input) => then(fields(state, input, "SummaryResultCell"), values =>
+const completionCell: Decode<SummaryCompletionCell> = (state, input) => then(fields(state, input, "SummaryCompletionCell"), values =>
+  then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
   then(readField(state, values, "value", originsIdentity), value =>
   then(readField(state, values, "cell", (state, input) => numeric(state, input, "cell", value => value)), cell =>
   then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
-  finishRecord<SummaryResultCell>(state, values, { value, cell, path })))));
+  finishRecord<SummaryCompletionCell>(state, values, { exit, value, cell, path }))))));
 const backingUse: Decode<SummaryBacking["use"]> = (state, input) => then(label(input, ["return", "argument"]), kind =>
   then(fields(state, input, kind), values => kind === "return" ? finishRecord<SummaryBacking["use"]>(state, values, { kind })
     : then(readField(state, values, "callee", summaryKey), callee =>
@@ -1088,10 +1090,10 @@ const summary: Decode<Summary> = (state, input) => then(fields(state, input, "Su
     then(readField(state, values, "returns", scalarBoolean), returns =>
     then(readField(state, values, "unwinds", scalarBoolean), unwinds =>
     then(readField(state, values, "initialization", initializationTable), initialization =>
-    then(readField(state, values, "resultCells", (state, input) => sequence(state, input, resultCell)), resultCells =>
+    then(readField(state, values, "completionCells", (state, input) => sequence(state, input, completionCell)), completionCells =>
     then(readField(state, values, "backing", (state, input) => sequence(state, input, summaryBacking)), backing =>
       finishRecord<Summary>(state, values, { key: keyValue, signature: signatureValue, arena: arenaValue, parameters: parametersValue, captures: capturesValue, result: resultValue, thrown: thrownValue, writes: writesValue, retention: retentionValue, callbacks: callbacksValue, suspends: suspendsValue, bindingDependent: bindingDependentValue,
-        concurrentWrites, contentsOnReturn, contentsOnUnwind, returns, unwinds, initialization, resultCells, backing }))))))))))))))))))))));
+        concurrentWrites, contentsOnReturn, contentsOnUnwind, returns, unwinds, initialization, completionCells, backing }))))))))))))))))))))));
 const dependencyComponent: Decode<DependencyComponent> = (state, input) => then(label(input, ["declared", "body"]), kind =>
   then(fields(state, input, kind), values => kind === "declared"
     ? then(readField(state, values, "operation", scalarNumber), operation =>

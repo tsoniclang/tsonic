@@ -363,12 +363,13 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
       previous = [row.target, row.value];
     }
   }
-  for (const row of summary.resultCells) {
+  for (const row of summary.completionCells) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
-    if (!validIndex(row.value, summary.arena.origins.length) || !validIndex(row.cell, summary.arena.cells.length)
+    const finite = row.exit === "return" ? summary.returns : row.exit === "unwind" && summary.unwinds;
+    if (!finite || !validIndex(row.value, summary.arena.origins.length) || !validIndex(row.cell, summary.arena.cells.length)
       || row.path !== null && !validIndex(row.path, summary.arena.projections.length)) {
-      const stop = report("cross-owner-qualified", "A result-cell relation retains its actual value, cell and physical path.");
+      const stop = report("cross-owner-qualified", "A completion-cell relation retains its actual finite exit, value, cell and physical path.");
       if (stop !== null) return stop;
     }
   }

@@ -22,7 +22,7 @@ function succeed(result) {
 }
 
 function factoryOf(summaries) {
-  const selected = summaries.find(summary => summary.resultCells.some(result =>
+  const selected = summaries.find(summary => summary.completionCells.some(result =>
     summary.arena.cells[result.cell]?.occurrence.source?.kind === "write"));
   assert.equal(selected !== undefined, true, "the actual factory publishes a result-relative cell");
   return selected;
@@ -64,7 +64,7 @@ export async function checkReceiverFieldExits() {
     assert.equal(expected.onUnwind !== null, writesBeforeEveryExit);
     assert.deepEqual(selected.contentsOnReturn, [{ target: id, value: expected.onReturn }]);
     assert.deepEqual(selected.contentsOnUnwind, writesBeforeEveryExit ? selected.contentsOnReturn : []);
-    assert.deepEqual(selected.resultCells, []);
+    assert.deepEqual(selected.completionCells, []);
     const parsed = parseSummary(printSummary(selected));
     assert.equal(parsed.kind, "parsed");
     const resources = () => ({ account: createAccount(limits), conditionRefusal: { kind: "refused", diagnostics: [] } });
@@ -97,7 +97,7 @@ export async function checkReturningField() {
     const owner = { kind: "summary", key: factory.key };
     const proof = actual.verification.projectedExitOf(owner);
     assert.equal(proof.length, 1);
-    const { cell, value, path } = factory.resultCells[0];
+    const { cell, value, path } = factory.completionCells[0];
     assert.equal(proof[0].row.id, cell);
     assert.equal(proof[0].row.role.path, path);
     assert.equal(proof[0].row.occurrence.source.kind, "write");
@@ -121,7 +121,7 @@ export async function checkReturningField() {
     for (const changed of [
       { ...decodedSummary.value, contentsOnReturn: [] },
       { ...decodedSummary.value, contentsOnUnwind: decodedSummary.value.contentsOnReturn },
-      { ...decodedSummary.value, resultCells: [] },
+      { ...decodedSummary.value, completionCells: [] },
       { ...decodedSummary.value, arena: { ...decodedSummary.value.arena, cells: [] } },
     ]) {
       const refused = verifySummary(changed, actual.verification, resources());
@@ -142,7 +142,8 @@ export async function checkReturningField() {
     }
     const bodyProof = actual.verification.projectedExitOf({ kind: "body", execution: original.execution });
     const bodyCell = bodyProof[0].row;
-    assert.equal(bodyCell.role.anchor.kind, "result");
+    assert.equal(bodyCell.role.anchor.kind, "completion");
+    assert.equal(bodyCell.role.anchor.exit, "return");
     const bodyAbsence = { ...decoded.value, arena: possiblyAbsent(decoded.value.arena, bodyCell.role.anchor.value) };
     const rejectedBody = verifyFacts(bodyAbsence, graph, actual.verification, createAccount(limits));
     assert.equal(rejectedBody.kind, "complete");
@@ -154,7 +155,7 @@ export async function checkReturningField() {
     const elected = succeed(publishHostProgram(input, typed, actual, account));
     const final = factoryOf(elected.index.summaries);
     assert.equal(final === factory, false, "publication uses the paid final-domain image");
-    assert.equal(final.arena.cells[final.resultCells[0].cell].role.path, path);
+    assert.equal(final.arena.cells[final.completionCells[0].cell].role.path, path);
     const live = elected.modules.flatMap(module => module.bodies).filter(row => row.kind === "selected");
     assert.equal(live.some(body => body.facts.some(facts => facts.arena.cells.some(row => row.role.kind === "projected"
       && row.occurrence.source.kind === "application"))), true);
@@ -220,13 +221,14 @@ export async function checkReturnedConstructionField() {
   `, ["run"]);
   const { actual } = await stage(input);
   const summary = [...actual.summaries.values()].map(answer => answer.value).find(value => !("kind" in value)
-    && value.resultCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
+    && value.completionCells.some(result => value.arena.cells[result.cell].occurrence.source?.kind === "application"));
   const decoded = parseSummary(printSummary(summary));
   assert.equal(decoded.kind, "parsed");
   const candidate = decoded.value;
-  const [result] = candidate.resultCells;
+  const [result] = candidate.completionCells;
   const cell = candidate.arena.cells[result.cell];
-  assert.equal(cell.role.anchor.kind, "result");
+  assert.equal(cell.role.anchor.kind, "completion");
+  assert.equal(cell.role.anchor.exit, "return");
   assert.equal(cell.role.anchor.value, candidate.result);
   const returned = candidate.arena.origins[candidate.result];
   const allocationAt = origin => {
@@ -274,7 +276,7 @@ export async function checkCrossedReferent() {
   const result = verifySummary(forged, actual.verification, refusal);
   assert.equal(result.kind, "complete");
   assert.equal(result.violations.some(row => row.rule === "summary-finite" && row.site.kind === "cell"
-    && row.site.cell === factory.resultCells[0].cell), true);
+    && row.site.cell === factory.completionCells[0].cell), true);
 }
 
 export async function checkProjectedWorkStop() {
@@ -404,7 +406,7 @@ export async function checkNullableNominalReturn() {
   assert.equal(origins.kind, "complete");
   assert.equal(origins.includesAbsence, true);
   assert.deepEqual(origins.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), ["allocation"]);
-  assert.deepEqual(summary.resultCells, []);
+  assert.deepEqual(summary.completionCells, []);
 
   const captured = captureSourceBarrier(input);
   assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
@@ -451,5 +453,5 @@ export function checkProducedNullableReturn(kind) {
   assert.equal(value.kind, "complete");
   assert.equal(value.includesAbsence, true);
   assert.deepEqual(value.producers.map(id => summary.arena.producers[summary.arena.boundProducers[id].producer].kind), [kind]);
-  assert.deepEqual(summary.resultCells, []);
+  assert.deepEqual(summary.completionCells, []);
 }

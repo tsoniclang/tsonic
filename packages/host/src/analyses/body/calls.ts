@@ -346,7 +346,7 @@ function callRelationRefusal(deps: BodyRoundDeps, operation: MirTerminator,
 }
 
 export function bindCallInitialization(deps: BodyRoundDeps, operation: Extract<MirTerminator, { readonly kind: "call" }>,
-  summary: Summary, caller: RelationalArena, bindings: readonly { readonly kind: "cell"; readonly index: number }[]):
+  summary: Summary, caller: RelationalArena, bindings: SummaryApplicationInput["cells"]):
   DataflowResult<readonly BoundInitializationRow[]> {
   const setup = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 12);
   if (setup !== null) return setup;
@@ -357,8 +357,9 @@ export function bindCallInitialization(deps: BodyRoundDeps, operation: Extract<M
     const read = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
     if (read !== null) return read;
     const cell = formals[index];
-    cells.push(requirePresent(cell === undefined ? undefined : bindings[cell], { owner: "analyses/body", query: null, origin: operation.origin,
-      message: "A callee initialization formal retains its actual caller cell binding." }));
+    const binding = cell === undefined ? undefined : bindings[cell];
+    if (binding?.kind !== "cell") return frontier(operation, "A callee initialization formal retains its actual caller cell binding.");
+    cells.push(binding);
   }
   return bindInitialization({ application: { owner: { kind: "summary", key: summary.key }, arena: summary.arena,
     table, binding: { cells, events: [] } }, caller, events: [] },
@@ -399,23 +400,25 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     }
     return null;
   };
-  const completion = checkCompletion("return", createdReturn, value.result) ?? checkCompletion("unwind", createdUnwind, value.thrown);
+  const completion = (operation.destination === null ? null : checkCompletion("return", createdReturn, value.result))
+    ?? checkCompletion("unwind", createdUnwind, value.thrown);
   if (completion !== null) return completion;
   const effects = value.events.length + value.concurrentWrites.length
     + value.callbacks.length + value.backing.length;
   if (effects !== 0)
     return frontier(operation, "BodyAnalysis requires the actual caller cell, event, callback or backing producer for these applied effects.");
-  for (let index = 0; index < value.resultCells.length; index += 1) {
+  for (let index = 0; index < value.completionCells.length; index += 1) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    const result = value.resultCells[index];
+    const result = value.completionCells[index];
+    const completed = result?.source.exit === "return" ? createdReturn : createdUnwind;
     if (result?.cell.kind !== "located" || result.cell.same === null
-      || createdReturn?.projected?.get(result.source.cell) !== result.cell.same.cell)
-      return frontier(operation, "An applied result cell requires its actual completed projected result binding.");
+      || completed?.projected?.get(result.source.cell) !== result.cell.same.cell)
+      return frontier(operation, "An applied completion cell requires its actual projected binding on that exit.");
   }
   const written = callWrites(deps, operation, cells, summary.writes, value.writes)
-    ?? callWrites(deps, operation, cells, summary.contentsOnReturn, value.contentsOnReturn)
-    ?? callWrites(deps, operation, cells, summary.contentsOnUnwind, value.contentsOnUnwind);
+    ?? callWrites(deps, operation, cells, summary.contentsOnReturn, value.contentsOnReturn, "return")
+    ?? callWrites(deps, operation, cells, summary.contentsOnUnwind, value.contentsOnUnwind, "unwind");
   if (written !== null) return written;
   for (let index = 0; index < value.subjects.length; index += 1) {
     const work = chargeWork(deps.account, 1);
@@ -450,6 +453,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
     if (work !== null) return work;
     if (retained.value.kind === "callee" && (retained.into.kind === "return" || retained.into.kind === "throw")) {
       const exit = retained.into.kind === "return" ? "return" : "unwind";
+      if (exit === "return" && operation.destination === null) continue;
       const proof = exit === "return" ? createdReturn : createdUnwind;
       const accepted = proof !== null && admitCreatedCompletion(deps, proof, exit, summary, retained.value.value, at, context);
       if (typeof accepted !== "boolean") return accepted;
@@ -489,17 +493,25 @@ export type CallValueEffects =
   | { readonly kind: "primitive"; readonly contents: readonly number[]; readonly unwound: readonly number[] | null }
   | { readonly kind: "applied"; readonly value: AppliedSummary };
 
-export function callCellIndex(summary: Summary, source: number, captures: readonly CallCaptureTransport[],
-  statics: StaticCalleeCells | null, created: CreatedReturn | null, receiver: ProjectedReceiverCall | null): number | undefined {
+const boundCell = (index: number | undefined): SummaryApplicationInput["cells"][number] | undefined =>
+  index === undefined ? undefined : { kind: "cell", index };
+
+export function callCellBinding(operation: Call, summary: Summary, source: number, captures: readonly CallCaptureTransport[],
+  statics: StaticCalleeCells | null, returned: CreatedReturn | null, unwound: CreatedCompletion<"unwind"> | null,
+  receiver: ProjectedReceiverCall | null): SummaryApplicationInput["cells"][number] | undefined {
   const role = summary.arena.cells[source]?.role;
   if (role?.kind === "capture") {
     const transport = captures[role.index];
-    return transport?.kind === "location" ? transport.binding.cell : undefined;
+    return transport?.kind === "location" ? boundCell(transport.binding.cell) : undefined;
   }
-  if (role?.kind === "static" && statics !== null) return statics(summary, source);
+  if (role?.kind === "static" && statics !== null) return boundCell(statics(summary, source));
   if (role?.kind !== "projected") return undefined;
-  if (role.anchor.kind === "held") return receiver?.summary === summary ? receiver.projected?.get(source) : undefined;
-  return created?.summary === summary ? created.projected?.get(source) : undefined;
+  if (role.anchor.kind === "held") return receiver?.summary === summary ? boundCell(receiver.projected?.get(source)) : undefined;
+  const { exit } = role.anchor;
+  if (exit === "return" ? operation.destination === null : operation.unwind.kind === "abort")
+    return { kind: "discarded-completion", exit };
+  const created = exit === "return" ? returned : unwound;
+  return created?.summary === summary ? boundCell(created.projected?.get(source)) : undefined;
 }
 
 export function checkProjectedReceiver(deps: BodyRoundDeps, call: Call, summary: Summary, arena: RelationalArena,
@@ -624,9 +636,9 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   if (cellWork !== null) return cellWork;
   const cells: SummaryApplicationInput["cells"][number][] = [];
   for (const cell of summary.arena.cells) {
-    const location = callCellIndex(summary, cell.id, captures, statics, createdReturn, receiverFields);
+    const location = callCellBinding(operation, summary, cell.id, captures, statics, createdReturn, createdUnwind, receiverFields);
     if (location === undefined) return frontier(operation, "A selected callee cell requires its actual static, capture or created-cell binding.");
-    cells.push({ kind: "cell", index: location });
+    cells.push(location);
   }
   const context = valueContextId(arena.contexts.length);
   const environment = callCaptureBindings(deps, operation, captures, readValue);

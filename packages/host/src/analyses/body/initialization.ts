@@ -199,7 +199,7 @@ export function callExitAssigned(deps: BodyRoundDeps, mir: MirBody,
 }
 
 export function sourceNeedAssigned(deps: BodyRoundDeps, summary: Summary, first: number,
-  bindings: readonly { readonly kind: "cell"; readonly index: number }[], locals: readonly number[],
+  bindingOf: (source: number) => number | undefined, locals: readonly number[],
   assigned: ReadonlySet<number>): DataflowResult<ReadonlySet<number>> {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -212,9 +212,9 @@ export function sourceNeedAssigned(deps: BodyRoundDeps, summary: Summary, first:
     if (!(state.value.cells.get(formal) ?? state.value.otherwise)) continue;
     const source = requirePresent(summary.initialization.cells[formal], { owner: "analyses/body", query: null, origin: null,
       message: "A read point's sibling state retains its actual source cell." });
-    const binding = requirePresent(bindings[source], { owner: "analyses/body", query: null, origin: null,
+    const binding = requirePresent(bindingOf(source), { owner: "analyses/body", query: null, origin: null,
       message: "A read point's sibling cell retains its actual caller binding." });
-    const local = requirePresent(locals[binding.index], { owner: "analyses/body", query: null, origin: null,
+    const local = requirePresent(locals[binding], { owner: "analyses/body", query: null, origin: null,
       message: "A bound caller cell retains its actual executing local." });
     if ((next ?? assigned).has(local)) continue;
     if (next === null) {

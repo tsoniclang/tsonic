@@ -18,7 +18,7 @@ export type CreatedSlot =
 
 export type ProjectedCellAnchor =
   | { readonly kind: "held"; readonly producer: BoundProducerId }
-  | { readonly kind: "result"; readonly value: OriginsId };
+  | { readonly kind: "completion"; readonly exit: "return" | "unwind"; readonly value: OriginsId };
 
 export interface ProjectedCell {
   readonly kind: "projected";

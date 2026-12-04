@@ -7813,6 +7813,111 @@ test("a saved caught operand retains the exact incoming unwind value", async () 
   assert.notEqual(sites[0], sites[1]);
 });
 
+test("S-3 publishes the actual caught field and preserves a held payload through cleanup", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const analyze = async (source, entry) => {
+    const prepared = await nativeInt32Input(fixture, source, true, [entry]);
+    const facts = prepared.snapshot.nativeFacts;
+    const nativeFacts = { ...facts, integerOverflow: [
+      { carrier: "int32", operation: "subtract", result: "int32", law: "wrap" }, ...facts.integerOverflow,
+    ] };
+    const input = { ...prepared, snapshot: { ...prepared.snapshot, nativeFacts } };
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const { index, modules } = result.value;
+    const chapter = modules.find(row => row.module === input.snapshot.entryPoint);
+    const wire = printModuleBodies(index, chapter);
+    const decoded = parseModuleBodies(index, wire);
+    assert.equal(decoded.kind, "parsed");
+    assert.equal(printModuleBodies(index, decoded.value), wire);
+    assert.match(wire, /class-narrowed\(/u);
+    const body = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(`;${entry}]`));
+    return { body, types: index.types };
+  };
+  const { body, types } = await analyze(`
+    class Failure { constructor(readonly code: Native) {} }
+    function risky(n: Native): Native { if (n < 0) throw new Failure(n); return n; }
+    export function s3(n: Native): Native {
+      try { return risky(n); } catch (e) { if (e instanceof Failure) return e.code - 100; throw e; }
+    }
+  `, "s3");
+  const [branch, rethrow] = body.tir.root.statements.nodes[0].catchClause.block.statements.nodes;
+  const field = branch.thenStatement.expression.left;
+  const [facts] = body.facts;
+  assert.equal(facts.initialization.reads.some(row => row.node === field.id && row.assigned), true);
+  const application = facts.arena.cells.find(row => row.role.kind === "projected" && row.occurrence.source.kind === "application");
+  assert.equal(application.role.anchor.kind, "held");
+  const bound = facts.arena.boundProducers[application.role.anchor.producer];
+  const producer = facts.arena.producers[bound.producer];
+  const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.deepEqual([producer.kind, producer.exit, producer.at], ["call-completion", "unwind", call.tir]);
+  assert.equal(body.mir.blocks.some(row => row.terminator.kind === "throw" && row.terminator.tir.node === rethrow.id
+    && row.terminator.operand.place === call.unwind.exception), true);
+  const subtraction = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "binary").value;
+  assert.deepEqual(subtraction.operation.decision.operation, { kind: "native-operator", operator: "-", carrier: "int32" });
+  const literal = body.mir.constants[subtraction.right.constant];
+  assert.deepEqual(types.terms[literal.type], { kind: "primitive", primitive: "int32" });
+  assert.equal(literal.value.value.value.numerator, 100n);
+  const { body: forwarded } = await analyze(`
+    class Failure { constructor(readonly code: Native) {} }
+    function risky(value: Native): Native { throw new Failure(value); }
+    function forward(value: Native): Native { return risky(value); }
+    export function run(value: Native): Native {
+      try { return forward(value); }
+      catch (error) { if (error instanceof Failure) return error.code; throw error; }
+    }
+  `, "run");
+  const passed = forwarded.facts[0].arena.cells.find(row => row.role.kind === "projected" && row.occurrence.source.kind === "application");
+  assert.equal(passed.occurrence.source.summary.execution.instance.body.endsWith(";forward];function;0]"), true);
+
+  const { body: cleanup } = await analyze(`
+    class Failure { constructor(public code: Native) {} }
+    export function run(value: Native): Native {
+      const held: Failure = new Failure(value);
+      try {
+        try { throw held; } finally { held.code = 0; }
+      } catch (error) { if (error instanceof Failure) return error.code; throw error; }
+    }
+  `, "run");
+  const carried = cleanup.mir.blocks.find(row => row.terminator.kind === "throw" && row.terminator.unwind.kind === "carry");
+  assert.ok(carried);
+  assert.equal(cleanup.mir.blocks.some(row => row.terminator.kind === "unwind-propagate" && row.terminator.unwind.kind === "handler"), true);
+  const guarded = cleanup.tir.root.statements.nodes[1].catchClause.block.statements.nodes[0].thenStatement.expression;
+  assert.equal(cleanup.facts[0].initialization.reads.some(row => row.node === guarded.id && row.assigned), true);
+});
+
+test("a discarded class completion preserves its value and existing-storage effects without a caller cell", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(fixture, `
+    class Failure { constructor(readonly code: Native) {} }
+    let saved: boolean;
+    function make(value: Native): Failure { saved = true; return new Failure(value); }
+    export function run(value: Native): boolean { make(value); return saved; }
+  `, true, ["run"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const call = caller.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.equal(call.destination, null);
+  const [facts] = caller.facts;
+  assert.equal(facts.arena.cells.some(row => row.role.kind === "projected"), false);
+  const invocation = facts.origins.invocations.find(row => row.node === call.tir.node).alternatives[0];
+  const value = facts.arena.origins[invocation.result];
+  assert.equal(value.producers.length, 1);
+  const producer = facts.arena.producers[facts.arena.boundProducers[value.producers[0]].producer];
+  assert.deepEqual([producer.kind, producer.exit, producer.at], ["call-completion", "return", call.tir]);
+  const callee = result.value.index.summaries.find(row => row.key.kind === "body"
+    && row.key.execution.instance.body === invocation.summary.execution.instance.body);
+  assert.equal(callee.contentsOnReturn.some(row => callee.arena.cells[row.target].role.kind === "static"), true);
+  assert.deepEqual(callee.completionCells.map(row => row.exit), ["return"]);
+});
+
 test("one selected call retains distinct created return and unwind references through a catch and rethrow", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
@@ -7848,6 +7953,26 @@ test("one selected call retains distinct created return and unwind references th
   assert.equal(typed.kind, "ok");
   const analysis = analyzeTypedSource(input, typed.value, account);
   assert.equal(analysis.kind, "ok");
+  const callee = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
+    row.key.kind === "body" && row.key.execution.instance.body === call.callee.resolution.activation.body);
+  assert.deepEqual(callee.completionCells.map(row => [row.exit, row.value]), [["return", callee.result], ["unwind", callee.thrown]]);
+  const verifiedCallee = parseSummary(printSummary(callee));
+  assert.equal(verifiedCallee.kind, "parsed");
+  const verifyCallee = candidate => verifySummary(candidate, analysis.value.verification,
+    { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.deepEqual(verifyCallee(verifiedCallee.value).violations, []);
+  for (const completion of verifiedCallee.value.completionCells) {
+    const source = verifiedCallee.value.arena.cells[completion.cell];
+    assert.deepEqual(source.role.anchor, { kind: "completion", exit: completion.exit, value: completion.value });
+    const writes = completion.exit === "return" ? callee.contentsOnReturn : callee.contentsOnUnwind;
+    assert.equal(writes.some(row => row.target === completion.cell), true);
+  }
+  const reversed = { ...verifiedCallee.value, completionCells: verifiedCallee.value.completionCells.map(row => ({
+    ...row, exit: row.exit === "return" ? "unwind" : "return",
+  })) };
+  assert.equal(verifyCallee(reversed).violations.some(finding => finding.rule === "summary-finite"
+    && finding.detail[0]?.value === "The projected completion binding names the exact exit, value, cell and relative field path."), true);
+  assert.notEqual(parseSummary(printSummary(callee).replace("completionCells=", "resultCells=")).kind, "parsed");
   const selected = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
     row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
   const subject = (origins, exit) => {

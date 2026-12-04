@@ -30,11 +30,11 @@ interface CreatedCompletionSource<Exit extends Completion> {
 
 export interface CreatedCompletion<Exit extends Completion> extends CreatedCompletionSource<Exit> {
   readonly producer: BoundProducerId;
-}
-
-export interface CreatedReturn extends CreatedCompletion<"return"> {
+  readonly retainsCells: boolean;
   projected: Map<number, number> | null;
 }
+
+export type CreatedReturn = CreatedCompletion<"return">;
 
 export type CreatedReturns = ReadonlyMap<BlockId, CreatedReturn>;
 
@@ -89,7 +89,7 @@ export function createdCompletionSource<Exit extends Completion>(deps: BodyRound
   return { kind: "complete", value: { exit, summary, origins: created, declaration: owner.value.owner, presentCreated } };
 }
 
-export function admitCreatedCompletion(deps: BodyRoundDeps, proof: CreatedCompletion<Completion>, exit: Completion,
+export function admitCreatedCompletion(deps: BodyRoundDeps, proof: CreatedCompletionSource<Completion>, exit: Completion,
   summary: Summary, value: AppliedProducerValue,
   at: AppliedProducerValue["at"], context: AppliedProducerValue["context"]): DataflowStop | boolean {
   const work = chargeWork(deps.account, 1);

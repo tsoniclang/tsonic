@@ -19,7 +19,7 @@ export async function cellTransportCases(suite) {
   const row = (role, occurrence = declared) => ({ id: 0, role, occurrence, lifetimes: [] });
   const summary = cells => ({ key, signature: 0, arena: { cells, projections: [], producers: [], contexts: [],
     boundProducers: [], origins: [], boundaries: [] }, parameters: [], captures: [], result: 0, thrown: 0,
-    writes: [], retention: [], callbacks: [], suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: false, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [], rows: [] }, resultCells: [], backing: [] });
+    writes: [], retention: [], callbacks: [], suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: false, unwinds: false, initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [], rows: [] }, completionCells: [], backing: [] });
   const limits = (maximumWork = 100000, maximumCreatedRecords = 100000) => ({
     maximumWork, maximumCreatedRecords, maximumBindingVectorsPerArtifact: 8,
     typeExpansion: { maximumDepth: 20, maximumVisits: 100, maximumUnionMembers: 20, maximumIntersectionMembers: 20 } });

@@ -70,7 +70,8 @@ export type CallbackExchange = { readonly subject: BoundProducerRef } & (
       readonly invocationOnly: boolean }
 );
 
-export interface SummaryResultCell {
+export interface SummaryCompletionCell {
+  readonly exit: "return" | "unwind";
   readonly value: OriginsId;
   readonly cell: number;
   readonly path: ProjectionPathId | null;
@@ -94,7 +95,7 @@ export interface SummaryBacking {
 
 export interface SummaryRelations extends SummaryCompletion {
   readonly callbacks: readonly CallbackExchange[];
-  readonly resultCells: readonly SummaryResultCell[];
+  readonly completionCells: readonly SummaryCompletionCell[];
   readonly backing: readonly SummaryBacking[];
 }
 

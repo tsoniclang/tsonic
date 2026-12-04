@@ -57,7 +57,7 @@ export async function cellCases(suite) {
   const summary = cells => ({ key: { kind: "body", execution }, signature: 0, arena: arena(cells),
     parameters: [], captures: [], result: 0, thrown: 0, writes: [], retention: [], callbacks: [],
     suspends: false, bindingDependent: false, concurrentWrites: [], contentsOnReturn: [], contentsOnUnwind: [], returns: false, unwinds: false,
-    initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [], rows: [] }, resultCells: [], backing: [] });
+    initialization: { cells: [], events: [], conditions: [{ alternatives: [] }, { alternatives: [[]] }], points: [], rows: [] }, completionCells: [], backing: [] });
 
   await suite.test("logical cells preserve one dense owner-qualified domain and equal symbolic rows without alias credit", () => {
     const first = row(0, { kind: "detached" });
