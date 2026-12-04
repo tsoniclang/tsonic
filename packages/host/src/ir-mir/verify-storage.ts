@@ -1782,28 +1782,35 @@ export function verifyValues(
         }
         break;
       }
-      case "invoke":
-        for (let position = 0; position < terminator.operation.decision.operands.length; position += 1) {
+      case "invoke": {
+        if (!admitWork(meter, 1)) return result;
+        const decision = terminator.operation.decision;
+        const selected = decision.operation;
+        if (selected.kind === "floating-arithmetic" || selected.kind === "conversion" && selected.embedding.kind === "conversion"
+          && (selected.embedding.conversion === "integer-to-float" || selected.embedding.conversion === "optional-integer-literal"))
+          report("operation-selected", site);
+        for (let position = 0; position < decision.operands.length; position += 1) {
           chargeWork(meter, 1);
           if (meter.exhausted) return result;
-          const type = terminator.operation.decision.operands[position];
+          const type = decision.operands[position];
           if (type !== undefined && !reference(type, site)) return result;
         }
-        if (terminator.operands.length !== terminator.operation.decision.operands.length) report("operation-selected", site);
+        if (terminator.operands.length !== decision.operands.length) report("operation-selected", site);
         for (const [position, operand] of terminator.operands.entries()) {
           const actual = operandType(operand, site);
-          const expected = terminator.operation.decision.operands[position];
+          const expected = decision.operands[position];
           if (expected !== undefined) match(actual, expected, "operation-selected", site);
         }
-        if (!reference(terminator.operation.decision.result, site)) return result;
+        if (!reference(decision.result, site)) return result;
         if (terminator.destination !== null) {
           const target = staticUpdateTarget(sourceNode?.node);
           if (meter.exhausted) return result;
           const actual = target === null ? placeType(terminator.destination, site)
             : placeType(terminator.destination, site, null, "static-write-exact");
-          match(actual, terminator.operation.decision.result, "call-destination-type", site);
+          match(actual, decision.result, "call-destination-type", site);
         }
         break;
+      }
       case "await": case "yield": case "delegate": {
         if (terminator.kind === "delegate") operandType(terminator.iterator, site);
         else if (terminator.operand !== null) operandType(terminator.operand, site);

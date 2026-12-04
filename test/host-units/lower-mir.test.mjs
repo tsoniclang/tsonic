@@ -1024,15 +1024,23 @@ function expectedAdd(program, type, unwind) {
   return { body, bindings: SELECTED_BINDINGS, entries: [{ provided: 2, block: 0 }], locals, constants: [], places, blocks, result: type };
 }
 
-// The checkpoint program is over `number`, which is float64 (K-3291); the unit program of WT-1 is over int32. Lowering
-// reads the carrier from the decision and nothing from the type, so both have the same graph; both are compared.
-for (const typeName of ["float64", "int32"])
-  for (const [execution, unwind] of [["pure", null], ["cannotFail", "none"], ["unwinds", "escape"], ["endsProcess", "abort"]])
-    test(`first producer: add over ${typeName}, + ${execution}: the graph written from the rules`, () => {
-      const type = T[typeName];
-      const program = add(`first.add.${typeName}.${execution}`, type, plus(typeName, type, EXECUTIONS[execution]));
-      assert.deepEqual(lower(program), expectedAdd(program, type, unwind));
-    });
+for (const [typeName, execution, unwind] of [["float64", "pure", null], ["int32", "pure", null],
+  ["int32", "cannotFail", "none"], ["int32", "unwinds", "escape"], ["int32", "endsProcess", "abort"]])
+  test(`first producer: add over ${typeName}, + ${execution}: the graph written from the rules`, () => {
+    const type = T[typeName];
+    const program = add(`first.add.${typeName}.${execution}`, type, plus(typeName, type, EXECUTIONS[execution]));
+    assert.deepEqual(lower(program), expectedAdd(program, type, unwind));
+  });
+
+test("first producer: Float64 arithmetic cannot claim an invoked execution", () => {
+  for (const [execution, unwind] of [["cannotFail", "none"], ["unwinds", "escape"], ["endsProcess", "abort"]]) {
+    const program = add(`first.add.float64.${execution}`, T.float64, plus("float64", T.float64, EXECUTIONS[execution]));
+    const result = lowerToMir(deps, program.tir, []);
+    assert.equal(result.kind, "ok");
+    assert.deepEqual(result.value, expectedAdd(program, T.float64, unwind));
+    assert.equal(verified(result.value, program, verificationContext(program)).some(row => row.rule === "operation-selected"), true);
+  }
+});
 
 test("first producer: operands are evaluated left to right, each once; an inner operation is emitted before the one that uses it", () => {
   const P = plus("float64", T.float64);
@@ -1559,8 +1567,8 @@ test("first producer: the receiver's row and a body that completes with no value
 test("first producer: below the size of its graph a body is refused with one diagnostic at its origin; at that size it is lowered", () => {
   // `add`: 3 locals and 3 places in both forms; 2 statements and 1 block as a statement, 1 statement and 2 blocks as a
   // control point: 9 records.
-  for (const execution of ["pure", "unwinds"]) {
-    const program = add(`first.add.float64.${execution}`, T.float64, plus("float64", T.float64, EXECUTIONS[execution]));
+  for (const [carrier, execution] of [["float64", "pure"], ["int32", "unwinds"]]) {
+    const program = add(`first.limit.${carrier}.${execution}`, T[carrier], plus(carrier, T[carrier], EXECUTIONS[execution]));
     const attempt = maximumRecords => produced({ ...deps, limits: { maximumRecords } }, program.tir, []);
     for (let maximumRecords = 0; maximumRecords < 9; maximumRecords += 1) {
       const refused = attempt(maximumRecords);
