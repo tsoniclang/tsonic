@@ -7534,6 +7534,78 @@ test("authored arithmetic literals fit their finalized native peer without chang
   assert.deepEqual(inexact.result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
 });
 
+test("native ordered comparisons fit the authored literal before emitting either operand", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { evaluate } = await import("../../packages/host/dist/evaluate/index.js");
+  const analyze = async expression => {
+    const input = await nativeInt32Input(fixture,
+      `export function compare(value: Native): boolean { return ${expression}; }`, true, ["compare"]);
+    return { input, result: analyzeHostProgram(input) };
+  };
+  for (const [expression, side, expected] of [["value < 0", "right", true], ["(0) <= value", "left", false]]) {
+    const { input, result } = await analyze(expression);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const { types } = result.value.index;
+    const module = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const body = module.bodies.find(row => row.kind === "selected" && row.tir.params.length === 1);
+    const binary = body.mir.blocks.flatMap(block => block.statements)
+      .filter(row => row.kind === "assign" && row.value.kind === "binary").map(row => row.value);
+    assert.equal(binary.length, 1);
+    const [operation] = binary;
+    const literal = operation[side];
+    assert.equal(literal.kind, "constant");
+    assert.equal(operation[side === "left" ? "right" : "left"].kind, "place");
+    const constant = body.mir.constants[literal.constant];
+    const type = constant.type;
+    assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int32" });
+    assert.equal(constant.value.value.value.numerator, 0n);
+    assert.deepEqual(operation.operation.decision.operands, [type, type]);
+    const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
+      selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir,
+    [{ kind: "number", type, value: { numerator: -1n, denominator: 1n, negativeZero: false } }],
+    "compile-time", { query: "constValue", key: [body.instance, "compile-time"] });
+    assert.equal(evaluated.kind, "done");
+    assert.equal(evaluated.value.kind, "ok");
+    assert.deepEqual(evaluated.value.value, { kind: "value", value: { kind: "boolean", type: body.tir.completion, value: expected } });
+  }
+  const { result } = await analyze("value < 2147483648");
+  assert.equal(result.kind, "refused");
+  assert.deepEqual(result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
+});
+
+test("S-3 native throw retains the actual allocated class in the selected throwing body", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(fixture, `
+    class Failure { constructor(readonly code: Native) {} }
+    export function risky(value: Native): Native {
+      if (value < 0) throw new Failure(value);
+      return value;
+    }
+  `, true, ["risky"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const risky = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";risky]"));
+  const allocation = risky.mir.blocks.find(row => row.terminator.kind === "class-allocate").terminator;
+  const thrown = risky.mir.blocks.find(row => row.terminator.kind === "throw").terminator;
+  assert.equal(thrown.unwind.kind, "escape");
+  const summary = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === risky.instance.body);
+  assert.equal(summary.returns, true);
+  assert.equal(summary.unwinds, true);
+  const origin = summary.arena.origins[summary.thrown];
+  assert.equal(origin.kind, "complete");
+  assert.equal(origin.includesAbsence, false);
+  assert.equal(origin.producers.length, 1);
+  const producer = summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer];
+  assert.equal(producer.kind, "allocation");
+  assert.equal(producer.path, null);
+  assert.deepEqual(producer.at, { kind: "node", node: { kind: "body", value: allocation.tir } });
+});
+
 for (const [operator, token, name, operand, expected] of [
   ["+", "PlusToken", "unary identity", 9007199254740993n, 9007199254740993n],
   ["~", "TildeToken", "complement", -9223372036854775808n, 9223372036854775807n],

@@ -1306,7 +1306,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     const left = typeAt(walk, node.left);
     const right = typeAt(walk, node.right);
     const occurrence = refOf(walk, node);
-    if (arithmetic) {
+    const ordered = operator === "<" || operator === "<=" || operator === ">" || operator === ">=";
+    if (arithmetic || ordered) {
       const { deps, group } = walk.generation;
       const literalOperand = (source: Expression<CheckedPhase>): Expression<CheckedPhase> | TypePublicationStop => {
         let leaf = source;

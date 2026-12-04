@@ -3,7 +3,7 @@ import { requirePresent, throwInvariant } from "../diag/index.js";
 import type { BodyId, ItemNodeRef, LocalId, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeBodyId } from "../ids/index.js";
 import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
-import { checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
+import { binaryOperatorOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
@@ -508,7 +508,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if (node?.kind !== "BinaryExpression" || decision.kind !== "eq" || !decision.equivalent
         || finalType(constraint.left, origin) !== finalType(constraint.right, origin))
         return callerDefect("a carrier equality must keep both actual positions on the same selected carrier", origin);
-      if (node.tsonic.role === "arithmetic") {
+      if (node.tsonic.role === "arithmetic" || node.tsonic.role === "comparison") {
         const unit = { query: "elaborateBody", key: body.body };
         const admission = admitTypePublicationStep(deps.typeWork, 4);
         if (admission !== null) return refuseTypeConstruction(deps.typeWork, admission, origin, unit);
@@ -532,9 +532,12 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (literal === null || selected?.kind !== "literal-decision" || target.kind !== "open"
           || target.group !== solution.group || selected.id !== target.variable || operation?.kind !== "op"
           || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
+          || operation.operator !== binaryOperatorOf(node.operatorToken.kind)
+          || node.tsonic.role === "comparison" && operation.operator !== "<" && operation.operator !== "<="
+             && operation.operator !== ">" && operation.operator !== ">="
           || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
           || operation.operands[literal === left ? 1 : 0] !== constraint.left)
-          return callerDefect("an arithmetic carrier equality must name its actual literal and peer operands", origin);
+          return callerDefect("an operator carrier equality must name its actual literal and peer operands", origin);
       } else if (node.tsonic.role !== "assignment" || compoundAssignmentOperatorOf(node.operatorToken.kind) === null) {
         return callerDefect("a storage carrier equality requires its actual compound assignment", origin);
       }
