@@ -131,10 +131,11 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   const { bindingVectorSchema, bodySchema, defSchema, itemNodeRefSchema, memberKeySchema, memberOriginSchema, nodeRefSchema, numberSchema, passingModeSchema, sigSchema, tSchema } = data;
   const { typeComponentSchema } = evidence;
   const embeddingDecisionSchema: RecordSchema<EmbeddingDecision> = unionSchema<EmbeddingDecision>("EmbeddingDecision",
-    () => [identityEmbeddingSchema, conversionEmbeddingSchema, refusedEmbeddingSchema], value => {
+    () => [identityEmbeddingSchema, conversionEmbeddingSchema, nativeSumEmbeddingSchema, refusedEmbeddingSchema], value => {
     switch (value.kind) {
       case "identity": return identityEmbeddingSchema.stage(value);
       case "conversion": return conversionEmbeddingSchema.stage(value);
+      case "native-sum": return nativeSumEmbeddingSchema.stage(value);
       case "refused": return refusedEmbeddingSchema.stage(value);
     }
   });
@@ -149,6 +150,17 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     const check = read("check", () => checkRequirementSchema, value => value.check);
     return { fields: [conversion, proof, check], value: () => ({ kind: "conversion", conversion: conversion.value(), proof: proof.value(), check: check.value() }) };
   });
+
+  const nativeSumEmbeddingSchema = recordSchema<Extract<EmbeddingDecision, { readonly kind: "native-sum" }>>(
+    "NativeSumEmbedding", "native-sum", read => {
+      const proof = read("proof", () => embeddingProofSchema, value => value.proof);
+      const from = read("from", () => tSchema, value => value.injection.from);
+      const to = read("to", () => tSchema, value => value.injection.to);
+      const alternative = read("alternative", () => tSchema, value => value.injection.alternative);
+      const fit = read("fit", () => enumSchema<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]), value => value.injection.fit);
+      return { fields: [proof, from, to, alternative, fit], value: () => ({ kind: "native-sum", proof: proof.value(),
+        injection: { from: from.value(), to: to.value(), alternative: alternative.value(), fit: fit.value() } }) };
+    });
 
   const checkFailureSchema = enumSchema<CheckFailure>("CheckFailure", ["unwind","abort"]);
 

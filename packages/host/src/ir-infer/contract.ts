@@ -663,6 +663,7 @@ export interface EmbeddingProof {
 
 export type SelectedEmbedding =
   | { readonly kind: "identity" }
+  | { readonly kind: "native-sum"; readonly injection: NativeSumInjection; readonly proof: EmbeddingProof }
   | { readonly kind: "conversion"; readonly conversion: ConversionKind; readonly proof: EmbeddingProof; readonly check: CheckRequirement };
 
 export type EmbeddingDecision = SelectedEmbedding

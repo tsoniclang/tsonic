@@ -84,6 +84,11 @@ function prepareEmbeddingProof(scan: ProjectionInventory, value: EmbeddingProof,
 export function prepareEmbedding(scan: ProjectionInventory, value: EmbeddingDecision, at: string): PreparedPhase<EmbeddingDecision> {
   switch (value.kind) {
     case "identity": case "refused": return borrowPhase(scan, 1, value);
+    case "native-sum": return paidPhase(scan, 3, () =>
+      withPlan(prepareEmbeddingProof(scan, value.proof, at + ".proof"), proof =>
+        withPlan(prepareNativeSumInjection(scan, value.injection), injection => ({
+          kind: "copied", value: image => ({ kind: "native-sum", proof: proof(image), injection: injection(image) }),
+        }))));
     case "conversion": return paidPhase(scan, 4, () =>
       withPlan(prepareEmbeddingProof(scan, value.proof, at + ".proof"), proof => {
         const { conversion, check } = value;

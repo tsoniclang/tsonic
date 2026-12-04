@@ -76,6 +76,14 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
     if (from !== to) return callerDefect("an identity flow whose destination is not the value's type", origin);
     return { kind: "identity" };
   }
+  if (embedding.kind === "native-sum") {
+    if (role !== "return" || embedding.injection.from !== from || embedding.injection.to !== to)
+      return callerDefect("a native sum return must retain the actual source and completion", origin);
+    return { kind: "convert", role, operation: { permissionScope: null, decision: {
+      kind: "selected", operation: { kind: "conversion", from, to, embedding },
+      operands: [from], result: to, execution: { kind: "pure" },
+    } } };
+  }
   if (embedding.check.kind !== "none") return notElaboratedYet("a checked native conversion", origin);
   const destination = readType(types, to);
   const source = readType(types, from);

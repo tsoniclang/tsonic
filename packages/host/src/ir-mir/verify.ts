@@ -282,7 +282,12 @@ export function decisionReferences(
     }
   };
   const embedding = (value: EmbeddingDecision, site: MirViolationSite, path: TextPath): void => {
-    if (value.kind === "conversion") {
+    if (value.kind === "conversion" || value.kind === "native-sum") {
+      if (value.kind === "native-sum") {
+        if (!admit(3)) return;
+        const { from, to, alternative } = value.injection;
+        types.push({ type: from, site }, { type: to, site }, { type: alternative, site });
+      }
       if (!admit(value.proof.steps.length)) return;
       for (const [position, step] of value.proof.steps.entries()) {
       const stepPath = childPath(path, `.proof.steps[${position}]`);

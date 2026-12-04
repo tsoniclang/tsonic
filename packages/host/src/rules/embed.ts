@@ -7,6 +7,7 @@ import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPr
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
+import { selectNativeSumPayload } from "./sums.js";
 
 type EmbeddingRefusal = Extract<EmbeddingDecision, { readonly kind: "refused" }>;
 type FlowDiagnostic = UnitDiagnostic & { readonly identity: Extract<DiagnosticIdentity, { readonly kind: "host" }> };
@@ -149,6 +150,18 @@ export function decideComponentEmbedding(deps: RulesDeps, from: EmbeddingEndpoin
   role: FlowRole | "bound", occurrence: NodeRef, origin: Origin, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null): Result<EmbeddingDecision> {
   const selected = componentEmbedding(deps, from, to, origin, work, optionalTarget);
   if (selected !== null) return selected;
+  if (role === "return" && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
+    const request = admitTypePublicationStep(work.typeWork, 1, 1);
+    if (request !== null) return refuseTypeConstruction(work.typeWork, request, origin, work.unit);
+    const selected = selectNativeSumPayload(deps, { source: from.type, storage: to.type, advertised: null }, origin, work);
+    if (selected.kind === "refused") return selected;
+    if (selected.value !== null) {
+      const retained = admitTypePublicationStep(work.typeWork, 1, 5);
+      if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+      return { kind: "ok", diagnostics: [], value: { kind: "native-sum", injection: selected.value,
+        proof: { steps: [{ rule: "union-injection", from: from.at, to: to.at, premises: [] }], conclusion: 0 } } };
+    }
+  }
   const source = readType(deps.types, from.type);
   const target = readType(deps.types, to.type);
   return notDecidedYet(`the embedding of ${termName(source)} into ${termName(target)} (${role}) at ${at(occurrence)}`, origin);

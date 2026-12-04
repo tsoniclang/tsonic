@@ -20,6 +20,8 @@ export function textEmbeddingDecision(value: EmbeddingDecision): TextWork {
     switch (value.kind) {
       case "identity":
         return record(value.kind, []);
+      case "native-sum":
+        return record(value.kind, [field("proof", textEmbeddingProof(value.proof)), ...textNativeSumInjection(value.injection)]);
       case "conversion":
         return record(value.kind, [
       field("conversion", text(value.conversion)),

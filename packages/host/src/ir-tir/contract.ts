@@ -1041,6 +1041,8 @@ export interface ForwardedOverloadInput {
   readonly selection: ApplicationSelection;
   readonly advertised: Signature;
   readonly implementation: ForwardingEvidenceInput;
+  readonly types: TypeTable;
+  readonly native: InferenceNativeFacts;
 }
 export interface ForwardedOverloadResult {
   readonly evidence: ForwardedFormalResult;
@@ -1048,6 +1050,7 @@ export interface ForwardedOverloadResult {
 }
 export type ForwardedOverloadOf = <Stop extends object>(input: ForwardedOverloadInput, admit: TirReadyReadAdmission<Stop>) =>
   | { readonly kind: "complete"; readonly value: ForwardedOverloadResult | null }
+  | { readonly kind: "incompatible"; readonly returned: NodeRef }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 export type TirVerificationResult<Site, Stop extends object> =
   | { readonly kind: "complete"; readonly violations: readonly Violation<TirRule, Site>[] }

@@ -1726,7 +1726,8 @@ test("an unexecuted overload keeps a qualified wider result obligation rather th
   const placement = fixture.types.readSignature(checked.value.types, actual.signature);
   const advertised = fixture.types.readSignature(checked.value.types, selection.advertised.signature);
   const [provided] = typed.value.required.entriesByInstance.get(instanceKey(actual)).provided;
-  const proof = { selection, advertised, implementation: { checked: authored, selected: actual, placement, provided } };
+  const proof = { selection, advertised, implementation: { checked: authored, selected: actual, placement, provided },
+    types: fixture.types.viewTypes(checked.value.types), native: selected.snapshot.nativeFacts };
   const verify = (request, account = createAccount(selected.limits.dataflow)) =>
     forwardedOverloadOf(request, tirReadyReadAdmission(account));
   const offered = verify(proof);
@@ -1903,6 +1904,36 @@ test("synchronous forwarding evidence requires the actual selected formal and un
   assert.equal(refusal.kind, "resource-stop");
   assert.strictEqual(refusal.stop, accountFailure(low));
   assert.strictEqual(verify(opaque, low).stop, refusal.stop);
+});
+
+test("a valid wider return does not discharge a different advertised native result, even when discarded", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const selected = (text, names) => {
+    const input = analysisInput(fixture, "sdk-minimal", text, names);
+    return { ...input, snapshot: { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+      nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } } };
+  };
+  const direct = analyzeHostProgram(selected('export function run(): boolean | string { return "wrong"; }', ["run"]));
+  assert.equal(direct.kind, "ok", direct.diagnostics[0]?.message);
+  const family = `
+    export function choose(input: boolean): boolean;
+    export function choose(input: string): string;
+    export function choose(input: boolean | string): boolean | string { return "wrong"; }
+  `;
+  for (const caller of [
+    'export function run(flag: boolean): boolean { return choose(flag); }',
+    'export function run(flag: boolean): boolean | string { return choose(flag); }',
+    'export function run(flag: boolean): void { choose(flag); }',
+  ]) {
+    const input = selected(family + caller, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "refused");
+    assert.equal("value" in result, false);
+    assert.deepEqual(result.diagnostics.map(diagnostic => diagnostic.code.name), ["TSONIC_INCOMPATIBLE_NATIVE_OVERLOAD_RESULT"]);
+    assert.equal(result.diagnostics[0].site.origin.start, (family + caller).lastIndexOf("choose(flag)"));
+    assert.equal(result.diagnostics[0].related[0].site.origin.start, family.indexOf('return "wrong"'));
+  }
 });
 
 test("a checked union keeps its exact type through an unchanged template return", async () => {

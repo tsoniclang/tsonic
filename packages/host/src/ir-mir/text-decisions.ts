@@ -454,16 +454,26 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("proof", () => proof, value => value.proof, proof =>
         field("check", () => checkWire, value => value.check, check => finish(() => ({ kind: "conversion", conversion, proof, check }))))));
 
+  const nativeSumEmbedding = record<Extract<EmbeddingDecision, { readonly kind: "native-sum" }>>("native-sum", () =>
+    field("proof", () => proof, value => value.proof, proof =>
+      field("from", () => typeWire, value => value.injection.from, from =>
+        field("to", () => typeWire, value => value.injection.to, to =>
+          field("alternative", () => typeWire, value => value.injection.alternative, alternative =>
+            field("fit", () => literals<"identity" | "literal-fit">(["identity", "literal-fit"]), value => value.injection.fit,
+              fit => finish(() => ({ kind: "native-sum", proof, injection: { from, to, alternative, fit } }))))))));
+
   const refusedEmbedding = record<EmbeddingDecision & { readonly kind: "refused" }>("refused", () =>
     field("reason", () => literals(["incompatible-domain", "lossy-numeric", "missing-correspondence", "passing-mode", "rigid-parameter"]),
       value => value.reason, reason => finish(() => ({ kind: "refused", reason }))));
 
   const embeddingWire: Wire<EmbeddingDecision> = variants([
-    choice("identity", () => identityEmbedding), choice("conversion", () => convertedEmbedding), choice("refused", () => refusedEmbedding),
+    choice("identity", () => identityEmbedding), choice("conversion", () => convertedEmbedding),
+    choice("native-sum", () => nativeSumEmbedding), choice("refused", () => refusedEmbedding),
   ], (value, path, next) => {
     switch (value.kind) {
       case "identity": return identityEmbedding.write(value, path, next);
       case "conversion": return convertedEmbedding.write(value, path, next);
+      case "native-sum": return nativeSumEmbedding.write(value, path, next);
       case "refused": return refusedEmbedding.write(value, path, next);
     }
   });

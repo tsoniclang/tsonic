@@ -488,7 +488,21 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
   const site: InferSite = { kind: "constraint", constraint: record.constraint };
   const pending: DecisionWork[] = [];
   switch (decision.kind) {
-    case "flow": case "literal": pending.push({ kind: "embedding", value: decision.embedding }); break;
+    case "flow": case "literal": {
+      const { embedding } = decision;
+      if (embedding.kind === "native-sum") {
+        const actual = constraint?.value;
+        const { from, to, alternative, fit } = embedding.injection;
+        if (decision.kind !== "flow" || actual?.kind !== "flow" || actual.role !== "return"
+          || input.selectedNativeFacts.nonOptionalSumConstruction !== "native-value"
+          || context.finalizedType(actual.from) !== from || context.finalizedType(actual.to) !== to || from === to
+          || !nativeSumHasArm(input.types, to, alternative)
+          || (fit === "identity" ? from !== alternative : from === alternative || input.types.terms[from]?.kind !== "literal"))
+          emit(output, "operation-types", site, "native-sum-return");
+      }
+      pending.push({ kind: "embedding", value: embedding });
+      break;
+    }
     case "call":
       {
         const arguments_ = constraint?.value.kind === "call"
@@ -602,7 +616,7 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
   for (let task = pending.pop(); task !== undefined; task = pending.pop()) {
     if (task.kind === "proof") proofReferences(task.value, record.constraint, output);
     else if (task.kind === "embedding") {
-      if (task.value.kind === "conversion") pending.push({ kind: "proof", value: task.value.proof });
+      if (task.value.kind === "conversion" || task.value.kind === "native-sum") pending.push({ kind: "proof", value: task.value.proof });
     } else if (task.kind === "application") mappingReferences(context, task.value, site, task.arguments, task.operandCount, output, task.applied);
     else {
       const operation = task.value.operation;
@@ -900,7 +914,8 @@ export function verifySolution(input: InferVerificationInput, inventory: Invento
       contribution === undefined || !contribution.bounds.has(check.variable) || !published.has(check.variable) ||
       check.outcome.kind === "satisfied" && check.outcome.embedding.kind === "refused")
       emit(output, "check-recorded", site, "bound");
-    if (contribution !== undefined && check.outcome.kind === "satisfied" && check.outcome.embedding.kind === "conversion")
+    if (contribution !== undefined && check.outcome.kind === "satisfied"
+      && (check.outcome.embedding.kind === "conversion" || check.outcome.embedding.kind === "native-sum"))
       proofReferences(check.outcome.embedding.proof, contribution.value.constraint, output);
     if (contribution?.value.key.role.kind === "equality" && inventory.variables.get(check.variable)?.kind === "literal") {
       const target = inventory.constraints.get(constraintKey(contribution.value.constraint))?.value;

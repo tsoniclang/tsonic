@@ -369,9 +369,12 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       if (kind === "callable") return bodyFrontier("A constructed callable value requires its actual creator and Origins producer.");
       if (kind === "primitive-sum" || kind === "reference-sum") {
         const value = statement.value;
-        if (value.kind !== "convert" || value.to !== storage.storage || value.operation.decision.execution.kind !== "pure"
-          || value.operation.decision.operation.kind !== "native-sum-injection"
-          || value.operation.decision.operation.injection.to !== storage.storage)
+        if (value.kind !== "convert" || value.to !== storage.storage || value.operation.decision.execution.kind !== "pure")
+          return bodyFrontier("A native sum requires its actual selected payload producer.");
+        const identity = value.operation.decision.operation;
+        const injection = identity.kind === "native-sum-injection" ? identity.injection
+          : identity.kind === "conversion" && identity.embedding.kind === "native-sum" ? identity.embedding.injection : null;
+        if (injection?.to !== storage.storage)
           return bodyFrontier("A native sum requires its actual selected payload producer.");
         operand = value.operand;
       }

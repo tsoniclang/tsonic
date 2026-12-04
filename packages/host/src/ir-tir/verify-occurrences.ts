@@ -370,7 +370,8 @@ export const verifyValueEndpoints = (body: TirBody, node: TirNode, emit: TirOccu
     // A conversion that is carried out embeds by a conversion: an identity embedding needs no operation and a refused one is
     // not carried out. Whether the conversion is the right one is the acceptance replay's (Validate's embedding-replay).
     const embedding = conversion.kind === "backed-convert" ? conversion.embedding : operation.kind === "conversion" ? operation.embedding : null;
-    if (embedding !== null && embedding.kind !== "conversion")
+    if (embedding !== null && embedding.kind !== "conversion"
+      && !(embedding.kind === "native-sum" && conversion.kind === "convert" && conversion.role === "return"))
       emit("conversion-carried", node, "a carried-out conversion states a conversion embedding");
     if (embedding?.kind === "conversion" && embedding.conversion === "interface-view")
       emit("conversion-carried", node, "an interface view belongs to its selected receiving formal, not an independent value conversion");

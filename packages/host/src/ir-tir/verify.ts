@@ -8,7 +8,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingArithmeticOf,
-  optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
+  nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
@@ -1453,6 +1453,44 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
     verifyOccurrenceOperation(node, input.types, qualified, qualifierType, emit);
     const reference = verifyOptionalReferenceConversion(input, inventory, node, original, fields, admit, emit);
     if (reference !== null) return { kind: "resource-stop", stop: reference };
+    const conversion = typedValueOf(node)?.conversion;
+    if (conversion?.kind === "convert" && conversion.operation.decision.operation.embedding.kind === "native-sum") {
+      const entered = admit({ kind: "native-signature-proof", work: 11, records: 0 });
+      if (entered !== null) return { kind: "resource-stop", stop: entered };
+      const decision = conversion.operation.decision;
+      const { from, to, embedding } = decision.operation;
+      const originalParent = original?.parent == null ? undefined : inventory.sourceNodes.get(original.parent);
+      const typedParent = originalParent === undefined ? undefined : inventory.typedOfSource.get(originalParent);
+      const proof = embedding.kind === "native-sum" ? embedding.proof : null;
+      const step = proof?.steps[0];
+      const completion = step?.to.root;
+      const actualOwner = inventory.original?.owner;
+      if (embedding.kind !== "native-sum" || conversion.role !== "return" || original === undefined
+        || originalParent?.kind !== "ReturnStatement" || originalParent.expression !== original
+        || typedParent?.kind !== "ReturnStatement" || typedParent.expression !== node || to !== body.completion
+        || decision.kind !== "selected" || decision.execution.kind !== "pure" || conversion.operation.permissionScope !== null
+        || proof === null || proof.conclusion !== 0 || proof.steps.length !== 1 || step?.rule !== "union-injection"
+        || step.premises.length !== 0 || step.from.path.length !== 0 || step.to.path.length !== 0
+        || !sameSourceReference(step.from.root, { kind: "body", value: { body: body.body, node: node.id } })
+        || completion?.kind !== "item" || actualOwner === undefined || completion.value.owner !== actualOwner) {
+        emit("conversion-carried", node, "a native sum return must retain its actual source and selected completion");
+      } else {
+        const paid = admit({ kind: "source-declaration", definition: actualOwner });
+        if (paid !== null) return { kind: "resource-stop", stop: paid };
+        const owner = input.declarationSourceOf(actualOwner);
+        const declaration = owner === null ? null : input.nodeOf(owner);
+        const annotation = declaration?.kind === "FunctionDeclaration" || declaration?.kind === "FunctionExpression"
+          || declaration?.kind === "ArrowFunction" || declaration?.kind === "MethodDeclaration" || declaration?.kind === "GetAccessor" ? declaration.type : null;
+        let stopped: Stop | null = null;
+        const selected = nativeSumPayloadOf(input.types, { source: from, storage: to, advertised: null }, input.selectedNativeFacts,
+          (work, records) => (stopped ??= admit({ kind: "native-signature-proof", work, records })) === null);
+        if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+        if (annotation?.id !== completion.value.node || annotation !== input.nodeOf(completion) || selected.kind !== "selected"
+          || embedding.injection.from !== from || embedding.injection.to !== to
+          || selected.injection.alternative !== embedding.injection.alternative || selected.injection.fit !== embedding.injection.fit)
+          emit("conversion-carried", node, "a native sum return must use the qualified annotation and selected native payload");
+      }
+    }
     if (node.kind === "PropertyAccessExpression" && node.tsonic.role === "value" && node.tsonic.narrowing?.kind === "narrowed") {
       const paid = admit({ kind: "row" });
       if (paid !== null) return { kind: "resource-stop", stop: paid };
@@ -1889,9 +1927,10 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         }
         if (authored.value !== null && placement !== undefined && advertised !== undefined && required) {
           const verified = forwardedOverloadOf({ selection: decision, advertised,
+            types: input.types, native: input.selectedNativeFacts,
             implementation: { checked: authored.value, selected: activated, placement, provided } }, admit);
-          if (verified.kind !== "complete") return verified;
-          const witness = verified.value;
+          if (verified.kind === "resource-stop") return verified;
+          const witness = verified.kind === "complete" ? verified.value : null;
           if (witness !== null && witness.result === decision.result) {
             const definition = admit({ kind: "source-declaration", definition: offered.formal });
             if (definition !== null) return { kind: "resource-stop", stop: definition };

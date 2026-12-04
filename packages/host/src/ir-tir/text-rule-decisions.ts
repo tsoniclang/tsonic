@@ -178,6 +178,15 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("proof", "EmbeddingProof", value => work_EmbeddingProof.write(value.proof), lazyReader(() => work_EmbeddingProof.reader))
     .field("check", "CheckRequirement", value => work_CheckRequirement.write(value.check), lazyReader(() => work_CheckRequirement.reader))
     .finish((field_conversion, field_proof, field_check) => ({ kind: "conversion", conversion: field_conversion, proof: field_proof, check: field_check })));
+  const nativeSum = defineRecord<Extract<EmbeddingDecision, { readonly kind: "native-sum" }>>(
+    "EmbeddingDecision#native-sum", "EmbeddingDecision", { field: "kind", value: "native-sum" }, "native-sum", null, null, fields => fields
+      .field("proof", "EmbeddingProof", value => work_EmbeddingProof.write(value.proof), lazyReader(() => work_EmbeddingProof.reader))
+      .field("from", "t", value => referenceWork("t", value.injection.from), typeReader)
+      .field("to", "t", value => referenceWork("t", value.injection.to), typeReader)
+      .field("alternative", "t", value => referenceWork("t", value.injection.alternative), typeReader)
+      .field("fit", "SumPayloadFit", value => scalarWork("SumPayloadFit", value.injection.fit),
+        literalReader<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]))
+      .finish((proof, from, to, alternative, fit) => ({ kind: "native-sum", proof, injection: { from, to, alternative, fit } })));
   const work_EmbeddingDecision_refused: TirRecordCodec<EmbeddingDecision & { readonly kind: "refused" }> = defineRecord<EmbeddingDecision & { readonly kind: "refused" }>("EmbeddingDecision#refused", "EmbeddingDecision", { field: "kind", value: "refused" }, "refused", null, null, fields => fields
     .field("reason", "EmbeddingRefusal", value => scalarWork("EmbeddingRefusal", value.reason), literalReader<(EmbeddingDecision & { readonly kind: "refused" })["reason"]>("EmbeddingRefusal", ["incompatible-domain","lossy-numeric","missing-correspondence","passing-mode","rigid-parameter"]))
     .finish((field_reason) => ({ kind: "refused", reason: field_reason })));
@@ -356,9 +365,10 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     switch (value.kind) {
       case "identity": return work_EmbeddingDecision_identity.write(value);
       case "conversion": return work_EmbeddingDecision_conversion.write(value);
+      case "native-sum": return nativeSum.write(value);
       case "refused": return work_EmbeddingDecision_refused.write(value);
     }
-  }, () => [work_EmbeddingDecision_identity.reader, work_EmbeddingDecision_conversion.reader, work_EmbeddingDecision_refused.reader]);
+  }, () => [work_EmbeddingDecision_identity.reader, work_EmbeddingDecision_conversion.reader, nativeSum.reader, work_EmbeddingDecision_refused.reader]);
   const work_RefinementDecision: TirRecordCodec<RefinementDecision> = unionRecord<RefinementDecision>("RefinementDecision", (value: RefinementDecision): TirTypedRecordWork => {
     switch (value.kind) {
       case "identity": return work_RefinementDecision_identity.write(value);

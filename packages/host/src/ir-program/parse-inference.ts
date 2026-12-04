@@ -22,13 +22,16 @@ export function readDeferredDecisionText<Root>(cursor: Cursor, finish: (value: D
 }
 
 export function readEmbeddingDecisionText<Root>(cursor: Cursor, finish: (value: EmbeddingDecision) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["identity","conversion","refused"]), label =>
+  return atomicText(cursor, next => choice(next, ["identity","conversion","native-sum","refused"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
         case "identity":
           return atomicText(cursor, next => closeRecord(next, fields), () =>
       acceptText({ kind: label }, finish));
+        case "native-sum":
+          return fieldText<EmbeddingProof, Root>(cursor, fields, "proof", readEmbeddingProofText, proof =>
+            nativeSumInjectionFields(cursor, fields, injection => acceptText({ kind: label, proof, injection }, finish)));
         case "conversion":
           return fieldText<ConversionKind, Root>(cursor, fields, "conversion", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]), done), conversionValue =>
     fieldText<EmbeddingProof, Root>(cursor, fields, "proof", readEmbeddingProofText, proofValue =>

@@ -416,12 +416,15 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   const admit = tirReadyReadAdmission(account);
   const parametric = { kind: "parametric" } satisfies BodyInstance["bindings"];
   const empty = { kind: "instantiated", bindings: { classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [] } } satisfies BodyInstance["bindings"];
-  const unavailableResult = (demand: ElaborationResultDemand): QueryRefusal => {
-    const code = hostDiagnosticCode("TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE");
-    return { kind: "refused", diagnostics: [{ code: { kind: "host", name: code, rendered: code }, severity: "error",
+  const resultRefusal = (demand: ElaborationResultDemand, contrary: HirNode | null): QueryRefusal => {
+    const name = hostDiagnosticCode(contrary === null ? "TSONIC_NATIVE_OVERLOAD_RESULT_UNAVAILABLE" : "TSONIC_INCOMPATIBLE_NATIVE_OVERLOAD_RESULT");
+    const code = { kind: "host", name, rendered: name } satisfies Diagnostic["code"];
+    return { kind: "refused", diagnostics: [{ code, severity: "error",
       site: { kind: "source", origin: demand.request.context.origin }, source: "pipeline", evidence: [],
-      message: "The selected overload has no independently proved native result for this call.",
-      arguments: [], related: [], fix: null }] };
+      message: contrary === null ? "The selected overload has no independently proved native result for this call."
+        : "The implementation returns a native value outside the selected overload result.",
+      arguments: [], related: contrary === null ? [] : [{ site: { kind: "source", origin: contrary.origin }, code,
+        message: "This implementation return selects a different native alternative." }], fix: null }] };
   };
   const settleResult = (work: Extract<Work, { readonly kind: "settle-result" }>): DataflowResult<Result<ForwardedOverloadResult>> => {
     const { demand, target, key } = work;
@@ -434,14 +437,22 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
         : original.kind === "form" ? { kind: "refused", diagnostics: original.cut.diagnostics } : refusal() };
     }
     const selected = bodies.get(key);
-    if (selected === undefined) return { kind: "complete", value: unavailableResult(demand) };
+    if (selected === undefined) return { kind: "complete", value: resultRefusal(demand, null) };
     const read = pay(3, 2);
     if (read !== null) return read;
     const { selection } = demand.request;
     const forwarded = forwardedOverloadOf({ selection, advertised: readSignature(source.types, selection.advertised.signature),
+      types: viewTypes(source.types), native: inputs.snapshot.nativeFacts,
       implementation: { checked: bodyOf(target.body), selected: selected.body, placement: selected.placed.signature, provided: work.provided } }, admit);
-    if (forwarded.kind !== "complete") return forwarded.stop;
-    return { kind: "complete", value: forwarded.value === null ? unavailableResult(demand)
+    if (forwarded.kind === "resource-stop") return forwarded.stop;
+    if (forwarded.kind === "incompatible") {
+      const paid = pay(2 + forwarded.returned.body.length, 4);
+      if (paid !== null) return paid;
+      const source = sources.nodeOf({ kind: "body", value: forwarded.returned });
+      if (source?.kind !== "ReturnStatement") return fail("A conflicting overload result requires its actual checked return.");
+      return { kind: "complete", value: resultRefusal(demand, source) };
+    }
+    return { kind: "complete", value: forwarded.value === null ? resultRefusal(demand, null)
       : { kind: "ok", value: forwarded.value, diagnostics: [] } };
   };
   const produce = (seeds: readonly BodyId[], bindings: BodyInstance["bindings"]): QueryRefusal | null => {
@@ -604,7 +615,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               continue;
             }
           }
-          result = result.resume(unavailableResult(result));
+          result = result.resume(resultRefusal(result, null));
           if (result.kind === "result-demand") return fail("A refused result cannot demand more of its own caller.");
         }
         if (next.kind === "settle-result") suspended?.delete(key);
@@ -1148,7 +1159,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
           constantExecution: { kind: "initializer", initializerOf, admit: constantAdmission },
           typing: { kind: "ready", constraints, solution: publication.solution, template: null }, nestedBodies: [], initializers: [],
         });
-        if (result.kind === "result-demand") return unavailableResult(result);
+    if (result.kind === "result-demand") return resultRefusal(result, null);
         if (result.kind !== "ok") {
           const cause = result.causes[0];
           if (cause.kind === "producer") return cause.refusal;
