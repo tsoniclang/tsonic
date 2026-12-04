@@ -1541,6 +1541,30 @@ test("a checked union keeps its exact type through an unchanged template return"
   assert.equal(returned.expression.tsonic.type, signature.result);
 });
 
+test("a checked closure and an independent body retain their original checker errors", async () => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  for (const expression of ["flag => !missing", "function(flag: boolean): boolean { return !missing; }"]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      function accept(callback: (value: boolean) => boolean): boolean { return true; }
+      export function create(): boolean { return accept(${expression}); }
+      export function separate(): boolean { return !other; }
+    `, ["create", "separate"]);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const module = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+    const originals = module.checkerDiagnostics.filter(row => row.code.number === 2304);
+    assert.equal(originals.length, 2);
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "refused");
+    assert.equal("value" in typed, false);
+    assert.equal(typed.diagnostics.length, originals.length);
+    for (const original of originals) assert.equal(typed.diagnostics.filter(row => row === original).length, 1);
+  }
+});
+
 test("a cut executable declaration leaves its same-body sibling roles eligible", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

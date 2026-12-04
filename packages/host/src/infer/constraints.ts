@@ -630,9 +630,7 @@ function* childrenOf(node: HirNode, statementList: boolean): Generator<HirNode, 
       if (node.tsonic.role === "layout-quote") return;
       for (const element of node.elements.nodes) yield element.kind === "SpreadElement" ? element.expression : element;
       return;
-    case "ArrowFunction":
-      if ("role" in node.tsonic) return;
-      return notInferredYet(PORT, "an executable ArrowFunction", node.origin);
+    case "ArrowFunction": case "FunctionExpression": return;
     case "PropertyAssignment": yield node.initializer; return;
     case "PropertyAccessExpression": if (node.tsonic.role !== "enum-member") yield node.expression; return;
     case "ElementAccessExpression": yield node.expression; yield node.argumentExpression; return;
@@ -647,6 +645,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   let fact = annotation === null || !("role" in annotation) ? null : annotation.role === "value" || annotation.role === "enum-member" || annotation.role === "array-extent" ? annotation.value.views.read
     : annotation.role === "assignment-target" ? annotation.place.kind === "available" ? annotation.place.value.read : annotation.place : null;
   if (node.kind === "ConditionalExpression" || node.kind === "VoidExpression") fact = node.tsonic.views.read;
+  else if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic)) fact = node.tsonic.views.read;
   else if (node.kind === "AsExpression" || node.kind === "TypeAssertionExpression" || node.kind === "SatisfiesExpression") {
     const target = node.type.tsonic.type;
     fact = target.kind === "unavailable" && target.reason === "checker-error" ? target : node.tsonic.views.read;
@@ -1097,6 +1096,8 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
   authoredCallee: boolean, methodCallee: BoundMethodCallee | undefined): Refusal | undefined {
   const quotation = layoutQuotation(node);
   if (node.kind === "ForOfStatement") return forOfBinding(walk, node);
+  if ((node.kind === "ArrowFunction" || node.kind === "FunctionExpression") && !("role" in node.tsonic))
+    return notInferredYet(PORT, `an executable ${node.kind}`, node.origin);
   else if (node.kind === "Identifier") {
     if (authoredCallee) {
       const { deps, group } = walk.generation;
