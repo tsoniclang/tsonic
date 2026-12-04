@@ -2,7 +2,7 @@ import { checkedSyntaxReader, lazyReader, literalReader, mapConstruction, nullab
 import type { TirReader } from "./text-construction.js";
 import { unionRecord } from "./text-layouts.js";
 import type { TirRecordCodec, TirRecordFields, TirSyntaxFields, TirSyntaxHeaderValues, TirTypedWork } from "./text-layouts.js";
-import type { TirAccessorApplication, TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirDefaultInitializer, TirModuleRoot, TirModuleStatement, TirOrdinaryApplication, TirReadyCallable, TirVirtualApplication, TirVirtualCallee } from "./contract.js";
+import type { TirAccessorApplication, TirBodyRoot, TirClassReceiver, TirEnumResolution, TirFormal, TirDefaultInitializer, TirIndirectApplication, TirIndirectCallee, TirModuleRoot, TirModuleStatement, TirOrdinaryApplication, TirReadyCallable, TirVirtualApplication, TirVirtualCallee } from "./contract.js";
 import type { BlockOrExpression, FunctionDeclarationHeader, SourceFileHeader } from "../ir-hir/contract.js";
 import { requirePresent } from "../diag/index.js";
 import { decodeBodyId } from "../ids/index.js";
@@ -334,8 +334,18 @@ export const createBodyText = (kernel: TirTextKernel, read: BodyTextReads): Body
     .field("callee", "TirVirtualCallee", value => virtualCallee.write(value.callee), lazyReader(() => virtualCallee.reader))
     .field("arguments", "[TirArgument]", value => sequenceWork("[TirArgument]", value.arguments, actual => work_TirArgument.write(actual)), sequenceReader("[TirArgument]", lazyReader(() => work_TirArgument.reader)))
     .finish((callee, arguments_) => ({ kind: "virtual", callee, arguments: arguments_ })));
-  const work_TirApplication = unionRecord<TirApplication>("TirApplication", value => "kind" in value ? virtualApplication.write(value) : ordinaryApplication.write(value),
-    () => [ordinaryApplication.reader, virtualApplication.reader]);
+  const indirectCallee = defineRecord<TirIndirectCallee>("TirIndirectCallee", "TirIndirectCallee", null, "TirIndirectCallee", null, null, fields => fields
+    .field("decision", "ApplicationDecision", value => read.work_ApplicationDecision.write(value.decision), lazyReader(() => read.work_ApplicationDecision.reader))
+    .field("operand", "n", value => referenceWork("n", value.operand), nodeReader)
+    .finish((decision, operand) => ({ decision, operand })));
+  const indirectApplication = defineRecord<TirIndirectApplication>("TirIndirectApplication", "TirIndirectApplication", null,
+    "TirIndirectApplication", null, null, fields => fields
+      .field("callee", "TirIndirectCallee", value => indirectCallee.write(value.callee), lazyReader(() => indirectCallee.reader))
+      .field("arguments", "[TirArgument]", value => sequenceWork("[TirArgument]", value.arguments, actual => work_TirArgument.write(actual)), sequenceReader("[TirArgument]", lazyReader(() => work_TirArgument.reader)))
+      .finish((callee, arguments_) => ({ kind: "indirect", callee, arguments: arguments_ })));
+  const work_TirApplication = unionRecord<TirApplication>("TirApplication", value => !("kind" in value) ? ordinaryApplication.write(value)
+    : value.kind === "virtual" ? virtualApplication.write(value) : indirectApplication.write(value),
+  () => [ordinaryApplication.reader, virtualApplication.reader, indirectApplication.reader]);
   const work_TirProtocolStep: TirRecordCodec<TirProtocolStep> = defineRecord<TirProtocolStep>("TirProtocolStep", "TirProtocolStep", null, "TirProtocolStep", null, null, fields => fields
     .field("role", "ProtocolStepRole", value => scalarWork("ProtocolStepRole", value.role), literalReader<(TirProtocolStep)["role"]>("ProtocolStepRole", ["acquire","next","done","value","finish","fail","await","dispose","completion"]))
     .field("operation", "TypedOperation", value => read.work_TypedOperation.write(value.operation), lazyReader(() => read.work_TypedOperation.reader))

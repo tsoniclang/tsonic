@@ -2,7 +2,7 @@ import type { Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contra
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, isCallableFamilyPair } from "../ir-hir/index.js";
+import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
 import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
 import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
@@ -152,6 +152,15 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
           return fail("A replayed virtual call requires the actual non-super receiver.");
         target = { kind: "virtual", node: authored.receiver, carrier: savedReceiver.type };
       } else return fail("A replayed call must retain its actual selected receiver carrier.");
+    } else {
+      let stopped: DataflowStop | null = null;
+      const operand = checkedValueCallOperandOf(call, work => (stopped ??= chargeWork(account, work)) === null);
+      if (stopped !== null) return stopped;
+      if (operand !== null) {
+        const retained = chargeResultEntries(account, 1);
+        if (retained !== null) return retained;
+        target = { kind: "indirect", operand };
+      }
     }
     const split = advertised.declaration !== api.declaration;
     if (advertised.declaration !== candidate.declaration || (!split
@@ -168,15 +177,23 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       const endpointRead = chargeWork(account, 1);
       if (endpointRead !== null) return endpointRead;
       const declaration = deps.itemOf(endpoint.declaration);
-      if (declaration.kind !== "FunctionDeclaration" && declaration.kind !== "MethodDeclaration" && declaration.kind !== "MethodSignature"
-        || (savedReceiver === null) !== (declaration.kind === "FunctionDeclaration")
-        || declaration.kind === "MethodSignature" && target.kind !== "virtual")
-        return fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
+      const invalid = () => fail("A binding-dependent call must retain its actual admitted endpoint correspondence.");
+      if (declaration.kind === "FunctionType" || declaration.kind === "CallSignature" || declaration.kind === "FunctionExpression"
+        || declaration.kind === "ArrowFunction") {
+        if (target.kind !== "indirect") return invalid();
+      } else if (declaration.kind === "FunctionDeclaration") {
+        if (savedReceiver !== null) return invalid();
+      } else if (declaration.kind === "MethodDeclaration" || declaration.kind === "MethodSignature") {
+        if (savedReceiver === null || declaration.kind === "MethodSignature" && target.kind !== "virtual") return invalid();
+      } else
+        return invalid();
+      const metadata = declaration.tsonic;
+      if (!("signatures" in metadata)) return invalid();
       let ordinal = 0;
-      for (let position = 0; position < declaration.tsonic.signatures.length; position += 1) {
+      for (let position = 0; position < metadata.signatures.length; position += 1) {
         const rowRead = chargeWork(account, 1);
         if (rowRead !== null) return rowRead;
-        const original = declaration.tsonic.signatures[position];
+        const original = metadata.signatures[position];
         if (original === undefined) return fail("A checked signature inventory must be dense.");
         if (original.role !== endpoint.role) continue;
         if (original.declaration === endpoint.declaration && original.signature === endpoint.signature && original.body === endpoint.body) {

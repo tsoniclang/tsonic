@@ -3,7 +3,7 @@ import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
 import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStaticFieldOf, checkedClassTestOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, compoundAssignmentOperatorOf,
-  checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
+  checkedOptionalReferenceReturnOf, checkedReferenceArgumentViewOf, checkedSourceBindingFieldOf, checkedSourceObjectFieldsOf, checkedValueCallOperandOf, checkedVariableStorageOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree,
   readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedInferredTupleProducts, walkSyntaxTree,
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
@@ -1742,10 +1742,21 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       const signature = input.types.signatures[application.decision.callee.decision.completion.signature];
       if (signature !== undefined) {
         const call = application.decision;
-        const original = originalApplication(inventory.sourceNodes.get(node.id));
+        const source = inventory.sourceNodes.get(node.id);
+        const original = originalApplication(source);
         const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body.body, input.types, input.selectedNativeFacts, admit, emit);
         if (stop !== null) return { kind: "resource-stop", stop };
-        if ("kind" in call) {
+        let operandStop: Stop | null = null;
+        const operand = source?.kind !== "CallExpression" && source?.kind !== "TaggedTemplateExpression" || original?.receiver != null ? null
+          : checkedValueCallOperandOf(source, () => (operandStop ??= admit({ kind: "row" })) === null);
+        if (operandStop !== null) return { kind: "resource-stop", stop: operandStop };
+        if ("kind" in call && call.kind === "indirect") {
+          const typedOperand = node.kind === "CallExpression" ? node.expression : node.kind === "TaggedTemplateExpression" ? node.tag : null;
+          if (typedOperand === null || operand !== call.callee.operand || typedOperand.id !== operand || signature.receiver !== null)
+            emit("call-endpoints", node, "an indirect call requires its actual checked callable value operand and no receiver");
+        } else if (operand !== null) {
+          emit("call-endpoints", node, "a callable value operand is not a direct or virtual target");
+        } else if ("kind" in call) {
           const paid = admit({ kind: "row" });
           if (paid !== null) return { kind: "resource-stop", stop: paid };
           let callee = node.kind === "CallExpression" ? node.expression : null;

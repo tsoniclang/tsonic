@@ -11,7 +11,7 @@ import {
   copiedProjection, finishProjection, followingProjection, orderProjection, prepareArtifactBindings, prepareInstance, prepareMirBindingsProjection,
   projectRead, projectRecord, projectRows,
 } from "./program-values.js";
-import { prepareCallee, prepareMirAccessorCallee, prepareSelection, prepareTypedOperation, prepareVirtualCallee } from "./instantiate-phase.js";
+import { prepareCallee, prepareIndirectCallee, prepareMirAccessorCallee, prepareSelection, prepareTypedOperation, prepareVirtualCallee } from "./instantiate-phase.js";
 
 export function projectMirBody(scan: ProjectionInventory, body: MirBody, rewrite: TypeReferenceRewrite, at: string):
   ProjectionResult<MirBody> {
@@ -34,6 +34,7 @@ export function projectMirBody(scan: ProjectionInventory, body: MirBody, rewrite
     instance,
     operation: (value, path) => finishProjection(scan, prepareTypedOperation(scan, value, path), rewrite),
     callee: value => finishProjection(scan, prepareCallee(scan, value, "transport"), rewrite),
+    indirectCallee: value => finishProjection(scan, prepareIndirectCallee(scan, value), rewrite),
     virtualCallee: value => finishProjection(scan, prepareVirtualCallee(scan, value), rewrite),
     accessorCallee: value => finishProjection(scan, prepareMirAccessorCallee(scan, value), rewrite),
   };

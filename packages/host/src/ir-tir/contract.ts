@@ -60,6 +60,11 @@ export interface ResolvedCallee {
   readonly activation: BodyInstance | null;
 }
 
+export interface TirIndirectCallee {
+  readonly decision: ApplicationDecision;
+  readonly operand: NodeId;
+}
+
 export interface TirAccessorApplication {
   readonly signature: SigId;
   readonly bindings: BindingVector;
@@ -100,7 +105,13 @@ export interface TirVirtualApplication {
   readonly arguments: readonly TirArgument[];
 }
 
-export type TirApplication = TirOrdinaryApplication | TirVirtualApplication;
+export interface TirIndirectApplication {
+  readonly kind: "indirect";
+  readonly callee: TirIndirectCallee;
+  readonly arguments: readonly TirArgument[];
+}
+
+export type TirApplication = TirOrdinaryApplication | TirVirtualApplication | TirIndirectApplication;
 
 export type TirClassConstructionStep =
   | { readonly kind: "initialize-field"; readonly declaration: ItemNodeRef; readonly initializer: BodyInstance }

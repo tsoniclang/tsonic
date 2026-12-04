@@ -149,7 +149,8 @@ type Tuple = Extract<TypeTerm, { readonly kind: "tuple" }>;
 
 type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
 
-type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | OriginFreeProduct | null;
+type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
+  | OriginFreeProduct | null;
 
 export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
   return kind === "scalar-product" || kind !== null && typeof kind === "object";
@@ -220,6 +221,7 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
     return holding.kind === "complete" && holding.value === "by-reference" ? "array-reference" : null;
   }
   if (term.kind === "tuple") return originFreeTuple(deps, selected.type, term, read);
+  if (term.kind === "callable") return "callable";
   return term.kind === "string" ? "reference"
     : term.kind === "intrinsic" && term.intrinsic === "absence" ? "absence" : null;
 }

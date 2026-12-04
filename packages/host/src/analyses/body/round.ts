@@ -305,7 +305,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("BodyAnalysis requires the actual optional receiver value binding.");
       hasOptional = true;
     }
-    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional") {
+    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "callable") {
       hasReference ||= kind !== "primitive-optional";
       if (local.role.kind === "capture") valueCaptureCount += 1;
       const entry = chargeWork(account, 1) ?? chargeResultEntries(account, 2);

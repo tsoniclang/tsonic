@@ -109,7 +109,11 @@ export function nativeRefinementInput(fixture, replace, policy = null) {
 }
 
 function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, recordsBeforeExecutionReuse, checkedCalls) {
-  const work = workWithoutOffers + checkedCalls * 8 + sdkMinimalComputedNameWork(program);
+  const readyCopiesPerCall = 2;
+  const verificationPasses = 2;
+  const checkedOperandPulls = 2;
+  const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
+  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + sdkMinimalComputedNameWork(program);
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,

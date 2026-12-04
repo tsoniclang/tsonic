@@ -101,6 +101,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     return add(at, "initializer", target);
   };
   const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"]): DataflowStop | null => {
+    if ("kind" in value && value.kind === "indirect") return null;
     if ("kind" in value) throw new TypeError("Only an actual call occurrence can supply a virtual application.");
     const stop = callee(at, value.callee, reason);
     if (stop !== null) return stop;
@@ -208,14 +209,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         if (!("application" in phase)) return null;
         const applied = selected(phase.application);
         let stop: DataflowStop | null;
-        if ("kind" in applied && node.kind === "CallExpression") {
+        if ("kind" in applied && applied.kind === "virtual" && node.kind === "CallExpression") {
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;
           const ready = deps.virtualAt(at, node, applied);
           stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
         } else stop = application(at, applied, "call");
         if (stop !== null) return stop;
-        selectedTarget = true;
+        selectedTarget = !("kind" in applied) || applied.kind === "virtual";
         return null;
       }
       case "Decorator": return application(at, selected(node.tsonic.application), "call");

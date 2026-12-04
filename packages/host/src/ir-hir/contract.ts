@@ -5198,6 +5198,9 @@ export type ReadCallableTypeSignature = <Stop extends object>(
 ) => { readonly kind: "complete"; readonly signature: Signature | null }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
 
+export type CheckedValueCallOperandOf = (call: CallExpression<CheckedPhase> | TaggedTemplateExpression<CheckedPhase>,
+  admit: (work: number) => boolean) => NodeId | null;
+
 export interface SyntaxBindingPath<P extends Phase> {
   readonly length: number;
   readonly nodeAt: (position: number) => SyntaxNode<P> | undefined;

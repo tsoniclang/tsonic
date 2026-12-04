@@ -1,4 +1,4 @@
-import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirAccessorApplication, TirApplication, TirClassReceiver, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
+import type { TypedValue, ConversionDecision, TirDemand, TirResolution, TargetAccess, TirAccessorApplication, TirApplication, TirClassReceiver, TirIndirectCallee, TirProtocol, TypedOperation, TirSelection, MemberSelection, ResolvedCallee, TirArgument, TirProtocolStep, TirRestPart, TirVirtualCallee } from "../ir-tir/contract.js";
 import type { TextWork } from "./text-values.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textLocalRef, textSourceNodeRef } from "./text-values.js";
 import { textRefinementDecision, textEmbeddingDecision, textDeferredDecision, textOperationDecision, textMemberDecision, textApplicationDecision } from "./text-inference.js";
@@ -131,8 +131,17 @@ export function textVirtualCallee(value: TirVirtualCallee): TextWork {
   ]));
 }
 
+export function textIndirectCallee(value: TirIndirectCallee): TextWork {
+  return deferred(value, () => record("TirIndirectCallee", [
+    field("decision", textApplicationDecision(value.decision)), field("operand", numericIdentity("n", value.operand)),
+  ]));
+}
+
 export function textTirApplication(value: TirApplication): TextWork {
   return deferred(value, () => {
+    if ("kind" in value && value.kind === "indirect") return record("TirIndirectApplication", [
+      field("callee", textIndirectCallee(value.callee)), field("arguments", sequence(value.arguments, textTirArgument)),
+    ]);
     if ("kind" in value) return record("TirVirtualApplication", [
       field("callee", textVirtualCallee(value.callee)), field("arguments", sequence(value.arguments, textTirArgument)),
     ]);

@@ -296,6 +296,8 @@ const application = { candidate: 0, advertised: endpoint, api: apiEndpoint, bind
 const applicationText = `ApplicationDecision(candidate=0, advertised=${endpointText}, api=${apiText}, bindings=${bindingText}, implementationBindings=${bindingText}, parameters=[], completion=CompletionEndpoint(signature=sig:0, completion=t:0, yielded=null, sent=null), result=t:0, activation=null)`;
 const callee = { decision: application, activation: instance };
 const calleeText = `ResolvedCallee(decision=${applicationText}, activation=${instanceText})`;
+const indirectResolution = { decision: application, operand: nodeRef.node };
+const indirectResolutionText = `TirIndirectCallee(decision=${applicationText}, operand=n:${nodeRef.node})`;
 const member = { decision: { key: { kind: "text", value: "x" }, origins: [], selectedDeclarations: [], primary: null,
   read: 0, write: 0, getter: null, setter: null, bindings: bindingVector, location: { kind: "data", check: { kind: "none" }, receiver: "in-place" } }, getter: null, setter: null };
 const memberText = `MemberSelection(decision=MemberDecision(key=text(value="x"), origins=[], selectedDeclarations=[], primary=null, read=t:0, write=t:0, getter=null, setter=null, bindings=${bindingText}, location=data(check=none(), receiver="in-place")), getter=null, setter=null)`;
@@ -512,7 +514,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
       orderedRows: (source, row, compare) => followingProjection(projectRows(scan, source, row),
         rows => orderProjection(scan, rows, compare)),
       work: count => { const stop = meter.failure ?? chargeWork(meter.account, count); return stop === null ? null : { kind: "refused", stop }; },
-      type: type => type + 10, member: copies, instance: copies, operation: copies, callee: copies,
+      type: type => type + 10, member: copies, instance: copies, operation: copies, callee: copies, indirectCallee: copies,
     };
     let missing = 0;
     const ordinals = rows => product.projectMirConstantOrdinals(compare => orderProjection(scan, rows, compare), ops, () => {
@@ -605,7 +607,7 @@ test("one MIR ordinal image follows all operand roles and restores actual switch
     assert.equal(values.statement(() => statement, "storage").value === statement, true);
   }
   const unwind = { kind: "escape" };
-  const indirect = { kind: "indirect", resolution: callee, operand: oldSecond };
+  const indirect = { kind: "indirect", resolution: indirectResolution, operand: oldSecond };
   const args = [{ kind: "value", passing: "move", operand: oldFirst }, { kind: "omitted" }, { kind: "place", passing: "byref-readwrite", place: 1 }];
   const call = { ...site, kind: "call", callee: indirect, receiver: oldFirst, arguments: args, destination: 1, next: 2, unwind, step: null };
   same(values.terminator(() => call, "call"), copies({ ...call, callee: { ...indirect, operand: finalSecond }, receiver: finalFirst,
@@ -1143,8 +1145,8 @@ for (const passing of ["by-value", "move", "byref-readonly", "byref-readwrite", 
         ? { kind: "value", passing, operand: constantOperand } : { kind: "place", passing, place: 0 };
       const argumentText = argument.kind === "value" ? `value(passing=${JSON.stringify(passing)}, operand=${constantOperandText})`
         : `place(passing=${JSON.stringify(passing)}, place=p:0)`;
-      const selected = indirect ? { kind: "indirect", operand: placeOperand, resolution: callee } : { kind: "direct", resolution: callee };
-      const selectedText = indirect ? `indirect(operand=${operandText}, resolution=${calleeText})` : `direct(resolution=${calleeText})`;
+      const selected = indirect ? { kind: "indirect", operand: placeOperand, resolution: indirectResolution } : { kind: "direct", resolution: callee };
+      const selectedText = indirect ? `indirect(operand=${operandText}, resolution=${indirectResolutionText})` : `direct(resolution=${calleeText})`;
       const terminator = { ...site, kind: "call", step: null, callee: selected, receiver: indirect ? placeOperand : null,
         arguments: [argument], destination: indirect ? 0 : null, next: 1,
         unwind: indirect ? { kind: "handler", exception: 2, target: 3 } : { kind: "escape" } };
@@ -1744,10 +1746,10 @@ test("MIR decision-root collection shares admission across bindings, components 
   const stopped = { spent: 0, maximum: 0, exhausted: true };
   const unread = new Proxy({}, { get() { assert.fail("stopped root collection must not read any later input"); } });
   same(decisionReferences(unread, unread, [], [], stopped), [], "already-refused decision roots have no later read");
-  same(verifyValues(unread, unread, unread, unread, stopped), { violations: [], types: [], signatures: [], stages: false, projectionReceivers: null },
+  same(verifyValues(unread, unread, unread, unread, null, stopped), { violations: [], types: [], signatures: [], stages: false, projectionReceivers: null },
     "already-refused value roots have no later read and no staged array evidence");
   const valueMeter = { spent: 0, maximum: 100000, exhausted: false };
-  const expectedValues = verifyValues(body, context, new Map(), new Map(), valueMeter);
+  const expectedValues = verifyValues(body, context, new Map(), new Map(), null, valueMeter);
   for (let maximum = 0; maximum <= valueMeter.spent; maximum += 1) {
     const meter = { spent: 0, maximum, exhausted: false };
     const guarded = values => new Proxy(values, { get(target, key) {
@@ -1755,14 +1757,14 @@ test("MIR decision-root collection shares admission across bindings, components 
       return Reflect.get(target, key);
     } });
     const input = { ...body, constants: guarded(body.constants), places: guarded(body.places), blocks: guarded(body.blocks) };
-    const result = verifyValues(input, context, new Map(), new Map(), meter);
+    const result = verifyValues(input, context, new Map(), new Map(), null, meter);
     assert.equal(meter.exhausted, maximum < valueMeter.spent);
     if (!meter.exhausted) same(result, expectedValues, "value/type/signature roots preserve actual order at exact admission");
   }
   const sparse = { ...base, blocks: [undefined, { ...base.blocks[0], statements: [undefined,
     { ...site, kind: "assign", place: 0, step: null, value: { kind: "unary", operand: constantOperand,
       operation: { ...operation, decision: { ...operation.decision, operands: [undefined] } } } }] }] };
-  const malformed = verifyValues(sparse, context, new Map(), new Map(), { spent: 0, maximum: 100000, exhausted: false });
+  const malformed = verifyValues(sparse, context, new Map(), new Map(), null, { spent: 0, maximum: 100000, exhausted: false });
   assert.equal(malformed.violations.some(finding => finding.rule === "operand-resolves"), true, "sparse semantic input never manufactures an operand");
 });
 
@@ -1779,7 +1781,7 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
       if (typeof key === "string" && /^\d+$/.test(key)) { reads += 1; return { ...local, id: Number(key) }; }
       return Reflect.get(target, key);
     } });
-    const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), meter);
+    const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, meter);
     assert.equal(meter.exhausted, true);
     assert.equal(reads, Math.ceil(maximum / 2), "one admitted row read and one admitted root record, no bulk prebuild");
     assert.equal(result.types.length, Math.floor(maximum / 2));
@@ -1788,7 +1790,7 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
   const meter = { spent: 0, maximum: 1, exhausted: false };
   const locals = [undefined];
   Object.defineProperty(locals, 1, { get() { assert.fail("sparse roots do not authorize an unpaid later getter"); } });
-  const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), meter);
+  const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, meter);
   assert.equal(meter.exhausted, true);
   same(result.types, [], "the admitted sparse slot creates no root");
 });
@@ -1828,7 +1830,7 @@ test("MIR verification pays each wrapped static target before attributing its st
       const nodes = new Map([[site.tir.node, { node }]]);
       if (invocation) nodes.set(readSite.tir.node, { node: name });
       const meter = { spent: 0, maximum, exhausted: false };
-      const result = verifyValues(body, context, nodes, new Map(), meter);
+      const result = verifyValues(body, context, nodes, new Map(), null, meter);
       return { meter, result };
     };
     const direct = verify(name, 1000);
@@ -2065,7 +2067,7 @@ test("MIR literal-base row reads use the same exact account and stop before any 
         }
         return Reflect.get(target, key);
       } });
-      const result = verifyValues(body, { ...context, types: { ...context.types, terms: borrowed } }, new Map(), new Map(), meter);
+      const result = verifyValues(body, { ...context, types: { ...context.types, terms: borrowed } }, new Map(), new Map(), null, meter);
       assert.deepEqual(result.violations, []);
       assert.equal(meter.exhausted, maximum < required);
       assert.equal(meter.spent <= maximum, true);
@@ -3818,24 +3820,82 @@ for (const kind of ["library", "core", "protocol"]) test(`MIR selected ${kind} i
     "each actual core/API/advertised reference retains its complete missing-definition vector");
 });
 
-test("MIR indirect call operands use the actual source callable type rather than a same-number value", () => {
-  const { body, context } = callSetup();
-  const resolution = body.blocks[0].terminator.callee.resolution;
-  const definition = resolution.decision.api.declaration;
-  const callable = { id: identities.constId(1), type: identities.tyId(5),
-    value: { kind: "definition", definition, bindings: { kind: "parametric" } } };
-  const indirect = { ...body, constants: [...body.constants, callable], blocks: [{ ...body.blocks[0], terminator: {
-    ...body.blocks[0].terminator, callee: { kind: "indirect", resolution, operand: { kind: "constant", constant: callable.id } },
-  } }, body.blocks[1]] };
-  const at = { kind: "instruction", block: 0, statement: null };
-  same(verified(indirect, context), [], "complete actual source callable and physical callee vector");
-  const wrong = { ...indirect, constants: [body.constants[0], { id: callable.id, type: identities.tyId(2),
-    value: { kind: "literal", value: { kind: "string", value: "not callable" } } }] };
-  same(verified(wrong, context), [expectedViolation("operation-selected", at)], "a resolved string constant cannot borrow the selected callable carrier");
-  const missing = { ...indirect, blocks: [{ ...indirect.blocks[0], terminator: { ...indirect.blocks[0].terminator,
-    callee: { kind: "indirect", resolution, operand: { kind: "constant", constant: identities.constId(99) } },
-  } }, indirect.blocks[1]] };
-  same(verified(missing, context), [expectedViolation("operand-resolves", at)], "missing indirect callee remains an exact reference violation");
+for (const argument of ["flag", "(callback = peer, flag)"]) test(`MIR indirect calls retain their actual callable operand without a declared execution demand (${argument})`, async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `type Callback = (value: boolean) => boolean;
+    export function run(callback: Callback, peer: Callback, flag: boolean): boolean { peer(flag); return callback(${argument}); }`, ["run"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", JSON.stringify(checked.diagnostics));
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const body = [...typed.value.bodies.values()].find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+  assert.ok(body);
+  const call = body.root.statements.nodes.at(-1).expression;
+  const selected = call.tsonic.application.decision;
+  assert.equal(selected.kind, "indirect");
+  assert.equal(selected.callee.operand, call.expression.id);
+  assert.equal("activation" in selected.callee, false);
+  assert.equal(typed.value.required.operations.some(row => row.kind === "declared" &&
+    row.execution.request.definition === selected.callee.decision.api.declaration), false);
+  const text = printTir(body);
+  const decoded = parseTir(text);
+  assert.equal(decoded.kind, "parsed");
+  assert.equal(printTir(decoded.value) === text, true);
+
+  const interner = checked.value.types;
+  const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+  const run = { interner, defs, table: fixture.types.viewTypes(interner), selectedNativeFacts: input.snapshot.nativeFacts,
+    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null, bodyOwner: identity => identity === body.body ? body.owner : null,
+    fieldInitializerOf: () => assert.fail("there is no field initializer in this program") };
+  const identity = instanceKey(body);
+  const provided = typed.value.required.entriesByInstance.get(identity).provided;
+  assert.deepEqual(provided, [3]);
+  const unit = { request: { query: "mirBody", key: identity }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], provided);
+  assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+  const context = mirVerificationContext(run, body, provided);
+  same(verified(lowered.value, context), [], "the actual physical callable operand verifies");
+  roundtrip(lowered.value, product.printMir(lowered.value), "indirect call round trips its own named role");
+  const block = lowered.value.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === call.id);
+  const actual = block.terminator;
+  assert.equal(actual.callee.kind, "indirect");
+  assert.equal(actual.callee.resolution === selected.callee, true);
+  const peer = lowered.value.locals.find(row => row.role.kind === "parameter" && row.role.index === 1);
+  const peerPlace = lowered.value.places.find(row => row.base.kind === "local" && row.base.local === peer.id);
+  assert.equal(peerPlace.storage, lowered.value.places[actual.callee.operand.place].storage);
+  for (const callee of [{ ...actual.callee, operand: { kind: "place", place: peerPlace.id } },
+    { ...actual.callee, resolution: { ...actual.callee.resolution, operand: body.params[1].id } },
+    { kind: "direct", resolution: { decision: actual.callee.resolution.decision, activation: null } }]) {
+    const crossed = { ...lowered.value, blocks: lowered.value.blocks.map(row => row === block
+      ? { ...row, terminator: { ...actual, callee } } : row) };
+    assert.equal(verified(crossed, context).some(row => row.rule === "operation-selected" && row.site.block === block.id), true);
+  }
+  const savedAt = block.statements.findIndex(statement => statement.kind === "assign" && statement.place === actual.callee.operand.place);
+  assert.ok(savedAt >= 0);
+  const saved = block.statements[savedAt];
+  assert.equal(saved.tir.node, call.expression.id);
+  const crossed = block.statements.map(statement => statement === saved ? { ...saved,
+    value: { kind: "use", operand: { kind: "place", place: peerPlace.id } } } : statement);
+  const replace = statements => ({ ...lowered.value, blocks: lowered.value.blocks.map(row => row === block ? { ...row, statements } : row) });
+  assert.equal(verified(replace(crossed), context).some(row => row.rule === "operation-selected" && row.site.block === block.id), true);
+  if (argument !== "flag") {
+    const destination = saved.value.operand.place;
+    const affectedAt = block.statements.findIndex(statement => statement.kind === "assign" && statement.place === destination);
+    assert.ok(affectedAt > savedAt);
+    const delayed = block.statements.slice();
+    [delayed[savedAt], delayed[affectedAt]] = [delayed[affectedAt], delayed[savedAt]];
+    assert.equal(verified(replace(delayed), context).some(row => row.rule === "operation-selected"
+      && row.site.block === block.id && row.site.statement === savedAt), true);
+  }
 });
 
 for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indirect callee type comes from the supplied ${kind} expression, not another source field`, () => {
@@ -3847,7 +3907,9 @@ for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indi
   const parameterType = identities.tyId(constructor ? 1 : 2);
   const selected = { ...resolution, decision: { ...resolution.decision, result: resultType,
     completion: { ...resolution.decision.completion, completion: resultType } } };
-  const application = { ...old.tsonic.application.decision, callee: selected };
+  const indirect = { decision: selected.decision, operand: old.expression.id };
+  const application = constructor ? { ...old.tsonic.application.decision, callee: selected }
+    : { kind: "indirect", callee: indirect, arguments: old.tsonic.application.decision.arguments };
   const payload = { ...old.tsonic, type: resultType, convertedType: resultType,
     application: { kind: "decided", decision: application } };
   const template = { id: identities.nodeId(4), origin: old.origin, parent: old.id, flags: [], loc: { pos: 0, end: 0 },
@@ -3874,7 +3936,7 @@ for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indi
   const callee = { id: identities.constId(1), type: identities.tyId(5), value: { kind: "definition", definition: signature.declaration,
     bindings: { kind: "parametric" } } };
   const body = { ...setup.body, constants: [argument, callee], blocks: [{ ...setup.body.blocks[0], terminator: {
-    ...setup.body.blocks[0].terminator, callee: { kind: "indirect", resolution: selected, operand: { kind: "constant", constant: callee.id } },
+    ...setup.body.blocks[0].terminator, callee: { kind: "indirect", resolution: indirect, operand: { kind: "constant", constant: callee.id } },
   } }, setup.body.blocks[1]] };
   const at = { kind: "instruction", block: 0, statement: null };
   const expected = constructor ? [expectedViolation("operation-selected", at)] : [];
@@ -3882,6 +3944,13 @@ for (const kind of ["NewExpression", "TaggedTemplateExpression"]) test(`MIR indi
     : "the verifier transports the complete supplied selection; it does not rerun source overload rules");
   const wrong = { ...body, constants: [argument, { ...callee, type: identities.tyId(4) }] };
   same(verified(wrong, input), [expectedViolation("operation-selected", at)], "the actual expression/tag callable type cannot be replaced with unknown");
+  if (!constructor) {
+    const peer = identities.encodeDefId({ module: old.origin.module, segments: [{ name: "peer", ordinal: 0 }] });
+    input.declarations.set(peer, input.declarations.get(signature.declaration));
+    const crossed = { ...body, constants: [argument, { ...callee, value: { ...callee.value, definition: peer } }] };
+    same(verified(crossed, input), [expectedViolation("operation-selected", at)],
+      "a resolvable definition with an equal callable carrier cannot replace the actual tag value");
+  }
 });
 
 test("MIR call receiver, complete physical arguments, exact passing and destination have separate full opposites", () => {

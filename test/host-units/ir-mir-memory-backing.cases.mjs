@@ -136,7 +136,7 @@ test("MIR field backing uses the local read of the actual receiver occurrence", 
     const origin = rightFill.origin;
     const blocks = withFill({ ...rightFill, get origin() { record("fill origin"); return origin; },
       value: { ...rightFill.value, get operand() { record("fill operand"); return operand; } } }).blocks;
-    const value = verifyValues({ ...mir, blocks }, context, nodes, locations, meter);
+    const value = verifyValues({ ...mir, blocks }, context, nodes, locations, inventory.callableReads, meter);
     return { meter, reads, value };
   };
   const complete = run(1_000_000);
@@ -170,7 +170,7 @@ test("MIR field backing uses the local read of the actual receiver occurrence", 
     && row.site.block === fillBlock.id && row.site.statement === usePosition - 1), true,
   "live storage and a later correct load do not prove the use");
 
-  const values = verifyValues(mir, context, inventory.nodes, locations, workMeter());
+  const values = verifyValues(mir, context, inventory.nodes, locations, inventory.callableReads, workMeter());
   const { projectionReceivers } = values;
   assert.equal(projectionReceivers !== null, true);
   const control = verifyEdges(mir, workMeter()).ordinary;

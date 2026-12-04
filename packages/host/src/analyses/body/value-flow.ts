@@ -354,6 +354,7 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       if (stopped !== null) return stopped;
       if (statement.value.kind === "aggregate" && (statement.value.aggregate.kind !== "tuple" || !isOriginFreeProduct(kind)))
         return bodyFrontier("A constructed product needs its actual selected content and Origins proof.");
+      if (kind === "callable") return bodyFrontier("A constructed callable value requires its actual creator and Origins producer.");
       if (kind === "reference" || kind === "array-reference") {
         const value = statement.value;
         if (kind !== "reference" || value.kind !== "convert" || value.to !== storage.storage

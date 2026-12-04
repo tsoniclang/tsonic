@@ -238,6 +238,43 @@ test("a joined nested reference preserves both actual input subjects across a pr
   }
 });
 
+test("given callable values retain distinct incoming subjects without inventing a callback execution", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const fixture = await loadFrontFixture();
+  const input = analysisInput(fixture, "sdk-minimal", `type Callback = (value: boolean) => boolean;
+    export function keep(callback: Callback, peer: Callback, flag: boolean): boolean {
+      const saved: Callback = callback;
+      return flag;
+    }`, ["keep"]);
+  const analyzed = analyzeHostProgram(input);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const module = analyzed.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = module.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";keep]"));
+  const [facts] = selected.facts;
+  const { arena } = facts;
+  for (const [index, slot] of arena.contexts[0].arguments.slice(0, 2).entries()) {
+    assert.equal(slot.kind, "provided");
+    const production = arena.origins[slot.origins];
+    assert.equal(production.kind, "complete");
+    assert.equal(production.includesAbsence, false);
+    assert.equal(production.producers.length, 1);
+    const origin = arena.boundProducers[production.producers[0]];
+    const producer = arena.producers[origin.producer];
+    assert.deepEqual(producer, { id: producer.id, path: null, kind: "parameter", index });
+  }
+  assert.equal(selected.tir.params[0].tsonic.storage, selected.tir.params[1].tsonic.storage);
+  assert.deepEqual(facts.origins.invocations, []);
+  assert.deepEqual(facts.origins.callbacks, []);
+  const initializations = selected.mir.blocks.map(block => block.terminator)
+    .filter(terminator => terminator.kind === "call" && terminator.callee.kind === "body");
+  assert.equal(initializations.length, 1);
+  assert.equal(facts.origins.activations.length, 1);
+  assert.deepEqual(facts.origins.activations[0].activation, initializations[0].callee.instance);
+  assert.equal(facts.origins.activations[0].node, initializations[0].tir.node);
+});
+
 test("the application kernel remaps a projected return onto the actual caller field", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

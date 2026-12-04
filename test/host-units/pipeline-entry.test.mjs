@@ -342,9 +342,14 @@ test("S-1 composes an actual field default with a once-evaluated tuple producer 
   const metadataOperandWork = 29;
   const checkedCalls = 2 * 3;
   const checkedOfferWork = checkedCalls * 8;
+  const readyCopiesPerCall = 2;
+  const verificationPasses = 2;
+  const checkedOperandPulls = 2;
+  const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
   const externalWork = result.value.index.initialization.external.reduce((work, entry) =>
     work + 1 + entry.definitions[0].length, 0);
-  const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + sdkMinimalComputedNameWork(result.value) + externalWork;
+  const exactWork = 122706 + familyInventoryWork + metadataOperandWork + checkedOfferWork + checkedOperandWork
+    + sdkMinimalComputedNameWork(result.value) + externalWork;
   const exactRecords = result.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 16567);
   assert.equal(run(exactWork, exactRecords).kind, "ok");

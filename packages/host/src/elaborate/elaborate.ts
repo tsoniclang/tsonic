@@ -6,7 +6,7 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, ElementAccessExpression, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
-import { sameCheckedMemberTarget } from "../ir-hir/index.js";
+import { checkedValueCallOperandOf, sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -161,6 +161,14 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
 export const elaborateSelectedCall: ElaborateSelectedCall = (deps, application, bindings, operands, origin, unit) => {
   const implementation = application.implementationBindings;
   const target = operands.target;
+  if (target.kind === "indirect") {
+    const reserved = admitTypePublicationStep(deps.typeWork, 1, 2);
+    if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
+    const prepared = prepareSelectedArguments(deps, () => application.completion.signature, application.parameters, null, operands, origin, unit);
+    if (prepared.kind === "refused") return prepared;
+    return { kind: "ok", diagnostics: [], value: { kind: "indirect", callee: { decision: application, operand: target.operand },
+      arguments: prepared.value } };
+  }
   if (target.kind === "virtual") {
     const reserved = admitTypePublicationStep(deps.typeWork, 1, 2);
     if (reserved !== null) return refuseTypeConstruction(deps.typeWork, reserved, origin, unit);
@@ -2148,8 +2156,14 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           let selected: RuleOutcome<TirApplication>;
           if (application.kind === "deferred") selected = application;
           else {
+            const qualifier = classQualifiers?.get(position) ?? null;
+            const virtual = virtualCalls?.get(position);
+            let stopped: TypePublicationStop | null = null;
+            const operand = qualifier !== null || virtual !== undefined ? null
+              : checkedValueCallOperandOf(node, work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
+            if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, executionUnit);
             const applied = elaborateSelectedCall(deps, application.decision, instance.bindings,
-              { target: virtualCalls?.get(position) ?? { kind: "ordinary", qualifier: classQualifiers?.get(position) ?? null },
+              { target: virtual ?? (operand === null ? { kind: "ordinary", qualifier } : { kind: "indirect", operand }),
                 argumentAt: at => argumentAt(node, at) }, node.origin, executionUnit);
             if (applied.kind === "refused") return applied;
             selected = { kind: "decided", decision: applied.value };

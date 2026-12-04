@@ -473,7 +473,7 @@ export function decisionReferences(
         if (!admit(1)) return [];
         signatures.push({ signature: selected.endpoint.signature, site });
         accessor(selected.application, selected.endpoint.declaration, site);
-      }
+      } else if (block.terminator.callee.kind === "indirect") application(block.terminator.callee.resolution.decision, site);
       else callee(block.terminator.callee.resolution, site);
     }
     if (block.terminator.kind === "invoke") operation(block.terminator.operation, site, childPath(blockPath, ".terminator.operation"));
@@ -512,12 +512,12 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   const texts = createWireTexts(wires);
   const source = sourceNodes(input.source, texts, meter);
   if (source === null) return refusal;
-  const { nodes, cleanup, accessors } = source;
+  const { nodes, cleanup, accessors, callableReads } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
   if (rows === null) return refusal;
   const places = placeLocations(body, meter);
   if (places === null) return refusal;
-  const values = verifyValues(body, input, nodes, places, meter);
+  const values = verifyValues(body, input, nodes, places, callableReads, meter);
   if (meter.exhausted) return refusal;
   const types = values.types;
   const signatures = values.signatures;

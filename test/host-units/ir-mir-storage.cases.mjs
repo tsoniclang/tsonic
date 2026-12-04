@@ -253,8 +253,8 @@ async function referenceWorkOf(body, context) {
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const meter = preparationMeter();
-  const { nodes } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter);
-  const values = verifyValues(body, context, nodes, placeLocations(body, meter), meter);
+  const { nodes, callableReads } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter);
+  const values = verifyValues(body, context, nodes, placeLocations(body, meter), callableReads, meter);
   const types = values.types, signatures = values.signatures;
   decisionReferences(body, context, types, signatures, meter);
   verifyTypeReferences(context.types, types, signatures, meter);
@@ -292,9 +292,9 @@ test("a lowered static load and authored store use the actual declaration and se
     && statement.value.kind === "use" && statement.value.operand.kind === "place" && statement.value.operand.place === selected.id);
   const store = mir.blocks.flatMap(block => block.statements).find(statement => statement.kind === "assign" && statement.place === selected.id);
   assert.equal(store.value.operand.kind, "place");
-  const { nodes } = sourceNodes(tir, createWireTexts(createDecisionWires(createScalarWires())), preparationMeter());
+  const { nodes, callableReads } = sourceNodes(tir, createWireTexts(createDecisionWires(createScalarWires())), preparationMeter());
   const context = { ...contextOf(1000000), source: tir, types: result.value.index.types };
-  const check = (body, syntax = nodes) => verifyValues(body, context, syntax, placeLocations(body, preparationMeter()), {
+  const check = (body, syntax = nodes) => verifyValues(body, context, syntax, placeLocations(body, preparationMeter()), callableReads, {
     spent: 0, maximum: 1000000, exhausted: false,
   }).violations;
   const change = operand => ({ ...mir, blocks: mir.blocks.map(block => ({ ...block,

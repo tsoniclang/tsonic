@@ -19,7 +19,7 @@ export function printBody(body: MirBody): string {
 export function createBodyWire(): Wire<MirBody> {
   const scalars = createScalarWires();
   const { numberWire } = scalars;
-  const { accessorWire, artifactWire, blockWire, bodyWire, calleeWire, virtualCalleeWire, constantWire, definitionWire, endpointWire, instanceWire, itemRef, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
+  const { accessorWire, artifactWire, blockWire, bodyWire, calleeWire, indirectCalleeWire, virtualCalleeWire, constantWire, definitionWire, endpointWire, instanceWire, itemRef, literalWire, localRefWire, localWire, nodeRefWire, operationWire, originWire, placeWire, referenceWire, selectionWire, typeWire } = createDecisionWires(scalars);
   function siteFields<Value extends MirSite>(tail: (origin: Origin, tir: NodeRef) => Fields<Value>): Fields<Value> {
     return field("origin", () => originWire, value => value.origin, origin =>
       field("tir", () => nodeRefWire, value => value.tir, tir => tail(origin, tir)));
@@ -347,7 +347,7 @@ export function createBodyWire(): Wire<MirBody> {
 
   const indirectCallee = record<MirCallee & { readonly kind: "indirect" }>("indirect", () =>
     field("operand", () => operandWire, value => value.operand, operand =>
-      field("resolution", () => calleeWire, value => value.resolution, resolution => finish(() => ({ kind: "indirect", operand, resolution })))));
+      field("resolution", () => indirectCalleeWire, value => value.resolution, resolution => finish(() => ({ kind: "indirect", operand, resolution })))));
   const virtualCallee = record<MirCallee & { readonly kind: "virtual" }>("virtual", () =>
     field("slot", () => virtualCalleeWire, value => value.slot, slot => finish(() => ({ kind: "virtual", slot }))));
   const accessorCallee = record<Extract<MirCallee, { readonly kind: "accessor" }>>("accessor", () =>

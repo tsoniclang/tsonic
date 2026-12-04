@@ -5,7 +5,7 @@ import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpres
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
-import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirIndirectCallee, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
@@ -378,6 +378,7 @@ export interface SourceStep {
 /** The text of a selected callee or operation, computed once per record and shared by every rule that compares it. */
 export interface WireTexts {
   readonly callee: (selected: ResolvedCallee) => string;
+  readonly indirectCallee: (selected: TirIndirectCallee, admit: (work: number) => boolean) => string | null;
   readonly virtualCallee: (selected: TirVirtualCallee, admit: (work: number) => boolean) => string | null;
   readonly accessor: (selected: TirAccessorApplication, admit: (work: number) => boolean) => string | null;
   readonly endpoint: (selected: HirCallableEndpoint, admit: (work: number) => boolean) => string | null;
@@ -388,6 +389,7 @@ export function createWireTexts(wires: DecisionWires): WireTexts {
   const callees = new Map<ResolvedCallee, string>();
   const operations = new Map<TypedOperation, string>();
   return {
+    indirectCallee: (selected, admit) => admitWireText(wires.indirectCalleeWire, selected, admit),
     virtualCallee: (selected, admit) => admitWireText(wires.virtualCalleeWire, selected, admit),
     accessor: (selected, admit) => admitWireText(wires.accessorWire, selected, admit),
     endpoint: (selected, admit) => admitWireText(wires.endpointWire, selected, admit),
@@ -426,7 +428,7 @@ export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAc
 
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
-    readonly accessors: readonly MirAccessorSyntax[] | null } | null {
+    readonly accessors: readonly MirAccessorSyntax[] | null; readonly callableReads: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -463,6 +465,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
   };
   let cleanup = false;
   let accessors: MirAccessorSyntax[] | null = null;
+  let callableReads: Set<NodeId> | null = null;
   for (const subject of indexChapterSyntax(roots(), slots, () => admitWork(meter, 1))) {
     if (subject.kind === "checked") continue;
     if (!admitWork(meter, 1)) return null;
@@ -500,6 +503,18 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
         && "callee" in payload.application.decision) {
         const selected = payload.application.decision;
         if (!("kind" in selected)) callees.add(texts.callee(selected.callee));
+        else if (selected.kind === "indirect" && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")) {
+          if (!admitWork(meter, 1)) return null;
+          let operand = node.kind === "CallExpression" ? node.expression : node.tag;
+          while (operand.kind === "ParenthesizedExpression") {
+            if (!admitWork(meter, 1)) return null;
+            operand = operand.expression;
+          }
+          if (operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "local") {
+            if (!admitWork(meter, callableReads === null ? 2 : 1)) return null;
+            (callableReads ??= new Set()).add(operand.id);
+          }
+        }
         const mapping = selected.callee.decision.parameters.at(-1);
         const rest = mapping?.kind === "array-rest" ? selected.arguments[mapping.parameter] : undefined;
         if (mapping?.kind === "array-rest" && rest?.kind === "rest") {
@@ -553,7 +568,10 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     }
     nodes.set(node.id, { node, bindingOrdinal: bindingOrdinal(node), operations, callees, protocols, steps, bodies });
   }
-  return meter.exhausted ? null : { nodes, cleanup, accessors };
+  if (meter.exhausted) return null;
+  const retained = callableReads;
+  if (retained !== null && !admitWork(meter, 1)) return null;
+  return { nodes, cleanup, accessors, callableReads: retained === null ? null : node => retained.has(node) };
 }
 
 export function validOrigin(origin: Origin): boolean {
@@ -874,6 +892,27 @@ export function verifySelections(
         const chain = constructionChain(source.node.id, plan);
         if (chain.actions.has(selected.placement)) report("operation-selected", site);
         else chain.actions.set(selected.placement, block);
+      } else if (block.terminator.callee.kind === "indirect") {
+        if (!admitWork(meter, 2)) return violations;
+        const call = block.terminator;
+        const resolution = block.terminator.callee.resolution;
+        const syntax = source?.node;
+        const operand = syntax?.kind === "CallExpression" ? syntax.expression : syntax?.kind === "TaggedTemplateExpression" ? syntax.tag : null;
+        const application = (syntax?.kind === "CallExpression" || syntax?.kind === "TaggedTemplateExpression") && "application" in syntax.tsonic
+          && syntax.tsonic.application.kind === "decided" ? syntax.tsonic.application.decision : null;
+        let exact = application !== null && "kind" in application && application.kind === "indirect" && operand?.id === resolution.operand;
+        if (exact && application !== null && "kind" in application && application.kind === "indirect" && application.callee !== resolution) {
+          const admitted = (work: number) => admitWork(meter, work);
+          const expected = texts.indirectCallee(application.callee, admitted);
+          if (expected === null) return violations;
+          const actual = texts.indirectCallee(resolution, admitted);
+          if (actual === null || !admitted(expected.length + actual.length)) return violations;
+          exact = actual === expected;
+        }
+        if (!exact || !validSelection(resolution.decision) || call.step !== null) report("operation-selected", site);
+        if (call.receiver !== null) report("call-receiver-exact", site);
+        definition(resolution.decision.api.declaration, site);
+        definition(resolution.decision.advertised.declaration, site);
       } else if (block.terminator.callee.kind === "virtual") {
         if (!admitWork(meter, 1)) return violations;
         const call = block.terminator;
@@ -881,8 +920,8 @@ export function verifySelections(
         const syntax = source?.node;
         const application = syntax?.kind === "CallExpression" && "application" in syntax.tsonic
           && syntax.tsonic.application.kind === "decided" ? syntax.tsonic.application.decision : null;
-        let exact = application !== null && "kind" in application;
-        if (application !== null && "kind" in application && application.callee !== slot) {
+        let exact = application !== null && "kind" in application && application.kind === "virtual";
+        if (application !== null && "kind" in application && application.kind === "virtual" && application.callee !== slot) {
           const admitted = (work: number) => admitWork(meter, work);
           const expected = texts.virtualCallee(application.callee, admitted);
           if (expected === null) return violations;
@@ -928,7 +967,7 @@ export function verifySelections(
         if (syntax?.kind === "CallExpression" && "application" in syntax.tsonic && syntax.tsonic.application.kind === "decided"
           && ("kind" in syntax.tsonic.application.decision || syntax.tsonic.application.decision.receiver !== null)) {
           if (!admitWork(meter, 1)) return violations;
-          if ("kind" in syntax.tsonic.application.decision || block.terminator.callee.kind !== "direct" || block.terminator.receiver !== null)
+          if ("kind" in syntax.tsonic.application.decision || block.terminator.receiver !== null)
             report("call-receiver-exact", site);
         }
         callee(block.terminator.callee.resolution, source, site);

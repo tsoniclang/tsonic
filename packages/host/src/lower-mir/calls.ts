@@ -8,7 +8,7 @@ import { callArgumentOperation } from "../ir-tir/index.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { Lowering, Work } from "./model.js";
 import { callerDefect, executingValue, failure, localFromSource, notLoweredYet, siteOf, workNode } from "./model.js";
-import { exposeLocal, held, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
+import { exposeLocal, held, holdReceiver, popOperand, pushOperand, readPlace, saveBeforeControl, temporary, tupleElementPlace } from "./operands.js";
 import { emitStatement, enterBlock, newBlock, placeOfLocal, terminate } from "./state.js";
 import { unwindToHandler } from "./bindings.js";
 import { beginNativeArray } from "./array-initialization.js";
@@ -25,6 +25,14 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
   if (list !== null && "kind" in list) return callerDefect("a layout quotation is not a runtime call argument", node.origin);
   const transport = { arguments: application.arguments, parameters: application.callee.decision.parameters,
     signature: application.callee.decision.completion.signature };
+  if ("kind" in application && application.kind === "indirect") {
+    if (node.expression.id !== application.callee.operand || signature.receiver !== null)
+      return callerDefect("an indirect call requires its actual typed callable operand and no receiver", node.origin);
+    lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee });
+    if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
+    lowering.work.push({ kind: "hold-callable", node: node.expression }, { kind: "expression", node: node.expression });
+    return true;
+  }
   if ("kind" in application) {
     const slot = application.callee;
     if (callee.kind !== "PropertyAccessExpression" || callee.expression.id !== slot.receiver || callee.expression.kind === "SuperKeyword"
@@ -34,7 +42,7 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
     if (member.location.kind !== "method" || member.location.call.body !== lowering.body.body
       || member.location.call.node !== node.id || member.primary !== slot.decision.api.declaration)
       return callerDefect("a virtual call requires its actual checked method slot", node.origin);
-    lowering.work.push({ kind: "call", node, selected: transport, callee: slot, direct: false });
+    lowering.work.push({ kind: "call", node, selected: transport, callee: slot });
     if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
     lowering.work.push({ kind: "expression", node: callee.expression });
     return true;
@@ -65,14 +73,21 @@ export function enterCall(lowering: Lowering, node: CallExpression<TypedPhase>, 
       || lowering.signatureOf(advertised.signature).declaration !== api.declaration)
       return callerDefect("a direct call target differs from its selected declaration", node.origin);
   }
-  const direct = directName || qualifier !== null;
-  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee, direct });
+  if (!directName && qualifier === null) return callerDefect("a direct call needs its actual named declaration or class qualifier", node.origin);
+  lowering.work.push({ kind: "call", node, selected: transport, callee: application.callee });
   if (!scheduleCallArguments(lowering, node, transport, signature, list?.nodes)) return false;
   if (effects !== null) for (let position = effects.length - 1; position >= 0; position -= 1) {
     const operand = requirePresent(effects[position], failure("a class qualifier sequence is sparse", node.origin));
     lowering.work.push({ kind: "discard", node: operand, read: null }, { kind: "expression", node: operand });
   }
-  if (!direct) lowering.work.push({ kind: "expression", node: node.expression });
+  return true;
+}
+
+export function holdCallable(lowering: Lowering, node: Expression<TypedPhase>): boolean {
+  const value = popOperand(lowering, failure("An indirect call requires its actual evaluated callable value", node.origin));
+  const slot = holdReceiver(lowering, value);
+  if (slot === null) return false;
+  pushOperand(lowering, held(slot, value.storage, value.site));
   return true;
 }
 
@@ -291,9 +306,9 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   const { node, selected, callee } = pending;
   const decision = callee.decision;
   const arguments_ = collectCallArguments(lowering, node, selected);
-  const target = pending.direct ? null : popOperand(lowering, failure("an indirect call completed without its evaluated target", node.origin));
+  const target = "activation" in callee ? null : popOperand(lowering, failure("an evaluated call completed without its actual operand", node.origin));
   let receiver: Extract<MirOperand, { readonly kind: "place" }> | null = null;
-  if (!("activation" in callee)) {
+  if ("receiver" in callee) {
     if (target?.operand.kind !== "place" || target.storage !== callee.carrier)
       return callerDefect("a virtual method must retain its actual evaluated receiver place", node.origin);
     receiver = target.operand;
@@ -313,8 +328,9 @@ export function finishCall(lowering: Lowering, pending: Extract<Work, { readonly
   if (next === null) return false;
   const unwind = unwindToHandler(lowering, node);
   if (unwind === null) return false;
-  terminate(lowering.state, { ...site, kind: "call", callee: !("activation" in callee) ? { kind: "virtual", slot: callee }
-    : target === null ? { kind: "direct", resolution: callee } : { kind: "indirect", operand: target.operand, resolution: callee }, receiver,
+  terminate(lowering.state, { ...site, kind: "call", callee: "receiver" in callee ? { kind: "virtual", slot: callee }
+    : "operand" in callee ? { kind: "indirect", operand: requirePresent(target ?? undefined, failure("An indirect call retains its evaluated target", node.origin)).operand,
+      resolution: callee } : { kind: "direct", resolution: callee }, receiver,
     arguments: arguments_, destination: result, next, unwind, step: null });
   enterBlock(lowering.state, next);
   if (result !== null) pushOperand(lowering, held(result, decision.result, site));

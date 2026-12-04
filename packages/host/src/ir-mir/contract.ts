@@ -17,7 +17,7 @@ import type {
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirIndirectCallee, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 
 export interface MirSite {
   readonly origin: Origin;
@@ -244,7 +244,7 @@ export interface MirAccessorCallee {
 
 export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
-  | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
+  | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: TirIndirectCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
   | MirAccessorCallee
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
@@ -499,6 +499,7 @@ export interface MirCopyOps<Stop extends object, Failure extends MirCopyRefusal<
   readonly instance: (value: BodyInstance) => MirCopyResult<BodyInstance, Failure>;
   readonly operation: (value: TypedOperation, at: string) => MirCopyResult<TypedOperation, Failure>;
   readonly callee: (value: ResolvedCallee) => MirCopyResult<ResolvedCallee, Failure>;
+  readonly indirectCallee: (value: TirIndirectCallee) => MirCopyResult<TirIndirectCallee, Failure>;
   readonly virtualCallee: (value: TirVirtualCallee) => MirCopyResult<TirVirtualCallee, Failure>;
   readonly accessorCallee: (value: MirAccessorCallee) => MirCopyResult<MirAccessorCallee, Failure>;
 }

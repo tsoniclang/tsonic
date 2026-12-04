@@ -1,8 +1,28 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, CheckedValueCallOperandOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
+
+export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (call, admit) => {
+  if (!admit(1)) return null;
+  const root = call.kind === "CallExpression" ? call.expression : call.tag;
+  let expression = root;
+  for (;;) {
+    if (!admit(1)) return null;
+    if (expression.kind !== "ParenthesizedExpression") break;
+    expression = expression.expression;
+  }
+  switch (expression.kind) {
+    case "Identifier": {
+      const name = expression.tsonic;
+      return name.role === "value" && name.resolution.kind === "local" ? root.id : null;
+    }
+    case "ArrowFunction": return "role" in expression.tsonic ? null : root.id;
+    case "FunctionExpression": return root.id;
+    default: return null;
+  }
+};
 
 export const readCallableTypeSignature: ReadCallableTypeSignature = (declaration, kind, type, typeOf, signatureOf, admit) => {
   const header = admit(3, 0);

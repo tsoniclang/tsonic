@@ -4,7 +4,7 @@ import type {
   LiteralConstructionPart, NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan, RefinementDecision, RuleContext, RuleOutcome,
 } from "../ir-infer/contract.js";
 import type {
-  ConversionDecision, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
+  ConversionDecision, MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirIndirectCallee, TirProtocol, TirProtocolStep, TirRestPart, TirVirtualCallee, TypedOperation, TypedOperationOf, TypedValue,
 } from "../ir-tir/contract.js";
 import type {
   CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
@@ -886,6 +886,8 @@ export function prepareVirtualCallee(scan: ProjectionInventory, value: TirVirtua
 export function prepareTirApplication(scan: ProjectionInventory, value: TirApplication, execution: CallExecution): PreparedPhase<TirApplication> {
   return paidPhase<TirApplication>(scan, 3, () => {
     const args = prepareTirArguments(scan, value.arguments, execution, null);
+    if ("kind" in value && value.kind === "indirect") return withPlan(prepareIndirectCallee(scan, value.callee), callee => ({ kind: "copied",
+      value: image => ({ kind: "indirect", callee: callee(image), arguments: args(image, null) }) }));
     if ("kind" in value) return withPlan(prepareVirtualCallee(scan, value.callee), callee => ({ kind: "copied",
       value: image => ({ kind: "virtual", callee: callee(image), arguments: args(image, null) }) }));
     return withPlan(prepareCallee(scan, value.callee, execution), callee => {
@@ -900,6 +902,13 @@ export function prepareTirApplication(scan: ProjectionInventory, value: TirAppli
         return { receiver: qualifier, callee: selected, arguments: args(image, selected.activation?.bindings ?? null) };
       } };
     });
+  });
+}
+
+export function prepareIndirectCallee(scan: ProjectionInventory, value: TirIndirectCallee): PreparedPhase<TirIndirectCallee> {
+  return paidPhase(scan, 2, () => {
+    const { decision, operand } = value;
+    return withPlan(prepareApplication(scan, decision), select => ({ kind: "copied", value: image => ({ decision: select(image), operand }) }));
   });
 }
 

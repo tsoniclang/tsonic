@@ -82,6 +82,7 @@ export interface SelectedCallOperands {
 
 export type SelectedCallTarget =
   | { readonly kind: "ordinary"; readonly qualifier: CheckedClassCallQualifier | null }
+  | { readonly kind: "indirect"; readonly operand: NodeId }
   | { readonly kind: "virtual"; readonly node: NodeId; readonly carrier: TyId };
 
 export type ElaborateSelectedCall = (deps: SelectedCallDeps, decision: ApplicationDecision, bindings: ArtifactBindings,

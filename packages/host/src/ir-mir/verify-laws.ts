@@ -904,11 +904,12 @@ export function verifyLaws(
     let occurrence: string | null = null;
     switch (terminator.kind) {
       case "call": {
-        const callee = terminator.callee.kind === "direct" || terminator.callee.kind === "indirect" ? texts.callee(terminator.callee.resolution) : null;
+        const callee = terminator.callee.kind === "direct" ? texts.callee(terminator.callee.resolution) : null;
         step(terminator.step, source, callee, null, terminator.destination, block.id, null);
         occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}`
           : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}`
-          : terminator.callee.kind === "accessor" ? `accessor:${terminator.callee.role}` : `call:${callee}`;
+          : terminator.callee.kind === "accessor" ? `accessor:${terminator.callee.role}`
+            : terminator.callee.kind === "indirect" ? "call:indirect" : `call:${callee}`;
         break;
       }
       case "invoke": {
