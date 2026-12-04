@@ -886,6 +886,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
       return dispatchForm(type.definition) ?? settleDispatch(database.run(queries.membersOf, receiver));
     },
     heritageOf: request => dispatchForm(request.declaration) ?? settleDispatch(database.run(queries.heritageOf, request)),
+    classInterfaceOf: request => dispatchForm(request.declaration) ?? settleDispatch(database.run(queries.classInterfaceOf, request)),
     signatureOf: request => dispatchForm(request.definition) ?? settleDispatch(database.run(queries.declaredSignatureOf, request)),
   };
   if (explicit.length === 0 && (hasTemplateError || refusedInstances.size !== 0)) return refusal();

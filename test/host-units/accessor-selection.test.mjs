@@ -800,7 +800,7 @@ test("a directly inherited method uses the reached subclass for its lexical acce
   const reached = dependencies.find(row => row.reason === "getter" && row.at.body === lexical.instance.body && row.at.node === accessor.tir.node);
   assert.equal(inherited?.target.kind, "body");
   assert.equal(types.sameInstance(inherited.target.execution.instance, lexical.instance), true);
-  assert.equal(inherited.target.execution.reachedClass?.type, call.callee.slot.carrier);
+  assert.equal(inherited.target.execution.classEnvironment?.receiver?.type, call.callee.slot.carrier);
   assert.equal(reached?.target.kind, "body");
   assert.equal(types.sameInstance(reached.target.execution.instance, override.instance), true);
   assert.equal(reached.target.execution.provided, 0);
@@ -831,7 +831,7 @@ test("an inherited generic method binds the base parameters, not the derived rec
   const reached = index.dependencyInventory.dependencies.find(row => row.reason === "dispatch" && row.at.body === caller.instance.body);
   assert.ok(call && reached && reached.target.kind === "body");
   assert.equal(types.sameInstance(reached.target.execution.instance, lexical.instance), true);
-  assert.equal(reached.target.execution.reachedClass?.type, call.callee.slot.carrier);
+  assert.equal(reached.target.execution.classEnvironment?.receiver?.type, call.callee.slot.carrier);
   assert.equal(index.types.signatures[lexical.tir.signature].parameters[0].type, parameter.type);
 });
 

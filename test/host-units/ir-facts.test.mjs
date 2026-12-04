@@ -911,7 +911,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   ]) await suite.test(`typed metadata rejects ${name}`, () => malformed(product.parseMetadata, text, 0, expected,
     name === "an unknown metadata record" ? "Unknown" : "0", name));
   const firstPositionPorts = [
-    ["facts", product.parseFacts, "BodyFacts", "execution", ["BodyFacts"], ["Execution", "ReceiverExecution"],
+    ["facts", product.parseFacts, "BodyFacts", "execution", ["BodyFacts"], ["Execution", "ClassExecution"],
       `BodyFacts(execution=${executionText}`, "arena", ["RelationalArena"], "BodyFacts(execution=Execution(instance=BodyInstance(body=body:"],
     ["summary", product.parseSummary, "Summary", "key", ["Summary"], ["body", "declared"],
       `Summary(key=${bodySummaryText}`, "signature", ["sig:number"], "Summary(key=body(execution=Execution(instance=BodyInstance(body=body:"],
@@ -1123,7 +1123,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   }
   await suite.test("an earlier typed field error cannot be hidden by a later field-name error", () => {
     const text = "BodyFacts(execution=0, wrong=[])";
-    malformed(product.parseFacts, text, text.indexOf("0"), ["Execution", "ReceiverExecution"], "0", "first typed field");
+    malformed(product.parseFacts, text, text.indexOf("0"), ["Execution", "ClassExecution"], "0", "first typed field");
   });
   await suite.test("an earlier invalidation occurrence error cannot be hidden by surplus fields", () => {
     const row = "ErrorStorageFact(node=n:1, origins=origins:0, writes=[], retention=[], invalidations=[invalidated(at=0, owner=origins:0, cause=\"suspension\", extra=0)])";

@@ -8,7 +8,7 @@ import type { ConditionLimits, FactsSite, FactsVerification, FactsVerificationCo
 import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
 import type { Execution } from "../ir-types/contract.js";
 import { compareAlternatives, validateCondition } from "./conditions.js";
-import { summaryKey } from "./summary-key.js";
+import { plainCallSummary, summaryKey } from "./summary-key.js";
 import { fieldProjectionIdentityData, nodeOwnedBy, ownerKey, validIndex } from "./verify-relations.js";
 import { admitOwnerIdentity, admitSelectionIdentity, recordFinding } from "./verification.js";
 import { sameSource, sameSubject, sameSummary, subjectProducer, summaryPositionExists } from "./verify-position.js";
@@ -29,7 +29,7 @@ function compareConditions(first: Condition, second: Condition,
   return { kind: "complete", value: first.alternatives.length - second.alternatives.length };
 }
 
-function witnessExists(witness: InitializationWitness, kind: "need" | "receiver-need", summary: Summary,
+function witnessExists(witness: InitializationWitness, kind: "need" | "field-need", summary: Summary,
   context: FactsVerificationContext, resources: SummaryVerificationResources): DataflowResult<boolean> {
   const { account } = resources;
   const start = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
@@ -89,22 +89,57 @@ function witnessExists(witness: InitializationWitness, kind: "need" | "receiver-
   return { kind: "complete", value: true };
 }
 
-function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind: "receiver-need" }>, summary: Summary,
+function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "field-need" }>, summary: Summary,
   context: FactsVerificationContext, resources: SummaryVerificationResources): DataflowResult<boolean> {
   const { account } = resources;
-  const paid = chargeWork(account, 2);
+  const paid = chargeWork(account, 3);
   if (paid !== null) return paid;
   const field = summary.arena.projections[point.path];
-  const { at, place, witness } = point;
+  const { at, place, subject, witness } = point;
   if (field?.id !== point.path || field.parent !== null || field.projection.kind !== "field" || at.kind !== "body" || at.edge !== null)
     return { kind: "complete", value: false };
   const mir = context.mirBody(at.execution.instance);
   if (mir === null) return { kind: "complete", value: false };
+  const heldBySubject = (place: number): DataflowResult<boolean> => {
+    const start = chargeWork(account, 1);
+    if (start !== null) return start;
+    const block = mir.blocks[at.point.block];
+    if (block === undefined) return { kind: "complete", value: false };
+    let before = at.point.statement ?? block.statements.length;
+    let held = place;
+    for (;;) {
+      const read = chargeWork(account, 2);
+      if (read !== null) return read;
+      const base = mir.places[held]?.base;
+      const local = base?.kind === "local" ? mir.locals[base.local] : undefined;
+      if (local?.role.kind !== "temporary") return { kind: "complete", value: subject.kind === "receiver" ? local?.role.kind === "receiver"
+        : local?.role.kind === "parameter" && local.mode === "by-value" && local.role.index === subject.index
+          && validIndex(subject.index, at.execution.provided) };
+      let copied = false;
+      while (before > 0) {
+        const step = chargeWork(account, 2);
+        if (step !== null) return step;
+        before -= 1;
+        const statement = block.statements[before];
+        if (statement?.kind !== "assign") continue;
+        const destination = mir.places[statement.place]?.base;
+        if (destination?.kind !== "local" || destination.local !== local.id) continue;
+        const source = statement.value;
+        if (source.kind !== "use" || source.operand.kind !== "place") break;
+        held = source.operand.place;
+        copied = true;
+        break;
+      }
+      if (!copied) return { kind: "complete", value: false };
+    }
+  };
   if (place !== null) {
     const actual = mir.places[place];
     const base = actual?.base;
     if (actual?.id !== place || witness.via.length !== 0 || base?.kind !== "place" || base.projection.kind !== "field")
       return { kind: "complete", value: false };
+    const held = heldBySubject(base.place);
+    if (held.kind !== "complete" || !held.value) return held;
     const occurrence = sameSource(witness.read, { kind: "body", value: base.tir }, account);
     if (occurrence.kind !== "complete" || !occurrence.value) return occurrence;
     const reads = hasMirValueReadAt(mir, at.point.block, at.point.statement, place, () => chargeWork(account, 1));
@@ -116,7 +151,7 @@ function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind:
   }
   const call = at.point.statement === null ? mir.blocks[at.point.block]?.terminator : undefined;
   const via = witness.via[0];
-  if (call?.kind !== "call" || call.receiver?.kind !== "place" || via?.key.kind !== "body")
+  if (call?.kind !== "call" || via?.key.kind !== "body")
     return { kind: "complete", value: false };
   let reached: Execution | null = null;
   const role = mirDispatchRoleOf(call.callee);
@@ -128,6 +163,10 @@ function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind:
     const selected = context.classPlacementAt(account, at.execution, call.tir, call.callee.execution);
     if (selected.kind !== "complete") return selected;
     reached = selected.value ?? call.callee.execution;
+  } else if (call.callee.kind === "direct") {
+    const selected = plainCallSummary(call, context, account, at.execution);
+    if (selected.kind !== "complete") return selected;
+    if (selected.value?.key.kind === "body") reached = selected.value.key.execution;
   }
   if (reached === null) return { kind: "complete", value: false };
   const exact = sameSummary({ kind: "body", execution: reached }, via.key, account);
@@ -137,8 +176,16 @@ function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind:
   const original = context.summaryOf(via.key);
   const row = original?.initialization.rows[via.row];
   const need = row === undefined ? undefined : original?.initialization.points[row.point];
-  const source = need?.kind === "receiver-need" ? original?.arena.projections[need.path] : undefined;
-  if (source?.projection.kind !== "field") return { kind: "complete", value: false };
+  const source = need?.kind === "field-need" ? original?.arena.projections[need.path] : undefined;
+  if (need?.kind !== "field-need" || source?.projection.kind !== "field") return { kind: "complete", value: false };
+  const binding = chargeWork(account, 2);
+  if (binding !== null) return binding;
+  const argument = need.subject.kind === "parameter" ? call.arguments[need.subject.index] : null;
+  const operand = need.subject.kind === "receiver" ? call.receiver
+    : argument?.kind === "value" && argument.passing === "by-value" ? argument.operand : null;
+  if (operand?.kind !== "place") return { kind: "complete", value: false };
+  const held = heldBySubject(operand.place);
+  if (held.kind !== "complete" || !held.value) return held;
   const admitted = admitSelectionIdentity(field.projection.member, account) ?? admitSelectionIdentity(source.projection.member, account);
   if (admitted !== null) return admitted;
   return { kind: "complete", value: encodeKey(fieldProjectionIdentityData(field.projection.member)) === encodeKey(fieldProjectionIdentityData(source.projection.member)) };
@@ -241,7 +288,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
     const cell = row.cell === null ? -1 : row.cell;
     if (!validIndex(row.point, table.points.length) || table.points[row.point] === undefined
       || !validConditions.has(row.condition) || row.cell !== null && (!validIndex(row.cell, table.cells.length)
-        || table.points[row.point]?.kind === "receiver-need")
+        || table.points[row.point]?.kind === "field-need")
       || row.point < previousPoint || row.point === previousPoint && cell <= previousCell
       || row.point !== previousPoint && row.cell !== null) {
       const stop = report("initialization-rows-exact", "Rows select actual points, formal cell positions and canonical conditions, default first then ascending formal.");
@@ -286,23 +333,23 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
       }
       continue;
     }
-    if (point.kind === "need" || point.kind === "receiver-need" || point.kind === "before") {
+    if (point.kind === "need" || point.kind === "field-need" || point.kind === "before") {
     const position = summaryPositionExists(point.at, summary.key, context, account);
     if (position.kind !== "complete") return position;
     if (!position.value) {
       const stop = report("relational-site-resolves", "A read or before point retains its actual selected execution position or exact selected declared source.");
       if (stop !== null) return stop;
     }
-    if (point.kind === "need" || point.kind === "receiver-need") {
+    if (point.kind === "need" || point.kind === "field-need") {
       if (point.kind === "need" && !validIndex(point.cell, table.cells.length)) {
         const stop = report("initialization-cells-resolve", "A read names a formal position selecting its actual required source-arena cell.");
         if (stop !== null) return stop;
       }
-      if (point.kind === "receiver-need") {
-        const selected = receiverNeedExists(point, summary, context, resources);
+      if (point.kind === "field-need") {
+        const selected = fieldNeedExists(point, summary, context, resources);
         if (selected.kind !== "complete") return selected;
         if (!selected.value || defaults.get(index) !== 0) {
-          const stop = report("initialization-cells-resolve", "A receiver requirement retains its actual physical receiver, relative field and read point.");
+          const stop = report("initialization-cells-resolve", "A field requirement retains its actual incoming reference, relative field and read point.");
           if (stop !== null) return stop;
         }
       }

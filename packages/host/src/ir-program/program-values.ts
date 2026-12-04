@@ -1,7 +1,8 @@
 import type { DefinitionLocation, InstantiationMeter, InstantiationStop, ProgramLookup } from "./work.js";
 import { chargeInstantiationWork, emitInstantiationRecord, reserveInstantiationRecord } from "./work.js";
 import { accountFailure, chargeWork } from "../dataflow/index.js";
-import { summaryKey } from "../ir-facts/index.js";
+import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
+import { admitBindingIdentity, summaryKey } from "../ir-facts/index.js";
 import type { InvariantFailure, MessageArgument } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot, SyntaxCopyResult } from "../ir-hir/contract.js";
@@ -10,7 +11,7 @@ import type { DefId, ModuleId, SigId, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import { artifactBindingsData, artifactBindingsKey, bindingVectorKey, constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
 import type {
-  ArtifactBindings, BindingVector, BodyInstance, Execution, ComponentSelector, PointerEvidence, SelfBinding, SumArmRole, SumEvidence,
+  ArtifactBindings, BindingVector, BodyInstance, Execution, ComponentSelector, PointerEvidence, ReachedClass, SelfBinding, SumArmRole, SumEvidence,
   TypeBinding, TypeComponent, TypeEvidence, TypeParameter,
 } from "../ir-types/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
@@ -857,15 +858,40 @@ export function compareInstances(left: BodyInstance, right: BodyInstance): numbe
     || compareText(artifactBindingsKey(left.bindings), artifactBindingsKey(right.bindings));
 }
 
-export function compareExecutions(left: Execution, right: Execution): number {
-  return compareInstances(left.instance, right.instance) || compareExecutionEntries(left, right);
+export function compareExecutions(left: Execution, right: Execution, account: DataflowAccount): DataflowResult<number> {
+  const instance = compareInstances(left.instance, right.instance);
+  return instance !== 0 ? { kind: "complete", value: instance } : compareExecutionEntries(left, right, account);
 }
 
-export function compareExecutionEntries(left: Execution, right: Execution): number {
+function compareReachedClass(first: ReachedClass | null, second: ReachedClass | null, account: DataflowAccount): DataflowResult<number> {
+  const types = (first?.type ?? -1) - (second?.type ?? -1);
+  if (types !== 0 || first === null || second === null || first.bindings === second.bindings)
+    return { kind: "complete", value: types };
+  const admitted = admitBindingIdentity(first.bindings, account) ?? admitBindingIdentity(second.bindings, account);
+  return admitted ?? { kind: "complete", value: compareText(bindingVectorKey(first.bindings), bindingVectorKey(second.bindings)) };
+}
+
+export function compareExecutionEntries(left: Execution, right: Execution, account: DataflowAccount): DataflowResult<number> {
   const provided = left.provided - right.provided;
-  if (provided !== 0) return provided;
-  const first = left.reachedClass, second = right.reachedClass;
-  return (first?.type ?? -1) - (second?.type ?? -1)
-    || (first === undefined || second === undefined || first.bindings === second.bindings ? 0
-      : compareText(bindingVectorKey(first.bindings), bindingVectorKey(second.bindings)));
+  if (provided !== 0 || !("classEnvironment" in left) && !("classEnvironment" in right))
+    return { kind: "complete", value: provided };
+  const header = chargeWork(account, 2);
+  if (header !== null) return header;
+  const first = left.classEnvironment, second = right.classEnvironment;
+  if (first === undefined || second === undefined)
+    return { kind: "complete", value: first === second ? 0 : first === undefined ? -1 : 1 };
+  const receiver = compareReachedClass(first.receiver, second.receiver, account);
+  if (receiver.kind !== "complete" || receiver.value !== 0) return receiver;
+  const common = Math.min(first.formals.length, second.formals.length);
+  for (let index = 0; index < common; index += 1) {
+    const read = chargeWork(account, 2);
+    if (read !== null) return read;
+    const leftFormal = first.formals[index], rightFormal = second.formals[index];
+    if (leftFormal === undefined || rightFormal === undefined) throw new TypeError("An execution's class formals are dense.");
+    const order = leftFormal.formal - rightFormal.formal;
+    if (order !== 0) return { kind: "complete", value: order };
+    const reached = compareReachedClass(leftFormal.reached, rightFormal.reached, account);
+    if (reached.kind !== "complete" || reached.value !== 0) return reached;
+  }
+  return { kind: "complete", value: first.formals.length - second.formals.length };
 }

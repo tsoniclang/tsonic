@@ -32,7 +32,7 @@ function checkInitializationWire(text, parse, definition) {
     [after("name=", external), "string"],
     [groups, "["],
     [storage + storageLabel.length, "("],
-    [after("execution=", storage), "Execution", "ReceiverExecution"],
+    [after("execution=", storage), "Execution", "ClassExecution"],
     [cell, "number"],
   ]) refusal(text.slice(0, offset) + "@" + text.slice(offset + 1), offset, tokens);
   for (const offset of [closesCell, closesEntry])

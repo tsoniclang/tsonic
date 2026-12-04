@@ -222,6 +222,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
+  let formalClass = false;
   let signature: Signature | null = null;
   if (operation.callee.kind !== "body") for (let index = 0; index < operation.arguments.length; index += 1) {
     const work = chargeWork(deps.account, 1);
@@ -259,6 +260,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     }
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value")
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+    formalClass ||= callee.kind === "direct" && selected?.kind === "converted-argument" && selected.conversion.kind === "interface-view";
     provided += 1;
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
@@ -296,7 +298,12 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     if (placed.kind !== "complete") return placed;
     key = { kind: "body", execution: placed.value ?? callee.execution };
   }
-  else if (instance !== null) key = { kind: "body", execution: { instance, provided } };
+  else if (instance !== null) {
+    const entry = { instance, provided };
+    const placement = formalClass ? deps.classPlacementAt(operation.tir, entry) : null;
+    if (placement !== null && placement.kind !== "complete") return placement;
+    key = { kind: "body", execution: placement?.value ?? entry };
+  }
   else return frontier(operation, "A body call retains its actual selected instance.");
   const identity = admitSummaryIdentity(key, deps.account);
   if (identity !== null) return identity;
@@ -544,7 +551,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const row of value.initialization) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    if (row.point.kind === "receiver-need" ? row.cell !== null
+    if (row.point.kind === "field-need" ? row.cell !== null
       : row.point.kind === "need" ? row.cell?.kind !== "cell"
       : row.point.kind !== "return" && row.point.kind !== "unwind" || row.cell !== null && row.cell.kind !== "cell")
       return frontier(operation, "BodyAnalysis requires the actual supplied cell and completion-event bindings of these initialization obligations.");

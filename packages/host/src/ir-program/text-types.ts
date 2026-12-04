@@ -1,6 +1,6 @@
 import type { BindingVector, BodyInstance, Execution, DeclaredExecution, ConstValue, TypeEvidence, TypeComponent, TypeParameter, TypeBinding, SelfBinding, ArtifactBindings, ExactRational, CategoryEvidence, NumericEvidence, SumEvidence, PointerEvidence, ComponentSelector, MemberKey, MemberOrigin, LiteralValue, SumArmRole, ConstructionDefinition, SumFamily } from "../ir-types/contract.js";
 import type { TextWork } from "./text-values.js";
-import type { ConstantReference } from "../ir-types/contract.js";
+import type { ConstantReference, ReachedClass } from "../ir-types/contract.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, integer, textSourceNodeRef, textNodeRef, textLocalRef } from "./text-values.js";
 
 export function textBindingVector(value: BindingVector): TextWork {
@@ -31,13 +31,22 @@ export function textConstantReference(value: ConstantReference): TextWork {
   ]));
 }
 
+function textReachedClass(value: ReachedClass): TextWork {
+  return deferred(value, () => record("ReachedClass", [
+    field("type", numericIdentity("t", value.type)), field("bindings", textBindingVector(value.bindings)),
+  ]));
+}
+
 export function textExecution(value: Execution): TextWork {
   return deferred(value, () => {
-    const { instance, provided, reachedClass } = value;
+    const { instance, provided, classEnvironment } = value;
     const fields = [field("instance", textBodyInstance(instance)), field("provided", numeric(provided))];
-    return reachedClass === undefined ? record("Execution", fields)
-      : record("ReceiverExecution", [...fields, field("reachedClass", record("ReachedClass", [
-        field("type", numericIdentity("t", reachedClass.type)), field("bindings", textBindingVector(reachedClass.bindings)),
+    return classEnvironment === undefined ? record("Execution", fields)
+      : record("ClassExecution", [...fields, field("classEnvironment", record("ExecutionClassEnvironment", [
+        field("receiver", classEnvironment.receiver === null ? token("null") : textReachedClass(classEnvironment.receiver)),
+        field("formals", sequence(classEnvironment.formals, row => record("ReachedFormalClass", [
+          field("formal", numeric(row.formal)), field("reached", textReachedClass(row.reached)),
+        ]))),
       ]))]);
   });
 }

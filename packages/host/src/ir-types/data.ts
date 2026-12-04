@@ -48,14 +48,24 @@ export interface BodyEntry {
   readonly provided: number;
 }
 
-export type BodyEntrySelection = BodyEntry & { readonly reachedClass?: never };
+export type BodyEntrySelection = BodyEntry & { readonly classEnvironment?: never };
 
 export interface ReachedClass {
   readonly type: TyId;
   readonly bindings: BindingVector;
 }
 
-export type Execution = BodyEntrySelection | (BodyEntry & { readonly reachedClass: ReachedClass });
+export interface ReachedFormalClass {
+  readonly formal: number;
+  readonly reached: ReachedClass;
+}
+
+export interface ExecutionClassEnvironment {
+  readonly receiver: ReachedClass | null;
+  readonly formals: readonly ReachedFormalClass[];
+}
+
+export type Execution = BodyEntrySelection | (BodyEntry & { readonly classEnvironment: ExecutionClassEnvironment });
 
 export type ClassDispatchRole = "method" | "getter" | "setter";
 

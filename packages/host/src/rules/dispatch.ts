@@ -15,7 +15,7 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
   const admit = (count = 1, records = 0) => admitTypePublicationStep(work.typeWork, count, records);
   const start = admit();
   if (start !== null) return limit(start);
-  const { reached, advertised, implementation, heritage, role } = input;
+  const { reached, advertised, implementation, relation, role } = input;
   const refuse = (): Result<never> => {
     const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
     return { kind: "refused", diagnostics: [{
@@ -25,6 +25,7 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
     }] };
   };
   if (implementation.inventory.receiver !== reached) return refuse();
+  const heritage = relation.heritage;
   const table = viewTypes(deps.types);
   const instance = (id: TyId) => {
     const type = table.terms[id];
@@ -34,14 +35,22 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
   let seenAdvertisedReceiver = false;
   let implementationOwner = false;
   let seenAdvertisedOwner = false;
+  let implementsInterface = false;
   for (let position = 0; ; position += 1) {
     const row = admit();
     if (row !== null) return limit(row);
     const selected = instance(current);
     if (selected === null) return refuse();
-    implementationOwner ||= !seenAdvertisedReceiver && current === implementation.declaringInstance;
+    implementationOwner ||= (relation.kind === "interface" || !seenAdvertisedReceiver) && current === implementation.declaringInstance;
     seenAdvertisedReceiver ||= current === advertised.inventory.receiver;
     seenAdvertisedOwner ||= seenAdvertisedReceiver && current === advertised.declaringInstance;
+    if (relation.kind === "interface" && current === relation.selection.instance) {
+      const selectedInterface = relation.selection;
+      const paid = admit(4 + selected.definition.length + selectedInterface.declaration.owner.length);
+      if (paid !== null) return limit(paid);
+      implementsInterface = selectedInterface.declaration.owner === selected.definition
+        && selectedInterface.destination === advertised.inventory.receiver;
+    }
     if (position === heritage.length) break;
     const next = heritage[position];
     if (next === undefined || next.instance !== current || next.base === current) return refuse();
@@ -50,9 +59,11 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
     if (next.declaration.owner !== selected.definition) return refuse();
     current = next.base;
   }
-  if (!seenAdvertisedReceiver || !seenAdvertisedOwner
-    || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance)
-    return refuse();
+  if (relation.kind === "interface") {
+    if (!implementsInterface || !implementationOwner || advertised.endpoint.role !== "api-signature"
+      || advertised.endpoint.body !== null || deps.selectedNativeFacts.interfaceReferenceView !== "preserve-reference") return refuse();
+  } else if (!seenAdvertisedReceiver || !seenAdvertisedOwner
+    || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance) return refuse();
 
   const slot = (ready: ClassDispatchSlot): MemberInventoryEntry | TypePublicationStop | DispatchExpansionLimit | null => {
     const paid = admit(2);

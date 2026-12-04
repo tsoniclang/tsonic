@@ -5827,7 +5827,7 @@ test("Rules joins actual class methods and accessor arms to their reached implem
   const rules = wiring.rules.createRuleTable({ ...deps, selectedNativeFacts: input.snapshot.nativeFacts });
   const decideRole = (role, occurrence, row, typeWork, advertised) => rules.correspondImplementation({
     context: { ...context, origin: occurrence.origin, occurrence: { body: constructor.tsonic.body, node: occurrence.id } },
-    role, reached: row.instance, heritage: row.heritage, advertised, implementation: row.slot,
+    role, reached: row.instance, relation: { kind: "class", heritage: row.heritage }, advertised, implementation: row.slot,
   }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, occurrence.id, role, row.instance] } });
   const decide = (row, typeWork, advertised = view.slot) => decideRole("method", call, row, typeWork, advertised);
   const ample = () => fixture.types.createTypePublicationWork({ maximumWork: 65536, maximumCreatedRecords: 65536 });
@@ -5854,7 +5854,7 @@ test("Rules joins actual class methods and accessor arms to their reached implem
   const empty = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: highRecords });
   const first = rules.correspondImplementation({ context, get reached() { assert.fail("a refused rule must leave the receiver unread"); },
     get role() { assert.fail("a refused rule must leave the role unread"); },
-    get heritage() { assert.fail("a refused rule must leave ancestry unread"); },
+    get relation() { assert.fail("a refused rule must leave ancestry unread"); },
     get advertised() { assert.fail("a refused rule must leave the advertised slot unread"); },
     get implementation() { assert.fail("a refused rule must leave the reached slot unread"); },
   }, { typeWork: empty, unit: { query: "correspondImplementation", key: context.occurrence.body } });

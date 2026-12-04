@@ -1,6 +1,6 @@
 import type { PlaceId, ProjectionPathId, SourceNodeRef } from "../ids/contract.js";
 import type { DeclarationRequest, DeclaredExecution, Execution } from "../ir-types/contract.js";
-import type { BoundProducerRef, MirPoint, RelationalOwner, StoreEdge, SummaryKey } from "./relations-data.js";
+import type { BoundProducerRef, MirPoint, ParameterSlot, RelationalOwner, StoreEdge, SummaryKey } from "./relations-data.js";
 import type { Condition } from "./conditions-data.js";
 import type { RelationalArena } from "./arena-data.js";
 
@@ -21,7 +21,7 @@ export interface InitializationWitness {
 
 export type InitializationPoint =
   | { readonly kind: "need"; readonly at: SummaryPosition; readonly cell: number; readonly witness: InitializationWitness }
-  | { readonly kind: "receiver-need"; readonly at: SummaryPosition; readonly path: ProjectionPathId;
+  | { readonly kind: "field-need"; readonly at: SummaryPosition; readonly subject: ParameterSlot; readonly path: ProjectionPathId;
       readonly place: PlaceId | null; readonly witness: InitializationWitness }
   | { readonly kind: "before"; readonly at: SummaryPosition; readonly subject: BoundProducerRef }
   | { readonly kind: "return" | "unwind" }

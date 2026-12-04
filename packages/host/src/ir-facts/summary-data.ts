@@ -4,7 +4,7 @@ import type { ErrorValue, UnitRef } from "../diag/contract.js";
 import type { SummaryCallback } from "../snapshot/contract.js";
 import type { OpenBoundaryRef, RelationalArena } from "./arena-data.js";
 import type { InitializationTable, SummaryPosition } from "./initialization-data.js";
-import type { BoundProducerRef, RelationalSite, SummaryKey } from "./relations-data.js";
+import type { BoundProducerRef, ParameterSlot, RelationalSite, SummaryKey } from "./relations-data.js";
 
 export interface SummaryAnswer {
   readonly value: Summary | ErrorValue;
@@ -29,10 +29,6 @@ export type EffectPaths =
   | { readonly kind: "complete"; readonly paths: readonly ProjectionPathId[] }
   | { readonly kind: "open"; readonly paths: readonly ProjectionPathId[];
       readonly boundaries: readonly [OpenBoundaryId, ...OpenBoundaryId[]] };
-
-export type ParameterSlot =
-  | { readonly kind: "receiver" }
-  | { readonly kind: "parameter"; readonly index: number };
 
 export interface ParameterEffect {
   readonly slot: ParameterSlot;

@@ -1,9 +1,9 @@
 import type {
   BoundProducer, BoundProducerRef, CallbackExchange, InitializationEvent, InitializationPoint, InitializationTable,
   LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, OpenBoundary, ProjectionPath,
-  RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
+  ParameterSlot, RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
 } from "../ir-facts/contract.js";
-import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution, ReachedClass, ReachedFormalClass } from "../ir-types/contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot } from "../ir-hir/contract.js";
@@ -40,22 +40,45 @@ function borrowed<Value>(scan: ProjectionInventory, fields: number, value: Value
   return stop === null ? held(value) : { kind: "refused", stop };
 }
 
+function prepareReachedClass(scan: ProjectionInventory, read: () => ReachedClass): Ready<ReachedClass> {
+  return record(scan, 2, () => {
+    const reached = read();
+    const type = reached.type;
+    const admitted = inventoryType(scan, type);
+    if (admitted !== null) return { kind: "refused", stop: admitted };
+    return after(prepareBindingsProjection(scan, reached.bindings), bindings => ({
+      kind: "copied", value: rewrite => ({ type: rewrite.type(type), bindings: bindings(rewrite) }),
+    }));
+  });
+}
+
 export function prepareExecution(scan: ProjectionInventory, value: Execution, selected: ArtifactBindings | null): Ready<Execution> {
   return record<Execution>(scan, 2, () => after<BodyInstance, Execution>(prepareInstance(scan, value.instance, selected), instance => {
     const provided = value.provided;
-    if (!("reachedClass" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
+    if (!("classEnvironment" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
     const field = inventoryFields(scan, 1);
     if (field !== null) return { kind: "refused", stop: field };
     return record(scan, 2, () => {
-      const reached = value.reachedClass;
-      if (reached === undefined) throw new TypeError("A qualified execution needs its actual reached class.");
-      const type = reached.type;
-      const admitted = inventoryType(scan, type);
-      if (admitted !== null) return { kind: "refused", stop: admitted };
-      return after(prepareBindingsProjection(scan, reached.bindings), bindings => ({
-        kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided,
-          reachedClass: { type: rewrite.type(type), bindings: bindings(rewrite) } }),
-      }));
+      const environment = value.classEnvironment;
+      if (environment === undefined) throw new TypeError("A qualified execution needs its actual class environment.");
+      const actual = environment.receiver;
+      const receiver = actual === null ? held(null) : prepareReachedClass(scan, () => actual);
+      return after<ReachedClass | null, Execution>(receiver, receiver => {
+        const vector = inventoryRecord(scan, 0);
+        if (vector !== null) return { kind: "refused", stop: vector };
+        const formals = prepareProjectionRows<ReachedFormalClass, ReachedFormalClass>(scan, environment.formals, read => record(scan, 2, () => {
+          const row = read();
+          const formal = row.formal;
+          return after(prepareReachedClass(scan, () => row.reached), reached => ({
+            kind: "copied", value: image => ({ formal, reached: reached(image) }),
+          }));
+        }));
+        return {
+          kind: "copied", value: image => ({
+            instance: instance(image), provided, classEnvironment: { receiver: receiver(image), formals: formals(image) },
+          }),
+        };
+      });
     });
   }));
 }
@@ -314,8 +337,8 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
         return { kind: "copied", value: rewrite => ({ kind: "completed", handle: handle(rewrite), exit }) };
       });
     }
-    case "need": case "receiver-need": {
-      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, point.kind === "need" ? 4 : 5);
+    case "need": case "field-need": {
+      const header = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, point.kind === "need" ? 4 : 6);
       if (header !== null) return { kind: "refused", stop: header };
       return after(summaryPosition(scan, point.at), at => record<InitializationPoint>(scan, 2, () => {
         const { witness } = point;
@@ -331,9 +354,15 @@ function pointRow(scan: ProjectionInventory, read: () => InitializationPoint): R
           const { cell } = point;
           return { kind: "copied", value: rewrite => ({ kind: "need", at: at(rewrite), cell, witness: { read: reference, via: via(rewrite) } }) };
         }
-        const { path, place } = point;
-        return { kind: "copied", value: rewrite => ({ kind: "receiver-need", at: at(rewrite), path, place,
-          witness: { read: reference, via: via(rewrite) } }) };
+        const { path, place, subject } = point;
+        const subjectKind = inventoryFields(scan, 1);
+        if (subjectKind !== null) return { kind: "refused", stop: subjectKind };
+        const kind = subject.kind;
+        return record(scan, kind === "parameter" ? 1 : 0, () => {
+          const selected: ParameterSlot = subject.kind === "parameter" ? { kind: "parameter", index: subject.index } : { kind: "receiver" };
+          return { kind: "copied", value: rewrite => ({ kind: "field-need", at: at(rewrite), subject: selected, path, place,
+            witness: { read: reference, via: via(rewrite) } }) };
+        });
       }));
     }
   }

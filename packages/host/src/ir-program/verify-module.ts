@@ -1,11 +1,11 @@
 import { ProgramWork } from "./work.js";
-import type { DataflowStop } from "../dataflow/contract.js";
+import type { DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { chargeWork } from "../dataflow/index.js";
 import type { ProgramVerificationResult, ProgramSite, ModuleBodies, ProgramIndex, ProgramVerificationContext, PublishedBody, VerifyModuleBodies } from "./contract.js";
 import type { ArgumentTransport, MetadataKey, ObservationsVerification, RelationalOwner, SummaryKey } from "../ir-facts/contract.js";
 import type { ResolvedCallee, TirChapterSyntax, TirSyntaxOccurrence, TirTypedSyntax, TirVerifierInput } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, verifyTir, verifyTirModule } from "../ir-tir/index.js";
-import { summaryKey, verifyFacts, verifyObservations } from "../ir-facts/index.js";
+import { admitSummaryIdentity, summaryKey, verifyFacts, verifyObservations } from "../ir-facts/index.js";
 import { verifyMir } from "../ir-mir/index.js";
 import { constantReferenceKey, executionKey, instanceKey } from "../ir-types/index.js";
 import type { NodeId, Origin } from "../ids/contract.js";
@@ -354,7 +354,9 @@ export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) =
   index = prepared.index;
   const lookup = lookupForModuleVerification(supplied, index, context.resources);
   const input = context.tirOf(module.module);
-  const violations: ProgramViolation[] = [...verifyModuleInventory(lookup, module)];
+  const violations: ProgramViolation[] = [];
+  const inventoryStop = verifyModuleInventory(lookup, module, ProgramWork.state(context.resources).account, violations);
+  if (inventoryStop !== null) return refuseVerification(index, context.resources, inventoryStop);
   const familyStop = verifyCallableFamilies(module, input, context.resources, violations);
   if (familyStop !== null) return refuseVerification(index, context.resources, familyStop);
   for (const published of module.bodies) {
@@ -373,8 +375,9 @@ export const verifyModuleBodies: VerifyModuleBodies = (index, module, context) =
 function verifyModuleInventory(
   lookup: ProgramLookup,
   module: ModuleBodies,
-): readonly ProgramViolation[] {
-  const violations: ProgramViolation[] = [];
+  account: DataflowAccount,
+  violations: ProgramViolation[],
+): DataflowStop | null {
   const site: ProgramSite = { kind: "module", module: module.module };
   const record = lookup.modules.get(module.module);
   if (record === undefined || record === null) {
@@ -423,9 +426,15 @@ function verifyModuleInventory(
     let previousExecution: Execution | null = null;
     for (const facts of published.facts) {
       const execution = facts.execution;
+      if ("classEnvironment" in execution) {
+        const admitted = admitSummaryIdentity({ kind: "body", execution }, account);
+        if (admitted !== null) return admitted;
+      }
       const factsKey = executionKey(execution);
-      if (previousExecution !== null && compareExecutions(previousExecution, execution) >= 0) {
-        violations.push({ rule: "facts-execution-order", site: bodySite, detail: [textDetail(factsKey)] });
+      if (previousExecution !== null) {
+        const comparison = compareExecutions(previousExecution, execution, account);
+        if (comparison.kind !== "complete") return comparison;
+        if (comparison.value >= 0) violations.push({ rule: "facts-execution-order", site: bodySite, detail: [textDetail(factsKey)] });
       }
       previousExecution = execution;
       const selected = lookup.executions.get(factsKey);
@@ -469,5 +478,5 @@ function verifyModuleInventory(
       });
     }
   }
-  return violations;
+  return null;
 }

@@ -59,6 +59,68 @@ test("a constructed class receiver demands the selected method entry, not its lo
   assert.equal(selectedCall.callee.receiver, call.tsonic.application.value.receiver);
 });
 
+test("two concrete arguments reach different implementations through one physical interface formal", async () => {
+  const fixture = await loadFrontFixture();
+  const raw = analysisInput(fixture, "sdk-minimal", `
+    interface Shape { area(): number; }
+    class Square implements Shape { constructor(readonly side: number) {} area(): number { return this.side * this.side; } }
+    class Circle implements Shape { constructor(readonly side: number) {} area(): number { return this.side; } }
+    class Peer implements Shape { area(): number { return 5.5; } }
+    function through(shape: Shape): number { return shape.area(); }
+    export function main(): number { return through(new Square(2)) + through(new Circle(3)); }
+  `, ["main"]);
+  const input = { ...raw, snapshot: { ...raw.snapshot, nativeFacts: { ...raw.snapshot.nativeFacts, interfaceReferenceView: "preserve-reference" } } };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const checked = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint).module;
+  const [shape, square, circle, peer, through] = checked.tree.statements.nodes;
+  const [squareMethod, circleMethod] = [square, circle].map(row => row.members.nodes[1]);
+  const at = through.body.statements.nodes[0].expression.id;
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", analyzed.diagnostics[0]?.message);
+  const { inventory, verification } = analyzed.value;
+  const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body && edge.at.node === at);
+  assert.equal(edges.length, 2);
+  assert.deepEqual(edges.map(edge => [edge.dependent.classEnvironment.formals[0].formal,
+    edge.dependent.classEnvironment.formals[0].reached.bindings.selfBindings.at(-1).owner,
+    edge.target.execution.instance.body]), [
+    [0, square.tsonic.definition, squareMethod.tsonic.body], [0, circle.tsonic.definition, circleMethod.tsonic.body],
+  ]);
+  assert.equal(typed.value.required.operationsByBody.has(peer.members.nodes[0].tsonic.body), false);
+  const opposite = { ...inventory, dependencies: inventory.dependencies.map(edge =>
+    edge === edges[0] ? { ...edge, target: edges[1].target } : edge) };
+  const rejected = verifyDependencyInventory(opposite, verification, createAccount(input.limits.dataflow));
+  assert.equal(rejected.kind, "complete");
+  assert.equal(rejected.violations.some(row => row.rule === "dependency-resolves" && row.site.at?.value.node === at), true);
+  const summary = verification.summaryOf({ kind: "body", execution: edges[0].dependent });
+  const fields = summary.initialization.points.filter(row => row.kind === "field-need");
+  assert.ok(fields.length > 0);
+  assert.equal(fields.every(row => row.subject.kind === "parameter" && row.subject.index === 0 && row.witness.via.length === 1), true);
+  const points = summary.initialization.points.map(row => row === fields[0] ? { ...row, subject: { kind: "parameter", index: 1 } } : row);
+  const wrongSubject = verifyInitialization({ ...summary, initialization: { ...summary.initialization, points } }, verification,
+    { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.equal(wrongSubject.kind, "complete");
+  assert.equal(wrongSubject.violations.some(row => row.rule === "initialization-cells-resolve"), true);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.instance.body === through.tsonic.body);
+  assert.deepEqual(selected.mir.entries.map(row => row.provided), [1]);
+  assert.equal(selected.facts.length, 2);
+  const virtual = selected.mir.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === at).terminator;
+  assert.equal(virtual.callee.kind, "virtual");
+  assert.equal(virtual.callee.slot.decision.api.declaration, shape.members.nodes[0].tsonic.definition);
+  const indexText = printProgramIndex(result.value.index);
+  assert.equal(indexText.includes("ClassExecution"), true);
+  assert.equal(indexText.includes("ReachedFormalClass"), true);
+  const decoded = parseProgramIndex(indexText);
+  assert.equal(decoded.kind, "parsed", decoded.message);
+  assert.equal(printProgramIndex(decoded.value) === indexText, true);
+});
+
 test("a constructed receiver applies the exact selected virtual execution and publishes its activation", async () => {
   const { input, run, read, call } = await captureDispatch();
   const result = analyzeHostProgram(input);
@@ -244,9 +306,9 @@ test("distinct reached classes share a physical constructor entry without sharin
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const { inventory, verification } = analyzed.value;
   const edges = inventory.dependencies.filter(row => row.reason === "constructor" && row.target.execution.instance.body === body);
-  const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.reachedClass !== undefined);
+  const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.classEnvironment !== undefined);
   assert.equal(edges.length, 3);
-  assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.reachedClass.bindings.selfBindings.at(-1).owner),
+  assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.classEnvironment.receiver.bindings.selfBindings.at(-1).owner),
     [left.tsonic.definition, right.tsonic.definition]);
   assert.deepEqual(verifyDependencyInventory(inventory, verification, createAccount(input.limits.dataflow)),
     { kind: "complete", violations: [] });
@@ -264,9 +326,9 @@ test("distinct reached classes share a physical constructor entry without sharin
   const [constructor] = selected;
   assert.deepEqual(constructor.mir.entries.map(row => row.provided), [1]);
   assert.deepEqual(constructor.facts.map(row => row.execution.provided), [1, 1, 1]);
-  assert.equal(constructor.facts[0].execution.reachedClass, undefined);
+  assert.equal(constructor.facts[0].execution.classEnvironment, undefined);
   const finalClasses = constructor.facts.slice(1).map(row => {
-    const { type, bindings } = row.execution.reachedClass;
+    const { type, bindings } = row.execution.classEnvironment.receiver;
     assert.equal(bindings.selfBindings.at(-1).type, type);
     return program.value.index.types.terms[type].definition;
   });
@@ -274,8 +336,8 @@ test("distinct reached classes share a physical constructor entry without sharin
   const { index } = program.value;
   const indexText = printProgramIndex(index);
   const chapterText = printModuleBodies(index, chapter);
-  assert.equal(indexText.includes("ReceiverExecution"), true);
-  assert.equal(chapterText.includes("ReceiverExecution"), true);
+  assert.equal(indexText.includes("ClassExecution"), true);
+  assert.equal(chapterText.includes("ClassExecution"), true);
   for (const [raw, parse, print] of [[indexText, parseProgramIndex, printProgramIndex],
     [chapterText, raw => parseModuleBodies(index, raw), module => printModuleBodies(index, module)]]) {
     const parsed = parse(raw);
@@ -319,15 +381,15 @@ test("the same base constructor dispatches through the actual lexical or reached
   const { inventory, verification } = analysis.value;
   const edges = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === constructor.tsonic.body && row.at.node === application.id);
   assert.equal(edges.length, 2);
-  const ordinary = edges.find(row => row.dependent.reachedClass === undefined);
-  const applied = edges.find(row => row.dependent.reachedClass !== undefined);
+  const ordinary = edges.find(row => row.dependent.classEnvironment === undefined);
+  const applied = edges.find(row => row.dependent.classEnvironment !== undefined);
   assert.equal(ordinary.target.execution.instance.body, baseRead.tsonic.body);
   assert.equal(applied.target.execution.instance.body, derivedRead.tsonic.body);
   const selected = verification.dispatchAt(account, applied.dependent, applied.at, "method");
   assert.equal(selected.kind, "complete");
   assert.equal(selected.value.signature, verification.tirBody(applied.target.execution.instance).signature);
   const required = verification.summaryOf(applied.target);
-  const point = required.initialization.points.find(row => row.kind === "receiver-need");
+  const point = required.initialization.points.find(row => row.kind === "field-need");
   const graph = verification.mirBody(applied.target.execution.instance);
   const { block, statement } = point.at.point;
   const matched = hasMirValueReadAt(graph, block, statement, point.place, () => null);
@@ -817,7 +879,7 @@ test("S-7 selects the native constructor and static initialization orders on the
     const [facts] = instance.facts;
     assert.equal(facts.initialization.reads.some(row => row.node === expectedRead.id), true);
     const selected = result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === instance.instance.body);
-    const read = selected.initialization.points.find(row => row.kind === "receiver-need");
+    const read = selected.initialization.points.find(row => row.kind === "field-need");
     assert.deepEqual(read.witness.read, { kind: "body", value: { body: init.tsonic.body, node: expectedRead.id } });
     const allocation = chapter.bodies.find(body => body.kind === "selected" && body.mir.blocks.some(block => block.terminator.kind === "class-allocate"));
     const construction = allocation.mir.blocks.map(block => block.terminator)

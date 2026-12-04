@@ -2,8 +2,8 @@ import type { ErrorValue, Result, UnitRequest, UnitResult } from "../diag/contra
 import type { AnalyzeBodyRound, BodyRoundEnvironment, BodyRoundValue } from "../analyses/body/contract.js";
 import type { AnalyzeStorageUse } from "../analyses/liveness/contract.js";
 import type { CallerRefusal, DataflowAccount, DataflowResult } from "../dataflow/contract.js";
-import type { BodyId, DefId, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
-import type { BindingScope, BodyInstance, DeclaredExecution, Execution, Signature, SignatureOf } from "../ir-types/contract.js";
+import type { BodyId, DefId, LocalRef, NodeRef, SigId, SourceNodeRef } from "../ids/contract.js";
+import type { BindingScope, BodyInstance, DeclaredExecution, Execution, ReachedClass, Signature, SignatureOf } from "../ir-types/contract.js";
 import type { CallExpression, ElementAccessExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ResolvedCallee, TirAccessorApplication, TirBody, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -53,10 +53,12 @@ export interface DependencyDeps {
   readonly account: DataflowAccount;
   readonly signatureOf: SignatureOf;
   readonly callableEntriesAt: (at: NodeRef, definition: DefId) => readonly SummaryKey[] | null;
-  readonly calleeAt: (at: NodeRef, callee: ResolvedCallee) => SummaryKey | null;
+  readonly calleeAt: (at: NodeRef, callee: ResolvedCallee, call: CallExpression<TypedPhase> | null) => SummaryKey | null;
+  readonly capturesOf: (body: BodyId) => readonly LocalRef[] | null;
   readonly accessorAt: (at: NodeRef, node: PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>, role: "getter" | "setter",
     application: TirAccessorApplication) => DataflowResult<SummaryKey>;
-  readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication) =>
+  readonly virtualAt: (at: NodeRef, call: CallExpression<TypedPhase>, application: TirVirtualApplication,
+    formalClassOf: (local: LocalRef) => ReachedClass | null) =>
     DataflowResult<Extract<SummaryKey, { readonly kind: "body" }>>;
   readonly initializerAt: (at: NodeRef, initializer: BodyId | { readonly instance: BodyInstance; readonly parameter: number;
     readonly callee: ResolvedCallee }) => SummaryKey | null;

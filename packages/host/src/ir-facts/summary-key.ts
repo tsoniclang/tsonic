@@ -53,6 +53,7 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
     }
   } else if (virtual === null ? receiver !== null : receiver?.kind !== "place") return { kind: "complete", value: null };
   let provided = 0;
+  let formalClass = false;
   for (let index = 0; index < arguments_.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -64,12 +65,19 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
       continue;
     }
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
+    if (callee.kind === "direct") {
+      const mapping = callee.resolution.decision.parameters[index];
+      formalClass ||= mapping?.kind === "converted-argument" && mapping.conversion.kind === "interface-view";
+    }
     provided += 1;
   }
   if (virtual !== null && virtual.execution.provided !== provided) return { kind: "complete", value: null };
   const held = chargeResultEntries(account, virtual === null ? 2 : 1);
   if (held !== null) return held;
-  const summary = qualifiedBodySummary({ kind: "body", execution: virtual?.execution ?? { instance, provided } }, context, account);
+  const entry = { instance, provided };
+  const placement = formalClass ? context.classPlacementAt(account, caller, call.tir, entry) : null;
+  if (placement !== null && placement.kind !== "complete") return placement;
+  const summary = qualifiedBodySummary({ kind: "body", execution: virtual?.execution ?? placement?.value ?? entry }, context, account);
   return virtual !== null && summary.kind === "complete" && summary.value?.signature !== virtual.signature
     ? { kind: "complete", value: null } : summary;
 }

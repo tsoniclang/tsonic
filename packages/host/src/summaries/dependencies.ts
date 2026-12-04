@@ -1,11 +1,12 @@
 import type { DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import type { BodyId, NodeRef } from "../ids/contract.js";
+import type { BodyId, LocalId, LocalRef, NodeId, NodeRef } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
+import type { CallExpression } from "../ir-hir/contract.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
-import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TypedOperation } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
 import type { BodyEntrySelection, Execution, ReachedClass } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
@@ -25,6 +26,19 @@ function callableSyntax(node: TirNode): boolean {
   }
 }
 
+interface FormalRead {
+  readonly reached: ReachedClass;
+  exposed: boolean;
+}
+
+interface PendingFormalDispatch {
+  readonly at: NodeRef;
+  readonly call: CallExpression<TypedPhase>;
+  readonly application: TirVirtualApplication;
+}
+
+const noFormalClass = (): null => null;
+
 export const dependenciesOf: DependenciesOf = (deps, input) => {
   const { account } = deps;
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
@@ -41,7 +55,29 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   const dependencies: ExecutionDependency[] = [];
   const known = new Set([summaryKey(current)]);
   const occurrences = new Set<string>();
+  const formalRows = input.execution.classEnvironment?.formals;
+  let formalReads: Map<LocalId, FormalRead> | null = null;
+  let formalReceivers: Set<NodeId> | null = null;
+  let pendingFormals: PendingFormalDispatch[] | null = null;
+  const expose = (local: LocalRef): void => {
+    if (local.body !== input.tir.body) return;
+    const row = formalReads?.get(local.local);
+    if (row !== undefined) row.exposed = true;
+  };
   const add = (at: NodeRef, reason: ExecutionDependency["reason"], target: SummaryKey): DataflowStop | null => {
+    if (formalReads !== null && target.kind === "body") {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const captures = deps.capturesOf(target.execution.instance.body);
+      if (captures === null) throw new TypeError("Contextual dependency discovery requires the actual target capture slots.");
+      for (let index = 0; index < captures.length; index += 1) {
+        const row = chargeWork(account, 1);
+        if (row !== null) return row;
+        const captured = captures[index];
+        if (captured === undefined) throw new TypeError("Ready target captures are dense.");
+        expose(captured);
+      }
+    }
     const stop = admitSummaryIdentity(target, account) ?? chargeWork(account, 1);
     if (stop !== null) return stop;
     const key = summaryKey(target);
@@ -73,10 +109,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     }
     return null;
   };
-  const callee = (at: NodeRef, value: ResolvedCallee, reason: ExecutionDependency["reason"]): DataflowStop | null => {
+  const callee = (at: NodeRef, value: ResolvedCallee, reason: ExecutionDependency["reason"],
+    call: CallExpression<TypedPhase> | null): DataflowStop | null => {
     const lookup = chargeWork(account, 1);
     if (lookup !== null) return lookup;
-    const target = deps.calleeAt(at, value);
+    const target = deps.calleeAt(at, value, call);
     const stopped = accountFailure(account);
     if (stopped !== null) return stopped;
     if (target === null) throw new TypeError("A selected callee requires its actual complete request and provided entry.");
@@ -96,10 +133,11 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       throw new TypeError("An executed initializer requires its actual selected body and offered entry.");
     return add(at, "initializer", target);
   };
-  const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"]): DataflowStop | null => {
+  const application = (at: NodeRef, value: TirApplication, reason: ExecutionDependency["reason"],
+    call: CallExpression<TypedPhase> | null): DataflowStop | null => {
     if ("kind" in value && value.kind === "indirect") return null;
     if ("kind" in value) throw new TypeError("Only an actual call occurrence can supply a virtual application.");
-    const stop = callee(at, value.callee, reason);
+    const stop = callee(at, value.callee, reason, call);
     if (stop !== null) return stop;
     for (let position = 0; position < value.arguments.length; position += 1) {
       const row = chargeWork(account, 1);
@@ -123,7 +161,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     const receiver = chargeWork(account, 1);
     if (receiver !== null) return receiver;
     const allocation = value.decision.execution.kind === "allocation";
-    let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.reachedClass;
+    let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.classEnvironment?.receiver ?? undefined;
     const reachedType = reachedClass?.type ?? value.receiver.storage;
     for (let position = 0; position < value.steps.length; position += 1) {
       const row = chargeWork(account, 1);
@@ -154,9 +192,9 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
             reachedClass = { type: reachedType, bindings: owner.bindings };
           }
         }
-        const qualified = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+        const qualified = chargeWork(account, 2) ?? chargeResultEntries(account, 3);
         if (qualified !== null) return qualified;
-        execution = { instance: entry.instance, provided: entry.provided, reachedClass };
+        execution = { instance: entry.instance, provided: entry.provided, classEnvironment: { receiver: reachedClass, formals: [] } };
       }
       const stop = add(at, step.kind === "initialize-field" ? "initializer" : "constructor", { kind: "body", execution });
       if (stop !== null) return stop;
@@ -175,7 +213,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       if (row !== null) return row;
       const step = value.steps[position];
       if (step === undefined) throw new TypeError("A selected protocol has dense steps.");
-      const stop = step.callee === null ? operation(at, step.operation) : callee(at, step.callee, "protocol");
+      const stop = step.callee === null ? operation(at, step.operation) : callee(at, step.callee, "protocol", null);
       if (stop !== null) return stop;
     }
     return null;
@@ -186,6 +224,12 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     switch (node.kind) {
       case "Identifier": case "PrivateIdentifier": case "QualifiedName": {
         const name = node.tsonic;
+        if (formalReads !== null && (name.role === "value" || name.role === "assignment-target" || name.role === "shorthand-value")
+          && name.resolution.kind === "local") {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          if (name.role !== "value" || formalReceivers?.has(node.id) !== true) expose(name.resolution.local);
+        }
         if ((name.role === "value" || name.role === "shorthand-value") && name.resolution.kind === "definition") {
           if (accountedTarget) return null;
           const lookup = chargeWork(account, 1);
@@ -207,14 +251,34 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         if ("kind" in applied && applied.kind === "virtual" && node.kind === "CallExpression") {
           const lookup = chargeWork(account, 1);
           if (lookup !== null) return lookup;
-          const ready = deps.virtualAt(at, node, applied);
-          stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
-        } else stop = application(at, applied, "call");
+          if (formalReads !== null && applied.callee.decision.api.role === "api-signature") {
+            const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
+            if (retained !== null) return retained;
+            (pendingFormals ??= []).push({ at, call: node, application: applied });
+            (formalReceivers ??= new Set()).add(applied.callee.receiver);
+            stop = null;
+          } else {
+            const ready = deps.virtualAt(at, node, applied, noFormalClass);
+            stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
+          }
+        } else stop = application(at, applied, "call", node.kind === "CallExpression" ? node : null);
         if (stop !== null) return stop;
         selectedTarget = !("kind" in applied) || applied.kind === "virtual";
         return null;
       }
-      case "Decorator": return application(at, selected(node.tsonic.application), "call");
+      case "Decorator": return application(at, selected(node.tsonic.application), "call", null);
+      case "ArrowFunction": case "FunctionExpression": {
+        if (formalReads === null) return null;
+        const captures = selected(node.tsonic.closure).captures;
+        for (let index = 0; index < captures.length; index += 1) {
+          const paid = chargeWork(account, 1);
+          if (paid !== null) return paid;
+          const capture = captures[index];
+          if (capture === undefined) throw new TypeError("Ready closure captures are dense.");
+          if (capture.capture === "captured-location") expose(capture.local);
+        }
+        return null;
+      }
       case "PropertyAccessExpression": case "ElementAccessExpression": {
         const value = node.tsonic;
         if ("index" in value || value.role !== "value" && value.role !== "assignment-target") return null;
@@ -274,6 +338,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     if (signature.id !== input.tir.signature)
       throw new TypeError("Default discovery retains the actual selected signature.");
     let parameterIndex = 0;
+    let contextIndex = 0;
     for (let position = 0; position < input.tir.params.length; position += 1) {
       const headerRead = chargeWork(account, 1);
       if (headerRead !== null) return headerRead;
@@ -286,6 +351,21 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       const formal = signature.parameters[parameterIndex];
       if (formal === undefined || formal.declaration !== parameter.declaration)
         throw new TypeError("An execution header retains its actual selected formal position.");
+      if (formalRows !== undefined && contextIndex < formalRows.length) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const row = formalRows[contextIndex];
+        if (row === undefined) throw new TypeError("An execution's formal class slots are dense.");
+        if (row.formal === parameterIndex) {
+          const retained = chargeResultEntries(account, formalReads === null ? 3 : 2);
+          if (retained !== null) return retained;
+          if (parameter.local === null || parameter.local.body !== input.tir.body
+            || formal.passing !== "by-value" || parameterIndex >= input.execution.provided)
+            throw new TypeError("A contextual formal must retain its supplied by-value local.");
+          (formalReads ??= new Map<LocalId, FormalRead>()).set(parameter.local.local, { reached: row.reached, exposed: false });
+          contextIndex += 1;
+        }
+      }
       if (parameterIndex >= input.execution.provided && parameter.initializer !== null) {
         if (!formal.acceptsOmission)
           throw new TypeError("An executed default requires the selected formal's actual omission capability.");
@@ -296,6 +376,8 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     }
     if (parameterIndex !== signature.parameters.length)
       throw new TypeError("Execution headers retain every actual selected ordinary formal.");
+    if (contextIndex !== (formalRows?.length ?? 0))
+      throw new TypeError("Execution headers retain every reached formal class.");
   }
   const stack: { readonly children: Iterator<TirChapterSyntaxSlot>; readonly callable: boolean; readonly placed: boolean;
     readonly target: boolean; readonly targetField: string }[] = [];
@@ -338,5 +420,26 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
       subject = next;
     }
   }
+  const finishFormals = (pending: readonly PendingFormalDispatch[] | null): DataflowStop | null => {
+    if (pending === null) return null;
+    const stable = (local: LocalRef): ReachedClass | null => {
+      const row = local.body === input.tir.body ? formalReads?.get(local.local) : undefined;
+      return row === undefined || row.exposed ? null : row.reached;
+    };
+    for (let index = 0; index < pending.length; index += 1) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const row = pending[index];
+      if (row === undefined) throw new TypeError("Pending contextual dispatch slots are dense.");
+      const { at, call, application } = row;
+      const ready = deps.virtualAt(at, call, application, stable);
+      if (ready.kind !== "complete") return ready;
+      const added = add(at, "dispatch", ready.value);
+      if (added !== null) return added;
+    }
+    return null;
+  };
+  const pending = finishFormals(pendingFormals);
+  if (pending !== null) return pending;
   return { kind: "complete", value: { operations, dependencies } };
 };

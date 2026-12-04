@@ -250,11 +250,16 @@ export interface ClassDispatchSlot {
   readonly scope: BindingScope;
 }
 
+export type ClassDispatchRelation =
+  | { readonly kind: "class"; readonly heritage: readonly AppliedClassBase[] }
+  | { readonly kind: "interface"; readonly heritage: readonly AppliedClassBase[];
+      readonly selection: Extract<ClassInterface, { readonly kind: "interface" }> };
+
 export interface ClassDispatchCorrespondenceInput {
   readonly context: RuleContext;
   readonly role: ClassDispatchRole;
   readonly reached: TyId;
-  readonly heritage: readonly AppliedClassBase[];
+  readonly relation: ClassDispatchRelation;
   readonly advertised: ClassDispatchSlot;
   readonly implementation: ClassDispatchSlot;
 }

@@ -9,7 +9,7 @@ import type { ExecutionClassPlacementAt, ExecutionDependency, ExecutionDependenc
 import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirArgument, TirBody } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, ClassDispatchRole, DeclaredExecution, Execution, ReachedClass, Signature, SignatureRequest } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, ClassDispatchRole, DeclaredExecution, Execution, ReachedClass, ReachedFormalClass, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
@@ -18,7 +18,7 @@ import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
 import type { ClassPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
-import { classPlacementReader, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainClassPlacement, retainDispatch } from "./receiver-dispatch.js";
+import { classPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainClassPlacement, retainDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -58,9 +58,17 @@ export interface RequiredExecutions {
 
 export type RequiredBody = Result<TirBody> | ElaborationNoResult;
 
+type FormalClassRead = (at: NodeId, mapping: Extract<ParameterMapping, { readonly kind: "converted-argument" }>) => DataflowResult<ReachedClass | null>;
+interface RequiredProvided {
+  readonly count: number;
+  readonly formals: readonly ReachedFormalClass[] | null;
+}
+
 function providedAt(account: DataflowAccount, captured: HirApplication, decision: ApplicationDecision,
-  signature: Signature, virtual?: { readonly arguments: readonly TirArgument[]; readonly bindings: ArtifactBindings }): number | DataflowStop | null {
+  signature: Signature, formalClass: FormalClassRead | null,
+  virtual?: { readonly arguments: readonly TirArgument[]; readonly bindings: ArtifactBindings }): RequiredProvided | DataflowStop | null {
   let provided = 0;
+  let formals: ReachedFormalClass[] | null = null;
   let authored = 0;
   let component = 0;
   for (let parameter = 0; parameter < decision.parameters.length; parameter += 1) {
@@ -141,6 +149,15 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;
+      if (formalClass !== null && mapping.kind === "converted-argument" && mapping.conversion.kind === "interface-view") {
+        const selected = formalClass(original.expression, mapping);
+        if (selected.kind !== "complete") return selected;
+        if (selected.value !== null) {
+          const retained = chargeResultEntries(account, formals === null ? 3 : 2);
+          if (retained !== null) return retained;
+          (formals ??= []).push({ formal: parameter, reached: selected.value });
+        }
+      }
       authored += 1;
     } else {
       const slots = original.tuple.kind === "available" ? original.tuple.value : null;
@@ -156,7 +173,7 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     const trailing = captured.arguments[authored];
     if (trailing?.kind !== "spread" || trailing.tuple.kind !== "available" || trailing.tuple.value?.length !== 0) return null;
   }
-  return provided;
+  return { count: provided, formals };
 }
 
 export function prepareRequiredExecutions(source: SourceBarrier, sources: CheckedSourceViews, roots: Iterable<TirBody>,
@@ -398,7 +415,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       }
       return { kind: "body", execution: { instance, provided: 0 } };
     };
-    const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee) => {
+    const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
       const original = sources.nodeOf({ kind: "body", value: at });
       if (original?.kind !== "CallExpression" || original.tsonic.application.kind !== "available") return null;
@@ -431,8 +448,29 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (activation !== null && sources.bodies.get(activation.body)?.owner !== decision.api.declaration || signature.declaration !== decision.api.declaration
         || signature.parameters.length !== decision.parameters.length || signature.receiver !== null)
         return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
-      const provided = providedAt(account, captured, decision, signature);
-      if (typeof provided !== "number") return null;
+      const selection = providedAt(account, captured, decision, signature, typedCall === null || activation === null ? null : (node, mapping) => {
+        const read = chargeWork(account, 4 + at.body.length);
+        if (read !== null) return read;
+        const phase = typedCall.tsonic;
+        if (typedCall.id !== at.node || !("application" in phase) || phase.application.kind !== "decided"
+          || "kind" in phase.application.decision || phase.application.decision.callee !== callee)
+          return fail("A class argument retains its actual typed call occurrence.");
+        const arguments_ = typedCall.arguments;
+        if (arguments_ === null || !("nodes" in arguments_)) return fail("A class argument needs its ordinary typed argument list.");
+        const actual = arguments_.nodes[mapping.argument];
+        const sourceNode = sources.nodeOf({ kind: "body", value: { body: at.body, node } });
+        const transported = phase.application.decision.arguments[mapping.parameter];
+        if (actual?.id !== node || sourceNode?.id !== node || transported?.kind !== "provided"
+          || transported.parameter !== mapping.parameter || transported.expression !== node
+          || signature.parameters[mapping.parameter]?.type !== mapping.conversion.to)
+          return fail("A class argument retains its actual checked, typed and formal positions.");
+        const sourceArgument = original.arguments?.nodes[mapping.argument];
+        if (sourceArgument === undefined || sourceArgument !== sourceNode)
+          return fail("A class argument must belong to the actual authored argument slot.");
+        return constructedFormalClass(source, sources, account, body, sourceArgument, actual, mapping.conversion.from);
+      });
+      if (selection === null || "kind" in selection) return null;
+      const provided = selection.count;
       if (activation === null) {
         if (decision.api.role !== "api-signature" || matched.declaration !== decision.api.declaration) return null;
         const witnessRead = chargeWork(account, 1);
@@ -459,16 +497,22 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         }
         return null;
       }
-      const execution: Execution = { instance: activation, provided };
+      if (selection.formals !== null) {
+        const keep = chargeResultEntries(account, 1);
+        if (keep !== null) return null;
+      }
+      const execution: Execution = selection.formals === null ? { instance: activation, provided }
+        : { instance: activation, provided, classEnvironment: { receiver: null, formals: selection.formals } };
       const stop = admitSummaryIdentity({ kind: "body", execution }, account);
       if (stop !== null) return null;
       return { kind: "body", execution };
     };
     const reachedDispatch = (at: NodeRef, role: ClassDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
       reachedClass: ReachedClass | undefined): DataflowResult<BodyOperation> => {
-      const allocate = chargeResultEntries(account, 3);
+      const allocate = chargeResultEntries(account, reachedClass === undefined ? 3 : 5);
       if (allocate !== null) return allocate;
-      const execution: Execution = reachedClass === undefined ? { instance, provided } : { instance, provided, reachedClass };
+      const execution: Execution = reachedClass === undefined ? { instance, provided }
+        : { instance, provided, classEnvironment: { receiver: reachedClass, formals: [] } };
       const retained = retainDispatch(account, dispatch, operation.execution, at, role, execution, signature.id);
       if (retained.kind !== "complete") return retained;
       dispatch = retained.value;
@@ -551,7 +595,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         || typed.selection.decision[role] !== application || typed.selection.decision.decision.location.kind !== "accessor")
         return absent();
       const result = resolveAccessorDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,
-        receiverCallAt: (at, callee) => selectCallee(at, callee, "receiver-producer"),
+        receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
         memberInventory: node => memberSelection(current, body, node)?.inventory ?? null },
       operation.execution, body, at, node, original, role, typed.selection.decision.decision.key, proof, ready.inventory);
       if (result.kind !== "complete") return result;
@@ -559,7 +603,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       return reachedDispatch(at, role, instance, provided, implementation, reachedClass);
     };
     let receiverCalls: Map<NodeId, { readonly callee: ResolvedCallee; readonly target: BodyOperation }> | null = null;
-    const selectCallee = (at: NodeRef, callee: ResolvedCallee, use: "occurrence" | "receiver-producer"): SummaryKey | null => {
+    const selectCallee = (at: NodeRef, callee: ResolvedCallee, use: "occurrence" | "receiver-producer",
+      call: Parameters<typeof calleeAt>[2]): SummaryKey | null => {
       if (receiverCalls !== null) {
         const read = chargeWork(account, 1);
         if (read !== null) return null;
@@ -570,7 +615,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
           return ready.target;
         }
       }
-      const ready = calleeAt(at, callee);
+      const ready = calleeAt(at, callee, call);
       if (use === "occurrence" || ready?.kind !== "body") return ready;
       const retained = chargeResultEntries(account, receiverCalls === null ? 3 : 2);
       if (retained !== null) return null;
@@ -579,14 +624,15 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     };
     const discovered = pipelineWiring.summaries.dependenciesOf({ account, callableEntriesAt,
       signatureOf: signature => readSignature(source.types, signature),
-      calleeAt: (at, callee) => selectCallee(at, callee, "occurrence"), accessorAt, initializerAt,
-      virtualAt: (at, call, application) => {
+      capturesOf: bodyId => sources.bodies.get(bodyId)?.captures ?? null,
+      calleeAt: (at, callee, call) => selectCallee(at, callee, "occurrence", call), accessorAt, initializerAt,
+      virtualAt: (at, call, application, formalClassOf) => {
         const setup = chargeResultEntries(account, 2);
         if (setup !== null) return setup;
         const resolved = resolveVirtualDispatch({ account, source, sources, readDeclared, correspond, unit, queries: dispatchQueries,
-          receiverCallAt: (at, callee) => selectCallee(at, callee, "receiver-producer"),
+          receiverCallAt: (at, callee, call) => selectCallee(at, callee, "receiver-producer", call),
           memberInventory: node => memberSelection(operation.execution.instance, body, node)?.inventory ?? null },
-        operation.execution, body, at, call, application);
+        operation.execution, body, at, call, application, formalClassOf);
         if (resolved.kind !== "complete") return resolved;
         const { instance, signature, authored, decision, reachedClass } = resolved.value;
         const transportRead = chargeWork(account, 1);
@@ -594,10 +640,10 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const arguments_ = application.arguments;
         if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
           return fail("A virtual entry requires its actual placed fixed-argument transport.");
-        const provided = providedAt(account, authored, decision, signature, { arguments: arguments_, bindings: instance.bindings });
+        const provided = providedAt(account, authored, decision, signature, null, { arguments: arguments_, bindings: instance.bindings });
         if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
-        if (typeof provided !== "number") return provided;
-        return reachedDispatch(at, "method", instance, provided, signature, reachedClass);
+        if ("kind" in provided) return provided;
+        return reachedDispatch(at, "method", instance, provided.count, signature, reachedClass);
       },
       operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });
@@ -609,8 +655,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     for (const edge of discovered.value.dependencies) {
       const stop = chargeResultEntries(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
-      if ((edge.reason === "constructor" || edge.reason === "initializer")
-        && edge.target.kind === "body" && edge.target.execution.reachedClass !== undefined) {
+      if ((edge.reason === "constructor" || edge.reason === "initializer" || edge.reason === "call")
+        && edge.target.kind === "body" && edge.target.execution.classEnvironment !== undefined) {
         const retained = retainClassPlacement(account, classPlacements, edge.dependent, edge.at, edge.target.execution);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
         classPlacements = retained.value;

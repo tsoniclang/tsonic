@@ -6,7 +6,7 @@ import type { MirArrayPlanCodec } from "../ir-mir/contract.js";
 import { createMirArrayPlanCodec } from "../ir-mir/index.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
-  TypeBinding, MemberStorageSelection,
+  TypeBinding, MemberStorageSelection, ReachedClass,
 } from "../ir-types/contract.js";
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
 import type {
@@ -173,14 +173,20 @@ const artifact = (writer: Writer, value: ArtifactBindings): void => record(write
 const bodyInstance = (writer: Writer, value: BodyInstance): void => record(writer, "BodyInstance", [
   ["body", () => identity(writer, "body", value.body)], ["bindings", () => artifact(writer, value.bindings)],
 ]);
+const reachedClass = (writer: Writer, value: ReachedClass): void => record(writer, "ReachedClass", [
+  ["type", () => identity(writer, "t", value.type)], ["bindings", () => bindings(writer, value.bindings)],
+]);
 const execution = (writer: Writer, value: Execution): void => {
-  const { instance, provided, reachedClass } = value;
+  const { instance, provided, classEnvironment } = value;
   const fields: Parameters<typeof record>[2] = [
     ["instance", () => bodyInstance(writer, instance)], ["provided", () => scalar(writer, provided)],
   ];
-  if (reachedClass === undefined) record(writer, "Execution", fields);
-  else record(writer, "ReceiverExecution", [...fields, ["reachedClass", () => record(writer, "ReachedClass", [
-    ["type", () => identity(writer, "t", reachedClass.type)], ["bindings", () => bindings(writer, reachedClass.bindings)],
+  if (classEnvironment === undefined) record(writer, "Execution", fields);
+  else record(writer, "ClassExecution", [...fields, ["classEnvironment", () => record(writer, "ExecutionClassEnvironment", [
+    ["receiver", () => nullable(writer, classEnvironment.receiver, row => reachedClass(writer, row))],
+    ["formals", () => sequence(writer, classEnvironment.formals, row => record(writer, "ReachedFormalClass", [
+      ["formal", () => scalar(writer, row.formal)], ["reached", () => reachedClass(writer, row.reached)],
+    ]))],
   ])]]);
 };
 const signatureRequest = (writer: Writer, value: SignatureRequest): void => record(writer, "SignatureRequest", [
@@ -727,8 +733,9 @@ const initializationPoint = (writer: Writer, value: InitializationPoint): void =
       ["at", () => summaryPosition(writer, value.at)], ["cell", () => scalar(writer, value.cell)],
       ["witness", () => initializationWitness(writer, value.witness)],
     ]); break;
-    case "receiver-need": record(writer, value.kind, [
-      ["at", () => summaryPosition(writer, value.at)], ["path", () => identity(writer, "path", value.path)],
+    case "field-need": record(writer, value.kind, [
+      ["at", () => summaryPosition(writer, value.at)], ["subject", () => parameterSlot(writer, value.subject)],
+      ["path", () => identity(writer, "path", value.path)],
       ["place", () => nullable(writer, value.place, place => identity(writer, "p", place))],
       ["witness", () => initializationWitness(writer, value.witness)],
     ]); break;

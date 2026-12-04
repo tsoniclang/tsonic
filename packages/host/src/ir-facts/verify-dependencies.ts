@@ -2,6 +2,7 @@ import type { DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, stronglyConnectedComponents } from "../dataflow/index.js";
 import type { Violation } from "../diag/contract.js";
 import { encodeKey } from "../ids/index.js";
+import type { ReachedClass } from "../ir-types/contract.js";
 import { verifyBindings } from "../ir-types/index.js";
 import type { DependencyComponent, DependencyRule, FactsSite, SummaryKey, VerifyDependencyInventory } from "./contract.js";
 import { acceptsProvided } from "./execution-entry.js";
@@ -31,6 +32,35 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
   let unreached: Map<number, SummaryKey> | null = null;
   const report = (rule: DependencyRule, site: FactsSite, detail: string): DataflowStop | null =>
     recordFinding(account, violations, "last", rule, site, detail);
+  const verifyClass = (reached: ReachedClass, site: FactsSite): DataflowStop | null => {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const actual = reached.type;
+    const type = validIndex(actual, context.types.terms.length) ? context.types.terms[actual] : undefined;
+    if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null)
+      return report("execution-resolves", site, "A contextual execution requires its actual nominal reached class.");
+    const qualified = chargeWork(account, 1 + type.definition.length) ?? chargeResultEntries(account, 2);
+    if (qualified !== null) return qualified;
+    const scope = context.bindingScopeOf(type.definition);
+    if (scope !== null) {
+      const bindings = reached.bindings;
+      const verified = verifyBindings([{ vector: bindings, scope }], context.types.terms.length,
+        (work, entries) => chargeWork(account, work) ?? chargeResultEntries(account, entries));
+      if (verified.kind === "resource-stop") return verified.stop;
+      const self = bindings.selfBindings.at(-1);
+      let complete = verified.violations.length === 0 && scope.methodParameters.length === 0
+        && self?.kind === "bound" && self.owner === type.definition && self.type === actual
+        && bindings.classBindings.length === type.arguments.length;
+      for (let ordinal = 0; complete && ordinal < type.arguments.length; ordinal += 1) {
+        const row = chargeWork(account, 2);
+        if (row !== null) return row;
+        const binding = bindings.classBindings[ordinal];
+        complete = binding?.kind === "bound" && binding.type === type.arguments[ordinal];
+      }
+      if (complete) return null;
+    }
+    return report("bindings-complete", site, "A contextual execution retains the actual reached class binding scope and arguments.");
+  };
   for (let position = 0; position < inventory.operations.length; position += 1) {
     const row = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
     if (row !== null) return row;
@@ -54,37 +84,37 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       if (stop !== null) return stop;
     }
     if (operation.kind === "body") {
-      const reachedClass = operation.execution.reachedClass;
-      if (reachedClass !== undefined) {
+      const environment = operation.execution.classEnvironment;
+      if (environment !== undefined) {
         const contextRead = chargeWork(account, 1) ?? chargeResultEntries(account, unreached === null ? 2 : 1);
         if (contextRead !== null) return contextRead;
-        const type = validIndex(reachedClass.type, context.types.terms.length) ? context.types.terms[reachedClass.type] : undefined;
-        if (type?.kind !== "declared" || type.facet !== "instance" || type.extent !== null) {
-          const stop = report("execution-resolves", site, "A contextual execution requires its actual nominal reached class.");
+        const receiver = environment.receiver;
+        const formals = environment.formals;
+        if (receiver !== null) {
+          const stop = verifyClass(receiver, site);
           if (stop !== null) return stop;
-        } else {
-          const qualified = chargeWork(account, 1 + type.definition.length) ?? chargeResultEntries(account, 2);
-          if (qualified !== null) return qualified;
-          const scope = context.bindingScopeOf(type.definition);
-          const bindings = reachedClass.bindings;
-          let complete = false;
-          if (scope !== null) {
-            const verified = verifyBindings([{ vector: bindings, scope }], context.types.terms.length,
-              (work, entries) => chargeWork(account, work) ?? chargeResultEntries(account, entries));
-            if (verified.kind === "resource-stop") return verified.stop;
-            const self = bindings.selfBindings.at(-1);
-            complete = verified.violations.length === 0 && scope.methodParameters.length === 0
-              && self?.kind === "bound" && self.owner === type.definition && self.type === reachedClass.type
-              && bindings.classBindings.length === type.arguments.length;
-            for (let ordinal = 0; complete && ordinal < type.arguments.length; ordinal += 1) {
-              const row = chargeWork(account, 2);
-              if (row !== null) return row;
-              const binding = bindings.classBindings[ordinal];
-              complete = binding?.kind === "bound" && binding.type === type.arguments[ordinal];
+        } else if (formals.length === 0) {
+          const stop = report("execution-resolves", site, "A contextual execution has a reached receiver or a supplied formal class.");
+          if (stop !== null) return stop;
+        }
+        if (formals.length !== 0) {
+          const input = chargeWork(account, 2);
+          if (input !== null) return input;
+          const signature = context.types.signatures[context.tirBody(operation.execution.instance).signature];
+          let previous = -1;
+          for (let ordinal = 0; ordinal < formals.length; ordinal += 1) {
+            const read = chargeWork(account, 2);
+            if (read !== null) return read;
+            const row = formals[ordinal];
+            if (row === undefined) throw new TypeError("A contextual execution has dense formal classes.");
+            const formal = row.formal;
+            const selected = signature?.parameters[formal];
+            if (!validIndex(formal, operation.execution.provided) || formal <= previous || selected?.passing !== "by-value" || selected.kind === "rest") {
+              const stop = report("execution-resolves", site, "A reached formal class belongs to one supplied by-value slot in formal order.");
+              if (stop !== null) return stop;
             }
-          }
-          if (!complete) {
-            const stop = report("bindings-complete", site, "A contextual execution retains the actual reached class binding scope and arguments.");
+            previous = formal;
+            const stop = verifyClass(row.reached, site);
             if (stop !== null) return stop;
           }
         }
@@ -188,9 +218,9 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
           ++exactDispatches;
           if (target !== undefined) unreached?.delete(target.position);
         }
-      } else if (dependency.target.kind === "body" && dependency.target.execution.reachedClass !== undefined) {
+      } else if (dependency.target.kind === "body" && dependency.target.execution.classEnvironment !== undefined) {
         const selected = dependency.target.execution;
-        const expected = dependency.reason !== "constructor" && dependency.reason !== "initializer" ? null
+        const expected = dependency.reason !== "constructor" && dependency.reason !== "initializer" && dependency.reason !== "call" ? null
           : context.classPlacementAt(account, dependency.dependent, dependency.at, selected);
         if (expected !== null && expected.kind !== "complete") return expected;
         const chosen = expected?.value == null ? null : { kind: "body", execution: expected.value } satisfies SummaryKey;

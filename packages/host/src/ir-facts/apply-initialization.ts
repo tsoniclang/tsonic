@@ -283,7 +283,7 @@ export function applyInitialization(input: InitializationApplicationInput, limit
         : cell.kind === "unproven" ? required(required(root.values.get(null)).get(rows.cells.get(point.cell) ?? rows.default))
           : required(required(root.points.get(pointIndex)).get(cell.index));
       result.push({ point, cell, condition });
-    } else if (point.kind === "receiver-need") {
+    } else if (point.kind === "field-need") {
       const rowStop = grow(limits);
       if (rowStop !== null) return rowStop;
       const condition = required(required(root.values.get(null)).get(rows.default));
@@ -373,7 +373,7 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
     const read = chargeWork(account, 1);
     if (read !== null) return read;
     const row = required(bound.value[index]);
-    if (row.point.kind === "before" || row.point.kind === "completed" || row.point.kind === "receiver-need") return unbound;
+    if (row.point.kind === "before" || row.point.kind === "completed" || row.point.kind === "field-need") return unbound;
     if (row.point.kind === "unwind") continue;
     const proved = row.condition.alternatives.length !== 0;
     if (row.cell?.kind !== "cell") {

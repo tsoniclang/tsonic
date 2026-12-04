@@ -11,8 +11,6 @@ import { projectBodyFacts, projectInstance, projectObservations } from "./canoni
 import { projectMirBody } from "./canonical-tir.js";
 import type { ProjectionInventory, ProjectionResult } from "./program-values.js";
 import { compareExecutionEntries, copiedProjection, orderProjection, projectRead, projectRecord, projectRows } from "./program-values.js";
-import { chargeWork } from "../dataflow/index.js";
-import { admitBindingIdentity } from "../ir-facts/index.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import { typedSyntaxPhaseCopy } from "./canonical-phase.js";
@@ -101,24 +99,15 @@ export function prepareModuleSyntax(scan: ProjectionInventory, rewrite: TypeRefe
         let contextual = false;
         const facts = projectRows(scan, source.facts, read => projectRead(scan, () => {
           const row = projectBodyFacts(scan, rewrite, read());
-          if (row.kind === "copied" && row.value.execution.reachedClass !== undefined) contextual = true;
+          if (row.kind === "copied" && row.value.execution.classEnvironment !== undefined) contextual = true;
           return row;
         }));
         if (facts.kind === "refused") return facts;
         let rows = facts.value;
         if (contextual) {
           const ordered = orderProjection(scan, facts.value, (left, right) => {
-            const paid = chargeWork(scan.meter.account, 2);
-            if (paid !== null) return { kind: "refused", stop: paid };
-            const first = left.execution.reachedClass;
-            const second = right.execution.reachedClass;
-            if (left.execution.provided === right.execution.provided && first !== undefined && second !== undefined
-              && first.type === second.type && first.bindings !== second.bindings) {
-              const keys = admitBindingIdentity(first.bindings, scan.meter.account)
-                ?? admitBindingIdentity(second.bindings, scan.meter.account);
-              if (keys !== null) return { kind: "refused", stop: keys };
-            }
-            return copiedProjection(compareExecutionEntries(left.execution, right.execution));
+            const order = compareExecutionEntries(left.execution, right.execution, scan.meter.account);
+            return order.kind === "complete" ? copiedProjection(order.value) : { kind: "refused", stop: order };
           });
           if (ordered.kind === "refused") return ordered;
           rows = ordered.value;

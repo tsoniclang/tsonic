@@ -5,7 +5,7 @@ import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, Origi
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
 import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementFact, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
-import type { CallbackExchange, ValueFrontier } from "../../ir-facts/contract.js";
+import type { CallbackExchange, ParameterSlot, ValueFrontier } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir, mirDispatchRoleOf } from "../../ir-mir/index.js";
@@ -1108,7 +1108,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               const admitted = chargeWork(account, 1);
               if (admitted !== null) return admitted;
               const point = points[position];
-              if (point?.kind === "receiver-need" && point.path === path) return empty;
+              if (point?.kind === "field-need" && point.subject.kind === "receiver" && point.path === path) return empty;
             }
           }
           return bodyFrontier("An uninitialized applied field retains its actual selected read requirement.");
@@ -1220,10 +1220,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (owned?.value === "incoming" && projection.kind === "field") {
           const path = effect.remember({ kind: "field", member: projection.member }, null);
           if (typeof path !== "number") return path;
-          const retained = chargeResultEntries(account, 5);
+          const retained = chargeResultEntries(account, 6);
           if (retained !== null) return retained;
           const required = recordInitializationPoint(deps, initializationPoints, initializationState, {
-            kind: "receiver-need", at: { kind: "body", execution, point, edge: null }, path, place: operand.place,
+            kind: "field-need", at: { kind: "body", execution, point, edge: null }, subject: { kind: "receiver" }, path, place: operand.place,
             witness: { read: { kind: "body", value: { body: tir.body, node } }, via: [] },
           }, [], assigned.written);
           if (required !== null) return required;
@@ -1326,7 +1326,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             message: "A verified summary retains every actual initialization row." });
           const sourcePoint = requirePresent(summary.initialization.points[source.point], { owner: "analyses/body", query: null, origin: operation.origin,
             message: "A verified initialization row retains its actual point." });
-          if (source.cell !== null || sourcePoint.kind !== "need" && sourcePoint.kind !== "receiver-need") continue;
+          if (source.cell !== null || sourcePoint.kind !== "need" && sourcePoint.kind !== "field-need") continue;
           const growth = chargeResultEntries(account, 1);
           if (growth !== null) return growth;
           witnessRows.set(sourcePoint, index);
@@ -1338,19 +1338,23 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const row of rows) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
-      if (row.point.kind === "receiver-need" && row.condition.alternatives.length === 0) {
+      if (row.point.kind === "field-need" && row.condition.alternatives.length === 0) {
         const paid = chargeWork(account, 2);
         if (paid !== null) return paid;
-        if (operation.receiver?.kind !== "place" || localFields === null || localEffects === null)
-          return bodyFrontier("A receiver requirement needs its actual held receiver and field state.");
+        const incoming = row.point.subject;
+        const actual = incoming.kind === "parameter" ? scalarArgument(deps, operation, incoming.index) : null;
+        if (actual !== null && actual.kind !== "complete") return actual;
+        const operand = actual === null ? operation.receiver : actual.value;
+        if (operand?.kind !== "place" || localEffects === null)
+          return bodyFrontier("A field requirement needs its actual held reference and field path.");
         const field = directReceiverField(summary, row.point.path, "read");
-        if (field === null) return bodyFrontier("A receiver requirement retains its exact applied field.");
-        const state = localFields.readAt(currentFields, operation.receiver.place, field);
-        if (state.kind !== "complete") return state;
+        if (field === null) return bodyFrontier("A field requirement retains its exact applied field.");
+        const state = localFields?.readAt(currentFields, operand.place, field);
+        if (state !== undefined && state.kind !== "complete") return state;
         const original = row.point.witness;
-        if (state.value === "initialized" || state.value === "initialized-relative" || state.value === "outside") continue;
-        if (state.value === "unknown") return bodyFrontier("A receiver requirement needs its actual completed projected contents.");
-        if (state.value === "uninitialized") {
+        if (state?.value === "initialized" || state?.value === "initialized-relative") continue;
+        if (state?.value === "unknown") return bodyFrontier("A field requirement needs its actual completed projected contents.");
+        if (state?.value === "uninitialized") {
           if (placedFailure === null) {
             const origin = deps.sourceOriginOf(account, original.read);
             if (origin.kind !== "complete") return origin;
@@ -1363,6 +1367,23 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           return null;
         }
         if (!buildFacts) continue;
+        const originRead = chargeWork(account, 4);
+        if (originRead !== null) return originRead;
+        const origins = originsOf(operand);
+        if (typeof origins !== "number") return origins;
+        const holding = arena.origins[origins];
+        const bound = holding?.kind === "complete" && !holding.includesAbsence && holding.producers.length === 1
+          ? arena.boundProducers[holding.producers[0] ?? -1] : undefined;
+        const producer = bound === undefined ? undefined : arena.producers[bound.producer];
+        const base = mir.places[operand.place]?.base;
+        const slot = base?.kind === "local" ? mir.locals[base.local] : undefined;
+        let subject: ParameterSlot;
+        const subjectSpace = chargeResultEntries(account, 1);
+        if (subjectSpace !== null) return subjectSpace;
+        if (producer?.kind === "receiver" && producer.path === null && slot?.role.kind === "receiver") subject = { kind: "receiver" };
+        else if (producer?.kind === "parameter" && producer.path === null && slot?.role.kind === "parameter"
+          && producer.index === slot.role.index && slot.mode === "by-value") subject = { kind: "parameter", index: producer.index };
+        else return bodyFrontier("A field requirement without a local field state needs an actual incoming reference.");
         if (summary.key.kind === "body" && summary.key.execution === execution) continue;
         const route = chargeWork(account, original.via.length);
         if (route !== null) return route;
@@ -1374,7 +1395,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const retained = chargeWork(account, original.via.length + 1) ?? chargeResultEntries(account, original.via.length + 5);
         if (retained !== null) return retained;
         const required = recordInitializationPoint(deps, initializationPoints, initializationState, {
-          kind: "receiver-need", at: { kind: "body", execution, point, edge: null }, path, place: null,
+          kind: "field-need", at: { kind: "body", execution, point, edge: null }, subject, path, place: null,
           witness: { read: original.read, via: [{ key: summary.key, row: source.value }, ...original.via] },
         }, [], assigned.written);
         if (required !== null) return required;

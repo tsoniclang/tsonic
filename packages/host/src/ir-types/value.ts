@@ -1,6 +1,6 @@
 import type { DefId, KeyData, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
-import type { ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, SelfBinding, TypeBinding } from "./data.js";
+import type { ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, ReachedClass, SelfBinding, TypeBinding } from "./data.js";
 import type { DeclaredExecution, MemberTypeRequestData, ReadBindingVectorKey, RigidBindings, SignatureRequest, TypeTableAdmissionStop } from "./contract.js";
 import type { IndexInventoryEntry, MemberKey, MemberOrigin, MemberStorageSelection } from "./data.js";
 import type { SameNominalInstanceOwner, VisitNominalInstanceDeclarations } from "./contract.js";
@@ -142,10 +142,14 @@ export const constantReferenceKeyOf = (reference: ConstantReference): string => 
 
 export const sameInstanceAs = (left: BodyInstance, right: BodyInstance): boolean => instanceKeyOf(left) === instanceKeyOf(right);
 
+const reachedClassData = (reached: ReachedClass): KeyData => [reached.type, bindingVectorData(reached.bindings)];
+
 export const executionKeyOf = (execution: Execution): string => {
-  const { instance, provided, reachedClass } = execution;
-  return encodeKey(reachedClass === undefined ? ["execution", instanceData(instance), provided]
-    : ["receiver-execution", instanceData(instance), provided, reachedClass.type, bindingVectorData(reachedClass.bindings)]);
+  const { instance, provided, classEnvironment } = execution;
+  return encodeKey(classEnvironment === undefined ? ["execution", instanceData(instance), provided]
+    : ["class-execution", instanceData(instance), provided,
+      classEnvironment.receiver === null ? null : reachedClassData(classEnvironment.receiver),
+      classEnvironment.formals.map(row => [row.formal, reachedClassData(row.reached)])]);
 };
 
 export const declaredExecutionKeyOf = (execution: DeclaredExecution): string => {
