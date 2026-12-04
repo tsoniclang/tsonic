@@ -610,7 +610,10 @@ test("a native generic uses its placed integer signature and reports only the in
         return result;
       } };
     };
-    wiring.lowerMir.lowerToMir = () => assert.fail("no error-bearing specialization reaches Lower");
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      assert.equal(body.root.kind, "SourceFile", "only the independent module initializer reaches Lower");
+      return lower(deps, body, ...rest);
+    };
     const refused = analyzeHostProgram(loss);
     assert.equal(refused.kind, "refused");
     assert.equal("value" in refused, false);
@@ -633,7 +636,7 @@ test("a native generic uses its placed integer signature and reports only the in
       assert.strictEqual(stopped, typePublicationRefusalOf(work));
       assert.strictEqual(own.run(work), stopped);
     }
-    for (const [maximumRecords, reached, complete] of [[22, false, false], [23, true, false], [26, true, false], [27, true, true]]) {
+    for (const [maximumRecords, reached, bindingComplete] of [[22, false, false], [23, true, false], [26, true, false], [27, true, true]]) {
       earned.length = 0;
       const bounded = analyzeHostProgram({ ...loss, limits: { ...loss.limits, query: { maximumRecords } } });
       assert.equal(bounded.kind, "refused");
@@ -641,9 +644,10 @@ test("a native generic uses its placed integer signature and reports only the in
       const diagnostics = bounded.diagnostics;
       if (reached) assert.strictEqual(diagnostics[0], earned[0].result.emissions[0].diagnostic);
       const stop = diagnostics.filter(row => row.source === "query");
-      assert.equal(stop.length, Number(!complete));
-      if (!complete) assert.equal(stop[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
-      assert.equal(diagnostics.length, Number(reached) + Number(!complete));
+      assert.equal(stop.length, 1);
+      assert.equal(stop[0].code.rendered, "TSONIC_COMPILER_RESOURCE_LIMIT");
+      if (bindingComplete) assert.equal(stop[0].evidence[1], "safetyDiagnostics");
+      assert.equal(diagnostics.length, Number(reached) + 1);
     }
   } finally {
     wiring.rules.createRuleTable = ruleTable;
@@ -870,6 +874,7 @@ test("a failed recursive native specialization leaves an independently demanded 
   const constrain = wiring.infer.constraintsOf;
   const earned = [];
   const inspected = [];
+  const lowered = [];
   const originals = [];
   try {
     wiring.infer.constraintsOf = (deps, group) => {
@@ -890,7 +895,10 @@ test("a failed recursive native specialization leaves an independently demanded 
       if (input.tir.body.includes(";choose];")) inspected.push(input.tir);
       return discover(deps, input);
     };
-    wiring.lowerMir.lowerToMir = () => assert.fail("a failed required execution never publishes an executable closure");
+    wiring.lowerMir.lowerToMir = (deps, body, ...rest) => {
+      lowered.push(body);
+      return lower(deps, body, ...rest);
+    };
     for (const [badFirst, withTemplate] of [[true, false], [false, false], [true, true], [false, true]]) {
       const bad = badFirst ? "aBad" : "zBad";
       const good = badFirst ? "zGood" : "aGood";
@@ -904,6 +912,7 @@ test("a failed recursive native specialization leaves an independently demanded 
         true, withTemplate ? ["template", first, second, "independent"] : [first, second, "independent"]);
       earned.length = 0;
       inspected.length = 0;
+      lowered.length = 0;
       originals.length = 0;
       const result = analyzeHostProgram(input);
       assert.equal(result.kind, "refused");
@@ -918,6 +927,13 @@ test("a failed recursive native specialization leaves an independently demanded 
       if (withTemplate) assert.strictEqual(result.diagnostics.find(row => row.code.rendered === "TS2304"), originals[0]);
       assert.equal(inspected.length, 1);
       const [healthy] = inspected;
+      assert.equal(lowered.includes(healthy), true);
+      assert.deepEqual(lowered.flatMap(body => {
+        const owner = fixture.ids.decodeDefId(body.owner);
+        assert.equal(owner.kind, "decoded");
+        const name = owner.value.segments.at(-1)?.name;
+        return name === undefined ? [] : [name];
+      }).sort(), ["choose", good, "independent"].sort());
       const healthyReturn = healthy.root.statements.nodes[1].expression;
       assert.deepEqual(healthyReturn.tsonic.conversion, { kind: "identity" });
       assert.equal(healthyReturn.tsonic.type, valid.input.from.type);
@@ -957,10 +973,10 @@ test("a refused required child does not hide its module's independent authored a
     const originals = module.checkerDiagnostics;
     assert.deepEqual(originals.map(row => row.code.number), expected);
     const typed = typeSourceBarrier(selected, capture.value, createAccount(input.limits.dataflow));
-    assert.equal(typed.kind, expected.length === 0 ? "ok" : "refused");
+    assert.equal(typed.kind, expected.length === 0 ? "ok" : "diagnosed");
     assert.deepEqual(typed.diagnostics.map(row => row.code.number), expected);
     for (const [position, diagnostic] of typed.diagnostics.entries()) assert.strictEqual(diagnostic, originals[position]);
-    assert.equal("value" in typed, expected.length === 0);
+    assert.equal("programEvidence" in typed.value, expected.length === 0);
   }
 });
 

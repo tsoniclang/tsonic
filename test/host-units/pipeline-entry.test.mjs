@@ -2227,7 +2227,8 @@ test("public Host analysis reports the actual original readonly assignment diagn
   assert.equal(original.code.number, 2632);
   assert.equal(original.site.origin.start, imported.indexOf("selected=false"));
   const typed = typeSourceBarrier(selected, captured.value, createTypedAccount(selected));
-  assert.equal(typed.kind, "refused");
+  assert.equal(typed.kind, "diagnosed");
+  assert.equal("programEvidence" in typed.value, false);
   assert.equal(typed.diagnostics.length, 1);
   assert.equal(typed.diagnostics[0], original);
   const rejected = analyzeHostProgram(selected);
@@ -2274,7 +2275,7 @@ test("nested parentheses preserve the original readonly assignment diagnostic on
     assert.deepEqual(original.site.origin, { module: selected.snapshot.entryPoint, start: prefix.length + 2,
       length: "selected".length, derived: [] });
     const typed = typeSourceBarrier(selected, captured.value, createTypedAccount(selected));
-    assert.equal(typed.kind, "refused");
+    assert.equal(typed.kind, code === 2632 ? "diagnosed" : "refused");
     assert.equal(typed.diagnostics.length, 1);
     assert.equal(typed.diagnostics[0], original);
     const program = analyzeHostProgram(selected);
@@ -2420,7 +2421,7 @@ for (const [label, source, codes] of [
   assert.deepEqual(binding.target, { kind: "available", value: { kind: "unresolved",
     diagnostics: [{ module: module.module, index: 0 }] } });
   const typed = typeSourceBarrier(failedInput, checked.value, createTypedAccount(failedInput));
-  assert.equal(typed.kind, "refused");
+  assert.equal(typed.kind, label === "named re-export" || label === "re-export with an independent error" ? "diagnosed" : "refused");
   assert.equal(typed.diagnostics.length, codes.length);
   for (const [position, original] of module.checkerDiagnostics.entries())
     assert.equal(typed.diagnostics[position] === original, true, `${label}/original ${original.code.rendered}`);
@@ -2510,7 +2511,7 @@ for (const [label, main, relay, code] of [
     expression = expression.expression;
   }
   const typed = typeSourceBarrier(failed, captured.value, createTypedAccount(failed));
-  assert.equal(typed.kind, "refused");
+  assert.equal(typed.kind, code === 2305 ? "diagnosed" : "refused");
   assert.equal(typed.diagnostics.length === 1 && typed.diagnostics[0] === original, true);
   const refused = analyzeHostProgram(failed);
   assert.equal(refused.kind, "refused");
@@ -2567,7 +2568,7 @@ for (const [label, source, codes] of [
     assert.ok(reads > 0);
   }
   const typed = typeSourceBarrier(failed, captured.value, createTypedAccount(failed));
-  assert.equal(typed.kind, "refused");
+  assert.equal(typed.kind, label === "namespace" ? "diagnosed" : "refused");
   assert.equal(typed.diagnostics.length, codes.length);
   assert.equal(typed.diagnostics.every((diagnostic, index) => diagnostic === module.checkerDiagnostics[index]), true);
   const refused = analyzeHostProgram(failed);
@@ -11881,7 +11882,8 @@ test("an unresolved eager link reports only when its owning dependency initializ
     const typed = typeSourceBarrier(input, captured.value, createTypedAccount(input));
     const result = analyzeHostProgram(input);
     if (eager) {
-      assert.equal(typed.kind, "refused");
+      assert.equal(typed.kind, "diagnosed");
+      assert.equal(typed.value.required.moduleExecutions.has(module), false);
       assert.equal(typed.diagnostics.length, 1);
       assert.equal(typed.diagnostics[0], original);
       assert.equal(result.kind, "refused");
@@ -12609,7 +12611,7 @@ test("a binary join retains a foreign original exactly once at all its uses", as
   const originals = [bridge.checkerDiagnostics[0], module.checkerDiagnostics[0]];
   assert.deepEqual(originals.map(row => row.code.number), [2305, 2304]);
   const typed = typeSourceBarrier(input, checked.value, createTypedAccount(input));
-  assert.equal(typed.kind, "refused");
+  assert.equal(typed.kind, "diagnosed");
   assert.equal(typed.diagnostics.length, 2);
   assert.equal(originals.every(row => typed.diagnostics.includes(row)), true);
   assert.deepEqual(analyzeHostProgram(input), { kind: "refused", diagnostics: typed.diagnostics });

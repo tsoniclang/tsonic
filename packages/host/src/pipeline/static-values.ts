@@ -20,7 +20,7 @@ import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWi
 import type { Pause, Route } from "./driver.js";
 import { defineQuery, factRoute } from "./driver.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { NamedInitializerDemand, TypedSourceBarrier } from "./typed-barrier.js";
+import type { NamedInitializerDemand, ReadyTypedSource } from "./typed-barrier.js";
 import type { TirBody } from "../ir-tir/contract.js";
 import { pipelineWiring } from "./wiring.js";
 import { createLayoutQueries } from "./layout-queries.js";
@@ -84,7 +84,7 @@ interface StaticMir {
   readonly named: (body: TirBody, identity: string) => Result<MirBody>;
 }
 
-export function produceStaticValues(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, table: TypeTable,
+export function produceStaticValues(inputs: HostAnalysisInputs, typed: ReadyTypedSource, table: TypeTable,
   mir: StaticMir, demands: readonly ObservationDemand[] | null,
   account: DataflowAccount, unit: UnitRequest): Result<StaticValues> {
   const { source, database } = typed;

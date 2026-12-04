@@ -15,6 +15,7 @@ export const analyzeHostProgram: AnalyzeHostProgram = inputs => {
   const account = createAccount(inputs.limits.dataflow);
   const typed = typeSourceBarrier(inputs, source.value, account);
   if (typed.kind === "refused") return typed;
+  if (typed.kind === "diagnosed") return analyzeTypedSource(inputs, typed.value, account);
   const analyzed = analyzeTypedSource(inputs, typed.value, account);
   if (analyzed.kind === "refused") return analyzed;
   return publishHostProgram(inputs, typed.value, analyzed.value, account);

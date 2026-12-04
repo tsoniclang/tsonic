@@ -15,7 +15,7 @@ import type { Query } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
-import type { TypedSourceBarrier } from "./typed-barrier.js";
+import type { ReadyTypedSource } from "./typed-barrier.js";
 import type { Route } from "./driver.js";
 import { defineQuery, factRoute } from "./driver.js";
 import { analysisStop } from "./analysis-stop.js";
@@ -58,7 +58,7 @@ function ready<Value extends PreparedObservation | ErrorValue>(value: Value): Un
     positions: [{ position: { kind: "result" }, error: "kind" in value ? value : null }] };
 }
 
-export function createLayoutQueries(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, table: TypeTable,
+export function createLayoutQueries(inputs: HostAnalysisInputs, typed: ReadyTypedSource, table: TypeTable,
   account: DataflowAccount, unit: UnitRequest,
   constant: (request: Extract<LayoutRequest, { readonly kind: "constant" }>) => LayoutRoute<LayoutAnswer>) {
   const { source, database } = typed;

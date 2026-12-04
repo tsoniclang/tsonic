@@ -20,6 +20,7 @@ import { analysisStop } from "./analysis-stop.js";
 import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
 import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
+import { readyOperationCut } from "./ready-executions.js";
 
 function fail(message: string): never {
   return throwInvariant({ owner: "pipeline", query: null, origin: null, message });
@@ -42,6 +43,7 @@ interface RequiredInstanceEntries {
 }
 
 export interface RequiredExecutions {
+  readonly unavailable: ElaborationNoResult | null;
   readonly operations: readonly SummaryKey[];
   readonly operationIdentities: readonly string[];
   readonly operationsByBody: ReadonlyMap<BodyId, readonly BodyOperation[]>;
@@ -182,14 +184,14 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   requireBody: (instance: BodyInstance) => RequiredBody, readDeclared: (request: SignatureRequest) => Signature | null,
   memberSelection: (instance: BodyInstance, body: TirBody, node: NodeId) => ReadyMemberSelection | null,
   correspond: RuleTable<never>["correspondImplementation"], dispatchQueries: DispatchQueries,
-  account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> | ElaborationNoResult {
+  account: DataflowAccount, unit: UnitRequest): Result<RequiredExecutions> {
   const setup = chargeResultEntries(account, 7);
   if (setup !== null) return analysisStop(setup, unit);
-  const operations: SummaryKey[] = [];
-  const operationIdentities: string[] = [];
-  const operationsByBody = new Map<BodyId, BodyOperation[]>();
+  let operations: SummaryKey[] = [];
+  let operationIdentities: string[] = [];
+  let operationsByBody = new Map<BodyId, BodyOperation[]>();
   const known = new Set<string>();
-  const dependencies: ExecutionDependency[] = [];
+  let dependencies: ExecutionDependency[] = [];
   let dispatch: DispatchIndex | null = null;
   let firstDispatch: NodeRef | null = null;
   let dispatchCount = 0;
@@ -197,10 +199,11 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   let firstEntryPlacement: NodeRef | null = null;
   let entryPlacementCount = 0;
   const moduleExecutions = new Map<ModuleId, Execution>();
-  const counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
+  let counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
   let declaredPlacements: Map<string, DeclaredPlacement> | null = null;
   const declaredOf = (identity: string): ReadyDeclaredExecution | undefined => declared?.get(identity);
+  const discardDeclared = (identity: string): void => { declared?.delete(identity); };
   const retainDeclared = (request: SignatureRequest, provided: number, signature: Signature, site: SourceNodeRef,
     scope: BindingScope, checked: HirCoreCarrier | null, transport: readonly ParameterMapping[] | "getter" | "setter"): SummaryKey | null => {
     const execution: DeclaredExecution = { request, provided };
@@ -240,13 +243,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     return { kind: "declared", execution: ready };
   };
 
-  const add = (key: SummaryKey): DataflowStop | null => {
-    const work = chargeWork(account, 1);
-    if (work !== null) return work;
-    const identityWork = admitSummaryIdentity(key, account);
-    if (identityWork !== null) return identityWork;
-    const identity = summaryKey(key);
-    if (known.has(identity)) return null;
+  const retainOperation = (key: SummaryKey, identity: string): DataflowStop | null => {
     let offered: BodyOperation[] | undefined;
     if (key.kind === "body") {
       const indexWork = chargeWork(account, 1);
@@ -279,6 +276,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       else ordinals.push(ordinal);
     }
     return null;
+  };
+  const add = (key: SummaryKey): DataflowStop | null => {
+    const paid = chargeWork(account, 1) ?? admitSummaryIdentity(key, account);
+    if (paid !== null) return paid;
+    const identity = summaryKey(key);
+    return known.has(identity) ? null : retainOperation(key, identity);
   };
 
   for (const body of roots) {
@@ -331,7 +334,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     return null;
   };
-  let noResult: ElaborationNoResult | null = null;
+  const rootCount = operations.length;
+  let unavailable: { readonly cause: ElaborationNoResult; readonly ordinals: number[] } | null = null;
   for (let index = 0; index < operations.length; index += 1) {
     const operation = operations[index];
     if (operation === undefined) return fail("The required execution inventory must be dense.");
@@ -344,7 +348,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     const required = requireBody(operation.execution.instance);
     if (required.kind === "refused") return required;
     if (required.kind === "no-result") {
-      noResult ??= required;
+      const retain = chargeResultEntries(account, unavailable === null ? 3 : 1);
+      if (retain !== null) return analysisStop(retain, unit);
+      (unavailable ??= { cause: required, ordinals: [] }).ordinals.push(index);
       continue;
     }
     const body = required.value;
@@ -748,7 +754,75 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
   }
 
-  if (noResult !== null) return noResult;
+  if (unavailable !== null) {
+    const selected = readyOperationCut(account, operationIdentities, rootCount, dependencies, unavailable.ordinals);
+    if (selected.kind !== "complete") return analysisStop(selected, unit);
+    const setup = chargeResultEntries(account, 5);
+    if (setup !== null) return analysisStop(setup, unit);
+    const candidates = operations;
+    const keys = operationIdentities;
+    const relation = dependencies;
+    operations = [];
+    operationIdentities = [];
+    operationsByBody = new Map();
+    counts = new Map();
+    dependencies = [];
+    known.clear();
+    for (let position = 0; position < candidates.length; position += 1) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return analysisStop(paid, unit);
+      const operation = candidates[position];
+      const key = keys[position];
+      if (key === undefined || operation === undefined) return fail("A ready operation cut needs its original dense candidate row.");
+      if (selected.value.operations[position] !== true) {
+        if (operation.kind === "declared") discardDeclared(key);
+        else {
+          const original = sources.bodies.get(operation.execution.instance.body);
+          if (original?.root.kind === "SourceFile") moduleExecutions.delete(original.root.origin.module);
+        }
+        continue;
+      }
+      const retained = retainOperation(operation, key);
+      if (retained !== null) return analysisStop(retained, unit);
+    }
+    const discoveredDispatch = dispatchReader(dispatch);
+    dispatch = null;
+    firstDispatch = null;
+    dispatchCount = 0;
+    entryPlacements = null;
+    firstEntryPlacement = null;
+    entryPlacementCount = 0;
+    for (let position = 0; position < relation.length; position += 1) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return analysisStop(paid, unit);
+      if (!selected.value.dependencies.has(position)) continue;
+      const keep = chargeResultEntries(account, 1);
+      if (keep !== null) return analysisStop(keep, unit);
+      const edge = relation[position];
+      if (edge === undefined) return fail("A ready relation cut needs its original dense dependency row.");
+      dependencies.push(edge);
+      if (edge.target.kind !== "body") continue;
+      const reached = edge.target.execution;
+      if ((edge.reason === "constructor" || edge.reason === "initializer" || edge.reason === "call") && reached.environment !== undefined) {
+        const retained = retainEntryPlacement(account, entryPlacements, edge.dependent, edge.at, reached);
+        if (retained.kind !== "complete") return analysisStop(retained, unit);
+        entryPlacements = retained.value;
+        firstEntryPlacement ??= edge.at;
+        ++entryPlacementCount;
+      }
+      const role = edge.reason === "dispatch" ? "method" : edge.reason === "code" || edge.reason === "getter" || edge.reason === "setter" ? edge.reason : null;
+      if (role === null) continue;
+      const read = discoveredDispatch(account, edge.dependent, edge.at, role);
+      if (read.kind !== "complete") return analysisStop(read, unit);
+      if (read.value === null) continue;
+      if (read.value.execution !== reached) return fail("A surviving dispatch retains its original reached execution.");
+      const retained = retainDispatch(account, dispatch, edge.dependent, edge.at, role, reached, read.value.signature);
+      if (retained.kind !== "complete") return analysisStop(retained, unit);
+      dispatch = retained.value;
+      firstDispatch ??= edge.at;
+      ++dispatchCount;
+    }
+  }
   const retain = chargeResultEntries(account, 1);
   if (retain !== null) return analysisStop(retain, unit);
   const entriesByInstance = new Map<string, RequiredInstanceEntries>();
@@ -765,7 +839,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   }
   const coverage = chargeResultEntries(account, (firstDispatch === null ? 0 : 1) + (firstEntryPlacement === null ? 0 : 1));
   if (coverage !== null) return analysisStop(coverage, unit);
-  return { kind: "ok", diagnostics: [], value: { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
+  return { kind: "ok", diagnostics: [], value: { unavailable: unavailable?.cause ?? null,
+    operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
     dispatchAt: dispatchReader(dispatch), dispatchCoverage: firstDispatch === null ? null : { first: firstDispatch, count: dispatchCount },
     entryPlacementAt: entryPlacementReader(entryPlacements),
     entryPlacementCoverage: firstEntryPlacement === null ? null : { first: firstEntryPlacement, count: entryPlacementCount },

@@ -1,7 +1,7 @@
 import type { CallerRefusal, DataflowAccount, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
-import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
+import { orderDiagnostics, resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedClosedClosureTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { CheckedSourceObjectRead } from "../ir-hir/contract.js";
@@ -13,14 +13,14 @@ import type { TirBody } from "../ir-tir/contract.js";
 import { verifyMir } from "../ir-mir/index.js";
 import type { BindingScope, BodyInstance, Execution } from "../ir-types/contract.js";
 import { executionKey, instanceKey, internType, nativeCarrierHoldingOf, readSignature, readType, viewTypes } from "../ir-types/index.js";
-import type { Query } from "../query/contract.js";
+import type { Query, QueryRefusal } from "../query/contract.js";
 import type { ConvergenceMember, DeclaredSummaryInput } from "../summaries/contract.js";
 import type { ConstantRecord, ProgramInitialization } from "../ir-program/contract.js";
 import type { ErrorValue } from "../diag/contract.js";
 import type { HostAnalysisInputs } from "./contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
 import type { SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
-import type { TypedSourceBarrier } from "./typed-barrier.js";
+import type { DiagnosedTypedSource, TypedSourceBarrier } from "./typed-barrier.js";
 import type { InternalBodyInput } from "../lower-mir/contract.js";
 import type { CheckedBodyNodeRange } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
@@ -48,7 +48,21 @@ export interface AnalysisBarrier {
   readonly initialization: ProgramInitialization;
 }
 
-export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, account: DataflowAccount): Result<AnalysisBarrier> {
+export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: DiagnosedTypedSource, account: DataflowAccount): QueryRefusal;
+export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, account: DataflowAccount): Result<AnalysisBarrier>;
+export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourceBarrier | DiagnosedTypedSource, account: DataflowAccount): Result<AnalysisBarrier> {
+  const result = analyzeReadyBodies(inputs, typed, account);
+  if (!("refusal" in typed)) return result;
+  if (result.kind !== "refused") return fail("Diagnosed analysis cannot create a project initialization certificate.");
+  const original = typed.refusal.diagnostics;
+  const accumulated = [...new Set([...original, ...typed.database.diagnostics(), ...result.diagnostics])];
+  if (accumulated.length === original.length) return typed.refusal;
+  const [first, ...rest] = orderDiagnostics(accumulated);
+  if (first === undefined) return fail("An analyzed diagnosed source retains an original failure.");
+  return { kind: "refused", diagnostics: [first, ...rest] };
+}
+
+function analyzeReadyBodies(inputs: HostAnalysisInputs, typed: TypedSourceBarrier | DiagnosedTypedSource, account: DataflowAccount): Result<AnalysisBarrier> {
   const unit: UnitRequest = { query: "AnalyzeHostProgram", key: inputs.snapshot.source.input.packages.fingerprint };
   const setup = chargeResultEntries(account, 4);
   if (setup !== null) return analysisStop(setup, unit);
@@ -68,7 +82,6 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
   let projectedExits: Map<string, ProjectedExecutionProof> | null = null;
   const { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, declared } = typed.required;
   const bindingDependence = new Map<DefId, boolean>();
-  const exposedBodies = typed.exposure.bodies;
   const safety: Query<SourceSemanticInputs, BodyInstance, ErrorValue | null, SourceSemanticWitness, DeclaredSignatureErrorData> = {
     name: "safetyDiagnostics", keyData: instanceKey, answerPolicy: { kind: "refusal-only" },
     compute: (context, instance) => {
@@ -720,9 +733,10 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     }
   }
   if (errorValued) return refusedAfterConvergence();
+  if ("refusal" in typed) return typed.refusal;
   const diagnostics = typed.database.diagnostics();
   const entries: Execution[] = [];
-  for (const [body, mode] of exposedBodies) {
+  for (const [body, mode] of typed.exposure.bodies) {
     const read = chargeWork(account, 1);
     if (read !== null) return analysisStop(read, unit);
     if (mode === "parametric") {
