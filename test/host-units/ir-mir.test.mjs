@@ -653,7 +653,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
         const value = JSON.parse(input.text);
         const declarations = new Map(value.declarations);
         const owners = new Map(value.bodyOwners);
-        const context = { limits: value.limits, source: value.source, requiredEntries: value.requiredEntries,
+        const context = { selectedNativeFacts: nativeFactsFixture(), limits: value.limits, source: value.source, requiredEntries: value.requiredEntries,
           bodyOf: () => null, types: value.types, declarationOf: definition => {
           assert.equal(declarations.has(definition), true, `fixture declared lookup ${definition}`);
           return declarations.get(definition);
@@ -1286,7 +1286,7 @@ test("MIR selected header roots retain their occurrence and exclude separately-o
   assert.equal(nodes.get(parameter.id).bodies.has(initializer), true, "the actual placed initializer identity stays on its header");
   assert.equal(control.sourceNodes({ ...source, params: [parameter, parameter] }, texts, preparationMeter(), false).nodes.size, nodes.size,
     "the same canonical object can be reached twice without a second occurrence");
-  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter, false)] }, texts, preparationMeter()),
+  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter)] }, texts, preparationMeter(), false),
     /conflicting syntax occurrences/);
 });
 
