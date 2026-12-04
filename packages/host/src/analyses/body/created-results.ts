@@ -63,7 +63,8 @@ function isImmutableAt(body: BodyId, producer: Producer | undefined): boolean {
 export function isCalleeValueProducer(summary: Summary, producer: Producer | undefined): boolean {
   if (summary.key.kind !== "body") return false;
   const body = summary.key.execution.instance.body;
-  return isCreatedAt(body, producer) || isImmutableAt(body, producer);
+  return isCreatedAt(body, producer) || isImmutableAt(body, producer)
+    || producer?.kind === "code-value" && producer.path === null && producer.at.body === body;
 }
 
 export function createdCompletionSource<Exit extends Completion>(deps: BodyRoundDeps, call: Call, summary: Summary,

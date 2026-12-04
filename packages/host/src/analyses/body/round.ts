@@ -31,8 +31,8 @@ import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./pr
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
-import { appliedOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
-import type { ReferenceRead } from "./value-flow.js";
+import { appliedOrigins, codeValueOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
+import type { ReadCodeValue, ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { callExitAssigned, cellMustAtExit, initializationError, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
 import type { PlacedInitializationRead, UninitializedRead } from "./initialization.js";
@@ -1117,9 +1117,35 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return null;
       });
   };
+  let callableOrigins: Map<BlockId, Map<number, OriginsId>> | null = null;
+  const codeValue: ReadCodeValue = (statement, block, position) => {
+    const read = chargeWork(account, 2);
+    if (read !== null) return read;
+    const points = callableOrigins?.get(block);
+    const existing = points?.get(position);
+    if (existing !== undefined) return existing;
+    const fields = chargeWork(account, 3);
+    if (fields !== null) return fields;
+    const value = statement.value;
+    if (value.kind !== "closure" || value.captures.length !== 0 || value.instance.bindings.kind !== "parametric"
+      || deps.nativeFacts.captureFreeCallableCreation !== "native-value" || statement.tir.body !== tir.body
+      || mir.blocks[block]?.statements[position] !== statement)
+      return bodyFrontier("A native code Origin requires its actual capture-free closure formation.");
+    const growth = admitRelations(2, 2) ?? chargeResultEntries(account, 3 + (points === undefined ? 2 : 0) + (callableOrigins === null ? 1 : 0));
+    if (growth !== null) return growth;
+    const producer = producerId(producers.length);
+    const bound = boundProducerId(boundProducers.length);
+    producers.push({ id: producer, path: null, kind: "code-value", at: statement.tir, block, statement: position, creator: value.instance.body });
+    boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+    const origins = codeValueOrigins(deps, values.value, bound, admitUnion);
+    if (typeof origins !== "number") return origins;
+    if (points === undefined) (callableOrigins ??= new Map()).set(block, new Map([[position, origins]]));
+    else points.set(position, origins);
+    return origins;
+  };
   const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
-    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, classAllocations,
+    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, codeValue, classAllocations,
     localFields, receiverFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
       const room = admitRelations(1, 2) ?? chargeResultEntries(account, 2);
       if (room !== null) return room;
@@ -1463,13 +1489,14 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       } else if (buildFacts && statement.kind === "assign") {
         const value = statement.value;
         const tuple = value.kind === "aggregate" && value.aggregate.kind === "tuple";
-        if (value.kind !== "use" && !tuple && (value.kind !== "unary" && value.kind !== "binary" && value.kind !== "convert"
+        if (value.kind !== "use" && value.kind !== "closure" && !tuple && (value.kind !== "unary" && value.kind !== "binary" && value.kind !== "convert"
           || value.operation.decision.kind !== "selected" || value.operation.decision.execution.kind !== "pure"))
           return bodyFrontier("BodyAnalysis requires the actual selected operation effect and Origins transport.");
         const place: Extract<MirOperand, { readonly kind: "place" }> = { kind: "place", place: statement.place };
         const local = rootSlot(mir, statement.place, storageSlots);
         const capture = capturedLocals.get(local);
-        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead, currentFields);
+        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
+          projections, referenceRead, currentFields, codeValue, block.id, position);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
         const storeWork = chargeResultEntries(account, 3);
@@ -1496,7 +1523,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           values: [{ source: statement.tir, origins: storedOrigins, reason: null }], boundaries: [] });
       }
       if (buildFacts && statement.kind !== "assign" && (hasReference || hasOptional)) {
-        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots, projections, referenceRead, currentFields);
+        const transferred = transferValue(deps, input, constantOrigins, initialOrigins, currentOrigins, statement, arrays, storageSlots,
+          projections, referenceRead, currentFields, codeValue, block.id, position);
         if (transferred.kind !== "complete") return transferred;
         currentOrigins = transferred.value;
       }

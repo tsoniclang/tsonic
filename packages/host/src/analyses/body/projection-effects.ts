@@ -130,13 +130,20 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
 type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation;
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
+export function referenceViewKind(value: Extract<ReferenceCopy["statement"]["value"], { readonly kind: "convert" }>,
+  to: TyId): "interface-view" | "callable" | null {
+  if (value.to !== to) return null;
+  const selected = value.operation.decision;
+  if (selected.kind !== "selected" || selected.execution.kind !== "pure") return null;
+  const { operation } = selected;
+  if (operation.kind !== "conversion" || operation.to !== to || operation.embedding.kind !== "conversion"
+    || operation.embedding.check.kind !== "none") return null;
+  const { conversion } = operation.embedding;
+  return conversion === "interface-view" || conversion === "callable" ? conversion : null;
+}
+
 export function interfaceReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
-  if (value.kind !== "convert" || value.to !== to || value.operation.decision.kind !== "selected"
-    || value.operation.decision.execution.kind !== "pure") return null;
-  const operation = value.operation.decision.operation;
-  return operation.kind === "conversion" && operation.to === to && operation.embedding.kind === "conversion"
-    && operation.embedding.conversion === "interface-view" && operation.embedding.check.kind === "none"
-    ? value.operand : null;
+  return value.kind === "convert" && referenceViewKind(value, to) === "interface-view" ? value.operand : null;
 }
 
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {

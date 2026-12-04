@@ -14,7 +14,7 @@ import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
-import { interfaceReferenceOperand } from "./projection-effects.js";
+import { referenceViewKind } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
@@ -32,6 +32,7 @@ export interface CurrentValues {
 export type ValueState = CurrentValues | null;
 
 export type ArrayOrigins = ReadonlyMap<BlockId, OriginsId> | null;
+export type ReadCodeValue = (statement: Extract<MirStatement, { readonly kind: "assign" }>, block: BlockId, position: number) => OriginsId | DataflowStop;
 
 export interface PreparedReferenceOrigins {
   readonly arrayStages: ArrayOrigins;
@@ -321,7 +322,8 @@ export function operandOrigins(input: BodyRoundInput, constants: readonly Origin
 
 export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, constants: readonly OriginsId[],
   initial: readonly OriginsId[], state: readonly OriginsId[], statement: MirStatement, arrays: ArrayOrigins,
-  slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState):
+  slots: StorageSlots, fields: HeldProjections | null, reference: ReferenceRead | null, projected: ProjectedState,
+  codeValue: ReadCodeValue, block: BlockId, position: number):
   DataflowResult<readonly OriginsId[]> {
   const prior = accountFailure(deps.account);
   if (prior !== null) return prior;
@@ -346,20 +348,31 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
         return { kind: "complete", value: next };
       }
     }
+    if (statement.value.kind === "closure") {
+      const selected = codeValue(statement, block, position);
+      if (typeof selected !== "number") return selected;
+      next[local] = selected;
+      return { kind: "complete", value: next };
+    }
     let operand = statement.value.kind === "use" ? statement.value.operand : null;
     if (statement.value.kind !== "use") {
       const storage = requirePresent(input.mir.places[statement.place], { owner: "analyses/body", query: null, origin: statement.origin,
         message: "An executing assignment retains its selected place storage." });
-      const view = interfaceReferenceOperand(statement.value, storage.storage);
-      if (view !== null) {
-        const admitted = chargeWork(deps.account, 1);
-        if (admitted !== null) return admitted;
-        if (deps.nativeFacts.interfaceReferenceView !== "preserve-reference" || view.kind !== "place")
-          return bodyFrontier("An interface view requires its actual selected reference operand.");
-        const origins = operandOrigins(input, constants, state, view, slots, fields, reference, projected);
-        if (typeof origins !== "number") return origins;
-        next[local] = origins;
-        return { kind: "complete", value: next };
+      const value = statement.value;
+      if (value.kind === "convert") {
+        const view = referenceViewKind(value, storage.storage);
+        if (view !== null) {
+          const admitted = chargeWork(deps.account, view === "callable" ? 2 : 1);
+          if (admitted !== null) return admitted;
+          const operand = value.operand;
+          if (operand.kind !== "place" || view === "interface-view" && deps.nativeFacts.interfaceReferenceView !== "preserve-reference")
+            return bodyFrontier(view === "interface-view" ? "An interface view requires its actual selected reference operand."
+              : "A callable view requires its actual selected operand and compatible result storage.");
+          const origins = operandOrigins(input, constants, state, operand, slots, fields, reference, projected);
+          if (typeof origins !== "number") return origins;
+          next[local] = origins;
+          return { kind: "complete", value: next };
+        }
       }
       const kind = valueKind(deps, storage.storage);
       const stopped = accountFailure(deps.account);
@@ -429,6 +442,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   reachable: readonly boolean[], admit: AdmitOrigins,
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, tracked: ReadonlySet<number>, calls: ReadonlyMap<BlockId, SelectedCall> | null,
   transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, project: ReadAppliedValue<ProjectedState>,
+  codeValue: ReadCodeValue,
   slots: StorageSlots = null, staticCallees: StaticCalleeCells | null = null, cellSlots: readonly number[] = [], fields: HeldProjections | null = null,
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null,
@@ -514,7 +528,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
     statement: (statement, state, _account, block, position) => {
       if (state === null) return state;
       const held = state.projected ?? null;
-      const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference, held);
+      const next = transferValue(deps, input, constants, initial, state.origins, statement, prepared?.arrayStages ?? null, slots, fields, reference, held,
+        codeValue, block, position);
       if (next.kind !== "complete") return state;
       const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
       if (admission !== null) return state;
@@ -789,7 +804,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   captures: ReadonlyMap<BlockId, readonly CallCaptureTransport[]>, cells: readonly number[], calls: ReadonlyMap<BlockId, SelectedCall> | null,
   slots: StorageSlots, staticCallees: StaticCalleeCells | null, fields: HeldProjections | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, reference: ReferenceRead | null,
-  project: ReadAppliedValue<ProjectedState>,
+  project: ReadAppliedValue<ProjectedState>, codeValue: ReadCodeValue,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
   incomingFields: ProjectedState, openResult: ResultOrigins | null = null): DataflowResult<FlowSolution<ValueState>> {
   const work = chargeWork(deps.account, 1 + cells.length) ?? chargeResultEntries(deps.account, 4 + cells.length);
@@ -799,7 +814,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   if (trackedReceiver !== null) return trackedReceiver;
   const problem = valueProblem(deps, input, arena, values, constants, initial, { origins: boundary, contents: new Set(),
     ...(incomingFields === null ? {} : { projected: incomingFields }) },
-    reachable, admit, captures, tracked, calls, transport, prepared, immutable, project, slots, staticCallees, cells, fields, objectValues, reference,
+    reachable, admit, captures, tracked, calls, transport, prepared, immutable, project, codeValue, slots, staticCallees, cells, fields, objectValues, reference,
     classAllocations, projected, openResult);
   return solve(input.mir, input.execution.provided, problem, deps.account);
 }

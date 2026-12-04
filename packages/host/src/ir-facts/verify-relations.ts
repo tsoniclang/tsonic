@@ -4,7 +4,7 @@ import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
-import type { KeyData, LibraryExportIdentity, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { BlockId, BodyId, KeyData, LibraryExportIdentity, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
@@ -15,7 +15,7 @@ import type {
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
   CallResultOrigin, EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
-  RelationalArena, RelationalOwner, RelationalSite,
+  Producer, RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 
@@ -36,6 +36,15 @@ export const compareNumbers = (left: number, right: number): number => {
 export function completionIdentity(at: NodeRef, exit: CallResultOrigin["exit"], callee: CallResultOrigin["callee"]): readonly (string | number | null)[] {
   return callee.kind === "accessor" ? [at.body, at.node, exit, callee.kind, callee.definition, callee.role, callee.block]
     : [at.body, at.node, exit, callee.kind, callee.kind === "direct" ? callee.definition : null];
+}
+
+type CodeValueIdentity = readonly [BodyId, NodeId, BlockId, number, BodyId];
+export function codeValueIdentity(account: DataflowAccount,
+  producer: Extract<Producer, { readonly kind: "code-value" }>): DataflowResult<CodeValueIdentity> {
+  const read = chargeWork(account, 6) ?? chargeResultEntries(account, 1);
+  if (read !== null) return read;
+  const { at, block, statement, creator } = producer;
+  return { kind: "complete", value: [at.body, at.node, block, statement, creator] };
 }
 
 export const fieldProjectionIdentityData: FieldProjectionIdentityData = member => {
@@ -287,18 +296,26 @@ export const verifyRelationalArena = (
     canonical = context.arenaOf(owner);
     return accountFailure(account);
   };
+  let selectedGraph: MirBody | null | undefined;
+  const readGraph = (): DataflowStop | null => {
+    if (selectedGraph !== undefined) return null;
+    const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
+    if (execution === null) { selectedGraph = null; return null; }
+    const actual = selectedMirBody(execution, context, account);
+    if (actual.kind !== "complete") return actual;
+    selectedGraph = actual.value;
+    return null;
+  };
   let literalTexts: ReadonlySet<string> | null | undefined;
   const readLiteralTexts = (): DataflowStop | null => {
     if (literalTexts !== undefined) return null;
-    const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
-    if (execution === null) { literalTexts = null; return null; }
-    const actual = selectedMirBody(execution, context, account);
-    if (actual.kind !== "complete") return actual;
-    if (actual.value === null) { literalTexts = null; return null; }
+    const stopped = readGraph();
+    if (stopped !== null) return stopped;
+    if (selectedGraph == null) { literalTexts = null; return null; }
     const allocation = chargeResultEntries(account, 1);
     if (allocation !== null) return allocation;
     const texts = new Set<string>();
-    const { constants } = actual.value;
+    const { constants } = selectedGraph;
     const readType = (type: number) => chargeWork(account, 1) === null ? context.types.terms[type] : null;
     for (let position = 0; position < constants.length; position += 1) {
       const step = chargeWork(account, 1);
@@ -398,6 +415,48 @@ export const verifyRelationalArena = (
     let identity: KeyData;
     let allocation: RelationalSiteData | null = null;
     switch (producer.kind) {
+      case "code-value": {
+        const offered = codeValueIdentity(account, producer);
+        if (offered.kind !== "complete") return offered;
+        const [body, node, block, statement, creator] = offered.value;
+        const qualify = chargeWork(account, body.length + creator.length);
+        if (qualify !== null) return qualify;
+        identity = offered.value;
+        const stopped = readGraph();
+        if (stopped !== null) return stopped;
+        const blockRead = chargeWork(account, 1);
+        if (blockRead !== null) return blockRead;
+        const position = selectedGraph != null && validIndex(block, selectedGraph.blocks.length) ? selectedGraph.blocks[block] : undefined;
+        const statementRead = position?.id === block ? chargeWork(account, 1) : null;
+        if (statementRead !== null) return statementRead;
+        const actual = position?.id === block && validIndex(statement, position.statements.length) ? position.statements[statement] : undefined;
+        const value = actual?.kind === "assign" ? actual.value : null;
+        if (producer.path !== null || actual?.tir.body !== body || actual.tir.node !== node || value?.kind !== "closure"
+          || value.instance.body !== creator || value.instance.bindings.kind !== "parametric" || value.captures.length !== 0) {
+          const failure = report("producer-resolves", site, "A code value must retain the exact qualified native closure formation in its execution.");
+          if (failure !== null) return failure;
+          break;
+        }
+        const lookup = readCanonical() ?? chargeWork(account, 1);
+        if (lookup !== null) return lookup;
+        const expected = canonical?.producers[index];
+        if (expected === producer) break;
+        let matches = false;
+        if (expected?.kind === "code-value" && expected.id === index && expected.path === null) {
+          const earned = codeValueIdentity(account, expected);
+          if (earned.kind !== "complete") return earned;
+          const [originalBody, originalNode, originalBlock, originalStatement, originalCreator] = earned.value;
+          const compare = chargeWork(account, body.length + originalBody.length + creator.length + originalCreator.length);
+          if (compare !== null) return compare;
+          matches = originalBody === body && originalNode === node && originalBlock === block
+            && originalStatement === statement && originalCreator === creator;
+        }
+        if (!matches) {
+          const failure = report("producer-resolves", site, "A code value must retain its actual reached row in the independently supplied arena.");
+          if (failure !== null) return failure;
+        }
+        break;
+      }
       case "immutable-string": {
         const read = chargeWork(account, 1);
         if (read !== null) return read;

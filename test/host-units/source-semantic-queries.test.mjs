@@ -2223,6 +2223,101 @@ test("a native method settles its callback formal before its body and lowers the
   assert.equal(verifyMir(crossed, context).violations.some(row => row.rule === "capture-location-exact"), true);
 });
 
+test("a native code value keeps its actual creator through argument transport without activation", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { printFacts, parseFacts, verifyFacts } = await import("../../packages/host/dist/ir-facts/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      bind<U>(callback: (value: T) => U): T { return this.value; }
+    }
+    function carry(): Native {
+      new Tagged(choose(3)).bind(value => value + 1);
+      return new Tagged(choose(4)).bind(value => value + 2);
+    }
+    export function run(): Native { return carry(); }
+  `, true, ["run"]);
+  const native = input.snapshot.nativeFacts;
+  const snapshot = { ...input.snapshot, nativeFacts: { ...native, captureFreeCallableCreation: "native-value",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...native.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
+    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
+  const selected = { ...input, snapshot };
+  const capture = captureSourceBarrier(selected);
+  assert.equal(capture.kind, "ok", capture.diagnostics[0]?.message);
+  const account = createAccount(selected.limits.dataflow);
+  const typed = typeSourceBarrier(selected, capture.value, account);
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const analysis = analyzeTypedSource(selected, typed.value, account);
+  assert.equal(analysis.kind, "ok", analysis.diagnostics[0]?.message);
+  const { facts, verification } = analysis.value;
+  const caller = [...facts.values()].find(row => verification.tirBody(row.execution.instance).owner.endsWith(";carry]"));
+  const graph = verification.mirBody(caller.execution.instance);
+  const parsed = parseFacts(printFacts(caller));
+  assert.equal(parsed.kind, "parsed");
+  const decoded = parsed.value;
+  const verify = value => verifyFacts(value, graph, verification, createAccount(selected.limits.dataflow));
+  assert.deepEqual(verify(decoded), { kind: "complete", violations: [] });
+  const creators = decoded.arena.producers.filter(row => row.kind === "code-value");
+  assert.equal(creators.length, 2);
+  assert.notEqual(creators[0].creator, creators[1].creator);
+  const calls = decoded.origins.activations.filter(row =>
+    verification.tirBody(row.activation).owner.endsWith("/bind]")).sort((first, second) => first.point.block - second.point.block);
+  assert.equal(calls.length, 2);
+  const formations = creators.toSorted((first, second) => first.block - second.block);
+  for (const [index, code] of formations.entries()) {
+    const actual = graph.blocks[code.block].statements[code.statement];
+    assert.equal(actual.kind, "assign");
+    assert.deepEqual(actual.tir, code.at);
+    assert.deepEqual(actual.value, { kind: "closure", captures: [], instance: { body: code.creator, bindings: { kind: "parametric" } } });
+    const bound = decoded.arena.boundProducers.find(row => row.producer === code.id);
+    const call = calls[index];
+    const argument = decoded.arena.contexts[call.context].arguments[0];
+    assert.equal(argument.kind, "provided");
+    assert.deepEqual(decoded.arena.origins[argument.origins].producers, [bound.id]);
+    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === code.creator), false);
+  }
+  const replaced = (change) => ({ ...decoded, arena: { ...decoded.arena,
+    producers: decoded.arena.producers.map(row => row === creators[0] ? { ...row, ...change } : row) } });
+  for (const wrong of [{ creator: creators[1].creator }, { block: creators[1].block, statement: creators[1].statement }])
+    assert.equal(verify(replaced(wrong)).violations.some(row => row.rule === "producer-resolves"), true);
+  const swapped = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row => {
+    const peer = row === creators[0] ? creators[1] : row === creators[1] ? creators[0] : null;
+    return peer === null ? row : { ...peer, id: row.id };
+  }) } };
+  assert.equal(verify(swapped).violations.filter(row => row.rule === "producer-resolves").length, 2);
+  const observed = limits => {
+    const account = createAccount(limits);
+    const reads = [];
+    const candidate = { ...decoded, arena: { ...decoded.arena, producers: decoded.arena.producers.map(row =>
+      row === creators[0] ? { ...row, get creator() {
+        const { work, entries } = InvocationAccount.stateOf(account);
+        reads.push({ maximumWork: work, maximumResultEntries: entries });
+        return row.creator;
+      } } : row) } };
+    const outcome = verifyFacts(candidate, graph, verification, account);
+    return { account, candidate, outcome, reads };
+  };
+  const complete = observed(selected.limits.dataflow);
+  assert.deepEqual(complete.outcome, { kind: "complete", violations: [] });
+  assert.equal(complete.reads.length, 1);
+  for (const dimension of ["maximumWork", "maximumResultEntries"]) {
+    const cut = observed({ ...selected.limits.dataflow, [dimension]: complete.reads[0][dimension] - 1 });
+    assert.equal(cut.outcome, accountFailure(cut.account));
+    assert.equal(verifyFacts(cut.candidate, graph, verification, cut.account), cut.outcome);
+    assert.deepEqual(cut.reads, []);
+  }
+  assert.equal(analyzeHostProgram(selected).kind, "ok");
+});
+
 test("a checked union keeps its exact type through an unchanged template return", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

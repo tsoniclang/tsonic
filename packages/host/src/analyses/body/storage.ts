@@ -195,6 +195,9 @@ export function statementOperands(statement: MirStatement): readonly MirOperand[
   switch (value.kind) {
     case "use": case "unary": case "convert": return [value.operand];
     case "binary": return [value.left, value.right];
+    case "closure":
+      if (value.captures.length === 0 && value.instance.bindings.kind === "parametric") return [];
+      return bodyFrontier("BodyAnalysis needs the actual capture and backing producer for this closure formation.");
     case "aggregate":
       if (value.aggregate.kind === "tuple") return value.aggregate.elements;
       return bodyFrontier("BodyAnalysis needs the actual aggregate, capture or backing producer for this operation.");

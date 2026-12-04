@@ -4332,7 +4332,8 @@ test("optional value transfer rejects an unselected or unsupported replacement o
   const constants = initializer.mir.constants.map(() => 0);
   const input = { mir: initializer.mir };
   const call = value => transferValue({ types, typeOf: type => types.terms[type], account: createAccount(limits) }, input,
-    constants, state, state, { ...defaultValue, value }, null, null, null, null, null);
+    constants, state, state, { ...defaultValue, value }, null, null, null, null, null,
+    () => assert.fail("An optional conversion does not form a code value."), 0, 0);
   const value = defaultValue.value;
   assert.throws(() => call({ ...value, kind: "unary" }), /actual selected optional value conversion/);
   assert.throws(() => call({ ...value, to: value.operation.decision.operation.from }), /actual selected absent or present optional conversion/);
@@ -5277,7 +5278,8 @@ test("the direct least round evaluates its supplied argument without applying ei
     indexedOrigins(current, pair.facts.arena.origins), [], initial, boundary, current.input.mir.blocks.map(() => true),
     () => null, new Map(), new Set([0, 1]), new Map([[point.block, least]]), null, null,
     () => assert.fail("A least call has no immutable completion."),
-    () => assert.fail("A least call does not project any formal."));
+    () => assert.fail("A least call does not project any formal."),
+    () => assert.fail("A least call does not form a code value."));
   const noContinuation = { ...operation, get destination() { assert.fail("a least value edge cannot apply a selected destination"); },
     get unwind() { assert.fail("a least value edge cannot apply an unwind effect"); } };
   assert.deepEqual(effects.terminator(noContinuation, boundary, account, point.block), []);
@@ -5660,7 +5662,8 @@ test("the canonical reference lattice compares values, pays joins and treats unr
     valueProblem({ ...current.deps, account }, current.input, pair.facts.arena, values, [], initial, boundary, reachable, admit, new Map(),
       new Set([0, 1]), new Map([[point.block, answer]]), null, null,
       () => ({ kind: "complete", value: null }),
-      () => assert.fail("This summary provides only root values."));
+      () => assert.fail("This summary provides only root values."),
+      () => assert.fail("A reference operation does not form a code value."));
   const problem = make();
   const lattice = problem.lattice;
   assert.equal(lattice.equals(boundary, boundary, createAccount(limits)), true);
@@ -5707,7 +5710,8 @@ test("the canonical reference lattice compares values, pays joins and treats unr
       assert.equal(kernel.lattice.join(unread, [], account), unread);
       assert.equal(transferValue({ ...current.deps, account }, new Proxy({}, {
         get() { assert.fail("No transfer input after stop."); },
-      }), [], [], unread, {}, null, null, null, null, null), stop);
+      }), [], [], unread, {}, null, null, null, null, null,
+      () => assert.fail("No code value read after stop."), 0, 0), stop);
     }
     assert.equal(complete, true);
   }
@@ -5763,7 +5767,8 @@ test("real many-slot joins and immediate callee exit contents use one linear pai
     const make = account => valueProblem({ ...current.deps, account }, current.input, pair.facts.arena, values, [], origins, state,
       current.input.mir.blocks.map(() => true), () => null, contexts, new Set(locals), new Map([[block.id, summary]]), null, null,
       () => ({ kind: "complete", value: null }),
-      () => assert.fail("A location capture is not a projected parameter."));
+      () => assert.fail("A location capture is not a projected parameter."),
+      () => assert.fail("A location capture does not form a code value."));
     const expected = new Set(locals);
     const length = origins.length;
     const joinWork = 3 * length + count + 1;
@@ -6093,7 +6098,8 @@ test("selected reference-call helpers keep genuine unsupported inputs explicit a
     /selected call-result representation/);
   assert.throws(() => transferValue(current.deps, current.input, [], initial, state,
     { kind: "assign", place: operation.destination, tir: operation.tir, origin: operation.origin,
-      value: { kind: "convert", operand: operation.arguments[0].operand } }, null, null, null, null, null), /reference operation value producer/);
+      value: { kind: "convert", operand: operation.arguments[0].operand } }, null, null, null, null, null,
+    () => assert.fail("A reference conversion does not form a code value."), point.block, 0), /reference operation value producer/);
 });
 
 test("a direct reference throw carries its original value through cleanup unless the finalizer returns", async () => {

@@ -330,6 +330,8 @@ const producer = (writer: Writer, value: Producer): void => {
     ["path", () => nullable(writer, value.path, item => identity(writer, "path", item))]];
   switch (value.kind) {
     case "allocation": fields.push(["at", () => site(writer, value.at)]); break;
+    case "code-value": fields.push(["at", () => nodeRef(writer, value.at)], ["block", () => identity(writer, "b", value.block)],
+      ["statement", () => scalar(writer, value.statement)], ["creator", () => identity(writer, "body", value.creator)]); break;
     case "immutable-string": fields.push(["text", () => scalar(writer, value.text)]); break;
     case "parameter": case "capture": fields.push(["index", () => scalar(writer, value.index)]); break;
     case "receiver": break;
