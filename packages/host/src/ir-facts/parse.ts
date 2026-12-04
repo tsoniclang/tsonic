@@ -1226,7 +1226,7 @@ const projection: Decode<Projection> = (state, input) => then(label(input, ["fie
       finishRecord<Projection>(state, values, { kind: "deref" }));
   }
 });
-const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","parameter","receiver","capture","local","shared","cell-content","suspension-input","call-result"]), kind => {
+const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","parameter","receiver","capture","local","shared","cell-content","suspension-input","call-completion"]), kind => {
   switch (kind) {
     case "allocation": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
@@ -1264,21 +1264,22 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "at", nodeRef), at =>
       then(readField(state, values, "channel", (state, input) => literal(state, input, ["sent","return","thrown"])), channel =>
         finishRecord<Producer>(state, values, { kind, id, path, at, channel }))))));
-    case "call-result": return then(fields(state, input, kind), values =>
+    case "call-completion": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
       then(readField(state, values, "at", nodeRef), at =>
+      then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
         readField(state, values, "callee", (state, input) =>
           then(label(input, ["direct","indirect"]), calleeKind =>
             then(fields(state, input, calleeKind), callee => {
               switch (calleeKind) {
                 case "direct": return then(readField(state, callee, "definition", definition), definition =>
                   then(finishRecord(state, callee, definition), selected =>
-                    finishRecord<Producer>(state, values, { kind, id, path, at, callee: { kind: calleeKind, definition: selected } })));
+                    finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind, definition: selected } })));
                 case "indirect": return then(finishRecord(state, callee, null), () =>
-                  finishRecord<Producer>(state, values, { kind, id, path, at, callee: { kind: calleeKind } }));
+                  finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind } }));
               }
-            })))))));
+            }))))))));
   }
 });
 

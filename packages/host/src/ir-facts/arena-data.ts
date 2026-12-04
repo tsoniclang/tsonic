@@ -41,7 +41,7 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "shared"; readonly definition: DefId }
   | { readonly kind: "cell-content"; readonly cell: number; readonly phase: "entry" | "uncontrolled" }
   | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly channel: "sent" | "return" | "thrown" }
-  | { readonly kind: "call-result"; readonly at: NodeRef;
+  | { readonly kind: "call-completion"; readonly at: NodeRef; readonly exit: "return" | "unwind";
       readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" } }
 );
 

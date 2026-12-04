@@ -425,8 +425,8 @@ export const verifyRelationalArena = (
         identity = [at.body, at.node, producer.channel];
         break;
       }
-      case "call-result": {
-        const work = chargeWork(account, 1);
+      case "call-completion": {
+        const work = chargeWork(account, 2);
         if (work !== null) return work;
         const at = producer.at;
         const stop = checkSite({ kind: "node", at: { kind: "body", value: at } });
@@ -434,9 +434,36 @@ export const verifyRelationalArena = (
         const callee = producer.callee;
         const kind = callee.kind;
         const definition = kind === "direct" ? callee.definition : null;
-        identity = [at.body, at.node, kind, definition];
+        const exit = producer.exit;
+        identity = [at.body, at.node, exit, kind, definition];
         if (definition !== null && !context.definitionExists(definition)) {
           { const stop = report("producer-resolves", site, "A direct call-result producer must retain its actual callee declaration."); if (stop !== null) return stop; }
+        }
+        if (previousFindings !== violations.length) break;
+        const lookup = readCanonical();
+        if (lookup !== null) return lookup;
+        if (canonical === undefined || canonical === null || canonical === arena) break;
+        const compare = chargeWork(account, 2);
+        if (compare !== null) return compare;
+        const expected = canonical.producers[index];
+        if (expected === producer) break;
+        let matches = false;
+        if (expected?.kind === "call-completion" && expected.id === index) {
+          const qualified = chargeWork(account, 2);
+          if (qualified !== null) return qualified;
+          const position = expected.at;
+          const expectedCallee = expected.callee;
+          const expectedDefinition = expectedCallee.kind === "direct" ? expectedCallee.definition : null;
+          const width = chargeWork(account, at.body.length + position.body.length
+            + (definition?.length ?? 0) + (expectedDefinition?.length ?? 0));
+          if (width !== null) return width;
+          matches = expected.exit === exit && expected.path === producer.path
+            && position.body === at.body && position.node === at.node
+            && expectedCallee.kind === kind && expectedDefinition === definition;
+        }
+        if (!matches) {
+          const finding = report("producer-resolves", site, "A call value retains its actual selected call and completion in this relational arena.");
+          if (finding !== null) return finding;
         }
         break;
       }

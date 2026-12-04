@@ -321,9 +321,9 @@ const producer = (writer: Writer, value: Producer): void => {
     case "shared": fields.push(["definition", () => identity(writer, "def", value.definition)]); break;
     case "cell-content": fields.push(["cell", () => identity(writer, "cell", value.cell)], ["phase", () => scalar(writer, value.phase)]); break;
     case "suspension-input": fields.push(["at", () => nodeRef(writer, value.at)], ["channel", () => scalar(writer, value.channel)]); break;
-    case "call-result": {
+    case "call-completion": {
       const callee = value.callee;
-      fields.push(["at", () => nodeRef(writer, value.at)], ["callee", () => record(writer, callee.kind,
+      fields.push(["at", () => nodeRef(writer, value.at)], ["exit", () => scalar(writer, value.exit)], ["callee", () => record(writer, callee.kind,
         callee.kind === "direct" ? [["definition", () => identity(writer, "def", callee.definition)]] : [])]); break;
     }
   }

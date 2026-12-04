@@ -15,8 +15,8 @@ import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from ".
 import { valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
-import type { CreatedReturn, ProjectedReceiverCall } from "./created-results.js";
-import { admitCreatedReturn, isCreatedProducer } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall } from "./created-results.js";
+import { admitCreatedCompletion, isCreatedProducer } from "./created-results.js";
 import { selectedSourceApplication } from "./source.js";
 
 export type CallCaptureTransport = { readonly place: PlaceId } & (
@@ -371,7 +371,7 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   summary: Summary, arena: RelationalArena, context: ValueContextId,
   entries: readonly ValueEntryBinding[], cells: SummaryApplicationInput["cells"],
   onProjectionEffect: (access: "read" | "write", subject: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number]) => DataflowStop | null,
-  createdReturn: CreatedReturn | null): DataflowResult<AppliedSummary> {
+  createdReturn: CreatedReturn | null, createdUnwind: CreatedCompletion<"unwind"> | null): DataflowResult<AppliedSummary> {
   const admission = chargeWork(deps.account, 2) ?? chargeResultEntries(deps.account, 24);
   if (admission !== null) return admission;
   if (summary.arena.cells.length !== cells.length)
@@ -388,13 +388,19 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   const value = applied.value;
   const inspection = chargeWork(deps.account, 16);
   if (inspection !== null) return inspection;
-  if ((value.result.callee.length !== 0 && createdReturn === null) || value.thrown.callee.length !== 0)
-    return frontier(operation, "BodyAnalysis requires the actual Origins result and thrown-value binding of this call.");
-  if (createdReturn !== null) for (const created of value.result.callee) {
-    const accepted = admitCreatedReturn(deps, createdReturn, summary, created, at, context);
-    if (typeof accepted !== "boolean") return accepted;
-    if (!accepted) return frontier(operation, "A created reference result must retain its actual completed caller application.");
-  }
+  const checkCompletion = (exit: "return" | "unwind", proof: CreatedCompletion<"return" | "unwind"> | null,
+    origins: AppliedSummary["result"]): DataflowStop | null => {
+    if (proof === null) return origins.callee.length === 0 ? null
+      : frontier(operation, "BodyAnalysis requires the actual Origins result and thrown-value binding of this call.");
+    for (const created of origins.callee) {
+      const accepted = admitCreatedCompletion(deps, proof, exit, summary, created, at, context);
+      if (typeof accepted !== "boolean") return accepted;
+      if (!accepted) return frontier(operation, "A created reference completion retains its actual caller application and exit.");
+    }
+    return null;
+  };
+  const completion = checkCompletion("return", createdReturn, value.result) ?? checkCompletion("unwind", createdUnwind, value.thrown);
+  if (completion !== null) return completion;
   const effects = value.events.length + value.concurrentWrites.length
     + value.callbacks.length + value.backing.length;
   if (effects !== 0)
@@ -442,8 +448,10 @@ export function applyScalarCall(deps: BodyRoundDeps, input: BodyRoundInput,
   for (const retained of value.retention) {
     const work = chargeWork(deps.account, 1);
     if (work !== null) return work;
-    if (retained.into.kind === "return" && createdReturn !== null && retained.value.kind === "callee") {
-      const accepted = admitCreatedReturn(deps, createdReturn, summary, retained.value.value, at, context);
+    if (retained.value.kind === "callee" && (retained.into.kind === "return" || retained.into.kind === "throw")) {
+      const exit = retained.into.kind === "return" ? "return" : "unwind";
+      const proof = exit === "return" ? createdReturn : createdUnwind;
+      const accepted = proof !== null && admitCreatedCompletion(deps, proof, exit, summary, retained.value.value, at, context);
       if (typeof accepted !== "boolean") return accepted;
       if (accepted) continue;
     }
@@ -536,8 +544,8 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   arena: RelationalArena, readValue: (operand: MirOperand) => OriginsId | DataflowStop,
   captures: readonly CallCaptureTransport[], statics: StaticCalleeCells | null, objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null,
   createdReturn: CreatedReturn | null, project: ReadAppliedValue<State>, state: State,
-  receiverFields: ProjectedReceiverCall | null): DataflowResult<CallValueEffects> {
-  let usePrimitiveContents = receiverFields === null;
+  receiverFields: ProjectedReceiverCall | null, createdUnwind: CreatedCompletion<"unwind"> | null): DataflowResult<CallValueEffects> {
+  let usePrimitiveContents = receiverFields === null && createdUnwind === null;
   if (operation.destination !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
@@ -624,7 +632,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   const environment = callCaptureBindings(deps, operation, captures, readValue);
   if (environment.kind !== "complete") return environment;
   const caller = { ...arena, contexts: [...arena.contexts, { id: context, receiver, arguments: arguments_, captures: environment.value }] };
-  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn);
+  const applied = applyScalarCall(deps, input, operation, point, summary, caller, context, entries, cells, () => null, createdReturn, createdUnwind);
   if (applied.kind !== "complete") return applied;
   const output = chargeResultEntries(deps.account, 1);
   if (output !== null) return output;

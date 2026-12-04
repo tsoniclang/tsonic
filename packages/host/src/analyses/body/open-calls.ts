@@ -47,7 +47,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const source = summary.arena.boundaries[reference.boundary];
     const subject = source === undefined ? undefined : summary.arena.producers[source.subject];
     if (source?.id !== reference.boundary || source.kind !== "opaque-invocation" || source.owner !== null
-      || subject?.kind !== "shared" && subject?.kind !== "call-result")
+      || subject?.kind !== "shared" && subject?.kind !== "call-completion")
       return bodyFrontier("A call requires the actual subject transport for this open boundary.");
     if (input.mir.bindings.kind !== "instantiated") return bodyFrontier("An executed call retains the caller's actual concrete binding environment.");
     const room = admit(previous === undefined ? 2 : 1, 1)
@@ -56,9 +56,9 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     let rows = previous;
     if (rows === undefined) {
       const id = producerId(producers.length);
-      const callee: Extract<Producer, { readonly kind: "call-result" }>["callee"] = operation.callee.kind === "direct"
+      const callee: Extract<Producer, { readonly kind: "call-completion" }>["callee"] = operation.callee.kind === "direct"
         ? { kind: "direct", definition: operation.callee.resolution.decision.api.declaration } : { kind: "indirect" };
-      producers.push({ id, kind: "call-result", path: null, at: operation.tir, callee });
+      producers.push({ id, kind: "call-completion", path: null, at: operation.tir, exit: "return", callee });
       rows = { subject: id, ids: [], mapped: new Map() };
       calls ??= new Map();
       calls.set(operation, rows);

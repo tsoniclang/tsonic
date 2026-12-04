@@ -192,7 +192,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       const allocation = producer?.kind === "allocation" && producer.at.kind === "node" && producer.at.node.kind === "body"
         ? producer.at.node.value : null;
       if (call.callee.kind === "construction") return producer?.path === null && allocation?.body === call.tir.body && allocation.node === call.tir.node;
-      const origin = allocation ?? (producer?.kind === "call-result" ? producer.at : null);
+      const origin = allocation ?? (producer?.kind === "call-completion" && producer.exit === "return" ? producer.at : null);
       if (producer?.path !== null || origin?.body !== call.tir.body) return false;
       for (const block of mir.blocks) {
         const work = chargeWork(account, 1);
@@ -284,7 +284,8 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       if (work !== null) return work;
       const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
       const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
-      return producer?.kind === "call-result" && producer.path === null && producer.at.body === call.tir.body && producer.at.node === call.tir.node;
+      return producer?.kind === "call-completion" && producer.exit === "return"
+        && producer.path === null && producer.at.body === call.tir.body && producer.at.node === call.tir.node;
     });
   };
   for (let index = 0; index < arena.cells.length; index += 1) {
@@ -487,7 +488,7 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
       const read = chargeWork(account, 1);
       return read ?? { kind: "complete", value: producer.definition };
     }
-    case "allocation": case "cell-content": case "local": case "call-result": case "suspension-input": {
+    case "allocation": case "cell-content": case "local": case "call-completion": case "suspension-input": {
       const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
       if (read !== null) return read;
       if (producer.kind === "allocation") return { kind: "complete", value: relationalSiteData(producer.at) };
@@ -499,7 +500,7 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
       const at = producer.at;
       if (producer.kind === "suspension-input") return { kind: "complete", value: [at.body, at.node, producer.channel] };
       const callee = producer.callee;
-      return { kind: "complete", value: [at.body, at.node, callee.kind, callee.kind === "direct" ? callee.definition : null] };
+      return { kind: "complete", value: [at.body, at.node, producer.exit, callee.kind, callee.kind === "direct" ? callee.definition : null] };
     }
   }
 }

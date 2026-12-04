@@ -20,7 +20,7 @@ import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, 
 import type { OpenCallTransport, ReadCallBoundary } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
-import type { CreatedReturn, CreatedReturns, ProjectedReceiverCall } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall } from "./created-results.js";
 
 export interface CurrentValues {
   readonly origins: readonly OriginsId[];
@@ -36,6 +36,7 @@ export interface PreparedReferenceOrigins {
   readonly arrayStages: ArrayOrigins;
   readonly returns: CreatedReturns | null;
   readonly receiverCalls?: ReadonlyMap<BlockId, ProjectedReceiverCall>;
+  readonly unwinds?: ReadonlyMap<BlockId, CreatedCompletion<"unwind">>;
 }
 
 function withValues(state: ValueState | undefined, origins: readonly OriginsId[], contents: ReadonlySet<number>,
@@ -588,12 +589,13 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const destination = terminator.destination === null || terminator.callee.kind === "construction" && isFieldInitialization(input.mir, terminator.destination)
           ? null : rootSlot(input.mir, terminator.destination, slots);
         const createdReturn = prepared?.returns?.get(block) ?? null;
+        const createdUnwind = prepared?.unwinds?.get(block) ?? null;
         const receiverFields = prepared?.receiverCalls?.get(block) ?? null;
         const result = callValueEffects(deps, input, terminator, { block, statement: null }, selected,
           arena, operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, state.projected ?? null),
           terminator.callee.kind !== "body" ? [] : requirePresent(captures.get(block), { owner: "analyses/body", query: null,
             origin: terminator.origin, message: "A selected body call retains its actual slot-location inventory." }),
-          staticCallees, objectValues, createdReturn, project, state.projected ?? null, receiverFields);
+          staticCallees, objectValues, createdReturn, project, state.projected ?? null, receiverFields, createdUnwind);
         if (result.kind !== "complete") return outgoing;
         if (result.value.kind === "applied") {
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
@@ -613,7 +615,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             if (descriptor !== null) return outgoing;
             const exception = place === null ? null : rootSlot(input.mir, place, slots);
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "unwind", state, values, admit,
-              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, null, arena, receiverFields);
+              exception === null ? null : { local: exception, tracked: tracked.has(exception) }, boundary, createdUnwind?.producer ?? null, arena, receiverFields);
             if (applied.kind !== "complete") return outgoing;
             const updated = projected !== null && receiverFields !== null
               ? projected.apply(state.projected ?? null, receiverFields.receiver, receiverFields, result.value.value, arena, "unwind",
@@ -625,7 +627,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
             const incoming = projection === undefined ? applied : keepFields(applied.value, projection.value);
             if (incoming.kind !== "complete") return outgoing;
             if (unwind.kind === "carry") {
-              const origins = appliedOrigins(deps, values, result.value.value.thrown, admit, boundary, null);
+              const origins = appliedOrigins(deps, values, result.value.value.thrown, admit, boundary, createdUnwind?.producer ?? null);
               if (typeof origins === "number") carry(unwind.target, origins, incoming.value);
             } else edge(unwind.target, incoming.value);
           }

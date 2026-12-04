@@ -7606,6 +7606,109 @@ test("S-3 native throw retains the actual allocated class in the selected throwi
   assert.deepEqual(producer.at, { kind: "node", node: { kind: "body", value: allocation.tir } });
 });
 
+test("one selected call retains distinct created return and unwind references through a catch and rethrow", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { InvocationAccount } = await import("../../packages/host/dist/dataflow/account.js");
+  const { parseSummary, printSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
+  const input = await nativeInt32Input(fixture, `
+    class Failure { constructor(readonly code: Native) {} }
+    function choose(fail: boolean, normal: Native, thrown: Native): Failure {
+      if (fail) throw new Failure(thrown);
+      return new Failure(normal);
+    }
+    export function run(fail: boolean, normal: Native, thrown: Native): Failure {
+      try { return choose(fail, normal, thrown); } catch (error) { throw error; }
+    }
+  `, true, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const chapter = published.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const call = caller.mir.blocks.find(row => row.terminator.kind === "call").terminator;
+  assert.equal(call.unwind.kind, "handler");
+  assert.notEqual(call.unwind.exception, null);
+  const capture = captureSourceBarrier(input);
+  assert.equal(capture.kind, "ok");
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, capture.value, account);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok");
+  const selected = [...analysis.value.summaries.values()].map(row => row.value).find(row =>
+    row.key.kind === "body" && row.key.execution.instance.body === caller.instance.body);
+  const subject = (origins, exit) => {
+    const value = selected.arena.origins[origins];
+    assert.equal(value.kind, "complete");
+    assert.equal(value.includesAbsence, false);
+    assert.equal(value.producers.length, 1);
+    const producer = selected.arena.producers[selected.arena.boundProducers[value.producers[0]].producer];
+    assert.equal(producer.kind, "call-completion");
+    assert.equal(producer.exit, exit);
+    assert.deepEqual(producer.at, call.tir);
+    return producer.id;
+  };
+  const returned = subject(selected.result, "return");
+  const thrown = subject(selected.thrown, "unwind");
+  assert.notEqual(returned, thrown);
+  const wire = printSummary(selected);
+  const decoded = parseSummary(wire);
+  assert.equal(decoded.kind, "parsed");
+  assert.notEqual(parseSummary(wire.replace("call-completion(", "call-result(")).kind, "parsed");
+  assert.notEqual(parseSummary(wire.replace(', exit="unwind"', "")).kind, "parsed");
+  const verify = candidate => verifySummary(candidate, analysis.value.verification,
+    { account: createAccount(input.limits.dataflow), conditionRefusal });
+  assert.deepEqual(verify(decoded.value).violations, []);
+  const crossed = { ...decoded.value, arena: { ...decoded.value.arena, producers: decoded.value.arena.producers.map(row =>
+    row.id === returned ? { ...row, exit: "unwind" } : row.id === thrown ? { ...row, exit: "return" } : row) } };
+  const checked = verify(crossed);
+  assert.equal(checked.kind, "complete");
+  assert.deepEqual(checked.violations.filter(row => row.rule === "summary-finite" && row.site.kind === "producer"
+    && row.detail[0]?.value === "A call value retains its actual selected call and completion in this relational arena.")
+    .map(row => row.site.producer), [returned, thrown].sort((first, second) => first - second));
+  let opening = null;
+  let reads = 0;
+  const checkOpening = limits => {
+    const account = createAccount(limits);
+    const original = analysis.value.verification;
+    const context = { ...original, arenaOf: owner => {
+      const arena = original.arenaOf(owner);
+      if (arena !== selected.arena) return arena;
+      return { ...arena, producers: arena.producers.map(row => row.id !== returned ? row : {
+        ...row, get at() {
+          const state = InvocationAccount.stateOf(account);
+          opening ??= { work: state.work, entries: state.entries };
+          reads += 1;
+          return row.at;
+        },
+      }) };
+    } };
+    const result = verifySummary(decoded.value, context, { account, conditionRefusal });
+    return { account, result, context };
+  };
+  assert.deepEqual(checkOpening(input.limits.dataflow).result.violations, []);
+  assert.notEqual(opening, null);
+  assert.equal(reads > 0, true);
+  for (const [limit, dimension] of [
+    [{ maximumWork: opening.work - 1 }, "work"],
+    [{ maximumResultEntries: opening.entries - 1 }, "result-entries"],
+  ]) {
+    reads = 0;
+    const { account, result, context } = checkOpening({ ...input.limits.dataflow, ...limit });
+    assert.equal(result === accountFailure(account), true);
+    assert.equal(result.kind, "resource-limit");
+    assert.equal(result.dimension, dimension);
+    assert.equal(verifySummary(decoded.value, context, { account, conditionRefusal }) === result, true);
+    assert.equal(reads, 0);
+  }
+});
+
 for (const [operator, token, name, operand, expected] of [
   ["+", "PlusToken", "unary identity", 9007199254740993n, 9007199254740993n],
   ["~", "TildeToken", "complement", -9223372036854775808n, 9223372036854775807n],
