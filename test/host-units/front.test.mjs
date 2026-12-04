@@ -2936,7 +2936,12 @@ test("an applicable SDK receipt retains its actual overload position without fab
     assert.throws(() => convert(changed), /its actual selected invocation and callee/);
   }
   const selected = raw.types.candidates[0].candidates[0];
-  for (const [patch, message] of [[{ classArguments: [{}] }, "front: a call candidate must retain its actual class receiver"],
+  const crossed = checkedModuleOf(`class Host { select(flag: boolean): boolean { return flag; } }
+    export function invoke(host: Host): boolean { return host.select(true); }`);
+  const [classCall] = crossed.raw.calls;
+  const classBindings = crossed.raw.types.candidates[classCall.candidates].candidates[0].application.receiverBindings;
+  assert.equal(classBindings.kind, "class");
+  for (const [patch, message] of [[{ receiverBindings: classBindings }, "front: a call candidate must retain its actual receiver"],
     [{ signatureArguments: [{}] }, "front: selected bindings must cover the actual original signature binder inventory"],
     [{ receiver: selected.application.callee }, "front: a selected receiver must be the actual authored callee operand"]]) {
     const changed = { ...raw, types: { ...raw.types, candidates: raw.types.candidates.map(list => ({ ...list,
