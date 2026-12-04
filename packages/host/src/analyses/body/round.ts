@@ -1654,7 +1654,19 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               const paid = chargeWork(account, 2);
               if (paid !== null) return paid;
               const field = directReceiverField(summary, path, access);
-              if (field === null || appliedReceiverFields?.has(field) !== true)
+              if (field === null) return bodyFrontier("An applied owned field effect retains its actual direct field.");
+              let retained = appliedReceiverFields?.has(field) === true;
+              if (!retained && access === "write" && receiverApplication?.summary === summary
+                && receiverApplication.projected !== null) for (const cell of receiverApplication.projected.keys()) {
+                const read = chargeWork(account, 1);
+                if (read !== null) return read;
+                const role = summary.arena.cells[cell]?.role;
+                if (role?.kind === "projected" && role.path === path) {
+                  retained = true;
+                  break;
+                }
+              }
+              if (!retained)
                 return bodyFrontier("An applied owned field effect retains its actual direct field.");
               const admitted = localFields.readAt(currentFields, terminator.receiver.place, field);
               if (admitted.kind !== "complete") return admitted;

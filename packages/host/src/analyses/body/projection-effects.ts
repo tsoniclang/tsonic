@@ -285,9 +285,14 @@ export function heldProjections(deps: BodyRoundDeps, input: BodyRoundInput, sour
         || field.node !== node.id || field.owner !== formal.declaration || formal.storage !== place.storage
         || holder?.role.kind !== "receiver" || tir.classReceiver?.storage !== parent?.storage || tir.bindings.kind !== "instantiated")
         return bodyFrontier("A parameter field store retains its actual formal and selected physical constructor receiver.");
-      const value = valueKind(deps, place.storage);
+      let value = valueKind(deps, place.storage);
       const stop = accountFailure(account);
       if (stop !== null) return stop;
+      if (value === null && formal.local !== null && formal.local.body === tir.body) {
+        const holding = deps.sourceObjectHolding(account, formal.local, place.storage);
+        if (holding.kind !== "complete") return holding;
+        value = holding.value;
+      }
       if (value !== "primitive" && value !== "primitive-optional" && value !== "reference" && value !== "reference-optional")
         return bodyFrontier("A parameter field store needs its actual selected value representation.");
       const spelling = name.text;

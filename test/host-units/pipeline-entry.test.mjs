@@ -7918,6 +7918,51 @@ test("a discarded class completion preserves its value and existing-storage effe
   assert.deepEqual(callee.completionCells.map(row => row.exit), ["return"]);
 });
 
+test("a carried class payload returns the nominal reference written through its alias during cleanup", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  for (const [store, expected, other] of [
+    ["held.detail = next", "next", "first"],
+    ["value = 0", "first", "next"],
+  ]) {
+    const input = await nativeInt32Input(fixture, `
+      class Detail { constructor(readonly code: Native) {} }
+      class Failure { constructor(public detail: Detail) {} }
+      export function run(value: Native): Detail {
+        const first: Detail = new Detail(value);
+        const next: Detail = new Detail(0);
+        const held: Failure = new Failure(first);
+        try {
+          try { throw held; } finally { ${store}; }
+        } catch (error) { if (error instanceof Failure) return error.detail; throw error; }
+      }
+    `, true, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const [facts] = caller.facts;
+    const initializer = name => caller.mir.blocks.map(row => row.terminator)
+      .find(row => row.kind === "call" && row.callee.kind === "body" && row.callee.instance.body.endsWith(`;run/${name}];initializer;0]`));
+    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+      && fixture.types.executionKey(row.key.execution) === fixture.types.executionKey(facts.execution));
+    const value = summary.arena.origins[summary.result];
+    assert.equal(value.kind, "complete");
+    assert.equal(value.includesAbsence, false);
+    assert.equal(value.producers.length, 1);
+    const returned = summary.arena.producers[summary.arena.boundProducers[value.producers[0]].producer];
+    assert.equal(returned.kind, "call-completion");
+    assert.equal(returned.exit, "return");
+    assert.deepEqual(returned.at, initializer(expected).tir);
+    assert.notEqual(returned.at.node, initializer(other).tir.node);
+    assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "throw" && row.terminator.unwind.kind === "carry"), true);
+    assert.equal(caller.mir.blocks.some(row => row.terminator.kind === "unwind-propagate" && row.terminator.unwind.kind === "handler"), true);
+    const field = caller.tir.root.statements.nodes[3].catchClause.block.statements.nodes[0].thenStatement.expression;
+    assert.equal(facts.initialization.reads.some(row => row.node === field.id && row.assigned), true);
+  }
+});
+
 test("one selected call retains distinct created return and unwind references through a catch and rethrow", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
