@@ -583,8 +583,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           || target.group !== solution.group || selected.id !== target.variable || operation?.kind !== "op"
           || operation.occurrence.body !== constraint.occurrence.body || operation.occurrence.node !== node.id
           || operation.operator !== binaryOperatorOf(node.operatorToken.kind)
-          || node.tsonic.role === "comparison" && operation.operator !== "<" && operation.operator !== "<="
-             && operation.operator !== ">" && operation.operator !== ">="
+          || operation.operator === "in" || operation.operator === "instanceof"
           || operation.operands.length !== 2 || operation.operands[literal === left ? 0 : 1] !== constraint.right
           || operation.operands[literal === left ? 1 : 0] !== constraint.left)
           return callerDefect("an operator carrier equality must name its actual literal and peer operands", origin);

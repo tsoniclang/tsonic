@@ -7613,7 +7613,7 @@ test("authored arithmetic literals fit their finalized native peer without chang
   assert.deepEqual(inexact.result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
 });
 
-test("native ordered comparisons fit the authored literal before emitting either operand", async () => {
+test("native comparisons fit the authored literal before emitting either operand", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -7623,7 +7623,12 @@ test("native ordered comparisons fit the authored literal before emitting either
       `export function compare(value: Native): boolean { return ${expression}; }`, true, ["compare"]);
     return { input, result: analyzeHostProgram(input) };
   };
-  for (const [expression, side, expected] of [["value < 0", "right", true], ["(0) <= value", "left", false]]) {
+  const comparisons = [
+    ["value < 0", "<", "right", true], ["(0) <= value", "<=", "left", false],
+    ["value === 0", "===", "right", false], ["((0)) !== value", "!==", "left", true],
+    ["(0) == value", "==", "left", false], ["value != 0", "!=", "right", true],
+  ];
+  for (const [expression, operator, side, expected] of comparisons) {
     const { input, result } = await analyze(expression);
     assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
     const { types } = result.value.index;
@@ -7640,6 +7645,7 @@ test("native ordered comparisons fit the authored literal before emitting either
     const type = constant.type;
     assert.deepEqual(types.terms[type], { kind: "primitive", primitive: "int32" });
     assert.equal(constant.value.value.value.numerator, 0n);
+    assert.deepEqual(operation.operation.decision.operation, { kind: "native-operator", operator, carrier: "int32" });
     assert.deepEqual(operation.operation.decision.operands, [type, type]);
     const evaluated = evaluate({ types, typeOf: id => types.terms[id], signatureOf: id => types.signatures[id],
       selectedNativeFacts: input.snapshot.nativeFacts, limits: input.limits.evaluation }, body.instance, body.mir,
@@ -7649,9 +7655,12 @@ test("native ordered comparisons fit the authored literal before emitting either
     assert.equal(evaluated.value.kind, "ok");
     assert.deepEqual(evaluated.value.value, { kind: "value", value: { kind: "boolean", type: body.tir.completion, value: expected } });
   }
-  const { result } = await analyze("value < 2147483648");
-  assert.equal(result.kind, "refused");
-  assert.deepEqual(result.diagnostics.map(row => row.code.name), ["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT"]);
+  for (const expression of ["value < 2147483648", "value === 2147483648", "((0.5)) !== value"]) {
+    const { result } = await analyze(expression);
+    assert.equal(result.kind, "refused");
+    assert.deepEqual(result.diagnostics.map(row => [row.code.name, row.site.origin.length]),
+      [["TSONIC_NATIVE_STORAGE_LITERAL_INEXACT", expression.includes("0.5") ? 3 : 10]]);
+  }
 });
 
 test("S-3 native throw retains the actual allocated class in the selected throwing body", async () => {

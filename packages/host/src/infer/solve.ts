@@ -402,7 +402,8 @@ function finishVariable<State>(frame: Frame<State>, index: number): Step<State> 
   variables[variable.id] = { variable: variable.id, ...finalized.value };
   positions.push({ position: { kind: "inference-variable", group: group.id, variable: variable.id }, error: finalized.value.error });
   for (const { bound, flow } of own) {
-    const source = present(deps.checkedNodeOf({ kind: "body", value: bound.contribution.node }) ?? undefined, "the actual bound source");
+    const occurrence = variable.kind === "literal" ? variable.occurrence : bound.contribution.node;
+    const source = present(deps.checkedNodeOf({ kind: "body", value: occurrence }) ?? undefined, "the actual bound source");
     const checked = rule.check({ origin: source.origin, variable, final: finalized.value, bound }, { typeWork: deps.typeWork, unit: frame.unit });
     if (checked.kind === "refused") return refused(...checked.diagnostics);
     diagnostics.push(...checked.diagnostics);
