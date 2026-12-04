@@ -5,7 +5,7 @@ import type { HirCallableEndpoint, HirIteratorCall } from "../ir-hir/contract.js
 import type {
   ApplicationArgument, ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, ConstraintRef, DeferredDecision, EmbeddingDecision, EmbeddingProof, InferRule, InferSite,
   CallConstraint, ConstructConstraint, ParameterMapping,
-  IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, ProtocolConstraint, SolvedConstraint,
+  IndexConstraint, IndexDecision, InferenceBindingInput, InferVerificationInput, IteratorCallDecision, IteratorDecision, LiteralConstructionConstraint, MemberDecision, OperationDecision, OperatorConstraint, PlacedSignature, ProtocolConstraint, SolvedConstraint,
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
@@ -107,6 +107,29 @@ function memberReferences(input: InferVerificationInput, member: MemberDecision,
     emit(output, "endpoint-agreement", site, "setter");
   if ((member.location.kind === "accessor") !== (member.getter !== null || member.setter !== null))
     emit(output, "access-location", site, "location");
+}
+
+function nativeMethodBindings(context: SolutionContext, call: CallConstraint, ready: PlacedSignature): BindingVector | null {
+  const { input } = context;
+  const request = ready.request;
+  if (request === null || request.bindings.kind !== "instantiated" || call.application.receiver === null
+    || input.types.signatures[ready.signature.id] !== ready.signature || ready.signature.kind !== "call"
+    || ready.signature.typeParameters.length !== 0 || ready.signature.declaration !== request.definition) return null;
+  const receiver = context.finalizedType(call.application.receiver.type);
+  if (receiver === undefined) return null;
+  const term = input.types.terms[receiver];
+  const { bindings } = request.bindings;
+  const scope = input.declarationOf(request.definition)?.scope;
+  if (scope === undefined || term?.kind !== "declared" || term.facet !== "instance" || term.extent !== null
+    || scope.selfOwners.at(-1) !== term.definition || term.arguments.length !== scope.classParameters.length
+    || bindings.classBindings.length !== term.arguments.length) return null;
+  const self = bindings.selfBindings.at(-1);
+  if (self?.kind !== "bound" || self.owner !== term.definition || self.type !== receiver) return null;
+  for (const [position, argument] of term.arguments.entries()) {
+    const binding = bindings.classBindings[position];
+    if (binding?.kind !== "bound" || binding.parameter !== scope.classParameters[position] || binding.type !== argument) return null;
+  }
+  return bindings;
 }
 
 function mappingReferences(context: SolutionContext, decision: ApplicationDecision, site: InferSite,
@@ -527,7 +550,20 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
               || callableEndpointKey(candidate.endpoints.value.advertised) !== callableEndpointKey(decision.application.advertised)
               || callableEndpointKey(candidate.endpoints.value.api) !== callableEndpointKey(decision.application.api))
               emit(output, "endpoint-agreement", site, "candidate");
-            else applied = candidate.endpoints.value.apiSignature;
+            else {
+              applied = candidate.endpoints.value.apiSignature;
+              const ready = input.nativeMethodOf(constraint.value.occurrence);
+              if (ready !== null) {
+                const request = ready.request;
+                const actual = nativeMethodBindings(context, constraint.value, ready);
+                if (actual === null || request?.definition !== decision.application.api.declaration
+                  || request.endpoint !== decision.application.api.role || request.ordinal !== 0
+                  || bindingVectorKey(actual) !== bindingVectorKey(decision.application.bindings)
+                  || bindingVectorKey(actual) !== bindingVectorKey(decision.application.implementationBindings))
+                  emit(output, "endpoint-agreement", site, "native-method");
+                else applied = ready.signature.id;
+              }
+            }
           }
         }
         pending.push({ kind: "application", value: decision.application, arguments: arguments_, operandCount: arguments_?.length ?? null, applied });
@@ -552,14 +588,24 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
         const list = call === null ? undefined : inventory.candidates.get(candidateKey(call.occurrence.body, call.application.candidates));
         const candidate = list?.candidates.length === 1 ? list.candidates[0] : undefined;
         const selected = decision.member;
+        const native = call === null ? null : input.nativeMethodOf(call.occurrence);
+        const bindings = native === null || call === null ? null : nativeMethodBindings(context, call, native);
+        const lexical = selected.bindings;
+        const actualBindings = native === null
+          ? candidate?.bindings.kind === "available" && (candidate.bindings.value === lexical
+            || bindingVectorKey(candidate.bindings.value) === bindingVectorKey(lexical))
+          : bindings !== null && native.request?.definition === selected.primary
+            && lexical.methodBindings.length === bindings.methodBindings.length
+            && lexical.methodBindings.every((binding, position) => binding.kind === "rigid"
+              && bindings.methodBindings[position]?.parameter === binding.parameter)
+            && bindingVectorKey({ ...lexical, methodBindings: bindings.methodBindings }) === bindingVectorKey(bindings);
         if (member === null || call === null || call.occurrence.node === member.occurrence.node
           || call.application.receiver?.type !== member.receiver || call.application.callee !== member.result
           || selected.primary === null || selected.primary !== candidate?.declaration
           || selected.selectedDeclarations.length !== 1 || selected.selectedDeclarations[0] !== selected.primary
           || selected.read === null || context.finalizedType(member.result) !== selected.read
           || input.types.terms[selected.read]?.kind !== "callable" || selected.write !== null || decision.refinement !== null
-          || candidate.bindings.kind !== "available" || (candidate.bindings.value !== selected.bindings
-            && bindingVectorKey(candidate.bindings.value) !== bindingVectorKey(selected.bindings)))
+          || !actualBindings)
           emit(output, "access-location", site, "method designator");
       } else if (member?.access === "call") emit(output, "access-location", site, "method designator");
       const receiver = member === null ? undefined : context.finalizedType(member.receiver);

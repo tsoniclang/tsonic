@@ -96,7 +96,7 @@ function verifyRecord(program, record) {
   return irInfer.verifyInference({ ...record, ...verificationViews(program, record),
     placedSignatureOf: body => record.placements.get(body) ?? null, readySourceField: program.deps.readySourceField,
     readyStaticField: program.deps.readyStaticField,
-    authoredCallOffersOf: () => null, checkedIterationOf: () => null });
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, nativeMethodOf: () => null });
 }
 
 test("selected call contributions retain the actual checked receiver before native dispatch", () => {
@@ -159,7 +159,7 @@ test("selected call contributions retain the actual checked receiver before nati
   Object.defineProperty(evidence, 3, { get() { assert.fail("a crossed receiver cannot open a later authored operand"); } });
   const scope = program.deps.bindingScopeOf(body.owner);
   const evaluate = typeWork => table.constraints.call.evaluate({ ...first.input, evidence, contribution: first.contribution,
-    reads: [], authored: null, scope, typeWork, unit, origin: first.origin,
+    reads: [], authored: null, nativeMethod: null, scope, typeWork, unit, origin: first.origin,
     referenceArgument: () => assert.fail("a crossed receiver cannot choose argument transport") });
   assert.throws(() => evaluate(program.deps.typeWork), /requires its actual qualified operand evidence/u);
   Object.defineProperty(evidence, 2, { get() { assert.fail("a first work refusal cannot open receiver evidence"); } });
@@ -1105,7 +1105,7 @@ test("a same-group call reads its actual finalized argument, preserves dependenc
 function callContext(program, group, constraint) {
   const body = program.domain.bodyOf.get(constraint.occurrence.body);
   const node = program.domain.nodeOf({ kind: "body", value: constraint.occurrence });
-  return { origin: node.origin, authored: null, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
+  return { origin: node.origin, authored: null, nativeMethod: null, scope: program.deps.bindingScopeOf(body.owner), typeWork: program.deps.typeWork,
     unit: { query: "solutionOf", key: group.id } };
 }
 

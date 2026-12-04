@@ -235,6 +235,8 @@ export type ProjectBindingValues = <Stop extends TypeTableAdmissionStop>(interne
   bindings: BindingVector, limits: TypeExpansionLimits, account: TypeTableAdmissionWork<Stop>) =>
   TypeTransform<ProjectedBindingValues> | Stop;
 export type SignatureSubstitution = "lexical" | "selected";
+export type ProjectSelectedSignature = <Stop extends TypeTableAdmissionStop>(interner: TypeInterner, signature: SigId,
+  bindings: BindingVector, limits: TypeExpansionLimits, account: TypeTableAdmissionWork<Stop>) => TypeTransform<SigId | null> | Stop;
 export type SubstituteSignature = <Stop extends TypeTableAdmissionStop = never>(
   interner: TypeInterner,
   signatures: readonly SigId[],

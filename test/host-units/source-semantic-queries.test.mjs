@@ -2015,6 +2015,51 @@ test("an inferred constructor uses the solved native operand of its actual check
   }
 });
 
+test("native method dispatch keeps the actual receiver and its independently placed result", async () => {
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      keep<U>(peer: U): U { return peer; }
+      read<U>(peer: U): T { return this.value; }
+    }
+    export function run(peer: boolean): Native {
+      new Tagged(choose(3)).keep(peer);
+      return new Tagged(choose(4)).read(peer);
+    }
+  `, true, ["run"]);
+  const snapshot = { ...input.snapshot, nativeFacts: { ...input.snapshot.nativeFacts,
+    interfaceReferenceView: "preserve-reference", nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" } };
+  const result = analyzeHostProgram({ ...input, snapshot });
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === snapshot.entryPoint);
+  const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+  const table = result.value.index.types;
+  const statements = caller.tir.root.statements.nodes;
+  for (const [position, statement] of statements.entries()) {
+    const call = statement.expression;
+    const application = call.tsonic.application.decision;
+    assert.equal(application.kind, "virtual");
+    const { callee } = application;
+    const { api, completion, implementationBindings } = callee.decision;
+    const signature = table.signatures[completion.signature];
+    assert.equal(signature.declaration, api.declaration);
+    assert.equal(signature.typeParameters.length, 0);
+    assert.deepEqual(table.terms[signature.parameters[0].type], { kind: "primitive", primitive: "bool" });
+    const construction = call.expression.expression.tsonic.classConstruction;
+    assert.equal(callee.carrier, construction.receiver.storage);
+    assert.notEqual(callee.carrier, construction.decision.selection.instance);
+    assert.equal(implementationBindings.selfBindings.at(-1).type, callee.carrier);
+    const native = table.terms[callee.carrier].arguments[0];
+    assert.equal(implementationBindings.classBindings[0].type, native);
+    assert.deepEqual(table.terms[native], { kind: "primitive", primitive: "int32" });
+    assert.equal(signature.result, position === 0 ? signature.parameters[0].type : native);
+  }
+});
+
 test("a checked union keeps its exact type through an unchanged template return", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
@@ -3211,7 +3256,7 @@ test("new expressions contribute the solved inputs and independent checked const
     assert.deepEqual(irInfer.verifyInference({ ...program.verification(group, ready, null), group, constraints: [decoded.value],
       solution: null, contributions: footprint, selectedNativeFacts: program.snapshot.nativeFacts,
       placedSignatureOf: () => null, readySourceField: deps.readySourceField, readyStaticField: deps.readyStaticField,
-      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: () => null }), []);
+      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: () => null, nativeMethodOf: () => null }), []);
     if (callable === make) {
       const crossed = construction(peer).tsonic.application.value;
       assert.deepEqual(crossed.selection, actual.selection);
@@ -3267,7 +3312,7 @@ test("new expressions contribute the solved inputs and independent checked const
       placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
       readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
       authoredCallOffersOf: () => null, checkedIterationOf: () => null,
-      constructionOf: publication.constructionOf };
+      constructionOf: publication.constructionOf, nativeMethodOf: publication.nativeMethodOf };
     assert.deepEqual(irInfer.verifyInference(input), []);
     const replace = construction => ({ ...input, solution: { ...decoded.value, constraints: decoded.value.constraints.map(row =>
       row.decision.kind === "construct" ? { ...row, decision: { kind: "construct", construction } } : row) } });
@@ -3391,7 +3436,7 @@ test("authored super uses the selected base constructor and completes with check
       constraints: publication.constraints.constraints, contributions: publication.contributions, solution: decoded.value,
       placedSignatureOf: identity => publication.placed.get(identity)?.signature.id ?? null,
       readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: publication.constructionOf };
+      authoredCallOffersOf: () => null, checkedIterationOf: () => null, constructionOf: publication.constructionOf, nativeMethodOf: publication.nativeMethodOf };
     assert.deepEqual(irInfer.verifyInference(input), []);
     for (const execution of [{ kind: "allocation", failure: "abort" },
       { kind: "base-initialization", completion: decisions[0].decision.construction.selection.instance }]) {
@@ -3545,7 +3590,7 @@ test("recursive generic inference defers the candidate with its distinct placed 
     placedSignatureOf: identity => identity === original.body ? original.signature : null,
     readySourceField: program.inputs.inference.readySourceField,
     readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, nativeMethodOf: publication.nativeMethodOf,
     ...program.verification(group, publication.constraints, publication) }).map(row => row.rule);
   assert.deepEqual(verify({ ...deferred, invocation: { ...deferred.invocation, input: { ...deferred.invocation.input,
     candidates: [{ ...application, apiSignature: original.signature }],
@@ -3652,7 +3697,7 @@ test("real explicit and inferred calls retain their original endpoint, applied c
   const invalid = irInfer.verifyInference({ group, constraints: publication.constraints.constraints, contributions: publication.contributions,
     solution: crossed, placedSignatureOf: body => placed.get(body) ?? null, readySourceField: program.inputs.inference.readySourceField,
     readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null, checkedIterationOf: () => null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, nativeMethodOf: publication.nativeMethodOf,
     ...program.verification(group, publication.constraints, publication) });
   assert.deepEqual(invalid.map(({ rule, detail }) => [rule, detail.map(part => part.value)]), [["endpoint-agreement", ["completion"]]]);
   const deps = { cuts: program.domain.sources.cuts, bodyOf: identity => program.domain.sources.bodies.get(identity) ?? null, types: program.interner, typeWork: program.base.declarations.typeWork, rules: program.inputs.inference.rules, nodeOf: program.domain.nodeOf,
@@ -5174,7 +5219,7 @@ test("reference argument mapping verifies the actual finalized source slot, not 
     group, constraints: publication.constraints.constraints, contributions: publication.contributions, solution,
     placedSignatureOf: body => publication.placed.get(body)?.signature.id ?? null,
     readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null, checkedIterationOf: () => null,
+    selectedNativeFacts: program.snapshot.nativeFacts, authoredCallOffersOf: () => null, checkedIterationOf: () => null, nativeMethodOf: publication.nativeMethodOf,
   });
   assert.deepEqual(verify(publication.solution), []);
   const crossed = { ...mapping, view: { ...mapping.view, caller: mapping.view.formal } };
@@ -5226,7 +5271,7 @@ test("actual selected member constraints retain their checked origins and distin
   const verification = program.verification(group, generated.value.value, null);
   assert.deepEqual(inferIr.verifyInference({ ...verification, group, constraints: generated.value.value.constraints, placedSignatureOf: () => null,
     readySourceField: program.inputs.inference.readySourceField, readyStaticField: program.inputs.inference.readyStaticField,
-    authoredCallOffersOf: () => null, checkedIterationOf: () => null, contributions: [], solution: null,
+    authoredCallOffersOf: () => null, checkedIterationOf: () => null, nativeMethodOf: () => null, contributions: [], solution: null,
     bindingScopes: set.constraints.filter(constraint => constraint.kind === "flow" || constraint.kind === "member")
       .map(() => program.descriptions.get(source.owner).generics) }), []);
   const scheme = program.inputs.inference.rules.constraints.member;

@@ -41,6 +41,8 @@ export interface PlacedSignature {
   readonly signature: Signature;
 }
 
+export type NativeMethodOf = (occurrence: NodeRef) => PlacedSignature | null;
+
 export type InferenceVariable = { readonly id: number; readonly occurrence: NodeRef } & (
   | { readonly kind: "signature"; readonly signature: InferredSignaturePart }
   | { readonly kind: "local"; readonly local: LocalRef | null }
@@ -1193,11 +1195,21 @@ export interface CallOfferPressure<Value = ContributionOutcome> {
   readonly exhausted: () => Result<never>;
 }
 
+export interface NativeMethodOfferPressure {
+  readonly kind: "native-method-offer";
+  readonly checked: CandidateEndpoint;
+  readonly member: MemberDecision;
+  readonly operands: readonly CandidateArgument[];
+  readonly typeArguments: readonly TypeEvidence[];
+  readonly select: (candidate: CallOfferSelection) => ArgumentSelection<ContributionOutcome>;
+}
+
 export interface CallContributionScheme {
   readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
-    readonly authored: AuthoredExecutableOffers | null; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
-    ArgumentSelection<ContributionOutcome> | CallOfferPressure;
+    readonly authored: AuthoredExecutableOffers | null; readonly nativeMethod: MemberDecision | null;
+    readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
+    ArgumentSelection<ContributionOutcome> | CallOfferPressure | NativeMethodOfferPressure;
 }
 
 export interface ConstructContributionScheme {
@@ -1357,6 +1369,7 @@ export interface InferVerificationInput extends InferenceBindingInput {
   readonly checkedIterationOf: (occurrence: NodeRef) => HirIteration | null;
   readonly authoredCallOffersOf: (occurrence: NodeRef, list: CandidateListId) => HirAuthoredOffers | null;
   readonly constructionOf: ConstructionOf;
+  readonly nativeMethodOf: NativeMethodOf;
 }
 
 export type PrintConstraints = (constraints: ConstraintSet) => string;

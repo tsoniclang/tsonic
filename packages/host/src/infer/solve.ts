@@ -3,7 +3,7 @@ import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeMethodOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -18,7 +18,8 @@ import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLa
 import { bodyCaptureModes } from "./captures.js";
 import { issueClosureSolve, issueMemberSolve, takeClassSelectionSolve, takeClosureSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
-import { completeGroupArguments, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
+import { selectNativeMethod } from "./method-application.js";
+import { completeGroupArguments, reachedClassMethodScope, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { ClosurePlacementRequest, Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
@@ -26,6 +27,7 @@ import { planStorageDependencies, retireStorageVertex, updateStorageWait } from 
 const PORT = "SolveGroup";
 const RESUME = "ResumeSolveGroup";
 const noConstruction: ConstructionOf = () => null;
+const noNativeMethod: NativeMethodOf = () => null;
 
 export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
   validateInferenceLimits(PORT, deps.limits, deps.graph);
@@ -110,7 +112,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   return { kind: "done", value: { kind: "ok", value: { solution: { group: paused.group.id, variables: paused.variables,
     constraints: paused.solved, checks: paused.checks, bodies }, contributions: paused.contributions,
     positions: paused.positions, emissions: paused.emissions, memberInventories: paused.memberInventories,
-    constructionOf: paused.constructionOf, completedPlacement }, diagnostics: [] } };
+    constructionOf: paused.constructionOf, nativeMethodOf: paused.nativeMethodOf, completedPlacement }, diagnostics: [] } };
 };
 
 function isPlacementAnswer(answer: SolveAnswer): answer is PlacementAnswer {
@@ -211,7 +213,7 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
   const frame: Frame<State> = { deps, group, generated, unit, owned, defaults, enumerated, storage, diagnostics, positions, emissions: [], work, completed: 0,
     bounds: owned.map(() => []), decisions: new Map(), sourceErrors: new Map(), remainingBounds: owned.map(() => 0),
     readers: owned.map(() => []), remainingReads: [], contributionBounds: [], ready: [],
-    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, closurePlacements: null };
+    variables: owned.map(() => undefined), checks: [], memberInventories: [], constructionEvidence: null, nativeMethods: null, closurePlacements: null };
   const { readers, remainingReads, remainingBounds, ready, contributionBounds } = frame;
   for (const [index, item] of enumerated.entries()) {
     const contribution = item.contribution;
@@ -301,6 +303,25 @@ function finishContribution<State>(frame: Frame<State>, index: number, item: Enu
       const ready: ReadyMemberSelection = inheritedField !== null ? { occurrence, inventory, inheritedField }
         : accessors === null ? { occurrence, inventory } : { occurrence, inventory, accessors };
       memberInventories.push(ready);
+      const method = item.reached.method;
+      const member = outcome.decision.member;
+      if (method !== null && member.location.kind === "method" && member.bindings !== method.bindings) {
+        const { typeWork } = frame.deps;
+        const { body, node } = method.call;
+        if (body !== occurrence.body || member.location.call !== method.call)
+          return ruleDefect("a native method designator must retain its actual related call");
+        const lookup = admitTypePublicationStep(typeWork, 1 + body.length);
+        if (lookup !== null) return refused(...diagnostics, ...refuseTypeConstruction(typeWork, lookup, item.reached.origin, frame.unit).diagnostics);
+        const existing = frame.nativeMethods?.get(body);
+        const retain = admitTypePublicationStep(typeWork, 1 + (existing === undefined ? body.length : 0),
+          2 + (existing === undefined ? 2 : 0) + (frame.nativeMethods === null ? 1 : 0));
+        if (retain !== null) return refused(...diagnostics, ...refuseTypeConstruction(typeWork, retain, item.reached.origin, frame.unit).diagnostics);
+        const inventory = frame.nativeMethods ??= new Map();
+        const calls = existing ?? new Map();
+        if (existing === undefined) inventory.set(body, calls);
+        if (calls.has(node)) return ruleDefect("a native receiver call has exactly one selected method");
+        calls.set(node, { member, placement: null });
+      }
     }
     if (outcome.decision.kind === "construct") {
       if (target === null || item.reached.kind !== "construct")
@@ -521,6 +542,26 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
         earned, (selection, next) => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
           () => reached.scope, earned, selection, next),
         result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+    }
+    if (evaluated.kind === "native-method-offer") {
+      const reached = item.reached;
+      if (reached.kind !== "call") return ruleDefect("a native method offer belongs to its actual invocation");
+      const owned = item;
+      const { origin, constraint: { occurrence } } = reached;
+      const { deps } = frame;
+      const check = admitTypePublicationStep(deps.typeWork, 1 + occurrence.body.length);
+      if (check !== null) return refused(...frame.diagnostics, ...refuseTypeConstruction(deps.typeWork, check, origin, unit).diagnostics);
+      const method = frame.nativeMethods?.get(occurrence.body)?.get(occurrence.node);
+      if (method?.member !== evaluated.member || method.placement !== null)
+        return ruleDefect("a native method offer must carry its actual selected member once");
+      return selectNativeMethod(deps, occurrence, origin, unit, evaluated, earned, (selection, placement) => {
+        if (selection.kind === "refused")
+          return finishContribution(frame, task.index, owned, selection, null) ?? continueSolve(frame, position + 1);
+        if (placement === null) return ruleDefect("a native method offer must receive its exact placement");
+        method.placement = placement;
+        return completeGroupArguments(deps, occurrence, origin, unit, () => reached.scope, earned, evaluated.select(selection.value),
+          result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+      });
     }
     if (evaluated.kind === "interface-argument") {
       const reached = item.reached;
@@ -753,9 +794,12 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
   const evidence = frame.constructionEvidence;
   const constructionOf: ConstructionOf = evidence === null ? noConstruction
     : occurrence => evidence.get(occurrence.body)?.get(occurrence.node) ?? null;
+  const methods = frame.nativeMethods;
+  const nativeMethodOf: NativeMethodOf = methods === null ? noNativeMethod
+    : occurrence => methods.get(occurrence.body)?.get(occurrence.node)?.placement ?? null;
   const paused: PlacementPaused = { kind: "placement", unit, positions, emissions, group, constraints: generated,
     contributions: enumerated.map(item => item.contribution), variables: finalized, solved, checks, captures, constructorCompletion, requests: pending,
-    memberInventories, constructionOf, requestBodies: remaining ?? group.bodies,
+    memberInventories, constructionOf, nativeMethodOf, requestBodies: remaining ?? group.bodies,
     readyPlacementOf: early === null ? null : body => early.get(body) };
   return { kind: "paused", requests: pending, paused, earned: diagnostics };
 }
@@ -832,7 +876,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
   reads: readonly FinalVariable[]): MemberStep<State> | ArgumentSelection<ContributionOutcome> | Result<DetectedFlowContribution>
-  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure {
+  | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> | ClosurePlacementPressure | NativeMethodOfferPressure {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };
   const settledType = (term: TypeTerm) => term.kind === "open" ? reads.find(variable => variable.variable === term.variable)?.value.type : undefined;
@@ -845,9 +889,23 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
     case "iteration": return ruleDefect("a selected iterator contribution must use its actual role continuation");
     case "member": {
       const { constraint, origin, method } = item.reached;
-      if (method !== null)
-        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
+      if (method !== null) {
+        const term = readType(deps.types, constraint.receiver);
+        const receiver = term.kind === "open" ? settledType(term) : constraint.receiver;
+        if (receiver === undefined || reads.some(value => value.error !== null))
+          return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method },
+            { typeWork: deps.typeWork, unit });
+        const lexical = reachedClassMethodScope(deps, method, receiver, constraint.bindings,
+          (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+        if (lexical.kind === "resource-stop") return refuseTypeConstruction(deps.typeWork, lexical.stop, origin, unit);
+        if (lexical.kind === "native") {
+          const retained = admitTypePublicationStep(deps.typeWork, 2, 1);
+          if (retained !== null) return refuseTypeConstruction(deps.typeWork, retained, origin, unit);
+        }
+        const actual = lexical.kind === "checked" ? method : { ...method, bindings: lexical.bindings };
+        return deps.rules.constraints.member.evaluate({ ...common, constraint, origin, storage: null, checkedRead: null, method: actual },
           { typeWork: deps.typeWork, unit });
+      }
       const node = deps.checkedNodeOf({ kind: "body", value: constraint.occurrence });
       const admit = (work: number, records: number): boolean => admitTypePublicationStep(deps.typeWork, work, records) === null;
       const original = constraint.origins.length === 1 ? constraint.origins[0] : undefined;
@@ -1082,10 +1140,16 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
         });
       };
       const shared = { ...common, origin: reached.origin, typeWork: deps.typeWork, unit, referenceArgument };
-      return reached.kind === "call"
-        ? deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored, scope: reached.scope })
-        : deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
-          appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });
+      if (reached.kind === "call") {
+        const { occurrence } = reached.constraint;
+        const methods = frame.nativeMethods;
+        const stopped = methods === null ? null : admitTypePublicationStep(deps.typeWork, 1 + occurrence.body.length);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, reached.origin, unit);
+        const nativeMethod = methods?.get(occurrence.body)?.get(occurrence.node)?.member ?? null;
+        return deps.rules.constraints.call.evaluate({ ...shared, constraint: reached.constraint, authored: reached.authored, scope: reached.scope, nativeMethod });
+      }
+      return deps.rules.constraints.construct.evaluate({ ...shared, constraint: reached.constraint, selection: reached.selection,
+        appliedSignature: reached.appliedSignature, action: reached.action, bindings: reached.bindings });
     }
     case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
       origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });

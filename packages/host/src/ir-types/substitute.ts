@@ -1,6 +1,6 @@
 import { encodeKey } from "../ids/index.js";
 import type { TyId, SigId, DefId } from "../ids/contract.js";
-import type { Substitute, SubstituteSignature, ProjectBindingValues, HasLexicalTypeDependency, ReadLexicalTypeSupport, TypeInterner, TypeTerm, SignatureInput, SignatureSubstitution, TypeBinding, BindingVector,
+import type { Substitute, SubstituteSignature, ProjectBindingValues, ProjectSelectedSignature, HasLexicalTypeDependency, ReadLexicalTypeSupport, TypeInterner, TypeTerm, SignatureInput, SignatureSubstitution, TypeBinding, BindingVector,
   SelfBinding, TypeExpansionLimits, TypeTableAdmissionWork, TypeTableAdmissionStop } from "./contract.js";
 import { storedType, storedSignature } from "./interner.js";
 import { TypeArena, type GraphIdentity } from "./arena.js";
@@ -571,6 +571,19 @@ function projectRoots<Identity extends number, Stop extends TypeTableAdmissionSt
 }
 
 const noProjectedSignatures: readonly (SigId | null)[] = [];
+
+export const projectSelectedSignature: ProjectSelectedSignature = (interner, signature, bindings, limits, account) => {
+  const initial = account.work(0);
+  if (initial !== null) return initial;
+  const prepared = prepareSubstitution(interner, bindings, limits, account, "project");
+  if (prepared.kind !== "complete") return prepared;
+  const environment = prepared.value;
+  const read = visitBindingValue(environment) ?? account.work(1);
+  if (read !== null) return read;
+  const selected = transform(environment, "signature", signature, "selected", account);
+  if (selected.kind !== "complete") return selected;
+  return { kind: "complete", value: selected.value === null ? null : signatureIdentifier(selected.value) };
+};
 
 export const projectBindingValues: ProjectBindingValues = (interner, input, bindings, limits, account) => {
   const initial = account.work(0) ?? account.retain(2);

@@ -123,7 +123,7 @@ function verificationInput(records = {}) {
     types: { terms: [{ kind: "primitive", primitive: "int32" }], signatures: [signature] }, bindingScopes: [],
     readySourceField: () => null, readyStaticField: () => null,
     authoredCallOffersOf: () => null, checkedIterationOf: () => null,
-    constructionOf: () => null,
+    constructionOf: () => null, nativeMethodOf: () => null,
     selectedNativeFacts: {
       carrierHolding: [{ carrier: "array", holding: "by-reference" }, { carrier: "fixed-array", holding: "in-place" }],
       arrayExtents: [], arrayConstruction: null, allocationFailure: "observable",

@@ -830,6 +830,17 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
       if (authored === null) {
         const checked = actualCandidate(input.candidates, constraint);
         if (checked.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", input.origin);
+        const member = input.nativeMethod;
+        if (member !== null) {
+          const retained = admitTypePublicationStep(typeWork, 3, 2);
+          if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
+          if (receiver === null || member.location.kind !== "method" || member.location.call.body !== constraint.occurrence.body
+            || member.location.call.node !== constraint.occurrence.node || member.primary !== checked.declaration
+            || member.read !== operands.callee.type || member.write !== null)
+            return callerDefect("an applied method must retain its actual native member of this call", origin);
+          return { kind: "native-method-offer", checked, member, operands: arguments_, typeArguments: operands.typeArguments,
+            select: candidate => complete(candidate, checked) };
+        }
         return complete(checked, checked);
       }
       if (constraint.application.receiver !== null || typeArguments.length !== 0

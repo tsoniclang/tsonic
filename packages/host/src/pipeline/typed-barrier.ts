@@ -875,6 +875,10 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
   };
   const dispatchQueries: DispatchQueries = {
     typeExpansion: inputs.limits.instantiation.typeExpansion,
+    nativeMethodOf: at => {
+      const completed = groupOf.get(at.body)?.result;
+      return completed === undefined || "kind" in completed ? null : completed.nativeMethodOf(at);
+    },
     membersOf: receiver => {
       const type = readType(source.types, receiver);
       if (type.kind !== "declared" || type.facet !== "instance" || type.extent !== null)

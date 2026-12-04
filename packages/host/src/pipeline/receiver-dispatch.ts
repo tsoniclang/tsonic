@@ -5,7 +5,7 @@ import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../
 import type { DefId, ItemNodeRef, NodeId, NodeRef, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, ElementAccessExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
-import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, RuleContext, RuleTable } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, NativeMethodOf, RuleContext, RuleTable } from "../ir-infer/contract.js";
 import type { ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
@@ -99,6 +99,7 @@ export function dispatchReader(index: DispatchIndex | null): ExecutionDispatchAt
 
 export interface DispatchQueries {
   readonly typeExpansion: TypeExpansionLimits;
+  readonly nativeMethodOf: NativeMethodOf;
   readonly membersOf: (type: TyId) => DataflowResult<MemberInventory>;
   readonly heritageOf: (request: ClassHeritageRequest) => DataflowResult<ClassHeritage>;
   readonly signatureOf: (request: SignatureRequest) => DataflowResult<Signature>;
@@ -410,6 +411,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
         || candidate.appliedSignature.kind !== "available" || candidate.bindings.kind !== "available") return crossed();
       const implementationBindings = decision.implementationBindings;
       const boundCandidate = candidate.bindings.value;
+      let nativePlacement: ReturnType<NativeMethodOf> = null;
       if (boundCandidate !== implementationBindings || decision.bindings !== implementationBindings) {
         const operands = admitBindingIdentity(implementationBindings, account)
           ?? (boundCandidate === implementationBindings ? null : admitBindingIdentity(boundCandidate, account))
@@ -421,21 +423,36 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
           : decision.bindings === implementationBindings ? implementationKey : bindingVectorKey(decision.bindings);
         if (advertisedKey !== implementationKey) return unproved();
         if (capturedKey !== implementationKey) {
-          const setup = chargeResultEntries(account, 4);
-          if (setup !== null) return setup;
-          const applied = projectBindingValues(source.types, { types: [], signatures: [], bindings: [boundCandidate] },
-            body.lexicalBindings, deps.queries.typeExpansion, { work: read, retain: count => chargeResultEntries(account, count) });
-          if (applied.kind !== "complete") {
-            if (applied.kind !== "resource-limit" || applied.dimension === "work" || applied.dimension === "state"
-              || applied.dimension === "result-entries") return applied;
-            return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: applied.dimension,
-              maximum: applied.maximum, site: { kind: "source", origin: call.origin }, unit: { request: deps.unit, position: { kind: "result" } } })] };
+          const requestRead = read(1 + at.body.length);
+          if (requestRead !== null) return requestRead;
+          nativePlacement = deps.queries.nativeMethodOf(at);
+          if (nativePlacement !== null) {
+            const request = nativePlacement.request;
+            if (request?.bindings.kind !== "instantiated" || request.definition !== api.declaration || request.endpoint !== api.role
+              || nativePlacement.signature.id !== decision.completion.signature) return unproved();
+            const actual = request.bindings.bindings;
+            if (actual !== implementationBindings) {
+              const admitted = admitBindingIdentity(actual, account);
+              if (admitted !== null) return admitted;
+              if (bindingVectorKey(actual) !== implementationKey) return unproved();
+            }
+          } else {
+            const setup = chargeResultEntries(account, 4);
+            if (setup !== null) return setup;
+            const applied = projectBindingValues(source.types, { types: [], signatures: [], bindings: [boundCandidate] },
+              body.lexicalBindings, deps.queries.typeExpansion, { work: read, retain: count => chargeResultEntries(account, count) });
+            if (applied.kind !== "complete") {
+              if (applied.kind !== "resource-limit" || applied.dimension === "work" || applied.dimension === "state"
+                || applied.dimension === "result-entries") return applied;
+              return { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "pipeline", limit: applied.dimension,
+                maximum: applied.maximum, site: { kind: "source", origin: call.origin }, unit: { request: deps.unit, position: { kind: "result" } } })] };
+            }
+            const bindings = applied.value.bindings[0];
+            if (bindings == null) return unproved();
+            const paid = admitBindingIdentity(bindings, account);
+            if (paid !== null) return paid;
+            if (bindingVectorKey(bindings) !== implementationKey) return unproved();
           }
-          const bindings = applied.value.bindings[0];
-          if (bindings == null) return unproved();
-          const paid = admitBindingIdentity(bindings, account);
-          if (paid !== null) return paid;
-          if (bindingVectorKey(bindings) !== implementationKey) return unproved();
         }
       }
       let declared = false;
@@ -536,6 +553,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
       const scope = source.descriptions.get(request.definition)?.generics;
       if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
         return fail("A virtual call requires its actual completed placed method signature.");
+      if (nativePlacement !== null && (nativePlacement.request?.ordinal !== ordinal || nativePlacement.signature !== signature)) return unproved();
       const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance, endpoint,
         placement: { request, signature }, scope };
       return withReachedSlot<VirtualDispatch>(deps, { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
@@ -695,8 +713,9 @@ function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: Executi
         || actual.declaration.owner !== owner || actual.declaration.node !== targetClass.node
         || selected.originalOwner.owner !== reached.originalOwner.owner || selected.originalOwner.node !== reached.originalOwner.node
         || selected.originalSignature !== reached.originalSignature || selected.instance !== instance
-        || constructedPhase.type !== instance || actual.storage !== instance)
+        || constructedPhase.type !== construction.target.receiver || actual.storage !== construction.target.receiver)
         return unproved();
+      instance = construction.target.receiver;
     } else {
       const selectedRead = read(shapeWork);
       if (selectedRead !== null) return selectedRead;

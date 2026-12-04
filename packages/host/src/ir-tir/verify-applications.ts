@@ -4,8 +4,8 @@ import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndp
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
-import { bindingVectorKey, nativeSumPayloadOf, verifyDirectNativeSignature } from "../ir-types/index.js";
-import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
+import { bindingVectorKey, nativeSumPayloadOf, projectSelectedSignature, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TirVirtualCallee, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
@@ -139,6 +139,7 @@ export interface TirCallDeclarations {
   readonly candidates: readonly HirCandidate[] | null;
   readonly authoredOffers: HirAuthoredOffers | null;
   readonly activated: TirBody | null | undefined;
+  readonly nativeVirtualSignature: SigId | null;
   readonly resultTransport: "direct" | "forwarded" | "refused-forwarding";
 }
 
@@ -154,6 +155,69 @@ export function checkedAppliedSignature(decision: ApplicationDecision, candidate
   return candidate?.ordinal === decision.candidate && candidate.declaration === decision.advertised.declaration
     && callableEndpointKey(decision.advertised) === callableEndpointKey(decision.api) && candidate.appliedSignature.kind === "available"
     ? candidate.appliedSignature.value : null;
+}
+
+export function verifyNativeVirtualSignature<Stop extends object>(input: TirSemanticVerifierInput, body: TirBody,
+  original: HirNode | undefined, callee: TirVirtualCallee, candidate: HirCandidate, admit: TirReadyReadAdmission<Stop>): SigId | Stop | null {
+  const pay = (work: number, records = 0) => admit({ kind: "native-signature-proof", work, records });
+  const entered = pay(3);
+  if (entered !== null) return entered;
+  const { decision, receiver, carrier } = callee;
+  const checked = original?.kind === "CallExpression" ? original.tsonic.application : null;
+  const selected = input.types.terms[carrier];
+  if (checked?.kind !== "available" || checked.value.kind !== "call" || checked.value.receiver !== receiver
+    || checked.value.resolvedSignature.kind !== "available" || candidate.appliedSignature.kind !== "available"
+    || candidate.appliedSignature.value !== checked.value.resolvedSignature.value || candidate.bindings.kind !== "available"
+    || selected?.kind !== "declared" || selected.facet !== "instance" || selected.extent !== null) return null;
+  const definition = decision.api.declaration;
+  const declarationRead = admit({ kind: "source-declaration", definition }) ?? pay(2 + selected.definition.length);
+  if (declarationRead !== null) return declarationRead;
+  const reference = input.declarationSourceOf(definition);
+  const declaration = reference?.kind === "item" ? input.nodeOf(reference) : null;
+  const scope = input.declarationOf(definition)?.scope;
+  if (reference?.kind !== "item" || reference.value.owner !== definition || declaration?.kind !== "MethodDeclaration"
+    || declaration.id !== reference.value.node || declaration.tsonic.definition !== definition
+    || declaration.tsonic.parent !== selected.definition || scope === undefined) return null;
+  const bound = decision.implementationBindings;
+  const erased = candidate.bindings.value;
+  const roots = pay(5);
+  if (roots !== null) return roots;
+  const self = bound.selfBindings.at(-1);
+  const checkedSelf = erased.selfBindings.at(-1);
+  if (bound.classBindings.length !== selected.arguments.length || scope.classParameters.length !== selected.arguments.length
+    || self?.kind !== "bound" || self.owner !== selected.definition || self.type !== carrier
+    || checkedSelf?.kind !== "bound" || checkedSelf.owner !== self.owner) return null;
+  for (let position = 0; position < selected.arguments.length; position += 1) {
+    const row = pay(3);
+    if (row !== null) return row;
+    const binding = bound.classBindings[position];
+    if (binding?.kind !== "bound" || binding.type !== selected.arguments[position]
+      || binding.parameter !== scope.classParameters[position]) return null;
+  }
+  const compare = admit({ kind: "bindings", bindings: bound }) ?? admit({ kind: "bindings", bindings: erased })
+    ?? (decision.bindings === bound ? null : admit({ kind: "bindings", bindings: decision.bindings })) ?? pay(2 + erased.selfBindings.length, 3);
+  if (compare !== null) return compare;
+  const unchanged = { ...erased, classBindings: bound.classBindings, selfBindings: [...erased.selfBindings.slice(0, -1), self] };
+  const key = bindingVectorKey(bound);
+  if (bindingVectorKey(unchanged) !== key || decision.bindings !== bound && bindingVectorKey(decision.bindings) !== key) return null;
+  const projection = input.bindingProjection;
+  if (projection === undefined || viewTypes(projection.interner) !== input.types) return null;
+  const proofMemory = pay(2, 1);
+  if (proofMemory !== null) return proofMemory;
+  const signature = decision.completion.signature;
+  const read = (work: number, records: number): { readonly kind: "refused"; readonly stop: Stop } | null => {
+    const stop = pay(work, records);
+    return stop === null ? null : { kind: "refused", stop };
+  };
+  const image = projectSelectedSignature(projection.interner, decision.api.signature, bound, projection.limits,
+    { work: count => read(count, 0), retain: count => read(0, count) });
+  if (image.kind === "refused") return image.stop;
+  if (image.kind === "resource-limit") {
+    const stopped = admit({ kind: "binding-projection-limit", body: body.body, origin: declaration.origin, limit: image });
+    if (stopped === null) throw new TypeError("A selected signature projection limit must retain its actual verification refusal.");
+    return stopped;
+  }
+  return image.value === signature ? signature : null;
 }
 
 export const verifyCallEndpoints = <Stop extends object>(
@@ -181,7 +245,7 @@ export const verifyCallEndpoints = <Stop extends object>(
       decision.api, declarations.api?.declaration.family ?? null);
   }
   const checked = checkedAppliedSignature(decision, candidate);
-  let applied = activated !== undefined ? activated?.signature : checked ?? decision.api.signature;
+  let applied = activated !== undefined ? activated?.signature : declarations.nativeVirtualSignature ?? checked ?? decision.api.signature;
   if (activated === undefined && applied !== decision.completion.signature && checked !== null && apiSignature !== undefined
     && candidate?.bindings.kind === "available" && declarations.api !== null) {
     const source = types.signatures[checked];

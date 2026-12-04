@@ -1,8 +1,8 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { BindingScope, BindingVector, SignatureRequest, TypePublicationStop } from "../ir-types/contract.js";
+import type { BindingScope, BindingVector, SignatureRequest, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import { nativeConstructorArgumentsOf } from "../ir-hir/index.js";
-import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
+import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, BoundMethodCallee, CandidateArgument, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, internTypeGraph, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, viewTypes, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteArgumentSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
@@ -107,6 +107,31 @@ function groupClassSelection<State>(deps: InferDeps<State>, occurrence: NodeRef,
 
 function missingDeclaringClass(): never {
   return callerDefect(PORT, "the selected declaring class was not reached by its checked heritage");
+}
+
+export function reachedClassMethodScope<State>(deps: InferDeps<State>, method: BoundMethodCallee, receiver: TyId, caller: BindingVector,
+  admit: (work: number, records: number) => TypePublicationStop | null):
+  { readonly kind: "checked" } | { readonly kind: "native"; readonly bindings: BindingVector } | { readonly kind: "resource-stop"; readonly stop: TypePublicationStop } {
+  const reached = admit(2 + method.declaration.length, 0);
+  if (reached !== null) return { kind: "resource-stop", stop: reached };
+  const actual = readType(deps.types, receiver);
+  if (actual.kind !== "declared" || actual.facet !== "instance" || actual.extent !== null || deps.structuralCuts.declaration(method.declaration))
+    return { kind: "checked" };
+  const declaration = deps.itemOf(method.declaration);
+  if (declaration.kind !== "MethodDeclaration" || declaration.tsonic.definition !== method.declaration
+    || declaration.tsonic.parent !== actual.definition) return { kind: "checked" };
+  const opened = admit(1 + actual.definition.length, 0);
+  if (opened !== null) return { kind: "resource-stop", stop: opened };
+  const scope = deps.bindingScopeOf(method.declaration);
+  const self = method.bindings.selfBindings.at(-1);
+  if (self?.kind === "bound" && self.owner === actual.definition && self.type === receiver) return { kind: "checked" };
+  const lexical = prepareClassBindings(caller, deps.bindingScopeOf, (work = 1, records = 0) => admit(work, records), message => callerDefect(PORT, message))(
+    receiver, actual.definition, actual.arguments);
+  if ("kind" in lexical) return { kind: "resource-stop", stop: lexical };
+  const reserved = admit(2 + scope.methodParameters.length, 2 + scope.methodParameters.length);
+  if (reserved !== null) return { kind: "resource-stop", stop: reserved };
+  const bindings: BindingVector = { ...lexical, methodBindings: scope.methodParameters.map((parameter): TypeBinding => ({ kind: "rigid", parameter })) };
+  return { kind: "native", bindings };
 }
 
 export function selectAppliedClass<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,

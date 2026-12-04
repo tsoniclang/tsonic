@@ -1,4 +1,4 @@
-import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, CandidateListId, DefId, ItemNodeRef, NodeId, NodeRef, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, CheckedSourceObjectFields, DefaultInitializerOwner, Expression, HirApplication, HirBody, HirCandidate, HirModule, HirNode, ParameterDeclaration, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Diagnostic, Violation } from "../diag/contract.js";
@@ -15,7 +15,7 @@ import type { IndexDecision } from "../ir-infer/contract.js";
 import type { TirOccurrenceEmit, TirOccurrenceSite, TirStructure } from "./verify-occurrences.js";
 import { applicationOf, collectTirSemantics, inspectTirStructure, sameLocalReference, sameSourceReference, typedValueOf, verifyArrayConstruction, verifyDeferredParameters, verifyInstanceReceiver, verifyNativeArrayAnnotation, verifyOccurrenceOperation, verifyOccurrenceRole, verifyOperationShape, verifyPatternBinding, verifySwitchOperations, verifyTupleAssertionProduct, verifyValueEndpoints } from "./verify-occurrences.js";
 import type { TirDeclarationInventory, TirMemberInventory } from "./verify-applications.js";
-import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
+import { checkedAppliedSignature, declarationEndpoints, indexMembers, verifyActivation, verifyArgumentTransport, verifyCallEndpoints, verifyDeferredAuthoredCall, verifyDeferredOverloadResult, verifyMemberDecision, verifyMemberSelection, verifyNativeVirtualSignature, verifyProtocolOperation, verifyProtocolRecord, verifyReachedAccessor } from "./verify-applications.js";
 import { publicationMembership, sameBindingScope, sameParameterSelection, verifyBindingSlots, verifyBodylessParameters, verifyCanonicalTemplates, verifyControlledContexts, verifyDeclarationNames, verifyNestedPublication, verifyNestedTemplates, verifyOwnBodyEvidence, verifyPublishedInstance, verifyQualifiedReferences } from "./verify-instances.js";
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
@@ -1942,9 +1942,23 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         }
       }
     }
+    let nativeVirtualSignature: SigId | null = null;
+    const candidate = actualCandidates?.[decision.candidate];
+    if (candidate?.appliedSignature.kind === "available" && candidate.appliedSignature.value !== decision.completion.signature
+      && application.kind === "application" && application.node.kind === "CallExpression") {
+      const read = admit({ kind: "row" });
+      if (read !== null) return { kind: "resource-stop", stop: read };
+      const call = applicationOf(application.node);
+      if (call?.kind === "decided" && "kind" in call.decision && call.decision.kind === "virtual") {
+        const proved = verifyNativeVirtualSignature(input, body, inventory.sourceNodes.get(application.node.id),
+          call.decision.callee, candidate, admit);
+        if (proved !== null && typeof proved !== "number") return { kind: "resource-stop", stop: proved };
+        nativeVirtualSignature = proved;
+      }
+    }
     const endpointStop = verifyCallEndpoints(decision, application.node, input.types,
       { advertised: declarationOf(decision.advertised.declaration), api: declarationOf(decision.api.declaration),
-        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated, resultTransport }, admit, emit);
+        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated, nativeVirtualSignature, resultTransport }, admit, emit);
     if (endpointStop !== null) return { kind: "resource-stop", stop: endpointStop };
   }
   for (const instance of semantics.initializers) {

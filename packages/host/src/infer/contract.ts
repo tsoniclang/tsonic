@@ -4,7 +4,7 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
@@ -144,6 +144,7 @@ export interface PlacementPaused {
   readonly readyPlacementOf: ((body: BodyId) => { readonly request: PlacementRequest; readonly answer: PlacementAnswer } | undefined) | null;
   readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
+  readonly nativeMethodOf: NativeMethodOf;
 }
 
 export type InferPaused<State> = PlacementPaused | MemberSolvePause<MemberSolveContinuation<State>>
@@ -191,6 +192,7 @@ export interface GroupSolution {
   readonly contributions: readonly AtomicContribution[];
   readonly memberInventories: readonly ReadyMemberSelection[];
   readonly constructionOf: ConstructionOf;
+  readonly nativeMethodOf: NativeMethodOf;
   readonly completedPlacement: { readonly requests: readonly PlacementRequest[]; readonly answers: readonly PlacementAnswer[] };
 }
 

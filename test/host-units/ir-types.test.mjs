@@ -4826,6 +4826,49 @@ test("lexical support distinguishes nested signature binders, free outer referen
   assert.equal(stop === accountFailure(account), true);
 });
 
+test("a selected signature projection borrows only ready rows and leaves nested generic binders lexical", () => {
+  const outer = parameterDeclaration(owner, 0);
+  const inner = parameterDeclaration(other, 0);
+  const storage = createTypeInterner();
+  const outerType = product.internType(storage, { kind: "param", parameter: outer });
+  const innerType = product.internType(storage, { kind: "param", parameter: inner });
+  const truth = product.internType(storage, { kind: "primitive", primitive: "bool" });
+  const nested = insertFixtureSignature(product, storage, signature({
+    typeParameters: [{ declaration: inner, constraint: null, default: null }], result: innerType,
+  }));
+  const callable = insertFixtureType(product, storage, { kind: "callable", calls: [nested], constructs: [] });
+  const original = insertFixtureSignature(product, storage, signature({
+    typeParameters: [{ declaration: outer, constraint: null, default: null }],
+    parameters: [{ declaration: null, kind: "required", type: outerType, passing: "by-value", initializer: null, acceptsOmission: false }],
+    result: callable,
+  }));
+  const bindings = { ...emptyBindings(), methodBindings: [{ kind: "bound", parameter: outer, type: truth }, { kind: "bound", parameter: inner, type: truth }] };
+  const project = (account = fixtureTypeAdmission()) => product.projectSelectedSignature(storage, original, bindings, limits(), account);
+  const length = viewTypes(storage).signatures.length;
+  assert.deepEqual(project(), { kind: "complete", value: null });
+  assert.equal(viewTypes(storage).signatures.length, length);
+  assert.deepEqual(projectBindingValues(storage, { types: [], signatures: [original], bindings: [] }, bindings, limits(), fixtureTypeAdmission()),
+    { kind: "complete", value: { types: [], signatures: [original], bindings: [] } });
+  const selected = substituteSignature(storage, [original], bindings, limits(), "selected", fixtureTypeWork(product));
+  assert.equal(selected.kind, "complete");
+  const [image] = selected.value;
+  assert.notEqual(image, original);
+  const placed = readSignature(storage, image);
+  assert.equal(placed.parameters[0].type, truth);
+  assert.deepEqual(placed.typeParameters, []);
+  assert.equal(placed.result, callable);
+  assert.deepEqual(project(), { kind: "complete", value: image });
+  assert.strictEqual(readSignature(storage, image), placed);
+  assert.equal(viewTypes(storage).signatures.length, length + 1);
+  for (const [maximumWork, maximumResultEntries] of [[0, 1000], [1000, 0]]) {
+    const account = createAccount({ maximumWork, maximumResultEntries });
+    const borrow = { work: count => chargeWork(account, count), retain: count => chargeResultEntries(account, count) };
+    const refusal = project(borrow);
+    assert.strictEqual(refusal, accountFailure(account));
+    assert.strictEqual(project(borrow), refusal);
+  }
+});
+
 test("executionKey and declaredExecutionKey: the provided count is part of the key and is data only, never checked here", () => {
   const instance = instanceOf(instantiated({ classBindings: [boundAt(0, 1)] }));
   const key = provided => executionKey({ instance, provided });
