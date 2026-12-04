@@ -1287,8 +1287,10 @@ function callScenario(mode = "sync") {
   const block = parameter + 2 + (generator ? 1 : 0);
   const returning = block + 1 + (generator ? 3 : 0);
   const argument = returning + 2;
+  const name = argument + 1;
+  const reference = argument + 2;
   const fixture = genericFunctionScenario({ callable: 3, typeParameter, typeName: typeParameter + 1, parameter,
-    parameterName: parameter + 1, block, return: returning, value: returning + 1, end: argument + 1 });
+    parameterName: parameter + 1, block, return: returning, value: returning + 1, end: argument + 3 });
   const hasWrapper = asynchronous || generator;
   const target = fixture.instances[0];
   const input = fixture.inputFor(fixture.outer);
@@ -1310,7 +1312,11 @@ function callScenario(mode = "sync") {
     body.generator = generator;
     body.yielded = generator ? 3 : null;
     body.sent = generator ? 0 : null;
-    body.root.parent = 2;
+    body.root.parent = 0;
+    body.root.kind = "FunctionDeclaration";
+    body.root.name = { ...header(name, 3), kind: "Identifier", text: "f",
+      tsonic: { role: "declaration-name", declaration: { kind: "definition", definition: fixture.definition }, storage: null } };
+    body.root.tsonic = body.root.tsonic.callable;
     body.root.modifiers = asynchronous ? nodeList([{ ...header(4, 3), kind: "AsyncKeyword", tsonic: null }]) : null;
     body.root.asteriskToken = generator ? { ...header(block - 1, 3), kind: "AsteriskToken", tsonic: null } : null;
     if (generator) {
@@ -1322,7 +1328,14 @@ function callScenario(mode = "sync") {
       body.root.body.statements.nodes.unshift({ ...header(block + 1, block), kind: "ExpressionStatement", expression: yielded, tsonic: null });
     }
   }
-  fixture.checkedFunction.parent = 2;
+  fixture.checkedFunction.parent = 0;
+  fixture.checkedFunction.kind = "FunctionDeclaration";
+  fixture.checkedFunction.name = { ...header(name, 3), kind: "Identifier", text: "f",
+    tsonic: { core: emptyCore(), role: "declaration-name", declaration: { kind: "definition", definition: fixture.definition } } };
+  const { core, parent, attributes, definition, parameters, signatures, body } = fixture.checkedFunction.tsonic;
+  fixture.checkedFunction.tsonic = { core, parent, attributes, definition, parameters, signatures, memory: available(null), body };
+  fixture.functionNodes.set(name, fixture.checkedFunction.name);
+  fixture.itemNodes.get(fixture.definition).set(name, fixture.checkedFunction.name);
   fixture.checkedFunction.modifiers = asynchronous ? nodeList([{ ...header(4, 3), kind: "AsyncKeyword", tsonic: null }]) : null;
   fixture.checkedFunction.asteriskToken = generator ? { ...header(block - 1, 3), kind: "AsteriskToken", tsonic: null } : null;
   if (asynchronous) fixture.functionNodes.set(4, fixture.checkedFunction.modifiers.nodes[0]);
@@ -1355,23 +1368,30 @@ function callScenario(mode = "sync") {
   const callee = { decision, activation: { body: fixture.functionBody, bindings: target.bindings } };
   const value = { ...header(argument, 2), kind: "StringLiteral", text: "s", tokenFlags: [],
     tsonic: { ...typedValue(2), role: "value", value: "s" } };
-  const call = { ...header(2, 1), kind: "CallExpression", expression: fixture.functionTemplate.root,
+  const resolution = { kind: "definition", definition: fixture.definition, aliases: [] };
+  const callable = { ...header(reference, 2), kind: "Identifier", text: "f",
+    tsonic: { ...typedValue(4), role: "value", resolution } };
+  const call = { ...header(2, 1), kind: "CallExpression", expression: callable,
     questionDotToken: null, typeArguments: null, arguments: nodeList([value]),
     tsonic: { ...typedValue(result), application: { kind: "decided", decision: { callee, receiver: null,
       arguments: [{ kind: "provided", parameter: 0, expression: argument }] } }, operation: null } };
   fixture.outer.root.statements.nodes[0].node.expression = call;
+  fixture.outer.root.statements.nodes.push({ kind: "ready-callable", node: fixture.functionTemplate.root });
   const captured = { kind: "call", receiver: null, arguments: [{ kind: "value", expression: argument }], typeArguments: [],
     candidates: available(0), resolvedSignature: available(2),
     authoredOffers: { declarations: [{ declaration: fixture.definition, signature: 1 }], selected: 0 } };
   const checkedArgument = { ...header(argument, 2), kind: "StringLiteral", text: "s", tokenFlags: [],
     tsonic: { core: emptyCore(), role: "value", value: checkedValue(2), literal: { kind: "string", value: "s" } } };
-  const checkedCall = { ...header(2, 1), kind: "CallExpression", expression: fixture.checkedFunction,
+  const checkedCallable = { ...header(reference, 2), kind: "Identifier", text: "f",
+    tsonic: { core: emptyCore(), role: "value", value: checkedValue(4), resolution } };
+  const checkedCall = { ...header(2, 1), kind: "CallExpression", expression: checkedCallable,
     questionDotToken: null, typeArguments: null, arguments: nodeList([checkedArgument]),
     tsonic: { core: emptyCore(), ...checkedValue(result), application: available(captured) } };
   input.source.tree.statements.nodes[0].expression = checkedCall;
+  input.source.tree.statements.nodes.push(fixture.checkedFunction);
   input.source.bodies[0].candidateLists = [{ id: 0, candidates: [{ ordinal: 0, declaration: fixture.definition,
     appliedSignature: available(2), bindings: available(bindings), conditionalFailure: available(null), contributions: [] }] }];
-  for (const node of [checkedCall, checkedArgument]) {
+  for (const node of [checkedCall, checkedCallable, checkedArgument]) {
     fixture.outerNodes.set(node.id, node);
     fixture.outerBodyNodes.set(node.id, node);
   }
