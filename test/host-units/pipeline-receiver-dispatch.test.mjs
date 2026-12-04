@@ -493,6 +493,16 @@ test("constructed fields carry their actual reference values through the selecte
         assert.equal(checked.violations.some(row => row.rule === "summary-finite" && row.site.kind === "cell" && row.site.cell === first.target
           && row.detail[0]?.value === "A projected exit content retains its independent selected value on the applicable finite exit only."), true);
       }
+      const formals = actual.arena.producers.filter(producer => producer.kind === "parameter" && producer.path === null);
+      assert.deepEqual(formals.map(producer => producer.index), [0, 1]);
+      const crossedRoles = { ...actual, arena: { ...actual.arena, producers: actual.arena.producers.map(producer =>
+        producer === formals[0] ? { ...producer, index: formals[1].index }
+          : producer === formals[1] ? { ...producer, index: formals[0].index } : producer) } };
+      const checkedRoles = verify(crossedRoles);
+      assert.equal(checkedRoles.kind, "complete");
+      assert.deepEqual(checkedRoles.violations.filter(row => row.site.kind === "producer"
+        && row.detail[0]?.value === "A producer retains its actual source role and projection in this relational arena.")
+        .map(row => row.site.producer), formals.map(producer => producer.id));
     }
   }
 });
