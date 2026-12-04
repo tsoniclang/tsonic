@@ -7606,6 +7606,51 @@ test("S-3 native throw retains the actual allocated class in the selected throwi
   assert.deepEqual(producer.at, { kind: "node", node: { kind: "body", value: allocation.tir } });
 });
 
+test("a saved caught operand retains the exact incoming unwind value", async () => {
+  const fixture = await loadFrontFixture();
+  const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = await nativeInt32Input(fixture, `
+    class Failure { constructor(readonly code: Native) {} }
+    function risky(value: Native): Native { throw new Failure(value); }
+    export function inspect(value: Native, choose: boolean): Native {
+      if (choose) {
+        try { return risky(value); } catch (first) { void first; return value; }
+      }
+      try { return risky(value); } catch (second) { void second; return value; }
+    }
+  `, true, ["inspect"]);
+  const result = analyzeHostProgram(input);
+  assert.equal(result.kind, "ok", result.diagnostics[0]?.message);
+  const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+  const selected = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";inspect]"));
+  const [facts] = selected.facts;
+  const calls = selected.mir.blocks.map(row => row.terminator).filter(row => row.kind === "call");
+  assert.equal(calls.length, 2);
+  const sites = calls.map(call => {
+    assert.equal(call.unwind.kind, "handler");
+    const place = call.unwind.exception;
+    const handler = selected.mir.blocks[call.unwind.target];
+    const copies = handler.statements.filter(statement => statement.kind === "assign" && statement.value.kind === "use"
+      && statement.value.operand.kind === "place" && statement.value.operand.place === place);
+    assert.equal(copies.length, 1);
+    const [copy] = copies;
+    assert.notEqual(copy.place, place);
+    assert.equal(selected.mir.places[copy.place].storage, selected.mir.places[place].storage);
+    assert.equal(facts.initialization.reads.some(read => read.node === copy.tir.node && read.place === place && read.assigned), true);
+    const read = facts.origins.reads.find(read => read.node === copy.tir.node && read.place === place);
+    const origin = facts.arena.origins[read.origins];
+    assert.equal(origin.kind, "complete");
+    assert.equal(origin.producers.length, 1);
+    const producer = facts.arena.producers[facts.arena.boundProducers[origin.producers[0]].producer];
+    assert.equal(producer.kind, "call-completion");
+    assert.equal(producer.exit, "unwind");
+    assert.deepEqual(producer.at, call.tir);
+    return producer.id;
+  });
+  assert.notEqual(sites[0], sites[1]);
+});
+
 test("one selected call retains distinct created return and unwind references through a catch and rethrow", async () => {
   const fixture = await loadFrontFixture();
   const { nativeInt32Input } = await import("./fixtures/native-int32-input.mjs");

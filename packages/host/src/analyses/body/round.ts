@@ -22,7 +22,7 @@ import type { AssignedState } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundaries, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { projectionEffects as createProjectionEffects, heldProjections, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindReceiverProjections, bindReturnedProjections, finishReturnedProjections, joinReturnedFields, projectedFields } from "./projected-fields.js";
 import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./projected-fields.js";
@@ -205,15 +205,11 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       receiverLocal = local.id;
       kind = "reference";
     } else if (local.role.kind === "exception") {
-      const admit = chargeWork(account, 2);
-      if (admit !== null) return admit;
-      const selected = local.source?.body === tir.body ? tir.locals[local.source.local] : undefined;
-      const type = deps.typeOf(local.storage);
-      const stopped = accountFailure(account);
-      if (stopped !== null) return stopped;
-      if (selected?.role !== "catch" || selected.storage !== local.storage || type.kind !== "intrinsic" || type.intrinsic !== "unknown")
+      const caught = caughtValueKind(deps, input, local);
+      if (caught === null)
         return bodyFrontier("A caught payload retains its actual typed exception binding and selected storage.");
-      kind = "reference";
+      if (typeof caught !== "string") return caught;
+      kind = caught;
     } else kind = projections?.references.has(local.id) === true ? "reference" : projections?.copies?.get(local.id)?.value
       ?? (projections?.optionalValues?.has(local.id) === true || projections?.saved?.has(local.id) === true
         ? "reference-optional" : valueKind(deps, local.storage));
@@ -236,7 +232,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (projections.optionalValues?.has(local.id) === true) kind = "reference-optional";
       }
       if (kind === null && (storage.kind === "shape" || storage.kind === "optional"
-        || storage.kind === "declared" && storage.facet === "instance")) {
+        || storage.kind === "declared" && storage.facet === "instance" || storage.kind === "intrinsic" && storage.intrinsic === "unknown")) {
         if (referenceProducers === null) {
           const prepared = localReferenceProducers(mir, account);
           if (prepared.kind !== "complete") return prepared;

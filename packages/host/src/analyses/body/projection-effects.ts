@@ -128,6 +128,18 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
 type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation;
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
+export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
+  const admit = chargeWork(deps.account, 2);
+  if (admit !== null) return admit;
+  const { source, storage } = local;
+  const selected = source?.body === input.tir.body ? input.tir.locals[source.local] : undefined;
+  const type = deps.typeOf(storage);
+  const stopped = accountFailure(deps.account);
+  if (stopped !== null) return stopped;
+  return local.role.kind === "exception" && local.mode === "local" && selected?.role === "catch"
+    && selected.storage === storage && type.kind === "intrinsic" && type.intrinsic === "unknown" ? "reference" : null;
+}
+
 export function localReferenceProducers(body: MirBody, account: DataflowAccount): DataflowResult<LocalReferenceProducers> {
   const setup = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
   if (setup !== null) return setup;
@@ -196,7 +208,8 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   const earlier = input.mir.locals[operand.base.local];
   if (earlier?.id !== operand.base.local || earlier.storage !== local.storage || earlier.source === null
     || !(earlier.role.kind === "parameter" && earlier.mode === "by-value" || earlier.role.kind === "user" && earlier.mode === "local"
-      || earlier.role.kind === "capture" && (earlier.mode === "captured-value" || earlier.mode === "captured-location")))
+      || earlier.role.kind === "capture" && (earlier.mode === "captured-value" || earlier.mode === "captured-location")
+      || earlier.role.kind === "exception"))
     return { kind: "complete", value: null };
   const ready = source();
   if (ready.kind !== "complete") return ready;
@@ -206,8 +219,10 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
   const binding = occurrence.tsonic.resolution.local;
   const identity = chargeWork(account, 1 + binding.body.length + earlier.source.body.length);
   if (identity !== null) return identity;
-  return binding.body === earlier.source.body && binding.local === earlier.source.local
-    ? deps.sourceObjectHolding(account, earlier.source, local.storage) : { kind: "complete", value: null };
+  if (binding.body !== earlier.source.body || binding.local !== earlier.source.local) return { kind: "complete", value: null };
+  if (earlier.role.kind !== "exception") return deps.sourceObjectHolding(account, earlier.source, local.storage);
+  const caught = caughtValueKind(deps, input, earlier);
+  return caught !== null && typeof caught !== "string" ? caught : { kind: "complete", value: caught };
 }
 
 function fieldSelection(place: MirPlace, node: TirSyntaxOccurrence | undefined): MemberSelection {
