@@ -507,6 +507,17 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
                 value => value.conversion.kind, kind => finish(() => ({
                   kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                 })))))))));
+  const sumArgument = record<Extract<ParameterMapping, { readonly kind: "sum-argument" }>>("sum-argument", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("argument", () => numberWire, value => value.argument, argument =>
+        field("component", () => nullable(() => numberWire), value => value.component, component =>
+          field("from", () => typeWire, value => value.injection.from, from =>
+            field("to", () => typeWire, value => value.injection.to, to =>
+              field("alternative", () => typeWire, value => value.injection.alternative, alternative =>
+                field("fit", () => literals<"identity" | "literal-fit">(["identity", "literal-fit"]),
+                  value => value.injection.fit, fit => finish(() => ({
+                    kind: "sum-argument", parameter, argument, component, passing: "by-value", injection: { from, to, alternative, fit },
+                  }))))))))));
   const referenceField = record<ReferenceArgumentField>("ReferenceArgumentField", () =>
     field("parent", () => nullable(() => numberWire), value => value.parent, parent =>
       field("caller", () => definitionWire, value => value.caller, caller =>
@@ -544,12 +555,14 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
 
   const mappingWire: Wire<ParameterMapping> = variants([
     choice("argument", () => argumentMapping), choice("converted-argument", () => convertedArgument),
+    choice("sum-argument", () => sumArgument),
     choice("reference-argument", () => referenceArgument), choice("default", () => defaultMapping),
     choice("omitted", () => omittedMapping), choice("rest", () => restMapping), choice("array-rest", () => arrayRestMapping),
   ], (value, path, next) => {
     switch (value.kind) {
       case "argument": return argumentMapping.write(value, path, next);
       case "converted-argument": return convertedArgument.write(value, path, next);
+      case "sum-argument": return sumArgument.write(value, path, next);
       case "reference-argument": return referenceArgument.write(value, path, next);
       case "default": return defaultMapping.write(value, path, next);
       case "omitted": return omittedMapping.write(value, path, next);
@@ -702,6 +715,14 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       field("to", () => typeWire, value => value.to, to =>
         field("embedding", () => embeddingWire, value => value.embedding, embedding => finish(() => ({ kind: "conversion", from, to, embedding }))))));
 
+  const sumInjection = record<Extract<OperationIdentity, { readonly kind: "native-sum-injection" }>>("native-sum-injection", () =>
+    field("parameter", () => numberWire, value => value.parameter, parameter =>
+      field("from", () => typeWire, value => value.injection.from, from =>
+        field("to", () => typeWire, value => value.injection.to, to =>
+          field("alternative", () => typeWire, value => value.injection.alternative, alternative =>
+            field("fit", () => literals<"identity" | "literal-fit">(["identity", "literal-fit"]), value => value.injection.fit,
+              fit => finish(() => ({ kind: "native-sum-injection", parameter, injection: { from, to, alternative, fit } }))))))));
+
   function declaredOperation<Kind extends "library" | "core">(kind: Kind) {
     return record<{ readonly kind: Kind; readonly declaration: DefId; readonly bindings: BindingVector }>(kind, () =>
       field("declaration", () => definitionWire, value => value.declaration, declaration =>
@@ -725,7 +746,8 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     choice("string-operator", () => stringOperation), choice("boolean-operator", () => booleanOperation),
     choice("absence-test", () => absenceOperation), choice("class-test", () => classTest), choice("array-extent", () => arrayExtentOperation), choice("object-construction", () => constructionOperation("object-construction")),
     choice("array-construction", () => constructionOperation("array-construction")), choice("exact-array-construction", () => exactArrayConstruction), choice("protocol", () => protocol),
-    choice("conversion", () => conversionOperation), choice("library", () => declaredOperation("library")), choice("core", () => declaredOperation("core")),
+    choice("conversion", () => conversionOperation), choice("native-sum-injection", () => sumInjection),
+    choice("library", () => declaredOperation("library")), choice("core", () => declaredOperation("core")),
     choice("pointer-address", () => pointerAddress), choice("pointer-read", () => pointerRead), choice("pointer-write", () => pointerWrite),
     choice("pointer-offset", () => pointerOffset), choice("type-query", () => typeQuery), choice("discard", () => discard),
   ], (value, path, next) => {
@@ -741,6 +763,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
       case "exact-array-construction": return exactArrayConstruction.write(value, path, next);
       case "protocol": return protocol.write(value, path, next);
       case "conversion": return conversionOperation.write(value, path, next);
+      case "native-sum-injection": return sumInjection.write(value, path, next);
       case "library": case "core": return declaredOperation(value.kind).write(value, path, next);
       case "pointer-address": return pointerAddress.write(value, path, next);
       case "pointer-read": return pointerRead.write(value, path, next);

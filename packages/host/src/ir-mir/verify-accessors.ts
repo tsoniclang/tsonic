@@ -5,8 +5,8 @@ import type { TirBodyRoot, TirModuleRoot, TirSelectedArguments, TirSyntaxOccurre
 import { callArgumentOperation, classConstructionOf } from "../ir-tir/index.js";
 import { literalTypeValuesEqual } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirViolationSite } from "./contract.js";
-import type { ControlFlow, MirAccessorSyntax, MirInterfaceArguments, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
-import { admitWork } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, MirArgumentTransfers, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
+import { admitWork, argumentRequiresTransferProof } from "./verify-control.js";
 import type { AccessorFlow, AccessorResultEdge, PlaceLocation } from "./verify-storage.js";
 import type { ResultUse } from "./verify-accessor-results.js";
 import { accessorResults } from "./verify-accessor-results.js";
@@ -161,7 +161,7 @@ function statementFrontier(effects: ReadonlyMap<StatementScope, ReadonlyMap<Expr
   } };
 }
 
-export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrences: readonly MirAccessorSyntax[], interfaces: MirInterfaceArguments | null,
+export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrences: readonly MirAccessorSyntax[], transfers: MirArgumentTransfers | null,
   nodes: ReadonlyMap<NodeId, SourceNode>,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, texts: WireTexts, meter: WorkMeter) {
   const definitions = new Map<LocalId, { readonly local: LocalId; readonly write: Write } | null>();
@@ -169,7 +169,7 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
   const results = accessorResults(root, body.body, nodes, texts, meter);
   let keys: Map<NodeId, KeyWitness> | null = null;
   let assignments: Map<NodeId, AccessorWrite> | null = null;
-  let interfaceCalls: { readonly arm: Arm; readonly transport: TirSelectedArguments }[] | null = null;
+  let transferringCalls: { readonly arm: Arm; readonly transport: TirSelectedArguments }[] | null = null;
   for (let position = 0; position < occurrences.length; position += 1) {
     if (!admitWork(meter, 1)) break;
     const occurrence = occurrences[position];
@@ -221,14 +221,14 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
   const call = (block: MirBlock, call: Call): boolean => {
     const selected = call.callee;
     if (selected.kind !== "accessor") {
-      if (interfaces !== null && call.tir.body === body.body) {
+      if (transfers !== null && call.tir.body === body.body) {
         if (!admitWork(meter, 1)) return false;
-        const transport = interfaces.get(call.tir.node);
+        const transport = transfers.get(call.tir.node);
         if (transport !== undefined) {
           const node = nodes.get(call.tir.node)?.node;
           if (selected.kind !== "construction" || classConstructionOf(node)?.steps[selected.placement]?.kind === "invoke-constructor") {
-            if (!admitWork(meter, interfaceCalls === null ? 3 : 2)) return false;
-            (interfaceCalls ??= []).push({ arm: { block, call }, transport });
+            if (!admitWork(meter, transferringCalls === null ? 3 : 2)) return false;
+            (transferringCalls ??= []).push({ arm: { block, call }, transport });
           }
         }
       }
@@ -389,14 +389,14 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
         return actual?.body === resolution.local.body && actual.local === resolution.local.local;
       }
     };
-    for (const { arm, transport } of interfaceCalls ?? []) {
+    for (const { arm, transport } of transferringCalls ?? []) {
       if (!admitWork(meter, 1)) return [];
       const application = nodes.get(arm.call.tir.node)?.node;
       if (application?.kind !== "CallExpression" && application?.kind !== "NewExpression") continue;
       for (let position = 0; position < transport.parameters.length; position += 1) {
         if (!admitWork(meter, 1)) return [];
         const mapping = transport.parameters[position];
-        if (mapping?.kind !== "converted-argument" || mapping.conversion.kind !== "interface-view") continue;
+        if (!argumentRequiresTransferProof(mapping)) continue;
         if (!admitWork(meter, 23)) return [];
         const syntax = application.arguments;
         const argument = syntax === null || "kind" in syntax ? undefined : syntax.nodes[mapping.argument];
@@ -404,10 +404,19 @@ export function selectedOperandLaws(body: MirBody, root: TirBodyRoot, occurrence
         const definition = passed?.kind === "value" ? reaching(passed.operand) : null;
         const write = definition?.write;
         const required = callArgumentOperation(transport, arm.call.tir, position);
-        if (argument === undefined || argument.kind === "SpreadElement" || required === null
+        const realizesArgument = (operand: MirOperand, write: Write): boolean => {
+          if (argument === undefined) return false;
+          if (argument.kind !== "SpreadElement") return mapping.component === null && authored(operand, argument, false, write);
+          if (mapping.kind !== "sum-argument" || mapping.component === null || operand.kind !== "place" || !admitWork(meter, 4)) return false;
+          const projected = body.places[operand.place]?.base;
+          return projected?.kind === "place" && projected.tir.body === body.body && projected.tir.node === argument.id
+            && projected.projection.kind === "element" && projected.projection.index === mapping.component
+            && authored({ kind: "place", place: projected.place }, argument.expression, false, write);
+        };
+        if (argument === undefined || required === null
           || write?.kind !== "assign" || write.value.kind !== "convert" || !exact(write, application)
           || texts.operation(write.value.operation) !== texts.operation(required)
-          || definition === null || !authored(write.value.operand, argument, false, write)
+          || definition === null || !realizesArgument(write.value.operand, write)
           || !requireWrite(arm.call, definition)) {
           if (meter.exhausted) return [];
           reject(arm.block, "operation-selected");

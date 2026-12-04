@@ -4,7 +4,7 @@ import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndp
 import { callableEndpointKey, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable } from "../ir-types/contract.js";
-import { bindingVectorKey, verifyDirectNativeSignature } from "../ir-types/index.js";
+import { bindingVectorKey, nativeSumPayloadOf, verifyDirectNativeSignature } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
@@ -180,7 +180,7 @@ const verifyDecisionFormals = (decision: ApplicationDecision, node: TirNode, sig
     const parameter = signature.parameters[position];
     if (mapping === undefined || parameter === undefined) { total = false; continue; }
     if (!Object.is(mapping.parameter, position)) order = false;
-    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument")
+    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument")
       && (!validOrdinal(mapping.argument) || mapping.component !== null && !validOrdinal(mapping.component))) order = false;
     if (mapping.kind === "rest" || mapping.kind === "array-rest") {
       let previous = -1;
@@ -189,7 +189,7 @@ const verifyDecisionFormals = (decision: ApplicationDecision, node: TirNode, sig
         previous = argument;
       }
     }
-    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
+    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
       && mapping.passing !== parameter.passing) passing = false;
     if (mapping.kind === "default" && (parameter.kind !== "default" || !parameter.acceptsOmission || mapping.initializer !== parameter.initializer) ||
       mapping.kind === "omitted" && (!parameter.acceptsOmission || parameter.kind === "default" || parameter.kind === "rest" || mapping.type !== parameter.type) ||
@@ -212,13 +212,17 @@ export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
   sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: TirBody, input: TirSemanticVerifierInput,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
-): Stop | null => verifySelectedArgumentTransport(application.arguments, application.callee.decision.parameters,
-  "kind" in application ? application.kind === "virtual" ? application.callee.receiver : null : application.receiver?.node ?? null,
-  node, signature, original, sourceNodes, body, input, admit, emit);
+): Stop | null => {
+  const choice = application.callee.decision;
+  const advertised = choice.advertised.declaration === choice.api.declaration ? null : choice.advertised.signature;
+  return verifySelectedArgumentTransport(application.arguments, choice.parameters,
+    "kind" in application ? application.kind === "virtual" ? application.callee.receiver : null : application.receiver?.node ?? null,
+    node, signature, advertised, original, sourceNodes, body, input, admit, emit);
+};
 
 export function verifySelectedArgumentTransport<Stop extends object>(
   arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[], receiver: NodeId | null,
-  node: TirNode, signature: Signature, original: HirApplication | null,
+  node: TirNode, signature: Signature, advertised: SigId | null, original: HirApplication | null,
   sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: TirBody, input: TirSemanticVerifierInput,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null {
@@ -257,10 +261,10 @@ export function verifySelectedArgumentTransport<Stop extends object>(
     if (argument === undefined || formal === undefined || mapping === undefined) { total = false; continue; }
     if (!Object.is(argument.parameter, position)) parameterOrder = false;
     if (!omissionMatches(argument, formal)) omissions = false;
-    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
+    if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument" || mapping.kind === "rest" || mapping.kind === "array-rest")
       && mapping.passing !== formal.passing) passing = false;
     if (argument.kind === "provided") {
-      if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") total = false;
+      if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument") total = false;
       else {
         const ordinal = mapping.component;
         if (!validOrdinal(mapping.argument) || ordinal !== null && !validOrdinal(ordinal) ||
@@ -272,7 +276,38 @@ export function verifySelectedArgumentTransport<Stop extends object>(
         if (captured !== undefined && captured !== null && "core" in captured &&
           captured.core.argumentPassing.kind === "available" && captured.core.argumentPassing.value?.role === "argument" &&
           captured.core.argumentPassing.value.mode !== mapping.passing) passing = false;
-        if (mapping.kind === "converted-argument" && ordinal === null) {
+        if (mapping.kind === "sum-argument") {
+          const paid = admit({ kind: "native-signature-proof", work: 6, records: 0 });
+          if (paid !== null) return paid;
+          const { from, to, alternative, fit } = mapping.injection;
+          const source = (node.kind === "CallExpression" || node.kind === "NewExpression") && node.arguments !== null
+            && !("kind" in node.arguments) ? node.arguments.nodes[mapping.argument] : undefined;
+          const captured = original?.arguments[mapping.argument];
+          const advertisedFormal = advertised === null ? null : types.signatures[advertised]?.parameters[position];
+          let actual: TyId | undefined;
+          if (source?.id === argument.expression && captured?.expression === argument.expression && to === formal.type
+            && advertisedFormal !== undefined) {
+            if (ordinal === null && source.kind !== "SpreadElement" && captured.kind === "value") actual = typedValueOf(source)?.convertedType;
+            else if (ordinal !== null && source.kind === "SpreadElement" && captured.kind === "spread") {
+              const slotRead = admit({ kind: "row" });
+              if (slotRead !== null) return slotRead;
+              const actualTuple = typedValueOf(source.expression)?.convertedType;
+              const tuple = actualTuple === undefined ? undefined : types.terms[actualTuple];
+              const item = tuple?.kind === "tuple" ? tuple.elements[ordinal] : undefined;
+              if (item?.kind === "required") actual = item.type;
+            }
+          }
+          if (actual !== from || fit === "identity" && from !== alternative) scalarConversions = false;
+          else {
+            const request = admit({ kind: "native-signature-proof", work: 1, records: 1 });
+            if (request !== null) return request;
+            let stopped: Stop | null = null;
+            const proof = nativeSumPayloadOf(types, { source: actual, storage: to, advertised: advertisedFormal?.type ?? null }, native,
+              (work, records) => (stopped ??= admit({ kind: "native-signature-proof", work, records })) === null);
+            if (stopped !== null) return stopped;
+            scalarConversions &&= proof.kind === "selected" && proof.injection.alternative === alternative && proof.injection.fit === fit;
+          }
+        } else if (mapping.kind === "converted-argument" && ordinal === null) {
           const paid = admit({ kind: "row" });
           if (paid !== null) return paid;
           const conversion = mapping.conversion;
@@ -292,7 +327,7 @@ export function verifySelectedArgumentTransport<Stop extends object>(
             || (term.value.kind === "boolean" || term.value.kind === "string") && term.base !== conversion.to) scalarConversions = false;
         }
       }
-      if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument") && original !== null) {
+      if ((mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument") && original !== null) {
         const source = original.arguments[mapping.argument];
         const ordinal = mapping.component;
         if (!Number.isSafeInteger(mapping.argument) || mapping.argument < 0 || Object.is(mapping.argument, -0) ||
@@ -388,7 +423,7 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
   let selected = 0;
   const first = sources.length - rest.arguments.length;
   const fixed = parameters[ordinal - 1];
-  const split = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.argument === first
+  const split = (fixed?.kind === "argument" || fixed?.kind === "converted-argument" || fixed?.kind === "sum-argument") && fixed.argument === first
     && fixed.component !== null ? fixed.component + 1 : null;
   if ((node.kind === "CallExpression" || node.kind === "NewExpression") && (ordinal !== 0 || first !== 0 || split !== null)) {
     const stop = verifyFixedCallSpread(arguments_, parameters, node, signature, original, types,
@@ -424,7 +459,7 @@ function verifyArrayRest<Stop extends object>(rest: Extract<ParameterMapping, { 
         emit("argument-passing", source, "a staged finite spread must retain the actual complete tuple and authored operand");
         continue;
       }
-      const offset = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.argument === authored
+      const offset = (fixed?.kind === "argument" || fixed?.kind === "converted-argument" || fixed?.kind === "sum-argument") && fixed.argument === authored
         && fixed.component !== null ? fixed.component + 1 : 0;
       let exact = offset === 0 || offset < tuple.elements.length;
       for (let component = 0; component < tuple.elements.length; component += 1) {
@@ -518,14 +553,19 @@ function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgu
       if (paid !== null) return paid;
       const mapping = parameters[effective];
       const passed = arguments_[effective];
-      if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
+      if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
         || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (tuple === null ? null : component)
         || passed?.kind !== "provided" || passed.expression !== source.expression) exact = false;
       if (tuple !== null) {
         const element = tuple.elements[component];
         const formal = signature.parameters[effective];
-        if (element?.kind !== "required" || formal === undefined || mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.passing !== "by-value"
+        if (element?.kind !== "required" || formal === undefined || mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.passing !== "by-value"
           || mapping.component === null) exact = false;
+        else if (mapping.kind === "sum-argument") {
+          const paidInjection = admit({ kind: "row" });
+          if (paidInjection !== null) return paidInjection;
+          exact &&= mapping.injection.from === element.type && mapping.injection.to === formal.type;
+        }
         else {
           const conversion = mapping.kind === "converted-argument" ? mapping.conversion : null;
           if (conversion === null) exact &&= element.type === formal.type;

@@ -19,7 +19,7 @@ import { literalCompatibilityCases } from "./fixtures/types-literal-compatibilit
 
 const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
-const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "print", "parse", "text-readers", "text-values", "text-components", "text-records", "verify", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility"];
+const productNames = ["index", "work", "value", "selector-path", "arena", "interner", "intern-graph", "graph-stage", "canonical", "source-choice", "copy", "publication-fields", "publication-read", "substitute", "print", "parse", "text-readers", "text-values", "text-components", "text-records", "verify", "verify-bindings", "native-facts", "native-carrier", "literal-compatibility", "native-sum"];
 const runtimeFiles = productNames.map(name => resolve(repository, `packages/host/dist/ir-types/${name}.js`));
 const sourceFiles = [...productNames, "contract", "data", "native-facts-data"].map(name => resolve(repository, `packages/host/src/ir-types/${name}.ts`));
 const session = new Session();
@@ -59,6 +59,38 @@ const parameterDeclaration = (owner, ordinal) => {
 };
 const owner = definition("Owner");
 const other = definition("Other");
+test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {
+  const facts = { nonOptionalSumConstruction: "native-value", floatingFormats: [], nativeIntegerWidths: [] };
+  const number = { kind: "number", value: { numerator: 3n, denominator: 1n, negativeZero: false } };
+  const table = { signatures: [], terms: [
+    { kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "int64" }, { kind: "string" },
+    { kind: "literal", value: number, base: 0 }, { kind: "union", members: [0, 1] }, { kind: "union", members: [0, 2] },
+    { kind: "primitive", primitive: "float32" }, { kind: "union", members: [0, 6] }, { kind: "optional", value: 0 },
+  ] };
+  const select = (storage, advertised = null) => product.nativeSumPayloadOf(table, { source: 3, storage, advertised }, facts, () => true);
+  assert.deepEqual(select(4), { kind: "unavailable" });
+  assert.deepEqual(select(7), { kind: "unavailable" });
+  assert.deepEqual(select(8), { kind: "unavailable" });
+  assert.deepEqual(select(5, 2), { kind: "unavailable" });
+  assert.deepEqual(select(4, 1), { kind: "selected", injection: { from: 3, to: 4, alternative: 1, fit: "literal-fit" } });
+  assert.deepEqual(select(5), { kind: "selected", injection: { from: 3, to: 5, alternative: 0, fit: "literal-fit" } });
+  assert.equal(product.nativeSumCarrierOf(table.terms[4], type => table.terms[type], () => true), "primitive-sum");
+  assert.equal(product.nativeSumCarrierOf(table.terms[5], type => table.terms[type], () => true), "reference-sum");
+  assert.equal(product.nativeSumCarrierOf({ kind: "union", members: [0, 8] }, type => table.terms[type], () => true), "unavailable");
+  const members = [0, 2];
+  const reads = [];
+  for (const index of [0, 1]) Object.defineProperty(members, index, { get() { reads.push(index); return index === 0 ? 0 : 2; } });
+  for (const cap of [0, 1, 2, 3, 4]) {
+    let remaining = cap;
+    reads.length = 0;
+    const outcome = product.nativeSumCarrierOf({ kind: "union", members }, type => table.terms[type], amount => {
+      remaining -= amount;
+      return remaining >= 0;
+    });
+    assert.equal(outcome, cap === 4 ? "reference-sum" : "resource-stop");
+    assert.deepEqual(reads, cap >= 4 ? [0, 1] : cap >= 2 ? [0] : []);
+  }
+});
 test("native signature proof admits each direct nominal argument and rejects crossed owners and binders", () => {
   const parameter = parameterDeclaration(owner, 0);
   const selectedFormal = parameterDeclaration(owner, 1);

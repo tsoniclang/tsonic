@@ -1,6 +1,7 @@
 import type { BodyId, CandidateListId, DefId, GroupId, ItemNodeRef, LocalRef, NodeId, NodeRef, Origin, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { Diagnostic, ErrorValue, Result, TextParseResult, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, Violation } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, MemberTypeAccess, NativeArrayCarrier, NativeArrayConstruction, NativeArrayExtent, NativeCarrierHolding, ReceiverAccess, SelectedFloatingArithmeticFacts, SourceObjectField, SourceObjectFieldPresence, TypePublicationWork } from "../ir-types/contract.js";
+import type { NativeSumInjection, SelectedNativeSumFacts } from "../ir-types/contract.js";
 import type { BindingScope, BindingVector, BodyInstance, ClassDispatchRole, LiteralValue, MemberInventory, MemberInventoryRequest, MemberKey, MemberOrigin, MemberStorageSelection, MemberTypeRequest, MemberTypes, NativeIntegerPrimitive, NativePrimitive, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureRequest, TypeComponent, TypeEvidence, TypeProductionRequest, TypeTable } from "../ir-types/contract.js";
 import type { CapturedFact, CheckedCatchClassView, CheckedClassStaticField, CheckedClassTest, HirAuthoredOffers, HirBinaryOperator, HirCallableEndpoint, HirCallableFamily, HirCallableFamilyMember, HirCandidate, HirConstructSelection, HirCoreCapture, HirIteration, HirIteratorCall, HirUnaryOperator, HirNode, ReferenceArgumentRequest } from "../ir-hir/contract.js";
 import type { Step } from "../step/contract.js";
@@ -700,6 +701,8 @@ export type ParameterMapping =
   | { readonly kind: "argument"; readonly parameter: number; readonly argument: number; readonly component: number | null; readonly passing: PassingMode }
   | { readonly kind: "converted-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
       readonly passing: "by-value"; readonly conversion: ArgumentConversion }
+  | { readonly kind: "sum-argument"; readonly parameter: number; readonly argument: number; readonly component: number | null;
+      readonly passing: "by-value"; readonly injection: NativeSumInjection }
   | { readonly kind: "reference-argument"; readonly parameter: number; readonly argument: number; readonly component: null;
       readonly passing: "by-value"; readonly view: ReferenceArgumentView }
   | { readonly kind: "default"; readonly parameter: number; readonly initializer: BodyId }
@@ -784,6 +787,7 @@ export type OperationIdentity =
       readonly steps: readonly ProtocolStepDecision[]; readonly value: TyId; readonly completion: TyId;
       readonly yielded: TyId | null; readonly sent: TyId | null; readonly thrown: TyId }
   | { readonly kind: "conversion"; readonly from: TyId; readonly to: TyId; readonly embedding: EmbeddingDecision }
+  | { readonly kind: "native-sum-injection"; readonly parameter: number; readonly injection: NativeSumInjection }
   | { readonly kind: "library" | "core"; readonly declaration: DefId; readonly bindings: BindingVector }
   | { readonly kind: "pointer-address" | "pointer-read" | "pointer-write" | "pointer-offset" }
   | { readonly kind: "type-query" | "discard" };
@@ -1309,7 +1313,7 @@ export interface InferenceBindingInput {
   readonly solution: Solution | null;
 }
 
-export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts {
+export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts, SelectedNativeSumFacts {
   readonly carrierHolding: readonly NativeCarrierHolding[];
   readonly arrayExtents: readonly NativeArrayExtent[];
   readonly arrayConstruction: NativeArrayConstruction | null;

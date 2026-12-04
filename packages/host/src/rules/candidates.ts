@@ -15,6 +15,7 @@ import { variableOf } from "./schemes.js";
 import { embeddingForm } from "./embed.js";
 import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
+import { selectNativeSumPayload } from "./sums.js";
 
 export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): ArgumentSelection<RuleOutcome<ApplicationDecision>> {
   const { occurrence, origin } = input.context;
@@ -273,12 +274,14 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     nextComponent = argument.component !== null && argument.component + 1 !== arguments_[argument.index]?.tuple?.length
       ? argument.component + 1 : 0;
     nextAuthored = nextComponent === 0 ? argument.index + 1 : argument.index;
+    let advertisedType: TyId | null = null;
     if (split) {
       const admitted = admitTypePublicationStep(work.typeWork);
       if (admitted !== null) return refuseTypeConstruction(work.typeWork, admitted, origin, work.unit);
       const promise = advertised.parameters[index];
       if (promise?.kind !== "required" || parameter.kind !== "required" || promise.passing !== parameter.passing)
         return notDecidedYet("the precise selected formals of an executable overload", origin);
+      advertisedType = promise.type;
       if (transport === "inferred") {
         const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
         if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
@@ -342,6 +345,20 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
       }
     }
     if (needsReferenceProof) return notDecidedYet("the actual inferred argument embedding contribution", origin);
+    if (form === null && deps.selectedNativeFacts.nonOptionalSumConstruction === "native-value") {
+      const requested = admitTypePublicationStep(work.typeWork, 1, 1);
+      if (requested !== null) return refuseTypeConstruction(work.typeWork, requested, origin, work.unit);
+      const selected = selectNativeSumPayload(deps, { source: argument.value.type, storage: parameter.type,
+        advertised: advertisedType }, origin, work);
+      if (selected.kind === "refused") return selected;
+      if (selected.value !== null) {
+        const retained = admitTypePublicationStep(work.typeWork, 1, 1);
+        if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+        parameters.push({ kind: "sum-argument", parameter: index, argument: argument.index, component: argument.component,
+          passing: "by-value", injection: selected.value });
+        continue;
+      }
+    }
     if (form === "incompatible-domain" || form === "lossy-numeric") {
       const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
       return { kind: "refused", diagnostics: [{
@@ -453,10 +470,15 @@ function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"
       const sourceBoolean = source.kind === "primitive" && source.primitive === "bool"
         || source.kind === "literal" && source.value.kind === "boolean";
       const sourceString = source.kind === "string" || source.kind === "literal" && source.value.kind === "string";
+      const sourceNumeric = source.kind === "primitive" && (isNativeIntegerPrimitive(source.primitive) || isNativeBinaryFloatPrimitive(source.primitive))
+        || source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
       const stringSingleton = target.kind === "literal" && target.value.kind === "string" ? target.value : null;
       const wantsString = target.kind === "string" || stringSingleton !== null;
       const wantsBoolean = wantsBooleanLiteral || target.kind === "primitive" && target.primitive === "bool";
+      const wantsNumeric = target.kind === "primitive" && (isNativeIntegerPrimitive(target.primitive) || isNativeBinaryFloatPrimitive(target.primitive))
+        || target.kind === "literal" && (target.value.kind === "number" || target.value.kind === "bigint");
       if (wantsBooleanLiteral && sourceBoolean || wantsBoolean && sourceString || wantsString && sourceBoolean
+        || wantsNumeric && (sourceString || sourceBoolean) || (wantsBoolean || wantsString) && sourceNumeric
         || stringSingleton !== null && source.kind === "string") fits = false;
       else if (stringSingleton !== null && source.kind === "literal" && source.value.kind === "string") {
         const comparison = take(source.value.value.length + stringSingleton.value.length);

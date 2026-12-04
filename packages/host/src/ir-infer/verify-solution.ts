@@ -171,14 +171,14 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       parameter.kind === "array-rest" && (signature === undefined || index !== signature.parameters.length - 1 || parameter.plan.result !== formal.type
         || input.types.terms[parameter.plan.result]?.kind !== "array" || parameter.passing !== "by-value"
         || parameter.plan.operands.length !== parameter.plan.operation.parts.length) ||
-      (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument")
+      (parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument" || parameter.kind === "sum-argument")
         && (formal.kind === "rest" || formal.passing !== parameter.passing) ||
       parameter.kind === "reference-argument" && (endpoint.body === null || formal.type !== parameter.view.formal))
       emit(output, "parameter-mapping-total", site, "formal");
     previous = parameter.parameter;
-    if ((parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument") && (!ordinal(parameter.argument) ||
+    if ((parameter.kind === "argument" || parameter.kind === "reference-argument" || parameter.kind === "converted-argument" || parameter.kind === "sum-argument") && (!ordinal(parameter.argument) ||
       operandCount !== null && parameter.argument >= operandCount ||
-      parameter.kind === "converted-argument" && parameter.passing !== "by-value" ||
+      (parameter.kind === "converted-argument" || parameter.kind === "sum-argument") && parameter.passing !== "by-value" ||
       parameter.component !== null && (!ordinal(parameter.component) || arguments_ !== null &&
         arguments_[parameter.argument]?.tuple?.[parameter.component] === undefined)))
       emit(output, "parameter-mapping-total", site, "arguments");
@@ -203,6 +203,18 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       if (!valid || conversion.from === conversion.to || formal?.type !== conversion.to
         || source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== conversion.from))
         emit(output, "parameter-mapping-total", site, "scalar-conversion");
+    }
+    if (parameter.kind === "sum-argument") {
+      const source = arguments_?.[parameter.argument];
+      const actual = parameter.component === null ? source?.type : source?.tuple?.[parameter.component];
+      const { from, to, alternative, fit } = parameter.injection;
+      const sum = input.types.terms[to];
+      if (input.selectedNativeFacts.nonOptionalSumConstruction !== "native-value" || formal?.type !== to || from === to
+        || sum?.kind !== "union" || !sum.members.includes(alternative)
+        || (fit === "identity" ? from !== alternative : from === alternative || input.types.terms[from]?.kind !== "literal")
+        || source !== undefined && (actual === undefined || finalizedType(actual) !== from
+          || (source.kind === "spread") !== (parameter.component !== null)))
+        emit(output, "parameter-mapping-total", site, "sum-argument");
     }
     if (parameter.kind === "reference-argument") {
       const source = arguments_?.[parameter.argument];
@@ -304,13 +316,13 @@ function fixedSpreadMappings(input: InferVerificationInput, arguments_: readonly
     } else if (slots !== null) return false;
     for (let slot = 0; slot < (slots?.length ?? 1); slot += 1, effective += 1) {
       const mapping = mappings[effective];
-      if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
+      if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
         || mapping.parameter !== effective || mapping.argument !== authored || mapping.component !== (slots === null ? null : slot)) return false;
     }
   }
   for (; effective < mappings.length; effective += 1)
     if (mappings[effective]?.kind === "argument" || mappings[effective]?.kind === "reference-argument"
-      || mappings[effective]?.kind === "converted-argument") return false;
+      || mappings[effective]?.kind === "converted-argument" || mappings[effective]?.kind === "sum-argument") return false;
   return true;
 }
 

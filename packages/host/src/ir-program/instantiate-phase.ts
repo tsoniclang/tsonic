@@ -9,7 +9,7 @@ import type {
 import type {
   CapturedFact, HirCallableEndpoint, HirCapturedType, HirCoreCapture, HirFieldBindingCapture, HirFieldMarkerCapture, HirMarkersCapture, HirPointerTypeCapture, HirRecordBindingCapture, PreparedSyntaxSlot, SyntaxCopyResult,
 } from "../ir-hir/contract.js";
-import type { ArtifactBindings, BindingVector, TypeEvidence } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingVector, NativeSumInjection, TypeEvidence } from "../ir-types/contract.js";
 import type { TyId } from "../ids/contract.js";
 import type { MirAccessorCallee } from "../ir-mir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
@@ -172,6 +172,15 @@ export function prepareParameterMappings(scan: ProjectionInventory, values: read
           kind: "converted-argument", parameter: formal, argument, component, passing: "by-value",
           conversion: { from: rewrite.type(from), to: rewrite.type(to), kind },
         }) };
+      }
+      case "sum-argument": {
+        const stop = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 5);
+        if (stop !== null) return { kind: "refused", stop };
+        const { parameter: formal, argument, component, injection } = parameter;
+        return withPlan(prepareNativeSumInjection(scan, injection), project => ({ kind: "copied", value: rewrite => ({
+          kind: "sum-argument", parameter: formal, argument, component, passing: "by-value",
+          injection: project(rewrite),
+        }) }));
       }
       case "reference-argument": {
         const stop = reserveInstantiationRecord(scan.meter) ?? inventoryFields(scan, 5) ?? inventoryRecord(scan, 3);
@@ -338,8 +347,23 @@ function prepareOperationIdentity(scan: ProjectionInventory, value: OperationIde
               })))));
     });
     case "conversion": return prepareConversionIdentity(scan, value, at);
+    case "native-sum-injection": return paidPhase(scan, 3, () => {
+      const parameter = value.parameter;
+      return withPlan(prepareNativeSumInjection(scan, value.injection), inject => ({
+        kind: "copied", value: image => ({ kind: "native-sum-injection", parameter, injection: inject(image) }),
+      }));
+    });
     case "library": case "core": return prepareBackedIdentity(scan, value);
   }
+}
+
+function prepareNativeSumInjection(scan: ProjectionInventory, value: NativeSumInjection): PreparedPhase<NativeSumInjection> {
+  return paidPhase(scan, 4, () => {
+    const { from, to, alternative, fit } = value;
+    const stop = inventoryType(scan, from) ?? inventoryType(scan, to) ?? inventoryType(scan, alternative);
+    if (stop !== null) return { kind: "refused", stop };
+    return { kind: "copied", value: image => ({ from: image.type(from), to: image.type(to), alternative: image.type(alternative), fit }) };
+  });
 }
 
 function prepareNativeArray(scan: ProjectionInventory, value: NativeArrayConstructionOperation, at: string): PreparedPhase<NativeArrayConstructionOperation> {

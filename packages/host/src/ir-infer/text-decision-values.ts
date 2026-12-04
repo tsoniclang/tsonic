@@ -257,10 +257,11 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
   });
 
   const parameterMappingSchema: RecordSchema<ParameterMapping> = unionSchema<ParameterMapping>("ParameterMapping",
-    () => [argumentMappingSchema, convertedArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, arrayRestMappingSchema], value => {
+    () => [argumentMappingSchema, convertedArgumentSchema, sumArgumentSchema, referenceArgumentSchema, defaultMappingSchema, omittedMappingSchema, restMappingSchema, arrayRestMappingSchema], value => {
     switch (value.kind) {
       case "argument": return argumentMappingSchema.stage(value);
       case "converted-argument": return convertedArgumentSchema.stage(value);
+      case "sum-argument": return sumArgumentSchema.stage(value);
       case "reference-argument": return referenceArgumentSchema.stage(value);
       case "default": return defaultMappingSchema.stage(value);
       case "omitted": return omittedMappingSchema.stage(value);
@@ -287,6 +288,20 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
       return { fields: [parameter, argument, component, from, to, fit], value: () => ({ kind: "converted-argument", passing: "by-value",
         parameter: parameter.value(), argument: argument.value(), component: component.value(),
         conversion: { from: from.value(), to: to.value(), kind: fit.value() } }) };
+    });
+
+  const sumArgumentSchema = recordSchema<Extract<ParameterMapping, { readonly kind: "sum-argument" }>>(
+    "SumArgumentMapping", "sum-argument", read => {
+      const parameter = read("parameter", () => numberSchema, value => value.parameter);
+      const argument = read("argument", () => numberSchema, value => value.argument);
+      const component = read("component", () => nullableSchema(numberSchema), value => value.component);
+      const from = read("from", () => tSchema, value => value.injection.from);
+      const to = read("to", () => tSchema, value => value.injection.to);
+      const alternative = read("alternative", () => tSchema, value => value.injection.alternative);
+      const fit = read("fit", () => enumSchema<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]), value => value.injection.fit);
+      return { fields: [parameter, argument, component, from, to, alternative, fit], value: () => ({ kind: "sum-argument", passing: "by-value",
+        parameter: parameter.value(), argument: argument.value(), component: component.value(),
+        injection: { from: from.value(), to: to.value(), alternative: alternative.value(), fit: fit.value() } }) };
     });
 
   const referenceFieldSchema = recordSchema<ReferenceArgumentField>("ReferenceArgumentField", "ReferenceArgumentField", read => {

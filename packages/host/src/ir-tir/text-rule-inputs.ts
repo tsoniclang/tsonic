@@ -174,6 +174,15 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
     .field("to", "t", value => referenceWork("t", value.to), typeReader)
     .field("embedding", "EmbeddingDecision", value => read.work_EmbeddingDecision.write(value.embedding), lazyReader(() => read.work_EmbeddingDecision.reader))
     .finish((field_from, field_to, field_embedding) => ({ kind: "conversion", from: field_from, to: field_to, embedding: field_embedding })));
+  const sumInjection = defineRecord<Extract<OperationIdentity, { readonly kind: "native-sum-injection" }>>(
+    "OperationIdentity#native-sum-injection", "OperationIdentity", { field: "kind", value: "native-sum-injection" }, "native-sum-injection", null, null, fields => fields
+      .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
+      .field("from", "t", value => referenceWork("t", value.injection.from), typeReader)
+      .field("to", "t", value => referenceWork("t", value.injection.to), typeReader)
+      .field("alternative", "t", value => referenceWork("t", value.injection.alternative), typeReader)
+      .field("fit", "SumPayloadFit", value => scalarWork("SumPayloadFit", value.injection.fit),
+        literalReader<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]))
+      .finish((parameter, from, to, alternative, fit) => ({ kind: "native-sum-injection", parameter, injection: { from, to, alternative, fit } })));
   const work_OperationIdentity_library: TirRecordCodec<OperationIdentity & { readonly kind: "library" | "core" }> = defineRecord<OperationIdentity & { readonly kind: "library" | "core" }>("OperationIdentity#library", "OperationIdentity", { field: "kind", value: "library" }, "library", null, null, fields => fields
     .field("declaration", "def", value => referenceWork("def", value.declaration), definitionReader)
     .field("bindings", "BindingVector", value => withBindingOwner(read.work_BindingVector.write(value.bindings), value.declaration), lazyReader(() => read.work_BindingVector.reader))
@@ -436,6 +445,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "exact-array-construction": return exactArray.write(value);
       case "protocol": return work_OperationIdentity_protocol.write(value);
       case "conversion": return work_OperationIdentity_conversion.write(value);
+      case "native-sum-injection": return sumInjection.write(value);
       case "library": return work_OperationIdentity_library.write(value);
       case "core": return work_OperationIdentity_core.write(value);
       case "pointer-address": return work_OperationIdentity_pointer_address.write(value);
@@ -445,7 +455,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
       case "type-query": return work_OperationIdentity_type_query.write(value);
       case "discard": return work_OperationIdentity_discard.write(value);
     }
-  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
+  }, () => [work_OperationIdentity_native_operator.reader, work_OperationIdentity_bigint_operator.reader, work_OperationIdentity_string_operator.reader, work_OperationIdentity_boolean_operator.reader, work_OperationIdentity_absence_test.reader, classTest.reader, arrayExtent.reader, work_OperationIdentity_object_construction.reader, work_OperationIdentity_array_construction.reader, exactArray.reader, work_OperationIdentity_protocol.reader, work_OperationIdentity_conversion.reader, sumInjection.reader, work_OperationIdentity_library.reader, work_OperationIdentity_core.reader, work_OperationIdentity_pointer_address.reader, work_OperationIdentity_pointer_read.reader, work_OperationIdentity_pointer_write.reader, work_OperationIdentity_pointer_offset.reader, work_OperationIdentity_type_query.reader, work_OperationIdentity_discard.reader]);
   const work_DeferredInvocation: TirRecordCodec<DeferredInvocation> = unionRecord<DeferredInvocation>("DeferredInvocation", (value: DeferredInvocation): TirTypedRecordWork => {
     switch (value.rule) {
       case "embed": return work_DeferredInvocation_rule_embed.write(value);

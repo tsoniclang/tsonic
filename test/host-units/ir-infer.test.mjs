@@ -2753,6 +2753,13 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
     recordGolden("rest", { parameter: scalarGolden(4), arguments: arrayGolden([scalarGolden(2), scalarGolden(3)]), passing: scalarGolden("move") }, "rest"),
   ];
   const application = applicationGolden(mappings);
+  const sum = (kind, role, fit) => {
+    const injection = { from: typeGolden, to: scalarGolden(1, "t"), alternative: scalarGolden(2, "t"), fit: scalarGolden(fit) };
+    const golden = recordGolden(kind, { parameter: scalarGolden(0), ...role, ...injection }, kind);
+    const { from, to, alternative, fit: payloadFit, ...value } = golden.value;
+    return { ...golden, value: { ...value, ...(kind === "sum-argument" ? { passing: "by-value" } : {}),
+      injection: { from, to, alternative, fit: payloadFit } } };
+  };
   const embeddings = [identityGolden,
     ...["numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly"].map(conversion =>
       recordGolden("conversion", { conversion: scalarGolden(conversion), proof: proofGolden, check: noCheckGolden }, "conversion")),
@@ -2807,6 +2814,11 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
         writeCheck: scalarGolden(carrier === "array" ? "before-value" : "after-value") }),
     }, "index"))),
     recordGolden("call", { application, operation: nullGolden }, "call"),
+    ...["identity", "literal-fit"].flatMap(fit => [
+      recordGolden("call", { application: applicationGolden([sum("sum-argument",
+        { argument: scalarGolden(0), component: nullGolden }, fit)]), operation: nullGolden }, "call"),
+      recordGolden("op", { operation: operationGolden(sum("native-sum-injection", {}, fit)) }, "op"),
+    ]),
     ...["at-creation", "when-first-driven"].map(activation =>
       recordGolden("call", { application: applicationGolden(mappings, scalarGolden(activation)), operation: nullGolden }, "call")),
     ...[false, true].flatMap(writesStorage => ["none", "unwind", "abort"].map(failure =>
@@ -4766,7 +4778,7 @@ test("the independent logic inventory includes every approved port and every nam
   deepEqual([...resultArms.decisions].sort(), ["eq", "flow", "literal", "member", "index", "call", "construct", "op", "construct-literal",
     "protocol", "iteration", "refine", "discharge", "default", "closure", "deferred", "error"].sort(), "complete final decision inventory");
   deepEqual([...resultArms.operations].sort(), ["native-operator", "bigint-operator", "string-operator", "boolean-operator",
-    "absence-test", "class-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion",
+    "absence-test", "class-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion", "native-sum-injection",
     "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort(), "complete operation inventory");
   deepEqual([...resultArms.deferred].sort(), ["embed", "domain-fit", "memory-equivalent", "member", "index", "construct-literal",
     "candidate", "authored-candidate", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort());

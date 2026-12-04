@@ -13,6 +13,8 @@ import { verifyTypes as verify } from "./verify.js";
 import { internTypeGraph as graph } from "./intern-graph.js";
 import type { JoinSourceChoice } from "./contract.js";
 import type { NativeFloatingArithmeticOf } from "./contract.js";
+import type { NativeSumCarrierOf, NativeSumPayloadOf } from "./contract.js";
+import { nativeSumCarrierOf as sumCarrier, nativeSumPayloadOf as sumPayload } from "./native-sum.js";
 import { nativeFloatingArithmeticOf as floatingArithmetic } from "./native-facts.js";
 import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
@@ -53,6 +55,8 @@ export const nativeCarrierOf: NativeCarrierOf = carrier;
 export const optionalValueDomainOf: OptionalValueDomainOf = optionalValueDomain;
 export const nativeAbsenceComparisonOf: NativeAbsenceComparisonOf = absenceComparison;
 export const literalCompatibilityOf: LiteralCompatibilityOf = literalCompatibility;
+export const nativeSumPayloadOf: NativeSumPayloadOf = sumPayload;
+export const nativeSumCarrierOf: NativeSumCarrierOf = sumCarrier;
 export const exactFloat64LiteralFit: ExactFloat64LiteralFit = exactFloat64;
 export const nativeIntegerGeometryOf: NativeIntegerGeometryOf = integerGeometry;
 export const nativeFloatingArithmeticOf: NativeFloatingArithmeticOf = floatingArithmetic;

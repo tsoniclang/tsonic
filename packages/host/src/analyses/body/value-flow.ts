@@ -367,6 +367,14 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
       if (statement.value.kind === "aggregate" && (statement.value.aggregate.kind !== "tuple" || !isOriginFreeProduct(kind)))
         return bodyFrontier("A constructed product needs its actual selected content and Origins proof.");
       if (kind === "callable") return bodyFrontier("A constructed callable value requires its actual creator and Origins producer.");
+      if (kind === "primitive-sum" || kind === "reference-sum") {
+        const value = statement.value;
+        if (value.kind !== "convert" || value.to !== storage.storage || value.operation.decision.execution.kind !== "pure"
+          || value.operation.decision.operation.kind !== "native-sum-injection"
+          || value.operation.decision.operation.injection.to !== storage.storage)
+          return bodyFrontier("A native sum requires its actual selected payload producer.");
+        operand = value.operand;
+      }
       if (kind === "reference" || kind === "array-reference") {
         const value = statement.value;
         if (kind !== "reference" || value.kind !== "convert" || value.to !== storage.storage

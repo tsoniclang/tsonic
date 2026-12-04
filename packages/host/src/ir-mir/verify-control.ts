@@ -3,7 +3,7 @@ import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from ".
 import { encodeKey } from "../ids/index.js";
 import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
+import type { ApplicationDecision, InferenceDeclaration, ParameterMapping } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
 import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirIndirectCallee, TirProtocol, TirProtocolStep, TirSelectedArguments, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
@@ -425,11 +425,15 @@ const mirOccurrenceSlots: ChapterSyntaxSlots = function* (subject) {
 };
 
 export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
-export type MirInterfaceArguments = ReadonlyMap<NodeId, TirSelectedArguments>;
+export type MirArgumentTransfers = ReadonlyMap<NodeId, TirSelectedArguments>;
+export function argumentRequiresTransferProof(mapping: ParameterMapping | undefined):
+  mapping is Extract<ParameterMapping, { readonly kind: "sum-argument" | "converted-argument" }> {
+  return mapping?.kind === "sum-argument" || mapping?.kind === "converted-argument" && mapping.conversion.kind === "interface-view";
+}
 
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverInterfaceViews: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
-    readonly accessors: readonly MirAccessorSyntax[] | null; readonly interfaceViews: MirInterfaceArguments | null;
+    readonly accessors: readonly MirAccessorSyntax[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
     readonly callableReads: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
@@ -468,14 +472,14 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   let cleanup = false;
   let accessors: MirAccessorSyntax[] | null = null;
   let callableReads: Set<NodeId> | null = null;
-  let interfaceViews: Map<NodeId, TirSelectedArguments> | null = null;
-  const retainInterface = (at: NodeId, transport: TirSelectedArguments): boolean => {
+  let argumentTransfers: Map<NodeId, TirSelectedArguments> | null = null;
+  const retainArgumentTransfers = (at: NodeId, transport: TirSelectedArguments): boolean => {
     for (let position = 0; position < transport.parameters.length; position += 1) {
       if (!admitWork(meter, 1)) return false;
       const mapping = transport.parameters[position];
-      if (mapping?.kind !== "converted-argument" || mapping.conversion.kind !== "interface-view") continue;
-      if (!admitWork(meter, interfaceViews === null ? 2 : 1)) return false;
-      (interfaceViews ??= new Map()).set(at, transport);
+      if (!argumentRequiresTransferProof(mapping)) continue;
+      if (!admitWork(meter, argumentTransfers === null ? 2 : 1)) return false;
+      (argumentTransfers ??= new Map()).set(at, transport);
       break;
     }
     return true;
@@ -519,7 +523,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
         if (discoverInterfaceViews && node.kind === "CallExpression") {
           if (!admitWork(meter, 1)) return null;
           const { parameters, completion } = selected.callee.decision;
-          if (!retainInterface(node.id, { arguments: selected.arguments, parameters, signature: completion.signature })) return null;
+          if (!retainArgumentTransfers(node.id, { arguments: selected.arguments, parameters, signature: completion.signature })) return null;
         }
         if (!("kind" in selected)) callees.add(texts.callee(selected.callee));
         else if (selected.kind === "indirect" && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")) {
@@ -560,7 +564,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
         const plan = classConstructionOf(node);
         const selected = plan?.decision.target;
         if (plan !== null && selected?.kind === "declared" &&
-          !retainInterface(node.id, { arguments: plan.arguments, parameters: selected.parameters, signature: selected.signature })) return null;
+          !retainArgumentTransfers(node.id, { arguments: plan.arguments, parameters: selected.parameters, signature: selected.signature })) return null;
       }
       if ("protocol" in payload && payload.protocol.kind === "decided") protocols.push(payload.protocol.decision);
       if ("protocols" in payload) {
@@ -597,7 +601,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   if (meter.exhausted) return null;
   const retained = callableReads;
   if (retained !== null && !admitWork(meter, 1)) return null;
-  return { nodes, cleanup, accessors, interfaceViews, callableReads: retained === null ? null : node => retained.has(node) };
+  return { nodes, cleanup, accessors, argumentTransfers, callableReads: retained === null ? null : node => retained.has(node) };
 }
 
 export function validOrigin(origin: Origin): boolean {
@@ -722,11 +726,13 @@ export function verifySelections(
     const identity = selected.decision.operation;
     const call = node.kind === "CallExpression" && "application" in node.tsonic ? node.tsonic.application : null;
     const plan = call === null ? classConstructionOf(node) : null;
-    if (identity.kind !== "conversion" || identity.embedding.kind !== "conversion"
+    if (identity.kind !== "native-sum-injection" && (identity.kind !== "conversion" || identity.embedding.kind !== "conversion")
       || call?.kind !== "decided" && plan?.decision.target.kind !== "declared") return false;
     if (!admitWork(meter, 2)) return false;
-    const selector = identity.embedding.proof.steps[0]?.to.path[0];
-    if (selector?.kind !== "parameter") return false;
+    const selector = identity.kind === "conversion" && identity.embedding.kind === "conversion" ? identity.embedding.proof.steps[0]?.to.path[0] : null;
+    const parameter = identity.kind === "native-sum-injection" ? identity.parameter : selector?.kind === "parameter" ? selector.index : null;
+    if (parameter === null) return false;
+    const from = identity.kind === "native-sum-injection" ? identity.injection.from : identity.from;
     if (!admitWork(meter, 3)) return false;
     const selectedArguments = call?.kind === "decided"
       ? { arguments: call.decision.arguments, parameters: call.decision.callee.decision.parameters,
@@ -734,14 +740,14 @@ export function verifySelections(
       : plan?.decision.target.kind === "declared"
         ? { arguments: plan.arguments, parameters: plan.decision.target.parameters, signature: plan.decision.target.signature } : null;
     if (selectedArguments === null) return false;
-    const mapped = selectedArguments.parameters[selector.index];
+    const mapped = selectedArguments.parameters[parameter];
     const arguments_ = node.arguments;
-    const syntax = mapped?.kind === "converted-argument" && arguments_ !== null && !("kind" in arguments_)
+    const syntax = (mapped?.kind === "converted-argument" || mapped?.kind === "sum-argument") && arguments_ !== null && !("kind" in arguments_)
       ? arguments_.nodes[mapped.argument] : undefined;
-    if (mapped?.kind !== "converted-argument" || syntax === undefined) return false;
+    if (mapped?.kind !== "converted-argument" && mapped?.kind !== "sum-argument" || syntax === undefined) return false;
     const place = operand.kind === "place" ? body.places[operand.place] : undefined;
     if (mapped.component === null) {
-      if (syntax.kind === "SpreadElement" || (operand.kind === "constant" ? body.constants[operand.constant]?.type : place?.storage) !== identity.from) return false;
+      if (syntax.kind === "SpreadElement" || (operand.kind === "constant" ? body.constants[operand.constant]?.type : place?.storage) !== from) return false;
       if (syntax.kind === "Identifier" && syntax.tsonic.role === "value" && syntax.tsonic.resolution.kind === "local") {
         const qualified = place?.base.kind === "local" ? body.locals[place.base.local]?.source : undefined;
         const expected = syntax.tsonic.resolution.local;
@@ -749,8 +755,8 @@ export function verifySelections(
       }
     } else if (syntax.kind !== "SpreadElement" || place?.base.kind !== "place" || place.base.tir.body !== body.body
       || place.base.tir.node !== syntax.id || place.base.projection.kind !== "element"
-      || place.base.projection.index !== mapped.component || place.storage !== identity.from) return false;
-    const required = callArgumentOperation(selectedArguments, { body: body.body, node: node.id }, selector.index);
+      || place.base.projection.index !== mapped.component || place.storage !== from) return false;
+    const required = callArgumentOperation(selectedArguments, { body: body.body, node: node.id }, parameter);
     return required !== null && offered === texts.operation(required);
   };
   const operation = (selected: TypedOperation, source: SourceNode | undefined, site: MirViolationSite, operand: MirOperand | null = null): void => {

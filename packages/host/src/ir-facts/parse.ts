@@ -1557,7 +1557,7 @@ const readArrayPlan: Decode<NativeArrayPlan> = (state, input) => {
   state.lookahead = null;
   return accept(result.value.value);
 };
-const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","converted-argument","reference-argument","default","omitted","rest","array-rest"]), kind => {
+const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(input, ["argument","converted-argument","sum-argument","reference-argument","default","omitted","rest","array-rest"]), kind => {
   switch (kind) {
     case "argument": return then(fields(state, input, "argument"), values =>
     then(readField(state, values, "parameter", scalarNumber), parameterValue =>
@@ -1576,6 +1576,18 @@ const parameterMapping: Decode<ParameterMapping> = (state, input) => then(label(
                     finishRecord<ParameterMapping>(state, values, {
                       kind, parameter, argument, component, passing: "by-value", conversion: { from, to, kind: fit },
                     }))))))));
+    case "sum-argument": return then(fields(state, input, kind), values =>
+      then(readField(state, values, "parameter", scalarNumber), parameter =>
+        then(readField(state, values, "argument", scalarNumber), argument =>
+          then(readField(state, values, "component", (state, input) => nullable(state, input, scalarNumber)), component =>
+            then(readField(state, values, "from", typeIdentity), from =>
+              then(readField(state, values, "to", typeIdentity), to =>
+                then(readField(state, values, "alternative", typeIdentity), alternative =>
+                  then(readField<"identity" | "literal-fit">(state, values, "fit",
+                    (state, input) => literal(state, input, ["identity", "literal-fit"])), fit =>
+                      finishRecord<ParameterMapping>(state, values, {
+                        kind, parameter, argument, component, passing: "by-value", injection: { from, to, alternative, fit },
+                      })))))))));
     case "reference-argument": return then(fields(state, input, "reference-argument"), values =>
       then(readField(state, values, "parameter", scalarNumber), parameter =>
         then(readField(state, values, "argument", scalarNumber), argument =>

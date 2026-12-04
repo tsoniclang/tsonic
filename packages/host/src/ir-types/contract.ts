@@ -5,7 +5,7 @@ import type { DeclaredFacet, DeclaredMemberArms, Member, MemberTypeAccess, Membe
 import type { TypeArena } from "./arena.js";
 import type { LimitStop, PublicationAccount, TypePublicationLimits, TypePublicationStop } from "./work.js";
 export type { TypePublicationLimits, TypePublicationStop } from "./work.js";
-import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, PlatformDeclaration,
+import type { NativeArrayCarrier, NativeArrayExtent, NativeCarrierHolding, NativeFactsRule, NativeFactsSite, NativeFloatingFormat, NativeFloatingOperation, NativeHoldingCarrier, NativeIntegerWidth, PlatformDeclaration,
   ReceiverAccess, SelectedFloatingArithmeticFacts, SelectedNativeFacts } from "./native-facts-data.js";
 export type * from "./data.js";
 export type * from "./native-facts-data.js";
@@ -40,11 +40,39 @@ export type OptionalValueDomain =
 export type OptionalValueDomainOf = (term: TypeTerm, typeOf: (type: TyId) => TypeTerm | null) => OptionalValueDomain;
 export type NativeAbsenceComparisonOf = (left: TypeTerm | undefined, right: TypeTerm | undefined,
   typeOf: (type: TyId) => TypeTerm | null, qualifiedPresent: TyId | null) => "native-absence" | "unavailable" | "resource-stop";
+export type NativeLiteralTypeOf = (type: TyId) => TypeTerm | null | undefined;
+export type NativeLiteralAdmission = (work: number, entries: number) => boolean;
 export interface LiteralCompatibilityReader {
   readonly numericRepresentation: "literal-operand" | "preserve-payload";
-  readonly typeOf: (type: TyId) => TypeTerm | null | undefined;
-  readonly admit: (work: number, entries: number) => boolean;
+  readonly typeOf: NativeLiteralTypeOf;
+  readonly admit: NativeLiteralAdmission;
 }
+export interface SelectedLiteralGeometryFacts {
+  readonly floatingFormats: readonly NativeFloatingFormat[];
+  readonly nativeIntegerWidths: readonly NativeIntegerWidth[];
+}
+export interface SelectedNativeSumFacts extends SelectedLiteralGeometryFacts {
+  readonly nonOptionalSumConstruction: "native-value" | null;
+}
+export interface NativeSumRequest {
+  readonly source: TyId;
+  readonly storage: TyId;
+  readonly advertised: TyId | null;
+}
+export type NativeSumFit = "identity" | "literal-fit";
+export interface NativeSumInjection {
+  readonly from: TyId;
+  readonly to: TyId;
+  readonly alternative: TyId;
+  readonly fit: NativeSumFit;
+}
+export type NativeSumPayloadResult =
+  | { readonly kind: "selected"; readonly injection: NativeSumInjection }
+  | { readonly kind: "unavailable" | "resource-stop" };
+export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, facts: SelectedNativeSumFacts,
+  admit: NativeLiteralAdmission) => NativeSumPayloadResult;
+export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
+export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
 export type LiteralCompatibilityResult =
   | { readonly kind: "compatible" | "incompatible" }
   | { readonly kind: "malformed-type"; readonly type: TyId }
@@ -52,14 +80,14 @@ export type LiteralCompatibilityResult =
   | { readonly kind: "needs-selected-evidence"; readonly type: TyId; readonly primitive: NativePrimitive | null;
       readonly requirement: "representation" | "literal-conversion" | "checked-association" };
 export type LiteralCompatibilityOf = (table: TypeTable, type: TyId, value: LiteralTypeValue,
-  facts: SelectedNativeFacts, reader: LiteralCompatibilityReader) => LiteralCompatibilityResult;
+  facts: SelectedLiteralGeometryFacts, reader: LiteralCompatibilityReader) => LiteralCompatibilityResult;
 export type LiteralTypeValuesEqual = (left: LiteralTypeValue, right: LiteralTypeValue) => boolean;
 export type NativeIntegerGeometryResult =
   | { readonly kind: "integer"; readonly bits: number; readonly signed: boolean; readonly minimum: bigint; readonly maximum: bigint }
   | { readonly kind: "not-integer" }
   | { readonly kind: "missing-native-width"; readonly carrier: "native-int" | "native-uint" }
   | { readonly kind: "resource-stop" };
-export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedNativeFacts,
+export type NativeIntegerGeometryOf = (primitive: NativePrimitive, facts: SelectedLiteralGeometryFacts,
   admit: (work: number, bits: number) => boolean) => NativeIntegerGeometryResult;
 export type NativeFloatingArithmeticOf = <Stop extends object>(carrier: NativeBinaryFloatPrimitive, operation: NativeFloatingOperation,
   facts: SelectedFloatingArithmeticFacts, admit: (work: number) => Stop | null) =>

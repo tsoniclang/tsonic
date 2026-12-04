@@ -1,5 +1,6 @@
 import type { AccessLocation, BodyCaptureRow, CaptureRow, CaptureSource, CheckRequirement, ClosureDecision, ClosureInput, OperationExecution, DeferredDecision, EmbeddingDecision, MemberDecision, ApplicationDecision, ConstructionPartDecision, OperationDecision, RefinementDecision, DeferredInvocation, EmbeddingProof, ParameterMapping, CompletionEndpoint, OperationIdentity, RuleOutcome, EmbedInput, DomainFitInput, MemoryEquivalentInput, MemberInput, IndexInput, LiteralConstructionInput, CandidateInput, OperatorInput, LiteralFitInput, ProtocolInput, RefinementInput, LibraryInput, CoreInput, CorrespondenceStep, ProtocolStepDecision, RuleContext, LiteralConstructionPart, CandidateArgument, CandidateEndpoint, ProtocolStepOperation } from "../ir-infer/contract.js";
 import type { TextWork } from "./text-values.js";
+import type { NativeSumInjection } from "../ir-types/contract.js";
 import { token, text, numeric, numericIdentity, identity, field, record, sequence, deferred, boolean, textItemNodeRef, textNodeRef, textLocalRef, textOrigin, textDiagnostic } from "./text-values.js";
 import { textMemberKey, textMemberOrigin, textBindingVector, textTypeComponent, textTypeEvidence, textLiteralValue } from "./text-types.js";
 import { textHirCallableEndpoint, textHirCoreCapture } from "./text-core.js";
@@ -272,6 +273,12 @@ export function textParameterMapping(value: ParameterMapping): TextWork {
           field("from", numericIdentity("t", value.conversion.from)), field("to", numericIdentity("t", value.conversion.to)),
           field("fit", text(value.conversion.kind)),
         ]);
+      case "sum-argument":
+        return record(value.kind, [
+          field("parameter", numeric(value.parameter)), field("argument", numeric(value.argument)),
+          field("component", value.component === null ? token("null") : numeric(value.component)),
+          ...textNativeSumInjection(value.injection),
+        ]);
       case "reference-argument":
         return record(value.kind, [
           field("parameter", numeric(value.parameter)),
@@ -377,6 +384,8 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
       field("to", numericIdentity("t", value.to)),
       field("embedding", textEmbeddingDecision(value.embedding)),
     ]);
+      case "native-sum-injection":
+        return record(value.kind, [field("parameter", numeric(value.parameter)), ...textNativeSumInjection(value.injection)]);
       case "library":
       case "core":
         return record(value.kind, [
@@ -393,6 +402,11 @@ export function textOperationIdentity(value: OperationIdentity): TextWork {
         return record(value.kind, []);
     }
   });
+}
+
+function textNativeSumInjection(value: NativeSumInjection) {
+  return [field("from", numericIdentity("t", value.from)), field("to", numericIdentity("t", value.to)),
+    field("alternative", numericIdentity("t", value.alternative)), field("fit", text(value.fit))];
 }
 
 export function textRuleOutcome<Value>(value: RuleOutcome<Value>, projectValue: (value: Value) => TextWork): TextWork {

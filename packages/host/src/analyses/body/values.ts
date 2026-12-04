@@ -5,7 +5,7 @@ import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } fro
 import { originsId } from "../../ids/index.js";
 import type { AppliedOriginsValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { TypeTerm } from "../../ir-types/contract.js";
-import { nativeCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
+import { nativeCarrierOf, nativeSumCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { orderedRows } from "./source.js";
 import { bodyFrontier } from "./places.js";
@@ -156,7 +156,7 @@ type Tuple = Extract<TypeTerm, { readonly kind: "tuple" }>;
 type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<TyId> };
 
 type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
-  | OriginFreeProduct | null;
+  | "primitive-sum" | "reference-sum" | OriginFreeProduct | null;
 
 export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
   return kind === "scalar-product" || kind !== null && typeof kind === "object";
@@ -221,6 +221,11 @@ export function valueKind(deps: BodyRoundDeps, type: TyId): ValueKind {
   if (term.kind === "optional") {
     const domain = optionalValueDomainOf(term, read);
     if (domain.kind === "optional-value") return domain.payload === "string" ? "reference-optional" : "primitive-optional";
+  }
+  if (term.kind === "union" && deps.nativeFacts.nonOptionalSumConstruction === "native-value") {
+    const carrier = nativeSumCarrierOf(term, current => deps.typeOf(current), (work, records) =>
+      (chargeWork(deps.account, work) ?? chargeResultEntries(deps.account, records)) === null);
+    return carrier === "primitive-sum" || carrier === "reference-sum" ? carrier : null;
   }
   if (term.kind === "array" || term.kind === "fixed-array") {
     const holding = deps.carrierHoldingOf(deps.account, term.kind);

@@ -62,7 +62,7 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     if (read !== null) return read;
     const mapping = transport.parameters[index];
     if (mapping === undefined) throw new TypeError("The admitted declared parameter inventory is dense");
-    if (mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument"
+    if (mapping.kind === "argument" || mapping.kind === "reference-argument" || mapping.kind === "converted-argument" || mapping.kind === "sum-argument"
       || mapping.kind === "rest" || mapping.kind === "array-rest") {
       const stop = provide(mapping.parameter);
       if (stop !== null) return stop;

@@ -309,11 +309,14 @@ export const collectTirSemantics = (structure: TirStructure, body: BodyId): TirS
             if (!("kind" in selectedApplication)) initializers.push({ value: argument.value.instance, node,
               signature: selectedApplication.callee.decision.completion.signature, parameter: argument.parameter,
               activation: selectedApplication.callee.activation });
-          } else if (argument.kind === "provided" && application.decision.callee.decision.parameters[argument.parameter]?.kind === "converted-argument") {
+          } else if (argument.kind === "provided") {
             const completion = application.decision.callee.decision;
-            const selected = callArgumentOperation({ arguments: application.decision.arguments, parameters: completion.parameters,
-              signature: completion.completion.signature }, { body, node: node.id }, argument.parameter);
-            if (selected !== null) pending.push({ kind: "operation", value: selected, node });
+            const mapped = completion.parameters[argument.parameter];
+            if (mapped?.kind === "converted-argument" || mapped?.kind === "sum-argument") {
+              const selected = callArgumentOperation({ arguments: application.decision.arguments, parameters: completion.parameters,
+                signature: completion.completion.signature }, { body, node: node.id }, argument.parameter);
+              if (selected !== null) pending.push({ kind: "operation", value: selected, node });
+            }
           }
         }
       }
@@ -900,6 +903,10 @@ export const verifyOperationShape = (operation: TypedOperation, node: TirNode, e
   if (identity.kind === "conversion" && (decision.operands.length !== 1 || decision.operands[0] !== identity.from || decision.result !== identity.to)) {
     emit("operation-type", node, "conversion operation does not retain its explicit operand and result endpoints");
   }
+  if (identity.kind === "native-sum-injection" && (decision.operands.length !== 1 || decision.operands[0] !== identity.injection.from
+    || decision.result !== identity.injection.to || decision.execution.kind !== "pure" || operation.permissionScope !== null
+    || node.kind !== "CallExpression" && node.kind !== "NewExpression"))
+    emit("operation-type", node, "a native sum injection belongs to its actual by-value invocation operand and formal carrier");
   if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "interface-view"
     && node.kind !== "CallExpression" && node.kind !== "NewExpression")
     emit("conversion-carried", node, "an interface view belongs to its actual invocation and receiving formal");

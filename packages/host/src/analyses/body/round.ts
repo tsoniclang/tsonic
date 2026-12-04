@@ -307,7 +307,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("BodyAnalysis requires the actual optional receiver value binding.");
       hasOptional = true;
     }
-    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "callable") {
+    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "callable"
+      || kind === "reference-sum") {
       hasReference ||= kind !== "primitive-optional";
       if (local.role.kind === "capture") valueCaptureCount += 1;
       const entry = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
@@ -597,7 +598,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       message: "An actual capture retains its selected local storage." }).storage);
     const classified = accountFailure(account);
     if (classified !== null) return classified;
-    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional") {
+    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "reference-sum") {
       const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
       if (growth !== null) return growth;
       if (kind === "primitive-optional") {
@@ -1772,7 +1773,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
             const paid = chargeWork(account, 1);
             if (paid !== null) return paid;
             const mapping = actual.parameters[index];
-            if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
+            if (mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument"
               || mapping.parameter !== index || mapping.passing !== "by-value")
               return bodyFrontier("A provided formal retains its actual authored argument and selected component.");
             let projection: ProjectionPathId | null = null;

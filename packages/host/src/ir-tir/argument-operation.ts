@@ -3,8 +3,12 @@ import type { CallArgumentOperation } from "./contract.js";
 export const callArgumentOperation: CallArgumentOperation = (selected, invocation, parameter) => {
   const mapping = selected.parameters[parameter];
   const argument = selected.arguments[parameter];
-  if (mapping?.kind !== "converted-argument" || argument?.kind !== "provided"
+  if (mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || argument?.kind !== "provided"
     || mapping.parameter !== parameter || argument.parameter !== parameter) return null;
+  if (mapping.kind === "sum-argument") return { permissionScope: null, decision: {
+    kind: "selected", operation: { kind: "native-sum-injection", parameter, injection: mapping.injection },
+    operands: [mapping.injection.from], result: mapping.injection.to, execution: { kind: "pure" },
+  } };
   const { from, to, kind } = mapping.conversion;
   return {
     permissionScope: null, decision: {

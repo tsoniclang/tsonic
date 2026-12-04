@@ -250,6 +250,19 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .finish((parameter, argument, component, from, to, kind) => ({
       kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
     })));
+  const sumArgument = defineRecord<Extract<ParameterMapping, { readonly kind: "sum-argument" }>>(
+    "ParameterMapping#sum-argument", "ParameterMapping", { field: "kind", value: "sum-argument" }, "sum-argument", null, null, fields => fields
+    .field("parameter", "number", value => scalarWork("number", value.parameter), numberReader)
+    .field("argument", "number", value => scalarWork("number", value.argument), numberReader)
+    .field("component", "?number", value => nullableWork(value.component, actual => scalarWork("number", actual)), nullableReader(numberReader))
+    .field("from", "t", value => referenceWork("t", value.injection.from), typeReader)
+    .field("to", "t", value => referenceWork("t", value.injection.to), typeReader)
+    .field("alternative", "t", value => referenceWork("t", value.injection.alternative), typeReader)
+    .field("fit", "SumPayloadFit", value => scalarWork("SumPayloadFit", value.injection.fit),
+      literalReader<"identity" | "literal-fit">("SumPayloadFit", ["identity", "literal-fit"]))
+    .finish((parameter, argument, component, from, to, alternative, fit) => ({
+      kind: "sum-argument", parameter, argument, component, passing: "by-value", injection: { from, to, alternative, fit },
+    })));
   const referenceField = defineRecord<ReferenceArgumentField>("ReferenceArgumentField", "ReferenceArgumentField", null, "ReferenceArgumentField", null, null, fields => fields
     .field("parent", "?number", value => nullableWork(value.parent, actual => scalarWork("number", actual)), nullableReader(numberReader))
     .field("caller", "def", value => scalarWork("def", value.caller), definitionReader)
@@ -344,13 +357,14 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     switch (value.kind) {
       case "argument": return work_ParameterMapping_argument.write(value);
       case "converted-argument": return convertedArgument.write(value);
+      case "sum-argument": return sumArgument.write(value);
       case "reference-argument": return referenceArgument.write(value);
       case "default": return work_ParameterMapping_default.write(value);
       case "omitted": return work_ParameterMapping_omitted.write(value);
       case "rest": return work_ParameterMapping_rest.write(value);
       case "array-rest": return arrayRestMapping.write(value);
     }
-  }, () => [work_ParameterMapping_argument.reader, convertedArgument.reader, referenceArgument.reader, work_ParameterMapping_default.reader, work_ParameterMapping_omitted.reader, work_ParameterMapping_rest.reader, arrayRestMapping.reader]);
+  }, () => [work_ParameterMapping_argument.reader, convertedArgument.reader, sumArgument.reader, referenceArgument.reader, work_ParameterMapping_default.reader, work_ParameterMapping_omitted.reader, work_ParameterMapping_rest.reader, arrayRestMapping.reader]);
   const work_LiteralConstructionPart: TirRecordCodec<LiteralConstructionPart> = unionRecord<LiteralConstructionPart>("LiteralConstructionPart", (value: LiteralConstructionPart): TirTypedRecordWork => {
     switch (value.kind) {
       case "element": return work_LiteralConstructionPart_element.write(value);

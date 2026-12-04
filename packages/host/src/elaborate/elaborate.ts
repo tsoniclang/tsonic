@@ -135,7 +135,7 @@ function prepareSelectedArguments(deps: SelectedCallDeps, selectedSignature: () 
       operands.push({ kind: "rest", parameter, parts });
       continue;
     }
-    if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument") {
+    if (mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument") {
       formals ??= signatureOf(selectedSignature()).parameters;
       const formal = formals?.[parameter];
       if (activationBindings === null || formal === undefined || !formal.acceptsOmission)
@@ -630,7 +630,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
               || argument.occurrence.node !== operand.id || (argument.kind === "spread") !== (field?.kind === "SpreadElement"))
               return callerDefect("a rest array fit must retain the actual authored argument occurrence", origin);
             if (argument.kind === "spread" && argument.tuple !== null) {
-              const first = (fixed?.kind === "argument" || fixed?.kind === "converted-argument")
+              const first = (fixed?.kind === "argument" || fixed?.kind === "converted-argument" || fixed?.kind === "sum-argument")
                 && fixed.argument === authored && fixed.component !== null ? fixed.component + 1 : 0;
               for (let component = first; component < argument.tuple.length; component += 1, partIndex += 1) {
                 const slot = admitTypePublicationStep(deps.typeWork);

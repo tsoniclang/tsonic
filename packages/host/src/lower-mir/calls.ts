@@ -100,7 +100,7 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
   if (rest?.kind === "array-rest") {
     if (arguments_ === undefined) return callerDefect("a rest call has no authored argument vector", node.origin);
     const fixed = parameters[end - 1];
-    shared = (fixed?.kind === "argument" || fixed?.kind === "converted-argument") && fixed.component !== null
+    shared = (fixed?.kind === "argument" || fixed?.kind === "converted-argument" || fixed?.kind === "sum-argument") && fixed.component !== null
       && fixed.argument === authoredEnd && rest.arguments[0] === authoredEnd;
     if (shared) authoredEnd += 1;
     lowering.work.push({ kind: "call-rest", node, arguments: arguments_, mapping: rest, shared });
@@ -110,7 +110,7 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
     const tail = end;
     for (; end > 0; end -= 1) {
       const mapping = parameters[end - 1];
-      if ((mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument")
+      if ((mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument")
         || mapping.argument !== position) break;
     }
     const count = tail - end;
@@ -119,7 +119,7 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
         return notLoweredYet("a spread call argument", argument.origin);
       for (let index = 0; index < count; index += 1) {
         const slot = parameters[end + index];
-        if (slot?.kind !== "argument" && slot?.kind !== "converted-argument" || slot.component !== index || slot.passing !== "by-value")
+        if (slot?.kind !== "argument" && slot?.kind !== "converted-argument" && slot?.kind !== "sum-argument" || slot.component !== index || slot.passing !== "by-value")
           return callerDefect("a finite call spread must retain its ordered selected value slots", argument.origin);
       }
       lowering.work.push(count === 0 ? { kind: "discard", node: argument, read: null }
@@ -130,10 +130,10 @@ export function scheduleCallArguments(lowering: Lowering, node: CallExpression<T
     }
     if (count !== 1) return callerDefect("a call has source arguments absent from its selection", argument.origin);
     const mapping = parameters[end];
-    if (mapping?.kind === "converted-argument") {
+    if (mapping?.kind === "converted-argument" || mapping?.kind === "sum-argument") {
       const operation = callArgumentOperation(selected, siteOf(lowering.body, node).tir, end);
       if (operation === null) return callerDefect("a call conversion requires its actual selected scalar operand", argument.origin);
-      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: mapping.conversion.to });
+      lowering.work.push({ kind: "operation", node, operation, form: "convert", to: operation.decision.result });
     }
     lowering.work.push({ kind: mapping?.kind === "argument" && mapping.passing !== "by-value" && mapping.passing !== "move"
       ? "argument-place" : "expression", node: argument });
@@ -180,7 +180,7 @@ function validateCallArguments(node: CallExpression<TypedPhase> | NewExpression<
         return callerDefect("an omitted call argument lacks its selected omission capability", node.origin);
       continue;
     }
-    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument")
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
       return notLoweredYet("a call with omitted, rest or expanded arguments", node.origin);
     const authored = arguments_?.[mapping.argument];
     const spread = authored?.kind === "SpreadElement";
@@ -213,11 +213,11 @@ export function finishCallSpread(lowering: Lowering, { node, invocation, selecte
     const slot = tuple.elements[index];
     if (slot?.kind !== "required") return callerDefect("a finite call spread requires its actual required tuple slot", node.origin);
     const mapping = selected.parameters[first + index];
-    if (mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" || mapping.component !== index)
+    if (mapping?.kind !== "argument" && mapping?.kind !== "converted-argument" && mapping?.kind !== "sum-argument" || mapping.component !== index)
       return callerDefect("a finite call spread requires its actual selected projection", node.origin);
     const place = tupleElementPlace(lowering, source.operand.place, index, slot.type, site);
     if (place === null) return false;
-    const conversion = mapping.kind === "converted-argument" ? mapping.conversion : null;
+    const conversion = mapping.kind === "converted-argument" ? mapping.conversion : mapping.kind === "sum-argument" ? mapping.injection : null;
     if (conversion === null) {
       const value = readPlace(lowering, place, slot.type, site);
       if (value === null) return false;
@@ -283,7 +283,7 @@ export function collectCallArguments(lowering: Lowering, node: NodeHeader, trans
       arguments_.push({ kind: "omitted" });
       continue;
     }
-    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument")
+    if (selected.kind !== "provided" || mapping.kind !== "argument" && mapping.kind !== "reference-argument" && mapping.kind !== "converted-argument" && mapping.kind !== "sum-argument")
       return callerDefect("a call argument differs from its actual selected mapping", node.origin);
     const value = popOperand(lowering, failure("a call completed without its argument", node.origin));
     if (mapping.kind === "reference-argument" && value.storage !== mapping.view.caller)

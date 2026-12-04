@@ -2,7 +2,7 @@ import type { DefId, BodyId, ItemNodeRef, TyId, SigId, LocalRef, NodeRef, Origin
 import type { Diagnostic } from "../diag/contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
 import type { NativePrimitive, BindingVector, LiteralValue, MemberKey, MemberOrigin, PassingMode, TypeComponent, TypeEvidence } from "../ir-types/contract.js";
-import type { NativeIntegerPrimitive } from "../ir-types/contract.js";
+import type { NativeIntegerPrimitive, NativeSumFit, NativeSumInjection } from "../ir-types/contract.js";
 import type { NativeArrayConstructionOperation, NativeArrayConstructionPart, NativeArrayPlan } from "../ir-infer/contract.js";
 import type { ArgumentConversion, AuthoredCandidateInput } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint, HirUnaryOperator, HirBinaryOperator, HirCoreCapture } from "../ir-hir/contract.js";
@@ -288,7 +288,7 @@ function readReferenceArgumentField<Root>(cursor: Cursor, finish: (value: Refere
 }
 
 export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: ParameterMapping) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["argument","converted-argument","reference-argument","default","omitted","rest","array-rest"]), label =>
+  return atomicText(cursor, next => choice(next, ["argument","converted-argument","sum-argument","reference-argument","default","omitted","rest","array-rest"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -310,6 +310,13 @@ export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: P
                         atomicText(cursor, next => closeRecord(next, fields), () => acceptText({
                           kind: label, parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                         }, finish))))))));
+        case "sum-argument":
+          return fieldText<number, Root>(cursor, fields, "parameter", (next, done) => atomicText(next, readNumber, done), parameter =>
+            fieldText<number, Root>(cursor, fields, "argument", (next, done) => atomicText(next, readNumber, done), argument =>
+              fieldText<number | null, Root>(cursor, fields, "component", (next, done) => nullableText(next, (next, done) => atomicText(next, readNumber, done), done), component =>
+                nativeSumInjectionFields(cursor, fields, injection => acceptText({
+                  kind: label, parameter, argument, component, passing: "by-value", injection,
+                }, finish)))));
         case "reference-argument":
           return fieldText<number, Root>(cursor, fields, "parameter", (next, done) => atomicText(next, readNumber, done), parameter =>
             fieldText<number, Root>(cursor, fields, "argument", (next, done) => atomicText(next, readNumber, done), argument =>
@@ -361,6 +368,16 @@ function conversionIdentityFields<Root>(
             acceptText({ kind: "conversion", from: fromValue, to: toValue, embedding: embeddingValue }, finish)))));
 }
 
+function nativeSumInjectionFields<Root>(cursor: Cursor, fields: RecordFields,
+  finish: (value: NativeSumInjection) => TextStep<Root>): TextStep<Root> {
+  return fieldText<TyId, Root>(cursor, fields, "from", (next, done) => atomicText(next, readTypeId, done), from =>
+    fieldText<TyId, Root>(cursor, fields, "to", (next, done) => atomicText(next, readTypeId, done), to =>
+      fieldText<TyId, Root>(cursor, fields, "alternative", (next, done) => atomicText(next, readTypeId, done), alternative =>
+        fieldText<NativeSumFit, Root>(cursor, fields, "fit",
+          (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["identity", "literal-fit"]), done), fit =>
+            atomicText(cursor, next => closeRecord(next, fields), () => acceptText({ from, to, alternative, fit }, finish))))));
+}
+
 function backedIdentityFields<Root>(
   cursor: Cursor, fields: RecordFields, label: "library" | "core",
   finish: (value: OperationIdentity & { readonly kind: "library" | "core" }) => TextStep<Root>,
@@ -399,7 +416,7 @@ function readArrayConstructionPart<Root>(cursor: Cursor, finish: (value: NativeA
 }
 
 export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: OperationIdentity) => TextStep<Root>): TextStep<Root> {
-  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
+  return atomicText(cursor, next => choice(next, ["native-operator","bigint-operator","string-operator","boolean-operator","absence-test","class-test","array-extent","object-construction","array-construction","exact-array-construction","protocol","conversion","native-sum-injection","library","core","pointer-address","pointer-read","pointer-write","pointer-offset","type-query","discard"]), label =>
     atomicText(cursor, next => delimiter(next, "("), () => {
       const fields: RecordFields = { given: new Set<string>() };
       switch (label) {
@@ -452,6 +469,9 @@ export function readOperationIdentityText<Root>(cursor: Cursor, finish: (value: 
                   atomicText(cursor, next => closeRecord(next, fields), () =>
                       acceptText({ kind: label, protocol: protocolValue, asynchronous: asynchronousValue, steps: stepsValue, value: valueValue, completion: completionValue, yielded: yieldedValue, sent: sentValue, thrown: thrownValue }, finish))))))))));
         case "conversion": return conversionIdentityFields(cursor, fields, finish);
+        case "native-sum-injection": return fieldText<number, Root>(cursor, fields, "parameter",
+          (next, done) => atomicText(next, readNumber, done), parameter =>
+            nativeSumInjectionFields(cursor, fields, injection => acceptText({ kind: label, parameter, injection }, finish)));
         case "library":
         case "core": return backedIdentityFields(cursor, fields, label, finish);
         case "pointer-address":
