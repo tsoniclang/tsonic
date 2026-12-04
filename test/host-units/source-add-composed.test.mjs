@@ -105,6 +105,68 @@ test("an authored overload family survives independent Program publication witho
   assert.deepEqual(headerReads, []);
 });
 
+test("an exported alias retains each actual overload endpoint across the Program signature image", async () => {
+  const { createModuleBindingViews, resolveModuleExport } = await import("../../packages/host/dist/ir-hir/index.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { createProgramVerificationWork, parseModuleBodies, printModuleBodies } = await import("../../packages/host/dist/ir-program/index.js");
+  const { verifyCallableFamilies } = await import("../../packages/host/dist/ir-program/verify-module.js");
+  const snapshot = fixture.projectSnapshot({ sourceFiles: {
+    "main.ts": 'export { pick as exposed } from "./original.js";',
+    "original.ts": `
+      export function pick(flag: boolean): boolean;
+      export function pick(flag: boolean, other: boolean): boolean;
+      export function pick(flag: boolean, other?: boolean): boolean { return flag; }
+      export function peer(flag: boolean): boolean;
+      export function peer(flag: boolean, other: boolean): boolean;
+      export function peer(flag: boolean, other?: boolean): boolean { return !flag; }
+    `,
+  }, libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent }] });
+  const input = { ...analysisInput(fixture, "sdk-minimal", ""), snapshot };
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const { index, modules } = published.value;
+  const original = fixture.moduleOf(fixture.packageOf("/project"), "src/original.ts");
+  const chapter = modules.find(row => row.module === original);
+  const facade = index.modules.find(row => row.module === snapshot.entryPoint);
+  assert.ok(chapter && facade);
+  const [family, peer] = chapter.callableFamilies;
+  const exported = facade.exports.find(row => row.name === "exposed");
+  assert.ok(family && peer && exported);
+  const definitions = [...family.headers, family.implementation];
+  const aliases = createModuleBindingViews(index.modules.map(row => row.bindings));
+  assert.deepEqual(resolveModuleExport(aliases, exported).target,
+    { kind: "available", value: { kind: "declarations", definitions } });
+  const before = typed.value.modules.get(original);
+  const finalEndpoints = chapter.tree.root.statements.nodes.slice(0, 3).map(row => row.node.tsonic.signatures[0]);
+  assert.deepEqual(finalEndpoints.map(row => row.declaration), definitions);
+  assert.deepEqual(finalEndpoints.map(row => row.role), ["advertised", "advertised", "api-body"]);
+  assert.equal(finalEndpoints.some((row, position) => row.signature !== before.tree.root.statements.nodes[position].node.tsonic.signatures[0].signature), true);
+  for (const endpoint of finalEndpoints) assert.equal(index.types.signatures[endpoint.signature].declaration, endpoint.declaration);
+  assert.deepEqual(index.bodies.filter(row => definitions.includes(row.owner)).map(row => [row.kind, row.owner]),
+    [["template", family.implementation]]);
+  const decoded = parseModuleBodies(index, printModuleBodies(index, chapter));
+  assert.equal(decoded.kind, "parsed");
+  const independent = typed.value.verifierOf(original);
+  const verify = module => {
+    const violations = [];
+    const resources = createProgramVerificationWork(input.limits.instantiation, createAccount(input.limits.dataflow));
+    assert.equal(verifyCallableFamilies(module, independent, resources, violations), null);
+    return violations.map(row => row.rule);
+  };
+  assert.deepEqual(verify(decoded.value), []);
+  for (const crossed of [{ ...family, implementation: peer.implementation }, { ...family, headers: [family.headers[0], family.headers[0]] },
+    { ...family, headers: [...family.headers].reverse() }]) {
+    assert.deepEqual(verify({ ...decoded.value, callableFamilies: [crossed, peer] }), ["chunk-callable-families-exact"]);
+  }
+});
+
 test("ordered native overloads reject a different string singleton before selecting the next offer", async () => {
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
