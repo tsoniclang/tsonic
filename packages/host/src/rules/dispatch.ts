@@ -1,26 +1,26 @@
 import type { Result } from "../diag/contract.js";
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { TyId } from "../ids/contract.js";
-import type { ClassMethodCorrespondence, ClassMethodCorrespondenceInput, ClassMethodSlot, RuleWork } from "../ir-infer/contract.js";
+import type { ClassDispatchCorrespondence, ClassDispatchCorrespondenceInput, ClassDispatchSlot, RuleWork } from "../ir-infer/contract.js";
 import type { TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, refuseTypeConstruction, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 
-export function correspondImplementation(deps: RulesDeps, input: ClassMethodCorrespondenceInput, work: RuleWork): Result<ClassMethodCorrespondence> {
+export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCorrespondenceInput, work: RuleWork): Result<ClassDispatchCorrespondence> {
   const origin = input.context.origin;
-  const refuse = (): Result<never> => {
-    const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
-    return { kind: "refused", diagnostics: [{
-      code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
-      source: "rules", evidence: [], message: "The reached class method does not implement the selected native slot.",
-      arguments: [], related: [], fix: null,
-    }] };
-  };
   const limit = (stop: TypePublicationStop) => refuseTypeConstruction(work.typeWork, stop, origin, work.unit);
   const admit = (count = 1, records = 0) => admitTypePublicationStep(work.typeWork, count, records);
   const start = admit();
   if (start !== null) return limit(start);
-  const { reached, advertised, implementation, heritage } = input;
+  const { reached, advertised, implementation, heritage, role } = input;
+  const refuse = (): Result<never> => {
+    const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
+    return { kind: "refused", diagnostics: [{
+      code: { kind: "host", name: code, rendered: code }, severity: "error", site: { kind: "source", origin },
+      source: "rules", evidence: [], message: `The reached class ${role} does not implement the selected native slot.`,
+      arguments: [], related: [], fix: null,
+    }] };
+  };
   if (implementation.inventory.receiver !== reached) return refuse();
   const table = viewTypes(deps.types);
   const instance = (id: TyId) => {
@@ -51,7 +51,7 @@ export function correspondImplementation(deps: RulesDeps, input: ClassMethodCorr
     || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance)
     return refuse();
 
-  const slot = (ready: ClassMethodSlot) => {
+  const slot = (ready: ClassDispatchSlot) => {
     const paid = admit(2);
     if (paid !== null) return paid;
     const { inventory, member, declaringInstance, endpoint, placement } = ready;
@@ -61,23 +61,47 @@ export function correspondImplementation(deps: RulesDeps, input: ClassMethodCorr
     const owner = instance(declaringInstance);
     const original = table.signatures[endpoint.signature];
     const { request, signature } = placement;
-    if (selected?.kind !== "method" || selected.optional || owner === null
+    if (selected?.kind !== (role === "method" ? "method" : "accessor") || selected.optional || owner === null
       || request?.definition !== endpoint.declaration || request.endpoint !== endpoint.role || request.bindings.kind !== "instantiated"
       || !Number.isSafeInteger(request.ordinal) || request.ordinal < 0 || Object.is(request.ordinal, -0)
       || original === undefined || original.kind !== "call" || original.declaration !== endpoint.declaration
       || signature.kind !== "call" || signature.declaration !== endpoint.declaration || table.signatures[signature.id] !== signature)
       return null;
     let found = false;
-    for (let position = 0; position < selected.readOrigins.length; position += 1) {
+    const origins = role === "setter" ? selected.writeOrigins : selected.readOrigins;
+    for (let position = 0; position < origins.length; position += 1) {
       const read = admit();
       if (read !== null) return read;
-      const occurrence = selected.readOrigins[position];
+      const occurrence = origins[position];
       if (occurrence?.kind !== "declared") continue;
       const key = admit(occurrence.declaration.length + endpoint.declaration.length);
       if (key !== null) return key;
       if (occurrence.declaration === endpoint.declaration) { found = true; break; }
     }
     if (!found) return null;
+    if (role !== "method") {
+      const correspondence = admit();
+      if (correspondence !== null) return correspondence;
+      const arms = inventory.accessors;
+      let corresponding = false;
+      for (let position = 0; position < arms.length; position += 1) {
+        const read = admit();
+        if (read !== null) return read;
+        const row = arms[position];
+        if (row === undefined) return null;
+        const occurrence = row.origin;
+        if (occurrence.kind !== "declared") continue;
+        const name = row[role];
+        if (name === null) continue;
+        const identity = admit(occurrence.declaration.length + name.length + 2 * endpoint.declaration.length);
+        if (identity !== null) return identity;
+        if (occurrence.declaration === endpoint.declaration && name === endpoint.declaration) {
+          corresponding = true;
+          break;
+        }
+      }
+      if (!corresponding) return null;
+    }
     const bindings = request.bindings.bindings;
     if (bindings.classBindings.length !== owner.arguments.length) return null;
     for (let position = 0; position < owner.arguments.length; position += 1) {

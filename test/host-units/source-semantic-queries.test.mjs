@@ -4687,13 +4687,23 @@ test("a sequenced static class qualifier evaluates its prefix once before the ar
   assert.ok(crossed.mock.callCount() > 0);
 });
 
-test("Rules joins an actual reached class slot to its inherited or overriding method under each placed binding", async () => {
+test("Rules joins actual class methods and accessor arms to their reached implementation slots", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
   const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
   const input = analysisInput(fixture, "sdk-minimal", `
-    class Base { constructor() { this.read(true); } read(value:boolean):boolean { return value; } }
-    class Derived extends Base { read(value:boolean):boolean { return !value; } }
+    class Base {
+      constructor() { this.read(true); this.value; this.value = true; }
+      read(value:boolean):boolean { return value; }
+      get value(): boolean { return true; }
+      set value(next: boolean) { if (next) return; }
+      get other(): boolean { return true; }
+    }
+    class Derived extends Base {
+      read(value:boolean):boolean { return !value; }
+      get value(): boolean { return false; }
+      set value(next: boolean) { if (!next) return; }
+    }
     class Inherits extends Base {}
     class Peer { read(value:boolean):boolean { return !value; } }
     export type View = Base;
@@ -4718,19 +4728,21 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   };
   const bindings = (owner, type) => ({ classBindings: [], methodBindings: [], capturedBindings: [],
     selfBindings: [{ kind: "bound", owner, type }] });
-  const prepare = owner => {
+  const prepare = (owner, role, key) => {
     const declaration = owner.tsonic.definition;
     const instance = definitions.get(declaration);
     const memberInventory = wiring.decls.membersOf(deps, instance);
     assert.equal(memberInventory.value.kind, "ok");
     const inventory = memberInventory.value.value;
-    const member = inventory.members.findIndex(row => row.key.kind === "text" && row.key.value === "read");
-    const origin = inventory.members[member].readOrigins[0];
-    const method = deps.itemOf(origin.declaration);
-    const endpoint = method.tsonic.signatures.find(row => row.role === "api-body");
-    const declaringInstance = definitions.get(method.tsonic.parent);
+    const member = inventory.members.findIndex(row => row.key.kind === "text" && row.key.value === key);
+    const side = role === "setter" ? "writeOrigins" : "readOrigins";
+    const origin = inventory.members[member][side][0];
+    const item = deps.itemOf(origin.declaration);
+    assert.equal(item.kind, role === "method" ? "MethodDeclaration" : role === "getter" ? "GetAccessor" : "SetAccessor");
+    const endpoint = item.tsonic.signatures.find(row => row.role === "api-body");
+    const declaringInstance = definitions.get(item.tsonic.parent);
     const request = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0,
-      bindings: { kind: "instantiated", bindings: bindings(method.tsonic.parent, declaringInstance) } };
+      bindings: { kind: "instantiated", bindings: bindings(item.tsonic.parent, declaringInstance) } };
     const completed = wiring.decls.declaredSignatureOf(deps, request, source.checked.cuts);
     assert.equal(completed.kind, "done");
     assert.equal(completed.value.kind, "ok");
@@ -4742,7 +4754,7 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
       slot: { inventory, member, declaringInstance, endpoint, scope: scope(endpoint.declaration),
         placement: { request, signature: completed.value.value } } };
   };
-  const [view, reached, inherited, foreign] = [base, derived, inherits, peer].map(prepare);
+  const [view, reached, inherited, foreign] = [base, derived, inherits, peer].map(owner => prepare(owner, "method", "read"));
   const constructor = base.members.nodes[0];
   const call = constructor.body.statements.nodes[0].expression;
   const authoredCandidates = source.checked.bodies.get(constructor.tsonic.body).candidateLists[call.tsonic.application.value.candidates.value];
@@ -4752,9 +4764,11 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   const context = { origin: call.origin, occurrence: { body: constructor.tsonic.body, node: call.id },
     bindings: bindings(base.tsonic.definition, view.instance) };
   const rules = wiring.rules.createRuleTable({ ...deps, selectedNativeFacts: input.snapshot.nativeFacts });
-  const decide = (row, typeWork, advertised = view.slot) => rules.correspondImplementation({
-    context, reached: row.instance, heritage: row.heritage, advertised, implementation: row.slot,
-  }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, context.occurrence.node, row.instance] } });
+  const decideRole = (role, occurrence, row, typeWork, advertised) => rules.correspondImplementation({
+    context: { ...context, origin: occurrence.origin, occurrence: { body: constructor.tsonic.body, node: occurrence.id } },
+    role, reached: row.instance, heritage: row.heritage, advertised, implementation: row.slot,
+  }, { typeWork, unit: { query: "correspondImplementation", key: [context.occurrence.body, occurrence.id, role, row.instance] } });
+  const decide = (row, typeWork, advertised = view.slot) => decideRole("method", call, row, typeWork, advertised);
   const ample = () => fixture.types.createTypePublicationWork({ maximumWork: 65536, maximumCreatedRecords: 65536 });
   const account = ample();
   const chosen = decide(reached, account);
@@ -4778,6 +4792,7 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
   assert.equal(decide(reached, exact).kind, "ok");
   const empty = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: highRecords });
   const first = rules.correspondImplementation({ context, get reached() { assert.fail("a refused rule must leave the receiver unread"); },
+    get role() { assert.fail("a refused rule must leave the role unread"); },
     get heritage() { assert.fail("a refused rule must leave ancestry unread"); },
     get advertised() { assert.fail("a refused rule must leave the advertised slot unread"); },
     get implementation() { assert.fail("a refused rule must leave the reached slot unread"); },
@@ -4792,6 +4807,52 @@ test("Rules joins an actual reached class slot to its inherited or overriding me
     assert.equal(stop.kind, "refused");
     assert.equal(stop === fixture.types.typePublicationRefusalOf(limited), true);
     assert.equal(decide(reached, limited) === stop, true);
+  }
+  const [getterUse, setterUse] = constructor.body.statements.nodes.slice(1).map(row => row.expression);
+  const originalGetter = prepare(base, "getter", "value");
+  const originalSetter = prepare(base, "setter", "value");
+  for (const [role, occurrence, original, crossed] of [
+    ["getter", getterUse, originalGetter, originalSetter.slot],
+    ["setter", setterUse.left, originalSetter, originalGetter.slot],
+  ]) {
+    const override = prepare(derived, role, "value");
+    const inherited = prepare(inherits, role, "value");
+    const account = ample();
+    const selected = decideRole(role, occurrence, override, account, original.slot);
+    assert.equal(selected.kind, "ok", selected.diagnostics[0]?.message);
+    assert.equal(selected.value.implementation === override.slot.placement, true);
+    assert.equal(selected.value.body.body, override.slot.endpoint.body);
+    const unchanged = decideRole(role, occurrence, inherited, ample(), original.slot);
+    assert.equal(unchanged.kind, "ok", unchanged.diagnostics[0]?.message);
+    assert.equal(unchanged.value.body.body, original.slot.endpoint.body);
+    assert.equal(decideRole(role, occurrence, override, ample(), crossed).kind, "refused");
+    const unrelated = role === "getter" ? "setter" : "getter";
+    let reads = 0;
+    const ownInventory = { ...original.slot.inventory,
+      get accessors() {
+        reads += 1;
+        return original.slot.inventory.accessors.map(row => ({ origin: row.origin, [role]: row[role],
+          get [unrelated]() { return assert.fail("only the selected accessor correspondence may be read"); } }));
+      },
+    };
+    assert.equal(decideRole(role, occurrence, override, ample(), { ...original.slot, inventory: ownInventory }).kind, "ok");
+    assert.equal(reads, 1);
+    const absent = { ...original.slot.inventory,
+      accessors: original.slot.inventory.accessors.filter(row => row[role] !== original.slot.endpoint.declaration),
+    };
+    assert.equal(decideRole(role, occurrence, override, ample(), { ...original.slot, inventory: absent }).kind, "refused");
+    if (role === "getter") {
+      const peer = prepare(base, role, "other");
+      assert.equal(decideRole(role, occurrence, override, ample(), peer.slot).kind, "refused");
+    }
+    const maximumWork = usedPublicationWork(account), maximumCreatedRecords = usedPublicationRecords(account);
+    for (const [work, records] of [[maximumWork - 1, maximumCreatedRecords], [maximumWork, maximumCreatedRecords - 1]]) {
+      const limited = fixture.types.createTypePublicationWork({ maximumWork: work, maximumCreatedRecords: records });
+      const stopped = decideRole(role, occurrence, override, limited, original.slot);
+      assert.equal(stopped.kind, "refused");
+      assert.equal(stopped === fixture.types.typePublicationRefusalOf(limited), true);
+      assert.equal(decideRole(role, occurrence, override, limited, original.slot) === stopped, true);
+    }
   }
 });
 

@@ -5,7 +5,7 @@ import { hostDiagnosticCode, resourceLimitDiagnostic, throwInvariant } from "../
 import type { DefId, ItemNodeRef, NodeId, NodeRef, TyId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, CheckedPhase, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression } from "../ir-hir/contract.js";
-import type { ApplicationDecision, AppliedClassBase, ClassHeritage, ClassHeritageRequest, ClassMethodSlot, RuleTable } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AppliedClassBase, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, RuleTable } from "../ir-infer/contract.js";
 import type { ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
@@ -169,8 +169,8 @@ function returnedAllocation(deps: DispatchDeps, at: NodeRef, producer: CallExpre
     && phase.type === signature.result ? allocated : null };
 }
 
-function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: ClassMethodSlot, invalid: (message: string) => never):
-  DataflowResult<{ readonly slot: ClassMethodSlot; readonly heritage: readonly AppliedClassBase[] } | null> {
+function reachedSlot(deps: DispatchDeps, reached: ReachedClass, advertised: ClassDispatchSlot, invalid: (message: string) => never):
+  DataflowResult<{ readonly slot: ClassDispatchSlot; readonly heritage: readonly AppliedClassBase[] } | null> {
   const { account, source, sources, queries } = deps;
   const admit = (work = 1, entries = 0): DataflowStop | null =>
     chargeWork(account, work) ?? (entries === 0 ? null : chargeResultEntries(account, entries));
@@ -556,7 +556,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
   const scope = source.descriptions.get(request.definition)?.generics;
   if (signature === null || signature.id !== decision.completion.signature || scope === undefined)
     return fail("A virtual call requires its actual completed placed method signature.");
-  const slot: ClassMethodSlot = { inventory, member: memberIndex, declaringInstance: instance, endpoint,
+  const slot: ClassDispatchSlot = { inventory, member: memberIndex, declaringInstance: instance, endpoint,
     placement: { request, signature }, scope };
   const resolved = contextual === undefined ? null : reachedSlot(deps, contextual, slot, fail);
   if (resolved !== null && resolved.kind !== "complete") return resolved;
@@ -564,7 +564,7 @@ export function resolveVirtualDispatch(deps: DispatchDeps, execution: Execution,
   if (contextual !== undefined && actual === null) return unproved();
   const implementationSlot = actual?.slot ?? slot;
   const correspondence = deps.correspond({ context: { origin: original.origin, occurrence: at, bindings: body.lexicalBindings },
-    reached: contextual?.type ?? instance, heritage: actual?.heritage ?? [], advertised: slot, implementation: implementationSlot },
+    role: "method", reached: contextual?.type ?? instance, heritage: actual?.heritage ?? [], advertised: slot, implementation: implementationSlot },
     { typeWork: source.typeWork, unit: deps.unit });
   if (correspondence.kind === "refused") return correspondence;
   const retain = chargeResultEntries(account, 1);

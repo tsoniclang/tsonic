@@ -190,7 +190,9 @@ export interface AppliedClassBase extends ClassHeritageOwner {
   readonly base: TyId;
 }
 
-export interface ClassMethodSlot {
+export type ClassDispatchRole = "method" | "getter" | "setter";
+
+export interface ClassDispatchSlot {
   readonly inventory: MemberInventory;
   readonly member: number;
   readonly declaringInstance: TyId;
@@ -199,15 +201,16 @@ export interface ClassMethodSlot {
   readonly scope: BindingScope;
 }
 
-export interface ClassMethodCorrespondenceInput {
+export interface ClassDispatchCorrespondenceInput {
   readonly context: RuleContext;
+  readonly role: ClassDispatchRole;
   readonly reached: TyId;
   readonly heritage: readonly AppliedClassBase[];
-  readonly advertised: ClassMethodSlot;
-  readonly implementation: ClassMethodSlot;
+  readonly advertised: ClassDispatchSlot;
+  readonly implementation: ClassDispatchSlot;
 }
 
-export interface ClassMethodCorrespondence {
+export interface ClassDispatchCorrespondence {
   readonly reached: TyId;
   readonly advertised: PlacedSignature;
   readonly implementation: PlacedSignature;
@@ -1183,7 +1186,7 @@ export interface RuleTable<State> {
   readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
   readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
-  readonly correspondImplementation: (input: ClassMethodCorrespondenceInput, work: RuleWork) => Result<ClassMethodCorrespondence>;
+  readonly correspondImplementation: (input: ClassDispatchCorrespondenceInput, work: RuleWork) => Result<ClassDispatchCorrespondence>;
   readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput) => Result<RuleOutcome<OperationDecision>>;
   readonly literalFit: (input: LiteralFitInput, work: RuleWork) => Result<RuleOutcome<EmbeddingDecision>>;
