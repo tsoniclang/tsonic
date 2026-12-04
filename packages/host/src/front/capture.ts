@@ -5944,36 +5944,77 @@ function contributedFormalArm(scope: CaptureScope, application: ResolvedCheckedC
   return { member: arms.value, index: formal.Initializer === undefined ? arms.valueIndex : null };
 }
 
-function contextualTupleContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
-  caller: RawNodeRef, callee: RawNodeRef, signature: RawSignatureId, contextual: ResolvedSourceTypeInfo | undefined,
+function contextualResultContribution(scope: CaptureScope, contribution: ResolvedCallInferenceContribution,
+  caller: RawNodeRef, callee: RawNodeRef, signature: RawSignatureId, original: Signature, contextual: ResolvedSourceTypeInfo | undefined,
   returned: AppliedTupleResult | null): { readonly source: RawTypeId; readonly formal: RawTypeId } | null {
   const { sourcePath, formalPath, sourceRootType, formalRootType, typeParameter } = contribution;
-  if (returned?.original !== formalRootType || contextual?.type !== sourceRootType || contextual.causes.length !== 0
-    || sourcePath.length === 0 || sourcePath.length !== formalPath.length) return null;
+  if (contextual?.type !== sourceRootType || contextual.causes.length !== 0 || sourcePath.length === 0
+    || sourcePath.length !== formalPath.length) return null;
+  if (returned?.original !== formalRootType) {
+    if (!admit(scope, "edges") || formalPath[0]?.kind !== "type-argument") return null;
+    const checked = sourceType(scope, { kind: "signature-return", signature: original });
+    if (checked?.type !== formalRootType || checked.causes.length !== 0) return null;
+  }
   let source: RawComponentId | null = null;
   let formal = component(scope, callee, { kind: "result", signature });
-  let sourceType = sourceRootType;
-  let formalType = formalRootType;
+  let sourceLeaf = sourceRootType;
+  let formalLeaf = formalRootType;
   for (let position = 0; position < sourcePath.length; position += 1) {
     if (formal === null || !admit(scope, "edges", 4)) return null;
     const from = sourcePath[position];
     const to = formalPath[position];
-    if (from?.kind !== "tuple" || to?.kind !== "tuple" || from.owner !== sourceType || to.owner !== formalType
+    if (from?.kind !== "tuple" && from?.kind !== "type-argument" || to?.kind !== from.kind
+      || from.owner !== sourceLeaf || to.owner !== formalLeaf
       || from.index !== to.index || !Number.isSafeInteger(from.index) || from.index < 0 || Object.is(from.index, -0)) return null;
-    const sourceSlot = scope.shape.getTupleInfo(sourceType)?.elements[from.index];
-    const formalSlot = scope.shape.getTupleInfo(formalType)?.elements[to.index];
-    if (sourceSlot?.elementKind !== "required" || formalSlot?.elementKind !== "required") return null;
-    source = component(scope, caller, { kind: "tuple-element", index: from.index }, source);
+    let step: RawComponentStep;
+    if (from.kind === "tuple") {
+      const sourceSlot = scope.shape.getTupleInfo(sourceLeaf)?.elements[from.index];
+      const formalSlot = scope.shape.getTupleInfo(formalLeaf)?.elements[to.index];
+      if (sourceSlot?.elementKind !== "required" || formalSlot?.elementKind !== "required") return null;
+      step = { kind: "tuple-element", index: from.index };
+      sourceLeaf = sourceSlot.type;
+      formalLeaf = formalSlot.type;
+    } else {
+      const slot = contextualClassArgument(scope, sourceLeaf, formalLeaf, from.index);
+      if (slot === null) return null;
+      step = { kind: "type-argument", declaration: slot.declaration, index: from.index };
+      sourceLeaf = slot.source;
+      formalLeaf = slot.formal;
+    }
+    source = component(scope, caller, step, source);
     if (source === null) return null;
-    formal = component(scope, callee, { kind: "tuple-element", index: to.index }, formal);
+    formal = component(scope, callee, step, formal);
     if (formal === null) return null;
-    sourceType = sourceSlot.type;
-    formalType = formalSlot.type;
   }
-  if (formalType !== typeParameter) return null;
-  const from = rawType(scope, () => withoutTypeCause(sourceType), source, null);
-  const to = rawType(scope, () => withoutTypeCause(formalType), formal, null);
+  if (formalLeaf !== typeParameter) return null;
+  const from = rawType(scope, () => withoutTypeCause(sourceLeaf), source, null);
+  const to = rawType(scope, () => withoutTypeCause(formalLeaf), formal, null);
   return from === null || to === null ? null : { source: from, formal: to };
+}
+
+function contextualClassArgument(scope: CaptureScope, source: Type, formal: Type, index: number):
+  { readonly declaration: RawNodeRef; readonly source: Type; readonly formal: Type } | null {
+  if (!admit(scope, "edges", 3)) return null;
+  const target = scope.shape.getTypeReferenceTarget(formal);
+  if (target === undefined || scope.shape.getTypeReferenceTarget(source) !== target) return null;
+  const symbol = scope.checker.getTypeSymbol(target);
+  if (!admit(scope, "edges", 3)) return null;
+  const declaration = symbol === undefined ? undefined : scope.checker.getSymbolValueDeclaration(symbol);
+  const ast = scope.checked.ast;
+  const kind = ast.kindName(declaration);
+  if (declaration === undefined || kind !== "KindClassDeclaration" && kind !== "KindClassExpression") return null;
+  const parameter = ast.typeParameters(declaration)[index];
+  if (parameter === undefined || ast.kindName(parameter) !== "KindTypeParameter" || ast.parent(parameter) !== declaration) return null;
+  if (!admit(scope, "edges", 4)) return null;
+  const actual = scope.shape.getTypeReferenceArgumentInfos(source)?.[index];
+  const original = scope.shape.getTypeReferenceArgumentInfos(formal)?.[index];
+  if (actual?.scope !== "local" || original?.scope !== "local" || actual.parameter !== original.parameter) return null;
+  const name = ast.name(parameter);
+  const binder = name === undefined ? undefined : scope.checker.getSymbolAtLocation(name);
+  if (binder === undefined || scope.checker.getTypeSymbol(original.parameter) !== binder) return null;
+  const occurrence = requiredCallReference(scope, parameter);
+  if (occurrence === null || !admit(scope, "facts")) return null;
+  return { declaration: occurrence, source: actual.argument, formal: original.argument };
 }
 
 function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedCallCandidateEvidence, invocation: RawNodeRef, original: RawSignatureId,
@@ -6086,10 +6127,10 @@ function captureSelectedBindings(scope: CaptureScope, selected: ResolvedCheckedC
     if (origin.kind === "contextual-result" && contribution.sourcePath.length !== 0) {
       const declaration = requiredCallReference(scope, declared);
       if (declaration === null) return null;
-      const projected = contextualTupleContribution(scope, contribution, invocation, declaration, original, contextual, tuple);
+      const projected = contextualResultContribution(scope, contribution, invocation, declaration, original, application.signature, contextual, tuple);
       if (projected === null) {
         if (scope.meter.refusal !== null) return null;
-        throw new TypeError("front: contextual inference requires its actual matching tuple slots");
+        throw new TypeError("front: contextual inference requires its actual matching result slots");
       }
       contributions.push({ declaration: parameter, origin: { kind: "contextual-result", subject: invocation }, ...projected });
       continue;

@@ -4040,6 +4040,70 @@ test("selected generic tuple results retain the original binder and actual conte
   assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
 });
 
+test("a contextual generic construction retains the actual ordered class argument and original result binder", async () => {
+  const { createTypeInterner, readSignature, readType } = await import("../../packages/host/dist/ir-types/index.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const source = `
+    class Tagged<First, Second> { constructor(readonly left: First, readonly right: Second) {} }
+    export function build(left: boolean, right: boolean): Tagged<boolean, boolean> { return new Tagged(left, right); }
+  `;
+  const opened = openedModule(source);
+  const captured = captureSingleModule(front, opened.deps, opened.program, opened.module);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const [owner, build] = raw.tree.statements.nodes;
+  const invocation = build.body.statements.nodes[0].expression;
+  const selection = raw.calls.find(row => row.invocation.node === invocation.id);
+  const [candidate] = raw.types.candidates[selection.candidates].candidates;
+  const context = candidate.inferenceContributions.value.filter(row => row.origin.kind === "contextual-result");
+  const binders = owner.typeParameters.nodes.map(row => ({ module: raw.module, node: row.id }));
+  assert.equal(context.length, 2);
+  const rawPaths = [];
+  for (const [index, selected] of context.entries()) {
+    const from = raw.types.components[raw.types.types[selected.source].component];
+    const to = raw.types.components[raw.types.types[selected.formal].component];
+    const slot = { kind: "type-argument", declaration: binders[index], index };
+    assert.deepEqual(selected.declaration, binders[index]);
+    assert.deepEqual(selected.origin.subject, selection.invocation);
+    assert.deepEqual(from.root, selection.invocation);
+    assert.deepEqual(rawComponentPath(raw.types.components, from), [slot]);
+    assert.deepEqual(rawComponentPath(raw.types.components, to), [{ kind: "result", signature: candidate.offer }, slot]);
+    rawPaths.push([from, to]);
+  }
+  const defined = identifySingleModule(front, { module: raw,
+    componentRoots: raw.types.components.map(row => row.root).filter(root => root.module === raw.module) });
+  assert.equal(defined.kind, "ok");
+  const types = createTypeInterner();
+  const lower = selected => lowerWithReadyExports(lowerDepsFor(defined.value, types, source), selected);
+  const lowered = lower(raw);
+  assert.equal(lowered.kind, "ok", JSON.stringify(lowered.diagnostics));
+  const actual = lowered.value.bodies.flatMap(row => row.candidateLists.flatMap(list => list.candidates))
+    .flatMap(row => row.contributions).filter(row => row.role === "context");
+  assert.equal(actual.length, 2);
+  for (const [index, row] of actual.entries()) {
+    assert.equal(row.source.value.node, invocation.id);
+    const [result, parameter] = row.component.path;
+    assert.equal(result.kind, "result");
+    assert.deepEqual(parameter, { kind: "type-argument", declaration: row.parameter, index });
+    const template = readType(types, readSignature(types, result.signature).result);
+    assert.deepEqual(readType(types, template.arguments[index]), { kind: "param", parameter: row.parameter });
+    assert.deepEqual(readType(types, row.type.value), { kind: "primitive", primitive: "bool" });
+  }
+  const crossed = { ...raw, types: { ...raw.types, components: raw.types.components.map(row => !rawPaths[0].includes(row) ? row
+    : { ...row, path: { ...row.path, step: { ...row.path.step, declaration: binders[1] } } }) } };
+  assert.throws(() => lower(crossed), /actual ordered original parameter and contextual argument/u);
+  const published = analyzeHostProgram(analysisInput(await loadFrontFixture(), "sdk-minimal", source, ["build"]));
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const constructed = published.value.modules.flatMap(chapter => chapter.bodies)
+    .find(row => row.kind === "selected" && row.tir.owner.endsWith(";build]"));
+  assert.ok(constructed);
+  const physical = constructed.mir.blocks.find(row => row.terminator.kind === "call"
+    && row.terminator.callee.kind === "construction");
+  assert.ok(physical);
+  assert.deepEqual(physical.terminator.arguments.map(argument => argument.kind), ["value", "value"]);
+});
+
 test("an authored nested finite spread retains its own effective tuple slots and later argument", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");

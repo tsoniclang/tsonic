@@ -55,10 +55,13 @@ function verifyAuthoredSlots(conversion: TypeConversion, node: Call | Constructi
   return { kind: "complete", value: undefined };
 }
 
-function contextualTuplePath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
-  signature: RawSignatureId): ConversionResult<readonly Extract<ComponentSelector, { readonly kind: "tuple-element" }>[]> {
-  const { raw, typeWork } = conversion;
-  const slots: Extract<ComponentSelector, { readonly kind: "tuple-element" }>[] = [];
+type ContextualSlot = Extract<ComponentSelector, { readonly kind: "tuple-element" | "type-argument" }>;
+
+function contextualResultPath(conversion: TypeConversion, source: RawComponent, formal: RawComponent,
+  signature: RawSignatureId): ConversionResult<{ readonly slots: readonly ContextualSlot[]; readonly classSlot: boolean }> {
+  const { raw, typeWork, deps } = conversion;
+  const slots: ContextualSlot[] = [];
+  let classSlot = false;
   let from = source;
   let to = formal;
   while (true) {
@@ -66,27 +69,96 @@ function contextualTuplePath(conversion: TypeConversion, source: RawComponent, f
     if (stop !== null) return stop;
     const sourcePath = from.path;
     const formalPath = to.path;
-    if (sourcePath?.step.kind !== "tuple-element" || formalPath?.step.kind !== "tuple-element"
-      || formalPath.step.index !== sourcePath.step.index || !Number.isSafeInteger(sourcePath.step.index)
+    if (sourcePath?.step.kind !== "tuple-element" && sourcePath?.step.kind !== "type-argument"
+      || formalPath?.step.kind !== sourcePath.step.kind || formalPath.step.index !== sourcePath.step.index || !Number.isSafeInteger(sourcePath.step.index)
       || sourcePath.step.index < 0 || Object.is(sourcePath.step.index, -0)
       || (sourcePath.prefix !== null && sourcePath.prefix >= from.id) || formalPath.prefix === null || formalPath.prefix >= to.id)
-      return fail("a contextual tuple contribution must retain matching ordered source and formal slots");
+      return fail(sourcePath?.step.kind === "tuple-element" ? "a contextual tuple contribution must retain matching ordered source and formal slots"
+        : "a contextual result contribution must retain matching ordered source and formal slots");
     const retain = admitTypePublicationStep(typeWork, sourcePath.prefix === null ? 1 : 2, 1);
     if (retain !== null) return retain;
-    slots.push({ kind: "tuple-element", index: sourcePath.step.index });
+    if (sourcePath.step.kind === "type-argument") {
+      const paid = admitTypePublicationStep(typeWork, 2);
+      if (paid !== null) return paid;
+      if (formalPath.step.kind !== "type-argument" || !sameSource(formalPath.step.declaration, sourcePath.step.declaration))
+        return fail("a contextual class contribution must retain the same actual type parameter on both routes");
+      slots.push({ kind: "type-argument", declaration: deps.definitionOf(sourcePath.step.declaration), index: sourcePath.step.index });
+      classSlot = true;
+    } else slots.push({ kind: "tuple-element", index: sourcePath.step.index });
     const formalParent = raw.types.components[formalPath.prefix];
     if (formalParent?.id !== formalPath.prefix || !sameSource(formalParent.root, formal.root))
-      return fail("a contextual tuple contribution must retain its actual source and formal roots");
+      return fail("a contextual result contribution must retain its actual source and formal roots");
     to = formalParent;
     if (sourcePath.prefix === null) break;
     const sourceParent = raw.types.components[sourcePath.prefix];
     if (sourceParent?.id !== sourcePath.prefix || !sameSource(sourceParent.root, source.root))
-      return fail("a contextual tuple contribution must retain its actual source and formal roots");
+      return fail("a contextual result contribution must retain its actual source and formal roots");
     from = sourceParent;
   }
   if (to.path?.prefix !== null || to.path.step.kind !== "result" || to.path.step.signature !== signature)
-    return fail("a contextual tuple contribution must retain the actual original result selector");
-  return { kind: "complete", value: slots.reverse() };
+    return fail("a contextual result contribution must retain the actual original result selector");
+  return { kind: "complete", value: { slots: slots.reverse(), classSlot } };
+}
+
+function verifyContextualResultSlots(conversion: TypeConversion, slots: readonly ContextualSlot[], classSlot: boolean,
+  sourceRoot: TyId, formalRoot: Signature, declared: RawSignature): ConversionResult<{ readonly source: TyId; readonly formal: TyId }> {
+  const { deps, raw, typeWork } = conversion;
+  let sourceType = sourceRoot;
+  let formalType = formalRoot.result;
+  let rawFormal: RawCheckedType | undefined;
+  if (classSlot) {
+    const retained = admitTypePublicationStep(typeWork, 2);
+    if (retained !== null) return retained;
+    rawFormal = declared.result.kind === "available" ? raw.types.types[declared.result.value] : undefined;
+    if (rawFormal === undefined || declared.result.kind !== "available" || rawFormal.id !== declared.result.value)
+      return fail("a contextual class contribution requires its actual raw signature result");
+  }
+  for (const slot of slots) {
+    const stop = admitTypePublicationStep(typeWork, 4);
+    if (stop !== null) return stop;
+    const source = readType(deps.types, sourceType);
+    const formal = readType(deps.types, formalType);
+    if (slot.kind === "tuple-element") {
+      const sourceSlot = source?.kind === "tuple" ? source.elements[slot.index] : undefined;
+      const formalSlot = formal?.kind === "tuple" ? formal.elements[slot.index] : undefined;
+      if (sourceSlot?.kind !== "required" || formalSlot?.kind !== "required")
+        return fail("a contextual tuple contribution must select actual required slots");
+      if (classSlot) {
+        const paid = admitTypePublicationStep(typeWork, 2);
+        if (paid !== null) return paid;
+        const form = rawFormal?.form.kind === "available" ? rawFormal.form.value : undefined;
+        const next = form?.kind === "tuple" ? form.elements[slot.index]?.type : undefined;
+        rawFormal = next === undefined ? undefined : raw.types.types[next];
+        if (rawFormal === undefined || rawFormal.id !== next)
+          return fail("a contextual class contribution must reach its actual original tuple slot");
+      }
+      sourceType = sourceSlot.type;
+      formalType = formalSlot.type;
+      continue;
+    }
+    const paid = admitTypePublicationStep(typeWork, 5);
+    if (paid !== null) return paid;
+    const form = rawFormal?.form.kind === "available" ? rawFormal.form.value : undefined;
+    if (source?.kind !== "declared" || source.facet !== "instance" || source.extent !== null
+      || formal?.kind !== "declared" || formal.facet !== "instance" || formal.extent !== null || formal.definition !== source.definition
+      || form?.kind !== "declared" || form.facet !== "instance" || form.nativeArrayReadonly !== null
+      || source.arguments.length !== formal.arguments.length || form.parameters.length !== formal.arguments.length
+      || deps.definitionOf(form.declaration) !== formal.definition)
+      return fail("a contextual class contribution requires the same actual declared class and applied argument inventory");
+    const parameter = form.parameters[slot.index];
+    const original = form.arguments[slot.index];
+    const from = source.arguments[slot.index];
+    const to = formal.arguments[slot.index];
+    if (parameter === undefined || deps.definitionOf(parameter) !== slot.declaration || !directChildOf(slot.declaration, formal.definition)
+      || !sameSource(original?.parameter, parameter) || original?.argument.kind !== "available" || from === undefined || to === undefined)
+      return fail("a contextual class contribution requires its actual ordered original parameter and contextual argument");
+    rawFormal = raw.types.types[original.argument.value];
+    if (rawFormal?.id !== original.argument.value)
+      return fail("a contextual class contribution requires its actual original argument row");
+    sourceType = from;
+    formalType = to;
+  }
+  return { kind: "complete", value: { source: sourceType, formal: formalType } };
 }
 
 function verifyOmissionArm(conversion: TypeConversion, declared: RawSignature, original: Signature,
@@ -504,32 +576,20 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
         if (origin.kind !== "contextual-result" || !sameSource(origin.subject, invocation)
           || contextual.kind !== "available" || contextual.value === null || originalSignature === undefined)
           return fail("a projected inference contribution requires its actual contextual result");
-        const path = contextualTuplePath(conversion, sourceComponent, formalComponent, originalId);
+        const path = contextualResultPath(conversion, sourceComponent, formalComponent, originalId);
         if (path.kind !== "complete") return path;
-        let sourceType = contextual.value;
-        let formalType = originalSignature.result;
-        for (const slot of path.value) {
-          const stop = admitTypePublicationStep(deps.typeWork, 4);
-          if (stop !== null) return stop;
-          const sourceTuple = readType(deps.types, sourceType);
-          const formalTuple = readType(deps.types, formalType);
-          const sourceSlot = sourceTuple?.kind === "tuple" ? sourceTuple.elements[slot.index] : undefined;
-          const formalSlot = formalTuple?.kind === "tuple" ? formalTuple.elements[slot.index] : undefined;
-          if (sourceSlot?.kind !== "required" || formalSlot?.kind !== "required")
-            return fail("a contextual tuple contribution must select actual required slots");
-          sourceType = sourceSlot.type;
-          formalType = formalSlot.type;
-        }
+        const leaves = verifyContextualResultSlots(conversion, path.value.slots, path.value.classSlot, contextual.value, originalSignature, declared);
+        if (leaves.kind !== "complete") return leaves;
         const stop = admitTypePublicationStep(deps.typeWork);
         if (stop !== null) return stop;
-        const binder = readType(deps.types, formalType);
+        const binder = readType(deps.types, leaves.value.formal);
         const type = typeOf(conversion, contribution.source);
         if (type.kind !== "complete") return type;
-        if (binder?.kind !== "param" || binder.parameter !== parameter || sourceType !== type.value)
-          return fail("a contextual tuple contribution must name the actual contextual slot and formal binder");
+        if (binder?.kind !== "param" || binder.parameter !== parameter || leaves.value.source !== type.value)
+          return fail("a contextual result contribution must name the actual contextual slot and formal binder");
         contributions.push({ parameter, role: "context", source: qualifiedSource.occurrence,
-          component: { root: qualifiedFormal, path: [{ kind: "result", signature: declaredSignature.value }, ...path.value] },
-          type: { kind: "available", value: sourceType } });
+          component: { root: qualifiedFormal, path: [{ kind: "result", signature: declaredSignature.value }, ...path.value.slots] },
+          type: { kind: "available", value: leaves.value.source } });
         continue;
       }
       const formalPath = formalComponent.path;
