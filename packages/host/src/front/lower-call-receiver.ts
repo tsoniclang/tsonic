@@ -1,11 +1,11 @@
-import type { NodeId, RawSignatureId, TyId } from "../ids/contract.js";
+import type { DefId, LocalRef, NodeId, RawSignatureId, TyId } from "../ids/contract.js";
 import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import { unparenthesizedExpression } from "../ir-hir/index.js";
-import type { TypeBinding } from "../ir-types/contract.js";
+import type { BindingScope, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readType } from "../ir-types/index.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
-import type { RawCallCandidate, RawCallReceiverBindings, RawNodeRef } from "./contract.js";
+import type { RawCallCandidate, RawCallReceiverBindings, RawLexicalCallee, RawNodeRef } from "./contract.js";
 import { convertRawType } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
 
@@ -16,6 +16,8 @@ function fail(message: string): never {
 export interface CheckedCallSource {
   readonly callee: Hir.Expression<Hir.CheckedPhase>;
   readonly readOperand: (node: NodeId) => ConversionResult<Hir.CapturedFact<TyId>>;
+  readonly scopeOf: (node: NodeId) => BindingScope | null;
+  readonly localOf: (node: NodeId) => LocalRef | null;
 }
 
 type Call = Extract<RawCallCandidate["application"], { readonly kind: "call" }>;
@@ -24,6 +26,62 @@ type CandidateBindings = ConversionResult<Hir.HirCandidate["bindings"]>;
 function unavailable(reason?: Extract<CandidateBindings, { readonly kind: "complete" }>["value"] &
   { readonly kind: "unavailable" }): CandidateBindings {
   return { kind: "complete", value: reason ?? { kind: "unavailable", reason: "missing-original-component", causes: [] } };
+}
+
+export function projectLexicalCallBindings(conversion: TypeConversion, application: Call, original: RawNodeRef,
+  lexical: RawLexicalCallee, methodBindings: readonly TypeBinding[], checked: CheckedCallSource): CandidateBindings {
+  const { deps, raw, typeWork } = conversion;
+  const header = admitTypePublicationStep(typeWork, 9);
+  if (header !== null) return header;
+  const callee = unparenthesizedExpression<Hir.CheckedPhase>(checked.callee);
+  const occurrence = sourceOccurrence(deps, original);
+  const formal = lexical.formal;
+  if (!sameSource(lexical.declaration, original) || original.module !== raw.module || formal.module !== original.module ||
+    occurrence?.kind !== "FunctionType" || occurrence.parent !== formal.node ||
+    application.receiver !== null || application.receiverBindings.kind !== "unqualified" ||
+    callee.kind !== "Identifier" || callee.tsonic.role !== "value" || callee.tsonic.resolution.kind !== "local" ||
+    !sameSource(application.callee, { module: raw.module, node: callee.id }))
+    return fail("a lexical call must retain its own checked formal and callable type");
+  const local = checked.localOf(formal.node);
+  const actual = callee.tsonic.resolution.local;
+  if (local === null) return fail("a lexical call must retain its own checked formal and callable type");
+  const identity = admitTypePublicationStep(typeWork, local.body.length + actual.body.length);
+  if (identity !== null) return identity;
+  if (local.body !== actual.body || local.local !== actual.local)
+    return fail("a lexical call must retain its own checked formal and callable type");
+  const declaration = checked.scopeOf(original.node);
+  const caller = checked.scopeOf(application.invocation.node);
+  if (declaration === null || caller === null || declaration.classParameters.length !== 0 || declaration.selfOwners.length !== 0 ||
+    declaration.methodParameters.length !== methodBindings.length)
+    return fail("a lexical call needs its actual original callable and caller scopes");
+  const room = admitTypePublicationStep(typeWork, 2, 6);
+  if (room !== null) return room;
+  const available = new Set<DefId>();
+  for (const family of [caller.classParameters, caller.capturedParameters, caller.methodParameters]) {
+    for (let position = 0; position < family.length; ++position) {
+      const row = admitTypePublicationStep(typeWork);
+      if (row !== null) return row;
+      const parameter = family[position];
+      if (parameter === undefined) return fail("a caller's lexical scope is dense");
+      const retained = admitTypePublicationStep(typeWork, parameter.length, 1);
+      if (retained !== null) return retained;
+      available.add(parameter);
+    }
+  }
+  const capturedBindings: TypeBinding[] = [];
+  for (let position = 0; position < declaration.capturedParameters.length; ++position) {
+    const row = admitTypePublicationStep(typeWork);
+    if (row !== null) return row;
+    const parameter = declaration.capturedParameters[position];
+    if (parameter === undefined) return fail("a callable's captured lexical scope is dense");
+    const retained = admitTypePublicationStep(typeWork, parameter.length, 1);
+    if (retained !== null) return retained;
+    if (!available.has(parameter)) return unavailable();
+    capturedBindings.push({ kind: "rigid", parameter });
+  }
+  return { kind: "complete", value: { kind: "available", value: {
+    classBindings: [], methodBindings, capturedBindings, selfBindings: [],
+  } } };
 }
 
 function verifyMemberOrigin(conversion: TypeConversion,

@@ -407,12 +407,18 @@ export interface RawCandidateList {
 export type RawCallSelection =
   | { readonly kind: "applicable"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly candidates: RawCandidateListId;
-      readonly declarationOrdinal: number; readonly result: RawTypeId; readonly parameters: readonly RawParameter[] }
+      readonly declarationOrdinal: number; readonly result: RawTypeId; readonly parameters: readonly RawParameter[];
+      readonly lexicalCallee: RawLexicalCallee | null }
   | { readonly kind: "conditional-candidates"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly candidates: RawCandidateListId;
       readonly diagnostics: readonly RawDiagnosticReference[] }
   | { readonly kind: "untyped"; readonly invocation: RawNodeRef;
       readonly declarationOrder: RawFact<readonly RawSignatureId[]>; readonly diagnostics: readonly RawDiagnosticReference[] };
+
+export interface RawLexicalCallee {
+  readonly declaration: RawNodeRef;
+  readonly formal: RawNodeRef;
+}
 
 export type RawDiagnosticCoverage =
   | { readonly kind: "unavailable"; readonly root: RawDiagnosticReference }

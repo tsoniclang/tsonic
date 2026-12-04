@@ -13,11 +13,11 @@ import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, Visi
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedCatchClassViewOf, CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, ReadSyntaxBindingScope, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
   checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { checkedCatchClassViewOf as catchClassView, checkedClassTestOf as classTest } from "./class-source.js";
-import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
+import { deriveDeclarationScopes as declarationScopes, readSyntaxBindingScope as syntaxBindingScope } from "./declaration-scopes.js";
 import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
 import { parseCheckedDeclarations as parseChecked, parseHir as parse } from "./parse.js";
 import { printCheckedDeclarations as printChecked, printHir as print } from "./print.js";
@@ -26,8 +26,8 @@ import { orderPragmaArguments as orderPragmas } from "./pragmas.js";
 import { callableEndpointKey as endpointKey, checkedApiBodyOrdinalOf as apiBodyOrdinal,
   checkedCallableBodyOf as callableBody, checkedParameterHeadersOf as parameterHeaders,
   hasOverloadEndpoints as overloadEndpoints, selectedEndpointRoleFaults as roleFaults } from "./endpoints.js";
-import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, IsCallableFamilyPair } from "./contract.js";
-import { isCallableFamilyPair as familyPair } from "./endpoints.js";
+import type { CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, IsCallableFamilyPair, ReadCallableTypeSignature } from "./contract.js";
+import { isCallableFamilyPair as familyPair, readCallableTypeSignature as callableTypeSignature } from "./endpoints.js";
 import type { CreateModuleBindingViews, IsModuleBindingKind, IsTypeOnlyExportStar, ResolveAdmittedModuleBinding, ResolveModuleBinding, ResolveModuleExport } from "./contract.js";
 import { createModuleBindingViews as bindingViews, isModuleBindingKind as bindingKind, isTypeOnlyExportStar as typeOnlyExportStar,
   resolveAdmittedModuleBinding as resolveAdmittedBinding, resolveModuleBinding as resolveBinding, resolveModuleExport as resolveExport } from "./bindings.js";
@@ -125,12 +125,14 @@ export const parseCheckedDeclarations: ParseCheckedDeclarations = parseChecked;
 export const printCheckedDeclarations: PrintCheckedDeclarations = printChecked;
 export const verifyHir: VerifyHir = verify;
 export const deriveDeclarationScopes: DeriveDeclarationScopes = declarationScopes;
+export const readSyntaxBindingScope: ReadSyntaxBindingScope = syntaxBindingScope;
 export const binaryOperatorOf: BinaryOperatorOf = operatorOf;
 export const compoundAssignmentOperatorOf: CompoundAssignmentOperatorOf = compoundOf;
 export const prefixOperatorOf: PrefixOperatorOf = prefixOf;
 export const shortCircuitOperatorOf: ShortCircuitOperatorOf = shortCircuitOf;
 export const orderPragmaArguments: OrderPragmaArguments = orderPragmas;
 export const callableEndpointKey: CallableEndpointKey = endpointKey;
+export const readCallableTypeSignature: ReadCallableTypeSignature = callableTypeSignature;
 export const hasOverloadEndpoints: HasOverloadEndpoints = overloadEndpoints;
 export const selectedEndpointRoleFaults: SelectedEndpointRoleFaults = roleFaults;
 export const isCallableFamilyPair: IsCallableFamilyPair = familyPair;

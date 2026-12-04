@@ -3,8 +3,9 @@ import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
-import type { BindingVector, MemberKey, MemberOrigin, TypeBinding } from "../ir-types/contract.js";
+import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readCallableTypeSignature, readLayoutSelector, readSyntaxBindingScope,
+  shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
+import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
 import type { LowerDeps, LoweredModule, LowerModuleDefinitions, ModuleExports, NativeArrayIteratorSource, NativeArrayMemberSource, RawCallSelection, RawCallableAssociation, RawCheckerViews, RawCoreCapture, RawEnum, RawFact, RawIterationSelection, RawMemberUse, RawModule, RawModuleLink, RawNodeRef, RawNumericLiteral, RawPropertyName, RawPropertyUse, RawProtocolCapture, RawReference, RawStorageCapture, RawTypeForm } from "./contract.js";
@@ -324,6 +325,7 @@ interface Lowering extends TypeConversion {
   readonly enums: ReadonlyMap<NodeId, RawEnum>;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
   readonly definitionAt: ReadonlyMap<NodeId, DefId>;
+  readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly views: ReadonlyMap<NodeId, RawCheckerViews>;
   readonly inferredStorage: Map<NodeId, StorageDraft | null>;
   readonly references: ReadonlyMap<NodeId, RawReference>;
@@ -356,6 +358,7 @@ interface Lowering extends TypeConversion {
 
 interface NodeBodies {
   readonly definitions: ReadonlyMap<NodeId, DefId>;
+  readonly lexicalScopes: ReadonlyMap<NodeId, BindingScope> | null;
   readonly bodyOf: ReadonlyMap<NodeId, BodyId>;
   readonly captureParent: ReadonlyMap<BodyId, BodyId>;
   /** The bodies each body directly encloses, in preorder of their roots. */
@@ -369,7 +372,8 @@ interface NodeBodies {
 }
 
 function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId, deps: LowerDeps,
-  properties: ReadonlyMap<NodeId, RawPropertyName>, layout: LayoutSourceRoles | null): NodeBodies {
+  properties: ReadonlyMap<NodeId, RawPropertyName>, layout: LayoutSourceRoles | null,
+  lexicalRoots: ReadonlySet<NodeId> | null): NodeBodies | TypePublicationStop {
   const definitionAt = new Map<NodeId, DefId>([[raw.tree.id, moduleDefinition]]);
   const bodies = new Map<NodeId, BodyId>();
   const captureParent = new Map<BodyId, BodyId>();
@@ -381,6 +385,7 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
   const labelTargets = new Map<NodeId, NodeRef>();
   const layoutOperands = layout?.operands ?? null;
   const layoutRoots: NodeBodies["layoutRoots"][number][] = [];
+  let lexicalScopes: Map<NodeId, BindingScope> | null = null;
   interface LabelBinding {
     readonly declaration: Hir.LabeledStatement<Syntax>;
     readonly target: NodeRef;
@@ -491,8 +496,20 @@ function nodeBodies(raw: RawModule, moduleBody: BodyId, moduleDefinition: DefId,
     const localPattern = frame.localPattern && ((frame.node.kind === "ArrayBindingPattern" || frame.node.kind === "ObjectBindingPattern") && child.kind === "BindingElement"
       || (frame.node.kind === "VariableDeclaration" || frame.node.kind === "BindingElement") && frame.node.name === child);
     pending.push(enter(child, scope, frame.mutable, blockVariable, role, localPattern));
+    if (lexicalRoots?.has(child.id) === true) {
+      const setup = admitTypePublicationStep(deps.typeWork, 2, lexicalScopes === null ? 2 : 1);
+      if (setup !== null) return setup;
+      const lexical = readSyntaxBindingScope<Syntax, TypePublicationStop>({
+        length: pending.length, nodeAt: position => pending[position]?.node,
+        definitionOf: node => deps.definitionOf({ module: raw.module, node }),
+      }, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+      if (lexical.kind === "resource-stop") return lexical.stop;
+      (lexicalScopes ??= new Map()).set(child.id, lexical.value);
+    }
   }
-  return { definitions: definitionAt, bodyOf: bodies, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
+  if (lexicalRoots !== null && lexicalRoots.size !== lexicalScopes?.size)
+    return throwInvariant(invariant("Every lexical call scope must name its actual authored node."));
+  return { definitions: definitionAt, lexicalScopes, bodyOf: bodies, captureParent, children, locals, variables, assignmentTargets, labelTargets, layoutRoots };
 }
 
 function headerOf<P extends Hir.Phase>(node: Hir.NodeHeader): Hir.NodeHeader & Record<never, P> {
@@ -849,6 +866,15 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
       if (rows?.length !== 1 || selected === undefined)
         return throwInvariant(invariant("A bodyless callable header requires its actual single checked signature association."));
       return signatureOf(lowering, selected);
+    },
+    callableTypeEndpoints: (node, owner, kind, type) => {
+      const selected = readCallableTypeSignature({ node, owner }, kind, type,
+        id => readType(lowering.deps.types, id), id => readSignature(lowering.deps.types, id),
+        (work, entries) => admitTypePublicationStep(lowering.typeWork, work, entries));
+      if (selected.kind === "resource-stop") return selected.stop;
+      const keep = admitTypePublicationStep(lowering.typeWork, 0, selected.signature === null ? 1 : 2);
+      return keep ?? { kind: "complete", value: selected.signature === null ? [] :
+        [{ declaration: owner, signature: selected.signature.id, role: "api-signature", body: null }] };
     },
     expression: node => expression(lowering, node),
     prepareNameExpression: (node, owner, typeOf) => isExpression(node)
@@ -1480,7 +1506,8 @@ function applicationOf(lowering: Lowering, node: Hir.CallExpression<Syntax> | Hi
     | { readonly kind: "construct" | "base-initialization"; readonly selection: Hir.HirConstructSelection | null };
   let declaration: RawNodeRef | null;
   let receiver: NodeId | null;
-  const checkedSource = { callee, readOperand: (operand: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
+  const checkedSource = { callee, scopeOf: (node: NodeId) => lowering.lexicalScopes?.get(node) ?? null,
+    localOf: (node: NodeId) => lowering.locals.get(node) ?? null, readOperand: (operand: NodeId): ConversionResult<Hir.CapturedFact<TyId>> => {
     const views = checkerViewsOf(lowering, operand);
     return views.kind === "complete" ? { kind: "complete", value: views.value.read } : views;
   } };
@@ -2374,7 +2401,25 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
   const propertyNames = sourcePropertyNames(raw.module, raw.propertyNames);
   const moduleDefinition = deps.definitionOf({ module: raw.module, node: raw.tree.id });
   const moduleBody: BodyId = encodeBodyId({ owner: moduleDefinition, role: "module", ordinal: 0 });
-  const structure = nodeBodies(raw, moduleBody, moduleDefinition, deps, propertyNames, layout);
+  const calls = new Map<NodeId, RawCallSelection>();
+  let lexicalRoots: Set<NodeId> | null = null;
+  for (const call of raw.calls) {
+    const invocation = call.invocation;
+    if (invocation.module !== raw.module) continue;
+    calls.set(invocation.node, call);
+    if (call.kind !== "applicable") continue;
+    const lexicalCallee = call.lexicalCallee;
+    if (lexicalCallee === null) continue;
+    const paid = admitTypePublicationStep(deps.typeWork, 2, lexicalRoots === null ? 3 : 2);
+    if (paid !== null) return publicationRefusal(raw, paid);
+    const roots = lexicalRoots ??= new Set();
+    if (lexicalCallee.declaration.module !== raw.module || lexicalCallee.formal.module !== raw.module)
+      return throwInvariant(invariant("The lexical signature and formal must belong to the actual call module."));
+    roots.add(invocation.node);
+    roots.add(lexicalCallee.declaration.node);
+  }
+  const structure = nodeBodies(raw, moduleBody, moduleDefinition, deps, propertyNames, layout, lexicalRoots);
+  if ("kind" in structure) return publicationRefusal(raw, structure);
   const definitionAt = structure.definitions;
   const variableLocals = new Map<BodyId, Hir.HirLocal[]>();
   const conversion = createTypeConversion(deps, raw);
@@ -2393,7 +2438,8 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     }
   }
   const lowering: Lowering = {
-    ...conversion, bodyOf: structure.bodyOf, definitionAt, captureParent: structure.captureParent, captures: new Map(),
+    ...conversion, bodyOf: structure.bodyOf, definitionAt, lexicalScopes: structure.lexicalScopes,
+    captureParent: structure.captureParent, captures: new Map(),
     enums: new Map(raw.enums.map(row => [row.declaration.node, row])),
     assignmentTargets: structure.assignmentTargets,
     labelTargets: structure.labelTargets,
@@ -2405,7 +2451,7 @@ export function lowerRawModule(deps: LowerDeps, raw: RawModule): Result<LoweredM
     references: referenceTargets(raw), links: moduleLinks(raw), ...memberUsesOf(raw),
     propertyNames,
     locals: new Map(structure.locals), variableLocals, inferredStorage: new Map(), bodies: [], expressions: new Map(), statements: new Map(),
-    calls: new Map(raw.calls.filter(call => call.invocation.module === raw.module).map(call => [call.invocation.node, call])), protocols, candidateLists: new Map(),
+    calls, protocols, candidateLists: new Map(),
     associations, advertised: callables.value.advertised,
     authoredTypes: authoredAnnotations(raw), nativeArrayAnnotations: null, nativeArraySelections: null,
   };

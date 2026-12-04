@@ -4694,7 +4694,9 @@ export interface CheckedDeclaration extends CheckedDeclarationFacts {
   readonly definition: DefId;
 }
 
-export interface CheckedCallableType extends CheckedType, CheckedDeclaration {}
+export interface CheckedCallableType extends CheckedType, CheckedDeclaration {
+  readonly signatures: readonly HirCallableEndpoint[];
+}
 
 export interface CheckedFieldSelector extends CheckedDeclaration {
   readonly role: "layout-selector";
@@ -5185,6 +5187,27 @@ export interface HirDeclarationScopes {
   readonly nominalOf: (definition: DefId) => NominalDefinition | null;
 }
 export type DeriveDeclarationScopes = (module: HirModule, nodes: readonly HirNode[]) => HirDeclarationScopes;
+
+export type ReadCallableTypeSignature = <Stop extends object>(
+  declaration: ItemNodeRef,
+  kind: "call" | "construct",
+  type: CapturedFact<TyId>,
+  typeOf: (type: TyId) => TypeTerm | undefined,
+  signatureOf: (signature: SigId) => Signature | undefined,
+  admit: (work: number, records: number) => Stop | null,
+) => { readonly kind: "complete"; readonly signature: Signature | null }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface SyntaxBindingPath<P extends Phase> {
+  readonly length: number;
+  readonly nodeAt: (position: number) => SyntaxNode<P> | undefined;
+  readonly definitionOf: (node: NodeId) => DefId;
+}
+
+export type ReadSyntaxBindingScope = <P extends Phase, Stop extends object>(path: SyntaxBindingPath<P>,
+  admit: (work: number, records: number) => Stop | null) =>
+  | { readonly kind: "complete"; readonly value: BindingScope }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
 export interface NativeArrayAnnotation {
   readonly type: TyId;
   readonly element: TyId | null;

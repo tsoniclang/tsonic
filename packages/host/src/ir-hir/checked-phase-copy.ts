@@ -311,9 +311,9 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
   }
 
   function callableType(row: CheckedCallableType): SyntaxCopyResult<CheckedCallableType, Stop> {
-    return admit(3, 1, () => following(declarationPart(row), ready =>
-      following(captured(row.type, project.type), type => copied({ ...ready, definition: row.definition,
-        type, referencedDefinitions: row.referencedDefinitions }))));
+    return admit(4, 1, () => following(declarationPart(row), ready =>
+      following(captured(row.type, project.type), type => following(callableEndpoints(row.signatures), signatures =>
+        copied({ ...ready, definition: row.definition, type, referencedDefinitions: row.referencedDefinitions, signatures })))));
   }
 
   function arrow(row: CheckedClosure | CheckedFieldSelector): SyntaxCopyResult<CheckedClosure | CheckedFieldSelector, Stop> {
@@ -336,10 +336,14 @@ function checkedProjector<Stop>(project: CheckedProjection<Stop>) {
     finish: (definition: DefId, parameters: CheckedCallable["parameters"], signatures: CheckedCallable["signatures"]) => Value):
     SyntaxCopyResult<Value, Stop> {
     return following(vector(row.parameters, project.parameter), parameters =>
-      following(vector(row.signatures, endpoint => admit(4, 1, () =>
-        following(project.signature(endpoint.signature), signature => copied({
-          declaration: endpoint.declaration, role: endpoint.role, body: endpoint.body, signature,
-        })))), signatures => copied(finish(row.definition, parameters, signatures))));
+      following(callableEndpoints(row.signatures), signatures => copied(finish(row.definition, parameters, signatures))));
+  }
+
+  function callableEndpoints(signatures: CheckedCallable["signatures"]): SyntaxCopyResult<CheckedCallable["signatures"], Stop> {
+    return vector(signatures, endpoint => admit(4, 1, () =>
+      following(project.signature(endpoint.signature), signature => copied({
+        declaration: endpoint.declaration, role: endpoint.role, body: endpoint.body, signature,
+      }))));
   }
 
   function callable(row: CheckedCallable): SyntaxCopyResult<CheckedCallable, Stop> {

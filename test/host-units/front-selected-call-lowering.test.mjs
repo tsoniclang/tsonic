@@ -112,7 +112,8 @@ test("Checked calls retain the actual authored offer order separately from the c
   const syntax = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === selected.invocation.node);
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
   const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(node => node.id === syntax.id);
-  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read") };
+  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read"),
+    scopeOf: () => assert.fail("this ordinary call has no lexical scope demand"), localOf: () => assert.fail("this is not a local callee") };
   for (const signature of [earlier, later]) assert.equal(signatureOf(ready, signature).kind, "complete");
   const offers = { advertised: new Map([[second.id, checked.callableFamilies[0]]]),
     associations: new Map(raw.callableAssociations.map(row => [row.declaration.node, row])) };
@@ -252,7 +253,8 @@ test("a supplied optional argument preserves its actual original omission arm in
   const { lowerCall } = await import("../../packages/host/dist/front/lower-calls.js");
   const node = fixture.hir.indexSyntaxTree(raw.tree).find(node => node.id === call.invocation.node);
   const checkedCall = fixture.hir.indexSyntaxTree(checked.tree).find(candidate => candidate.id === node.id);
-  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read") };
+  const sourceView = { callee: checkedCall.expression, readOperand: () => assert.fail("this ordinary call needs no independent operand read"),
+    scopeOf: () => assert.fail("this ordinary call has no lexical scope demand"), localOf: () => assert.fail("this is not a local callee") };
   const ready = createTypeConversion(fixture.lowerDepsFor(definitions, interner, source), raw);
   for (const id of [signature.id, candidate.application.signature]) assert.equal(signatureOf(ready, id).kind, "complete");
   for (const id of [candidate.application.signatureArguments[0].argument.value, first.source, second.source])
@@ -441,7 +443,8 @@ test("selected interface calls retain their original lexical fragments independe
     } };
     const bound = { ...conversion, typeWork, deps: { ...conversion.deps, typeWork } };
     const lower = () => projectReceiverBindings(bound, application, raw.types.signatures[first.offer].declaration, first.offer, [],
-      { callee, readOperand: () => { record("operand"); return { kind: "complete", value: read }; } });
+      { callee, readOperand: () => { record("operand"); return { kind: "complete", value: read }; },
+        scopeOf: () => assert.fail("the interface call is not a lexical callee"), localOf: () => assert.fail("this is not a local callee") });
     const value = lower();
     if (value.kind === "resource-limit") {
       const before = reached.length;
@@ -460,6 +463,99 @@ test("selected interface calls retain their original lexical fragments independe
       assert.deepEqual(cut.reached, complete.reached.filter(row => row[dimension] <= cap));
     }
   }
+});
+
+test("a local callable type retains its actual captured lexical scope without activating a declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const source = `export function invoke<Input, Output, Unused>(
+    callback: (value: Input) => Output, peer: (value: Input) => Output, value: Input
+  ): Output { return callback(value); }`;
+  const { raw, checked, interner, definitions, exports } = fixture.checkedModuleOf(source);
+  const [owner] = raw.tree.statements.nodes;
+  const [formal, peer] = owner.parameters.nodes;
+  const [call] = raw.calls;
+  assert.deepEqual(call.lexicalCallee, {
+    declaration: { module: raw.module, node: formal.type.id }, formal: { module: raw.module, node: formal.id },
+  });
+  const candidate = raw.types.candidates[call.candidates].candidates[0];
+  assert.equal(candidate.offer, candidate.application.signature);
+  const [checkedOwner] = checked.tree.statements.nodes;
+  const body = checked.bodies.find(row => row.body === checkedOwner.tsonic.body);
+  const occurrence = body.root.statements.nodes[0].expression;
+  assert.equal(occurrence.tsonic.application.value.receiver, null);
+  assert.equal(occurrence.expression.tsonic.resolution.kind, "local");
+  const binding = body.candidateLists[occurrence.tsonic.application.value.candidates.value].candidates[0];
+  const [checkedFormal, checkedPeer] = checkedOwner.parameters.nodes;
+  assert.equal(binding.declaration, checkedFormal.type.tsonic.definition);
+  assert.deepEqual(checkedFormal.type.tsonic.signatures, [{ declaration: binding.declaration, role: "api-signature",
+    signature: occurrence.tsonic.application.value.resolvedSignature.value, body: null }]);
+  assert.notEqual(checkedPeer.type.tsonic.signatures[0].signature, checkedFormal.type.tsonic.signatures[0].signature);
+  assert.deepEqual(binding.bindings, { kind: "available", value: {
+    classBindings: [], methodBindings: [], selfBindings: [],
+    capturedBindings: checkedOwner.typeParameters.nodes.map(node => ({ kind: "rigid", parameter: node.tsonic.parameter.declaration })),
+  } });
+  const decoded = fixture.hir.parseHir(fixture.hir.printHir(checked));
+  assert.equal(decoded.kind, "parsed", decoded.kind === "invalid-text" ? decoded.message : undefined);
+  const scopes = fixture.hir.deriveDeclarationScopes(checked, fixture.hir.indexSyntaxTree(checked.tree));
+  assert.deepEqual(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked), []);
+  const decodedFormal = decoded.value.tree.statements.nodes[0].parameters.nodes[0].type;
+  decodedFormal.tsonic.signatures = checkedPeer.type.tsonic.signatures;
+  assert.equal(fixture.verifyChecked(decoded.value, interner, [], scopes.bindingScopeOf, checked).some(finding =>
+    finding.rule === "candidate-endpoints" && finding.detail[0]?.value === "a callable type retains its actual checked signature without an execution body"), true);
+  const lower = lexicalCallee => lowerSingleCheckedModule(fixture.front, {
+    ...fixture.lowerDepsFor(definitions, fixture.types.createTypeInterner(), source), exportsOf: () => exports,
+  }, { ...raw, calls: [{ ...call, lexicalCallee }] });
+  assert.throws(() => lower({ declaration: call.lexicalCallee.declaration, formal: { module: raw.module, node: peer.id } }),
+    /its own checked formal and callable type/u);
+
+  const path = [raw.tree, owner, formal, formal.type];
+  const definitionsByNode = new Map(definitions.rows.map(row => [row.node, row.definition]));
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const rawScope = (maximumWork, maximumCreatedRecords) => {
+    const work = fixture.types.createTypePublicationWork({ maximumWork, maximumCreatedRecords });
+    const opened = [];
+    const value = fixture.hir.readSyntaxBindingScope({
+      length: path.length, definitionOf: node => definitionsByNode.get(node), nodeAt: position => {
+        opened.push([position, usedPublicationWork(work), usedPublicationRecords(work)]);
+        return path[position];
+      },
+    }, (count, entries) => fixture.types.admitTypePublicationStep(work, count, entries));
+    return { value, opened, work, count: usedPublicationWork(work), entries: usedPublicationRecords(work) };
+  };
+  const full = rawScope(10000, 10000);
+  assert.equal(full.value.kind, "complete");
+  assert.deepEqual(full.value.value, scopes.bindingScopeOf(binding.declaration));
+  for (const [dimension, limit] of [[1, full.count], [2, full.entries]]) {
+    for (let cap = 0; cap < limit; cap += 1) {
+      const cut = dimension === 1 ? rawScope(cap, 10000) : rawScope(10000, cap);
+      assert.equal(cut.value.kind, "resource-stop");
+      assert.equal(fixture.types.admitTypePublicationStep(cut.work, 0) === cut.value.stop, true);
+      assert.deepEqual(cut.opened, full.opened.filter(row => row[dimension] <= cap));
+    }
+  }
+
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", source);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const template = [...typed.value.bodies.values()].find(candidate => candidate.owner === checkedOwner.tsonic.definition);
+  assert.ok(template);
+  const callSite = template.root.statements.nodes[0].expression;
+  const application = callSite.tsonic.application;
+  assert.equal(application.kind, "deferred");
+  const { invocation } = application.deferred;
+  assert.equal(invocation.rule, "candidate");
+  assert.deepEqual(invocation.input.context.occurrence, { body: template.body, node: callSite.id });
+  const [candidateEndpoint] = invocation.input.candidates;
+  assert.equal(candidateEndpoint.api.declaration, binding.declaration);
+  assert.equal(candidateEndpoint.api.role, "api-signature");
+  assert.equal(candidateEndpoint.api.body, null);
+  assert.deepEqual(candidateEndpoint.bindings, binding.bindings.value);
+  assert.equal([...typed.value.bodies.values()].some(candidate => candidate.owner === binding.declaration), false);
 });
 
 test("a supplied defaulted argument names its authored formal rather than the checker's synthetic absence shell", async () => {

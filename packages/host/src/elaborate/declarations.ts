@@ -2,8 +2,8 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { DefId, NodeId, TyId } from "../ids/contract.js";
 import { tyId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { iterateChildrenOfSyntax } from "../ir-hir/index.js";
-import type { BindingVector, SignatureParameter, TypeInterner, TypeTerm } from "../ir-types/contract.js";
+import { iterateChildrenOfSyntax, readCallableTypeSignature } from "../ir-hir/index.js";
+import type { BindingVector, Signature, SignatureParameter, TypeInterner, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, internType, internTypeGraph, literalTypeValuesEqual, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { DeclarationNameExpression, TypedName, TypedPhase } from "../ir-tir/contract.js";
 import type { ElaborateDeps } from "./contract.js";
@@ -256,6 +256,26 @@ function projectDeclaration<State>(deps: ElaborateDeps<State>, roots: readonly H
       }
       case "TypeLiteral": result = { ...node,
         members: { ...node.members, nodes: node.members.nodes.map(memberOf) }, tsonic }; break;
+      case "FunctionType": case "ConstructorType": {
+        const owner = node.tsonic.definition;
+        const endpoint = node.tsonic.signatures[0];
+        const kind = node.kind === "FunctionType" ? "call" : "construct";
+        if (node.tsonic.signatures.length !== 1 || endpoint?.role !== "api-signature" || endpoint.body !== null
+          || endpoint.declaration !== owner)
+          return fail("A callable type requires its own checked signature without an executing endpoint.");
+        const selected = readCallableTypeSignature({ owner, node: node.id }, kind, node.tsonic.type,
+          id => readType(deps.types, id), deps.signatureOf, (work, entries) => admitTypePublicationStep(deps.typeWork, work, entries));
+        if (selected.kind === "resource-stop")
+          return refuseTypeConstruction(deps.typeWork, selected.stop, node.origin, { query: "elaborate", key: owner });
+        const signature = selected.signature;
+        if (signature === null || signature.id !== endpoint.signature || signature.receiver !== null
+          || signature.parameters.length !== node.parameters.nodes.length)
+          return fail("A callable type requires its own checked signature, formal inventory and receiver.");
+        result = { ...node, modifiers: declarationModifiers(node.modifiers), typeParameters: typeParameters(node.typeParameters, read),
+          parameters: bodylessParameters(node.parameters, owner, [signature], read),
+          type: read(node.type), fullSignature: read(node.fullSignature), tsonic };
+        break;
+      }
       case "TypeReference": case "TypeQuery": {
         const checkedName = node.kind === "TypeReference" ? node.typeName : node.exprName;
         const name = qualifiedTypeName(checkedName, tsonic.type);
@@ -395,6 +415,24 @@ function formal(node: Hir.ParameterDeclaration<Checked>, owner: DefId, parameter
 type ClassCallable = Hir.ConstructorDeclaration<Checked> | Hir.MethodDeclaration<Checked>
   | Hir.GetAccessorDeclaration<Checked> | Hir.SetAccessorDeclaration<Checked>;
 
+function bodylessParameters(source: Hir.ParameterList<Checked>, owner: DefId, signatures: readonly Signature[], read: TypeReader): Hir.ParameterList<TypedPhase> {
+  const parameters = source.nodes.map((parameter, index) => {
+    let selected: SignatureParameter | null = null;
+    for (const signature of signatures) {
+      const candidate = signature.parameters[index];
+      if (candidate === undefined)
+        return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
+      if (selected !== null && (selected.type !== candidate.type || selected.kind !== candidate.kind
+        || selected.passing !== candidate.passing || selected.acceptsOmission !== candidate.acceptsOmission
+        || selected.initializer !== candidate.initializer))
+        return fail("Genuine endpoints disagree on the bodyless formal selection.");
+      selected = candidate;
+    }
+    return formal(parameter, owner, selected ?? fail("A formal has no selected endpoint slot."), read);
+  });
+  return { ...source, nodes: parameters };
+}
+
 function bodylessHeader<State>(deps: ElaborateDeps<State>, node: BodylessCallable | Hir.FunctionDeclaration<Checked> | ClassCallable, read: TypeReader) {
   const checked = node.tsonic;
   if (checked.body !== null || checked.signatures.length === 0)
@@ -408,21 +446,8 @@ function bodylessHeader<State>(deps: ElaborateDeps<State>, node: BodylessCallabl
       return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
     return signature;
   });
-  const parameters = node.parameters.nodes.map((parameter, index) => {
-    let selected: SignatureParameter | null = null;
-    for (const signature of signatures) {
-      const candidate = signature.parameters[index];
-      if (candidate === undefined)
-        return fail("The bodyless callable endpoint must retain its actual formal and receiver inventory.");
-      if (selected !== null && (selected.type !== candidate.type || selected.kind !== candidate.kind
-        || selected.passing !== candidate.passing || selected.acceptsOmission !== candidate.acceptsOmission
-        || selected.initializer !== candidate.initializer))
-        return fail("Genuine endpoints disagree on the bodyless formal selection.");
-      selected = candidate;
-    }
-    return formal(parameter, checked.definition, selected ?? fail("A formal has no selected endpoint slot."), read);
-  });
-  return { typeParameters: typeParameters(node.typeParameters, read), parameters: { ...node.parameters, nodes: parameters },
+  const parameters = bodylessParameters(node.parameters, checked.definition, signatures, read);
+  return { typeParameters: typeParameters(node.typeParameters, read), parameters,
     type: read(node.type), fullSignature: read(node.fullSignature),
     tsonic: { definition: checked.definition, parameters: checked.parameters, signatures: checked.signatures,
       template: null, attributes: checked.attributes } };

@@ -3,9 +3,9 @@ import { decodeDefId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
 import type { ComponentSelector, Signature, TypeBinding } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType } from "../ir-types/index.js";
-import type { RawArgumentBinding, RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawNodeRef, RawSignature } from "./contract.js";
+import type { RawArgumentBinding, RawCallCandidate, RawCallSelection, RawCallableAssociation, RawCheckedType, RawComponent, RawConstraint, RawDiagnosticReference, RawLexicalCallee, RawNodeRef, RawSignature } from "./contract.js";
 import { directChildOf, sameSource, sourceOccurrence } from "./bindings.js";
-import { projectReceiverBindings } from "./lower-call-receiver.js";
+import { projectLexicalCallBindings, projectReceiverBindings } from "./lower-call-receiver.js";
 import type { CheckedCallSource } from "./lower-call-receiver.js";
 import { convertRawType, originalCallableSignature, rawSignatureParameter, signatureOf } from "./type-conversion.js";
 import type { ConversionResult, TypeConversion } from "./type-conversion.js";
@@ -460,7 +460,7 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
         return fail("a base initializer must retain its own checked void result");
     }
   }
-  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
+  const checked = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, call.lexicalCallee);
   if (checked.kind !== "complete") return checked;
   if (mode !== "call") {
     const selection = lowerConstructSelection(conversion, candidate, checked.value.declared, checked.value.instance);
@@ -473,7 +473,8 @@ export function lowerCall(conversion: TypeConversion, node: Call | Construction,
 }
 
 function lowerCandidate(conversion: TypeConversion, node: Call | Construction, candidate: RawCallCandidate,
-  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource): ConversionResult<LoweredCandidate> {
+  contextual: Hir.CapturedFact<TyId | null>, read: Hir.CapturedFact<TyId>, checkedSource: CheckedCallSource,
+  lexical: RawLexicalCallee | null): ConversionResult<LoweredCandidate> {
   const { deps, raw } = conversion;
   const invocation = { module: raw.module, node: node.id };
   const slots = verifyAuthoredSlots(conversion, node, candidate);
@@ -543,8 +544,12 @@ function lowerCandidate(conversion: TypeConversion, node: Call | Construction, c
     return fail("selected bindings must cover the actual original signature binder inventory");
   const bindings: TypeBinding[] = [];
   const typeArguments: TyId[] = [];
-  const receiverBindings = application.kind === "call" && (receiver !== null || application.receiverBindings.kind !== "unqualified")
-    ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource) : null;
+  if (lexical !== null && (application.kind !== "call" || appliedId !== originalId))
+    return fail("a lexical call requires its actual unchanged original type signature");
+  const receiverBindings = application.kind !== "call" ? null
+    : lexical !== null ? projectLexicalCallBindings(conversion, application, original, lexical, bindings, checkedSource)
+    : receiver !== null || application.receiverBindings.kind !== "unqualified"
+      ? projectReceiverBindings(conversion, application, original, candidate.offer, bindings, checkedSource) : null;
   if (receiverBindings !== null && receiverBindings.kind !== "complete") return receiverBindings;
   if (baseParameters !== null && result?.kind === "declared" && owner !== null) {
     for (let index = 0; index < baseParameters.length; index += 1) {
@@ -790,7 +795,7 @@ export function lowerRejectedCall(conversion: TypeConversion, node: Call | Const
     }
     const evidence = verifyRejectedEvidence(conversion, candidate, invocation, candidateRoots);
     if (evidence.kind !== "complete") return evidence;
-    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource);
+    const selected = lowerCandidate(conversion, node, candidate, contextual, read, checkedSource, null);
     if (selected.kind !== "complete") return selected;
     if (ordinal === 0) receiver = selected.value.receiver;
     else if (receiver !== selected.value.receiver) return fail("a rejected call must retain one actual receiver occurrence");

@@ -159,9 +159,10 @@ export function createReadGroup9(readers: () => HirTextReaders): HirReadGroup9 {
     const definition = read("definition", readers().identity_def);
     const type = read("type", unionReader<Hir.CapturedFact<Ids.TyId>>(() => [readers().record_9, readers().record_10]));
     const referencedDefinitions = read("referencedDefinitions", sequenceReader(readers().identity_def));
-    return { fields: [core, parent, attributes, memory, definition, type, referencedDefinitions],
+    const signatures = read("signatures", sequenceReader(readers().record_231));
+    return { fields: [core, parent, attributes, memory, definition, type, referencedDefinitions, signatures],
       value: () => ({ core: core.value(), parent: parent.value(), attributes: attributes.value(), memory: memory.value(),
-        definition: definition.value(), type: type.value(), referencedDefinitions: referencedDefinitions.value() }) };
+        definition: definition.value(), type: type.value(), referencedDefinitions: referencedDefinitions.value(), signatures: signatures.value() }) };
   });
   const record_293 = recordReader<Hir.NodeList<Hir.VariableDeclaration<Hir.CheckedPhase>>>("NodeList", read => {
       const field_loc = read("loc", readers().record_81);

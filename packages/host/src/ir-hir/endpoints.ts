@@ -1,8 +1,32 @@
 import { decodeBodyId, encodeKey } from "../ids/index.js";
-import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, SelectedEndpointRoleFaults } from "./contract.js";
+import type { CallableEndpointKey, CheckedApiBodyOrdinalOf, CheckedCallableBodyOf, CheckedParameterHeadersOf, HasOverloadEndpoints, HirCallableEndpoint, IsCallableFamilyPair, ReadCallableTypeSignature, SelectedEndpointRoleFaults } from "./contract.js";
 
 export const callableEndpointKey: CallableEndpointKey = endpoint =>
   encodeKey([endpoint.declaration, endpoint.role, endpoint.signature, endpoint.body]);
+
+export const readCallableTypeSignature: ReadCallableTypeSignature = (declaration, kind, type, typeOf, signatureOf, admit) => {
+  const header = admit(3, 0);
+  if (header !== null) return { kind: "resource-stop", stop: header };
+  if (type.kind !== "available") return { kind: "complete", signature: null };
+  const carrier = typeOf(type.value);
+  if (carrier?.kind !== "callable") return { kind: "complete", signature: null };
+  const signatureRead = admit(2, 0);
+  if (signatureRead !== null) return { kind: "resource-stop", stop: signatureRead };
+  const checked = kind === "call" ? carrier.calls : carrier.constructs;
+  const signature = checked.length === 1 ? checked[0] : undefined;
+  if (signature === undefined) return { kind: "complete", signature: null };
+  const original = signatureOf(signature);
+  if (original === undefined) return { kind: "complete", signature: null };
+  const owner = original.owner;
+  const identity = admit(4 + declaration.owner.length + (original.declaration?.length ?? 0) +
+    (owner?.kind === "item" ? owner.value.owner.length : 0), 0);
+  if (identity !== null) return { kind: "resource-stop", stop: identity };
+  return original.id === signature && original.declaration === declaration.owner && original.composition === null &&
+    original.kind === kind &&
+    owner?.kind === "item" && owner.value.owner === declaration.owner && owner.value.node === declaration.node
+    ? { kind: "complete", signature: original }
+    : { kind: "complete", signature: null };
+};
 
 export const hasOverloadEndpoints: HasOverloadEndpoints = endpoints => {
   for (let position = 0; position < endpoints.length; position += 1) {

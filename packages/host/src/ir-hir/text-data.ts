@@ -936,7 +936,8 @@ export function hirCheckedData(node: Hir.HirNode): HirDataWork {
     case "FunctionType": case "ConstructorType": {
       const value = node.tsonic;
       return recordData("CheckedCallableType", value, () => [...declarationFields(value),
-        fieldData("type", capturedData(value.type, typeData)), fieldData("referencedDefinitions", arrayData(value.referencedDefinitions, definitionData))]);
+        fieldData("type", capturedData(value.type, typeData)), fieldData("referencedDefinitions", arrayData(value.referencedDefinitions, definitionData)),
+        fieldData("signatures", arrayData(value.signatures, endpointData))]);
     }
     case "ExpressionWithTypeArguments":
       return instantiationData(node.tsonic);

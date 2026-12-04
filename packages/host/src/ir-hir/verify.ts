@@ -12,7 +12,7 @@ import type { HirBindingRequest, HirIdentityPaths } from "./verify-bindings.js";
 import { createHirSchema, verifyHirCaptures, verifyHirPlaces } from "./verify-captures.js";
 import type { HirCaptureReaders } from "./verify-captures.js";
 import { syntaxChildEdges } from "./children.js";
-import { checkedParameterHeadersOf, hasOverloadEndpoints, selectedEndpointRoleFaults } from "./endpoints.js";
+import { checkedParameterHeadersOf, hasOverloadEndpoints, readCallableTypeSignature, selectedEndpointRoleFaults } from "./endpoints.js";
 import { verifyExportBindings } from "./verify-export-bindings.js";
 import { hirChildPath, hirDataPathText, unparenthesizedExpression } from "./walk.js";
 import type { HirDataPath } from "./walk.js";
@@ -1149,6 +1149,17 @@ function sourceAssociationViolations(module: HirModule, inventory: HirInventory,
           || (source === null ? sourceBody !== null : source.definition !== sourceDefinition || source.body !== sourceBody))
           report("body-owner", site, "an enum value type source must retain the actual latest initializer in its declaring part");
       }
+    }
+    if (node.kind === "FunctionType" || node.kind === "ConstructorType") {
+      const { definition, type, signatures } = node.tsonic;
+      const expected = readCallableTypeSignature({ owner: definition, node: node.id },
+        node.kind === "FunctionType" ? "call" : "construct", type,
+        identity => context.types.terms[identity], identity => context.types.signatures[identity], () => null);
+      const actual = signatures[0];
+      if (expected.kind !== "complete" || (expected.signature === null ? signatures.length !== 0
+        : signatures.length !== 1 || actual?.declaration !== definition || actual.signature !== expected.signature.id ||
+          actual.role !== "api-signature" || actual.body !== null))
+        report("candidate-endpoints", site, "a callable type retains its actual checked signature without an execution body");
     }
     if (metadata !== null && "signatures" in metadata) for (const endpoint of metadata.signatures) {
       const signature = validHirIndex(endpoint.signature) ? context.types.signatures[endpoint.signature] : undefined;

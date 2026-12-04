@@ -1865,13 +1865,14 @@ function constructorMetadata(node) {
     case "PropertyAccessExpression": case "ElementAccessExpression":
       return { core: absentCore(), role: "value", value: emptyValue(), origins: unavailable(), accessor: unavailable() };
     case "AwaitExpression": case "SpreadElement": case "YieldExpression": return { ...expressionMetadata(), protocol: unavailable() };
-    case "ArrowFunction": case "FunctionExpression": return { ...expressionMetadata(), body: bodyIdentity, captures: [] };
+    case "ArrowFunction": case "FunctionExpression": return { ...declaration(), ...expressionMetadata(),
+      body: bodyIdentity, captures: [], parameters: [], signatures: [] };
     case "ForInStatement": case "ForOfStatement": return { core: absentCore(), iteration: unavailable() };
     case "SourceFile": return { ...declaration(), body: bodyIdentity };
     case "TypeParameter": return { ...declaration(), parameter: {
       declaration: definitionIdentity, constraint: null, default: null,
     } };
-    case "FunctionType": case "ConstructorType": return { ...typeMetadata(), ...declaration() };
+    case "FunctionType": case "ConstructorType": return { ...typeMetadata(), ...declaration(), signatures: [] };
     case "AnyKeyword": case "BigIntKeyword": case "BooleanKeyword": case "IntrinsicKeyword": case "NeverKeyword":
     case "NumberKeyword": case "ObjectKeyword": case "StringKeyword": case "SymbolKeyword": case "UndefinedKeyword":
     case "UnknownKeyword": case "VoidKeyword": case "UnionType": case "IntersectionType": case "ConditionalType":
@@ -2611,7 +2612,7 @@ test("HIR public index has exactly the current complete data and binding operati
     "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedCatchClassViewOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberKeyOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
-    "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
+    "projectCheckedContent", "readCallableTypeSignature", "readLayoutDescriptor", "readLayoutSelector", "readSyntaxBindingScope", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "sameCheckedMemberTarget", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",
     "visitCheckedClassInitializers", "visitCheckedClassKeys", "visitCheckedInferredTupleProducts", "walkCheckedModuleExecution", "walkSyntaxForest", "walkSyntaxTree", "writableRootStorageOf",
   ]);
   assert.deepStrictEqual(readdirSync(resolve(repository, "packages/host/src/ir-hir")).filter(name => name.endsWith(".ts")).sort(),
@@ -4391,6 +4392,8 @@ test("HIR fresh actual declarations retain generic phases, all seven ports and e
   }
   writeFileSync(resolve(stage, "package.json"), JSON.stringify({ type: "module", private: true }));
   const positive = `import { callableEndpointKey, checkedContextualTupleAssertionOf, checkedParameterHeadersOf, childrenOfSyntax, hasOverloadEndpoints, indexSyntaxTree, iterateChildrenOfSyntax, orderPragmaArguments, parseHir, printHir, selectedEndpointRoleFaults, unparenthesizedExpression, verifyHir, walkSyntaxForest, walkSyntaxTree } from "./ir-hir/index.js";
+import { readCallableTypeSignature, readSyntaxBindingScope } from "./ir-hir/index.js";
+import type { ReadCallableTypeSignature, ReadSyntaxBindingScope, SyntaxBindingPath } from "./ir-hir/contract.js";
 import type { AsExpression, CallableEndpointKey, CheckedContextualTupleAssertionOf, CheckedParameterHeadersOf, EndpointRoleFaults, Expression, HasOverloadEndpoints, HirBody, HirCallableEndpoint, HirNode, SelectedEndpointRoleFaults, HirModule, HirLocal, HirCandidateList, HirVerificationContext, Phase, SyntaxPhase, CheckedPhase, Block, Statement, SourceFile, SyntaxNode, ChildrenOfSyntax, IndexSyntaxTree, IterateChildrenOfSyntax, OrdinarySyntaxPhase, OrderPragmaArguments, ParseHir, PrintHir, UnparenthesizedExpression, VerifyHir, WalkSyntaxForest, WalkSyntaxTree } from "./ir-hir/contract.js";
 import type { BodyId, DefId, ModuleId, NodeId, TyId } from "./ids/contract.js";
 import type { SourceNodeRef } from "./ids/contract.js";
@@ -4423,6 +4426,10 @@ const key: CallableEndpointKey = callableEndpointKey;
 return new Set(endpoints.map(row => key(row))).has(key(endpoint)); }
 export function headers(callable: HirNode, body: HirBody, definitionAt: (node: NodeId) => DefId | undefined) {
 const read: CheckedParameterHeadersOf = checkedParameterHeadersOf; return read(callable, body, definitionAt); }
+export function callableTypes<P extends Phase, Stop extends object>(path: SyntaxBindingPath<P>, admit: (work: number, records: number) => Stop | null) {
+const scope: ReadSyntaxBindingScope = readSyntaxBindingScope;
+const signature: ReadCallableTypeSignature = readCallableTypeSignature;
+return { scope: scope(path, admit), signature }; }
 export function ownedOutput(text:string) {
 const decoded=parseHir(text);
 if(decoded.kind==="invalid-text")return decoded;
@@ -4472,6 +4479,7 @@ nodes.push(block); return block; }
   const loaded = accepted.text.split(/\r?\n/u).filter(path => path.startsWith(stage));
   assert.equal(loaded.every(path => path.endsWith(".d.ts") || path === resolve(stage, "positive.ts")), true, "no dependency implementation source reaches the consumer");
   const negatives = [
+    ["unpaid-scope.ts", 'import { readSyntaxBindingScope } from "./ir-hir/index.js"; import type { CheckedPhase, SyntaxBindingPath } from "./ir-hir/contract.js"; export function bad(path:SyntaxBindingPath<CheckedPhase>){ return readSyntaxBindingScope(path); }', 2554],
     ["mutable-children.ts", 'import { childrenOfSyntax } from "./ir-hir/index.js"; import type { HirNode } from "./ir-hir/contract.js"; export function bad(node:HirNode){ childrenOfSyntax(node).push(node); }', 2339],
     ["mutable-walk.ts", 'import { walkSyntaxTree } from "./ir-hir/index.js"; import type { HirNode } from "./ir-hir/contract.js"; export function bad(node:HirNode){ walkSyntaxTree(node,[]).push(node); }', 2339],
     ["mutable-module.ts", 'import type { HirModule } from "./ir-hir/contract.js"; export function bad(value:HirModule){ value.bodies.push(); }', 2339],

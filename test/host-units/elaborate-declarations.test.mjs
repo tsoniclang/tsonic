@@ -81,6 +81,48 @@ test("actual alias and interface members retain checked types, declarations and 
   assert.equal(keys.members.nodes[0].parameters.nodes[0].tsonic.passing, null);
 });
 
+test("authored callable types share the bodyless formal projection without acquiring an execution", async () => {
+  const source = "export type Apply<Outer> = <Inner extends Outer>(value: Inner, flag?: boolean) => Outer;"
+    + " export type Make<Outer> = abstract new (value: Outer) => Outer;";
+  const { declarations, projection, tree, fixture } = await checked(source);
+  for (const owner of tree.statements.nodes) {
+    const { type: written } = owner;
+    const [endpoint] = written.tsonic.signatures;
+    assert.equal(endpoint.role, "api-signature");
+    assert.equal(endpoint.body, null);
+    const signature = projection.signatureOf(endpoint.signature);
+    const projected = declarations.declarationAlias(projection, owner);
+    assert.equal(projected.kind, "ok");
+    const actual = projected.value.type;
+    assert.equal(actual.kind, written.kind);
+    assert.equal(actual.id, written.id);
+    assert.equal(actual.tsonic.type, written.tsonic.type.value);
+    assert.equal(actual.type.tsonic.type, signature.result);
+    assert.deepEqual(actual.typeParameters?.nodes.map(parameter => parameter.tsonic.parameter) ?? [], signature.typeParameters);
+    assert.deepEqual(actual.modifiers?.nodes.map(modifier => modifier.kind), written.modifiers?.nodes.map(modifier => modifier.kind));
+    assert.deepEqual(actual.parameters.nodes.map(formal => [formal.tsonic.declaration, formal.tsonic.storage,
+      formal.tsonic.role, formal.tsonic.local, formal.initializer.kind]), signature.parameters.map(formal =>
+      [formal.declaration, formal.type, formal.kind, null, "none"]));
+    const peer = tree.statements.nodes.find(node => node !== owner).type;
+    assert.throws(() => declarations.declarationAlias(projection, { ...owner, type: {
+      ...written, tsonic: { ...written.tsonic, signatures: peer.tsonic.signatures },
+    } }), /callable type.*own checked signature/u);
+    const typeWork = fixture.types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 1000 });
+    const stopped = { ...projection, typeWork, signatureOf: () => assert.fail("a stopped callable type must not read its signature") };
+    const first = declarations.declarationAlias(stopped, owner);
+    assert.equal(first.kind, "refused");
+    assert.equal(first === fixture.types.typePublicationRefusalOf(typeWork), true);
+    assert.equal(declarations.declarationAlias(stopped, owner) === first, true);
+  }
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", source);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", JSON.stringify(published.diagnostics));
+  const chapter = published.value.modules.find(module => module.module === input.snapshot.entryPoint);
+  assert.equal(chapter.bodies.every(body => body.tir.root.kind === "SourceFile"), true);
+  assert.deepEqual(readyModuleStatements(readyModuleRoot(chapter.tree)).map(node => node.type.kind), ["FunctionType", "ConstructorType"]);
+});
+
 test("one declaration projection retains actual namespace-qualified type references, queries and import types", async () => {
   const { checkQualifiedTypeHolding } = await import("./fixtures/qualified-type-holding.mjs");
   await checkQualifiedTypeHolding();

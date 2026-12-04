@@ -23,6 +23,8 @@ export interface DeclarationLowering {
     ConversionResult<Extract<LiteralTypeValue, { readonly kind: "number" | "bigint" }>>;
   readonly numericOperand: (node: Hir.NumericLiteral<Syntax> | Hir.BigIntLiteral<Syntax>) => ConversionResult<Hir.CapturedFact<TyId>>;
   readonly signature: (node: NodeId) => ConversionResult<SigId>;
+  readonly callableTypeEndpoints: (node: NodeId, owner: DefId, kind: "call" | "construct", type: Hir.CapturedFact<TyId>) =>
+    ConversionResult<readonly Hir.HirCallableEndpoint[]>;
   readonly expression: (node: Hir.Expression<Syntax>) => Hir.Expression<Checked>;
   readonly prepareNameExpression: (node: Hir.SyntaxNode<Syntax>, owner: DefId, typeOf: TypeReader) => ConversionResult<void>;
   readonly property: (node: Hir.ComputedPropertyName<Syntax>) => ConversionResult<Pick<Hir.CheckedComputedProperty, "key" | "directGlobalSymbol">>;
@@ -142,6 +144,8 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
       case "ArrayType": result = { ...header(node), kind: node.kind, elementType: child(node.elementType), tsonic }; break;
       case "FunctionType": case "ConstructorType": {
         const owner = definitionOf(context, node.id);
+        const signatures = context.callableTypeEndpoints(node.id, owner, node.kind === "FunctionType" ? "call" : "construct", type.value);
+        if (signatures.kind !== "complete") return signatures;
         const binders = typeParameters(context, node.typeParameters, owner, typeOf);
         if (binders.kind !== "complete") return binders;
         const formals = lowerCheckedParameters(context, node.parameters, owner, typeOf);
@@ -149,7 +153,7 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
         result = { ...header(node), kind: node.kind, modifiers: lowerCheckedModifiers(node.modifiers), typeParameters: binders.value,
           parameters: formals.value, type: node.type === null ? null : child(node.type),
           fullSignature: node.fullSignature === null ? null : child(node.fullSignature),
-          tsonic: { ...tsonic, parent: frame.parent, attributes: [], memory: context.memory(node.id), definition: owner } };
+          tsonic: { ...tsonic, parent: frame.parent, attributes: [], memory: context.memory(node.id), definition: owner, signatures: signatures.value } };
         break;
       }
       case "LiteralType": {

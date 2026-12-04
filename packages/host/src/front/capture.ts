@@ -11,7 +11,7 @@ import type { RawComponentId, RawSignatureId, RawSymbolId, RawTypeId } from "../
 import type {
   CaptureDeps, CheckedProgram, RawArgumentBinding, RawAuthoredArgument, RawBinding, RawBindingTarget, RawCallSelection, RawCallableAssociation, RawCandidateList, RawCoreCapture, RawCheckedType, RawCheckerViews, RawComponent, RawComponentStep, RawDiagnosticCoverage, RawFact, RawIndexSignature, RawInferenceContribution, RawLiteral, RawMember, RawMemberOrigin, RawMemberKey, RawMemberTable, RawMemberUse, RawModule, RawModuleExport, RawModuleLink, RawNodeRef, RawParameter, RawPropertyName, RawProviderDeclaration, RawReference, RawSignature, RawStorageCapture, RawSymbol, RawTypeArgument, RawTypeForm,
 } from "./contract.js";
-import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember,
+import type { RawApplication, RawCallCandidate, RawCallReceiverBindings, RawComputedMemberKey, RawConditionalBranch, RawConstraint, RawDataLayout, RawEnum, RawEnumConstant, RawEnumMember, RawLexicalCallee,
   RawClassDescription, RawFieldMarker, RawInterfaceDescription, RawInterfaceGroup, RawInterfaceGroupEvidence, RawLayoutConstruction, RawLayoutOperand, RawLayoutQuery, RawLayoutSelector,
   RawAtomicIteration, RawIterationMechanism, RawIteratorCall, RawIteratorRead, RawIteratorResultArm, RawMarkers, RawMemberHeader,
   RawNumericLiteral, RawProtocolCapture, RawSynchronousIteratorExecution } from "./contract.js";
@@ -6743,6 +6743,25 @@ function acquireCallEvidence(scope: CaptureScope, node: Node): ResolvedSourceCal
   return info;
 }
 
+function lexicalCalleeOf(scope: CaptureScope, application: SelectedCall["application"]): RawLexicalCallee | null {
+  const ast = scope.checked.ast;
+  const declaration = application.signatureShape.declaration;
+  if (ast.kindName(declaration) !== "KindFunctionType") return null;
+  if (!admit(scope, "edges", 3)) return null;
+  const { callee } = application;
+  const formal = callee.selectedDeclaration;
+  if (declaration === undefined || formal === undefined || ast.kindName(formal) !== "KindParameter" ||
+    ast.kindName(callee.expression) !== "KindIdentifier" || application.receiver !== undefined ||
+    application.signature !== application.instantiatedSignature || application.signature.mapper !== undefined ||
+    ast.parent(declaration) !== formal || callee.authoredTypeNode !== declaration || ast.typeNode(formal) !== declaration)
+    return null;
+  if (!admit(scope, "facts")) return null;
+  const original = requiredCallReference(scope, declaration);
+  if (original === null) return null;
+  const selected = requiredCallReference(scope, formal);
+  return selected === null ? null : { declaration: original, formal: selected };
+}
+
 function selectedFormalTupleAnnotation(scope: CaptureScope, selected: SelectedCall, index: number, type: Type): Node | null {
   if (!scope.shape.isTuple(type) || !admit(scope, "edges")) return null;
   const application = selected.application;
@@ -7009,8 +7028,10 @@ function captureCall(scope: CaptureScope, node: Node, invocation: RawNodeRef, co
       }
     }
   }
+  const lexicalCallee = lexicalCalleeOf(scope, application);
+  if (scope.meter.refusal !== null) return null;
   return { kind: "applicable", invocation, declarationOrder: available(declared.order),
-    candidates, declarationOrdinal, result, parameters: completed.parameters };
+    candidates, declarationOrdinal, result, parameters: completed.parameters, lexicalCallee };
 }
 
 interface OverloadBody {
