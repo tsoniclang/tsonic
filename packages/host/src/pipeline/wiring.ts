@@ -2,14 +2,14 @@ import type { CaptureModules, CaptureProgramModules, CreateCheckerExtensions, Ex
   LowerModuleExports, OpenCheckedProgram } from "../front/contract.js";
 import { captureModules, captureProgramModules, createCheckerExtensions, extensionReferencesOf, lowerModule, lowerModuleDefinitions,
   lowerModuleExports, openCheckedProgram } from "../front/index.js";
-import type { ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, ProjectIteratorResult, QualifyAccessorArm, QualifyIteratorCall,
+import type { ClassInterfaceOf, ClassifyCycle, DeclaredSignatureOf, DescribeDefinitions, EnumOf, ErrorSignature, HeritageOf, MembersOf, MemberTypeOf, PlaceSignature, ProduceType, ProjectIteratorResult, QualifyAccessorArm, QualifyIteratorCall,
   ResumeDeclaredSignatureOf, ResumeEnumOf, ResumeProduceType } from "../decls/contract.js";
-import { classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, projectIteratorResult, qualifyAccessorArm, qualifyIteratorCall,
+import { classInterfaceOf, classifyCycle, declaredSignatureOf, describeDefinitions, enumOf, errorSignature, heritageOf, membersOf, memberTypeOf, placeSignature, produceType, projectIteratorResult, qualifyAccessorArm, qualifyIteratorCall,
   resumeDeclaredSignatureOf, resumeEnumOf, resumeProduceType } from "../decls/index.js";
 import type { CreateRuleTable, DecideCaptureModes, TypePatternMatch } from "../rules/contract.js";
 import { createRuleTable, decideCaptureModes, matchTypePattern } from "../rules/index.js";
-import type { ConstraintsOf, GroupsOf, ResumeConstraintsOf, ResumeSolveGroup, SelectAuthoredOffer, SolveGroup } from "../infer/contract.js";
-import { constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup } from "../infer/index.js";
+import type { CompleteArgumentSelection, ConstraintsOf, GroupsOf, ResumeConstraintsOf, ResumeSolveGroup, SelectAuthoredOffer, SolveGroup } from "../infer/contract.js";
+import { completeArgumentSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup } from "../infer/index.js";
 import type { AttachDefault, Elaborate, ElaborateSelectedCall, ElaborateSelectedConversion } from "../elaborate/contract.js";
 import { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion } from "../elaborate/index.js";
 import type { LowerToMir } from "../lower-mir/contract.js";
@@ -40,7 +40,7 @@ export interface PipelineWiring {
   readonly decls: DeclsWiring;
   readonly rules: { readonly createRuleTable: CreateRuleTable; readonly decideCaptureModes: DecideCaptureModes;
     readonly matchTypePattern: TypePatternMatch };
-  readonly infer: { readonly constraintsOf: ConstraintsOf; readonly groupsOf: GroupsOf; readonly resumeConstraintsOf: ResumeConstraintsOf;
+  readonly infer: { readonly completeArgumentSelection: CompleteArgumentSelection; readonly constraintsOf: ConstraintsOf; readonly groupsOf: GroupsOf; readonly resumeConstraintsOf: ResumeConstraintsOf;
     readonly resumeSolveGroup: ResumeSolveGroup; readonly selectAuthoredOffer: SelectAuthoredOffer; readonly solveGroup: SolveGroup };
   readonly elaborate: { readonly attachDefault: AttachDefault; readonly elaborate: Elaborate;
     readonly elaborateSelectedCall: ElaborateSelectedCall; readonly elaborateSelectedConversion: ElaborateSelectedConversion };
@@ -68,6 +68,7 @@ export interface DeclsWiring {
   readonly qualifyIteratorCall: QualifyIteratorCall;
   readonly projectIteratorResult: ProjectIteratorResult;
   readonly heritageOf: HeritageOf;
+  readonly classInterfaceOf: ClassInterfaceOf;
   readonly produceType: ProduceType;
   readonly resumeProduceType: ResumeProduceType;
   readonly enumOf: EnumOf;
@@ -90,9 +91,9 @@ export const pipelineWiring: PipelineWiring = {
   front: { createCheckerExtensions, extensionReferencesOf, openCheckedProgram, captureProgramModules, captureModules, lowerModuleDefinitions,
     lowerModuleExports, lowerModule },
   decls: { classifyCycle, describeDefinitions, declaredSignatureOf, resumeDeclaredSignatureOf, errorSignature, placeSignature, membersOf, memberTypeOf,
-    qualifyAccessorArm, qualifyIteratorCall, projectIteratorResult, heritageOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
+    qualifyAccessorArm, qualifyIteratorCall, projectIteratorResult, heritageOf, classInterfaceOf, produceType, resumeProduceType, enumOf, resumeEnumOf },
   rules: { createRuleTable, decideCaptureModes, matchTypePattern },
-  infer: { constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
+  infer: { completeArgumentSelection, constraintsOf, groupsOf, resumeConstraintsOf, resumeSolveGroup, selectAuthoredOffer, solveGroup },
   elaborate: { attachDefault, elaborate, elaborateSelectedCall, elaborateSelectedConversion },
   lowerMir: { lowerToMir },
   evaluate: { evaluate, resumeEvaluate },

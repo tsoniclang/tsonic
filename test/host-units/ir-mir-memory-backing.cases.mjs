@@ -55,7 +55,7 @@ async function fieldBacking(text) {
 }
 
 function sourceInventory(source) {
-  return sourceNodes(source, createWireTexts(createDecisionWires(createScalarWires())), workMeter());
+  return sourceNodes(source, createWireTexts(createDecisionWires(createScalarWires())), workMeter(), false);
 }
 
 test("MIR field backing uses the local read of the actual receiver occurrence", async () => {

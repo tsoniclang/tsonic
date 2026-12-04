@@ -1,10 +1,9 @@
 import type { Diagnostic, Result, UnitRequest } from "../diag/contract.js";
 import type { DefId, NodeId, NodeRef, Origin, TyId } from "../ids/contract.js";
-import type { BindingVector, SignatureRequest, TypePublicationStop } from "../ir-types/contract.js";
-import type { AppliedClassBase, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
-import { admitTypePublicationStep, prepareClassBindings, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
-import type { ClassSelectionSolveContinuation, GroupSolution, InferDeps, InferPaused, InferStep, SolveRequest } from "./contract.js";
-import type { ClassSelectionSolveRequest } from "./solve-pause.js";
+import type { BindingScope, BindingVector, SignatureRequest, TypePublicationStop } from "../ir-types/contract.js";
+import type { AppliedClassBase, AppliedInterfaceSelection, ArgumentSelection, CheckedConstruction, ConstructionTarget, InheritedConstructorStep } from "../ir-infer/contract.js";
+import { admitTypePublicationStep, prepareClassBindings, readSignature, readType, refuseTypeConstruction, rigidBindings, visitNominalInstanceDeclarations } from "../ir-types/index.js";
+import type { ClassSelectionDeps, ClassSelectionSolveAnswer, CompleteArgumentSelection, GroupSolution, InferDeps, InferPaused, InferStep, ReadClassSelection, SolveRequest } from "./contract.js";
 import { issueClassSelectionSolve } from "./solve-pause.js";
 import { collectOriginalFact } from "./constraints.js";
 import { callerDefect, notInferredYet } from "./frontier.js";
@@ -14,40 +13,45 @@ const noInheritedConstructors: readonly InheritedConstructorStep[] = [];
 type Refusal = Extract<Result<never>, { readonly kind: "refused" }>;
 type Step<State> = InferStep<GroupSolution, SolveRequest, InferPaused<State>>;
 
-interface ClassSelectionWork<State> {
+interface ClassSelectionWork<Next> {
   readonly admit: (work?: number, records?: number) => TypePublicationStop | null;
-  readonly stopped: (failure: TypePublicationStop) => Step<State>;
-  readonly pause: (request: ClassSelectionSolveRequest, resume: ClassSelectionSolveContinuation<State>["resume"]) => Step<State>;
-  readonly refuseForm: (definition: DefId) => Step<State>;
-  readonly walk: (instance: TyId, root: { readonly owner: DefId; readonly node: NodeId | null }, declaringClass: DefId,
+  readonly stopped: (failure: TypePublicationStop) => Next;
+  readonly pause: ReadClassSelection<Next>;
+  readonly refuseForm: (definition: DefId) => Next;
+  readonly walk: (instance: TyId, root: { readonly owner: DefId; readonly node: NodeId | null },
     caller: BindingVector, observe: (edge: AppliedClassBase, bindings: BindingVector) => TypePublicationStop | null,
-    complete: (instance: TyId, bindings: BindingVector) => Step<State>) => Step<State>;
+    visit: (instance: TyId, definition: DefId, node: NodeId, bindings: BindingVector, base: () => Next) => Next,
+    missingBase: () => Next) => Next;
+  readonly unavailable: (answer: Extract<ClassSelectionSolveAnswer, { readonly kind: "heritageOf" | "classInterfaceOf" }>["value"]) => Next;
 }
 
-function classSelection<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
-  earned: () => readonly Diagnostic[], choose: (work: ClassSelectionWork<State>) => Step<State>): Step<State> {
+function classSelection<Next>(deps: ClassSelectionDeps, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  read: ReadClassSelection<Next>, refused: (failure: Refusal) => Next, choose: (work: ClassSelectionWork<Next>) => Next): Next {
   const admit = (work = 1, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
-  const refused = (failure: Refusal): Step<State> => {
-    const [first, ...rest] = earned();
-    return { kind: "done", value: first === undefined ? failure : { kind: "refused", diagnostics: [first, ...rest, ...failure.diagnostics] } };
-  };
-  const stopped = (failure: TypePublicationStop): Step<State> => refused(refuseTypeConstruction(deps.typeWork, failure, origin, unit));
-  const pause = (request: ClassSelectionSolveRequest, resume: ClassSelectionSolveContinuation<State>["resume"]): Step<State> => {
+  const stopped = (failure: TypePublicationStop): Next => refused(refuseTypeConstruction(deps.typeWork, failure, origin, unit));
+  const pause: ReadClassSelection<Next> = (request, resume) => {
     const paid = admit(1, 4);
     if (paid !== null) return stopped(paid);
-    const paused = issueClassSelectionSolve(deps, occurrence, request, { resume });
-    return { kind: "paused", requests: paused.requests, paused, earned: earned() };
+    return read(request, resume);
   };
-  const refuseForm = (definition: DefId): Step<State> => pause({ kind: "form-cut", definition, at: occurrence },
+  const refuseForm = (definition: DefId): Next => pause({ kind: "form-cut", definition, at: occurrence },
     () => callerDefect(PORT, "a refused declaration cannot resume construction"));
 
   const start = admit(1, 2);
   if (start !== null) return stopped(start);
-  const walk: ClassSelectionWork<State>["walk"] = (instance, root, declaringClass, caller, observe, complete) => {
+  const unavailable: ClassSelectionWork<Next>["unavailable"] = answer => {
+    if (answer.kind !== "unavailable") return callerDefect(PORT, "an available heritage answer cannot become an unavailable cause");
+    const diagnostics = new Set<Diagnostic>();
+    collectOriginalFact(deps, answer.fact, diagnostics);
+    const [first, ...rest] = diagnostics;
+    if (first !== undefined) return refused({ kind: "refused", diagnostics: [first, ...rest] });
+    return notInferredYet(PORT, "an unavailable original class heritage operand", origin);
+  };
+  const walk: ClassSelectionWork<Next>["walk"] = (instance, root, caller, observe, visit, missingBase) => {
     const visited = new Set<DefId>();
     const bindingsOf = prepareClassBindings(caller, deps.bindingScopeOf, admit, message => callerDefect(PORT, message));
 
-    function advance(instance: TyId, entry: { readonly owner: DefId; readonly node: NodeId | null } | null): Step<State> {
+    function advance(instance: TyId, entry: { readonly owner: DefId; readonly node: NodeId | null } | null): Next {
       const row = admit();
       if (row !== null) return stopped(row);
       const type = readType(deps.types, instance);
@@ -66,7 +70,7 @@ function classSelection<State>(deps: InferDeps<State>, occurrence: NodeRef, orig
         return callerDefect(PORT, "applied class heritage requires its actual Checked class");
       const bindings = bindingsOf(instance, definition, type.arguments);
       if ("kind" in bindings) return stopped(bindings);
-      if (definition !== declaringClass) {
+      return visit(instance, definition, item.id, bindings, () => {
         const request = { instance, declaration: definition, bindings };
         return pause({ kind: "heritageOf", request }, answer => {
           const read = admit();
@@ -80,34 +84,120 @@ function classSelection<State>(deps: InferDeps<State>, occurrence: NodeRef, orig
             if (retained !== null) return stopped(retained);
             return advance(heritage.base, null);
           }
-          if (heritage.kind === "unavailable") {
-            const diagnostics = new Set<Diagnostic>();
-            collectOriginalFact(deps, heritage.fact, diagnostics);
-            const [first, ...rest] = diagnostics;
-            if (first !== undefined) return refused({ kind: "refused", diagnostics: [first, ...rest] });
-            return notInferredYet(PORT, "an unavailable original class base", origin);
-          }
-          return callerDefect(PORT, "the selected declaring class was not reached by its checked heritage");
+          return heritage.kind === "unavailable" ? unavailable(heritage) : missingBase();
         });
-      }
-      return complete(instance, bindings);
+      });
     }
     return advance(instance, root);
   };
-  return choose({ admit, stopped, pause, refuseForm, walk });
+  return choose({ admit, stopped, pause, refuseForm, walk, unavailable });
+}
+
+function groupClassSelection<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  earned: () => readonly Diagnostic[], choose: (work: ClassSelectionWork<Step<State>>) => Step<State>): Step<State> {
+  return classSelection(deps, occurrence, origin, unit, (request, resume) => {
+    const paused = issueClassSelectionSolve(deps, occurrence, request, { resume });
+    return { kind: "paused", requests: paused.requests, paused, earned: earned() };
+  }, failure => {
+    const [first, ...rest] = earned();
+    return { kind: "done", value: first === undefined ? failure : { kind: "refused", diagnostics: [first, ...rest, ...failure.diagnostics] } };
+  }, choose);
+}
+
+function missingDeclaringClass(): never {
+  return callerDefect(PORT, "the selected declaring class was not reached by its checked heritage");
 }
 
 export function selectAppliedClass<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
   instance: TyId, owner: DefId, declaringClass: DefId, caller: BindingVector, earned: () => readonly Diagnostic[],
   complete: (instance: TyId, bindings: BindingVector) => Step<State>): Step<State> {
-  return classSelection(deps, occurrence, origin, unit, earned, work =>
-    work.walk(instance, { owner, node: null }, declaringClass, caller, () => null, complete));
+  return groupClassSelection(deps, occurrence, origin, unit, earned, work =>
+    work.walk(instance, { owner, node: null }, caller, () => null,
+      (instance, definition, _node, bindings, base) => definition === declaringClass ? complete(instance, bindings) : base(),
+      missingDeclaringClass));
+}
+
+export const completeArgumentSelection: CompleteArgumentSelection = (deps, origin, unit, caller, read, finish, selection) => {
+  if (selection.kind !== "interface-argument") return finish(selection);
+  const { occurrence, argument, authored, signature, parameter, source, destination } = selection.request;
+  const complete = (answer: AppliedInterfaceSelection | null) =>
+    completeArgumentSelection(deps, origin, unit, caller, read, finish, selection.resume(answer));
+  return classSelection(deps, occurrence, origin, unit, read, finish, ({ admit, stopped, pause, refuseForm, walk, unavailable }) => {
+    const qualify = admit(9 + occurrence.body.length + argument.body.length);
+    if (qualify !== null) return stopped(qualify);
+    const invocation = deps.checkedNodeOf({ kind: "body", value: occurrence });
+    const application = invocation?.kind === "CallExpression" || invocation?.kind === "NewExpression" ? invocation.tsonic.application : null;
+    const operand = application?.kind === "available" ? application.value.arguments[authored] : undefined;
+    const formal = readSignature(deps.types, signature).parameters[parameter];
+    if (occurrence.body !== argument.body || operand?.kind !== "value" || operand.expression !== argument.node
+      || formal?.type !== destination || formal.passing !== "by-value")
+      return callerDefect(PORT, "an interface argument must retain its authored occurrence and actual receiving formal");
+    const from = readType(deps.types, source);
+    const to = readType(deps.types, destination);
+    if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null)
+      return callerDefect(PORT, "an interface argument requires its actual nominal instances");
+    const owner = from.definition;
+    const definitions = admit(owner.length + 1);
+    if (definitions !== null) return stopped(definitions);
+    if (deps.structuralCuts.declaration(owner)) return refuseForm(owner);
+    const sourceItem = deps.itemOf(owner);
+    if (sourceItem.kind !== "ClassDeclaration" && sourceItem.kind !== "ClassExpression") return complete(null);
+    const target = visitNominalInstanceDeclarations<TypePublicationStop | { readonly kind: "form-cut"; readonly definition: DefId }>(to, admit, definition => {
+      if (deps.structuralCuts.declaration(definition)) {
+        const retained = admit(0, 1);
+        return retained ?? { kind: "form-cut", definition };
+      }
+      const fragment = deps.itemOf(definition);
+      if (fragment.kind !== "InterfaceDeclaration") return false;
+      const actual = fragment.tsonic.definition;
+      return admit(actual.length) ?? (actual === definition);
+    });
+    if (typeof target !== "boolean") return target.kind === "form-cut" ? refuseForm(target.definition) : stopped(target);
+    if (!target) return complete(null);
+    const environment = caller();
+    let bindings: BindingVector;
+    if ("classBindings" in environment) bindings = environment;
+    else {
+      const count = environment.classParameters.length + environment.methodParameters.length + environment.capturedParameters.length + environment.selfOwners.length;
+      const paid = admit(count, 5 + count);
+      if (paid !== null) return stopped(paid);
+      bindings = rigidBindings(environment);
+    }
+    return walk(source, { owner, node: sourceItem.id }, bindings, () => null, (instance, declaration, node, bindings, base) => {
+      const prepared = admit(1 + declaration.length, 2);
+      if (prepared !== null) return stopped(prepared);
+      const request = { instance, declaration, bindings, destination };
+      return pause({ kind: "classInterfaceOf", request }, answer => {
+        const read = admit();
+        if (read !== null) return stopped(read);
+        if (answer.kind !== "classInterfaceOf" || answer.request !== request || answer.value.instance !== instance
+          || answer.value.declaration.owner !== declaration || answer.value.declaration.node !== node)
+          return callerDefect(PORT, "an interface selection requires its own applied class answer");
+        if (answer.value.kind === "unavailable") return unavailable(answer.value);
+        if (answer.value.kind === "not-declared") return base();
+        if (answer.value.destination !== destination)
+          return callerDefect(PORT, "an interface selection retains its actual applied destination");
+        const retained = admit(1, 1);
+        if (retained !== null) return stopped(retained);
+        return complete({ source, selection: answer.value });
+      });
+    }, () => complete(null));
+  });
+};
+
+export function completeGroupArguments<State, Value>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
+  caller: () => BindingVector | BindingScope, earned: () => readonly Diagnostic[], selection: ArgumentSelection<Value>,
+  finish: (value: Result<Value>) => Step<State>): Step<State> {
+  return completeArgumentSelection<Value, Step<State>>(deps, origin, unit, caller, (request, resume) => {
+    const paused = issueClassSelectionSolve(deps, occurrence, request, { resume });
+    return { kind: "paused", requests: paused.requests, paused, earned: earned() };
+  }, finish, selection);
 }
 
 export function selectConstructionTarget<State>(deps: InferDeps<State>, occurrence: NodeRef, origin: Origin, unit: UnitRequest,
   checked: CheckedConstruction, caller: BindingVector, earned: () => readonly Diagnostic[],
   complete: (target: ConstructionTarget) => Step<State>): Step<State> {
-  return classSelection(deps, occurrence, origin, unit, earned, ({ admit, stopped, pause, refuseForm, walk }) => {
+  return groupClassSelection(deps, occurrence, origin, unit, earned, ({ admit, stopped, pause, refuseForm, walk }) => {
     const { selection } = checked;
     const original = selection.originalOwner;
     if (deps.structuralCuts.declaration(original.owner)) return refuseForm(original.owner);
@@ -127,12 +217,13 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
       declaringClass = original.owner;
     } else return callerDefect(PORT, "a class construction requires a written constructor or its implicit class anchor");
     let inherited: InheritedConstructorStep[] | null = null;
-    return walk(selection.instance, selection.targetClass, declaringClass, caller, (heritage, bindings) => {
+    return walk(selection.instance, selection.targetClass, caller, (heritage, bindings) => {
       const retained = admit(1, inherited === null ? 2 : 1);
       if (retained !== null) return retained;
       (inherited ??= []).push({ heritage, bindings });
       return null;
-    }, (instance, bindings) => {
+    }, (instance, definition, _node, bindings, base) => {
+      if (definition !== declaringClass) return base();
       if (written === null) {
         const retained = admit(1, 1);
         return retained === null ? complete({ kind: "implicit", instance, owner: original, bindings,
@@ -166,6 +257,6 @@ export function selectConstructionTarget<State>(deps: InferDeps<State>, occurren
         });
       }
       return callerDefect(PORT, "the original constructor signature has no actual checked endpoint");
-    });
+    }, missingDeclaringClass);
   });
 }

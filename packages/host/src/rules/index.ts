@@ -62,10 +62,7 @@ export const createRuleTable: CreateRuleTable = deps => {
     indexedIteration: (input, work) => decideIndexedIteration(deps, input, work),
     constructLiteral: (input, work) => constructLiteral(deps, input, work),
     correspondImplementation: (input, work) => correspondImplementation(deps, input, work),
-    candidate: (input, referenceArgument, work) => {
-      const selected = decideCandidate(deps, input, referenceArgument, work);
-      return selected.kind === "refused" ? selected : decided(selected.value);
-    },
+    candidate: (input, referenceArgument, work) => decideCandidate(deps, input, referenceArgument, work),
     authoredCandidate: (input, referenceArgument, work) => replayAuthoredCandidate(deps, input, referenceArgument, work),
     operator: (input, work) => {
       const selected = decideOperator(deps, input.operator, input.operands, input.context.occurrence, input.context.origin, null, work);

@@ -144,7 +144,7 @@ export function verifyConstruction<Stop extends object>(input: TirSemanticVerifi
     }
     if (!endpoint) return reject("A written constructor retains its actual role-relative checked endpoint.");
     const transport = verifySelectedArgumentTransport(arguments_, target.parameters, null, node, signature, actual, sources,
-      body.body, input.types, facts, admit, emit);
+      body, input, admit, emit);
     if (transport !== null) return transport;
     for (let position = 0; position < arguments_.length; position += 1) {
       const paid = room(1);

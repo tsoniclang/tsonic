@@ -3,7 +3,8 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Diagnostic, Result, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SigId, TyId } from "../ids/contract.js";
-import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedFieldKeyOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import { checkedClassFieldPlacementOf, checkedClassMemberTemplateOf, checkedFieldKeyOf, checkedInterfaceFormalOf, checkedSourceObjectFieldsOf, checkedSourceObjectHoldingOf, checkedSourceResultHoldingOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
+import type { CheckedSourceObjectRead } from "../ir-hir/contract.js";
 import type { BodyFacts, BodyObservations, DependencyInventory, FactsVerificationContext, ParameterSlot, ProjectedExecutionProof, Summary,
   MetadataRecord, ObservationFact, ObservationSourceEvidence, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey, verifySummary } from "../ir-facts/index.js";
@@ -450,7 +451,7 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
             if (body === undefined) return fail("An executable source local belongs to its actual checked body.");
             const localRead = chargeWork(account, 5);
             if (localRead !== null) return localRead;
-            const holding = checkedSourceObjectHoldingOf(body, local, storage, {
+            const read: CheckedSourceObjectRead = {
               bodyOf: id => sources.bodies.get(id) ?? null,
               bindingOf: source.bindingOf,
               typeOf: type => readType(source.types, type),
@@ -462,7 +463,9 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
                 const reference = sources.declarationSourceOf(definition);
                 return reference === null ? null : sources.nodeOf(reference);
               }, admit: (work, records) => (chargeWork(account, work) ?? chargeResultEntries(account, records)) === null,
-            });
+            };
+            const holding = inputs.snapshot.nativeFacts.interfaceReferenceView === "preserve-reference"
+              && checkedInterfaceFormalOf(body, local, storage, read) ? "reference" : checkedSourceObjectHoldingOf(body, local, storage, read);
             return accountFailure(account) ?? { kind: "complete", value: holding };
           },
           sourceResultHolding: (meter, callee) => {

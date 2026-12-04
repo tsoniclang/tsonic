@@ -3,8 +3,8 @@ import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, SourceNodeRef } from "../ids/contract.js";
 import type { HirBody, HirCallableEndpoint } from "../ir-hir/contract.js";
 import { checkedClassCallQualifierOf, checkedReferenceArgumentViewOf, checkedValueCallOperandOf, isCallableFamilyPair } from "../ir-hir/index.js";
-import type { AuthoredOfferDeps, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
-import type { ApplicationDecision, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { ClassSelectionDeps, ClassSelectionSolveAnswer, ClassSelectionSolveRequest, GroupConstraints, GroupSolution, OfferRequest, PlacementAnswer, PlacementPaused } from "../infer/contract.js";
+import type { ApplicationDecision, ArgumentSelection, InferenceGroup, InferenceVariable, InferredPartRequest, InferredPartType, InferVerificationInput, PlacedSignature, ReadReferenceArgument, ReadyMemberSelection } from "../ir-infer/contract.js";
 import { inferredPartKey, verifyInference } from "../ir-infer/index.js";
 import type { ArtifactBindings, BodyInstance, Signature, SignatureRequest } from "../ir-types/contract.js";
 import { admitTypePublicationStep } from "../ir-types/index.js";
@@ -37,12 +37,20 @@ function fail(message: string): never {
 
 export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: DataflowAccount, checked: HirBody, instance: BodyInstance,
   declaredSignature: (request: SignatureRequest) => Result<Signature>, unit: UnitRequest,
-  bodyOf: (body: BodyId) => HirBody | null, offerDeps: AuthoredOfferDeps, refuseDeclaration: (definition: DefId) => Extract<Result<never>, { kind: "refused" }>): ReplayTirCandidate {
+  bodyOf: (body: BodyId) => HirBody | null, offerDeps: ClassSelectionDeps, refuseDeclaration: (definition: DefId) => Extract<Result<never>, { kind: "refused" }>,
+  selectClass: (request: Exclude<ClassSelectionSolveRequest, { kind: "form-cut" }>) => Result<ClassSelectionSolveAnswer>): ReplayTirCandidate {
   return (invocation, result) => {
     const header = chargeWork(account, 1);
     if (header !== null) return header;
     const { input } = invocation;
     const { occurrence, origin } = input.context;
+    const settle = <Value, Next>(selection: ArgumentSelection<Value>, finish: (value: Result<Value>) => Next): Next =>
+      pipelineWiring.infer.completeArgumentSelection(offerDeps, origin, unit, () => input.context.bindings,
+        (request, resume) => {
+          if (request.kind === "form-cut") return finish(refuseDeclaration(request.definition));
+          const answer = selectClass(request);
+          return answer.kind === "refused" ? finish(answer) : resume(answer.value);
+        }, finish, selection);
     const call = deps.nodeOf({ kind: "body", value: occurrence });
     if (occurrence.body !== instance.body || call?.kind !== "CallExpression" || call.origin !== origin
       || call.tsonic.application.kind !== "available")
@@ -96,7 +104,7 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       const pressure = deps.rules.authoredCandidate(invocation.input, referenceArgument, { typeWork: deps.typeWork, unit });
       let selection = pipelineWiring.infer.selectAuthoredOffer<ApplicationDecision, Selection>(offerDeps,
         { offers, family: family.family }, pressure, occurrence, origin, unit,
-        (request, resume) => ({ kind: "waiting", request, resume }), application => application, value => ({ kind: "done", value }));
+        (request, resume) => ({ kind: "waiting", request, resume }), settle, application => application, value => ({ kind: "done", value }));
       while (selection.kind === "waiting") {
         const { request, resume } = selection;
         if (request.kind === "form-cut") return refuseDeclaration(request.definition);
@@ -214,14 +222,16 @@ export function candidateReplayOf<State>(deps: ElaborateDeps<State>, account: Da
       return fail("A replayed candidate must retain the independently selected advertised result.");
     const implementation = split ? place(api) : placedHeader;
     if (implementation.kind !== "ok") return implementation;
-    const settled = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
+    const selection = deps.rules.candidate({ ...candidateInput, candidates: [{ ...candidate,
       advertisedSignature: placedHeader.value.id, apiSignature: implementation.value.id }] },
       referenceArgument,
       { typeWork: deps.typeWork, unit });
-    if (settled.kind === "refused") return settled;
-    if (settled.value.kind !== "decided")
-      return fail("A bound candidate must produce a completed selected application.");
-    return complete(settled.value.decision, target);
+    return settle(selection, selected => {
+      if (selected.kind === "refused") return selected;
+      if (selected.value.kind !== "decided")
+        return fail("A bound candidate must produce a completed selected application.");
+      return complete(selected.value.decision, target);
+    });
   };
 }
 

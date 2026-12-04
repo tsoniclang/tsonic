@@ -540,7 +540,7 @@ test("law 3: fixed inner bounds retain the actual enclosing checked-location dep
     assert.deepEqual(found(body, given).map(finding => finding.rule), storage === T.int32Fixed4Grid ? [] : ["checked-place-available"]);
     const sparse = structuredClone(body);
     sparse.places[0] = undefined;
-    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts, preparationMeter()).nodes, texts, placeLocations(sparse, preparationMeter()), verifyEdges(sparse, preparationMeter()).ordinary, null,
+    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts, preparationMeter(), false).nodes, texts, placeLocations(sparse, preparationMeter()), verifyEdges(sparse, preparationMeter()).ordinary, null,
       { spent: 0, maximum: 100000, exhausted: false }));
   }
 });
@@ -715,7 +715,7 @@ async function referenceWorkOf(body, context) {
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const meter = preparationMeter();
-  const { nodes, callableReads } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter);
+  const { nodes, callableReads } = sourceNodes(context.source, createWireTexts(createDecisionWires(createScalarWires())), meter, false);
   const values = verifyValues(body, context, nodes, placeLocations(body, meter), callableReads, meter);
   const types = values.types, signatures = values.signatures;
   decisionReferences(body, context, types, signatures, meter);
@@ -899,7 +899,7 @@ test("law 3 under every limit: once the account refuses, the law pass charges no
   const { createDecisionWires } = await import(`${dist}/text-decisions.js`);
   const { createScalarWires } = await import(`${dist}/text.js`);
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter(), false);
   // A meter that records every charge: the account is a plain record whose `spent` the pass adds to.
   const recording = maximum => {
     const meter = { maximum, exhausted: false, charges: 0, afterRefusal: 0, total: 0,
@@ -922,7 +922,7 @@ test("law 3 under every limit: once the account refuses, the law pass charges no
   const scan = [three, ...boundaryBodies(), ...fixedBoundaryBodies()];
   for (const [position, body] of scan.entries()) {
     const given = position < 3 ? context : fixedContext;
-    const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter()).nodes;
+    const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter(), false).nodes;
     const places = placeLocations(body, preparationMeter());
     const control = verifyEdges(body, preparationMeter()).ordinary;
     const unlimited = recording(1000000);
@@ -949,7 +949,7 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter(), false);
   const lines = readFileSync(runtime, "utf8").split("\n");
   const debuggerSession = new Session();
   debuggerSession.connect();
@@ -993,7 +993,7 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
     const bodies = [...boundaryBodies(), ring, ...fixedBoundaryBodies()];
     for (const [position, body] of bodies.entries()) {
       const given = position < 3 ? context : fixedContext;
-      const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter()).nodes;
+      const selectedNodes = position < 3 ? nodes : sourceNodes(given.source, texts, preparationMeter(), false).nodes;
       const places = placeLocations(body, preparationMeter());
       const unlimited = { spent: 0, maximum: 1000000, exhausted: false };
       const control = verifyEdges(body, preparationMeter()).ordinary;
@@ -1027,7 +1027,7 @@ test("law 3: an index chain shared by two checked places is walked once in a mut
   const { createDecisionWires } = await import(`${dist}/text-decisions.js`);
   const { createScalarWires } = await import(`${dist}/text.js`);
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const { nodes } = sourceNodes(context.source, texts, preparationMeter());
+  const { nodes } = sourceNodes(context.source, texts, preparationMeter(), false);
   const recording = maximum => ({ maximum, exhausted: false, afterRefusal: 0, total: 0,
     get spent() { return this.total; }, set spent(value) { if (this.exhausted) this.afterRefusal += 1; this.total = value; } });
   // rows[i][j] over a local rows: X = rows[i] (chain i), Y = X[j] (chain j then the node of i, shared with X).

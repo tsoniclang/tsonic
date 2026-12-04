@@ -1744,7 +1744,7 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         const call = application.decision;
         const source = inventory.sourceNodes.get(node.id);
         const original = originalApplication(source);
-        const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body.body, input.types, input.selectedNativeFacts, admit, emit);
+        const stop = verifyArgumentTransport(call, node, signature, original, inventory.sourceNodes, body, input, admit, emit);
         if (stop !== null) return { kind: "resource-stop", stop };
         let operandStop: Stop | null = null;
         const operand = source?.kind !== "CallExpression" && source?.kind !== "TaggedTemplateExpression" || original?.receiver != null ? null

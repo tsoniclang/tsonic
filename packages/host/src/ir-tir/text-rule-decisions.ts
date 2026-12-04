@@ -173,7 +173,7 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
   const work_EmbeddingDecision_identity: TirRecordCodec<EmbeddingDecision & { readonly kind: "identity" }> = defineRecord<EmbeddingDecision & { readonly kind: "identity" }>("EmbeddingDecision#identity", "EmbeddingDecision", { field: "kind", value: "identity" }, "identity", null, null, fields => fields
     .finish(() => ({ kind: "identity" })));
   const work_EmbeddingDecision_conversion: TirRecordCodec<EmbeddingDecision & { readonly kind: "conversion" }> = defineRecord<EmbeddingDecision & { readonly kind: "conversion" }>("EmbeddingDecision#conversion", "EmbeddingDecision", { field: "kind", value: "conversion" }, "conversion", null, null, fields => fields
-    .field("conversion", "ConversionKind", value => scalarWork("ConversionKind", value.conversion), literalReader<(EmbeddingDecision & { readonly kind: "conversion" })["conversion"]>("ConversionKind", ["numeric","literal-fit","absence","union-injection","shape","callable","readonly"]))
+    .field("conversion", "ConversionKind", value => scalarWork("ConversionKind", value.conversion), literalReader<(EmbeddingDecision & { readonly kind: "conversion" })["conversion"]>("ConversionKind", ["numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]))
     .field("proof", "EmbeddingProof", value => work_EmbeddingProof.write(value.proof), lazyReader(() => work_EmbeddingProof.reader))
     .field("check", "CheckRequirement", value => work_CheckRequirement.write(value.check), lazyReader(() => work_CheckRequirement.reader))
     .finish((field_conversion, field_proof, field_check) => ({ kind: "conversion", conversion: field_conversion, proof: field_proof, check: field_check })));
@@ -246,7 +246,7 @@ export const createRuleDecisionsText = (kernel: TirTextKernel, read: RuleDecisio
     .field("from", "t", value => referenceWork("t", value.conversion.from), typeReader)
     .field("to", "t", value => referenceWork("t", value.conversion.to), typeReader)
     .field("fit", "ArgumentFit", value => scalarWork("ArgumentFit", value.conversion.kind),
-      literalReader<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection"]))
+      literalReader<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection","interface-view"]))
     .finish((parameter, argument, component, from, to, kind) => ({
       kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
     })));

@@ -3,7 +3,51 @@ import { encodeKey } from "../ids/index.js";
 import type { ArtifactBindings, BindingVector, BodyInstance, ConstantReference, Execution, SelfBinding, TypeBinding } from "./data.js";
 import type { DeclaredExecution, MemberTypeRequestData, ReadBindingVectorKey, RigidBindings, SignatureRequest, TypeTableAdmissionStop } from "./contract.js";
 import type { IndexInventoryEntry, MemberKey, MemberOrigin, MemberStorageSelection } from "./data.js";
+import type { SameNominalInstanceOwner, VisitNominalInstanceDeclarations } from "./contract.js";
 export { tyId as typeIdentifier, sigId as signatureIdentifier } from "../ids/index.js";
+
+export const visitNominalInstanceDeclarations: VisitNominalInstanceDeclarations = (term, admit, visit) => {
+  const header = admit(1);
+  if (header !== null) return header;
+  if (term?.kind === "declared" && term.facet === "instance" && term.extent === null) {
+    const paid = admit(1 + term.definition.length);
+    return paid ?? visit(term.definition);
+  }
+  if (term?.kind !== "merged-interface" || term.definitions.length < 2) return false;
+  for (let position = 0; position < term.definitions.length; position += 1) {
+    const row = admit(1);
+    if (row !== null) return row;
+    const owner = term.definitions[position];
+    if (owner === undefined) return false;
+    const identity = admit(owner.length);
+    if (identity !== null) return identity;
+    const checked = visit(owner);
+    if (checked !== true) return checked;
+  }
+  return true;
+};
+
+export const sameNominalInstanceOwner: SameNominalInstanceOwner = (left, right, admit) => {
+  const header = admit(2);
+  if (header !== null) return header;
+  if (left?.kind === "declared" && left.facet === "instance" && left.extent === null
+    && right.kind === "declared" && right.facet === "instance" && right.extent === null) {
+    const paid = admit(left.definition.length + right.definition.length);
+    return paid ?? (left.definition === right.definition);
+  }
+  if (left?.kind !== "merged-interface" || right.kind !== "merged-interface"
+    || left.definitions.length !== right.definitions.length || left.definitions.length < 2) return false;
+  for (let position = 0; position < left.definitions.length; position += 1) {
+    const paid = admit(2);
+    if (paid !== null) return paid;
+    const first = left.definitions[position], second = right.definitions[position];
+    if (first === undefined || second === undefined) return false;
+    const identity = admit(first.length + second.length);
+    if (identity !== null) return identity;
+    if (first !== second) return false;
+  }
+  return true;
+};
 
 type BindingRow = readonly ["rigid", DefId] | readonly ["bound", DefId, TyId] | null;
 export type BindingReader = (family: keyof BindingVector, row: BindingRow) => void;

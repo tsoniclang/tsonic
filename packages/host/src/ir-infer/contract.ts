@@ -178,10 +178,43 @@ export interface ClassHeritageRequest {
   readonly bindings: BindingVector;
 }
 
+export interface ClassInterfaceRequest extends ClassHeritageRequest {
+  readonly destination: TyId;
+}
+
 interface ClassHeritageOwner {
   readonly instance: TyId;
   readonly declaration: ItemNodeRef;
 }
+
+export type ClassInterface = ClassHeritageOwner & (
+  | { readonly kind: "not-declared" }
+  | { readonly kind: "interface"; readonly clause: NodeId; readonly operand: NodeId;
+      readonly destination: TyId }
+  | { readonly kind: "unavailable"; readonly clause: NodeId; readonly operand: NodeId;
+      readonly fact: Extract<CapturedFact<TyId>, { readonly kind: "unavailable" }> }
+);
+
+export interface AppliedInterfaceSelection {
+  readonly source: TyId;
+  readonly selection: Extract<ClassInterface, { readonly kind: "interface" }>;
+}
+
+export interface InterfaceArgumentRequest {
+  readonly occurrence: NodeRef;
+  readonly argument: NodeRef;
+  readonly authored: number;
+  readonly signature: SigId;
+  readonly parameter: number;
+  readonly source: TyId;
+  readonly destination: TyId;
+}
+
+export type ArgumentSelection<Value> = Result<Value> | {
+  readonly kind: "interface-argument";
+  readonly request: InterfaceArgumentRequest;
+  readonly resume: (answer: AppliedInterfaceSelection | null) => ArgumentSelection<Value>;
+};
 
 export interface AppliedClassBase extends ClassHeritageOwner {
   readonly kind: "base";
@@ -611,7 +644,7 @@ export interface ClosureInput {
   readonly captures: readonly ClosureCaptureEvidence[];
 }
 
-export type ConversionKind = "numeric" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly";
+export type ConversionKind = "numeric" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly" | "interface-view";
 
 export interface CorrespondenceStep {
   readonly from: TypeComponent;
@@ -658,7 +691,7 @@ export interface IndexDecision {
 export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
-  readonly kind: "literal-fit" | "absence" | "union-injection";
+  readonly kind: "literal-fit" | "absence" | "union-injection" | "interface-view";
 }
 
 export type ParameterMapping =
@@ -1124,8 +1157,8 @@ export interface ConstructionContributionScheme {
 
 export interface CallOfferPressure<Value = ContributionOutcome> {
   readonly kind: "call-offer-pressure";
-  readonly applicable: (signature: Signature) => Result<boolean>;
-  readonly select: (candidate: CallOfferSelection) => Result<Value>;
+  readonly applicable: (signature: Signature) => ArgumentSelection<boolean>;
+  readonly select: (candidate: CallOfferSelection) => ArgumentSelection<Value>;
   readonly exhausted: () => Result<never>;
 }
 
@@ -1133,7 +1166,7 @@ export interface CallContributionScheme {
   readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
     readonly authored: AuthoredExecutableOffers | null; readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>
-    Result<ContributionOutcome> | CallOfferPressure;
+    ArgumentSelection<ContributionOutcome> | CallOfferPressure;
 }
 
 export interface ConstructContributionScheme {
@@ -1147,7 +1180,7 @@ export interface ConstructContributionScheme {
 
 export interface ConstructionTargetPressure {
   readonly kind: "construction-target-pressure";
-  readonly complete: (target: ConstructionTarget) => Result<ContributionOutcome>;
+  readonly complete: (target: ConstructionTarget) => ArgumentSelection<ContributionOutcome>;
 }
 
 export interface ConstraintSchemes<State> {
@@ -1184,7 +1217,7 @@ export interface RuleTable<State> {
   readonly index: (input: IndexInput) => Result<RuleOutcome<IndexDecision>>;
   readonly indexedIteration: (input: IndexedIterationInput, work: RuleWork) => Result<IndexedIterationDecision>;
   readonly constructLiteral: (input: LiteralConstructionInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
-  readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => Result<RuleOutcome<ApplicationDecision>>;
+  readonly candidate: (input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => ArgumentSelection<RuleOutcome<ApplicationDecision>>;
   readonly correspondImplementation: (input: ClassDispatchCorrespondenceInput, work: RuleWork) => Result<ClassDispatchCorrespondence>;
   readonly authoredCandidate: (input: AuthoredCandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork) => CallOfferPressure<ApplicationDecision>;
   readonly operator: (input: OperatorInput, work: RuleWork) => Result<RuleOutcome<OperationDecision>>;
@@ -1266,6 +1299,7 @@ export interface InferenceNativeFacts extends SelectedFloatingArithmeticFacts {
   readonly arrayConstruction: NativeArrayConstruction | null;
   readonly allocationFailure: "observable" | "abort";
   readonly constructionIdentity: "available" | "unavailable";
+  readonly interfaceReferenceView: "preserve-reference" | null;
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly arrayIndexFailure: CheckFailure;
   readonly fixedArrayIndexFailure: CheckFailure;

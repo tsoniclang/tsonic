@@ -1,10 +1,10 @@
-import type { ApplicationDecision, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
-  ParameterMapping, ReadReferenceArgument, RuleWork } from "../ir-infer/contract.js";
+import type { ApplicationDecision, AppliedInterfaceSelection, ArgumentSelection, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue,
+  InterfaceArgumentRequest, ParameterMapping, ReadReferenceArgument, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
   readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
-import type { Signature } from "../ir-types/contract.js";
+import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
 import type { CandidateEndpoint } from "../ir-infer/contract.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
@@ -16,7 +16,7 @@ import { embeddingForm } from "./embed.js";
 import { nativeArrayPlan } from "./construction.js";
 import type { NativeArrayOperand } from "./construction.js";
 
-export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): Result<ApplicationDecision> {
+export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenceArgument: ReadReferenceArgument, work: RuleWork): ArgumentSelection<RuleOutcome<ApplicationDecision>> {
   const { occurrence, origin } = input.context;
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return refuseTypeConstruction(work.typeWork, stopped, origin, work.unit);
@@ -25,7 +25,14 @@ export function decideCandidate(deps: RulesDeps, input: CandidateInput, referenc
     return notDecidedYet("native ordered applicability over multiple or missing candidates", origin);
   if (candidate.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", origin);
   const prepared = originalCandidate(deps, input, candidate, origin, work);
-  return "kind" in prepared ? prepared : completeCandidate(deps, input, prepared, occurrence, origin, null, referenceArgument, work, false);
+  if ("kind" in prepared) return prepared;
+  return argumentSelection(complete(prepared), origin, work);
+
+  function* complete(ready: PreparedCandidate): ArgumentSteps<RuleOutcome<ApplicationDecision>> {
+    const selected = yield* selectCandidate(deps, input, ready, occurrence, origin, null, referenceArgument, work, false);
+    return selected.kind === "refused" ? selected
+      : { kind: "ok", diagnostics: selected.diagnostics, value: { kind: "decided", decision: selected.value } };
+  }
 }
 
 interface PreparedCandidate {
@@ -120,10 +127,47 @@ function* fixedOperands(deps: RulesDeps, arguments_: CallOperands["arguments"], 
   }
 }
 
-function mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], endpoint: HirCallableEndpoint,
+type ArgumentSteps<Value> = Generator<InterfaceArgumentRequest, Result<Value>, AppliedInterfaceSelection | null>;
+
+function argumentSelection<Value>(steps: ArgumentSteps<Value>, origin: Origin, work: RuleWork): ArgumentSelection<Value> {
+  const take = (step: IteratorResult<InterfaceArgumentRequest, Result<Value>>): ArgumentSelection<Value> => {
+    if (step.done) return step.value;
+    let pending = true;
+    return { kind: "interface-argument", request: step.value, resume: path => {
+      if (!pending) return callerDefect("an argument selection may resume only its actual pending correspondence", origin);
+      pending = false;
+      const cut = admitTypePublicationStep(work.typeWork, 0);
+      if (cut !== null) return refuseTypeConstruction(work.typeWork, cut, origin, work.unit);
+      return take(steps.next(path));
+    } };
+  };
+  return take(steps.next());
+}
+
+function possibleInterfaceView(deps: RulesDeps, source: TyId, destination: TyId, work: RuleWork): boolean | TypePublicationStop {
+  if (source === destination || deps.selectedNativeFacts.interfaceReferenceView !== "preserve-reference") return false;
+  const paid = admitTypePublicationStep(work.typeWork, 2);
+  if (paid !== null) return paid;
+  const from = readType(deps.types, source);
+  if (from.kind !== "declared" || from.facet !== "instance" || from.extent !== null) return false;
+  const to = readType(deps.types, destination);
+  return to.kind === "merged-interface" || to.kind === "declared" && to.facet === "instance" && to.extent === null;
+}
+
+function* interfaceArgument(occurrence: NodeRef, argument: NodeRef, authored: number, signature: Signature, parameter: number,
+  source: TyId, destination: TyId, origin: Origin, work: RuleWork): ArgumentSteps<boolean> {
+  const paid = admitTypePublicationStep(work.typeWork, 1, 3);
+  if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+  const path = yield { occurrence, argument, authored, signature: signature.id, parameter, source, destination };
+  if (path !== null && (path.source !== source || path.selection.destination !== destination))
+    return callerDefect("an interface argument requires its own applied source and destination", origin);
+  return { kind: "ok", diagnostics: [], value: path !== null };
+}
+
+function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], endpoint: HirCallableEndpoint,
   signature: Signature, original: Signature, advertised: Signature, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
-  transport: "inferred" | "authored" | "constructor"): Result<readonly ParameterMapping[]> {
+  transport: "inferred" | "authored" | "constructor"): ArgumentSteps<readonly ParameterMapping[]> {
   const split = advertised !== signature;
   if (split) {
     const read = admitTypePublicationStep(work.typeWork);
@@ -238,12 +282,20 @@ function mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], e
       if (transport === "inferred") {
         const fit = embeddingForm(deps, argument.value.type, promise.type, work, null);
         if (fit !== null && typeof fit !== "string") return refuseTypeConstruction(work.typeWork, fit, origin, work.unit);
-        if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
+        const viewPossible = fit === null && argument.component === null && possibleInterfaceView(deps, argument.value.type, promise.type, work);
+        if (typeof viewPossible !== "boolean") return refuseTypeConstruction(work.typeWork, viewPossible, origin, work.unit);
+        if (viewPossible) {
+          const view = yield* interfaceArgument(occurrence, argument.occurrence, argument.index, advertised, index, argument.value.type, promise.type, origin, work);
+          if (view.kind === "refused") return view;
+          if (!view.value) return notDecidedYet("the native applicability of the selected overload header", origin);
+        } else if (fit === null || fit === "incompatible-domain" || fit === "lossy-numeric")
           return notDecidedYet("the native applicability of the selected overload header", origin);
       }
     }
     const referenceShape = argument.component === null && endpoint.body !== null
       && readType(deps.types, argument.value.type).kind === "shape" && readType(deps.types, parameter.type).kind === "shape";
+    const nominalView = argument.component === null && possibleInterfaceView(deps, argument.value.type, parameter.type, work);
+    if (typeof nominalView !== "boolean") return refuseTypeConstruction(work.typeWork, nominalView, origin, work.unit);
     let needsReferenceProof = false;
     if (checkedArguments !== null && argument.value.type !== parameter.type) {
       const checked = checkedArguments[argument.index];
@@ -258,14 +310,25 @@ function mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], e
           if (slot === undefined || slot !== argument.value.type && readType(deps.types, slot).kind !== "open")
             return notDecidedYet("the actual inferred tuple slot embedding contribution", origin);
         } else if (transport !== "constructor" || referenceShape) {
-          if (!referenceShape || checked.kind !== "value")
+          if ((!referenceShape && !nominalView) || checked.kind !== "value")
             return notDecidedYet("the actual inferred argument embedding contribution", origin);
-          needsReferenceProof = true;
+          needsReferenceProof = referenceShape;
         }
       }
     }
     const form = embeddingForm(deps, argument.value.type, parameter.type, work, null);
     if (form !== null && typeof form !== "string") return refuseTypeConstruction(work.typeWork, form, origin, work.unit);
+    if (form === null && nominalView) {
+      const view = yield* interfaceArgument(occurrence, argument.occurrence, argument.index, signature, index, argument.value.type, parameter.type, origin, work);
+      if (view.kind === "refused") return view;
+      if (view.value) {
+        const retained = admitTypePublicationStep(work.typeWork, 1, 2);
+        if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+        parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
+          conversion: { kind: "interface-view", from: argument.value.type, to: parameter.type } });
+        continue;
+      }
+    }
     if ((form === null || form === "identity") && referenceShape) {
       const view = referenceArgument({ argument: argument.occurrence, caller: argument.value.type,
         endpoint, ordinal: index, formal: parameter });
@@ -310,9 +373,15 @@ function mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], e
 
 function completeCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
   checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
-  authored: boolean): Result<ApplicationDecision> {
+  authored: boolean): ArgumentSelection<ApplicationDecision> {
+  return argumentSelection(selectCandidate(deps, input, ready, occurrence, origin, checkedArguments, referenceArgument, work, authored), origin, work);
+}
+
+function* selectCandidate(deps: RulesDeps, input: CallOperands, ready: PreparedCandidate, occurrence: NodeRef, origin: Origin,
+  checkedArguments: CallConstraint["application"]["arguments"] | null, referenceArgument: ReadReferenceArgument, work: RuleWork,
+  authored: boolean): ArgumentSteps<ApplicationDecision> {
   const { candidate, signature, original, advertised } = ready;
-  const parameters = mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
+  const parameters = yield* mapParameters(deps, input.arguments, candidate.api, signature, original, advertised, occurrence, origin,
     checkedArguments, referenceArgument, work, authored ? "authored" : "inferred");
   if (parameters.kind === "refused") return parameters;
   if (advertised !== signature) {
@@ -344,7 +413,8 @@ function actualCandidate(lists: readonly InferenceCandidateList[], constraint: C
     bindings: candidate.bindings.value, conditionalFailure: candidate.conditionalFailure.value };
 }
 
-function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"], signature: Signature, origin: Origin, work: RuleWork): Result<boolean> {
+function* nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"], signature: Signature, occurrence: NodeRef,
+  origin: Origin, work: RuleWork): ArgumentSteps<boolean> {
   const take = (count = 1) => admitTypePublicationStep(work.typeWork, count);
   const first = take();
   if (first !== null) return refuseTypeConstruction(work.typeWork, first, origin, work.unit);
@@ -370,6 +440,15 @@ function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"]
       if (domains !== null) return refuseTypeConstruction(work.typeWork, domains, origin, work.unit);
       const source = readType(deps.types, actual.value.type);
       const target = readType(deps.types, formal.type);
+      const possible = possibleInterfaceView(deps, actual.value.type, formal.type, work);
+      if (typeof possible !== "boolean") return refuseTypeConstruction(work.typeWork, possible, origin, work.unit);
+      if (possible) {
+        const view = yield* interfaceArgument(occurrence, actual.occurrence, position, signature, position, actual.value.type, formal.type, origin, work);
+        if (view.kind === "refused") return view;
+        fits = view.value;
+        if (!fits) break;
+        continue;
+      }
       const wantsBooleanLiteral = target.kind === "literal" && target.value.kind === "boolean";
       const sourceBoolean = source.kind === "primitive" && source.primitive === "bool"
         || source.kind === "literal" && source.value.kind === "boolean";
@@ -392,10 +471,10 @@ function nativeOfferFit(deps: RulesDeps, arguments_: CandidateInput["arguments"]
   return { kind: "ok", diagnostics: [], value: fits };
 }
 
-function orderedPressure<Value>(deps: RulesDeps, operands: CallOperands, origin: Origin, work: RuleWork,
-  select: (candidate: CallOfferSelection) => Result<Value>): CallOfferPressure<Value> {
+function orderedPressure<Value>(deps: RulesDeps, operands: CallOperands, occurrence: NodeRef, origin: Origin, work: RuleWork,
+  select: (candidate: CallOfferSelection) => ArgumentSelection<Value>): CallOfferPressure<Value> {
   return { kind: "call-offer-pressure",
-    applicable: signature => nativeOfferFit(deps, operands.arguments, signature, origin, work),
+    applicable: signature => argumentSelection(nativeOfferFit(deps, operands.arguments, signature, occurrence, origin, work), origin, work),
     select,
     exhausted: () => {
       const code = hostDiagnosticCode("TSONIC_NO_APPLICABLE_NATIVE_CANDIDATE");
@@ -412,7 +491,7 @@ export function replayAuthoredCandidate(deps: RulesDeps, input: AuthoredCandidat
   work: RuleWork): CallOfferPressure<ApplicationDecision> {
   const { context: { origin, occurrence } } = input;
   const operands = { kind: "call", callee: input.callee, receiver: null, typeArguments: [], arguments: input.arguments } satisfies CallOperands;
-  return orderedPressure(deps, operands, origin, work, candidate => {
+  return orderedPressure(deps, operands, occurrence, origin, work, candidate => {
     const prepared = originalCandidate(deps, operands, candidate, origin, work);
     return "kind" in prepared ? prepared : completeCandidate(deps, operands, prepared, occurrence, origin, null, referenceArgument, work, true);
   });
@@ -569,7 +648,9 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
       }
       const retained = admitTypePublicationStep(input.typeWork, 1, 2);
       if (retained !== null) return refuseTypeConstruction(input.typeWork, retained, input.origin, input.unit);
-      return { kind: "construction-target-pressure", complete: target => {
+      return { kind: "construction-target-pressure", complete: target => argumentSelection(completeTarget(target), input.origin, input) };
+
+      function* completeTarget(target: ConstructionTarget): ArgumentSteps<ContributionOutcome> {
         const stopped = admitTypePublicationStep(input.typeWork, 1);
         if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);
         const { selection, appliedSignature, action, origin } = input;
@@ -609,7 +690,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
             return callerDefect("a written constructor requires its actual completed lexical signature", origin);
           const operands = admitTypePublicationStep(input.typeWork, 1, 1);
           if (operands !== null) return refuseTypeConstruction(input.typeWork, operands, origin, input.unit);
-          const parameters = mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
+          const parameters = yield* mapParameters(deps, arguments_, target.endpoint, target.signature, original, target.signature,
             occurrence, origin, application.arguments, input.referenceArgument, input, "constructor");
           if (parameters.kind === "refused") return parameters;
           invocation = { kind: "declared", instance: target.instance, owner, bindings, inherited,
@@ -622,7 +703,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
           decision: { kind: "construct", construction: { selection, appliedSignature, target: invocation,
             execution: allocation ? { kind: "allocation", failure: facts.allocationFailure === "abort" ? "abort" : "unwind" } : action,
             derivedFieldInitialization: facts.derivedFieldInitialization } } } };
-      } };
+      }
     },
   };
 }
@@ -662,7 +743,9 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
           variable: destination, kind: "producer", ...evidence }],
           decision: outcome, selectedCandidate: outcome.kind === "call" ? outcome.application.candidate : null } };
       };
-      const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): Result<ContributionOutcome> => {
+      const complete = (candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSelection<ContributionOutcome> =>
+        argumentSelection(completeSelected(candidate, checked), origin, input);
+      function* completeSelected(candidate: CallOfferSelection, checked: CandidateEndpoint | null): ArgumentSteps<ContributionOutcome> {
         const provider = constraint.application.captured.provider;
         if (provider.kind !== "available") return notDecidedYet("the actual selected native provider application law", origin);
         if (provider.value !== null && (candidate.declaration !== provider.value || candidate.api.body !== null))
@@ -696,12 +779,12 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
               context: { occurrence: constraint.occurrence, origin: input.origin, bindings: rigidBindings(scope) } },
           } } };
         } else {
-          const selected = completeCandidate(deps, operands, prepared, constraint.occurrence, input.origin, constraint.application.arguments, input.referenceArgument, input, authored !== null);
+          const selected = yield* selectCandidate(deps, operands, prepared, constraint.occurrence, input.origin, constraint.application.arguments, input.referenceArgument, input, authored !== null);
           if (selected.kind === "refused") return selected;
           outcome = { kind: "call", application: selected.value, operation: null };
         }
         return publish(type, outcome);
-      };
+      }
       if (authored === null) {
         const checked = actualCandidate(input.candidates, constraint);
         if (checked.conditionalFailure !== null) return notDecidedYet("the original conditional candidate failure", input.origin);
@@ -736,7 +819,7 @@ export function callScheme(deps: RulesDeps): CallContributionScheme {
       }
       const retained = admitTypePublicationStep(typeWork, 1, 1);
       if (retained !== null) return refuseTypeConstruction(typeWork, retained, origin, unit);
-      return orderedPressure(deps, operands, origin, input, candidate => complete(candidate, null));
+      return orderedPressure(deps, operands, constraint.occurrence, origin, input, candidate => complete(candidate, null));
     },
   };
 }

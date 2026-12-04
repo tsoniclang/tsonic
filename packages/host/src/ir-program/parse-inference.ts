@@ -30,7 +30,7 @@ export function readEmbeddingDecisionText<Root>(cursor: Cursor, finish: (value: 
           return atomicText(cursor, next => closeRecord(next, fields), () =>
       acceptText({ kind: label }, finish));
         case "conversion":
-          return fieldText<ConversionKind, Root>(cursor, fields, "conversion", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["numeric","literal-fit","absence","union-injection","shape","callable","readonly"]), done), conversionValue =>
+          return fieldText<ConversionKind, Root>(cursor, fields, "conversion", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]), done), conversionValue =>
     fieldText<EmbeddingProof, Root>(cursor, fields, "proof", readEmbeddingProofText, proofValue =>
       fieldText<CheckRequirement, Root>(cursor, fields, "check", readCheckRequirementText, checkValue =>
         atomicText(cursor, next => closeRecord(next, fields), () =>
@@ -306,7 +306,7 @@ export function readParameterMappingText<Root>(cursor: Cursor, finish: (value: P
                 fieldText<TyId, Root>(cursor, fields, "from", (next, done) => atomicText(next, readTypeId, done), from =>
                   fieldText<TyId, Root>(cursor, fields, "to", (next, done) => atomicText(next, readTypeId, done), to =>
                     fieldText<ArgumentConversion["kind"], Root>(cursor, fields, "fit",
-                      (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["literal-fit","absence","union-injection"]), done), kind =>
+                      (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["literal-fit","absence","union-injection","interface-view"]), done), kind =>
                         atomicText(cursor, next => closeRecord(next, fields), () => acceptText({
                           kind: label, parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                         }, finish))))))));
@@ -720,7 +720,7 @@ export function readCorrespondenceStepText<Root>(cursor: Cursor, finish: (value:
   return atomicText(cursor, next => openRecord(next, "CorrespondenceStep"), fields =>
     fieldText<TypeComponent, Root>(cursor, fields, "from", readTypeComponentText, fromValue =>
     fieldText<TypeComponent, Root>(cursor, fields, "to", readTypeComponentText, toValue =>
-      fieldText<"identity" | ConversionKind, Root>(cursor, fields, "rule", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["identity","numeric","literal-fit","absence","union-injection","shape","callable","readonly"]), done), ruleValue =>
+      fieldText<"identity" | ConversionKind, Root>(cursor, fields, "rule", (next, done) => atomicText(next, cursor => readStringChoice(cursor, ["identity","numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]), done), ruleValue =>
         fieldText<readonly (number)[], Root>(cursor, fields, "premises", (next, done) => arrayText(next, (next, done) => atomicText(next, readNumber, done), done), premisesValue =>
           atomicText(cursor, next => closeRecord(next, fields), () =>
               acceptText({ from: fromValue, to: toValue, rule: ruleValue, premises: premisesValue }, finish)))))));

@@ -19,6 +19,7 @@ import type { HostAnalysisInputs } from "./contract.js";
 import type { ScopedInferencePublication, SourceSemanticInputs, SourceSemanticWitness } from "./semantic-queries.js";
 import type { Database, Query } from "../query/contract.js";
 import type { DeclaredSignatureErrorData } from "../decls/contract.js";
+import type { ClassSelectionSolveAnswer, ClassSelectionSolveRequest } from "../infer/contract.js";
 import type { ElaborateDeps, ElaborateInput, ElaborationCause, ElaborationChild, ElaborationNoResult } from "../elaborate/contract.js";
 import type { QueryRefusal, RunResult } from "../query/contract.js";
 import type { DispatchQueries } from "./receiver-dispatch.js";
@@ -567,11 +568,23 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
     || elaborationDiagnostics.some(diagnostic => diagnostic.severity === "error");
   const admit = tirReadyReadAdmission(account);
   let replayResources: ProgramVerificationWork | null = null;
-  const declaredSignature = (request: SignatureRequest): Result<Signature> => {
-    const selected = database.run(queries.declaredSignatureOf, request);
+  const readyReplay = <Value>(selected: RunResult<Value>): Result<Value> => {
     const stopped = typesRefusal();
     if (stopped !== null) return selected.kind === "refused" ? refusal(selected, stopped) : refusal(stopped);
     return selected.kind === "refused" ? selected : { kind: "ok", value: selected.value, diagnostics: [] };
+  };
+  const declaredSignature = (request: SignatureRequest): Result<Signature> => readyReplay(database.run(queries.declaredSignatureOf, request));
+  const selectReplayClass = (request: Exclude<ClassSelectionSolveRequest, { kind: "form-cut" }>): Result<ClassSelectionSolveAnswer> => {
+    if (request.kind === "heritageOf") {
+      const selected = readyReplay(database.run(queries.heritageOf, request.request));
+      return selected.kind === "refused" ? selected : { ...selected, value: { ...request, value: selected.value } };
+    }
+    if (request.kind === "classInterfaceOf") {
+      const selected = readyReplay(database.run(queries.classInterfaceOf, request.request));
+      return selected.kind === "refused" ? selected : { ...selected, value: { ...request, value: selected.value } };
+    }
+    const selected = declaredSignature(request.request);
+    return selected.kind === "refused" ? selected : { ...selected, value: { ...request, value: selected.value } };
   };
   const boundEmbedding: Query<SourceSemanticInputs, { readonly instance: string; readonly input: EmbedInput },
     BoundEmbedding, SourceSemanticWitness, DeclaredSignatureErrorData> = {
@@ -632,7 +645,7 @@ export function typeSourceBarrier(inputs: HostAnalysisInputs, source: SourceBarr
               if ("kind" in blocked) return blocked;
               reports.set(site, blocked);
               return { kind: "refused", diagnostics: blocked.diagnostics };
-            }),
+            }, selectReplayClass),
           embedding: (input, result) => {
             const cost = chargeWork(account, 1);
             if (cost !== null) return cost;

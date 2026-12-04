@@ -193,8 +193,14 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
     if (parameter.kind === "converted-argument" && parameter.component === null) {
       const source = arguments_?.[parameter.argument];
       const conversion = parameter.conversion;
-      if (conversion.kind !== "literal-fit" || input.types.terms[conversion.from]?.kind !== "literal"
-        || conversion.from === conversion.to || formal?.type !== conversion.to
+      const term = input.types.terms[conversion.from];
+      const target = input.types.terms[conversion.to];
+      const valid = conversion.kind === "literal-fit" ? term?.kind === "literal"
+        : conversion.kind === "interface-view" && input.selectedNativeFacts.interfaceReferenceView === "preserve-reference"
+          && term?.kind === "declared" && term.facet === "instance" && term.extent === null
+          && (target?.kind === "merged-interface" || target?.kind === "declared" && target.facet === "instance" && target.extent === null
+            && term.definition !== target.definition);
+      if (!valid || conversion.from === conversion.to || formal?.type !== conversion.to
         || source !== undefined && (source.kind !== "value" || finalizedType(source.type) !== conversion.from))
         emit(output, "parameter-mapping-total", site, "scalar-conversion");
     }

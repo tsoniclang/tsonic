@@ -39,7 +39,7 @@ export function nativeFactsKey(value: SelectedNativeFacts): string {
     value.arrayIndexFailure, value.tupleIndexFailure, value.fixedArrayIndexFailure, value.stringIndexFailure,
     value.absentAccessFailure, value.typeTestFailure, value.allocationFailure, value.handleActivation,
     value.destinationCheck, value.byPlaceArgumentCheck, value.cleanupFailure, value.derivedFieldInitialization,
-    value.constructionIdentity,
+    value.constructionIdentity, value.interfaceReferenceView,
     value.geometry.layouts.map(row => [declarationData(row.declaration), row.layout.fingerprint, row.layout.byteOrder, row.layout.addressWidth]),
   ];
   const construction = value.arrayConstruction;
@@ -289,6 +289,7 @@ export function verifyNativeFacts(value: SelectedNativeFacts): readonly Violatio
   scalar(value.cleanupFailure === "replace-pending" || value.cleanupFailure === "preserve-pending", "cleanupFailure");
   scalar(value.derivedFieldInitialization === "before-base" || value.derivedFieldInitialization === "after-base", "derivedFieldInitialization");
   scalar(value.constructionIdentity === "available" || value.constructionIdentity === "unavailable", "constructionIdentity");
+  scalar(value.interfaceReferenceView === null || value.interfaceReferenceView === "preserve-reference", "interfaceReferenceView");
   if (value.geometry === null || value.geometry === undefined || !Array.isArray(value.geometry.layouts)) {
     add("native-fact-value", "geometry", null);
     return findings;

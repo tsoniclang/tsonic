@@ -510,9 +510,9 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
     source: context.source, bodyOf: context.bodyOf, types: context.types, declarationOf, bodyOwner, requiredEntries: context.requiredEntries };
   const wires = createDecisionWires(createScalarWires());
   const texts = createWireTexts(wires);
-  const source = sourceNodes(input.source, texts, meter);
+  const source = sourceNodes(input.source, texts, meter, input.selectedNativeFacts.interfaceReferenceView === "preserve-reference");
   if (source === null) return refusal;
-  const { nodes, cleanup, accessors, callableReads } = source;
+  const { nodes, cleanup, accessors, interfaceViews, callableReads } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
   if (rows === null) return refusal;
   const places = placeLocations(body, meter);
@@ -560,8 +560,8 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, texts, meter) : [];
   if (meter.exhausted) return refusal;
   let accessorFlow: Parameters<typeof verifyStorage>[4] = null;
-  const laws = verifyLaws(body, input, nodes, texts, places, control, accessors === null ? null
-    : { occurrences: accessors, retain: proof => { accessorFlow = proof; } }, meter);
+  const laws = verifyLaws(body, input, nodes, texts, places, control, accessors === null && interfaceViews === null ? null
+    : { accessors: accessors ?? [], interfaceViews, retain: proof => { accessorFlow = proof; } }, meter);
   // Past the limit the body is neither accepted nor found invalid: the findings gathered so far are not an answer,
   // and the remaining passes are not run.
   if (meter.exhausted) return refusal;

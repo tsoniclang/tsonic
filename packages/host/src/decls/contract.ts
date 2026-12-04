@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, U
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
-import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
+import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 
@@ -144,6 +144,9 @@ export interface HeritageOfDeps {
 
 export type HeritageOf = (deps: HeritageOfDeps, request: ClassHeritageRequest, unit: UnitRequest, origin: Origin) =>
   Extract<Step<UnitResult<ClassHeritage>, never, never, Diagnostic>, { readonly kind: "done" }>;
+
+export type ClassInterfaceOf = (deps: HeritageOfDeps, request: ClassInterfaceRequest, unit: UnitRequest, origin: Origin) =>
+  Extract<Step<UnitResult<ClassInterface>, never, never, Diagnostic>, { readonly kind: "done" }>;
 
 /** What Decls reads: data, and the type interner. */
 export interface DeclsDeps {

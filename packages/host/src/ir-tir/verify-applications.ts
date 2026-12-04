@@ -9,6 +9,7 @@ import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplic
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
 import { nativeArrayElementFit, nativeArrayPolicy, typedValueOf } from "./verify-occurrences.js";
+import { verifyInterfaceView } from "./verify-interface-view.js";
 
 export interface TirDeclarationInventory {
   readonly declaration: InferenceDeclaration;
@@ -209,18 +210,19 @@ const omissionMatches = (argument: TirArgument, formal: SignatureParameter): boo
 
 export const verifyArgumentTransport = <Stop extends object>(
   application: TirApplication, node: TirNode, signature: Signature, original: HirApplication | null,
-  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: TirBody, input: TirSemanticVerifierInput,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null => verifySelectedArgumentTransport(application.arguments, application.callee.decision.parameters,
   "kind" in application ? application.kind === "virtual" ? application.callee.receiver : null : application.receiver?.node ?? null,
-  node, signature, original, sourceNodes, body, types, native, admit, emit);
+  node, signature, original, sourceNodes, body, input, admit, emit);
 
 export function verifySelectedArgumentTransport<Stop extends object>(
   arguments_: readonly TirArgument[], parameters: readonly ParameterMapping[], receiver: NodeId | null,
   node: TirNode, signature: Signature, original: HirApplication | null,
-  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: BodyId, types: TypeTable, native: InferenceNativeFacts,
+  sourceNodes: Pick<ReadonlyMap<NodeId, HirNode>, "get">, body: TirBody, input: TirSemanticVerifierInput,
   admit: TirReadyReadAdmission<Stop>, emit: TirOccurrenceEmit,
 ): Stop | null {
+  const { types, selectedNativeFacts: native } = input;
   let total = arguments_.length === signature.parameters.length;
   let parameterOrder = true;
   let passing = true;
@@ -277,8 +279,16 @@ export function verifySelectedArgumentTransport<Stop extends object>(
           const source = (node.kind === "CallExpression" || node.kind === "NewExpression") && node.arguments !== null
             && !("kind" in node.arguments) ? node.arguments.nodes[mapping.argument] : undefined;
           const term = types.terms[conversion.from];
-          if (conversion.kind !== "literal-fit" || term?.kind !== "literal" || conversion.from === conversion.to
+          if (conversion.from === conversion.to
             || conversion.to !== formal.type || source?.id !== argument.expression || typedValueOf(source)?.convertedType !== conversion.from
+          ) scalarConversions = false;
+          else if (conversion.kind === "interface-view") {
+            const verified = original?.arguments[mapping.argument]?.kind === "value"
+              && original.arguments[mapping.argument]?.expression === argument.expression
+              ? verifyInterfaceView(input, body, conversion.from, conversion.to, node.origin, admit) : false;
+            if (typeof verified !== "boolean") return verified;
+            scalarConversions &&= verified;
+          } else if (conversion.kind !== "literal-fit" || term?.kind !== "literal"
             || (term.value.kind === "boolean" || term.value.kind === "string") && term.base !== conversion.to) scalarConversions = false;
         }
       }
@@ -344,7 +354,7 @@ export function verifySelectedArgumentTransport<Stop extends object>(
   if (!authoredOrder) emit("authored-order-preserved", node, "argument transport does not retain the original authored argument sequence");
   if (!emptySpreads) emit("empty-spread-preserved", node, "authored empty spread is not retained in the whole spread tuple and rest source indices");
   if (rest?.kind === "array-rest")
-    return verifyArrayRest(rest, arguments_, parameters, node, signature, original, body, types, native, admit, emit);
+    return verifyArrayRest(rest, arguments_, parameters, node, signature, original, body.body, types, native, admit, emit);
   return spread && original !== null && (node.kind === "CallExpression" || node.kind === "NewExpression")
     ? verifyFixedCallSpread(arguments_, parameters, node, signature, original, types, null, admit, emit) : null;
 }

@@ -1,12 +1,12 @@
 import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, CheckedIterationOwnerOf, CheckedMemberKeyOf, CheckedMemberStorageOf, CheckedOptionalReferenceReturnOf, CheckedPhase, CheckedReferenceArgumentViewOf, CheckedSourceBindingFieldOf, CheckedSourceObjectHoldingOf, CheckedSourceResultHoldingOf, CheckedSourceObjectFieldReader,
-  CheckedClassBaseSourceOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
+  CheckedClassBaseSourceOf, CheckedClassInterfaceSourcesOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
-import type { SameCheckedMemberTarget } from "./contract.js";
+import type { CheckedInterfaceFormalOf, CheckedSourceRead, SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
 import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
-import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
+import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey, visitNominalInstanceDeclarations } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
 
@@ -288,6 +288,35 @@ function qualifySourceAllocation(expression: Extract<HirNode, { readonly kind: "
     && accept(target.owner, owner);
 }
 
+function formalObjectAnnotation(body: HirBody, local: HirLocal, type: TyId, read: CheckedSourceRead): TypeNode<CheckedPhase> | null {
+  if (local.role !== "parameter" || local.declaration.kind !== "item") return null;
+  const formal = read.nodeOf(local.declaration);
+  if (formal?.kind !== "Parameter" || formal.id !== local.declaration.value.node || formal.tsonic.parent !== body.owner
+    || formal.tsonic.declaration.kind !== "local"
+    || formal.tsonic.declaration.local.body !== body.body || formal.tsonic.declaration.local.local !== local.id
+    || formal.dotDotDotToken !== null || formal.tsonic.declaredType.kind !== "available" || formal.tsonic.declaredType.value !== type) return null;
+  const passing = formal.tsonic.core.argumentPassing;
+  if (passing.kind !== "available" || passing.value !== null &&
+    (passing.value.role !== "declaration" || passing.value.mode !== "by-value")) return null;
+  const annotation = formal.type;
+  return annotation?.parent === formal.id ? annotation : null;
+}
+
+export const checkedInterfaceFormalOf: CheckedInterfaceFormalOf = (body, local, storage, read) => {
+  if (!read.admit(3, 0) || local.body !== body.body) return false;
+  const row = body.locals[local.local];
+  if (row?.id !== local.local || row.checkerSlot.kind !== "available" || row.checkerSlot.value !== storage) return false;
+  const annotation = formalObjectAnnotation(body, row, storage, read);
+  if (annotation === null || !read.admit(2, 0) || !ordinaryObjectRepresentation(annotation.tsonic.core)) return false;
+  const term = read.typeOf(storage);
+  return visitNominalInstanceDeclarations<never>(term, work => read.admit(work, 0) ? null : false, owner => {
+    const declaration = read.itemOf(owner);
+    if (declaration?.kind !== "InterfaceDeclaration") return false;
+    const actual = declaration.tsonic.definition;
+    return read.admit(actual.length, 0) && actual === owner && ordinaryObjectRepresentation(declaration.tsonic.core);
+  });
+};
+
 function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, container: ObjectContainer, presence: SourceObjectFieldPresence | null) => Proof | null,
   body: HirBody, local: LocalRef, read: CheckedSourceObjectRead, before: LocalRef | null = null, subject: HirNode | null = null): HoldingProof<Proof> {
   let initial: HirLocal | undefined;
@@ -370,16 +399,8 @@ function sourceObjectHolding<Proof>(accept: (holding: SourceObjectHolding, conta
           continue;
         }
         if (localRow.role === "parameter") {
-          const formal = nodeOf(localRow.declaration);
-          if (formal?.kind !== "Parameter" || formal.id !== localRow.declaration.value.node || formal.tsonic.parent !== currentBody.owner
-            || formal.tsonic.declaration.kind !== "local"
-            || formal.tsonic.declaration.local.body !== currentBody.body || formal.tsonic.declaration.local.local !== current
-            || formal.dotDotDotToken !== null || formal.tsonic.declaredType.kind !== "available" || formal.tsonic.declaredType.value !== type) return null;
-          const passing = formal.tsonic.core.argumentPassing;
-          if (passing.kind !== "available" || passing.value !== null &&
-            (passing.value.role !== "declaration" || passing.value.mode !== "by-value")) return null;
-          if (formal.type === null || formal.type.parent !== formal.id) return null;
-          annotation = formal.type;
+          annotation = formalObjectAnnotation(currentBody, localRow, type, read);
+          if (annotation === null) return null;
           actual = localRow.declaration.value.owner;
           break;
         }
@@ -951,33 +972,59 @@ function verifyParameterProperty(field: ParameterDeclaration<CheckedPhase>, defi
     && admit(1 + definition.length, 0) && nodeOf(slot.declaration) === field;
 }
 
-export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = (owner, read) => {
-  const header = read.admit();
+type CheckedHeritageClause = Extract<HirNode, { readonly kind: "HeritageClause" }>;
+type CheckedHeritageOperand = Extract<HirNode, { readonly kind: "ExpressionWithTypeArguments" }>;
+
+function walkClassHeritage<Stop extends object>(
+  owner: Parameters<CheckedClassBaseSourceOf>[0], role: "ExtendsKeyword" | "ImplementsKeyword",
+  admit: () => Stop | null, visit: (clause: CheckedHeritageClause, operand: CheckedHeritageOperand) => Stop | null,
+): Stop | "clause" | "multiplicity" | "operand" | null {
+  const header = admit();
   if (header !== null) return header;
   const clauses = owner.heritageClauses?.nodes ?? [];
-  let base: Extract<HirNode, { readonly kind: "HeritageClause" }> | null = null;
-  let operand: Extract<HirNode, { readonly kind: "ExpressionWithTypeArguments" }> | null = null;
+  let seen = false;
   for (let position = 0; position < clauses.length; position += 1) {
-    const row = read.admit();
+    const row = admit();
     if (row !== null) return row;
     const clause = clauses[position];
     if (clause === undefined || clause.parent !== owner.id || clause.origin.module !== owner.origin.module)
-      return read.invalid("clause");
-    if (clause.token !== "ExtendsKeyword") continue;
-    if (base !== null) return read.invalid("base");
+      return "clause";
+    if (clause.token !== role) continue;
+    if (seen) return "multiplicity";
     const types = clause.types.nodes;
-    if (types.length !== 1) return read.invalid("base");
-    const slot = read.admit();
-    if (slot !== null) return slot;
-    const selected = types[0];
-    if (selected === undefined || selected.parent !== clause.id || selected.origin.module !== owner.origin.module)
-      return read.invalid("operand");
+    if (role === "ExtendsKeyword" ? types.length !== 1 : types.length === 0) return "multiplicity";
+    for (let index = 0; index < types.length; index += 1) {
+      const slot = admit();
+      if (slot !== null) return slot;
+      const selected = types[index];
+      if (selected === undefined || selected.parent !== clause.id || selected.origin.module !== owner.origin.module)
+        return "operand";
+      const result = visit(clause, selected);
+      if (result !== null) return result;
+    }
+    seen = true;
+  }
+  return null;
+}
+
+export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = (owner, read) => {
+  let base: CheckedHeritageClause | null = null;
+  let operand: CheckedHeritageOperand | null = null;
+  const result = walkClassHeritage(owner, "ExtendsKeyword", read.admit, (clause, selected) => {
     const stopped = read.check(selected);
     if (stopped !== null) return stopped;
     base = clause;
     operand = selected;
-  }
+    return null;
+  });
+  if (typeof result === "string") return read.invalid(result === "multiplicity" ? "base" : result);
+  if (result !== null) return result;
   return base === null || operand === null ? read.root() : read.base(base, operand);
+};
+
+export const checkedClassInterfaceSourcesOf: CheckedClassInterfaceSourcesOf = (owner, read) => {
+  const result = walkClassHeritage(owner, "ImplementsKeyword", read.admit, read.visit);
+  return typeof result !== "string" ? result : read.invalid(result === "multiplicity" ? "interfaces" : result);
 };
 
 export function checkedDirectBase(

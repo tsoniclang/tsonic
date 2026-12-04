@@ -18,7 +18,8 @@ import { joinSourceChoice as joinChoice } from "./source-choice.js";
 import { admitTypePublicationStep as publicationStep, createTypePublicationWork as publicationWork, publicationRefusalOf as publicationRefusal,
   refuseTypeConstruction as constructionRefusal } from "./work.js";
 import { prepareClassBindings as prepareClass, projectBindingScope as projectScope, verifyBindings as verifyBindingVectors } from "./verify-bindings.js";
-import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, VerifyBindings } from "./contract.js";
+import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
+import { sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
 import type { NativeAbsenceComparisonOf, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
@@ -84,6 +85,8 @@ export const findMemberByKey: FindMemberByKey = findMember;
 export const verifyBindings: VerifyBindings = verifyBindingVectors;
 export const projectBindingScope: ProjectBindingScope = projectScope;
 export const prepareClassBindings: PrepareClassBindings = prepareClass;
+export const sameNominalInstanceOwner: SameNominalInstanceOwner = compareNominalOwner;
+export const visitNominalInstanceDeclarations: VisitNominalInstanceDeclarations = visitNominalDeclarations;
 export const literalTypeValuesEqual: LiteralTypeValuesEqual = equalLiterals;
 export const encodeSelectorPath: EncodeSelectorPath = selectorPathKey;
 export const typeProductionRequestData: TypeProductionRequestData = projectTypeProductionRequest;

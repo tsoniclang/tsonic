@@ -673,7 +673,7 @@ function collectOriginalDiagnostics(deps: InferenceInputs, body: HirBody, node: 
   } else if (fact !== null) collectOriginalFact(deps, fact, diagnostics);
 }
 
-export function collectOriginalFact(deps: InferenceInputs, fact: CapturedFact<unknown>, diagnostics: Set<Diagnostic>): void {
+export function collectOriginalFact(deps: Pick<InferenceInputs, "checkerDiagnosticsOf">, fact: CapturedFact<unknown>, diagnostics: Set<Diagnostic>): void {
   if (fact.kind !== "unavailable" || fact.reason !== "checker-error") return;
   if (fact.causes.length === 0) return callerDefect(PORT, "a checker failure retains a nonempty original cause");
   for (const cause of fact.causes) {

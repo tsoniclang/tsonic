@@ -9,10 +9,10 @@ import type {
 } from "./contract.js";
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
 import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
-import type { ControlFlow, MirAccessorSyntax, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, MirInterfaceArguments, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
 import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
 import { ownershipOfMode } from "./local-ownership.js";
-import { accessorLaws } from "./verify-accessors.js";
+import { selectedOperandLaws } from "./verify-accessors.js";
 
 // The graph laws a lowered body satisfies beyond reference and type validity. Every check is a pass over the
 // records of the body; none follows paths. Law numbers are those of the lowering specification's list of ten.
@@ -22,7 +22,8 @@ import { accessorLaws } from "./verify-accessors.js";
 export function verifyLaws(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>, texts: WireTexts,
   places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
-  accessors: { readonly occurrences: readonly MirAccessorSyntax[]; readonly retain: (proof: AccessorFlow) => void } | null,
+  operands: { readonly accessors: readonly MirAccessorSyntax[]; readonly interfaceViews: MirInterfaceArguments | null;
+    readonly retain: (proof: AccessorFlow) => void } | null,
   meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
@@ -113,8 +114,9 @@ export function verifyLaws(
   const writes = new Uint32Array(body.locals.length);
   const cellWrites = new Uint32Array(body.locals.length);
   const handedOut = new Uint8Array(body.locals.length);
-  if (accessors !== null && !admitWork(meter, 3)) return violations;
-  const accessor = accessors === null ? null : accessorLaws(body, context.source.root, accessors.occurrences, nodes, places, control, texts, meter);
+  if (operands !== null && !admitWork(meter, 3)) return violations;
+  const accessor = operands === null ? null
+    : selectedOperandLaws(body, context.source.root, operands.accessors, operands.interfaceViews, nodes, places, control, texts, meter);
   if (meter.exhausted) return violations;
   const rootOf = (place: PlaceId | null): number | null => {
     if (place === null) return null;
@@ -989,8 +991,8 @@ export function verifyLaws(
   for (const [local, result] of completions) {
     if (!result.branched || read(cellReads, local, 0) !== 1) reportAt("protocol-step-exact", result.block, result.statement);
   }
-  if (accessor !== null && accessors !== null) {
-    for (const finding of accessor.finish((local, writes) => read(cellWrites, local, 0) === writes && handedOut[local] === 0, accessors.retain))
+  if (accessor !== null && operands !== null) {
+    for (const finding of accessor.finish((local, writes) => read(cellWrites, local, 0) === writes && handedOut[local] === 0, operands.retain))
       violations.push(finding);
   }
   return violations;

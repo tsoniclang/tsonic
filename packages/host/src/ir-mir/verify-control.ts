@@ -5,7 +5,7 @@ import type { ElementAccessExpression, HirCallableEndpoint, PropertyAccessExpres
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
-import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirIndirectCallee, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirIndirectCallee, TirProtocol, TirProtocolStep, TirSelectedArguments, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
@@ -425,10 +425,12 @@ const mirOccurrenceSlots: ChapterSyntaxSlots = function* (subject) {
 };
 
 export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAccessExpression<TypedPhase>;
+export type MirInterfaceArguments = ReadonlyMap<NodeId, TirSelectedArguments>;
 
-export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter):
+export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverInterfaceViews: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
-    readonly accessors: readonly MirAccessorSyntax[] | null; readonly callableReads: ((node: NodeId) => boolean) | null } | null {
+    readonly accessors: readonly MirAccessorSyntax[] | null; readonly interfaceViews: MirInterfaceArguments | null;
+    readonly callableReads: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -466,6 +468,18 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
   let cleanup = false;
   let accessors: MirAccessorSyntax[] | null = null;
   let callableReads: Set<NodeId> | null = null;
+  let interfaceViews: Map<NodeId, TirSelectedArguments> | null = null;
+  const retainInterface = (at: NodeId, transport: TirSelectedArguments): boolean => {
+    for (let position = 0; position < transport.parameters.length; position += 1) {
+      if (!admitWork(meter, 1)) return false;
+      const mapping = transport.parameters[position];
+      if (mapping?.kind !== "converted-argument" || mapping.conversion.kind !== "interface-view") continue;
+      if (!admitWork(meter, interfaceViews === null ? 2 : 1)) return false;
+      (interfaceViews ??= new Map()).set(at, transport);
+      break;
+    }
+    return true;
+  };
   for (const subject of indexChapterSyntax(roots(), slots, () => admitWork(meter, 1))) {
     if (subject.kind === "checked") continue;
     if (!admitWork(meter, 1)) return null;
@@ -502,6 +516,11 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
       if (node.kind !== "NewExpression" && "application" in payload && payload.application !== null && payload.application.kind === "decided"
         && "callee" in payload.application.decision) {
         const selected = payload.application.decision;
+        if (discoverInterfaceViews && node.kind === "CallExpression") {
+          if (!admitWork(meter, 1)) return null;
+          const { parameters, completion } = selected.callee.decision;
+          if (!retainInterface(node.id, { arguments: selected.arguments, parameters, signature: completion.signature })) return null;
+        }
         if (!("kind" in selected)) callees.add(texts.callee(selected.callee));
         else if (selected.kind === "indirect" && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")) {
           if (!admitWork(meter, 1)) return null;
@@ -535,6 +554,13 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
             if (converted !== null) operation(converted);
           }
         }
+      }
+      if (discoverInterfaceViews && (node.kind === "NewExpression" || node.kind === "CallExpression" && "classConstruction" in payload)) {
+        if (!admitWork(meter, 1)) return null;
+        const plan = classConstructionOf(node);
+        const selected = plan?.decision.target;
+        if (plan !== null && selected?.kind === "declared" &&
+          !retainInterface(node.id, { arguments: plan.arguments, parameters: selected.parameters, signature: selected.signature })) return null;
       }
       if ("protocol" in payload && payload.protocol.kind === "decided") protocols.push(payload.protocol.decision);
       if ("protocols" in payload) {
@@ -571,7 +597,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
   if (meter.exhausted) return null;
   const retained = callableReads;
   if (retained !== null && !admitWork(meter, 1)) return null;
-  return { nodes, cleanup, accessors, callableReads: retained === null ? null : node => retained.has(node) };
+  return { nodes, cleanup, accessors, interfaceViews, callableReads: retained === null ? null : node => retained.has(node) };
 }
 
 export function validOrigin(origin: Origin): boolean {

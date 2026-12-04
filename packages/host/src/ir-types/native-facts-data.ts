@@ -153,6 +153,7 @@ export interface SelectedNativeFacts extends SelectedFloatingArithmeticFacts {
   readonly cleanupFailure: "replace-pending" | "preserve-pending";
   readonly derivedFieldInitialization: "before-base" | "after-base";
   readonly constructionIdentity: "available" | "unavailable";
+  readonly interfaceReferenceView: "preserve-reference" | null;
   readonly geometry: PlatformFacts;
 }
 

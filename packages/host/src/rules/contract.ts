@@ -1,10 +1,10 @@
 import type { Result, UnitResult } from "../diag/contract.js";
 import type { SelectedNativeFacts, TypeExpansionLimits, TypeInterner, TypeTerm } from "../ir-types/contract.js";
 import type {
-  ApplicationDecision, BoundEmbedding, CandidateInput, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
+  BoundEmbedding, CaptureModeEvidence, CaptureRow, ClosureDecision, ClosureInput, CoreInput, DomainFitInput, EmbedInput,
   EmbeddingDecision, IndexDecision, IndexInput, LibraryInput, LiteralConstructionInput, LiteralFitInput,
   MemoryEquivalentInput, OperationDecision, OperatorInput,
-  ProtocolInput, ReadReferenceArgument, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
+  ProtocolInput, RefinementDecision, RefinementInput, RuleOutcome, RuleTable, RuleWork, TypePatternMatchOutcome,
 } from "../ir-infer/contract.js";
 import type { Libraries } from "../libraries/contract.js";
 import type { MemberSuspension } from "./member-pause.js";
@@ -47,13 +47,6 @@ export type ConstructLiteral = (
   input: LiteralConstructionInput,
   work: RuleWork,
 ) => Result<RuleOutcome<OperationDecision>>;
-
-export type DecideCandidate = (
-  deps: RulesDeps,
-  input: CandidateInput,
-  referenceArgument: ReadReferenceArgument,
-  work: RuleWork,
-) => Result<RuleOutcome<ApplicationDecision>>;
 
 export type Operators = (
   deps: RulesDeps,

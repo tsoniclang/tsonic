@@ -3,13 +3,13 @@ import type { BodyId, DefId, ModuleId, NodeId, NodeRef, Origin, SourceNodeRef, T
 import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceObjectField, TypeExpansionLimits, TypeInterner, TypePublicationWork } from "../ir-types/contract.js";
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
-import type { ApplicationDecision, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
+import type { ApplicationDecision, ArgumentSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
 import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ClassSelectionSolvePause, ClassSelectionSolveRequest, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
 } from "./solve-pause.js";
-export type { OfferRequest };
+export type { ClassSelectionSolveRequest, OfferRequest };
 
 export interface InferenceLimits {
   readonly maximumVariablesPerGroup: number;
@@ -80,7 +80,8 @@ export type PlacementAnswer =
   | { readonly kind: "placeSignature"; readonly value: PlacedSignature };
 
 export type ClassSelectionSolveAnswer = { readonly kind: "construction-signature"; readonly request: SignatureRequest; readonly value: Signature }
-  | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage };
+  | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest; readonly value: ClassHeritage }
+  | { readonly kind: "classInterfaceOf"; readonly request: ClassInterfaceRequest; readonly value: ClassInterface };
 
 export type SolveAnswer = PlacementAnswer | MemberRuleAnswer | ClassSelectionSolveAnswer | IteratorCallAnswer | IteratorResultAnswer;
 
@@ -100,10 +101,22 @@ export interface AuthoredOfferDeps {
   readonly structuralCuts: StructuralTypingCuts;
 }
 
+export interface ClassSelectionDeps extends AuthoredOfferDeps {
+  readonly checkedNodeOf: (reference: SourceNodeRef) => HirNode | null;
+  readonly checkerDiagnosticsOf: (module: ModuleId) => readonly Diagnostic[];
+}
+
+export type ReadClassSelection<Next> = (request: ClassSelectionSolveRequest, resume: (answer: ClassSelectionSolveAnswer) => Next) => Next;
+export type CompleteArgumentSelection = <Value, Next>(deps: ClassSelectionDeps, origin: Origin, unit: UnitRequest,
+  caller: () => BindingVector | BindingScope, read: ReadClassSelection<Next>, finish: (result: Result<Value>) => Next, selection: ArgumentSelection<Value>) => Next;
+
+export type SettleArguments<Next> = <Value>(selection: ArgumentSelection<Value>, finish: (value: Result<Value>) => Next) => Next;
+
 export type SelectAuthoredOffer = <Value, Next>(
   deps: AuthoredOfferDeps, authored: AuthoredExecutableOffers, pressure: CallOfferPressure<Value>,
   occurrence: NodeRef, origin: Origin, unit: UnitRequest,
   read: (request: OfferRequest, resume: (answer: Signature) => Next) => Next,
+  settle: SettleArguments<Next>,
   applicationOf: (value: Value) => ApplicationDecision, finish: (value: Result<Value>) => Next,
 ) => Next;
 

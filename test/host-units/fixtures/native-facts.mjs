@@ -1,5 +1,5 @@
 export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHolding = "in-place",
-  arrayExtent = "int64", fixedArrayExtent = "native-uint" } = {}) {
+  arrayExtent = "int64", fixedArrayExtent = "native-uint", interfaceReferenceView = null } = {}) {
   return {
     carrierHolding: [{ carrier: "array", holding: arrayHolding }, { carrier: "bool", holding: "in-place" },
       { carrier: "fixed-array", holding: fixedArrayHolding }, { carrier: "float64", holding: "in-place" },
@@ -25,6 +25,6 @@ export function nativeFactsFixture({ arrayHolding = "by-reference", fixedArrayHo
     absentAccessFailure: "unwind", typeTestFailure: "abort", allocationFailure: "observable",
     handleActivation: "when-first-driven", destinationCheck: "before-value", byPlaceArgumentCheck: "after-later-arguments",
     cleanupFailure: "replace-pending", derivedFieldInitialization: "after-base", constructionIdentity: "available",
-    geometry: { layouts: [] },
+    interfaceReferenceView, geometry: { layouts: [] },
   };
 }

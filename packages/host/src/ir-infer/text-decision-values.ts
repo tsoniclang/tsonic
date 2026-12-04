@@ -1,6 +1,6 @@
 import type { AccessLocation, ApplicationDecision, CheckRequirement, CompletionEndpoint, CorrespondenceStep, DischargeObligationProof, DischargeProof, EmbeddingDecision, EmbeddingProof, FailureKind, MemberDecision, ParameterMapping, RefinementDecision } from "./contract.js";
 import type { CheckFailure, HandleActivation, ReceiverAccess, ReferenceArgumentField } from "../ir-types/contract.js";
-import type { ArgumentConversion, ClassNarrowedRefinement, NativeArrayPlan } from "./contract.js";
+import type { ArgumentConversion, ClassNarrowedRefinement, ConversionKind, NativeArrayPlan } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { ConstraintsSchemas } from "./text-constraints.js";
 import { arraySchema, enumSchema, nullableSchema, recordSchema, unionSchema } from "./text-data.js";
@@ -17,7 +17,7 @@ export interface IdentityEmbeddingRecord {
 
 export interface ConversionEmbeddingRecord {
   readonly kind: "conversion";
-  readonly conversion: "numeric" | "literal-fit" | "absence" | "union-injection" | "shape" | "callable" | "readonly";
+  readonly conversion: ConversionKind;
   readonly proof: EmbeddingProof;
   readonly check: CheckRequirement;
 }
@@ -93,11 +93,11 @@ export interface DecisionValuesSchemas {
   readonly identityEmbeddingSchema: RecordSchema<IdentityEmbeddingRecord>;
   readonly conversionEmbeddingSchema: RecordSchema<ConversionEmbeddingRecord>;
   readonly refusedEmbeddingSchema: RecordSchema<RefusedEmbeddingRecord>;
-  readonly conversionKindSchema: Schema<"absence" | "callable" | "literal-fit" | "numeric" | "readonly" | "shape" | "union-injection">;
+  readonly conversionKindSchema: Schema<ConversionKind>;
   readonly embeddingRefusalSchema: Schema<"incompatible-domain" | "lossy-numeric" | "missing-correspondence" | "passing-mode" | "rigid-parameter">;
   readonly embeddingProofSchema: RecordSchema<EmbeddingProof>;
   readonly correspondenceStepSchema: RecordSchema<CorrespondenceStep>;
-  readonly correspondenceRuleSchema: Schema<"absence" | "callable" | "identity" | "literal-fit" | "numeric" | "readonly" | "shape" | "union-injection">;
+  readonly correspondenceRuleSchema: Schema<CorrespondenceStep["rule"]>;
   readonly memberDecisionSchema: RecordSchema<MemberDecision>;
   readonly applicationDecisionSchema: RecordSchema<ApplicationDecision>;
   readonly parameterMappingSchema: RecordSchema<ParameterMapping>;
@@ -209,7 +209,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     return { fields: [reason], value: () => ({ kind: "refused", reason: reason.value() }) };
   });
 
-  const conversionKindSchema = enumSchema("ConversionKind", ["numeric","literal-fit","absence","union-injection","shape","callable","readonly"]);
+  const conversionKindSchema = enumSchema("ConversionKind", ["numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]);
 
   const embeddingRefusalSchema = enumSchema("EmbeddingRefusal", ["incompatible-domain","lossy-numeric","missing-correspondence","passing-mode","rigid-parameter"]);
 
@@ -227,7 +227,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
     return { fields: [from, to, rule, premises], value: () => ({ from: from.value(), to: to.value(), rule: rule.value(), premises: premises.value() }) };
   });
 
-  const correspondenceRuleSchema = enumSchema("CorrespondenceRule", ["identity","numeric","literal-fit","absence","union-injection","shape","callable","readonly"]);
+  const correspondenceRuleSchema = enumSchema("CorrespondenceRule", ["identity","numeric","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]);
 
   const memberDecisionSchema = recordSchema<MemberDecision>("MemberDecision", "MemberDecision", read => {
     const key = read("key", () => memberKeySchema, value => value.key);
@@ -283,7 +283,7 @@ export function createDecisionValuesSchemas(captureValues: CaptureValuesSchemas,
       const component = read("component", () => nullableSchema(numberSchema), value => value.component);
       const from = read("from", () => tSchema, value => value.conversion.from);
       const to = read("to", () => tSchema, value => value.conversion.to);
-      const fit = read("fit", () => enumSchema<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection"]), value => value.conversion.kind);
+      const fit = read("fit", () => enumSchema<ArgumentConversion["kind"]>("ArgumentFit", ["literal-fit","absence","union-injection","interface-view"]), value => value.conversion.kind);
       return { fields: [parameter, argument, component, from, to, fit], value: () => ({ kind: "converted-argument", passing: "by-value",
         parameter: parameter.value(), argument: argument.value(), component: component.value(),
         conversion: { from: from.value(), to: to.value(), kind: fit.value() } }) };

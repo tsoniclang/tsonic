@@ -14,6 +14,7 @@ import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
 import type { StorageSlots } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
+import { interfaceReferenceOperand } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
@@ -349,6 +350,17 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
     if (statement.value.kind !== "use") {
       const storage = requirePresent(input.mir.places[statement.place], { owner: "analyses/body", query: null, origin: statement.origin,
         message: "An executing assignment retains its selected place storage." });
+      const view = interfaceReferenceOperand(statement.value, storage.storage);
+      if (view !== null) {
+        const admitted = chargeWork(deps.account, 1);
+        if (admitted !== null) return admitted;
+        if (deps.nativeFacts.interfaceReferenceView !== "preserve-reference" || view.kind !== "place")
+          return bodyFrontier("An interface view requires its actual selected reference operand.");
+        const origins = operandOrigins(input, constants, state, view, slots, fields, reference, projected);
+        if (typeof origins !== "number") return origins;
+        next[local] = origins;
+        return { kind: "complete", value: next };
+      }
       const kind = valueKind(deps, storage.storage);
       const stopped = accountFailure(deps.account);
       if (stopped !== null) return stopped;

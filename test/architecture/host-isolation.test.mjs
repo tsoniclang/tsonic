@@ -513,7 +513,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "text-readers.ts", "text-read-scalars.ts", ...Array.from({ length: 10 }, (unusedValue, position) => `text-read-${position}.ts`),
       ...Array.from({ length: 14 }, (unusedValue, position) => `text-read-syntax-${position}.ts`)].map(name => `${host}/ir-hir/${name}`),
     ...["index.ts", "print.ts", "parse.ts", "text-layouts.ts", "text-construction.ts", "text-syntax-construction.ts",
-      "argument-operation.ts", "bound-type-image.ts", "class-construction.ts", "text-class-construction.ts", "verify-construction.ts",
+      "argument-operation.ts", "bound-type-image.ts", "class-construction.ts", "text-class-construction.ts", "verify-construction.ts", "verify-interface-view.ts",
       "text-model.ts", "text-body.ts", "text-iterator.ts", "text-phase-values.ts", "text-phase-declarations.ts", "text-type-values.ts",
       "text-rule-decisions.ts", "text-rule-inputs.ts", "text-captures.ts", "text-causes.ts", "text-memory.ts", "text-syntax-values.ts",
       "text-syntax-statements.ts", "text-syntax-types.ts", "text-syntax-jsx.ts", "text-syntax-docs.ts",

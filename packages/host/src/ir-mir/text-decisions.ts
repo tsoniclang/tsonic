@@ -378,12 +378,12 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
     field("root", () => sourceWire, value => value.root, root =>
       field("path", () => vector(() => selectorWire), value => value.path, path => finish(() => ({ root, path })))));
 
-  const conversionWire = literals(["numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly"]);
+  const conversionWire = literals(["numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly", "interface-view"]);
 
   const correspondence = record<CorrespondenceStep>("CorrespondenceStep", () =>
     field("from", () => componentWire, value => value.from, from =>
       field("to", () => componentWire, value => value.to, to =>
-        field("rule", () => literals(["identity", "numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly"]), value => value.rule, rule =>
+        field("rule", () => literals(["identity", "numeric", "literal-fit", "absence", "union-injection", "shape", "callable", "readonly", "interface-view"]), value => value.rule, rule =>
           field("premises", () => vector(() => numberWire), value => value.premises, premises => finish(() => ({ from, to, rule, premises })))))));
 
   const proof = record<EmbeddingProof>("EmbeddingProof", () =>
@@ -503,7 +503,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         field("component", () => nullable(() => numberWire), value => value.component, component =>
           field("from", () => typeWire, value => value.conversion.from, from =>
             field("to", () => typeWire, value => value.conversion.to, to =>
-              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection"]),
+              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection","interface-view"]),
                 value => value.conversion.kind, kind => finish(() => ({
                   kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                 })))))))));

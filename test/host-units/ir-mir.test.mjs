@@ -153,7 +153,7 @@ async function checkArrayPrefixAdmission(tir, body, start, types, partCount, pre
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const { nodes, cleanup } = sourceNodes(tir, texts, preparationMeter());
+  const { nodes, cleanup } = sourceNodes(tir, texts, preparationMeter(), false);
   const places = placeLocations(body, preparationMeter());
   const target = body.blocks[start.terminator.next];
   assert.ok(target.id > start.id);
@@ -1279,14 +1279,14 @@ test("MIR selected header roots retain their occurrence and exclude separately-o
     flags: [], loc: parameter.loc, kind: "FalseKeyword", tsonic: { type: identities.tyId(1), convertedType: identities.tyId(1),
       conversion: { kind: "identity" }, narrowing: null, evidenceIndex: null, demand: { kind: "always" }, role: "value" } } };
   const source = { ...context.source, params: [parameter] };
-  const { nodes } = control.sourceNodes(source, texts, preparationMeter());
+  const { nodes } = control.sourceNodes(source, texts, preparationMeter(), false);
   assert.equal(nodes.get(parameter.id).node, parameter, "the selected original parameter is an eligible MIR occurrence");
   assert.equal(nodes.get(parameter.name.id).node, parameter.name, "the header's eligible child is retained");
   assert.equal(nodes.has(parameter.initializer.root.id), false, "the separate initializer body is not callable execution");
   assert.equal(nodes.get(parameter.id).bodies.has(initializer), true, "the actual placed initializer identity stays on its header");
-  assert.equal(control.sourceNodes({ ...source, params: [parameter, parameter] }, texts, preparationMeter()).nodes.size, nodes.size,
+  assert.equal(control.sourceNodes({ ...source, params: [parameter, parameter] }, texts, preparationMeter(), false).nodes.size, nodes.size,
     "the same canonical object can be reached twice without a second occurrence");
-  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter)] }, texts, preparationMeter()),
+  assert.throws(() => control.sourceNodes({ ...source, params: [parameter, structuredClone(parameter, false)] }, texts, preparationMeter()),
     /conflicting syntax occurrences/);
 });
 
@@ -1304,7 +1304,7 @@ test("MIR execution occurrences exclude actual unopened checked module declarati
   const [declaration] = body.tir.root.statements.nodes;
   assert.equal(declaration.kind, "checked-declaration");
   assert.equal(declaration.node.kind, "FunctionDeclaration");
-  const { nodes } = control.sourceNodes(body.tir, control.createWireTexts(decisions.createDecisionWires(text.createScalarWires())), preparationMeter());
+  const { nodes } = control.sourceNodes(body.tir, control.createWireTexts(decisions.createDecisionWires(text.createScalarWires())), preparationMeter(), false);
   assert.equal(nodes.get(body.tir.root.id)?.node === body.tir.root, true);
   assert.equal(nodes.has(declaration.node.id), false);
   assert.equal(nodes.has(declaration.node.body.id), false);
@@ -2951,7 +2951,7 @@ for (const kind of ["object", "record"]) test(`MIR ${kind} aggregate and object-
   const { createDecisionWires } = await import("../../packages/host/dist/ir-mir/text-decisions.js");
   const { createScalarWires } = await import("../../packages/host/dist/ir-mir/text.js");
   const texts = createWireTexts(createDecisionWires(createScalarWires()));
-  const sourceIndex = sourceNodes(source, texts, { spent: 0, maximum: 10000, exhausted: false });
+  const sourceIndex = sourceNodes(source, texts, { spent: 0, maximum: 10000, exhausted: false }, false);
   assert.notEqual(sourceIndex, null);
   const fieldFrontier = maximum => {
     const meter = { spent: 0, maximum, exhausted: false };

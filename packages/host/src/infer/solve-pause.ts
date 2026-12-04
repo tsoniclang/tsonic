@@ -1,7 +1,7 @@
 import type { Diagnostic, ErrorValue, UnitAnswerPosition, UnitDiagnostic, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, NodeId, NodeRef, Origin } from "../ids/contract.js";
-import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
+import type { AtomicContribution, AuthoredExecutableOffers, BoundMethodCallee, CheckedConstruction, ClassHeritageRequest, ClassInterfaceRequest, Constraint, ConstraintDecision, ConstraintSet, DefaultConstraint, FinalVariable, InferenceGroup,
   ConstructionEvidence, InferenceValue, InferenceVariable, IteratorCallRequest, IteratorResultRequest, MemberRuleNeed, ProtocolConstraint, RecordedCheck, VariableBound } from "../ir-infer/contract.js";
 import type { BindingScope, BindingVector, MemberInventory, SignatureRequest } from "../ir-types/contract.js";
 
@@ -113,6 +113,7 @@ export interface OfferSolvePause<Suspension> {
 
 export type ClassSelectionSolveRequest = Extract<OfferRequest, { readonly kind: "form-cut" }>
   | { readonly kind: "heritageOf"; readonly request: ClassHeritageRequest }
+  | { readonly kind: "classInterfaceOf"; readonly request: ClassInterfaceRequest }
   | { readonly kind: "construction-signature"; readonly request: SignatureRequest };
 
 export interface ClassSelectionSolvePause<Suspension> {

@@ -129,6 +129,15 @@ function verifyReferenceCopies(body: MirBody, copies: ReadonlyMap<LocalId, Refer
 type ReferenceProducer = ReferenceCopy["statement"] | Call | ClassAllocation;
 export type LocalReferenceProducers = ReadonlyMap<LocalId, ReferenceProducer | null>;
 
+export function interfaceReferenceOperand(value: ReferenceCopy["statement"]["value"], to: TyId): MirOperand | null {
+  if (value.kind !== "convert" || value.to !== to || value.operation.decision.kind !== "selected"
+    || value.operation.decision.execution.kind !== "pure") return null;
+  const operation = value.operation.decision.operation;
+  return operation.kind === "conversion" && operation.to === to && operation.embedding.kind === "conversion"
+    && operation.embedding.conversion === "interface-view" && operation.embedding.check.kind === "none"
+    ? value.operand : null;
+}
+
 export function caughtValueKind(deps: BodyRoundDeps, input: BodyRoundInput, local: MirLocal): "reference" | null | DataflowStop {
   const admit = chargeWork(deps.account, 2);
   if (admit !== null) return admit;
@@ -157,7 +166,8 @@ export function localReferenceProducers(body: MirBody, account: DataflowAccount)
       if (growth !== null) return growth;
     }
     const producer = previous === undefined && typeof destination !== "string" && (destination.kind === "call" || destination.kind === "class-allocate"
-      || destination.kind === "assign" && destination.value.kind === "use" && destination.value.operand.kind === "place")
+      || destination.kind === "assign" && (destination.value.kind === "use" && destination.value.operand.kind === "place"
+        || interfaceReferenceOperand(destination.value, local.storage)?.kind === "place"))
       ? destination : null;
     producers.set(id, producer);
     return null;
@@ -197,6 +207,19 @@ export function localReferenceProducerKind(deps: BodyRoundDeps, input: BodyRound
     if (callee === undefined || callee !== statement.callee.resolution || callee.decision.result !== local.storage)
       return { kind: "complete", value: null };
     return deps.sourceResultHolding(account, callee);
+  }
+  const converted = interfaceReferenceOperand(statement.value, local.storage);
+  if (converted?.kind === "place") {
+    const fields = chargeWork(account, 5);
+    if (fields !== null) return fields;
+    const place = input.mir.places[statement.place];
+    const operand = input.mir.places[converted.place];
+    const operation = statement.value.kind === "convert" ? statement.value.operation.decision.operation : null;
+    if (deps.nativeFacts.interfaceReferenceView !== "preserve-reference" || operand === undefined
+      || operation?.kind !== "conversion" || operand.storage !== operation.from
+      || place?.base.kind !== "local" || place.base.local !== local.id || place.storage !== local.storage)
+      return { kind: "complete", value: null };
+    return { kind: "complete", value: "reference" };
   }
   if (statement.value.kind !== "use"
     || statement.value.operand.kind !== "place") return { kind: "complete", value: null };

@@ -2,7 +2,7 @@ import type { Cause, Diagnostic, ErrorValue, Result, UnitAnswerPosition, UnitReq
 import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
-  AppliedAccessorSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
+  AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
   BodyTyping, CallOfferPressure, CaptureRow, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep,
@@ -18,7 +18,7 @@ import { bindingDefaultOf, checkedVoidCompletion, isClassStaticInitializer, isLa
 import { bodyCaptureModes } from "./captures.js";
 import { issueMemberSolve, takeClassSelectionSolve, takeIteratorSolve, takeMemberSolve, takeOfferSolve } from "./solve-pause.js";
 import { selectAuthoredCall } from "./authored-call.js";
-import { selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
+import { completeGroupArguments, selectAppliedClass, selectConstructionTarget } from "./construction-target.js";
 import { selectIteration } from "./iterator-selection.js";
 import type { Enumerated, Reached, SolveFrame, StorageDependencies } from "./solve-pause.js";
 import { planStorageDependencies, retireStorageVertex, updateStorageWait } from "./storage-dependencies.js";
@@ -54,8 +54,9 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
     const pending = takeClassSelectionSolve(deps, paused);
     const answer = answers[0];
     if (answers.length !== 1 || answer === undefined
-      || (answer.kind !== "construction-signature" && answer.kind !== "heritageOf") || answer.kind !== paused.requests[0].kind)
-      return callerDefect(RESUME, "class selection must receive its actual next heritage or signature answer");
+      || (answer.kind !== "construction-signature" && answer.kind !== "heritageOf" && answer.kind !== "classInterfaceOf")
+      || answer.kind !== paused.requests[0].kind)
+      return callerDefect(RESUME, "class selection must receive its actual next lexical answer");
     return pending.resume(answer);
   }
   if (paused.kind === "offer") {
@@ -71,7 +72,7 @@ export const resumeSolveGroup: ResumeSolveGroup = (deps, paused, answers) => {
   const bodies: BodyTyping[] = [];
   for (const [index, answer] of answers.entries()) {
     const request = present(paused.requests[index], "the actual signature request");
-    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf"
+    if (answer.kind === "membersOf" || answer.kind === "memberTypeOf" || answer.kind === "accessorArm" || answer.kind === "heritageOf" || answer.kind === "classInterfaceOf"
       || answer.kind === "construction-signature" || answer.kind === "iterator-call" || answer.kind === "iterator-result" || request.kind !== answer.kind)
       return callerDefect(RESUME, "the signature answer must retain its actual request arm");
     const body = present(paused.group.bodies[index], "the actual signature's body");
@@ -449,6 +450,11 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       }, complete, failure => refused(...frame.diagnostics, ...failure.diagnostics));
     }
     const evaluated = evaluate(frame, item, reads);
+    const earned = (): readonly Diagnostic[] => {
+      const diagnostics = frame.diagnostics;
+      frame.diagnostics = [];
+      return diagnostics;
+    };
     if (evaluated.kind === "inherited-member-pressure") {
       const owned = item;
       return evaluated.start(() => {
@@ -465,11 +471,9 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
       if (reached.kind !== "construct") return ruleDefect("constructor pressure belongs to its actual source construction");
       const owned = item;
       return selectConstructionTarget(frame.deps, reached.constraint.occurrence, reached.origin, unit, reached, reached.bindings,
-        () => {
-          const earned = frame.diagnostics;
-          frame.diagnostics = [];
-          return earned;
-        }, target => finishContribution(frame, task.index, owned, evaluated.complete(target), null, target) ?? continueSolve(frame, position + 1));
+        earned, target => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+          () => reached.bindings, earned, evaluated.complete(target), result =>
+            finishContribution(frame, task.index, owned, result, null, target) ?? continueSolve(frame, position + 1)));
     }
     if (evaluated.kind === "call-offer-pressure") {
       const reached = item.reached;
@@ -477,11 +481,17 @@ function continueSolve<State>(frame: Frame<State>, start: number): Step<State> {
         return ruleDefect("authored offer pressure must belong to its actual direct call");
       const owned = item;
       return selectAuthoredCall(frame.deps, reached.authored, evaluated, reached.constraint.occurrence, reached.origin, unit,
-        () => {
-          const earned = frame.diagnostics;
-          frame.diagnostics = [];
-          return earned;
-        }, result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+        earned, (selection, next) => completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+          () => reached.scope, earned, selection, next),
+        result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
+    }
+    if (evaluated.kind === "interface-argument") {
+      const reached = item.reached;
+      const owned = item;
+      if (reached.kind !== "call") return ruleDefect("interface argument pressure must belong to its actual call");
+      return completeGroupArguments(frame.deps, reached.constraint.occurrence, reached.origin, unit,
+        () => reached.scope, earned, evaluated,
+        result => finishContribution(frame, task.index, owned, result, null) ?? continueSolve(frame, position + 1));
     }
     if (evaluated.kind === "paused") return pauseMember(frame, evaluated, position, task.index, item, null);
     const result = evaluated.kind === "done" ? contributionOf(evaluated.value) : evaluated;
@@ -692,7 +702,7 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
 }
 
 function evaluate<State>(frame: Frame<State>, item: Enumerated,
-  reads: readonly FinalVariable[]): MemberStep<State> | Result<ContributionOutcome | DetectedFlowContribution>
+  reads: readonly FinalVariable[]): MemberStep<State> | ArgumentSelection<ContributionOutcome> | Result<DetectedFlowContribution>
   | CallOfferPressure | ConstructionTargetPressure | InheritedMemberPressure<State> {
   const { deps, unit } = frame;
   const common = { contribution: item.contribution, candidates: item.set.candidates, evidence: item.reached.evidence, reads };

@@ -4164,6 +4164,15 @@ export type CheckedClassBaseSourceOf = <Value, Stop extends object>(
     readonly base: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Value;
   },
 ) => Value | Stop;
+
+export type CheckedClassInterfaceSourcesOf = <Stop extends object>(
+  owner: ClassDeclaration<CheckedPhase> | ClassExpression<CheckedPhase>,
+  read: {
+    readonly admit: () => Stop | null;
+    readonly invalid: (role: "clause" | "interfaces" | "operand") => Stop;
+    readonly visit: (clause: HeritageClause<CheckedPhase>, operand: ExpressionWithTypeArguments<CheckedPhase>) => Stop | null;
+  },
+) => Stop | null;
 export interface CheckedClassCallQualifier {
   readonly node: NodeId;
   readonly sequenceTerminal: NodeId | null;
@@ -4227,6 +4236,10 @@ export type CheckedClassReceiverOwnerOf = (
 export type CheckedSourceObjectHoldingOf = (body: HirBody, local: LocalRef, storage: TyId,
   read: CheckedSourceObjectRead,
 ) => "reference" | "reference-optional" | null;
+
+export type CheckedInterfaceFormalOf = (body: HirBody, local: LocalRef, storage: TyId,
+  read: CheckedSourceObjectRead,
+) => boolean;
 
 export type CheckedSourceResultHoldingOf = (declaration: HirNode, endpoint: HirCallableEndpoint, result: TyId,
   read: CheckedSourceObjectRead,

@@ -248,8 +248,14 @@ export type ReadLexicalTypeSupport = <Stop extends TypeTableAdmissionStop>(table
 export type RigidBindings = (scope: BindingScope) => BindingVector;
 
 export type PrepareClassBindings = <Stop extends object>(caller: BindingVector, scopeOf: (definition: DefId) => BindingScope,
-  admit: (work?: number, entries?: number) => Stop | null, invalid: (message: string) => never) =>
+  admit: (work?: number, entries?: number) => Stop | null, invalid: (message: string) => Stop) =>
   (instance: TyId, definition: DefId, arguments_: readonly TyId[]) => BindingVector | Stop;
+
+export type VisitNominalInstanceDeclarations = <Stop extends object>(term: TypeTerm | undefined,
+  admit: (work: number) => Stop | false | null, visit: (definition: DefId) => boolean | Stop) => boolean | Stop;
+
+export type SameNominalInstanceOwner = <Stop extends object>(left: TypeTerm | undefined, right: TypeTerm,
+  admit: (work: number) => Stop | null) => boolean | Stop;
 
 export type ProjectBindingScope = <Stop extends object>(vector: BindingVector, scope: BindingScope,
   admit: (work: number, entries: number) => Stop | null) =>

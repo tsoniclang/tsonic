@@ -24,7 +24,7 @@ import type { AssignedState } from "./storage.js";
 import { prepareCallCaptures } from "./captures.js";
 import { noCallBoundaries, noCallBoundary, openCallTransport } from "./open-calls.js";
 import { bodyFrontier, inlineTupleSlots, isFieldInitialization, staticCells, readSlot, rootSlot } from "./places.js";
-import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
+import { caughtValueKind, projectionEffects as createProjectionEffects, heldProjections, interfaceReferenceOperand, localReferenceProducerKind, localReferenceProducers } from "./projection-effects.js";
 import type { LocalReferenceProducers } from "./projection-effects.js";
 import { bindCompletionProjections, bindReceiverProjections, finishCompletionProjections, joinCompletionFields, projectedFields } from "./projected-fields.js";
 import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./projected-fields.js";
@@ -234,7 +234,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         hasOptional ||= projections.includesAbsence;
         if (projections.optionalValues?.has(local.id) === true) kind = "reference-optional";
       }
-      if (kind === null && (storage.kind === "shape" || storage.kind === "optional"
+      if (kind === null && (storage.kind === "shape" || storage.kind === "optional" || storage.kind === "merged-interface"
         || storage.kind === "declared" && storage.facet === "instance" || storage.kind === "intrinsic" && storage.intrinsic === "unknown")) {
         if (referenceProducers === null) {
           const prepared = localReferenceProducers(mir, account);
@@ -247,7 +247,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const producer = localReferenceProducerKind(deps, input, readySource, offered, local);
         if (producer.kind !== "complete") return producer;
         kind = producer.value;
-        if (kind !== null && (offered?.kind === "call" || offered?.kind === "class-allocate")) {
+        if (kind !== null && (offered?.kind === "call" || offered?.kind === "class-allocate"
+          || offered?.kind === "assign" && interfaceReferenceOperand(offered.value, local.storage) !== null)) {
           const retained = chargeResultEntries(account, objectValues === null ? 2 : 1);
           if (retained !== null) return retained;
           objectValues ??= new Map();

@@ -368,6 +368,8 @@ export const verifyValueEndpoints = (body: TirBody, node: TirNode, emit: TirOccu
     const embedding = conversion.kind === "backed-convert" ? conversion.embedding : operation.kind === "conversion" ? operation.embedding : null;
     if (embedding !== null && embedding.kind !== "conversion")
       emit("conversion-carried", node, "a carried-out conversion states a conversion embedding");
+    if (embedding?.kind === "conversion" && embedding.conversion === "interface-view")
+      emit("conversion-carried", node, "an interface view belongs to its selected receiving formal, not an independent value conversion");
     if (decision.operands.length !== 1 || decision.operands[0] !== value.type ||
       operation.kind === "conversion" && operation.from !== value.type) {
       emit("conversion-source", node, "conversion does not retain its value source endpoint");
@@ -898,6 +900,9 @@ export const verifyOperationShape = (operation: TypedOperation, node: TirNode, e
   if (identity.kind === "conversion" && (decision.operands.length !== 1 || decision.operands[0] !== identity.from || decision.result !== identity.to)) {
     emit("operation-type", node, "conversion operation does not retain its explicit operand and result endpoints");
   }
+  if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "interface-view"
+    && node.kind !== "CallExpression" && node.kind !== "NewExpression")
+    emit("conversion-carried", node, "an interface view belongs to its actual invocation and receiving formal");
 };
 
 function caseCarrier(table: TypeTable, type: TyId) {
