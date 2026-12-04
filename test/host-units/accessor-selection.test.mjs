@@ -261,7 +261,7 @@ for (const [access, sourceText] of accesses) {
     assert.ok(graph);
     const verify = facts => verifyFacts(facts, graph, analysis.value.verification, createAccount(input.limits.dataflow));
     assert.deepEqual(verify(decoded.value), { kind: "complete", violations: [] });
-    const boundaries = decoded.value.arena.producers.filter(row => row.kind === "call-completion" && row.callee.kind === "accessor");
+    const boundaries = decoded.value.arena.producers.filter(row => row.kind === "open-call-result" && row.callee.kind === "accessor");
     const [getter, setter] = boundaries;
     assert.deepEqual(boundaries.map(row => row.callee.role), roles);
     assert.equal(getter.at.node, setter.at.node);
@@ -492,6 +492,82 @@ test("discarding an expression still requires its reached accessor effects", () 
     assert.equal(skipped.kind, "complete");
     assert.equal(skipped.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === successor.id), true, expression);
   }
+});
+
+test("a native string key retains its immutable value through the actual call without allocating", async () => {
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { parseSummary, printSummary, verifySummary } = await import("../../packages/host/dist/ir-facts/index.js");
+  const { conditionRefusal } = await import("./fixtures/facts-verification.mjs");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Box {
+      constructor(public held: boolean) {}
+      get value(): boolean { return this.held; }
+    }
+    function key(): "value" { return "value"; }
+    export function run(flag: boolean): boolean { return new Box(flag)[key()]; }
+  `, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok");
+  const analysis = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analysis.kind, "ok");
+  const summaries = [...analysis.value.summaries.values()].map(row => row.value);
+  const owner = name => summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(`;${name}]`));
+  const key = owner("key");
+  const caller = owner("run");
+  assert.ok(key && caller);
+  const produced = key.arena.producers[key.arena.boundProducers[key.arena.origins[key.result].producers[0]].producer];
+  assert.deepEqual([produced.kind, produced.path, produced.text], ["immutable-string", null, "value"]);
+  const graph = analysis.value.verification.mirBody(caller.key.execution.instance);
+  const facts = [...analysis.value.facts.values()].find(row => row.execution.instance.body === caller.key.execution.instance.body);
+  const call = graph.blocks.find(row => row.terminator.kind === "call" && row.terminator.callee.kind === "direct");
+  assert.ok(call && facts);
+  assert.equal(call.terminator.destination, null);
+  assert.equal(graph.blocks[call.terminator.next].terminator.callee.role, "getter");
+  const invocation = facts.origins.invocations.find(row => row.point.block === call.id);
+  assert.ok(invocation);
+  const returned = facts.arena.origins[invocation.alternatives[0].result];
+  const forwarded = facts.arena.producers[facts.arena.boundProducers[returned.producers[0]].producer];
+  assert.deepEqual([forwarded.kind, forwarded.at, forwarded.exit], ["immutable-call-result", call.terminator.tir, "return"]);
+  assert.equal(key.arena.producers.some(row => row.kind === "allocation"), false);
+  const verify = (summary, verification = analysis.value.verification) => verifySummary(summary, verification,
+    { account: createAccount(input.limits.dataflow), conditionRefusal });
+  for (const [summary, producer, forged] of [[key, produced, { text: "other" }],
+    [caller, forwarded, { kind: "created-call-result" }]]) {
+    const decoded = parseSummary(printSummary(summary));
+    assert.equal(decoded.kind, "parsed");
+    assert.deepEqual(verify(decoded.value), { kind: "complete", violations: [] });
+    const crossed = { ...decoded.value, arena: { ...decoded.value.arena, producers: decoded.value.arena.producers.map(row =>
+      row.id === producer.id ? { ...row, ...forged } : row) } };
+    const rejected = verify(crossed);
+    assert.equal(rejected.kind, "complete");
+    assert.equal(rejected.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
+    const missing = verify(decoded.value, { ...analysis.value.verification, arenaOf: () => null });
+    assert.equal(missing.kind, "complete");
+    assert.equal(missing.violations.some(row => row.rule === "summary-finite" && row.site.producer === producer.id), true);
+  }
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  assert.equal(published.value.index.summaries.some(row => row.arena.producers.some(producer => producer.kind === "immutable-call-result")), true);
+});
+
+test("a native string call can return its held argument or an immutable literal without claiming either is allocated", () => {
+  const input = analysisInput(fixture, "sdk-minimal", `
+    function key(flag: boolean, held: string): string { if (flag) return held; return "value"; }
+    export function run(flag: boolean, held: string): string { return key(flag, held); }
+  `, ["run"]);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  const returned = published.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body.includes(";run]"));
+  assert.ok(returned);
+  const choices = returned.arena.origins[returned.result];
+  assert.equal(choices.kind, "complete");
+  assert.equal(choices.includesAbsence, false);
+  const kinds = choices.producers.map(id => returned.arena.producers[returned.arena.boundProducers[id].producer].kind).sort();
+  assert.deepEqual(kinds, ["immutable-call-result", "parameter"]);
+  assert.equal(returned.completionCells.length, 0);
 });
 
 test("a named bracket accessor evaluates the actual key once between its receiver and getter", () => {

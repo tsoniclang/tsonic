@@ -1227,13 +1227,18 @@ const projection: Decode<Projection> = (state, input) => then(label(input, ["fie
       finishRecord<Projection>(state, values, { kind: "deref" }));
   }
 });
-const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","parameter","receiver","capture","local","shared","cell-content","suspension-input","call-completion"]), kind => {
+const producer: Decode<Producer> = (state, input) => then(label(input, ["allocation","immutable-string","parameter","receiver","capture","local","shared","cell-content","suspension-input","created-call-result","immutable-call-result","open-call-result"]), kind => {
   switch (kind) {
     case "allocation": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
       then(readField(state, values, "at", site), at =>
         finishRecord<Producer>(state, values, { kind, id, path, at })))));
+    case "immutable-string": return then(fields(state, input, kind), values =>
+      then(readField(state, values, "id", producerIdentity), id =>
+      then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
+      then(readField(state, values, "text", scalarString), text =>
+        finishRecord<Producer>(state, values, { kind, id, path, text })))));
     case "parameter": case "capture": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
@@ -1265,7 +1270,7 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "at", nodeRef), at =>
       then(readField(state, values, "channel", (state, input) => literal(state, input, ["sent","return","thrown"])), channel =>
         finishRecord<Producer>(state, values, { kind, id, path, at, channel }))))));
-    case "call-completion": return then(fields(state, input, kind), values =>
+    case "created-call-result": case "immutable-call-result": case "open-call-result": return then(fields(state, input, kind), values =>
       then(readField(state, values, "id", producerIdentity), id =>
       then(readField(state, values, "path", (state, input) => nullable(state, input, path)), path =>
       then(readField(state, values, "at", nodeRef), at =>
@@ -1282,7 +1287,7 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
                 case "accessor": return then(readField(state, callee, "role", (state, input) => literal(state, input, ["getter", "setter"])), role =>
                   then(readField(state, callee, "definition", definition), definition =>
                   then(readField(state, callee, "block", block), position =>
-                  then(finishRecord(state, callee, { kind: calleeKind, role, definition, block: position } satisfies Extract<Producer, { kind: "call-completion" }>["callee"]),
+                  then(finishRecord(state, callee, { kind: calleeKind, role, definition, block: position } satisfies Extract<Producer, { kind: typeof kind }>["callee"]),
                     selected => finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: selected })))));
               }
             }))))))));

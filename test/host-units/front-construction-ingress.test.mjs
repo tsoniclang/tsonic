@@ -255,10 +255,10 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
   const { checkActualBodyRoundCuts } = await import("./fixtures/body-round-cuts.mjs");
   const reached = await checkActualBodyRoundCuts(async () => {
     const cases = [
-      ["fresh", "", "new Cell()", ["call-completion"]],
+      ["fresh", "", "new Cell()", ["created-call-result"]],
       ["borrowed", "", "other", ["parameter"]],
       ["mixed", "function choose(other:Cell, fresh:boolean):Cell { if (fresh) return new Cell(); return other; }",
-        "choose(other, fresh)", ["call-completion", "parameter"]],
+        "choose(other, fresh)", ["created-call-result", "parameter"]],
     ];
     for (const [name, declaration, expression, expected] of cases) {
       const input = analysisInput(fixture, "sdk-minimal", `
@@ -292,16 +292,16 @@ test("placed class reference results distinguish fresh, borrowed and mixed origi
       assert.ok(write, name);
       const stored = projected(facts.arena, write.values[0].origins);
       assert.deepEqual(stored.map(row => row.kind).sort(), expected, name);
-      const created = stored.find(row => row.kind === "call-completion");
+      const created = stored.find(row => row.kind === "created-call-result");
       if (name !== "borrowed") {
         assert.deepEqual(created.at, call.tir);
         assert.deepEqual(created.callee, { kind: "direct", definition: initializer.tir.owner });
-      } else assert.equal(facts.arena.producers.some(row => row.kind === "call-completion"), false);
+      } else assert.equal(facts.arena.producers.some(row => row.kind === "created-call-result"), false);
       const summary = index.summaries.find(row => row.key.kind === "body"
         && instanceKey(row.key.execution.instance) === instanceKey(caller.instance));
       const returned = projected(summary.arena, summary.result);
       assert.deepEqual(returned.map(row => row.kind).sort(), expected, name);
-      assert.deepEqual(returned.find(row => row.kind === "call-completion"), created, name);
+      assert.deepEqual(returned.find(row => row.kind === "created-call-result"), created, name);
     }
   }, ({ tir }) => tir.root.kind === "Block" && tir.root.statements.nodes[0]?.kind === "VariableStatement");
   assert.equal(reached.length, 3);

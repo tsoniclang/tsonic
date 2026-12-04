@@ -1251,8 +1251,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     [{ kind: "receiver" }, "receiver(id=producer:0, path=null)"],
     [{ kind: "shared", definition: definitions.f, path: 0 }, `shared(id=producer:0, path=path:0, definition=def:"${definitions.f}")`],
     ...["sent", "return", "thrown"].map(channel => [{ kind: "suspension-input", at: nodeRef(1), channel }, `suspension-input(id=producer:0, path=null, at=${nodeText(1)}, channel="${channel}")`]),
-    [{ kind: "call-completion", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } }, `call-completion(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=direct(definition=def:"${definitions.callee}"))`],
-    [{ kind: "call-completion", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } }, `call-completion(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=indirect())`],
+    [{ kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } }, `created-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=direct(definition=def:"${definitions.callee}"))`],
+    [{ kind: "open-call-result", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } }, `open-call-result(id=producer:0, path=null, at=${nodeText(1)}, exit="return", callee=indirect())`],
   ];
   for (const [row, expected] of producerTexts) await arenaTextCase(`producer transport ${expected}`, "producers", [{ id: 0, path: null, ...row }], [expected]);
   const fullIdentity = { ...libraryIdentity, module: { ...libraryIdentity.module, packageName: "@fixture/facts" }, memberId: "field", signatureId: "call" };
@@ -2536,7 +2536,7 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const initializedSummary = () => {
     const input = summary(); const supplied = setup(); knownCallbacks(input, supplied);
     input.arena.cells = [cell(0), cell(1)];
-    input.arena.producers.push({ id: 1, path: null, kind: "call-completion", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } });
+    input.arena.producers.push({ id: 1, path: null, kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } });
     input.arena.boundProducers.push({ id: 1, producer: 1, bindings: emptyBindings(), context: 0 });
     supplied.scopeRows.summary.push(emptyScope());
     const subject = input.callbacks[0].subject;
@@ -3241,12 +3241,12 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
     violation("bindings-complete", arenaSite("bound-producer", "producer", 0), "The complete lexical binding scope must resolve in the supplied declaration inventory."),
   ]);
   await factOpposite("an indirect producer retains its actual anonymous source scope without inventing a declaration", (input, supplied) => {
-    input.arena.producers[0] = { id: 0, path: null, kind: "call-completion", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } };
+    input.arena.producers[0] = { id: 0, path: null, kind: "open-call-result", exit: "return", at: nodeRef(1), callee: { kind: "indirect" } };
     supplied.scopeRows.body = [emptyScope()];
   }, input => { input.arena.producers[0].at.node = 99; },
   [violation("relational-site-resolves", nodeSite(99), "A relational site must retain an existing qualified source occurrence.")]);
   await factOpposite("a direct producer retains its actual callee declaration scope", input => {
-    input.arena.producers[0] = { id: 0, path: null, kind: "call-completion", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } };
+    input.arena.producers[0] = { id: 0, path: null, kind: "created-call-result", exit: "return", at: nodeRef(1), callee: { kind: "direct", definition: definitions.callee } };
   }, input => { input.arena.producers[0].callee.definition = definitions.missing; }, [
     violation("producer-resolves", arenaSite("producer", "producer", 0), "A direct call-result producer must retain its actual callee declaration."),
     violation("bindings-complete", arenaSite("bound-producer", "producer", 0), "The complete lexical binding scope must resolve in the supplied declaration inventory."),

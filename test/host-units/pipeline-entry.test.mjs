@@ -7805,7 +7805,7 @@ test("a saved caught operand retains the exact incoming unwind value", async () 
     assert.equal(origin.kind, "complete");
     assert.equal(origin.producers.length, 1);
     const producer = facts.arena.producers[facts.arena.boundProducers[origin.producers[0]].producer];
-    assert.equal(producer.kind, "call-completion");
+    assert.equal(producer.kind, "created-call-result");
     assert.equal(producer.exit, "unwind");
     assert.deepEqual(producer.at, call.tir);
     return producer.id;
@@ -7853,7 +7853,7 @@ test("S-3 publishes the actual caught field and preserves a held payload through
   const bound = facts.arena.boundProducers[application.role.anchor.producer];
   const producer = facts.arena.producers[bound.producer];
   const call = body.mir.blocks.find(row => row.terminator.kind === "call").terminator;
-  assert.deepEqual([producer.kind, producer.exit, producer.at], ["call-completion", "unwind", call.tir]);
+  assert.deepEqual([producer.kind, producer.exit, producer.at], ["created-call-result", "unwind", call.tir]);
   assert.equal(body.mir.blocks.some(row => row.terminator.kind === "throw" && row.terminator.tir.node === rethrow.id
     && row.terminator.operand.place === call.unwind.exception), true);
   const subtraction = body.mir.blocks.flatMap(row => row.statements).find(row => row.kind === "assign" && row.value.kind === "binary").value;
@@ -7911,7 +7911,7 @@ test("a discarded class completion preserves its value and existing-storage effe
   const value = facts.arena.origins[invocation.result];
   assert.equal(value.producers.length, 1);
   const producer = facts.arena.producers[facts.arena.boundProducers[value.producers[0]].producer];
-  assert.deepEqual([producer.kind, producer.exit, producer.at], ["call-completion", "return", call.tir]);
+  assert.deepEqual([producer.kind, producer.exit, producer.at], ["created-call-result", "return", call.tir]);
   const callee = result.value.index.summaries.find(row => row.key.kind === "body"
     && row.key.execution.instance.body === invocation.summary.execution.instance.body);
   assert.equal(callee.contentsOnReturn.some(row => callee.arena.cells[row.target].role.kind === "static"), true);
@@ -7952,7 +7952,7 @@ test("a carried class payload returns the nominal reference written through its 
     assert.equal(value.includesAbsence, false);
     assert.equal(value.producers.length, 1);
     const returned = summary.arena.producers[summary.arena.boundProducers[value.producers[0]].producer];
-    assert.equal(returned.kind, "call-completion");
+    assert.equal(returned.kind, "created-call-result");
     assert.equal(returned.exit, "return");
     assert.deepEqual(returned.at, initializer(expected).tir);
     assert.notEqual(returned.at.node, initializer(other).tir.node);
@@ -8026,7 +8026,7 @@ test("one selected call retains distinct created return and unwind references th
     assert.equal(value.includesAbsence, false);
     assert.equal(value.producers.length, 1);
     const producer = selected.arena.producers[selected.arena.boundProducers[value.producers[0]].producer];
-    assert.equal(producer.kind, "call-completion");
+    assert.equal(producer.kind, "created-call-result");
     assert.equal(producer.exit, exit);
     assert.deepEqual(producer.at, call.tir);
     return producer.id;
@@ -8037,7 +8037,7 @@ test("one selected call retains distinct created return and unwind references th
   const wire = printSummary(selected);
   const decoded = parseSummary(wire);
   assert.equal(decoded.kind, "parsed");
-  assert.notEqual(parseSummary(wire.replace("call-completion(", "call-result(")).kind, "parsed");
+  assert.notEqual(parseSummary(wire.replace("created-call-result(", "call-result(")).kind, "parsed");
   assert.notEqual(parseSummary(wire.replace(', exit="unwind"', "")).kind, "parsed");
   const verify = candidate => verifySummary(candidate, analysis.value.verification,
     { account: createAccount(input.limits.dataflow), conditionRefusal });
@@ -10565,12 +10565,14 @@ test("authored backtick strings without substitutions retain cooked values throu
       instance: { body: tir.body, bindings: tir.bindings } });
     return result;
   };
+  let analysis;
   try {
-    assert.throws(() => analyzeTypedSource(input, ready.value, account),
-      /actual selected non-scalar constant relation/u);
+    analysis = analyzeTypedSource(input, ready.value, account);
   } finally {
     pipelineWiring.lowerMir.lowerToMir = lower;
   }
+  assert.equal(analysis.kind, "ok", JSON.stringify(analysis.diagnostics));
+  const summaries = [...analysis.value.summaries.values()].map(answer => answer.value);
   const types = viewTypes(checked.value.types);
   const module = ready.value.modules.get(input.snapshot.entryPoint);
   const bodyFor = name => {
@@ -10582,6 +10584,15 @@ test("authored backtick strings without substitutions retain cooked values throu
   for (const [name, token, value] of cases) {
     const template = bodyFor(name);
     const quoted = bodyFor(`${name}Quoted`);
+    for (const body of [template, quoted]) {
+      const summary = summaries.find(row => row.key.kind === "body"
+        && row.key.execution.instance.body === body.tir.body && row.key.execution.provided === 0);
+      assert.equal(summary.returns, true, name);
+      const result = summary.arena.origins[summary.result];
+      assert.equal(result.producers.length, 1, name);
+      const producer = summary.arena.producers[summary.arena.boundProducers[result.producers[0]].producer];
+      assert.deepEqual([producer.kind, producer.path, producer.text], ["immutable-string", null, value], name);
+    }
     const leaf = template.tir.root.statements.nodes[0].expression;
     const quotedLeaf = quoted.tir.root.statements.nodes[0].expression;
     const original = checkedModule.tree.statements.nodes.find(row => row.name.text === name).body.statements.nodes[0].expression;

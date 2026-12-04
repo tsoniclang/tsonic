@@ -112,7 +112,7 @@ test("a factory receiver takes its virtual target from the actual returned alloc
   const applied = facts.origins.activations.find(row => row.node === actual.id);
   const bound = facts.arena.origins[facts.arena.contexts[applied.context].receiver].producers[0];
   const producer = facts.arena.producers[facts.arena.boundProducers[bound].producer];
-  assert.equal(producer.kind, "call-completion");
+  assert.equal(producer.kind, "created-call-result");
   assert.deepEqual(producer.at, { body: caller.tir.body, node: callee.id });
 
   const borrowed = analyzeHostProgram(analysisInput(fixture, "sdk-minimal", `
@@ -421,7 +421,7 @@ test("virtual writes use the receiver allocated directly or returned by its actu
       && row.occurrence.point.block === call.id && row.occurrence.source.kind === "application");
     assert.equal(application.role.anchor.kind, "held");
     const bound = facts.arena.boundProducers[application.role.anchor.producer];
-    assert.equal(facts.arena.producers[bound.producer].kind, receiver === "make()" ? "call-completion" : "allocation");
+    assert.equal(facts.arena.producers[bound.producer].kind, receiver === "make()" ? "created-call-result" : "allocation");
   }
 });
 

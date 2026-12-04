@@ -12,10 +12,10 @@ import { memberSelectionKey } from "../ir-tir/index.js";
 import type {
   ArtifactBindings, MemberKey, MemberStorageSelection,
 } from "../ir-types/contract.js";
-import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData } from "../ir-types/index.js";
+import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
-  EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
-  Producer, RelationalArena, RelationalOwner, RelationalSite,
+  CallResultOrigin, EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
+  RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
 
@@ -33,8 +33,7 @@ export const compareNumbers = (left: number, right: number): number => {
   return left < right ? -1 : 1;
 };
 
-type Completion = Extract<Producer, { readonly kind: "call-completion" }>;
-export function completionIdentity(at: NodeRef, exit: Completion["exit"], callee: Completion["callee"]): readonly (string | number | null)[] {
+export function completionIdentity(at: NodeRef, exit: CallResultOrigin["exit"], callee: CallResultOrigin["callee"]): readonly (string | number | null)[] {
   return callee.kind === "accessor" ? [at.body, at.node, exit, callee.kind, callee.definition, callee.role, callee.block]
     : [at.body, at.node, exit, callee.kind, callee.kind === "direct" ? callee.definition : null];
 }
@@ -288,6 +287,44 @@ export const verifyRelationalArena = (
     canonical = context.arenaOf(owner);
     return accountFailure(account);
   };
+  let literalTexts: ReadonlySet<string> | null | undefined;
+  const readLiteralTexts = (): DataflowStop | null => {
+    if (literalTexts !== undefined) return null;
+    const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
+    if (execution === null) { literalTexts = null; return null; }
+    const actual = selectedMirBody(execution, context, account);
+    if (actual.kind !== "complete") return actual;
+    if (actual.value === null) { literalTexts = null; return null; }
+    const allocation = chargeResultEntries(account, 1);
+    if (allocation !== null) return allocation;
+    const texts = new Set<string>();
+    const { constants } = actual.value;
+    const readType = (type: number) => chargeWork(account, 1) === null ? context.types.terms[type] : null;
+    for (let position = 0; position < constants.length; position += 1) {
+      const step = chargeWork(account, 1);
+      if (step !== null) return step;
+      const row = constants[position];
+      if (row === undefined || row.id !== position) continue;
+      const value = row.value;
+      if (value.kind !== "literal" || value.value.kind !== "string") continue;
+      const carrier = nativeCarrierOf(context.types, row.type, readType);
+      const found = carrier.kind === "needs-selected-association" ? readType(carrier.type) : undefined;
+      const stopped = accountFailure(account);
+      if (stopped !== null) return stopped;
+      if (found?.kind !== "string") continue;
+      const field = chargeWork(account, 1);
+      if (field !== null) return field;
+      const text = value.value.value;
+      const width = chargeWork(account, text.length);
+      if (width !== null) return width;
+      if (texts.has(text)) continue;
+      const growth = chargeResultEntries(account, 1);
+      if (growth !== null) return growth;
+      texts.add(text);
+    }
+    literalTexts = texts;
+    return null;
+  };
   const checkSite = (site: RelationalFindingSite): DataflowStop | null => {
     if (site.kind === "declared-site") {
       if (!context.libraryExportExists(site.identity)) {
@@ -361,6 +398,35 @@ export const verifyRelationalArena = (
     let identity: KeyData;
     let allocation: RelationalSiteData | null = null;
     switch (producer.kind) {
+      case "immutable-string": {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const text = producer.text;
+        const width = chargeWork(account, text.length);
+        if (width !== null) return width;
+        identity = text;
+        const setup = readCanonical();
+        if (setup !== null) return setup;
+        const expected = canonical?.producers[index];
+        let same = expected === producer;
+        if (!same && expected?.kind === "immutable-string" && expected.path === null && expected.id === index) {
+          const opening = chargeWork(account, 1);
+          if (opening !== null) return opening;
+          const authored = expected.text;
+          const compare = chargeWork(account, authored.length);
+          if (compare !== null) return compare;
+          same = authored === text;
+        }
+        if (same && producer.path === null) {
+          const read = readLiteralTexts();
+          if (read !== null) return read;
+        }
+        if (!same || producer.path !== null || literalTexts?.has(text) !== true) {
+          const finding = report("producer-resolves", site, "An immutable string producer must name its actual native MIR value in this relational arena.");
+          if (finding !== null) return finding;
+        }
+        break;
+      }
       case "allocation": {
         const work = chargeWork(account, 1);
         if (work !== null) return work;
@@ -417,7 +483,7 @@ export const verifyRelationalArena = (
         identity = [at.body, at.node, producer.channel];
         break;
       }
-      case "call-completion": {
+      case "created-call-result": case "immutable-call-result": case "open-call-result": {
         const work = chargeWork(account, 2);
         if (work !== null) return work;
         const at = producer.at;
@@ -453,13 +519,20 @@ export const verifyRelationalArena = (
         if (previousFindings !== violations.length) break;
         const lookup = readCanonical();
         if (lookup !== null) return lookup;
-        if (canonical === undefined || canonical === null || canonical === arena) break;
+        if (canonical === undefined || canonical === null) {
+          if (producer.kind === "immutable-call-result") {
+            const finding = report("producer-resolves", site, "An immutable call value requires its independently applied completion.");
+            if (finding !== null) return finding;
+          }
+          break;
+        }
+        if (canonical === arena) break;
         const compare = chargeWork(account, 2);
         if (compare !== null) return compare;
         const expected = canonical.producers[index];
         if (expected === producer) break;
         let matches = false;
-        if (expected?.kind === "call-completion" && expected.id === index) {
+        if (expected?.kind === producer.kind && expected.id === index) {
           const qualified = chargeWork(account, 2);
           if (qualified !== null) return qualified;
           const position = expected.at;

@@ -2,7 +2,7 @@ import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { BlockId, OpenBoundaryId, ProducerId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
-import type { AppliedSubject, AppliedSummary, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
@@ -47,7 +47,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     const source = summary.arena.boundaries[reference.boundary];
     const subject = source === undefined ? undefined : summary.arena.producers[source.subject];
     if (source?.id !== reference.boundary || source.kind !== "opaque-invocation" || source.owner !== null
-      || subject?.kind !== "shared" && subject?.kind !== "call-completion")
+      || subject?.kind !== "shared" && subject?.kind !== "open-call-result")
       return bodyFrontier("A call requires the actual subject transport for this open boundary.");
     if (input.mir.bindings.kind !== "instantiated") return bodyFrontier("An executed call retains the caller's actual concrete binding environment.");
     const room = admit(previous === undefined ? 2 : 1, 1)
@@ -61,10 +61,10 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
         if (paid !== null) return paid;
       }
-      const callee: Extract<Producer, { readonly kind: "call-completion" }>["callee"] = selected.kind === "direct"
+      const callee: CallResultOrigin["callee"] = selected.kind === "direct"
         ? { kind: "direct", definition: selected.resolution.decision.api.declaration } : selected.kind === "accessor"
           ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" };
-      producers.push({ id, kind: "call-completion", path: null, at: operation.tir, exit: "return", callee });
+      producers.push({ id, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
       rows = { subject: id, ids: [], mapped: new Map() };
       calls ??= new Map();
       calls.set(operation, rows);

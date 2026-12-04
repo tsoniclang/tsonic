@@ -314,13 +314,14 @@ const producer = (writer: Writer, value: Producer): void => {
     ["path", () => nullable(writer, value.path, item => identity(writer, "path", item))]];
   switch (value.kind) {
     case "allocation": fields.push(["at", () => site(writer, value.at)]); break;
+    case "immutable-string": fields.push(["text", () => scalar(writer, value.text)]); break;
     case "parameter": case "capture": fields.push(["index", () => scalar(writer, value.index)]); break;
     case "receiver": break;
     case "local": fields.push(["local", () => localRef(writer, value.local)]); break;
     case "shared": fields.push(["definition", () => identity(writer, "def", value.definition)]); break;
     case "cell-content": fields.push(["cell", () => identity(writer, "cell", value.cell)], ["phase", () => scalar(writer, value.phase)]); break;
     case "suspension-input": fields.push(["at", () => nodeRef(writer, value.at)], ["channel", () => scalar(writer, value.channel)]); break;
-    case "call-completion": {
+    case "created-call-result": case "immutable-call-result": case "open-call-result": {
       const callee = value.callee;
       fields.push(["at", () => nodeRef(writer, value.at)], ["exit", () => scalar(writer, value.exit)], ["callee", () => record(writer, callee.kind,
         callee.kind === "direct" ? [["definition", () => identity(writer, "def", callee.definition)]]

@@ -1,7 +1,7 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../../dataflow/index.js";
 import { requirePresent, resourceLimitDiagnostic } from "../../diag/index.js";
-import type { BlockId, BoundProducerId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ProjectionPathId, TyId } from "../../ids/contract.js";
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
 import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementFact, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
@@ -13,8 +13,8 @@ import { classConstructionOf } from "../../ir-tir/index.js";
 import { fixedFormalCount, sameInstance } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, BodyRoundResult, BodyRoundValue } from "./contract.js";
 import type { CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } from "./calls.js";
-import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall } from "./created-results.js";
-import { admitCreatedCompletion, createdCompletionSource, isCreatedProducer } from "./created-results.js";
+import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
+import { admitCreatedCompletion, createdCompletionSource, isCalleeValueProducer } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
   hasPhysicalReceiver, isCallError, isLeastCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
@@ -103,6 +103,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const absent = originsId(1);
   const localOrigins: OriginsId[] = [];
   const constantOrigins: OriginsId[] = [];
+  let literalStrings: { readonly constant: ConstId; readonly text: string }[] | null = null;
   const parameterOrigins: OriginsId[] = [];
   const valueEntries: { readonly local: LocalId; readonly role: Extract<MirLocal["role"], { readonly kind: "parameter" | "receiver" }>;
     readonly copied: boolean }[] = [];
@@ -367,10 +368,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return bodyFrontier("BodyAnalysis requires the actual association for every selected captured execution slot.");
   for (const constant of mir.constants) {
     const kind = valueKind(deps, constant.type);
-    if (constant.value.kind === "constant" && constant.value.reference.context === "enum-member") {
+    const stopped = accountFailure(account);
+    if (stopped !== null) return stopped;
+    const materialized = constant.value;
+    if (materialized.kind === "constant" && materialized.reference.context === "enum-member") {
       const stopped = accountFailure(account) ?? chargeWork(account, 1);
       if (stopped !== null) return stopped;
-      const ready = deps.enumValueOf(account, constant.value.reference);
+      const ready = deps.enumValueOf(account, materialized.reference);
       if (ready.kind !== "complete") return ready;
       const value = ready.value;
       if (value === null || value.type !== constant.type || kind !== "primitive"
@@ -379,10 +383,10 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       constantOrigins.push(empty);
       continue;
     }
-    if (constant.value.kind === "observation") {
+    if (materialized.kind === "observation") {
       const stopped = accountFailure(account) ?? chargeWork(account, 1);
       if (stopped !== null) return stopped;
-      const at = constant.value.at;
+      const at = materialized.at;
       if (at.body !== execution.instance.body) return bodyFrontier("An observation operand must belong to the exact executing body.");
       const ready = deps.observationOf(account, execution.instance, at);
       if (ready.kind !== "complete") return ready;
@@ -391,8 +395,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       constantOrigins.push(empty);
       continue;
     }
-    const isAbsence = constant.value.kind === "literal" && constant.value.value.kind === "absence";
-    if (constant.value.kind !== "literal" || kind === null || kind === "reference" || kind === "array-reference"
+    const literal = materialized.kind === "literal" ? materialized.value : null;
+    if (kind === "reference" && literal?.kind === "string") {
+      const reserve = chargeWork(account, 1) ?? chargeResultEntries(account, literalStrings === null ? 3 : 2);
+      if (reserve !== null) return reserve;
+      (literalStrings ??= []).push({ constant: constant.id, text: literal.value });
+      hasReference = true;
+      constantOrigins.push(empty);
+      continue;
+    }
+    const isAbsence = literal?.kind === "absence";
+    if (literal === null || kind === null || kind === "reference" || kind === "array-reference"
       || (isAbsence ? kind !== "absence" && kind !== "primitive-optional" && kind !== "reference-optional"
         : kind === "absence" || kind === "reference-optional")) {
       const stop = accountFailure(account);
@@ -631,6 +644,33 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     contextReferences += references;
     return null;
   };
+  if (literalStrings !== null && buildFacts) {
+    const setup = chargeResultEntries(account, 1);
+    if (setup !== null) return setup;
+    const strings = new Map<string, OriginsId>();
+    for (let position = 0; position < literalStrings.length; position += 1) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const source = requirePresent(literalStrings[position], { owner: "analyses/body", query: null, origin: tir.root.origin,
+        message: "An immutable constant retains its actual admitted MIR row." });
+      const { text, constant } = source;
+      const width = chargeWork(account, text.length);
+      if (width !== null) return width;
+      let origins = strings.get(text);
+      if (origins === undefined) {
+        const growth = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 5);
+        if (growth !== null) return growth;
+        const producer = producerId(producers.length);
+        const bound = boundProducerId(boundProducers.length);
+        origins = originsId(originRows.length);
+        producers.push({ id: producer, path: null, kind: "immutable-string", text });
+        boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+        originRows.push({ id: origins, kind: "complete", producers: [bound], includesAbsence: false });
+        strings.set(text, origins);
+      }
+      constantOrigins[constant] = origins;
+    }
+  }
   const staged = solved.value.arrays;
   const allocationAt = (at: NodeRef): OriginsId | DataflowStop => {
     const growth = bounded("maximumOriginAlternatives", 1) ?? admitRelations(3, 3) ?? chargeResultEntries(account, 6);
@@ -712,17 +752,47 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     }
     return null;
   };
-  const rememberCompleted = (call: Extract<MirTerminator, { readonly kind: "call" }>,
-    ready: Pick<CreatedCompletion<"return" | "unwind">, "exit" | "declaration">,
+  const rememberCompleted = (call: Extract<MirTerminator, { readonly kind: "call" }>, block: BlockId,
+    ready: Pick<CreatedCompletion<"return" | "unwind">, "exit" | "declaration" | "origin">,
     retained: "origin-only" | "existing-index" | "new-index"): BoundProducerId | DataflowStop => {
     const growth = admitRelations(2, 2) ?? chargeResultEntries(account, retained === "origin-only" ? 3 : retained === "new-index" ? 6 : 5);
     if (growth !== null) return growth;
     const producer = producerId(producers.length);
     const bound = boundProducerId(boundProducers.length);
-    producers.push({ id: producer, path: null, kind: "call-completion", at: call.tir, exit: ready.exit,
-      callee: { kind: "direct", definition: ready.declaration } });
+    if (call.callee.kind === "accessor") {
+      const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
+      if (paid !== null) return paid;
+    }
+    producers.push({ id: producer, path: null, kind: ready.origin, at: call.tir, exit: ready.exit,
+      callee: call.callee.kind === "accessor" ? { kind: "accessor", role: call.callee.role, definition: call.callee.endpoint.declaration, block }
+        : { kind: "direct", definition: ready.declaration } });
     boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
     return bound;
+  };
+  let immutableReturns: Map<MirTerminator, CreatedCompletion<"return" | "unwind">> | null = null;
+  let immutableUnwinds: Map<MirTerminator, CreatedCompletion<"return" | "unwind">> | null = null;
+  const immutableOf = (call: MirTerminator, exit: "return" | "unwind") =>
+    (exit === "return" ? immutableReturns : immutableUnwinds)?.get(call);
+  const immutable: ReadImmutableCompletion = (call, point, summary, exit) => {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const existing = exit === "return" ? immutableReturns : immutableUnwinds;
+    const known = immutableOf(call, exit);
+    if (known !== undefined) return known.summary === summary ? { kind: "complete", value: known }
+      : bodyFrontier("An immutable completion keeps its actual selected summary at the same physical call.");
+    if (point.statement !== null || mir.blocks[point.block]?.terminator !== call)
+      return bodyFrontier("An immutable completion requires the actual qualified MIR call point.");
+    const ready = createdCompletionSource(deps, call, summary, exit, "immutable-call-result");
+    if (ready.kind !== "complete") return ready;
+    if (ready.value === null) return { kind: "complete", value: null };
+    const paid = chargeResultEntries(account, existing === null ? 3 : 2);
+    if (paid !== null) return paid;
+    const producer = rememberCompleted(call, point.block, ready.value, "origin-only");
+    if (typeof producer !== "number") return producer;
+    const value: CreatedCompletion<"return" | "unwind"> = { ...ready.value, producer, retainsCells: false, projected: null };
+    if (exit === "return") (immutableReturns ??= new Map()).set(call, value);
+    else (immutableUnwinds ??= new Map()).set(call, value);
+    return { kind: "complete", value };
   };
   if ((arrayLocals !== null || objectValues !== null || hasThrownReference)
     && solved.value.calls !== null && buildFacts) {
@@ -733,16 +803,17 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call") continue;
       if (hasThrownReference && selected.unwinds) {
-        const ready = createdCompletionSource(deps, call, selected, "unwind");
+        const ready = createdCompletionSource(deps, call, selected, "unwind", "created-call-result");
         if (ready.kind !== "complete") return ready;
         if (ready.value !== null) {
-          const producer = rememberCompleted(call, ready.value, createdUnwinds === null ? "new-index" : "existing-index");
+          const producer = rememberCompleted(call, block, ready.value, createdUnwinds === null ? "new-index" : "existing-index");
           if (typeof producer !== "number") return producer;
-          if (call.unwind.kind !== "abort") {
+          const retainsCells = ready.value.origin === "created-call-result" && call.unwind.kind !== "abort";
+          if (retainsCells) {
             const offered = observeCompletion(selected, "unwind");
             if (offered !== null) return offered;
           }
-          (createdUnwinds ??= new Map()).set(block, { ...ready.value, producer, retainsCells: call.unwind.kind !== "abort", projected: null });
+          (createdUnwinds ??= new Map()).set(block, { ...ready.value, producer, retainsCells, projected: null });
         }
       }
       if (call.destination === null) continue;
@@ -754,17 +825,18 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (holding !== null) return holding;
         if (!objectValues.has(destination.local)) continue;
       }
-      const ready = createdCompletionSource(deps, call, selected, "return");
+      const ready = createdCompletionSource(deps, call, selected, "return", "created-call-result");
       if (ready.kind !== "complete") return ready;
       if (ready.value === null) continue;
-      if (!appliesCompletionFields && objectValues?.has(destination.local) === true) {
+      const retainsCells = ready.value.origin === "created-call-result";
+      if (retainsCells && !appliesCompletionFields && objectValues?.has(destination.local) === true) {
         const offered = observeCompletion(selected, "return");
         if (offered !== null) return offered;
       }
-      const producer = rememberCompleted(call, ready.value, createdReturns === null ? "new-index" : "existing-index");
+      const producer = rememberCompleted(call, block, ready.value, createdReturns === null ? "new-index" : "existing-index");
       if (typeof producer !== "number") return producer;
       createdReturns ??= new Map();
-      createdReturns.set(block, { ...ready.value, producer, retainsCells: true, projected: null });
+      createdReturns.set(block, { ...ready.value, producer, retainsCells, projected: null });
     }
   }
   const admitDepth = (depth: number) => bounded("maximumProjectionDepth", depth);
@@ -1026,7 +1098,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   };
   const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
-    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, referenceRead, projectAppliedValue, classAllocations,
+    storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, classAllocations,
     localFields, receiverFields?.value ?? null) : null;
   if (flow !== null && flow.kind !== "complete") return flow;
   let causalNeed: CallError | null = null;
@@ -1529,7 +1601,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         const work = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
         if (work !== null) return work;
         const producer = summary.arena.producers[bound.producer];
-        if (isCreatedProducer(summary, producer)) continue;
+        if (isCalleeValueProducer(summary, producer)) continue;
         const actual = bindIncomingValue(projectAppliedValue, currentFields, terminator, summary, producer, callCaptures, captureOrigins,
           parameterOrigins, receiver, receiverPlace);
         if (typeof actual !== "number") return actual;
@@ -1733,7 +1805,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
               const load = localFields.readPathAt(held, place, identify);
               return load.kind === "complete" ? load.value === "initialized" : load;
             });
-        }, createdReturn, createdUnwind);
+        }, createdReturn, createdUnwind, immutable);
       if (applied.kind !== "complete") return applied;
       const boundary = transport?.forCall(block.id, terminator, summary) ?? noCallBoundary;
       if (typeof boundary !== "function") return boundary;
@@ -1745,8 +1817,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           arena, escapes, retention, copiedEntries, boundary);
       if (captureRetention !== null) return captureRetention;
       let callThrown = empty;
+      const thrownProducer = createdUnwind?.producer ?? immutableOf(terminator, "unwind")?.producer ?? null;
       if (summary.unwinds) {
-        const value = appliedOrigins(deps, values.value, applied.value.thrown, admitUnion, boundary, createdUnwind?.producer ?? null);
+        const value = appliedOrigins(deps, values.value, applied.value.thrown, admitUnion, boundary, thrownProducer);
         if (typeof value !== "number") return value;
         callThrown = value;
       }
@@ -1783,7 +1856,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         unwindAssigned = initialized.value;
         if (flow !== null && cellLocals.length !== 0) {
           const contents = applyExitContents(deps, terminator, applied.value, cellLocals, "unwind", flow.value.exit[block.id], values.value,
-            admitUnion, null, boundary, createdUnwind?.producer ?? null, arena, receiverApplication);
+            admitUnion, null, boundary, thrownProducer, arena, receiverApplication);
           if (contents.kind !== "complete") return contents;
           const collected = collectExitContents(deps, contents.value.origins, localOrigins, contents.value.contents,
             cellLocals, unwindContents, values.value, admitUnion);
@@ -1806,9 +1879,9 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         cellWrites.set(target.cell, joined);
       }
       let callResult = empty;
-      let returnedProducer = createdReturn?.producer ?? null;
+      let returnedProducer = createdReturn?.producer ?? immutableOf(terminator, "return")?.producer ?? null;
       if (terminator.destination === null && applied.value.result.callee.length !== 0) {
-        const ready = createdCompletionSource(deps, terminator, summary, "return");
+        const ready = createdCompletionSource(deps, terminator, summary, "return", "discarded");
         if (ready.kind !== "complete") return ready;
         if (ready.value === null) return bodyFrontier("A discarded reference result retains its actual completed value producer.");
         for (const subject of applied.value.result.callee) {
@@ -1816,7 +1889,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
           if (typeof valid !== "boolean") return valid;
           if (!valid) return bodyFrontier("A discarded reference result retains its exact selected normal completion.");
         }
-        const producer = rememberCompleted(terminator, ready.value, "origin-only");
+        const producer = rememberCompleted(terminator, block.id, ready.value, "origin-only");
         if (typeof producer !== "number") return producer;
         returnedProducer = producer;
       }
@@ -1831,7 +1904,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (descriptor !== null) return descriptor;
         const destination = localDestination === null ? null : rootSlot(mir, localDestination, storageSlots);
         const next = applyExitContents(deps, terminator, applied.value, cellLocals, "return", flow.value.exit[block.id], values.value,
-          admitUnion, destination === null ? null : { local: destination, tracked: false }, boundary, createdReturn?.producer ?? null, arena,
+          admitUnion, destination === null ? null : { local: destination, tracked: false }, boundary, returnedProducer, arena,
           receiverApplication);
         if (next.kind !== "complete") return next;
         currentOrigins = next.value.origins;

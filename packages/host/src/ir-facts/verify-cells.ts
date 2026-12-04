@@ -193,7 +193,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       const allocation = producer?.kind === "allocation" && producer.at.kind === "node" && producer.at.node.kind === "body"
         ? producer.at.node.value : null;
       if (call.callee.kind === "construction") return producer?.path === null && allocation?.body === call.tir.body && allocation.node === call.tir.node;
-      const origin = allocation ?? (producer?.kind === "call-completion" && producer.exit === "return" ? producer.at : null);
+      const origin = allocation ?? (producer?.kind === "created-call-result" && producer.exit === "return" ? producer.at : null);
       if (producer?.path !== null || origin?.body !== call.tir.body) return false;
       for (const block of mir.blocks) {
         const work = chargeWork(account, 1);
@@ -287,7 +287,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
       if (work !== null) return work;
       const bound = validIndex(identity, arena.boundProducers.length) ? arena.boundProducers[identity] : undefined;
       const producer = bound?.id === identity ? arena.producers[bound.producer] : undefined;
-      return producer?.kind === "call-completion" && producer.exit === exit
+      return producer?.kind === "created-call-result" && producer.exit === exit
         && producer.path === null && producer.at.body === call.tir.body && producer.at.node === call.tir.node;
     });
   };
@@ -483,6 +483,10 @@ type ProducerValue = ProducerPart | readonly ProducerPart[];
 function producerValue(account: DataflowAccount, producer: Producer): DataflowResult<ProducerValue> {
   switch (producer.kind) {
     case "receiver": return { kind: "complete", value: null };
+    case "immutable-string": {
+      const read = chargeWork(account, 1);
+      return read ?? { kind: "complete", value: producer.text };
+    }
     case "capture": case "parameter": {
       const read = chargeWork(account, 1);
       return read ?? { kind: "complete", value: producer.index };
@@ -491,7 +495,8 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
       const read = chargeWork(account, 1);
       return read ?? { kind: "complete", value: producer.definition };
     }
-    case "allocation": case "cell-content": case "local": case "call-completion": case "suspension-input": {
+    case "allocation": case "cell-content": case "local": case "created-call-result": case "immutable-call-result":
+    case "open-call-result": case "suspension-input": {
       const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
       if (read !== null) return read;
       if (producer.kind === "allocation") return { kind: "complete", value: relationalSiteData(producer.at) };

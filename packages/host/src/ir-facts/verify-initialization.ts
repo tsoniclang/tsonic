@@ -177,7 +177,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
     const given = producer !== null && (producer.kind === "receiver" || producer.kind === "parameter"
       || producer.kind === "capture" || producer.kind === "shared" || producer.kind === "cell-content");
     if (producer === null || event.kind === "callback" && !given
-      || event.kind === "handle" && !given && (producer.kind !== "call-completion" || producer.exit !== "return")) {
+      || event.kind === "handle" && !given && (producer.kind !== "created-call-result" || producer.exit !== "return")) {
       const stop = report("initialization-subjects-exact", "Completion events retain their actual qualified given callback or handle value subject.");
       if (stop !== null) return stop;
     }
@@ -280,7 +280,7 @@ export function verifyInitialization(summary: Summary, context: FactsVerificatio
     if (point.kind === "completed") {
       const handle = subjectProducer(point.handle, summary.key, summary.arena, context, account);
       if (handle.kind !== "complete") return handle;
-      if (handle.value?.kind !== "call-completion" || handle.value.exit !== "return") {
+      if (handle.value?.kind !== "created-call-result" || handle.value.exit !== "return") {
         const stop = report("initialization-subjects-exact", "A completed point retains its actual qualified call-result handle, not an allocation or type-based guess.");
         if (stop !== null) return stop;
       }
