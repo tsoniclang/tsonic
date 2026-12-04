@@ -3,7 +3,7 @@ import type { DiagnosticIdentity, ErrorValue, Result, UnitAnswerPosition, UnitDi
 import { hostDiagnosticCode } from "../diag/index.js";
 import type { BoundEmbedding, EmbedInput, EmbeddingDecision, FlowRole, QualifiedOptionalDestination, RuleWork } from "../ir-infer/contract.js";
 import type { ExactRational, LiteralTypeValue, TypeComponent, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, optionalValueDomainOf,
+import { admitTypePublicationStep, exactFloat64LiteralFit, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalCompatibilityOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, optionalValueDomainOf,
   readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
 import { at, callerDefect, notDecidedYet, termName } from "./frontier.js";
@@ -69,7 +69,7 @@ export function nativeNumericLiteralFit(deps: RulesDeps, literal: LiteralTypeVal
 }
 
 export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleWork, optionalTarget: QualifiedOptionalDestination | null):
-  "identity" | "integer-to-float" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
+  "identity" | "integer-to-float" | "optional-integer-literal" | "literal-fit" | "absence" | "union-injection" | "incompatible-domain" | "lossy-numeric" | TypePublicationStop | null {
   const stopped = admitTypePublicationStep(work.typeWork, 0);
   if (stopped !== null) return stopped;
   const source = readType(deps.types, from);
@@ -105,13 +105,26 @@ export function embeddingForm(deps: RulesDeps, from: TyId, to: TyId, work: RuleW
   const text = source.kind === "string" ? from
     : source.kind === "literal" && source.value.kind === "string" ? source.base : null;
   const integer = source.kind === "primitive" && isNativeIntegerPrimitive(source.primitive) ? from : null;
-  if (!absent && boolean === null && number === null && text === null && integer === null) return null;
+  const integerLiteral = source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
+  if (!absent && boolean === null && number === null && text === null && integer === null && !integerLiteral) return null;
   if (absent && target.kind === "primitive" && target.primitive === "bool") return "incompatible-domain";
   if (target.kind !== "optional") return null;
   const domain = optionalValueDomainOf(target, value => readType(deps.types, value));
   if (domain.kind !== "optional-value") return null;
   if (absent) return "absence";
-  if (isNativeIntegerPrimitive(domain.payload)) return integer === domain.present ? "union-injection" : null;
+  if (isNativeIntegerPrimitive(domain.payload)) {
+    if (integer === domain.present) return "union-injection";
+    if (!integerLiteral) return null;
+    let stop: TypePublicationStop | null = null;
+    const fit = nativeOptionalIntegerLiteralFitOf(viewTypes(deps.types), from, to, deps.selectedNativeFacts,
+      type => type === from ? source : type === to ? target : readType(deps.types, type),
+      (steps, retained) => (stop ??= admitTypePublicationStep(work.typeWork, steps, retained)) === null);
+    if (stop !== null) return stop;
+    if (fit.kind === "compatible") return "optional-integer-literal";
+    if (fit.kind === "incompatible") return "lossy-numeric";
+    if (fit.kind === "needs-selected-evidence") return null;
+    return callerDefect("an optional integer literal requires its actual native destination and owning admission", null);
+  }
   if (domain.payload === "float64" && numericLiteral !== null && number === domain.present && !fitsFloat64(deps, numericLiteral)) return null;
   return (domain.payload === "boolean" ? boolean : domain.payload === "float64" ? number : text) === domain.present
     ? "union-injection" : null;

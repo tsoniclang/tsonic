@@ -107,14 +107,20 @@ export type NativeSumPayloadOf = (table: TypeTable, request: NativeSumRequest, f
 export type NativeSumCarrier = "primitive-sum" | "reference-sum" | "unavailable" | "resource-stop";
 export type NativeSumCarrierOf = (term: TypeTerm, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeSumCarrier;
 export type NativeSumHasArm = (table: TypeTable, sum: TyId, arm: TyId) => boolean;
-export type LiteralCompatibilityResult =
-  | { readonly kind: "compatible" | "incompatible" }
+type IncompleteLiteralCompatibility =
   | { readonly kind: "malformed-type"; readonly type: TyId }
   | { readonly kind: "resource-stop" }
   | { readonly kind: "needs-selected-evidence"; readonly type: TyId; readonly primitive: NativePrimitive | null;
       readonly requirement: "representation" | "literal-conversion" | "checked-association" };
+export type LiteralCompatibilityResult = { readonly kind: "compatible" | "incompatible" } | IncompleteLiteralCompatibility;
 export type LiteralCompatibilityOf = (table: TypeTable, type: TyId, value: LiteralTypeValue,
   facts: SelectedLiteralGeometryFacts, reader: LiteralCompatibilityReader) => LiteralCompatibilityResult;
+export type NativeOptionalIntegerLiteralFit =
+  | { readonly kind: "compatible"; readonly value: LiteralTypeValue }
+  | { readonly kind: "incompatible" }
+  | IncompleteLiteralCompatibility;
+export type NativeOptionalIntegerLiteralFitOf = (table: TypeTable, from: TyId, to: TyId,
+  facts: SelectedLiteralGeometryFacts, typeOf: NativeLiteralTypeOf, admit: NativeLiteralAdmission) => NativeOptionalIntegerLiteralFit;
 export type LiteralTypeValuesEqual = (left: LiteralTypeValue, right: LiteralTypeValue) => boolean;
 export type NativeIntegerGeometryResult =
   | { readonly kind: "integer"; readonly bits: number; readonly signed: boolean; readonly minimum: bigint; readonly maximum: bigint }

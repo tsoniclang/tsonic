@@ -228,7 +228,7 @@ export const createRuleInputsText = (kernel: TirTextKernel, read: RuleInputsText
   const work_CorrespondenceStep: TirRecordCodec<CorrespondenceStep> = defineRecord<CorrespondenceStep>("CorrespondenceStep", "CorrespondenceStep", null, "CorrespondenceStep", null, null, fields => fields
     .field("from", "TypeComponent", value => read.work_TypeComponent.write(value.from), lazyReader(() => read.work_TypeComponent.reader))
     .field("to", "TypeComponent", value => read.work_TypeComponent.write(value.to), lazyReader(() => read.work_TypeComponent.reader))
-    .field("rule", "CorrespondenceRule", value => scalarWork("CorrespondenceRule", value.rule), literalReader<(CorrespondenceStep)["rule"]>("CorrespondenceRule", ["identity","numeric","integer-to-float","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]))
+    .field("rule", "CorrespondenceRule", value => scalarWork("CorrespondenceRule", value.rule), literalReader<(CorrespondenceStep)["rule"]>("CorrespondenceRule", ["identity","numeric","integer-to-float","optional-integer-literal","literal-fit","absence","union-injection","shape","callable","readonly","interface-view"]))
     .field("premises", "[number]", value => sequenceWork("[number]", value.premises, actual => scalarWork("number", actual)), sequenceReader("[number]", numberReader))
     .finish((field_from, field_to, field_rule, field_premises) => ({ from: field_from, to: field_to, rule: field_rule, premises: field_premises })));
   const work_DeferredDecision: TirRecordCodec<DeferredDecision> = defineRecord<DeferredDecision>("DeferredDecision", "DeferredDecision", null, "DeferredDecision", null, null, fields => fields

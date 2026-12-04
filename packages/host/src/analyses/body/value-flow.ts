@@ -418,7 +418,8 @@ export function transferValue(deps: BodyRoundDeps, input: BodyRoundInput, consta
           return bodyFrontier("BodyAnalysis requires the actual selected optional value conversion.");
         const conversion = value.operation.decision.operation.embedding;
         if (value.to !== storage.storage || conversion.kind !== "conversion" || conversion.check.kind !== "none"
-          || conversion.conversion !== "absence" && conversion.conversion !== "union-injection")
+          || conversion.conversion !== "absence" && conversion.conversion !== "union-injection"
+            && (kind !== "primitive-optional" || conversion.conversion !== "optional-integer-literal"))
           return bodyFrontier("BodyAnalysis requires the actual selected absent or present optional conversion.");
         operand = value.operand;
       }

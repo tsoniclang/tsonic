@@ -1,8 +1,8 @@
 import type { TyId } from "../ids/contract.js";
-import type { ExactFloat64LiteralFit, LiteralCompatibilityOf, LiteralCompatibilityResult } from "./contract.js";
+import type { ExactFloat64LiteralFit, LiteralCompatibilityOf, LiteralCompatibilityResult, LiteralTypeValue, NativeOptionalIntegerLiteralFitOf } from "./contract.js";
 import type { TypeTerm } from "./data.js";
 import { readLiteralBase } from "./native-carrier.js";
-import { nativeIntegerGeometryOf } from "./native-facts.js";
+import { isNativeIntegerPrimitive, nativeIntegerGeometryOf } from "./native-facts.js";
 
 interface Frame {
   readonly selected: TyId;
@@ -23,6 +23,36 @@ export const exactFloat64LiteralFit: ExactFloat64LiteralFit = (value, format) =>
   if (value.negativeZero || (denominator & (denominator - 1n)) !== 0n || denominator !== 1n && (numerator & 1n) === 0n) return false;
   const magnitude = numerator < 0n ? -numerator : numerator;
   return magnitude / (magnitude & -magnitude) < 0x20_0000_0000_0000n;
+};
+
+function fitsIntegerLiteral(value: LiteralTypeValue, minimum: bigint, maximum: bigint): boolean {
+  const actual = value.kind === "bigint" ? value.value : value.kind === "number"
+    && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
+  return actual !== null && actual >= minimum && actual <= maximum;
+}
+
+export const nativeOptionalIntegerLiteralFitOf: NativeOptionalIntegerLiteralFitOf = (table, from, to, facts, typeOf, admit) => {
+  const read = (type: TyId) => admit(1, 0) ? typeOf(type) : null;
+  const source = read(from);
+  if (source === null) return { kind: "resource-stop" };
+  if (source?.kind !== "literal") return { kind: "incompatible" };
+  const value = source.value;
+  if (value.kind !== "number" && value.kind !== "bigint") return { kind: "incompatible" };
+  const target = read(to);
+  if (target === null) return { kind: "resource-stop" };
+  if (target?.kind !== "optional") return { kind: "incompatible" };
+  const presentType = target.value;
+  const present = read(presentType);
+  if (present === null) return { kind: "resource-stop" };
+  if (present?.kind !== "primitive" || !isNativeIntegerPrimitive(present.primitive)) return { kind: "incompatible" };
+  const base = readLiteralBase(table, source.base, read, { value, admit });
+  if (base.kind === "resource-stop" || base.kind === "incompatible") return base;
+  if (base.kind === "malformed-type") return { kind: "malformed-type", type: base.type };
+  const geometry = nativeIntegerGeometryOf(present.primitive, facts, admit);
+  if (geometry.kind === "resource-stop") return geometry;
+  if (geometry.kind !== "integer")
+    return { kind: "needs-selected-evidence", type: presentType, primitive: present.primitive, requirement: "representation" };
+  return fitsIntegerLiteral(value, geometry.minimum, geometry.maximum) ? { kind: "compatible", value } : { kind: "incompatible" };
 };
 
 export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, value, facts, reader) => {
@@ -82,9 +112,7 @@ export const literalCompatibilityOf: LiteralCompatibilityOf = (table, type, valu
             const integer = nativeIntegerGeometryOf(term.primitive, facts, reader.admit);
             if (integer.kind === "resource-stop") return integer;
             if (integer.kind === "integer") {
-              const actual = value.kind === "bigint" ? value.value : value.kind === "number"
-                && value.value.denominator === 1n && !value.value.negativeZero ? value.value.numerator : null;
-              result = { kind: actual !== null && actual >= integer.minimum && actual <= integer.maximum ? "compatible" : "incompatible" };
+              result = { kind: fitsIntegerLiteral(value, integer.minimum, integer.maximum) ? "compatible" : "incompatible" };
             } else result = { kind: "needs-selected-evidence", type: base.type, primitive: term.primitive,
               requirement: integer.kind === "missing-native-width" || term.primitive === "char" || term.primitive === "decimal"
                 ? "representation" : "literal-conversion" };

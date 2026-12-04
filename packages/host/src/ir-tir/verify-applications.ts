@@ -4,7 +4,7 @@ import type { CallExpression, HirApplication, HirAuthoredOffers, HirCallableEndp
 import { callableEndpointKey, isCallableFamilyPair, nativeMethodArgumentsOf, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { AppliedAccessorArm, ApplicationDecision, AuthoredCandidateInput, InferenceDeclaration, InferenceNativeFacts, MemberDecision, OverloadResultInput, ParameterMapping } from "../ir-infer/contract.js";
 import type { MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, Signature, SignatureParameter, TypeComponent, TypeTable, TypeTransform } from "../ir-types/contract.js";
-import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import { bindingVectorKey, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, projectBindingValues, projectSelectedSignature, sameNativeCallableAbi, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirNode, TirProtocol, TirReadyReadAdmission, TirSemanticVerifierInput, TirVirtualCallee, TypedOperation, TypedPhase } from "./contract.js";
 import type { TirOccurrenceEmit } from "./verify-occurrences.js";
 import type { TupleArrayElementOperation } from "./contract.js";
@@ -15,6 +15,15 @@ export interface TirDeclarationInventory {
   readonly declaration: InferenceDeclaration;
   readonly endpoints: ReadonlySet<string>;
   readonly overloaded: boolean;
+}
+
+function optionalIntegerLiteralFits<Stop extends object>(types: TypeTable, from: TyId, to: TyId, native: InferenceNativeFacts,
+  admit: TirReadyReadAdmission<Stop>): boolean | Stop {
+  let stopped: Stop | null = null;
+  const result = nativeOptionalIntegerLiteralFitOf(types, from, to, native,
+    type => types.terms[type],
+    (work, records) => (stopped ??= admit({ kind: "native-signature-proof", work, records })) === null);
+  return stopped ?? result.kind === "compatible";
 }
 
 export function verifyDeferredOverloadResult<Stop extends object>(body: TirBody, node: TirNode, original: HirNode | undefined,
@@ -492,6 +501,10 @@ export function verifySelectedArgumentTransport<Stop extends object>(
               work => admit({ kind: "native-signature-proof", work, records: 0 }));
             if (proof.kind === "resource-stop") return proof.stop;
             scalarConversions &&= formal.passing === "by-value" && proof.kind === "fits";
+          } else if (conversion.kind === "optional-integer-literal") {
+            const fits = optionalIntegerLiteralFits(types, conversion.from, conversion.to, native, admit);
+            if (typeof fits !== "boolean") return fits;
+            scalarConversions &&= formal.passing === "by-value" && fits;
           } else if (conversion.kind !== "literal-fit" || term?.kind !== "literal"
             || (term.value.kind === "boolean" || term.value.kind === "string") && term.base !== conversion.to) scalarConversions = false;
         }
@@ -750,6 +763,10 @@ function verifyFixedCallSpread<Stop extends object>(arguments_: readonly TirArgu
                 work => admit({ kind: "native-signature-proof", work, records: 0 }));
               if (proof.kind === "resource-stop") return proof.stop;
               exact &&= proof.kind === "fits";
+            } else if (conversion.kind === "optional-integer-literal") {
+              const fits = optionalIntegerLiteralFits(types, conversion.from, conversion.to, native, admit);
+              if (typeof fits !== "boolean") return fits;
+              exact &&= fits;
             } else if (conversion.kind !== "literal-fit" && conversion.kind !== "absence" && conversion.kind !== "union-injection")
               exact = false;
           }

@@ -6,7 +6,7 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { classConstructionOf } from "../ir-tir/index.js";
 import type { ExactRational, LiteralValue, ReceiverAccess, Signature, TypeTerm } from "../ir-types/contract.js";
-import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf } from "../ir-types/index.js";
+import { isNativeBinaryFloatPrimitive, literalCompatibilityOf, nativeAbsenceComparisonOf, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirLocal, MirOperand, MirPlace, MirRule, MirRvalue, MirStatement, MirTerminator, MirUnwind, MirVerificationContext, MirViolationSite } from "./contract.js";
 import { admitWork, chargeWork, densePosition, edgePosition, extentReceiver, findSourceNode, read, reversePostorder, selectedStaticField, selectedStaticRead } from "./verify-control.js";
 import type { ControlEdge, ControlFlow, SourceNode, WorkMeter } from "./verify-control.js";
@@ -945,6 +945,13 @@ export function verifyValues(
         work => admitWork(meter, work) ? null : meter);
       if (proof.kind === "resource-stop") return null;
       if (value.kind !== "convert" || proof.kind !== "fits" || identity.embedding.check.kind !== "none"
+        || decision.execution.kind !== "pure" || identity.embedding.proof.steps[identity.embedding.proof.conclusion]?.rule !== identity.embedding.conversion)
+        report("operation-selected", site);
+    } else if (identity.kind === "conversion" && identity.embedding.kind === "conversion" && identity.embedding.conversion === "optional-integer-literal") {
+      const proof = nativeOptionalIntegerLiteralFitOf(context.types, identity.from, identity.to, context.selectedNativeFacts,
+        type => context.types.terms[type], work => admitWork(meter, work));
+      if (proof.kind === "resource-stop") return null;
+      if (value.kind !== "convert" || proof.kind !== "compatible" || identity.embedding.check.kind !== "none"
         || decision.execution.kind !== "pure" || identity.embedding.proof.steps[identity.embedding.proof.conclusion]?.rule !== identity.embedding.conversion)
         report("operation-selected", site);
     } else if (value.kind === "binary" && identity.kind === "native-operator" && isNativeBinaryFloatPrimitive(identity.carrier)

@@ -8,7 +8,7 @@ import { checkedCatchClassViewOf, checkedClassCallQualifierOf, checkedClassStati
   writableRootStorageOf } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, BindingVerificationInput, BodyInstance, MemberKey, ReferenceArgumentView, TypeEvidence, TypeRule, TypeTable } from "../ir-types/contract.js";
 import { admitMemberKeyEncoding, bindingVectorKey, compareAdmittedMemberKeys, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeCarrierOf, nativeFloatingOperandsOf, nativeIntegerFloatingFlowOf,
-  nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
+  nativeOptionalIntegerLiteralFitOf, nativeSumPayloadOf, optionalValueDomainOf, sameInstance, verifyTypes } from "../ir-types/index.js";
 import type { MemberSelection, TirBindingOwnerVisit, TirBindingTarget, TirBody, TirChapterSyntax, TirMemberEvidence, TirModule, TirNode, TirNodeSite, TirOperationsOf, TirPrivateVerifierInput, TirReadyReadAdmission, TirRule, TirSemanticVerifierInput, TirSite, TirSyntaxOccurrence, TirTypedSyntax, TirVerificationResult, TirVerifierInput, TypedPhase, VerifyTir, VerifyTirModule } from "./contract.js";
 import type { CallExpression, ElementAccessExpression, ForInStatement, ForOfStatement, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { IndexDecision } from "../ir-infer/contract.js";
@@ -2061,6 +2061,15 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
       if (proof.kind !== "fits" || selected.embedding.check.kind !== "none" || decision.execution.kind !== "pure"
         || selected.embedding.proof.steps[selected.embedding.proof.conclusion]?.rule !== selected.embedding.conversion)
         emit("operation-type", operation.node, "Integer-to-floating conversion requires the actual lossless selected interchange.");
+    } else if (selected.kind === "conversion" && selected.embedding.kind === "conversion" && selected.embedding.conversion === "optional-integer-literal") {
+      let stopped: Stop | null = null;
+      const proof = nativeOptionalIntegerLiteralFitOf(input.types, selected.from, selected.to, input.selectedNativeFacts,
+        type => input.types.terms[type],
+        (work, records) => (stopped ??= admit({ kind: "source-field-proof", work, records })) === null);
+      if (stopped !== null) return { kind: "resource-stop", stop: stopped };
+      if (proof.kind !== "compatible" || selected.embedding.check.kind !== "none" || decision.execution.kind !== "pure"
+        || selected.embedding.proof.steps[selected.embedding.proof.conclusion]?.rule !== selected.embedding.conversion)
+        emit("operation-type", operation.node, "Optional integer conversion requires the actual exact literal and selected present carrier.");
     }
   }
   for (const protocol of semantics.protocols) {

@@ -3,7 +3,7 @@ import type { Origin, TyId } from "../ids/contract.js";
 import type { OperationIdentity } from "../ir-infer/contract.js";
 import type { MirSite } from "../ir-mir/contract.js";
 import type { ConstValue, ExactRational, LiteralCompatibilityReader, NativeFloatingFormat, NativeFloatingGeometry, NativeIntegerFloatingFit, TypeTerm } from "../ir-types/contract.js";
-import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf } from "../ir-types/index.js";
+import { exactFloat64LiteralFit, isNativeIntegerPrimitive, literalCompatibilityOf, literalTypeValuesEqual, nativeFloatingGeometryOf, nativeIntegerFloatingFlowOf, nativeOptionalIntegerLiteralFitOf } from "../ir-types/index.js";
 import { arithmetic, evaluationFault, limit, selectedFloatingFormat, selectedOptionalDomain } from "./budget.js";
 import type { EvaluateDeps } from "./contract.js";
 import type { Machine as EvaluationMachine } from "./pause.js";
@@ -127,6 +127,17 @@ export function selectedConversion(machine: Machine, operation: Extract<Operatio
     if (!admittedBits(machine, proof.width, site.origin)) return null;
     const bits = widenedIntegerBits(machine, nativeFloatingGeometryOf(proof.width), proof, value, site.origin);
     return bits === null ? null : { kind: "floating", type: result, bits };
+  }
+  if (embedding.conversion === "optional-integer-literal") {
+    const proof = nativeOptionalIntegerLiteralFitOf(machine.deps.types, operation.from, operation.to,
+      machine.deps.selectedNativeFacts, machine.deps.typeOf, (work, entries) => arithmetic(machine, work + entries, site.origin));
+    if (proof.kind === "resource-stop") return null;
+    if (proof.kind !== "compatible" || value.kind !== "number" && value.kind !== "bigint")
+      return fail("An optional integer literal embedding requires its actual native present carrier and numeric payload.", site.origin);
+    if (!arithmetic(machine, 3, site.origin)) return null;
+    if (!literalTypeValuesEqual(proof.value, value))
+      return fail("An optional integer literal embedding requires its actual exact payload.", site.origin);
+    return { ...value, type: result };
   }
   let sourceLiteral: TypeTerm | undefined;
   let literalDestination: TypeTerm | undefined;

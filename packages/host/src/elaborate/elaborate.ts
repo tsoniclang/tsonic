@@ -89,11 +89,13 @@ export const elaborateSelectedConversion: ElaborateSelectedConversion = ({ types
   const source = readType(types, from);
   const absence = embedding.conversion === "absence" && destination.kind === "optional"
     && source.kind === "intrinsic" && source.intrinsic === "absence";
+  const optionalLiteral = embedding.conversion === "optional-integer-literal" && destination.kind === "optional"
+    && source.kind === "literal" && (source.value.kind === "number" || source.value.kind === "bigint");
   const injection = embedding.conversion === "union-injection"
     && (optionalValueDomainOf(destination, value => readType(types, value)).kind === "optional-value"
       || role === "return" && destination.kind === "optional" && destination.value === from
       && (source.kind === "declared" || source.kind === "shape"));
-  if (!absence && !injection && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float")
+  if (!absence && !injection && !optionalLiteral && embedding.conversion !== "literal-fit" && embedding.conversion !== "integer-to-float")
     return notElaboratedYet(`a conversion of kind ${embedding.conversion}`, origin);
   return { kind: "convert", role, operation: { permissionScope: null, decision: {
     kind: "selected", operation: { kind: "conversion", from, to, embedding },
@@ -1392,7 +1394,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           if (decision !== undefined || reads || ordinary?.role !== "assignment"
             || ordinary.embedding.kind !== "conversion"
             || (ordinary.embedding.conversion !== "literal-fit"
-              && (ordinary.embedding.conversion !== "union-injection" || ordinary.destination !== selected)))
+              && ((ordinary.embedding.conversion !== "union-injection" && ordinary.embedding.conversion !== "optional-integer-literal")
+                || ordinary.destination !== selected)))
             return callerDefect("a numeric assignment requires its actual contextual literal or exact embedding decision", literal.origin);
         }
       }
