@@ -431,7 +431,7 @@ export function argumentRequiresTransferProof(mapping: ParameterMapping | undefi
   return mapping?.kind === "sum-argument" || mapping?.kind === "converted-argument" && mapping.conversion.kind === "interface-view";
 }
 
-export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverInterfaceViews: boolean):
+export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverArgumentTransfers: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
     readonly accessors: readonly MirAccessorSyntax[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
     readonly callableReads: ((node: NodeId) => boolean) | null;
@@ -522,7 +522,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
       if (node.kind !== "NewExpression" && "application" in payload && payload.application !== null && payload.application.kind === "decided"
         && "callee" in payload.application.decision) {
         const selected = payload.application.decision;
-        if (discoverInterfaceViews && node.kind === "CallExpression") {
+        if (discoverArgumentTransfers && node.kind === "CallExpression") {
           if (!admitWork(meter, 1)) return null;
           const { parameters, completion } = selected.callee.decision;
           if (!retainArgumentTransfers(node.id, { arguments: selected.arguments, parameters, signature: completion.signature })) return null;
@@ -565,7 +565,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
           }
         }
       }
-      if (discoverInterfaceViews && (node.kind === "NewExpression" || node.kind === "CallExpression" && "classConstruction" in payload)) {
+      if (discoverArgumentTransfers && (node.kind === "NewExpression" || node.kind === "CallExpression" && "classConstruction" in payload)) {
         if (!admitWork(meter, 1)) return null;
         const plan = classConstructionOf(node);
         const selected = plan?.decision.target;

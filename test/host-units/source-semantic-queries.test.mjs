@@ -1572,7 +1572,10 @@ test("an authored overload retains its native argument payload in the wider impl
   const { accountFailure, createAccount } = await import("../../packages/host/dist/dataflow/index.js");
   const { parseTir, printTir } = await import("../../packages/host/dist/ir-tir/index.js");
   const { verifySelectedArgumentTransport } = await import("../../packages/host/dist/ir-tir/verify-applications.js");
-  const { parseMir, printMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
   const { parseFacts, printFacts } = await import("../../packages/host/dist/ir-facts/index.js");
   const { parseModuleBodies, printModuleBodies, tirReadyReadAdmission } = await import("../../packages/host/dist/ir-program/index.js");
   const input = await buildNativeInt32Input(fixture, `
@@ -1622,6 +1625,33 @@ test("an authored overload retains its native argument payload in the wider impl
   assert.strictEqual(before(), accountFailure(limited));
   assert.ok(accountFailure(limited));
   assert.strictEqual(before(), accountFailure(limited));
+  const interner = captured.value.types;
+  const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+  const run = { interner, defs, table: fixture.types.viewTypes(interner), selectedNativeFacts: selected.snapshot.nativeFacts,
+    lowering: selected.limits.lowering, verification: selected.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    bodyOf: actual => typed.value.bodies.get(instanceKey(actual)) ?? null,
+    bodyOwner: actual => captured.value.checked.bodies.get(actual)?.owner ?? null,
+    fieldInitializerOf: () => assert.fail("there is no field initializer in the actual source") };
+  const key = instanceKey(caller);
+  const provided = typed.value.required.entriesByInstance.get(key).provided;
+  const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], provided);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const artifact = lowered.value;
+  const context = mirVerificationContext(run, caller, provided);
+  assert.deepEqual(verifyMir(artifact, context), { kind: "complete", violations: [] });
+  const callBlock = node => artifact.blocks.find(block => block.terminator.kind === "call" && block.terminator.tir.node === node.id);
+  const selectedCall = callBlock(call);
+  const other = callBlock(textCall).terminator.arguments[0].operand;
+  const actual = selectedCall.terminator.arguments[0].operand;
+  assert.notEqual(actual.place, other.place);
+  assert.equal(artifact.places[actual.place].storage, artifact.places[other.place].storage);
+  const crossed = { ...artifact, blocks: artifact.blocks.map(block => block === selectedCall
+    ? { ...block, terminator: { ...block.terminator, arguments: [{ ...block.terminator.arguments[0], operand: other }] } } : block) };
+  const rejected = verifyMir(crossed, context);
+  assert.equal(rejected.kind, "complete");
+  assert.equal(rejected.violations.some(row => row.rule === "operation-selected" && row.site.block === selectedCall.id), true);
   const text = printTir(caller);
   const decoded = parseTir(text);
   assert.equal(decoded.kind, "parsed");

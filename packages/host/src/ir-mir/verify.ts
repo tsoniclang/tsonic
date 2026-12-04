@@ -510,7 +510,8 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
     source: context.source, bodyOf: context.bodyOf, types: context.types, declarationOf, bodyOwner, requiredEntries: context.requiredEntries };
   const wires = createDecisionWires(createScalarWires());
   const texts = createWireTexts(wires);
-  const source = sourceNodes(input.source, texts, meter, input.selectedNativeFacts.interfaceReferenceView === "preserve-reference");
+  const source = sourceNodes(input.source, texts, meter, input.selectedNativeFacts.interfaceReferenceView === "preserve-reference"
+    || input.selectedNativeFacts.nonOptionalSumConstruction === "native-value");
   if (source === null) return refusal;
   const { nodes, cleanup, accessors, argumentTransfers, callableReads, callableResults } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);

@@ -1746,10 +1746,10 @@ test("MIR decision-root collection shares admission across bindings, components 
   const stopped = { spent: 0, maximum: 0, exhausted: true };
   const unread = new Proxy({}, { get() { assert.fail("stopped root collection must not read any later input"); } });
   same(decisionReferences(unread, unread, [], [], stopped), [], "already-refused decision roots have no later read");
-  same(verifyValues(unread, unread, unread, unread, null, stopped), { violations: [], types: [], signatures: [], stages: false, projectionReceivers: null },
+  same(verifyValues(unread, unread, unread, unread, null, null, stopped), { violations: [], types: [], signatures: [], stages: false, projectionReceivers: null },
     "already-refused value roots have no later read and no staged array evidence");
   const valueMeter = { spent: 0, maximum: 100000, exhausted: false };
-  const expectedValues = verifyValues(body, context, new Map(), new Map(), null, valueMeter);
+  const expectedValues = verifyValues(body, context, new Map(), new Map(), null, null, valueMeter);
   for (let maximum = 0; maximum <= valueMeter.spent; maximum += 1) {
     const meter = { spent: 0, maximum, exhausted: false };
     const guarded = values => new Proxy(values, { get(target, key) {
@@ -1757,14 +1757,14 @@ test("MIR decision-root collection shares admission across bindings, components 
       return Reflect.get(target, key);
     } });
     const input = { ...body, constants: guarded(body.constants), places: guarded(body.places), blocks: guarded(body.blocks) };
-    const result = verifyValues(input, context, new Map(), new Map(), null, meter);
+    const result = verifyValues(input, context, new Map(), new Map(), null, null, meter);
     assert.equal(meter.exhausted, maximum < valueMeter.spent);
     if (!meter.exhausted) same(result, expectedValues, "value/type/signature roots preserve actual order at exact admission");
   }
   const sparse = { ...base, blocks: [undefined, { ...base.blocks[0], statements: [undefined,
     { ...site, kind: "assign", place: 0, step: null, value: { kind: "unary", operand: constantOperand,
       operation: { ...operation, decision: { ...operation.decision, operands: [undefined] } } } }] }] };
-  const malformed = verifyValues(sparse, context, new Map(), new Map(), null, { spent: 0, maximum: 100000, exhausted: false });
+  const malformed = verifyValues(sparse, context, new Map(), new Map(), null, null, { spent: 0, maximum: 100000, exhausted: false });
   assert.equal(malformed.violations.some(finding => finding.rule === "operand-resolves"), true, "sparse semantic input never manufactures an operand");
 });
 
@@ -1781,7 +1781,7 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
       if (typeof key === "string" && /^\d+$/.test(key)) { reads += 1; return { ...local, id: Number(key) }; }
       return Reflect.get(target, key);
     } });
-    const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, meter);
+    const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, null, meter);
     assert.equal(meter.exhausted, true);
     assert.equal(reads, Math.ceil(maximum / 2), "one admitted row read and one admitted root record, no bulk prebuild");
     assert.equal(result.types.length, Math.floor(maximum / 2));
@@ -1790,7 +1790,7 @@ test("MIR root collectors pre-admit sparse and huge root vectors before any unpa
   const meter = { spent: 0, maximum: 1, exhausted: false };
   const locals = [undefined];
   Object.defineProperty(locals, 1, { get() { assert.fail("sparse roots do not authorize an unpaid later getter"); } });
-  const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, meter);
+  const result = verifyValues({ ...base, locals }, context, new Map(), new Map(), null, null, meter);
   assert.equal(meter.exhausted, true);
   same(result.types, [], "the admitted sparse slot creates no root");
 });
@@ -1830,7 +1830,7 @@ test("MIR verification pays each wrapped static target before attributing its st
       const nodes = new Map([[site.tir.node, { node }]]);
       if (invocation) nodes.set(readSite.tir.node, { node: name });
       const meter = { spent: 0, maximum, exhausted: false };
-      const result = verifyValues(body, context, nodes, new Map(), null, meter);
+      const result = verifyValues(body, context, nodes, new Map(), null, null, meter);
       return { meter, result };
     };
     const direct = verify(name, 1000);
@@ -2067,7 +2067,7 @@ test("MIR literal-base row reads use the same exact account and stop before any 
         }
         return Reflect.get(target, key);
       } });
-      const result = verifyValues(body, { ...context, types: { ...context.types, terms: borrowed } }, new Map(), new Map(), null, meter);
+      const result = verifyValues(body, { ...context, types: { ...context.types, terms: borrowed } }, new Map(), new Map(), null, null, meter);
       assert.deepEqual(result.violations, []);
       assert.equal(meter.exhausted, maximum < required);
       assert.equal(meter.spent <= maximum, true);
