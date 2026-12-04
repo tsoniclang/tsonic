@@ -122,7 +122,10 @@
       "geometry": {
         "layouts": []
       },
-      "floatingFormats": []
+      "floatingFormats": [],
+      "floatingArithmetic": [],
+      "interfaceReferenceView": null,
+      "captureFreeCallableCreation": null
     },
     "contributions": {
       "externalEntries": [],

@@ -365,7 +365,9 @@ test("TIR field bindings read the independently checked destination and default 
   });
   const verify = (offered, authored, types, account) => {
     const violations = [];
-    const stop = verifyPatternBinding(offered, authored, types, tirReadyReadAdmission(account),
+    const stop = verifyPatternBinding(offered, authored,
+      node => reader.nodeOf({ kind: "body", value: { body: body.body, node } }) ?? undefined,
+      types, tirReadyReadAdmission(account),
       (rule, site, detail) => violations.push([rule, site.id, detail]));
     return { stop, violations };
   };
