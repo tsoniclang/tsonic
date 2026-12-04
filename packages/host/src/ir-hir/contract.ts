@@ -4167,6 +4167,12 @@ export interface CheckedClassCallQualifier {
 }
 export type CheckedClassCallQualifierOf = (occurrence: NodeRef, method: DefId,
   read: CheckedSourceTypeRead) => CheckedClassCallQualifier | null;
+export interface CheckedClassTest {
+  readonly operand: NodeId;
+  readonly qualifier: NodeId;
+  readonly target: ItemNodeRef;
+}
+export type CheckedClassTestOf = (occurrence: NodeRef, read: CheckedSourceTypeRead) => CheckedClassTest | null;
 export type ClassQualifierTerminalOf = <P extends Phase>(expression: Expression<P>, admit: () => boolean,
   sequence: (operand: BinaryExpression<P>) => void) => Identifier<P> | null;
 export type ClassFieldPlacement = "static" | "instance" | "nonexecuting";

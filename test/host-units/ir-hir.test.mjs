@@ -214,6 +214,67 @@ test("a checked static field requires its actual receiver and declaring storage"
   }
 });
 
+test("a native class test authenticates its checked operand and class rather than the qualifier type alone", async () => {
+  const fixture = await loadFrontFixture();
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    class Failure { flag: boolean = false; }
+    class Peer { flag: boolean = false; }
+    export function named(value: unknown): boolean { return value instanceof (Failure); }
+    export function other(value: unknown): boolean { return value instanceof Peer; }
+    export function held(value: unknown, qualifier: typeof Failure): boolean { return value instanceof qualifier; }
+  `);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const { checked, modules, types, bindingOf } = captured.value;
+  const { module } = modules.find(row => row.module.module === input.snapshot.entryPoint);
+  const [failure, peer, named, other, held] = module.tree.statements.nodes;
+  const occurrence = declaration => {
+    const body = checked.bodies.get(declaration.tsonic.body);
+    return { body: body.body, node: body.root.statements.nodes[0].expression.id };
+  };
+  const namedAt = occurrence(named);
+  const otherAt = occurrence(other);
+  const readers = { nodeOf: checked.nodeOf, bindingOf, admit: () => true,
+    itemOf: definition => {
+      const node = checked.declarationSourceOf(definition);
+      return node === null ? null : checked.nodeOf(node);
+    },
+    typeOf: type => fixture.types.readType(types, type) };
+  const left = product.checkedClassTestOf(namedAt, readers);
+  const right = product.checkedClassTestOf(otherAt, readers);
+  const written = checked.nodeOf({ kind: "body", value: namedAt });
+  assert.deepEqual(left, { operand: written.left.id, qualifier: written.right.id,
+    target: { owner: failure.tsonic.definition, node: failure.id } });
+  assert.deepEqual(right.target, { owner: peer.tsonic.definition, node: peer.id });
+  assert.equal(product.checkedClassTestOf(occurrence(held), readers), null);
+  assert.equal(product.checkedClassTestOf(namedAt, { ...readers, itemOf: () => peer }), null);
+  const crossed = checked.nodeOf({ kind: "body", value: { body: otherAt.body, node: right.qualifier } });
+  assert.equal(product.checkedClassTestOf(namedAt, { ...readers,
+    nodeOf: reference => reference.kind === "body" && reference.value.node === left.qualifier ? crossed : checked.nodeOf(reference),
+    typeOf: () => assert.fail("a foreign qualifier cannot open its type"),
+  }), null);
+  const prefix = [];
+  const run = (limit, retained) => {
+    let work = 0;
+    let records = 0;
+    let stopped = false;
+    return product.checkedClassTestOf(namedAt, { ...readers, admit: (amount, entries) => {
+      assert.equal(stopped, false);
+      stopped = work + amount > limit || records + entries > retained;
+      if (stopped) return false;
+      work += amount;
+      records += entries;
+      if (limit === Infinity && retained === Infinity) prefix.push(work);
+      return true;
+    } });
+  };
+  assert.deepEqual(run(Infinity, Infinity), left);
+  for (const work of prefix) assert.equal(run(work - 1, Infinity), null);
+  assert.equal(run(Infinity, 1), null);
+});
+
 test("a mutable reference holds only its actual closed source declarations and selected field", async () => {
   const fixture = await loadFrontFixture();
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -2491,7 +2552,7 @@ test("selected endpoint roles: an advertised row for an overloaded family, the s
 
 test("HIR public index has exactly the current complete data and binding operations", () => {
   assert.deepStrictEqual(Object.keys(product).sort(), [
-    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
+    "binaryOperatorOf", "callableEndpointKey", "checkedApiBodyOrdinalOf", "checkedBindingKeyOf", "checkedCallableBodyOf", "checkedClassBaseSourceOf", "checkedClassCallQualifierOf", "checkedClassFieldPlacementOf", "checkedClassMemberTemplateOf", "checkedClassReceiverOwnerOf", "checkedClassStaticFieldOf", "checkedClassTestOf", "checkedContextualTupleAssertionOf", "checkedFieldKeyOf", "checkedGroupingFrontierOf", "checkedImmutableInitializerOf", "checkedIterationOwnerOf", "checkedLayoutConstructionOf", "checkedLayoutGeometryOperands", "checkedLayoutRoleOf", "checkedMemberStorageOf", "checkedOptionalReferenceReturnOf", "checkedParameterHeadersOf", "checkedParameterPropertyPlacementOf", "checkedReferenceArgumentViewOf", "checkedSourceBindingFieldOf", "checkedSourceObjectFieldsOf", "checkedSourceObjectHoldingOf", "checkedSourceResultHoldingOf", "checkedVariableStorageOf", "childrenOfSyntax", "classQualifierTerminalOf", "collectInferredStorageSources", "compoundAssignmentOperatorOf",
     "copyCheckedContent", "copyCheckedModule", "copySyntaxForest", "createModuleBindingViews", "deriveDeclarationScopes", "hasOverloadEndpoints", "indexSyntaxTree", "isCallableFamilyPair", "isModuleBindingKind", "isTypeOnlyExportStar",
     "iterateChildrenOfSyntax", "iterateFunctionHeaderSlots", "iterateParameterHeaderSlots", "iterateSourceFileHeaderSlots", "iterateSyntaxChildEdges", "iterateSyntaxChildSlots", "orderPragmaArguments", "parseCheckedDeclarations", "parseHir", "prefixOperatorOf", "prepareFunctionHeader", "prepareSourceFileHeader", "prepareSyntaxArgumentList", "prepareSyntaxCopy", "prepareSyntaxStructure", "printCheckedDeclarations", "printHir",
     "projectCheckedContent", "readLayoutDescriptor", "readLayoutSelector", "readWriteRootStorageOf", "resolveAdmittedModuleBinding", "resolveCheckedLayout", "resolveCheckedLayoutAlias", "resolveModuleBinding", "resolveModuleExport", "selectedEndpointRoleFaults", "shortCircuitOperatorOf", "unparenthesizedExpression", "verifyHir",

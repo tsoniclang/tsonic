@@ -13,9 +13,9 @@ import type { CheckedContextualTupleAssertionOf, UnparenthesizedExpression, Visi
 import type { CopyCheckedContent, CopyCheckedModule, CopySyntaxForest, PrepareSyntaxCopy, ProjectCheckedContent } from "./contract.js";
 import { copySyntaxForest as copyForest, prepareSyntaxCopy as prepareCopy } from "./copy-syntax.js";
 import { copyCheckedContent as copyContent, copyCheckedModule as copyModule, projectCheckedContent as projectContent } from "./checked-phase-copy.js";
-import type { CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
+import type { CheckedClassBaseSourceOf, CheckedClassCallQualifierOf, CheckedClassFieldPlacementOf, CheckedClassMemberTemplateOf, CheckedClassReceiverOwnerOf, CheckedClassStaticFieldOf, CheckedClassTestOf, ClassQualifierTerminalOf, DeriveDeclarationScopes, VisitCheckedClassInitializers, VisitCheckedClassKeys } from "./contract.js";
 import { classQualifierTerminalOf as qualifierTerminal, checkedClassCallQualifierOf as classCallQualifier, checkedClassFieldPlacementOf as classFieldPlacement, checkedClassMemberTemplateOf as classMemberTemplate, checkedClassReceiverOwnerOf as classReceiverOwner,
-  checkedClassStaticFieldOf as classStaticField, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
+  checkedClassStaticFieldOf as classStaticField, checkedClassTestOf as classTest, visitCheckedClassInitializers as classInitializers, visitCheckedClassKeys as classKeys } from "./static-storage.js";
 import { deriveDeclarationScopes as declarationScopes } from "./declaration-scopes.js";
 import type { ParseCheckedDeclarations, PrintCheckedDeclarations } from "./contract.js";
 import { parseCheckedDeclarations as parseChecked, parseHir as parse } from "./parse.js";
@@ -66,6 +66,7 @@ export const checkedVariableStorageOf: CheckedVariableStorageOf = checkedStorage
 export const checkedClassStaticFieldOf: CheckedClassStaticFieldOf = classStaticField;
 export const checkedClassBaseSourceOf: CheckedClassBaseSourceOf = classBaseSource;
 export const checkedClassCallQualifierOf: CheckedClassCallQualifierOf = classCallQualifier;
+export const checkedClassTestOf: CheckedClassTestOf = classTest;
 export const classQualifierTerminalOf: ClassQualifierTerminalOf = qualifierTerminal;
 export const checkedClassFieldPlacementOf: CheckedClassFieldPlacementOf = classFieldPlacement;
 export const checkedClassReceiverOwnerOf: CheckedClassReceiverOwnerOf = classReceiverOwner;

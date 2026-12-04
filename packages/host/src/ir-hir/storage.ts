@@ -69,7 +69,8 @@ function objectReferenceOwner(annotation: ObjectAliasReference, read: CheckedSou
 
 type ObjectContainer = TypeLiteral | InterfaceContainer | ClassContainer;
 
-function excludesRuntimeDeclaration(node: ClassContainer | InstanceProperty, read: CheckedSourceStorageRead): boolean | undefined {
+export function excludesRuntimeDeclaration(node: ClassContainer | InstanceProperty,
+  read: Pick<CheckedSourceStorageRead, "admit">): boolean | undefined {
   if (!read.admit(1, 0)) return undefined;
   if (node.flags.includes("Ambient")) return true;
   const modifiers = node.modifiers;
