@@ -142,7 +142,7 @@ export const joinSourceChoice: JoinSourceChoice = ({ types: arena, work: account
   const result = payload === undefined ? reserve({ kind: "intrinsic", intrinsic: absent ? "absence" : "never" })
     : absent ? reserve({ kind: "optional", value: payload }) : payload;
   if (rows.size === 0) return { kind: "complete", value: { type: result, category } };
-  const staged = stageGraph(arena, rows, new Map(), {
+  const staged = stageGraph(arena, rows, new Map(), null, {
     phase: "expansion",
     step: (count = 1) => consume(count), growth: work.work,
     ...readStagedGraph(work.work),

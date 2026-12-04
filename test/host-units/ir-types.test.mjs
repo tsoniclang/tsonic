@@ -2427,6 +2427,51 @@ test("primitive publication has a hand-derived twelve-event ordering boundary an
   assert.deepEqual(readType(interner, 0), primitive);
 });
 
+test("a snapshot-only graph row reuses its exact key without copying a ready representative", async () => {
+  const { usedPublicationWork, usedPublicationRecords } = await import("../../packages/host/dist/ir-types/work.js");
+  const run = (reuse, limits) => {
+    const interner = createTypeInterner();
+    const element = insertFixtureType(product, interner, primitive);
+    const canonical = { kind: "array", element, readonly: false };
+    const existing = insertFixtureType(product, interner, canonical);
+    const issued = readType(interner, existing);
+    const checked = { ...canonical, readonly: !reuse };
+    let elementReads = 0;
+    const row = { ...checked, get element() { elementReads += 1; return elementReads === 1 ? element : existing; } };
+    const work = product.createTypePublicationWork(limits);
+    const input = { typeBase: 2, signatureBase: 0, terms: [row], signatures: [] };
+    const result = product.internTypeGraph({ types: interner, work }, input);
+    assert.equal(readType(interner, existing), issued);
+    if (result.kind !== "complete") {
+      assert.equal(product.typePublicationRefusalOf(work), result);
+      assert.equal(viewTypes(interner).terms.length, 2);
+      assert.equal(product.internTypeGraph({ types: interner, work }, new Proxy({}, {
+        get() { assert.fail("a stopped construction must not open another source"); },
+      })), result);
+    } else {
+      assert.equal(elementReads, 1, "the owned key and stage never reopen the raw reference");
+      assert.deepEqual(result.value, { types: [reuse ? existing : 2], signatures: [] });
+      assert.deepEqual(readType(interner, result.value.types[0]), checked);
+      assert.equal(viewTypes(interner).terms.length, reuse ? 2 : 3);
+    }
+    return { result, work: usedPublicationWork(work), entries: usedPublicationRecords(work) };
+  };
+  for (const reuse of [true, false]) {
+    const exact = run(reuse, publicationLimits);
+    assert.equal(exact.result.kind, "complete");
+    for (const dimension of ["maximumWork", "maximumCreatedRecords"]) {
+      const maximum = dimension === "maximumWork" ? exact.work : exact.entries;
+      for (let less = 0; less < maximum; less += 1)
+        assert.equal(run(reuse, { ...publicationLimits, [dimension]: less }).result.kind, "resource-limit");
+      assert.deepEqual(run(reuse, { ...publicationLimits, [dimension]: maximum }), exact);
+    }
+  }
+  const interner = createTypeInterner();
+  const item = insertFixtureType(product, interner, primitive);
+  assert.equal(insertFixtureType(product, interner, { kind: "union", members: [item, item] }), item);
+  assert.equal(viewTypes(interner).terms.length, 1, "a new snapshot-only key still follows normal canonicalization");
+});
+
 test("an admitted self-array has a twenty-event dense publication boundary", () => {
   const interner = createTypeInterner();
   const row = { kind: "array", element: 0, readonly: false };

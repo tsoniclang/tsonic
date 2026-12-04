@@ -198,7 +198,8 @@ export function remapTerm(value: TypeTerm, typeOf: (value: TyId) => TyId, signat
     case "template-literal": return { ...value, spans: value.spans.map(span => ({ ...span, type: typeOf(span.type) })) };
     case "union": case "intersection": return { ...value, members: value.members.map(typeOf) };
     case "optional": return { ...value, value: typeOf(value.value) };
-    case "array": case "fixed-array": return { ...value, element: typeOf(value.element) };
+    case "array": return { kind: "array", element: typeOf(value.element), readonly: value.readonly };
+    case "fixed-array": return { kind: "fixed-array", element: typeOf(value.element), extent: value.extent };
     case "tuple": return { ...value, elements: value.elements.map(element => ({ ...element, type: typeOf(element.type) })) };
     case "shape": return { ...value, members: value.members.map(member), indexes: value.indexes.map(index).sort(compareIndexSignatures),
       calls: value.calls.map(signatureOf), constructs: value.constructs.map(signatureOf) };

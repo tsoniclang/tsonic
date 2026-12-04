@@ -96,7 +96,7 @@ export const admitTypeTable: AdmitTypeTable = (table, admission) => {
   }
   const violations = verifyTypeRows({ terms: ownedTerms, signatures: ownedSignatures }, null);
   if (violations.length !== 0) return { kind: "invalid", violations };
-  const result = stageGraph(storage, terms, signatures, {
+  const result = stageGraph(storage, terms, signatures, null, {
     phase: "construction",
     step: (count = 1) => admission.work(count),
     growth: count => admission.work(count) ?? admission.retain(count),
