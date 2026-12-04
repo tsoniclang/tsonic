@@ -254,6 +254,7 @@ export interface ProjectedFields {
   readonly read: (state: ProjectedState, field: Field) => DataflowResult<FieldRead>;
   readonly content: (state: ProjectedState, field: Field) => DataflowResult<FieldContent>;
   readonly contentAt: (state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldContent>;
+  readonly readPathAt: (state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldRead>;
   readonly readAt: (state: ProjectedState, receiver: PlaceId, member: MemberSelection) => DataflowResult<FieldRead>;
   readonly returned: (state: ProjectedState, place: PlaceId) => DataflowResult<InitializedFields | null>;
 }
@@ -589,6 +590,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
     },
     content: (state, field) => ownField(state, field, contentOf),
     contentAt: (state, receiver, identify) => receiverField(state, receiver, identify, contentOf),
+    readPathAt: (state, receiver, identify) => receiverField(state, receiver, identify, readStatus),
     read: (state, field) => ownField(state, field, readStatus),
     readAt: (state, receiver, member) => receiverField(state, receiver, () => pathOf(member), readStatus),
   } };

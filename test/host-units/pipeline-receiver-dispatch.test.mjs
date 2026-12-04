@@ -576,6 +576,45 @@ test("a returned field joins the reference values from both actual finite exits"
   assert.deepEqual(actualFormals(reader, reader.result), [1, 2]);
 });
 
+test("captured and provided field reads bind the actual caller place before resolving the field", async () => {
+  const fixture = await loadFrontFixture();
+  for (const incoming of ["capture", "parameter"]) {
+    const source = incoming === "capture"
+      ? "const value = new Box(first, second); const saved = value.text; return saved;"
+      : "return load(new Box(first, second));";
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box { constructor(public text: string, public peer: string) {} }
+      function load(value: Box): string { return value.text; }
+      export function run(first: string, second: string): string { ${source} }
+    `, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const operation = caller.mir.blocks.map(row => row.terminator).find(row => row.kind === "call" &&
+      (incoming === "capture" ? row.callee.kind === "body" && row.callee.captures.some(capture => capture.capture === "captured-value")
+        : row.callee.kind === "direct"));
+    const body = incoming === "capture" ? operation.callee.instance.body : operation.callee.resolution.activation.body;
+    const place = incoming === "capture" ? operation.callee.captures[0].place : operation.arguments[0].operand.place;
+    assert.equal(caller.mir.places[place].base.kind, "local");
+    const summaryOf = id => result.value.index.summaries.find(row => row.key.kind === "body" && row.key.execution.instance.body === id);
+    const producerOf = owner => {
+      const value = owner.arena.origins[owner.result];
+      assert.equal(value.includesAbsence, false);
+      assert.equal(value.producers.length, 1);
+      return owner.arena.producers[owner.arena.boundProducers[value.producers[0]].producer];
+    };
+    const selected = summaryOf(body);
+    const relative = producerOf(selected);
+    assert.equal(relative.kind, incoming);
+    assert.equal(selected.arena.projections[relative.path].projection.member.decision.key.value, "text");
+    const returned = producerOf(summaryOf(caller.instance.body));
+    assert.equal(returned.kind, "parameter");
+    assert.equal(returned.index, 0);
+    assert.equal(returned.path, null);
+  }
+});
+
 test("a held reference field without a store still reports the original virtual read", async () => {
   const fixture = await loadFrontFixture();
   const input = analysisInput(fixture, "sdk-minimal", `

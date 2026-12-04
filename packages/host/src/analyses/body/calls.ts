@@ -2,7 +2,7 @@ import type { CallerRefusal, DataflowResult, DataflowStop } from "../../dataflow
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import type { UnitRef } from "../../diag/contract.js";
 import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../../diag/index.js";
-import type { AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueArgument, ValueEntryBinding } from "../../ir-facts/contract.js";
+import type { AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
 import type { MirBody, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
@@ -26,24 +26,30 @@ export type CallCaptureTransport = { readonly place: PlaceId } & (
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 export type IncomingValue = Extract<Producer, { readonly kind: "parameter" | "capture" | "receiver" }>;
 export type ReadAppliedValue<State> = (state: State, call: Call, summary: Summary, producer: IncomingValue,
-  path: ProjectionPathId, actual: OriginsId) => OriginsId | DataflowStop;
+  path: ProjectionPathId, actual: OriginsId, place: PlaceId | null) => OriginsId | DataflowStop;
+
+export type ResolveIncoming = (actual: OriginsId | DataflowStop, place: PlaceId | null) => OriginsId | DataflowStop;
+type HeldArgument = { readonly kind: "omitted" } | { readonly kind: "provided"; readonly origins: OriginsId; readonly place: PlaceId | null };
 
 export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state: State, call: Call, summary: Summary, producer: Producer | undefined,
   captures: readonly CallCaptureTransport[], readCapture: (place: PlaceId) => OriginsId | DataflowStop,
-  readParameter: (index: number) => OriginsId | DataflowStop,
-  readReceiver: () => OriginsId | DataflowStop): OriginsId | DataflowStop {
-  let actual: OriginsId | DataflowStop;
-  if (producer?.kind === "capture" && call.callee.kind === "body") {
+  readParameter: (index: number, resolve: ResolveIncoming) => OriginsId | DataflowStop,
+  receiver: OriginsId | null, receiverPlace: PlaceId | null): OriginsId | DataflowStop {
+  if (producer?.kind !== "capture" && producer?.kind !== "parameter" && producer?.kind !== "receiver")
+    return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
+  const resolve: ResolveIncoming = (actual, place) => typeof actual !== "number" || producer.path === null
+    ? actual : project(state, call, summary, producer, producer.path, actual, place);
+  if (producer.kind === "capture" && call.callee.kind === "body") {
     const capture = captures[producer.index];
     if (capture === undefined) return frontier(call, "An incoming capture value requires its actual prepared capture transport.");
-    actual = readCapture(capture.place);
-  } else if (producer?.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction" || call.callee.kind === "virtual"))
-    actual = readParameter(producer.index);
-  else if (producer?.kind === "receiver" && hasPhysicalReceiver(call))
-    actual = readReceiver();
-  else return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
-  if (typeof actual !== "number" || producer.path === null) return actual;
-  return project(state, call, summary, producer, producer.path, actual);
+    const place = capture.place;
+    return resolve(readCapture(place), place);
+  }
+  if (producer.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction" || call.callee.kind === "virtual"))
+    return readParameter(producer.index, resolve);
+  if (producer.kind === "receiver" && hasPhysicalReceiver(call))
+    return resolve(receiver ?? frontier(call, "An incoming receiver requires the actual construction reference."), receiverPlace);
+  return frontier(call, "A selected callee entry value requires its actual argument or capture transport.");
 }
 
 export interface CallError {
@@ -97,12 +103,13 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
   if (!hasPhysicalReceiver(operation)) return null;
   const read = chargeWork(deps.account, 1);
   if (read !== null) return read;
-  if (operation.receiver?.kind !== "place")
+  const receiver = operation.receiver;
+  if (receiver?.kind !== "place")
     return frontier(operation, "A receiver call requires its actual physical receiver place.");
-  return readValue(operation.receiver);
+  return readValue(receiver);
 }
 
-function hasPhysicalReceiver(operation: Call): boolean {
+export function hasPhysicalReceiver(operation: Call): boolean {
   return operation.callee.kind === "construction" || operation.callee.kind === "virtual"
     || operation.callee.kind === "body" && operation.receiver !== null;
 }
@@ -566,7 +573,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   const setup = chargeWork(deps.account, operation.arguments.length + arena.contexts.length)
     ?? chargeResultEntries(deps.account, operation.arguments.length + arena.contexts.length + 3);
   if (setup !== null) return setup;
-  const arguments_: ValueArgument[] = [];
+  const arguments_: HeldArgument[] = [];
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
     const omitted = operation.callee.kind === "construction" ? argument?.kind === "omitted"
@@ -577,27 +584,31 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
       continue;
     }
     if (argument?.kind !== "value") return frontier(operation, "A selected by-value call retains its actual operand.");
-    const origins = readValue(argument.operand);
+    const operand = argument.operand;
+    const origins = readValue(operand);
     if (typeof origins !== "number") return origins;
-    arguments_.push({ kind: "provided", origins });
+    arguments_.push({ kind: "provided", origins, place: operand.kind === "place" ? operand.place : null });
   }
   const entries: ValueEntryBinding[] = [];
-  const receiver = callReceiverOrigins(deps, operation, readValue);
+  let receiverPlace: PlaceId | null = null;
+  const receiver = callReceiverOrigins(deps, operation, operand => {
+    if (operand.kind === "place") receiverPlace = operand.place;
+    return readValue(operand);
+  });
   if (receiver !== null && typeof receiver !== "number") return receiver;
   const receiverStop = checkProjectedReceiver(deps, operation, summary, arena, receiver, receiverFields);
   if (receiverStop !== null) return receiverStop;
   const captureOrigins = (place: PlaceId) => readValue({ kind: "place", place });
-  const parameterOrigins = (index: number) => {
+  const parameterOrigins = (index: number, resolve: ResolveIncoming) => {
     const slot = arguments_[index];
-    return slot?.kind === "provided" ? slot.origins : frontier(operation, "An incoming formal value requires an actual provided argument.");
+    return slot?.kind === "provided" ? resolve(slot.origins, slot.place) : frontier(operation, "An incoming formal value requires an actual provided argument.");
   };
   for (const bound of summary.arena.boundProducers) {
     const work = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 1);
     if (work !== null) return work;
     const producer = summary.arena.producers[bound.producer];
     if (isCreatedProducer(summary, producer)) continue;
-    const actual = bindIncomingValue(project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins,
-      () => receiver ?? frontier(operation, "An incoming receiver requires the actual construction reference."));
+    const actual = bindIncomingValue(project, state, operation, summary, producer, captures, captureOrigins, parameterOrigins, receiver, receiverPlace);
     if (typeof actual !== "number") return actual;
     entries.push({ formal: bound.id, actual });
   }

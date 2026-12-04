@@ -5865,7 +5865,7 @@ test("unsupported projections, parameter writes and external retention remain ex
     const fields = projectionEffects(deps, new Map(), null, false, [], () => assert.fail("An unsupported read must not retain a projection."), () => null,
       { lexical: current.input.tir.lexicalBindings, scopeOf: () => assert.fail("An unsupported read must not reach a caller field scope.") });
     return applyScalarCall(deps, current.input, operation, point, value, arena, context, entries, [],
-      (access, parameter) => fields.call(operation, access, parameter, value, arena), null);
+      (access, parameter) => fields.call(operation, access, parameter, value, arena, null), null);
   };
   for (const field of ["reads", "writes"]) assert.throws(() => apply({ ...summary,
     arena: { ...summary.arena, projections: [{ id: 0, parent: null, projection: { kind: "element" } }] },

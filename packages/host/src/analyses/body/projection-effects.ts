@@ -856,7 +856,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
     return mapping.kind === "reference-argument" ? mapping.view : null;
   }
   function call(operation: Call, access: Access, incoming: AppliedSummary["parameters"][number] | AppliedSummary["captures"][number], callee: Summary,
-    caller: RelationalArena): DataflowStop | null {
+    caller: RelationalArena, localRead: ((identify: () => ProjectionPathId | DataflowStop) => boolean | DataflowStop) | null): DataflowStop | null {
     const { source } = incoming;
     const { paths } = access === "read" ? source.reads : source.writes;
     for (let index = 0; index < paths.length; index += 1) {
@@ -902,6 +902,16 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
         if (kind !== "primitive") return bodyFrontier("An applied element access requires its actual incoming scalar storage.");
       }
       if (incoming.values.length === 0) return bodyFrontier("An applied access requires its actual incoming reference subjects.");
+      let mapped: ProjectionPathId | null = null;
+      if (projection.kind === "field" && path.parent === null && localRead !== null) {
+        const privateRead = localRead(() => {
+          const selected = callerPath(callee.arena.projections, path.id, view, null);
+          if (typeof selected === "number") mapped = selected;
+          return selected;
+        });
+        if (typeof privateRead !== "boolean") return privateRead;
+        if (privateRead) continue;
+      }
       for (let subject = 0; subject < incoming.values.length; subject += 1) {
         const prepay = chargeWork(deps.account, 2);
         if (prepay !== null) return prepay;
@@ -911,7 +921,7 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
           return bodyFrontier("An applied field access requires its actual caller Origins.");
         const transported = projection.kind === "field"
           ? observeAt(access, "field", origins, caller.boundProducers, caller.producers, "applied-may-effect",
-            parent => callerPath(callee.arena.projections, path.id, view, parent))
+            parent => parent === null && mapped !== null ? mapped : callerPath(callee.arena.projections, path.id, view, parent))
           : observe(access, projection, origins, caller.boundProducers, caller.producers);
         if (transported !== null) return transported;
       }
@@ -920,10 +930,17 @@ export function projectionEffects(deps: BodyRoundDeps, referenceFormals: Readonl
   }
   function appliedValue(operation: Call, callee: Summary, producer: IncomingValue, path: ProjectionPathId, receiver: OriginsId,
     values: ValueOrigins, bound: BoundProducer[], producers: Producer[], admit: AdmitOrigins,
-    knownPath: ProjectionPathId | null): OriginsId | DataflowStop {
+    readHeld: ((identify: () => ProjectionPathId | DataflowStop) => OriginsId | DataflowStop | null) | null): OriginsId | DataflowStop {
     const paid = chargeWork(deps.account, 1);
     if (paid !== null) return paid;
     const view = producer.kind === "receiver" ? null : callFieldView(operation, producer.kind, producer.index);
+    let knownPath: ProjectionPathId | null = null;
+    const loaded = readHeld?.(() => {
+      const selected = callerPath(callee.arena.projections, path, view, null);
+      if (typeof selected === "number") knownPath = selected;
+      return selected;
+    });
+    if (loaded !== undefined && loaded !== null) return loaded;
     return projectValue(receiver, false, values, bound, producers, admit,
       parent => parent === null && knownPath !== null ? knownPath : callerPath(callee.arena.projections, path, view, parent));
   }
