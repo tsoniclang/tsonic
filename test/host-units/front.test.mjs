@@ -133,7 +133,11 @@ test("a static class-field read uses the actual class value facet without conver
   const sourceAlias = raw.tree.statements.nodes[1];
   const sourceType = raw.types.types.find(row => row.authoredTypeNode?.node === sourceAlias.type.id).form.value;
   assert.equal(sourceType.facet, "value");
-  const inventory = raw.types.members[sourceType.inventory];
+  const description = raw.types.classDescriptions.find(row => row.facet === "value"
+    && row.owner.module === sourceType.declaration.module && row.owner.node === sourceType.declaration.node);
+  const template = raw.types.types[description.template];
+  const inventory = raw.types.members[template.form.value.inventory];
+  assert.equal(inventory.component, template.component);
   const prototype = inventory.members.find(row => row.readKind === "class-prototype");
   assert.deepEqual(prototype.origins, [{ kind: "class-prototype", declaration: { module: raw.module, node: owner.id }, facet: "value" }]);
   assert.equal(prototype.write.kind, "unavailable");
@@ -4995,7 +4999,12 @@ test("the actual raw receiver distinguishes two private names and the equally sp
   assert.equal(receiver.kind, "declared");
   assert.equal(receiver.facet, "instance");
   assert.deepEqual(receiver.declaration, { module, node: derived.id });
-  const actual = raw.types.members[receiver.inventory].members.filter(member => member.name === "#value");
+  const description = raw.types.classDescriptions.find(row => row.facet === "instance"
+    && row.owner.module === receiver.declaration.module && row.owner.node === receiver.declaration.node);
+  const template = raw.types.types[description.template];
+  const inventory = raw.types.members[template.form.value.inventory];
+  assert.equal(inventory.component, template.component);
+  const actual = inventory.members.filter(member => member.name === "#value");
   assert.deepEqual(actual.map(member => member.key), [
     { kind: "private", owner: { module, node: derived.id }, name: "#value" },
     { kind: "text", value: "#value" },
@@ -5061,9 +5070,51 @@ test("interface fragments keep their authored identities without assigning an in
     assert.equal(resolved.form.value.kind, form);
     if (form === "declared") {
       assert.deepEqual(resolved.form.value.declaration, { module: raw.module, node: centerDeclaration.id });
-      assert.deepEqual(raw.types.members[resolved.form.value.inventory].members.map(member => member.name).sort(), ["left", "own", "right"]);
+      const description = raw.types.classDescriptions.find(row => row.facet === "instance" && row.owner.node === centerDeclaration.id);
+      assert.deepEqual(description.owner, { module: raw.module, node: centerDeclaration.id });
+      const nominal = raw.types.types[description.template];
+      assert.deepEqual(raw.types.members[nominal.form.value.inventory].members.map(member => member.name).sort(), ["left", "own", "right"]);
+      if (resolved.id !== nominal.id) assert.equal(resolved.form.value.inventory, null);
     }
   }
+});
+
+test("applied generic class occurrences retain their own arguments without reopening the neutral member inventory", () => {
+  const snapshot = projectSnapshot({ sourceFiles: { "main.ts": `
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      map<U>(value: U): Tagged<U> { return new Tagged<U>(value); }
+    }
+    export function main(value: boolean): boolean {
+      const next = new Tagged<boolean>(value).map<number>(2);
+      return next.value === 2;
+    }
+  ` }, libraries: [{ name: "lib.es5.d.ts", text: sdk.barebonesLibContent }] });
+  const { deps, program } = openAndCapture(snapshot);
+  const captured = captureSingleModule(front, deps, program, snapshot.entryPoint);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const raw = captured.value;
+  const declaration = raw.tree.statements.nodes[0];
+  const selected = { module: raw.module, node: declaration.id };
+  const descriptions = raw.types.classDescriptions.filter(row => row.owner.node === declaration.id);
+  assert.deepEqual(descriptions.map(row => row.facet).sort(), ["instance", "value"]);
+  const instance = descriptions.find(row => row.facet === "instance");
+  assert.deepEqual(instance.owner, selected);
+  const occurrences = raw.types.types.filter(row => row.form.kind === "available" && row.form.value.kind === "declared"
+    && row.form.value.facet === "instance" && row.form.value.declaration.node === declaration.id
+    && row.form.value.declaration.module === raw.module);
+  assert.deepEqual(occurrences.filter(row => row.form.value.inventory !== null).map(row => row.id), [instance.template]);
+  const neutral = raw.types.types[instance.template];
+  const inventory = raw.types.members[neutral.form.value.inventory];
+  assert.equal(inventory.component, neutral.component);
+  assert.deepEqual(inventory.members.map(row => row.name).sort(), ["map", "value"]);
+  const [formal] = neutral.form.value.arguments;
+  assert.deepEqual(formal.parameter, { module: raw.module, node: declaration.typeParameters.nodes[0].id });
+  assert.deepEqual(raw.types.types[formal.argument.value].form.value.parameter, formal.parameter);
+  const applied = new Set(occurrences.filter(row => row.id !== instance.template).map(row =>
+    raw.types.types[row.form.value.arguments[0].argument.value].form.value.scalar));
+  assert.equal(applied.has("boolean"), true);
+  assert.equal(applied.has("number"), true);
 });
 
 // K-3297 item 3 and R2's V-1/V-2: capture limits before growth, one numbering of every file, cached on the opened program.

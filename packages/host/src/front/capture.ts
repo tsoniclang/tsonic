@@ -3085,16 +3085,22 @@ function retainInterfaceDescription(scope: CaptureScope, application: TypeInterf
   return group;
 }
 
-function retainClassDescription(scope: CaptureScope, target: Type, type: Type, current: RawTypeId,
-  owner: RawNodeRef, facet: RawClassDescription["facet"]): boolean {
-  if (!admit(scope, "edges")) return false;
+function classDescriptionTemplate(scope: CaptureScope, target: Type, type: Type, current: RawTypeId,
+  owner: RawNodeRef, facet: RawClassDescription["facet"]): RawTypeId | "completed" | null {
+  if (!admit(scope, "edges")) return null;
   const { tables } = scope;
-  if (tables.interfaceCapture.descriptions?.has(target) === true || tables.classDescriptions?.has(target) === true) return true;
-  if (!admit(scope, "facts", tables.classDescriptions === null ? 3 : 2)) return false;
+  const existing = tables.classDescriptions?.get(target);
+  if (existing !== undefined) {
+    if (!sameSource(existing.owner, owner) || existing.facet !== facet)
+      return throwInvariant(invariant("A class description must retain the actual owner and facet of its native target."));
+    return existing.template;
+  }
+  if (tables.interfaceCapture.descriptions?.has(target) === true) return "completed";
+  if (!admit(scope, "facts", tables.classDescriptions === null ? 3 : 2)) return null;
   const template = target === type ? current : rawType(scope, () => withoutTypeCause(target), component(scope, owner, null), null);
-  if (template === null) return false;
+  if (template === null) return null;
   (tables.classDescriptions ??= new Map()).set(target, { owner, facet, template });
-  return true;
+  return template;
 }
 
 function mergedInterfaceDependency(scope: CaptureScope, position: RawComponentId, application: TypeInterfaceApplication,
@@ -3758,7 +3764,9 @@ function typeForm(scope: CaptureScope, type: Type, task: TypeCapture, originalUs
         parameters, arguments: arguments_, inventory: null, extent, nativeArrayReadonly: readonly };
       if (classFacet === null) return selectedForm;
       if (classTarget === null) return throwInvariant(invariant("A class facet must retain its actual native description target."));
-      if (!retainClassDescription(scope, classTarget, type, task.id, source, classFacet)) return null;
+      const template = classDescriptionTemplate(scope, classTarget, type, task.id, source, classFacet);
+      if (template === null) return null;
+      if (template !== task.id) return selectedForm;
       nominalClass = selectedForm;
     }
   }

@@ -1210,7 +1210,14 @@ test("a parameter property uses the real constructor formal as its member origin
   assert.deepEqual(box.tsonic.members, [constructor.tsonic.definition]);
   assert.deepEqual(field.tsonic.origins.value, [{ kind: "declared", declaration: memberOrigin.definition }]);
   const receiver = raw.types.types[raw.memberUses[0].receiverType].form.value;
-  assert.deepEqual(raw.types.members[receiver.inventory].members.map(row => row.name), ["selected"]);
+  assert.equal(receiver.kind, "declared");
+  const description = raw.types.classDescriptions.find(row => row.facet === "instance"
+    && row.owner.node === receiver.declaration.node && row.owner.module === receiver.declaration.module);
+  const template = raw.types.types[description.template];
+  assert.equal(description.owner.node, box.id);
+  const inventory = raw.types.members[template.form.value.inventory];
+  assert.equal(inventory.component, template.component);
+  assert.deepEqual(inventory.members.map(row => row.name), ["selected"]);
   assert.deepEqual(fixture.verifyChecked(checked, interner), []);
 });
 
