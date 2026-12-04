@@ -401,6 +401,7 @@ interface StorageReading {
   readonly transfer: { readonly fact: number; readonly target: number | null } | null;
   readonly completion: { readonly fact: number; readonly target: number | null; readonly normal: boolean } | null;
   readonly resultEdge: AccessorResultEdge | null;
+  readonly callableResult: number | null;
   /** The facts where the block starts, as far as the edges read so far bring them; null until one arrives. */
   start: LiveSet | null;
   /** The start set the block still has to be read with; null when it is not waiting. */
@@ -583,6 +584,11 @@ export function verifyStorage(
     let transfer: StorageReading["transfer"] = null;
     let completion: StorageReading["completion"] = null;
     let resultEdge: AccessorResultEdge | null = null;
+    let callableResult: number | null = null;
+    if (callable?.results != null) {
+      if (!admitWork(meter, 1)) return [];
+      callableResult = callable.results.get(terminator) ?? null;
+    }
     if (accessor !== null) {
       if (!admitWork(meter, 5)) return [];
       const required = accessor.completionAt(terminator);
@@ -624,7 +630,7 @@ export function verifyStorage(
     }
     rankOf[ordered.position] = readings.length;
     const reading: StorageReading = { rank: readings.length, block, changes: marked.map(fact => ({ fact, present: presentAfter[fact] === 1 })),
-      decided, awaiting, transfer, completion, resultEdge, start: null, waiting: null, read: false,
+      decided, awaiting, transfer, completion, resultEdge, callableResult, start: null, waiting: null, read: false,
       edges: control.edgesAt(ordered.position), next: null };
     if (last !== null) last.next = reading;
     last = reading;
@@ -673,6 +679,11 @@ export function verifyStorage(
         if (result !== null) {
           if (!admitWork(meter, 1)) return [];
           path = withLocal(sets, path, span, result.fact, edge.kind === "normal" && (result.target === null || result.target === edge.target));
+          if (path === null) return [];
+        }
+        if (reading.callableResult !== null) {
+          if (!admitWork(meter, 1)) return [];
+          path = withLocal(sets, path, span, reading.callableResult, edge.kind === "normal");
           if (path === null) return [];
         }
         if (departAccessorScope !== null) {
@@ -743,6 +754,7 @@ interface ProjectionReceiverStorage {
 
 interface SavedCallableStorage {
   readonly locals: ReadonlyMap<LocalId, number>;
+  readonly results: ReadonlyMap<MirTerminator, number> | null;
   readonly hasFact: (fact: number) => boolean;
   readonly requireAt: (at: NodeRef, consumeFact: (fact: number) => void) => boolean;
 }
@@ -752,10 +764,9 @@ interface DirectProjectionReceiver {
   readonly local: LocalRef;
 }
 
-interface ReceiverLoad extends DirectProjectionReceiver {
-  readonly block: MirBlock;
-  readonly statement: number;
-}
+type ReceiverLoad =
+  | (DirectProjectionReceiver & { readonly block: MirBlock; readonly statement: number })
+  | { readonly node: NodeId; readonly local: null; readonly block: MirBlock; readonly statement: null };
 
 interface ReceiverHolder {
   readonly cell: LocalId;
@@ -764,9 +775,10 @@ interface ReceiverHolder {
 
 interface ProjectionReceiverUses {
   readonly holders: Map<LocalId, ReceiverHolder>;
-  readonly uses: (DirectProjectionReceiver & { readonly holder: ReceiverHolder } & (
-    | { readonly site: PlaceSite }
-    | { readonly site: Extract<MirViolationSite, { readonly kind: "instruction" }>; readonly call: Extract<MirTerminator, { readonly kind: "call" }> }
+  readonly uses: ({ readonly node: NodeId; readonly holder: ReceiverHolder } & (
+    | { readonly site: PlaceSite; readonly local: LocalRef }
+    | { readonly site: Extract<MirViolationSite, { readonly kind: "instruction" }>; readonly local: LocalRef | null;
+        readonly call: Extract<MirTerminator, { readonly kind: "call" }> }
   ))[];
 }
 
@@ -799,7 +811,8 @@ function canonicalRational(value: ExactRational, meter: WorkMeter): boolean {
 
 export function verifyValues(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>,
-  places: ReadonlyMap<PlaceId, PlaceLocation>, callableReads: ((node: NodeId) => boolean) | null, meter: WorkMeter,
+  places: ReadonlyMap<PlaceId, PlaceLocation>, callableReads: ((node: NodeId) => boolean) | null,
+  callableResults: ((node: NodeId) => boolean) | null, meter: WorkMeter,
 ): ValueVerification {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const types: TypeReference[] = [];
@@ -809,6 +822,7 @@ export function verifyValues(
     { violations, types, signatures, stages: false, projectionReceivers: null };
   let classAllocations: Set<NodeId> | null = null;
   let projectionReceivers: ProjectionReceiverUses | null = null;
+  let returnedCallables: Set<NodeId> | null = null;
   const hasAllocated = (node: NodeId): boolean => {
     const known = classAllocations ??= new Set();
     if (known.has(node)) return true;
@@ -1062,6 +1076,26 @@ export function verifyValues(
     if (!admitWork(meter, 1)) return false;
     ready.uses.push({ holder, node, local, site });
     return ready;
+  };
+  const callableHolder = (cell: LocalId): ReceiverHolder | null => {
+    if (projectionReceivers === null && !admitWork(meter, 3)) return null;
+    const ready: ProjectionReceiverUses = projectionReceivers ??= { holders: new Map(), uses: [] };
+    let holder = ready.holders.get(cell);
+    if (holder === undefined) {
+      if (!admitWork(meter, 2)) return null;
+      holder = { cell, loaded: null };
+      ready.holders.set(cell, holder);
+    }
+    return holder;
+  };
+  const retainCallableUse = (cell: LocalId, node: NodeId, local: LocalRef | null,
+    site: Extract<MirViolationSite, { readonly kind: "instruction" }>, call: Extract<MirTerminator, { readonly kind: "call" }>): boolean => {
+    const holder = callableHolder(cell);
+    if (holder === null || !admitWork(meter, 2)) return false;
+    const ready = projectionReceivers;
+    if (ready === null) throw new Error("A callable holder requires its owning projection inventory.");
+    ready.uses.push({ holder, node, local, site, call });
+    return true;
   };
   const useType = (operand: MirOperand, source: SourceNode["node"] | undefined, site: MirViolationSite): TyId | null => {
     const selected = source?.kind === "Identifier" ? source.tsonic : null;
@@ -1478,6 +1512,28 @@ export function verifyValues(
         if (terminator.range !== null) operandType(terminator.range, site);
         break;
       case "call": {
+        if (callableResults !== null) {
+          if (!admitWork(meter, 1)) return result;
+          const source = sourceNode?.node;
+          if (source?.kind === "CallExpression" && callableResults(source.id)) {
+            if (!admitWork(meter, 3)) return result;
+            const output = terminator.destination === null ? undefined : places.get(terminator.destination);
+            if (!sameAuthoredSpan(terminator.origin, source.origin) || terminator.step !== null
+              || output?.direct !== true || output.root?.role.kind !== "temporary") {
+              report("operation-selected", site);
+            } else {
+              const holder = callableHolder(output.root.id);
+              if (holder === null) return result;
+              if (!admitWork(meter, returnedCallables === null ? 3 : 2)) return result;
+              const origins = returnedCallables ??= new Set();
+              if (holder.loaded !== null || origins.has(source.id)) report("operation-selected", site);
+              else {
+                origins.add(source.id);
+                holder.loaded = { node: source.id, local: null, block, statement: null };
+              }
+            }
+          }
+        }
         if (terminator.callee.kind === "construction") {
           if (!admitWork(meter, 1)) return result;
           const plan = classConstructionOf(sourceNode?.node);
@@ -1577,16 +1633,7 @@ export function verifyValues(
             const place = operand.kind === "place" ? body.places[operand.place] : undefined;
             const root = operand.kind === "place" ? places.get(operand.place)?.root : undefined;
             if (root?.role.kind === "temporary" && place?.base.kind === "local") {
-              if (projectionReceivers === null && !admitWork(meter, 3)) return result;
-              const ready: ProjectionReceiverUses = projectionReceivers ??= { holders: new Map(), uses: [] };
-              let holder = ready.holders.get(root.id);
-              if (holder === undefined) {
-                if (!admitWork(meter, 2)) return result;
-                holder = { cell: root.id, loaded: null };
-                ready.holders.set(root.id, holder);
-              }
-              if (!admitWork(meter, 2)) return result;
-              ready.uses.push({ holder, node: authored.id, local: expected, site, call: terminator });
+              if (!retainCallableUse(root.id, authored.id, expected, site, terminator)) return result;
             } else report("operation-selected", site);
           } else if (authored?.kind === "Identifier" && authored.tsonic.role === "value"
             && authored.tsonic.resolution.kind === "definition") {
@@ -1595,6 +1642,11 @@ export function verifyValues(
               ? body.constants[operand.constant]?.value : undefined;
             if (stored?.kind !== "definition" || stored.definition !== authored.tsonic.resolution.definition)
               report("operation-selected", site);
+          } else if (authored?.kind === "CallExpression") {
+            if (!admitWork(meter, 2)) return result;
+            const location = operand.kind === "place" ? places.get(operand.place) : undefined;
+            if (location?.direct !== true || location.root?.role.kind !== "temporary") report("operation-selected", site);
+            else if (!retainCallableUse(location.root.id, authored.id, null, site, terminator)) return result;
           } else if (authored !== null) {
             report("operation-selected", site);
           }
@@ -1692,12 +1744,14 @@ export function verifyValues(
     callable: SavedCallableStorage | null;
   } | null = null;
   let callable: { readonly locals: Map<LocalId, number>; readonly facts: Set<number>; readonly sites: Map<NodeId, number> } | null = null;
+  let callableResultsAt: Map<MirTerminator, number> | null = null;
   if (projectionReceivers !== null) for (let position = 0; position < projectionReceivers.uses.length; position += 1) {
     if (!admitWork(meter, 1)) return result;
     const use = projectionReceivers.uses[position];
     if (use === undefined) throw new Error("A retained receiver must have its actual projection.");
     const loaded = use.holder.loaded;
-    if (loaded === null || !Object.is(loaded.node, use.node) || !sameSourceLocal(loaded.local, use.local)) {
+    if (loaded === null || !Object.is(loaded.node, use.node)
+      || (use.local === null ? loaded.statement !== null : !sameSourceLocal(loaded.local, use.local))) {
       report("call" in use ? "operation-selected" : "projection-valid", use.site);
       continue;
     }
@@ -1710,14 +1764,19 @@ export function verifyValues(
     if (fact === undefined) {
       if (!admitWork(meter, 2)) return result;
       fact = body.locals.length + admitted.byLocal.size;
-      let writes = admitted.byBlock.get(loaded.block);
-      if (writes === undefined) {
+      if (loaded.statement === null) {
+        if (!admitWork(meter, callableResultsAt === null ? 3 : 2)) return result;
+        (callableResultsAt ??= new Map()).set(loaded.block.terminator, fact);
+      } else {
+        let writes = admitted.byBlock.get(loaded.block);
+        if (writes === undefined) {
+          if (!admitWork(meter, 2)) return result;
+          writes = new Map();
+          admitted.byBlock.set(loaded.block, writes);
+        }
         if (!admitWork(meter, 2)) return result;
-        writes = new Map();
-        admitted.byBlock.set(loaded.block, writes);
+        writes.set(loaded.statement, fact);
       }
-      if (!admitWork(meter, 2)) return result;
-      writes.set(loaded.statement, fact);
       admitted.byLocal.set(use.holder.cell, fact);
     }
     if (!admitWork(meter, 1)) return result;
@@ -1740,7 +1799,7 @@ export function verifyValues(
     if (retained !== null) {
       if (!admitWork(meter, 3)) return result;
       admitted.callable = {
-        locals: retained.locals, hasFact: fact => retained.facts.has(fact),
+        locals: retained.locals, results: callableResultsAt, hasFact: fact => retained.facts.has(fact),
         requireAt: (at, consumeFact) => {
           if (at.body !== body.body) return true;
           if (!admitWork(meter, 1)) return false;

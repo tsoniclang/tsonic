@@ -13,7 +13,7 @@ import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { bindingVectorKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from "./contract.js";
-import { valueKind } from "./values.js";
+import { hasValueOrigins, valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
@@ -635,7 +635,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
     const classified = accountFailure(deps.account);
     if (classified !== null) return classified;
     if (kind === null) return frontier(operation, "BodyAnalysis requires the actual selected call-result representation and Origins producer.");
-    usePrimitiveContents &&= kind !== "reference" && kind !== "array-reference" && kind !== "primitive-optional" && kind !== "reference-optional";
+    usePrimitiveContents &&= !hasValueOrigins(kind);
   }
   const unwind = operation.unwind;
   const handled = summary.unwinds && unwind.kind === "handler";

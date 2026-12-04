@@ -434,7 +434,8 @@ export function argumentRequiresTransferProof(mapping: ParameterMapping | undefi
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverInterfaceViews: boolean):
   { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
     readonly accessors: readonly MirAccessorSyntax[] | null; readonly argumentTransfers: MirArgumentTransfers | null;
-    readonly callableReads: ((node: NodeId) => boolean) | null } | null {
+    readonly callableReads: ((node: NodeId) => boolean) | null;
+    readonly callableResults: ((node: NodeId) => boolean) | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -472,6 +473,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   let cleanup = false;
   let accessors: MirAccessorSyntax[] | null = null;
   let callableReads: Set<NodeId> | null = null;
+  let callableResults: Set<NodeId> | null = null;
   let argumentTransfers: Map<NodeId, TirSelectedArguments> | null = null;
   const retainArgumentTransfers = (at: NodeId, transport: TirSelectedArguments): boolean => {
     for (let position = 0; position < transport.parameters.length; position += 1) {
@@ -536,6 +538,10 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
           if (operand.kind === "Identifier" && operand.tsonic.role === "value" && operand.tsonic.resolution.kind === "local") {
             if (!admitWork(meter, callableReads === null ? 2 : 1)) return null;
             (callableReads ??= new Set()).add(operand.id);
+          } else if (operand.kind === "CallExpression" && "application" in operand.tsonic
+            && operand.tsonic.application.kind === "decided") {
+            if (!admitWork(meter, callableResults === null ? 2 : 1)) return null;
+            (callableResults ??= new Set()).add(operand.id);
           }
         }
         const mapping = selected.callee.decision.parameters.at(-1);
@@ -601,7 +607,10 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter,
   if (meter.exhausted) return null;
   const retained = callableReads;
   if (retained !== null && !admitWork(meter, 1)) return null;
-  return { nodes, cleanup, accessors, argumentTransfers, callableReads: retained === null ? null : node => retained.has(node) };
+  const returned = callableResults;
+  if (returned !== null && !admitWork(meter, 1)) return null;
+  return { nodes, cleanup, accessors, argumentTransfers, callableReads: retained === null ? null : node => retained.has(node),
+    callableResults: returned === null ? null : node => returned.has(node) };
 }
 
 export function validOrigin(origin: Origin): boolean {

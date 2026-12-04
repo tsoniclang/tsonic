@@ -158,6 +158,11 @@ type OriginFreeProduct = "scalar-product" | { readonly absentSlots: ReadonlySet<
 type ValueKind = "primitive" | "absence" | "reference" | "array-reference" | "primitive-optional" | "reference-optional" | "callable"
   | "primitive-sum" | "reference-sum" | OriginFreeProduct | null;
 
+export function hasValueOrigins(kind: ValueKind): boolean {
+  return kind === "reference" || kind === "array-reference" || kind === "reference-optional"
+    || kind === "primitive-optional" || kind === "callable" || kind === "reference-sum";
+}
+
 export function isOriginFreeProduct(kind: ValueKind): kind is OriginFreeProduct {
   return kind === "scalar-product" || kind !== null && typeof kind === "object";
 }

@@ -512,12 +512,12 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   const texts = createWireTexts(wires);
   const source = sourceNodes(input.source, texts, meter, input.selectedNativeFacts.interfaceReferenceView === "preserve-reference");
   if (source === null) return refusal;
-  const { nodes, cleanup, accessors, argumentTransfers, callableReads } = source;
+  const { nodes, cleanup, accessors, argumentTransfers, callableReads, callableResults } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
   if (rows === null) return refusal;
   const places = placeLocations(body, meter);
   if (places === null) return refusal;
-  const values = verifyValues(body, input, nodes, places, callableReads, meter);
+  const values = verifyValues(body, input, nodes, places, callableReads, callableResults, meter);
   if (meter.exhausted) return refusal;
   const types = values.types;
   const signatures = values.signatures;

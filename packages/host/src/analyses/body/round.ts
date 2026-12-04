@@ -31,7 +31,7 @@ import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./pr
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
-import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
+import { appliedOrigins, disjointAllocations, hasValueOrigins, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { callExitAssigned, cellMustAtExit, initializationError, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
@@ -307,8 +307,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return bodyFrontier("BodyAnalysis requires the actual optional receiver value binding.");
       hasOptional = true;
     }
-    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "callable"
-      || kind === "reference-sum") {
+    if (hasValueOrigins(kind)) {
       hasReference ||= kind !== "primitive-optional";
       if (local.role.kind === "capture") valueCaptureCount += 1;
       const entry = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
@@ -598,7 +597,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       message: "An actual capture retains its selected local storage." }).storage);
     const classified = accountFailure(account);
     if (classified !== null) return classified;
-    if (kind === "reference" || kind === "array-reference" || kind === "reference-optional" || kind === "primitive-optional" || kind === "reference-sum") {
+    if (hasValueOrigins(kind)) {
       const growth = chargeWork(account, 1) ?? chargeResultEntries(account, 2);
       if (growth !== null) return growth;
       if (kind === "primitive-optional") {

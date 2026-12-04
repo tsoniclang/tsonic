@@ -20,6 +20,11 @@ export const checkedValueCallOperandOf: CheckedValueCallOperandOf = (call, admit
     }
     case "ArrowFunction": return "role" in expression.tsonic ? null : root.id;
     case "FunctionExpression": return root.id;
+    case "CallExpression": {
+      if (!admit(2)) return null;
+      const application = expression.tsonic.application;
+      return application.kind === "available" && application.value.kind === "call" ? root.id : null;
+    }
     default: return null;
   }
 };

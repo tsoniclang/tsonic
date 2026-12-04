@@ -3820,6 +3820,82 @@ for (const kind of ["library", "core", "protocol"]) test(`MIR selected ${kind} i
     "each actual core/API/advertised reference retains its complete missing-definition vector");
 });
 
+test("a returned callable reaches its actual invocation only on the producer's normal edge", async () => {
+  const fixture = await loadFrontFixture();
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const { checkedValueCallOperandOf } = await import("../../packages/host/dist/ir-hir/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { instanceKey } = await import("../../packages/host/dist/ir-types/index.js");
+  const input = analysisInput(fixture, "sdk-minimal", `
+    type Callback = (value: boolean) => boolean;
+    function factory(callback: Callback): Callback { return callback; }
+    export function run(first: Callback, peer: Callback, flag: boolean): boolean {
+      return factory(first)(factory(peer)(flag));
+    }
+  `, ["run"]);
+  const checked = captureSourceBarrier(input);
+  assert.equal(checked.kind, "ok", checked.diagnostics[0]?.message);
+  const authored = [...checked.value.checked.bodies.values()].find(row => row.owner.endsWith(";run]"));
+  const checkedCall = authored.root.statements.nodes[0].expression;
+  let read = 0;
+  const original = checkedCall.expression;
+  const watched = { ...checkedCall, expression: { ...original, get tsonic() { read += 1; return original.tsonic; } } };
+  for (let work = 0; work < 4; work += 1) {
+    let remaining = work;
+    assert.equal(checkedValueCallOperandOf(watched, amount => (remaining -= amount) >= 0), null);
+    assert.equal(read, 0);
+  }
+  assert.equal(checkedValueCallOperandOf(watched, () => true), original.id);
+  assert.equal(read, 1);
+
+  const typed = typeSourceBarrier(input, checked.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const body = [...typed.value.bodies.values()].find(row => row.body === authored.body && row.bindings.kind === "instantiated");
+  const outer = body.root.statements.nodes[0].expression;
+  const inner = outer.arguments.nodes[0];
+  assert.deepEqual([outer.tsonic.application.decision.kind, inner.tsonic.application.decision.kind], ["indirect", "indirect"]);
+  const interner = checked.value.types;
+  const defs = { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+    exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) };
+  const run = { interner, defs, table: fixture.types.viewTypes(interner), selectedNativeFacts: input.snapshot.nativeFacts,
+    lowering: input.limits.lowering, verification: input.limits.mirVerification, declarationOf: typed.value.declarationOf,
+    bodyOf: instance => typed.value.bodies.get(instanceKey(instance)) ?? null,
+    bodyOwner: identity => checked.value.checked.bodies.get(identity)?.owner ?? null,
+    fieldInitializerOf: () => assert.fail("the actual source has no fields") };
+  const key = instanceKey(body);
+  const provided = typed.value.required.entriesByInstance.get(key).provided;
+  const unit = { request: { query: "mirBody", key }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), body, [], provided);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const mir = lowered.value;
+  const at = node => mir.blocks.find(row => row.terminator.kind === "call" && row.terminator.tir.node === node.id);
+  const origin = at(outer.expression);
+  const peer = at(inner.expression);
+  const use = at(outer);
+  assert.equal(mir.places[origin.terminator.destination].storage, mir.places[peer.terminator.destination].storage);
+  assert.notEqual(origin.terminator.destination, peer.terminator.destination);
+  assert.deepEqual(use.terminator.callee.operand, { kind: "place", place: origin.terminator.destination });
+  assert.equal(mir.blocks.some(block => block.statements.some(statement => statement.kind === "assign"
+    && statement.tir.node === outer.expression.id)), false);
+  const context = mirVerificationContext(run, body, provided);
+  same(verified(mir, context), [], "the actual producer result is independently verified");
+  const replace = (block, terminator) => ({ ...mir, blocks: mir.blocks.map(row => row === block ? { ...row, terminator } : row) });
+  const lacksProof = (candidate, block) => verified(candidate, context).some(row => row.rule === "operation-selected"
+    && row.site.kind === "instruction" && row.site.block === block.id && row.site.statement === null);
+  const crossed = replace(use, { ...use.terminator,
+    callee: { ...use.terminator.callee, operand: { kind: "place", place: peer.terminator.destination } } });
+  assert.equal(lacksProof(crossed, use), true);
+  const unwound = replace(origin, { ...origin.terminator, unwind: { kind: "handler", exception: null, target: origin.terminator.next } });
+  assert.equal(lacksProof(unwound, peer), true);
+  const published = analyzeHostProgram(input);
+  assert.equal(published.kind, "ok", published.diagnostics[0]?.message);
+  assert.equal(published.value.index.dependencyInventory.operations.some(row => row.kind === "declared"), false);
+});
+
 for (const argument of ["flag", "(callback = peer, flag)"]) test(`MIR indirect calls retain their actual callable operand without a declared execution demand (${argument})`, async () => {
   const fixture = await loadFrontFixture();
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

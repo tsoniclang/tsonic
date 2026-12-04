@@ -3150,12 +3150,14 @@ test("selected indirect targets execute before arguments and preserve exposed ta
     const name = `call.indirect.${targetKind}.${passing}`;
     const program = shaped(name, [["f", "required", indirectType, passing]], T.int32, b => {
       const read = { $: "target-read", ...b.id("f", 0, indirectType) };
-      const target = targetKind === "factory" ? directApplication(b, `${name}.factory`, [], indirectType)
-        : targetKind === "parenthesized" ? b.paren(read, indirectType) : read;
+      const target = { ...(targetKind === "factory" ? directApplication(b, `${name}.factory`, [], indirectType)
+        : targetKind === "parenthesized" ? b.paren(read, indirectType) : read),
+        $: targetKind === "factory" ? `${name}.factory` : targetKind === "parenthesized" ? "wrapped-target" : read.$ };
       const argument = directApplication(b, `${name}.argument`, [b.num("1", T.int32)]);
       return { $: "indirect-call", ...b.call(target, [argument], T.int32, at => ({
-        callee: { ...callee("lower.indirect.target", indirectSignature, [mapped(0, 0)], T.int32), activation: null },
-        receiver: null, arguments: [{ kind: "provided", parameter: 0, expression: at(argument.$) }],
+        kind: "indirect",
+        callee: { decision: callee("lower.indirect.target", indirectSignature, [mapped(0, 0)], T.int32).decision, operand: at(target.$) },
+        arguments: [{ kind: "provided", parameter: 0, expression: at(argument.$) }],
       })) };
     });
     const mir = lower(program);
@@ -3167,12 +3169,17 @@ test("selected indirect targets execute before arguments and preserve exposed ta
     assert.deepEqual(outer.callee.resolution, program.tir.root.tsonic.application.decision.callee);
     const copies = targetKind === "factory" ? [] : mir.blocks.flatMap(block => block.statements)
       .filter(statement => statement.kind === "assign" && statement.tir.node === program.at("target-read"));
-    assert.equal(copies.length, targetKind !== "factory" && passing !== "by-value" ? 1 : 0);
-    if (copies.length !== 0) assert.deepEqual(outer.callee.operand, { kind: "place", place: copies[0].place });
+    assert.equal(copies.length, targetKind === "factory" ? 0 : 1);
+    if (copies.length !== 0) {
+      assert.equal(copies[0].value.kind, "use");
+      assert.equal(copies[0].value.operand.kind, "place");
+      assert.equal(rootLocalOf(mir, copies[0].value.operand.place), 0);
+      assert.deepEqual(outer.callee.operand, { kind: "place", place: copies[0].place });
+    }
     else if (targetKind === "factory") {
       const factory = mir.blocks.find(block => block.terminator.tir.node === program.at(`${name}.factory`)).terminator;
       assert.deepEqual(outer.callee.operand, { kind: "place", place: factory.destination });
-    } else assert.equal(rootLocalOf(mir, outer.callee.operand.place), 0);
+    }
     const size = mir.locals.length + mir.places.length + mir.constants.length + mir.blocks.length
       + mir.blocks.reduce((total, block) => total + block.statements.length, 0);
     for (let maximumRecords = 0; maximumRecords < size; maximumRecords += 1)
@@ -3398,7 +3405,13 @@ test("call frontiers and mismatched selected inputs never invent a callee, recei
     ["crossed-static-qualifier", node => {
       node.tsonic.application.decision.receiver = { node: node.expression.id, sequenceTerminal: null };
     }, true, "a static method call must retain its selected qualifier, not an instance receiver"],
-    ["foreign-local", node => { node.expression.tsonic.resolution = { kind: "local", local: { body: bodyId("direct.local"), local: 0 } }; }, false, "a local that is not a parameter of the body"],
+    ["direct-local", node => { node.expression.tsonic.resolution = { kind: "local", local: { body: bodyId("direct.local"), local: 0 } }; }, true,
+      "a direct call needs its actual named declaration or class qualifier"],
+    ["foreign-local", node => {
+      node.expression.tsonic.resolution = { kind: "local", local: { body: bodyId("direct.local"), local: 0 } };
+      const { arguments: arguments_, callee } = node.tsonic.application.decision;
+      node.tsonic.application.decision = { kind: "indirect", callee: { decision: callee.decision, operand: node.expression.id }, arguments: arguments_ };
+    }, false, "a local that is not a parameter of the body"],
     ["other-declaration", node => { node.expression.tsonic.resolution.definition = def("direct.other"); }, true, "a direct call target differs from its selected declaration"],
     ["spread", node => { const argument = node.arguments.nodes[0]; node.arguments.nodes[0] = { ...argument, kind: "SpreadElement", expression: argument }; }, false, "a spread call argument"],
     ["missing-argument", node => { node.tsonic.application.decision.arguments = []; }, false, "a call with unmatched argument and parameter inventories"],
