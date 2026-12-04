@@ -380,6 +380,9 @@ export type VerifyTypes = (input: TypeVerificationInput) => readonly Violation<T
 export type SameNativeCallableAbi = <Stop extends object>(table: TypeTable, source: TyId, destination: TyId,
   admit: (work: number) => Stop | null) => boolean | Stop;
 
+export type SameNativeSignatureAbi = <Stop extends object>(left: Signature | undefined, right: Signature | undefined,
+  admit: (work: number) => Stop | null) => boolean | Stop;
+
 export type VerifyDirectNativeSignature = <Stop extends object>(
   table: TypeTable, original: Signature, checked: Signature, selected: Signature, scope: BindingScope, bindings: BindingVector,
   admit: (work: number, entries: number) => Stop | null,

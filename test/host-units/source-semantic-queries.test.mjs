@@ -2184,7 +2184,10 @@ test("a native method settles its callback formal before its body and lowers the
     assert.equal(closure.tsonic.closure.decision.execution.kind, "pure");
     const child = bodies.find(body => body.body === callable.template.body);
     assert.equal(child.bindings.kind, "parametric");
-    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === child.body), false);
+    const reached = typed.value.required.dependencies.filter(row => row.reason === "code" && row.target.kind === "body"
+      && row.target.execution.instance.body === child.body);
+    assert.equal(reached.length, 1);
+    assert.equal(reached[0].target.execution.instance.bindings.kind, "instantiated");
     const original = typed.value.sourceNodeOf({ kind: "body", value: { body: caller.body, node: closure.id } });
     const actual = table.signatures[child.signature];
     assert.notEqual(actual.id, original.tsonic.signatures[0].signature);
@@ -2844,7 +2847,12 @@ test("a contextually typed closure reads its own formal without requesting its p
   const [transfer] = child.constraints.filter(row => row.kind === "flow");
   const capturedFormal = fixture.types.readSignature(program.interner, closure.tsonic.signatures[0].signature).parameters[0];
   assert.equal(capturedFormal.declaration, execution.locals[0].declaration.value.owner);
-  assert.deepEqual(operation.operands, [capturedFormal.type]);
+  const [slot] = application.application.arguments[0].closure.formals;
+  const inputType = fixture.types.readType(program.interner, slot.type);
+  assert.equal(inputType.kind, "open");
+  assert.equal(slot.declaration.owner, capturedFormal.declaration);
+  assert.deepEqual(slot.local, { body: execution.body, local: execution.locals[0].id });
+  assert.deepEqual(operation.operands, [slot.type]);
   assert.deepEqual(transfer.occurrence, { body: execution.body, node: closure.body.id });
   assert.equal(transfer.role, "return");
   assert.equal(transfer.from, operation.result);
@@ -2858,13 +2866,16 @@ test("a contextually typed closure reads its own formal without requesting its p
       const [atom] = result.value;
       const returned = fixture.types.readType(program.interner, creation.completion).variable;
       const constructed = fixture.types.readType(program.interner, creation.result).variable;
-      assert.deepEqual(atom.reads, [returned]);
+      assert.deepEqual(atom.reads, [returned, inputType.variable].sort((left, right) => left - right));
       assert.deepEqual(atom.bounds, [constructed]);
       events.push("enumerated");
       return result;
     }, evaluate(input, work) {
-      const [completion] = input.reads;
       assert.equal(input.constraint, creation);
+      const formal = input.reads.find(row => row.variable === inputType.variable);
+      const completion = input.reads.find(row => row !== formal);
+      assert.equal(formal.value.type, capturedFormal.type);
+      assert.equal(formal.error, null);
       assert.equal(completion.variable, fixture.types.readType(program.interner, creation.completion).variable);
       assert.equal(completion.value.type, capturedFormal.type);
       assert.equal(completion.error, null);

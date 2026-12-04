@@ -3,7 +3,7 @@ import type {
   LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, OpenBoundary, ProjectionPath,
   ParameterSlot, RelationalArena, RelationalOwner, StableReference, Summary, SummaryBacking, SummaryKey, SummaryPosition, SummaryRetention,
 } from "../ir-facts/contract.js";
-import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution, ReachedClass, ReachedFormalClass } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, DeclarationRequest, DeclaredExecution, Execution, ReachedClass, ReachedFormal } from "../ir-types/contract.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot } from "../ir-hir/contract.js";
@@ -55,27 +55,35 @@ function prepareReachedClass(scan: ProjectionInventory, read: () => ReachedClass
 export function prepareExecution(scan: ProjectionInventory, value: Execution, selected: ArtifactBindings | null): Ready<Execution> {
   return record<Execution>(scan, 2, () => after<BodyInstance, Execution>(prepareInstance(scan, value.instance, selected), instance => {
     const provided = value.provided;
-    if (!("classEnvironment" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
+    if (!("environment" in value)) return { kind: "copied", value: rewrite => ({ instance: instance(rewrite), provided }) };
     const field = inventoryFields(scan, 1);
     if (field !== null) return { kind: "refused", stop: field };
     return record(scan, 2, () => {
-      const environment = value.classEnvironment;
-      if (environment === undefined) throw new TypeError("A qualified execution needs its actual class environment.");
+      const environment = value.environment;
+      if (environment === undefined) throw new TypeError("A qualified execution needs its actual entry environment.");
       const actual = environment.receiver;
       const receiver = actual === null ? held(null) : prepareReachedClass(scan, () => actual);
       return after<ReachedClass | null, Execution>(receiver, receiver => {
         const vector = inventoryRecord(scan, 0);
         if (vector !== null) return { kind: "refused", stop: vector };
-        const formals = prepareProjectionRows<ReachedFormalClass, ReachedFormalClass>(scan, environment.formals, read => record(scan, 2, () => {
+        const formals = prepareProjectionRows<ReachedFormal, ReachedFormal>(scan, environment.formals, read => record<ReachedFormal>(scan, 3, () => {
           const row = read();
           const formal = row.formal;
-          return after(prepareReachedClass(scan, () => row.reached), reached => ({
-            kind: "copied", value: image => ({ formal, reached: reached(image) }),
+          if (row.kind === "class") return after(prepareReachedClass(scan, () => row.reached), reached => ({
+            kind: "copied", value: image => ({ kind: "class", formal, reached: reached(image) }),
           }));
+          return record(scan, 2, () => {
+            const { instance, signature } = row.reached;
+            const paid = inventorySignature(scan, signature);
+            if (paid !== null) return { kind: "refused", stop: paid };
+            return after(prepareInstance(scan, instance, null), child => ({
+              kind: "copied", value: image => ({ kind: "code", formal, reached: { instance: child(image), signature: image.signature(signature) } }),
+            }));
+          });
         }));
         return {
           kind: "copied", value: image => ({
-            instance: instance(image), provided, classEnvironment: { receiver: receiver(image), formals: formals(image) },
+            instance: instance(image), provided, environment: { receiver: receiver(image), formals: formals(image) },
           }),
         };
       });

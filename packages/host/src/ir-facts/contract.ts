@@ -3,7 +3,7 @@ import type {
   BlockId, BodyId, BoundProducerId, DefId, KeyData, LayoutId, LibraryExportIdentity, LocalId, LocalRef, MemoryFieldId, NodeId, NodeRef,
   OpenBoundaryId, OriginsId, PlaceId, ProducerId, ProjectionPathId, SigId, SourceNodeRef, TyId, ValueContextId,
 } from "../ids/contract.js";
-import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, DeclarationRequest, Execution, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, SelectedNativeFacts, SignatureRequest, TypeExpansionLimits, TypeInterner, TypeTable } from "../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BindingVector, BodyEntry, BodyInstance, DeclarationRequest, Execution, ExecutionDispatchRole, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, SelectedNativeFacts, SignatureRequest, TypeExpansionLimits, TypeInterner, TypeTable } from "../ir-types/contract.js";
 import type { DeclarationTarget, HirBody, HirNode } from "../ir-hir/contract.js";
 import type { MemberSelection, ResolvedCallee, TirBody, TirSyntaxOccurrence } from "../ir-tir/contract.js";
 import type { MirBody, MirTerminator } from "../ir-mir/contract.js";
@@ -674,8 +674,8 @@ export interface ExecutionDispatchSelection {
   readonly signature: SigId;
 }
 export type ExecutionDispatchAt = (account: DataflowAccount, execution: Execution, at: NodeRef,
-  role: ClassDispatchRole) => DataflowResult<ExecutionDispatchSelection | null>;
-export type ExecutionClassPlacementAt = (account: DataflowAccount, execution: Execution, at: NodeRef,
+  role: ExecutionDispatchRole) => DataflowResult<ExecutionDispatchSelection | null>;
+export type ExecutionEntryPlacementAt = (account: DataflowAccount, execution: Execution, at: NodeRef,
   entry: BodyEntry) => DataflowResult<Execution | null>;
 export interface ExecutionDependencyCoverage {
   readonly first: NodeRef;
@@ -689,8 +689,8 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly mirBody: (instance: BodyInstance) => MirBody | null;
   readonly dispatchAt: ExecutionDispatchAt;
   readonly dispatchCoverage: ExecutionDependencyCoverage | null;
-  readonly classPlacementAt: ExecutionClassPlacementAt;
-  readonly classPlacementCoverage: ExecutionDependencyCoverage | null;
+  readonly entryPlacementAt: ExecutionEntryPlacementAt;
+  readonly entryPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
   readonly declaredAccessorOf: (definition: DefId) => "getter" | "setter" | null;

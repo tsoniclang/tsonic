@@ -24,10 +24,10 @@ import { prepareClassBindings as prepareClass, projectBindingScope as projectSco
 import type { LiteralTypeValuesEqual, PrepareClassBindings, ProjectBindingScope, SameNominalInstanceOwner, VerifyBindings, VisitNominalInstanceDeclarations } from "./contract.js";
 import { sameNominalInstanceOwner as compareNominalOwner, visitNominalInstanceDeclarations as visitNominalDeclarations } from "./value.js";
 import { nativeFactsKey as nativeKey, nativeArrayExtentOf as arrayExtent, nativeCarrierHoldingOf as carrierHolding, isNativeBinaryFloatPrimitive as binaryFloatPrimitive, isNativeIntegerPrimitive as integerPrimitive, isNativeSignedIntegerPrimitive as signedIntegerPrimitive, nativeIntegerGeometryOf as integerGeometry, floatingBitsFit as floatingFit, floatingFormatWidth as floatingWidth, platformDeclarationKey as platformKey, verifyNativeFacts as verifyNative } from "./native-facts.js";
-import type { NativeAbsenceComparisonOf, SameNativeCallableAbi, VerifyDirectNativeSignature } from "./contract.js";
+import type { NativeAbsenceComparisonOf, SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { FixedFormalCount } from "./contract.js";
 import { literalTypeValuesEqual as equalLiterals, nativeAbsenceComparisonOf as absenceComparison, nativeCarrierOf as carrier, optionalValueDomainOf as optionalValueDomain,
-  sameNativeCallableAbi as callableAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
+  sameNativeCallableAbi as callableAbi, sameNativeSignatureAbi as signatureAbi, verifyDirectNativeSignature as verifyNativeSignature } from "./native-carrier.js";
 import { exactFloat64LiteralFit as exactFloat64, literalCompatibilityOf as literalCompatibility } from "./literal-compatibility.js";
 import { selectorPathKey, typeProductionRequestData as projectTypeProductionRequest } from "./selector-path.js";
 import { admitMemberKeyEncoding as admitKeyEncoding, compareAdmittedMemberKeys as compareAdmittedMembers, compareMemberKeys as compareMembers, findMemberByKey as findMember } from "./canonical.js";
@@ -86,6 +86,7 @@ export const parseTypes: ParseTypes = parse;
 export const verifyTypes: VerifyTypes = verify;
 export const verifyDirectNativeSignature: VerifyDirectNativeSignature = verifyNativeSignature;
 export const sameNativeCallableAbi: SameNativeCallableAbi = callableAbi;
+export const sameNativeSignatureAbi: SameNativeSignatureAbi = signatureAbi;
 export const fixedFormalCount: FixedFormalCount = ({ parameters }) =>
   parameters.length - (parameters.at(-1)?.kind === "rest" ? 1 : 0);
 export const compareIndexSignatures: CompareIndexSignatures = compareIndexes;

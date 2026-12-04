@@ -177,15 +177,19 @@ const reachedClass = (writer: Writer, value: ReachedClass): void => record(write
   ["type", () => identity(writer, "t", value.type)], ["bindings", () => bindings(writer, value.bindings)],
 ]);
 const execution = (writer: Writer, value: Execution): void => {
-  const { instance, provided, classEnvironment } = value;
+  const { instance, provided, environment } = value;
   const fields: Parameters<typeof record>[2] = [
     ["instance", () => bodyInstance(writer, instance)], ["provided", () => scalar(writer, provided)],
   ];
-  if (classEnvironment === undefined) record(writer, "Execution", fields);
-  else record(writer, "ClassExecution", [...fields, ["classEnvironment", () => record(writer, "ExecutionClassEnvironment", [
-    ["receiver", () => nullable(writer, classEnvironment.receiver, row => reachedClass(writer, row))],
-    ["formals", () => sequence(writer, classEnvironment.formals, row => record(writer, "ReachedFormalClass", [
-      ["formal", () => scalar(writer, row.formal)], ["reached", () => reachedClass(writer, row.reached)],
+  if (environment === undefined) record(writer, "Execution", fields);
+  else record(writer, "ContextualExecution", [...fields, ["environment", () => record(writer, "ExecutionEnvironment", [
+    ["receiver", () => nullable(writer, environment.receiver, row => reachedClass(writer, row))],
+    ["formals", () => sequence(writer, environment.formals, row => record(writer, row.kind === "class" ? "ClassFormal" : "CodeFormal", [
+      ["formal", () => scalar(writer, row.formal)], ["reached", () => {
+        if (row.kind === "class") reachedClass(writer, row.reached);
+        else record(writer, "ReachedCode", [["instance", () => bodyInstance(writer, row.reached.instance)],
+          ["signature", () => identity(writer, "sig", row.reached.signature)]]);
+      }],
     ]))],
   ])]]);
 };

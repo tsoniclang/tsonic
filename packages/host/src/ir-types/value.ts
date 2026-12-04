@@ -145,11 +145,12 @@ export const sameInstanceAs = (left: BodyInstance, right: BodyInstance): boolean
 const reachedClassData = (reached: ReachedClass): KeyData => [reached.type, bindingVectorData(reached.bindings)];
 
 export const executionKeyOf = (execution: Execution): string => {
-  const { instance, provided, classEnvironment } = execution;
-  return encodeKey(classEnvironment === undefined ? ["execution", instanceData(instance), provided]
+  const { instance, provided, environment } = execution;
+  return encodeKey(environment === undefined ? ["execution", instanceData(instance), provided]
     : ["class-execution", instanceData(instance), provided,
-      classEnvironment.receiver === null ? null : reachedClassData(classEnvironment.receiver),
-      classEnvironment.formals.map(row => [row.formal, reachedClassData(row.reached)])]);
+      environment.receiver === null ? null : reachedClassData(environment.receiver),
+      environment.formals.map(row => [row.formal, row.kind, row.kind === "class" ? reachedClassData(row.reached)
+        : [instanceData(row.reached.instance), row.reached.signature]])]);
 };
 
 export const declaredExecutionKeyOf = (execution: DeclaredExecution): string => {

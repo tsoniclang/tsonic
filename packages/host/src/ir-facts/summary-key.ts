@@ -32,7 +32,7 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const paid = chargeWork(account, 1);
   if (paid !== null) return paid;
   const callee = call.callee;
-  const role = mirDispatchRoleOf(callee);
+  const role = callee.kind === "indirect" ? "code" : mirDispatchRoleOf(callee);
   const dispatched = role === null ? null : context.dispatchAt(account, caller, call.tir, role);
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
@@ -51,9 +51,10 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
       if (cut !== null) return cut;
       if (receiver.kind !== "place" || target?.classReceiver === undefined) return { kind: "complete", value: null };
     }
-  } else if (virtual === null ? receiver !== null : receiver?.kind !== "place") return { kind: "complete", value: null };
+  } else if (virtual === null || callee.kind === "indirect" ? receiver !== null : receiver?.kind !== "place")
+    return { kind: "complete", value: null };
   let provided = 0;
-  let formalClass = false;
+  let contextual = false;
   for (let index = 0; index < arguments_.length; index += 1) {
     const read = chargeWork(account, 1);
     if (read !== null) return read;
@@ -67,7 +68,8 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value") return { kind: "complete", value: null };
     if (callee.kind === "direct") {
       const mapping = callee.resolution.decision.parameters[index];
-      formalClass ||= mapping?.kind === "converted-argument" && mapping.conversion.kind === "interface-view";
+      contextual ||= mapping?.kind === "converted-argument"
+        && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
     }
     provided += 1;
   }
@@ -75,7 +77,7 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const held = chargeResultEntries(account, virtual === null ? 2 : 1);
   if (held !== null) return held;
   const entry = { instance, provided };
-  const placement = formalClass ? context.classPlacementAt(account, caller, call.tir, entry) : null;
+  const placement = contextual ? context.entryPlacementAt(account, caller, call.tir, entry) : null;
   if (placement !== null && placement.kind !== "complete") return placement;
   const summary = qualifiedBodySummary({ kind: "body", execution: virtual?.execution ?? placement?.value ?? entry }, context, account);
   return virtual !== null && summary.kind === "complete" && summary.value?.signature !== virtual.signature

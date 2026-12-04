@@ -1,7 +1,7 @@
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { ParameterMapping } from "../ir-infer/contract.js";
-import type { TirArgument } from "../ir-tir/contract.js";
+import type { TirApplication, TirArgument } from "../ir-tir/contract.js";
 import { sameForwardedFormalResult } from "../ir-tir/index.js";
 import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
@@ -13,12 +13,12 @@ import type { DeclarationTarget } from "../ir-hir/contract.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
 import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { TirNode } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, Execution } from "../ir-types/contract.js";
 import { instanceKey } from "../ir-types/index.js";
 import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, VerifyFacts,
+  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, ValueContext, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
@@ -561,6 +561,41 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
     }
     return null;
   };
+  const suppliedCode = (target: Execution, call: Extract<MirTerminator, { readonly kind: "call" }>,
+    application: TirApplication | null, held: ValueContext | undefined, site: FactsSite): DataflowStop | null => {
+    const formals = target.environment?.formals;
+    if (formals === undefined) return null;
+    for (let index = 0; index < formals.length; index += 1) {
+      const row = chargeWork(account, 1);
+      if (row !== null) return row;
+      const formal = formals[index];
+      if (formal?.kind !== "code") continue;
+      const read = chargeWork(account, 6);
+      if (read !== null) return read;
+      const ordinal = formal.formal;
+      const syntax = application?.arguments[ordinal];
+      const operand = call.arguments[ordinal];
+      const retained = held?.arguments[ordinal];
+      if (syntax?.kind === "provided" && syntax.parameter === ordinal && operand?.kind === "value"
+        && operand.operand.kind === "place" && retained?.kind === "provided") {
+        const origins = readOriginsAt(syntax.expression, operand.operand.place);
+        if (origins !== null && typeof origins !== "number") return origins;
+        const value = origins === null || origins !== retained.origins ? undefined : facts.arena.origins[origins];
+        const id = value?.kind === "complete" && !value.includesAbsence && value.producers.length === 1 ? value.producers[0] : undefined;
+        const bound = id === undefined ? undefined : facts.arena.boundProducers[id];
+        const actual = bound === undefined ? undefined : arena.codeValues?.get(bound.producer);
+        if (actual !== undefined) {
+          const [body, occurrence, , , creator] = actual;
+          const qualified = chargeWork(account, 2 + body.length + creator.length);
+          if (qualified !== null) return qualified;
+          if (body === call.tir.body && occurrence === syntax.expression && creator === formal.reached.instance.body) continue;
+        }
+      }
+      const failed = report("context-arguments-total", site, "A code formal retains its actual reaching argument and qualified caller formation.");
+      if (failed !== null) return failed;
+    }
+    return null;
+  };
   { const stop = ordered(facts.origins.subjects, "subjects-order", (left, right) => compareNumbers(left.node, right.node) || compareText(left.role, right.role) ||
     compareNullableNumber(left.path, right.path, -1), row => at(row.node)); if (stop !== null) return stop; }
   for (const subject of facts.origins.subjects) {
@@ -726,6 +761,10 @@ if (!integerNodes.has(id)) sameIntegerDomain = false;
       const completion = context.types.signatures[decision.completion.signature];
       const selected = Object.is(completion?.id, decision.completion.signature) ? completion : undefined;
       const receiver = facts.arena.contexts[alternative.context];
+      if (operation?.kind === "call" && operation.callee.kind === "direct" && alternative.summary.kind === "body") {
+        const code = suppliedCode(alternative.summary.execution, operation, application, receiver, site);
+        if (code !== null) return code;
+      }
       const mappings = new Map<number, ParameterMapping>();
       const restAuthored = new Map<number, Set<number>>();
       for (const mapping of decision.parameters) {
@@ -1062,12 +1101,13 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
-      const role = mirDispatchRoleOf(call.callee);
+      const role = call.callee.kind === "indirect" ? "code" : mirDispatchRoleOf(call.callee);
       const dispatch = role === null ? null : context.dispatchAt(account, facts.execution, call.tir, role);
       if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance
-        : call.callee.kind === "virtual" || call.callee.kind === "accessor" ? dispatch?.value?.execution.instance ?? null
+        : call.callee.kind === "virtual" || call.callee.kind === "accessor" || call.callee.kind === "indirect"
+          ? dispatch?.value?.execution.instance ?? null
         : call.callee.kind === "direct" ? call.callee.resolution.activation : null;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
@@ -1076,6 +1116,39 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (selected === null || selected.body !== activated.body || !sameBindings(selected.bindings, activated.bindings)) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the complete selected instance of its actual MIR callee.");
         if (stop !== null) return stop;
+      } else if (call.callee.kind === "indirect") {
+        const paid = chargeWork(account, 4);
+        if (paid !== null) return paid;
+        const callee = call.callee;
+        const actual = callee.operand.kind !== "place" ? null : readOriginsAt(callee.resolution.operand, callee.operand.place);
+        if (actual !== null && typeof actual !== "number") return actual;
+        const origins = actual === null ? undefined : facts.arena.origins[actual];
+        const subject = origins?.kind === "complete" && !origins.includesAbsence && origins.producers.length === 1
+          ? origins.producers[0] : undefined;
+        const bound = subject === undefined ? undefined : facts.arena.boundProducers[subject];
+        const incoming = bound === undefined ? undefined : facts.arena.producers[bound.producer];
+        const formals = facts.execution.environment?.formals;
+        let exact = false;
+        if (bound?.context === 0 && incoming?.kind === "parameter" && incoming.path === null && formals !== undefined) {
+          for (let index = 0; index < formals.length; index += 1) {
+            const read = chargeWork(account, 1);
+            if (read !== null) return read;
+            const row = formals[index];
+            if (row?.formal !== incoming.index) continue;
+            if (row.kind === "code") {
+              const identity = chargeWork(account, 1 + row.reached.instance.body.length)
+                ?? admitArtifactIdentity(row.reached.instance.bindings, account);
+              if (identity !== null) return identity;
+              exact = dispatch?.value?.signature === row.reached.signature && row.reached.instance.body === selected.body
+                && sameBindings(row.reached.instance.bindings, selected.bindings);
+            }
+            break;
+          }
+        }
+        if (!exact || activation.caller !== 0 || facts.arena.contexts[activation.context]?.receiver !== null) {
+          const stop = report("cross-owner-qualified", site, "A native code activation retains its actual reaching MIR operand and supplied formal.");
+          if (stop !== null) return stop;
+        }
       } else if (call.callee.kind === "construction" || role !== null || call.callee.kind === "body" && call.receiver !== null) {
         const paid = chargeWork(account, 1);
         if (paid !== null) return paid;
@@ -1090,6 +1163,16 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
           if (stop !== null) return stop;
         }
         if (call.callee.kind === "virtual") {
+          const reached = dispatch?.value;
+          if (reached !== null && reached !== undefined && reached.execution.environment !== undefined) {
+            const read = chargeWork(account, 1);
+            if (read !== null) return read;
+            const original = nodes.get(call.tir.node);
+            const actual = original?.kind === "CallExpression" && "application" in original.tsonic
+              && original.tsonic.application.kind === "decided" ? original.tsonic.application.decision : null;
+            const code = suppliedCode(reached.execution, call, actual, contextOfCall, site);
+            if (code !== null) return code;
+          }
           const arguments_ = contextOfCall?.arguments;
           let exact = arguments_?.length === call.arguments.length;
           if (exact) for (let ordinal = 0; ordinal < call.arguments.length; ++ordinal) {

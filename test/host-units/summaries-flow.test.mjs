@@ -19,11 +19,11 @@ const root = statements => node("SourceFile", 0, { statements: { nodes: statemen
   tsonic: { module, template: null } });
 const tir = selectedRoot => ({ body: execution.instance.body, bindings, params: [], root: selectedRoot });
 const dependencyDeps = current => ({ account: current, signatureOf: unexpected, callableEntriesAt: unexpected, calleeAt: unexpected,
-  virtualAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
+  virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected });
 const refusal = { kind: "refused", diagnostics: [{ code: { kind: "checker", number: 1, rendered: "bound" }, severity: "error",
   site: { kind: "none" }, source: null, evidence: [], message: "bound", arguments: [], related: [], fix: null }] };
 
-test("constructed dependency unit discovers actual offered activation rows and skips its nested execution", () => {
+test("dependency discovery distinguishes actual callable use from closure formation and declaration", () => {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
   const selected = { kind: "body", execution: { instance: { ...execution.instance,
     body: encodeBodyId({ owner: definition, role: "function", ordinal: 0 }) }, provided: 2 } };
@@ -34,18 +34,22 @@ test("constructed dependency unit discovers actual offered activation rows and s
     body: nested,
     tsonic: { callable: { definition, template: { body: selected.execution.instance.body } } } });
   const statement = node("ExpressionStatement", 4, { expression: closure, tsonic: null });
+  const formed = dependenciesOf(dependencyDeps(account()), { execution, tir: tir(root([readyStatement(statement)])) });
+  assert.deepEqual(formed, { kind: "complete", value: { operations: [key], dependencies: [] } });
+  const name = node("Identifier", 5, { tsonic: { role: "value", resolution: { kind: "definition", definition } } });
+  const named = { ...statement, expression: name };
   const current = account();
   let reads = 0;
   const result = dependenciesOf({ ...dependencyDeps(current), callableEntriesAt: (at, requested) => {
     reads += 1;
-    assert.deepEqual(at, { body: execution.instance.body, node: 2 });
+    assert.deepEqual(at, { body: execution.instance.body, node: 5 });
     assert.equal(requested, definition);
     return [selected];
-  } }, { execution, tir: tir(root([readyStatement(statement)])) });
+  } }, { execution, tir: tir(root([readyStatement(named)])) });
   assert.equal(result.kind, "complete");
   assert.equal(reads, 1);
   assert.deepEqual(result.value.operations, [key, selected]);
-  assert.deepEqual(result.value.dependencies, [{ dependent: execution, at: { body: execution.instance.body, node: 2 }, reason: "activation", target: selected }]);
+  assert.deepEqual(result.value.dependencies, [{ dependent: execution, at: { body: execution.instance.body, node: 5 }, reason: "activation", target: selected }]);
   const declaration = { ...closure, kind: "FunctionDeclaration",
     tsonic: { definition, parameters: [], signatures: [], template: { body: selected.execution.instance.body } } };
   assert.deepEqual(dependenciesOf(dependencyDeps(account()), { execution, tir: tir(root([{ kind: "ready-callable", node: declaration }])) }),
@@ -76,12 +80,11 @@ test("constructed dependency ready readers preserve their original refusal befor
   const resolved = { decision: { api: { declaration: definition }, advertised: { declaration: definition } }, activation: execution.instance };
   const application = arguments_ => ({ callee: resolved, arguments: arguments_ });
   const selected = decision => ({ kind: "decided", decision });
-  const callable = node("FunctionExpression", 2, { body: node("Block", 3, {}), tsonic: { callable: { definition } } });
   const name = node("Identifier", 2, { tsonic: { role: "value", resolution: { kind: "definition", definition } } });
   const call = arguments_ => node("CallExpression", 2, { tsonic: { application: selected(application(arguments_)) } });
   const operation = node("PrefixUnaryExpression", 2, { tsonic: { role: "value", operation: selected({ decision: { operation: { kind: "core" } } }) } });
   const cases = [
-    ["callableEntriesAt", callable], ["callableEntriesAt", name], ["calleeAt", call([])],
+    ["callableEntriesAt", name], ["calleeAt", call([])],
     ["initializerAt", node("VariableDeclaration", 2, { initializer: null, tsonic: { initializer: execution.instance.body } })],
     ["initializerAt", call([{ kind: "omitted", value: { kind: "initializer", instance: execution.instance } }])],
     ["operationEntriesAt", operation],

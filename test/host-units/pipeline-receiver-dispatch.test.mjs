@@ -84,8 +84,8 @@ test("two concrete arguments reach different implementations through one physica
   const { inventory, verification } = analyzed.value;
   const edges = inventory.dependencies.filter(edge => edge.reason === "dispatch" && edge.at.body === through.tsonic.body && edge.at.node === at);
   assert.equal(edges.length, 2);
-  assert.deepEqual(edges.map(edge => [edge.dependent.classEnvironment.formals[0].formal,
-    edge.dependent.classEnvironment.formals[0].reached.bindings.selfBindings.at(-1).owner,
+  assert.deepEqual(edges.map(edge => [edge.dependent.environment.formals[0].formal,
+    edge.dependent.environment.formals[0].reached.bindings.selfBindings.at(-1).owner,
     edge.target.execution.instance.body]), [
     [0, square.tsonic.definition, squareMethod.tsonic.body], [0, circle.tsonic.definition, circleMethod.tsonic.body],
   ]);
@@ -114,8 +114,8 @@ test("two concrete arguments reach different implementations through one physica
   assert.equal(virtual.callee.kind, "virtual");
   assert.equal(virtual.callee.slot.decision.api.declaration, shape.members.nodes[0].tsonic.definition);
   const indexText = printProgramIndex(result.value.index);
-  assert.equal(indexText.includes("ClassExecution"), true);
-  assert.equal(indexText.includes("ReachedFormalClass"), true);
+  assert.equal(indexText.includes("ContextualExecution"), true);
+  assert.equal(indexText.includes("ClassFormal"), true);
   const decoded = parseProgramIndex(indexText);
   assert.equal(decoded.kind, "parsed", decoded.message);
   assert.equal(printProgramIndex(decoded.value) === indexText, true);
@@ -306,9 +306,9 @@ test("distinct reached classes share a physical constructor entry without sharin
   assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
   const { inventory, verification } = analyzed.value;
   const edges = inventory.dependencies.filter(row => row.reason === "constructor" && row.target.execution.instance.body === body);
-  const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.classEnvironment !== undefined);
+  const [leftEdge, rightEdge] = edges.filter(row => row.target.execution.environment !== undefined);
   assert.equal(edges.length, 3);
-  assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.classEnvironment.receiver.bindings.selfBindings.at(-1).owner),
+  assert.deepEqual([leftEdge, rightEdge].map(row => row.target.execution.environment.receiver.bindings.selfBindings.at(-1).owner),
     [left.tsonic.definition, right.tsonic.definition]);
   assert.deepEqual(verifyDependencyInventory(inventory, verification, createAccount(input.limits.dataflow)),
     { kind: "complete", violations: [] });
@@ -326,9 +326,9 @@ test("distinct reached classes share a physical constructor entry without sharin
   const [constructor] = selected;
   assert.deepEqual(constructor.mir.entries.map(row => row.provided), [1]);
   assert.deepEqual(constructor.facts.map(row => row.execution.provided), [1, 1, 1]);
-  assert.equal(constructor.facts[0].execution.classEnvironment, undefined);
+  assert.equal(constructor.facts[0].execution.environment, undefined);
   const finalClasses = constructor.facts.slice(1).map(row => {
-    const { type, bindings } = row.execution.classEnvironment.receiver;
+    const { type, bindings } = row.execution.environment.receiver;
     assert.equal(bindings.selfBindings.at(-1).type, type);
     return program.value.index.types.terms[type].definition;
   });
@@ -336,8 +336,8 @@ test("distinct reached classes share a physical constructor entry without sharin
   const { index } = program.value;
   const indexText = printProgramIndex(index);
   const chapterText = printModuleBodies(index, chapter);
-  assert.equal(indexText.includes("ClassExecution"), true);
-  assert.equal(chapterText.includes("ClassExecution"), true);
+  assert.equal(indexText.includes("ContextualExecution"), true);
+  assert.equal(chapterText.includes("ContextualExecution"), true);
   for (const [raw, parse, print] of [[indexText, parseProgramIndex, printProgramIndex],
     [chapterText, raw => parseModuleBodies(index, raw), module => printModuleBodies(index, module)]]) {
     const parsed = parse(raw);
@@ -381,8 +381,8 @@ test("the same base constructor dispatches through the actual lexical or reached
   const { inventory, verification } = analysis.value;
   const edges = inventory.dependencies.filter(row => row.reason === "dispatch" && row.at.body === constructor.tsonic.body && row.at.node === application.id);
   assert.equal(edges.length, 2);
-  const ordinary = edges.find(row => row.dependent.classEnvironment === undefined);
-  const applied = edges.find(row => row.dependent.classEnvironment !== undefined);
+  const ordinary = edges.find(row => row.dependent.environment === undefined);
+  const applied = edges.find(row => row.dependent.environment !== undefined);
   assert.equal(ordinary.target.execution.instance.body, baseRead.tsonic.body);
   assert.equal(applied.target.execution.instance.body, derivedRead.tsonic.body);
   const selected = verification.dispatchAt(account, applied.dependent, applied.at, "method");

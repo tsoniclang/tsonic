@@ -1,6 +1,6 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf,
-  SameNativeCallableAbi, VerifyDirectNativeSignature } from "./contract.js";
+  SameNativeCallableAbi, SameNativeSignatureAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeIntegerPrimitive } from "./native-facts.js";
 
@@ -22,7 +22,10 @@ export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, ad
   const original = source.calls[0];
   const selected = target.calls[0];
   if (original === undefined || selected === undefined) return false;
-  const left = table.signatures[original], right = table.signatures[selected];
+  return sameNativeSignatureAbi(table.signatures[original], table.signatures[selected], admit);
+};
+
+export const sameNativeSignatureAbi: SameNativeSignatureAbi = (left, right, admit) => {
   if (left?.kind !== "call" || right?.kind !== "call" || left.receiver !== null || right.receiver !== null
     || left.typeParameters.length !== 0 || right.typeParameters.length !== 0 || left.composition !== null || right.composition !== null
     || left.result !== right.result || left.parameters.length !== right.parameters.length) return false;

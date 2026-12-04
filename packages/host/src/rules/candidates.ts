@@ -588,8 +588,8 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
     if (argument.kind === "value" && argument.tuple !== null)
       return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
     if (argument.closure !== null) {
-      if (argument.kind !== "value" || context === null || origin === null || ordinal === null || application.receiver === null
-        || argument.closure.formals.length === 0) return callerDefect("contextual formals belong only to their actual selected receiver call", origin);
+      if (argument.kind !== "value" || context === null || origin === null || ordinal === null
+        || argument.closure.formals.length === 0) return callerDefect("contextual formals belong only to their actual selected call", origin);
       let previous = -1;
       for (let index = 0; index < argument.closure.formals.length; ++index) {
         const offered = admitTypePublicationStep(context.typeWork, 3, contextual === null ? 6 : 5);
@@ -632,7 +632,7 @@ function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallCon
   const entered = pay(4);
   if (entered !== null) return refuseTypeConstruction(typeWork, entered, origin, unit);
   const option = application.arguments[role.argument];
-  if (option?.kind !== "value" || option.closure === null || application.receiver === null)
+  if (option?.kind !== "value" || option.closure === null)
     return callerDefect("a contextual formal may open only its actual selected callback", origin);
   let offered: ContextualFormalSlot | undefined;
   for (const formal of option.closure.formals) {

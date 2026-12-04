@@ -583,7 +583,7 @@ function fixture(program, internal = [], provided = TABLE.signatures[program.tir
     summaryOf: () => { throw new Error("A call-free actual body has no Summary demand"); },
     declaredAt: () => null,
     dispatchAt: () => ({ kind: "complete", value: null }),
-    classPlacementAt: () => ({ kind: "complete", value: null }),
+    entryPlacementAt: () => ({ kind: "complete", value: null }),
     account, limits: analysisLimits, unit };
   return { program, execution, input, deps, bindingScope: program.bindingScope };
 }
@@ -606,7 +606,7 @@ function checkedPair(current, result) {
     tirBody: instance => readyBody(instance)?.program.tir ?? null,
     mirBody: instance => readyBody(instance)?.input.mir ?? null,
     dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
-    classPlacementAt: () => ({ kind: "complete", value: null }), classPlacementCoverage: null,
+    entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
     bodyOwner: body => ready.find(row => row.program.tir.body === body)?.program.tir.owner ?? null,
     definitionExists: definition => readyOwner(definition) !== undefined || ready.some(row =>
       row.program.tir.params.some(header => header.tsonic.declaration === definition)),
@@ -3708,7 +3708,7 @@ test("placed calls apply read and write effects to the actual symbolic class rec
   assert.equal(summary.arena.producers[summary.arena.boundProducers[origin.producers[0]].producer].kind, "receiver");
   const run = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
     dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
-    classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
+    entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(input.limits.dataflow);
   assert.equal(run(complete).kind, "complete");
@@ -3767,7 +3767,7 @@ test("scalar fields of local allocations follow held references, not allocation 
   const { member, facts, environment, verification, outside } = observed;
   const replay = account => analyzeBodyRound({ ...environment, account, unit: member.unit,
     dispatchAt: (at, role) => verification.dispatchAt(account, member.execution, at, role),
-    classPlacementAt: (at, entry) => verification.classPlacementAt(account, member.execution, at, entry),
+    entryPlacementAt: (at, entry) => verification.entryPlacementAt(account, member.execution, at, entry),
     summaryOf: key => outside.find(row => summaryKey(row.key) === summaryKey(key))?.answer }, { ...member, liveness: facts.liveness });
   const complete = createAccount(selected.input.limits.dataflow);
   const reproduced = replay(complete);

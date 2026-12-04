@@ -4,7 +4,7 @@ import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
-import type { BlockId, BodyId, KeyData, LibraryExportIdentity, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
+import type { BlockId, BodyId, KeyData, LibraryExportIdentity, NodeId, NodeRef, ProducerId, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
@@ -14,7 +14,7 @@ import type {
 } from "../ir-types/contract.js";
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData, nativeCarrierOf } from "../ir-types/index.js";
 import type {
-  CallResultOrigin, EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
+  CallResultOrigin, EscapeTarget, FactsRule, FactsSite, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
   Producer, RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
 import type { MirBody } from "../ir-mir/contract.js";
@@ -280,7 +280,8 @@ export const verifyRelationalArena = (
   owner: RelationalOwner,
   context: FactsVerificationContext,
   account: DataflowAccount,
-): FactsVerification<FactsRule> => {
+): DataflowStop | { readonly kind: "complete"; readonly violations: readonly Violation<FactsRule, FactsSite>[];
+  readonly codeValues: ReadonlyMap<ProducerId, CodeValueIdentity> | null } => {
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 6);
   if (initial !== null) return initial;
   const admittedOwner = admitOwnerIdentity(owner, account);
@@ -401,6 +402,7 @@ export const verifyRelationalArena = (
     projections.add(key);
   }
   const producers = new Set<string>();
+  let codeValues: Map<ProducerId, CodeValueIdentity> | null = null;
   const producerRows = arena.producers;
   for (let index = 0; index < producerRows.length; index += 1) {
     const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
@@ -440,9 +442,8 @@ export const verifyRelationalArena = (
         const lookup = readCanonical() ?? chargeWork(account, 1);
         if (lookup !== null) return lookup;
         const expected = canonical?.producers[index];
-        if (expected === producer) break;
-        let matches = false;
-        if (expected?.kind === "code-value" && expected.id === index && expected.path === null) {
+        let matches = expected === producer;
+        if (!matches && expected?.kind === "code-value" && expected.id === index && expected.path === null) {
           const earned = codeValueIdentity(account, expected);
           if (earned.kind !== "complete") return earned;
           const [originalBody, originalNode, originalBlock, originalStatement, originalCreator] = earned.value;
@@ -454,6 +455,10 @@ export const verifyRelationalArena = (
         if (!matches) {
           const failure = report("producer-resolves", site, "A code value must retain its actual reached row in the independently supplied arena.");
           if (failure !== null) return failure;
+        } else if (owner.kind === "body" && previousFindings === violations.length) {
+          const retained = chargeResultEntries(account, codeValues === null ? 2 : 1);
+          if (retained !== null) return retained;
+          (codeValues ??= new Map()).set(producer.id, offered.value);
         }
         break;
       }
@@ -858,5 +863,5 @@ export const verifyRelationalArena = (
       { const stop = report("context-resolves", site, "A boundary retains its actual value context in the same arena."); if (stop !== null) return stop; }
     }
   }
-  return { kind: "complete", violations };
+  return { kind: "complete", violations, codeValues };
 };

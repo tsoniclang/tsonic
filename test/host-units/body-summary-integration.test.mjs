@@ -8,8 +8,9 @@ import { verifyMir } from "../../packages/host/dist/ir-mir/index.js";
 import { analyzeStorageUse } from "../../packages/host/dist/analyses/liveness/index.js";
 import { analyzeBodyRound, proveInitialization } from "../../packages/host/dist/analyses/body/index.js";
 import { componentsOf, convergeComponent, dependenciesOf } from "../../packages/host/dist/summaries/index.js";
-import { add, plus } from "./fixtures/lower-mir/programs/first.mjs";
-import { T, TABLE, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { add } from "./fixtures/lower-mir/programs/first.mjs";
+import { selected, T, TABLE, verificationContext } from "./fixtures/lower-mir/typed.mjs";
+import { nativeFactsFixture } from "./fixtures/native-facts.mjs";
 
 const flowLimits = { maximumWork: 1000000, maximumResultEntries: 1000000 };
 const limits = { maximumProjectionDepth: 64, maximumOriginAlternatives: 128, maximumConditionAlternatives: 128,
@@ -20,12 +21,15 @@ const unexpected = () => assert.fail("A call-free selected scalar body has no ex
 
 function prepared(name) {
   assert.equal(process.env.TSONIC_TEST_ADMISSION !== undefined, true);
-  const program = add(name, T.float64, plus("float64", T.float64));
+  const nativeFacts = nativeFactsFixture();
+  const number = T.float64;
+  const program = add(name, number, selected({ kind: "floating-arithmetic", operator: "+", carrier: "float64", widening: null },
+    [number, number], number));
   const execution = { instance: { body: program.tir.body, bindings: program.tir.bindings }, provided: 2 };
   const unit = { query: "bodyRound", key: executionKey(execution) };
   const typeOf = type => TABLE.terms[type];
   const signatureOf = signature => TABLE.signatures[signature];
-  const lowered = lowerToMir({ typeOf, signatureOf, limits: { maximumRecords: 10000 },
+  const lowered = lowerToMir({ typeOf, signatureOf, selectedNativeFacts: nativeFacts, limits: { maximumRecords: 10000 },
     defs: { completionSelector: T.int32, exceptionStorage: T.unknown },
     unit: { request: unit, position: { kind: "result" } } }, program.tir, [], [execution.provided]);
   assert.equal(lowered.kind, "ok");
@@ -35,11 +39,11 @@ function prepared(name) {
   const nested = new Set(program.tir.nestedBodies);
   for (const subject of indexChapterSyntax(roots, node => bodyOccurrenceSlots(node, id => nested.has(id)), () => true))
     if (subject.kind !== "checked") nodes.set(subject.node.id, subject.node);
-  const verification = { types: TABLE, limits, diagnostics: [],
+  const verification = { types: TABLE, limits, nativeFacts, diagnostics: [],
     tirBody: instance => instance.body === program.tir.body ? program.tir : null,
     mirBody: instance => instance.body === lowered.value.body ? lowered.value : null,
     dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
-    classPlacementAt: () => ({ kind: "complete", value: null }), classPlacementCoverage: null,
+    entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
     bodyOwner: body => body === program.tir.body ? program.tir.owner : null,
     definitionExists: definition => definition === program.tir.owner,
     declarationSourceOf: definition => definition === program.tir.owner
@@ -55,14 +59,14 @@ function prepared(name) {
     callbackSignaturesOf: () => null, metadataOf: () => null, libraryExportExists: () => false,
     declaredSiteCount: () => null, arenaOf: () => null, summaryOf: () => null };
   return { program, execution, unit, mir: lowered.value, verification,
-    environment: { types: TABLE, typeOf, signatureOf, limits } };
+    environment: { types: TABLE, typeOf, signatureOf, nativeFacts, limits } };
 }
 
 test("real LowerMir output is discovered, scheduled, analyzed and handoff-verified in one runtime and account", () => {
   const current = prepared("integrated.scalar.add");
   const account = createAccount(flowLimits);
   const required = dependenciesOf({ account, signatureOf: current.environment.signatureOf, callableEntriesAt: unexpected, calleeAt: unexpected,
-    virtualAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected },
+    virtualAt: unexpected, codeAt: unexpected, accessorAt: unexpected, initializerAt: unexpected, operationEntriesAt: unexpected },
   { execution: current.execution, tir: current.program.tir });
   assert.equal(required.kind, "complete");
   assert.deepEqual(required.value.dependencies, []);

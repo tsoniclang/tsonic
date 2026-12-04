@@ -4,7 +4,7 @@ import type { BodyId, DefId, ItemNodeRef, LocalRef, ModuleId, NodeId, NodeRef, O
 import type { AnalysisLimits, BodyFacts, DeclaredExecutionRole, ExecutionDispatchSelection, LivenessFacts, ModuleStaticCellRef, ObservationFact, ProjectedExecutionProof, Summary, SummaryAnswer, SummaryKey, SummaryPosition } from "../../ir-facts/contract.js";
 import type { MirBody, MirEntry } from "../../ir-mir/contract.js";
 import type { ResolvedCallee, TirBody } from "../../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, ConstValue, Execution, MemberKey, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
+import type { ArtifactBindings, BindingScope, BodyEntrySelection, BodyInstance, ConstantReference, ConstValue, Execution, ExecutionDispatchRole, MemberKey, NativeHoldingCarrier, ReceiverAccess, SelectedNativeFacts, SignatureOf, SourceObjectField, TypeOf, TypeTable } from "../../ir-types/contract.js";
 
 export type ReadyEnumValueOf = (account: DataflowAccount, reference: Extract<ConstantReference, { readonly context: "enum-member" }>) => DataflowResult<ConstValue | null>;
 
@@ -43,8 +43,8 @@ export interface BodyRoundDeps extends BodyRoundEnvironment {
   readonly summaryOf: (key: SummaryKey, admittedKey: string) => RoundCallRead;
   readonly declaredAt: (at: NodeRef, role: DeclaredExecutionRole) =>
     Extract<SummaryKey, { readonly kind: "declared" }> | null;
-  readonly dispatchAt: (at: NodeRef, role: ClassDispatchRole) => DataflowResult<ExecutionDispatchSelection | null>;
-  readonly classPlacementAt: (at: NodeRef, entry: BodyEntrySelection) => DataflowResult<Execution | null>;
+  readonly dispatchAt: (at: NodeRef, role: ExecutionDispatchRole) => DataflowResult<ExecutionDispatchSelection | null>;
+  readonly entryPlacementAt: (at: NodeRef, entry: BodyEntrySelection) => DataflowResult<Execution | null>;
   readonly account: DataflowAccount;
   readonly unit: UnitRequest;
 }

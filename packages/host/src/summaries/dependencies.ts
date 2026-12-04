@@ -6,9 +6,9 @@ import type { CallExpression } from "../ir-hir/contract.js";
 import type { ExecutionDependency, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 import type { RuleOutcome } from "../ir-infer/contract.js";
-import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
+import type { ResolvedCallee, TirApplication, TirChapterSyntaxSlot, TirClassConstruction, TirIndirectApplication, TirNode, TirProtocol, TirTypedSyntax, TirVirtualApplication, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { chapterSyntaxSlots, layoutBindingOf, readChapterSyntaxSlot, tirBodySyntaxOf } from "../ir-tir/index.js";
-import type { BodyEntrySelection, Execution, ReachedClass } from "../ir-types/contract.js";
+import type { BodyEntrySelection, Execution, ReachedClass, ReachedInput } from "../ir-types/contract.js";
 import { sameInstance } from "../ir-types/index.js";
 import type { DependenciesOf } from "./contract.js";
 
@@ -27,15 +27,14 @@ function callableSyntax(node: TirNode): boolean {
 }
 
 interface FormalRead {
-  readonly reached: ReachedClass;
+  readonly input: ReachedInput;
   exposed: boolean;
 }
 
-interface PendingFormalDispatch {
-  readonly at: NodeRef;
-  readonly call: CallExpression<TypedPhase>;
-  readonly application: TirVirtualApplication;
-}
+type PendingFormalDispatch = { readonly at: NodeRef; readonly call: CallExpression<TypedPhase> } & (
+  | { readonly kind: "class"; readonly application: TirVirtualApplication }
+  | { readonly kind: "code"; readonly application: TirIndirectApplication; readonly local: LocalRef }
+);
 
 const noFormalClass = (): null => null;
 
@@ -55,9 +54,9 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   const dependencies: ExecutionDependency[] = [];
   const known = new Set([summaryKey(current)]);
   const occurrences = new Set<string>();
-  const formalRows = input.execution.classEnvironment?.formals;
+  const formalRows = input.execution.environment?.formals;
   let formalReads: Map<LocalId, FormalRead> | null = null;
-  let formalReceivers: Set<NodeId> | null = null;
+  let formalOperands: Set<NodeId> | null = null;
   let pendingFormals: PendingFormalDispatch[] | null = null;
   const expose = (local: LocalRef): void => {
     if (local.body !== input.tir.body) return;
@@ -161,7 +160,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     const receiver = chargeWork(account, 1);
     if (receiver !== null) return receiver;
     const allocation = value.decision.execution.kind === "allocation";
-    let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.classEnvironment?.receiver ?? undefined;
+    let reachedClass: ReachedClass | undefined = allocation ? undefined : input.execution.environment?.receiver ?? undefined;
     const reachedType = reachedClass?.type ?? value.receiver.storage;
     for (let position = 0; position < value.steps.length; position += 1) {
       const row = chargeWork(account, 1);
@@ -194,7 +193,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         }
         const qualified = chargeWork(account, 2) ?? chargeResultEntries(account, 3);
         if (qualified !== null) return qualified;
-        execution = { instance: entry.instance, provided: entry.provided, classEnvironment: { receiver: reachedClass, formals: [] } };
+        execution = { instance: entry.instance, provided: entry.provided, environment: { receiver: reachedClass, formals: [] } };
       }
       const stop = add(at, step.kind === "initialize-field" ? "initializer" : "constructor", { kind: "body", execution });
       if (stop !== null) return stop;
@@ -228,7 +227,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           && name.resolution.kind === "local") {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
-          if (name.role !== "value" || formalReceivers?.has(node.id) !== true) expose(name.resolution.local);
+          if (name.role !== "value" || formalOperands?.has(node.id) !== true) expose(name.resolution.local);
         }
         if ((name.role === "value" || name.role === "shorthand-value") && name.resolution.kind === "definition") {
           if (accountedTarget) return null;
@@ -254,13 +253,28 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
           if (formalReads !== null && applied.callee.decision.api.role === "api-signature") {
             const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
             if (retained !== null) return retained;
-            (pendingFormals ??= []).push({ at, call: node, application: applied });
-            (formalReceivers ??= new Set()).add(applied.callee.receiver);
+            (pendingFormals ??= []).push({ kind: "class", at, call: node, application: applied });
+            (formalOperands ??= new Set()).add(applied.callee.receiver);
             stop = null;
           } else {
             const ready = deps.virtualAt(at, node, applied, noFormalClass);
             stop = ready.kind === "complete" ? add(at, "dispatch", ready.value) : ready;
           }
+        } else if (formalReads !== null && "kind" in applied && applied.kind === "indirect" && node.kind === "CallExpression") {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const target = node.expression;
+          if (target.kind === "Identifier" && target.id === applied.callee.operand && target.tsonic.role === "value"
+            && target.tsonic.resolution.kind === "local") {
+            const local = target.tsonic.resolution.local;
+            if (local.body === input.tir.body && formalReads.get(local.local)?.input.kind === "code") {
+              const retained = chargeResultEntries(account, pendingFormals === null ? 5 : 3);
+              if (retained !== null) return retained;
+              (pendingFormals ??= []).push({ kind: "code", at, call: node, application: applied, local });
+              (formalOperands ??= new Set()).add(target.id);
+            }
+          }
+          stop = null;
         } else stop = application(at, applied, "call", node.kind === "CallExpression" ? node : null);
         if (stop !== null) return stop;
         selectedTarget = !("kind" in applied) || applied.kind === "virtual";
@@ -355,14 +369,14 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
         const read = chargeWork(account, 1);
         if (read !== null) return read;
         const row = formalRows[contextIndex];
-        if (row === undefined) throw new TypeError("An execution's formal class slots are dense.");
+        if (row === undefined) throw new TypeError("An execution's contextual formal slots are dense.");
         if (row.formal === parameterIndex) {
           const retained = chargeResultEntries(account, formalReads === null ? 3 : 2);
           if (retained !== null) return retained;
           if (parameter.local === null || parameter.local.body !== input.tir.body
             || formal.passing !== "by-value" || parameterIndex >= input.execution.provided)
             throw new TypeError("A contextual formal must retain its supplied by-value local.");
-          (formalReads ??= new Map<LocalId, FormalRead>()).set(parameter.local.local, { reached: row.reached, exposed: false });
+          (formalReads ??= new Map<LocalId, FormalRead>()).set(parameter.local.local, { input: row, exposed: false });
           contextIndex += 1;
         }
       }
@@ -377,7 +391,7 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
     if (parameterIndex !== signature.parameters.length)
       throw new TypeError("Execution headers retain every actual selected ordinary formal.");
     if (contextIndex !== (formalRows?.length ?? 0))
-      throw new TypeError("Execution headers retain every reached formal class.");
+      throw new TypeError("Execution headers retain every reached formal input.");
   }
   const stack: { readonly children: Iterator<TirChapterSyntaxSlot>; readonly callable: boolean; readonly placed: boolean;
     readonly target: boolean; readonly targetField: string }[] = [];
@@ -422,19 +436,28 @@ export const dependenciesOf: DependenciesOf = (deps, input) => {
   }
   const finishFormals = (pending: readonly PendingFormalDispatch[] | null): DataflowStop | null => {
     if (pending === null) return null;
-    const stable = (local: LocalRef): ReachedClass | null => {
+    const stable = (local: LocalRef): ReachedInput | null => {
       const row = local.body === input.tir.body ? formalReads?.get(local.local) : undefined;
-      return row === undefined || row.exposed ? null : row.reached;
+      return row === undefined || row.exposed ? null : row.input;
     };
     for (let index = 0; index < pending.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const row = pending[index];
       if (row === undefined) throw new TypeError("Pending contextual dispatch slots are dense.");
-      const { at, call, application } = row;
-      const ready = deps.virtualAt(at, call, application, stable);
+      const { at, call } = row;
+      let ready;
+      if (row.kind === "class") ready = deps.virtualAt(at, call, row.application, local => {
+        const actual = stable(local);
+        return actual?.kind === "class" ? actual.reached : null;
+      });
+      else {
+        const actual = stable(row.local);
+        if (actual?.kind !== "code") continue;
+        ready = deps.codeAt(at, call, row.application, actual.reached);
+      }
       if (ready.kind !== "complete") return ready;
-      const added = add(at, "dispatch", ready.value);
+      const added = add(at, row.kind === "class" ? "dispatch" : "code", ready.value);
       if (added !== null) return added;
     }
     return null;

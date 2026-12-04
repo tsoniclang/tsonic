@@ -19,8 +19,8 @@ const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrenc
 const noDeclaredCall = () => null;
 type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
 const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
-type ClassPlacementAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["classPlacementAt"];
-const noClassPlacement: ClassPlacementAt = () => ({ kind: "complete", value: null });
+type EntryPlacementAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["entryPlacementAt"];
+const noEntryPlacement: EntryPlacementAt = () => ({ kind: "complete", value: null });
 
 interface PreparedMember {
   readonly member: ConvergenceMember;
@@ -29,7 +29,7 @@ interface PreparedMember {
   readonly identity: string;
   readonly declaredAt: DeclaredAt;
   readonly dispatchAt: DispatchAt;
-  readonly classPlacementAt: ClassPlacementAt;
+  readonly entryPlacementAt: EntryPlacementAt;
   readonly least: RoundLeast | null;
 }
 
@@ -177,14 +177,14 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       if (keep !== null) return keep;
     }
     const dispatch = deps.verification.dispatchCoverage !== null;
-    const classPlacement = deps.verification.classPlacementCoverage !== null;
-    if (dispatch || classPlacement) {
-      const keep = chargeResultEntries(account, Number(dispatch) + Number(classPlacement));
+    const entryPlacement = deps.verification.entryPlacementCoverage !== null;
+    if (dispatch || entryPlacement) {
+      const keep = chargeResultEntries(account, Number(dispatch) + Number(entryPlacement));
       if (keep !== null) return keep;
     }
     ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
       dispatchAt: dispatch ? (at, role) => deps.verification.dispatchAt(account, member.execution, at, role) : noDispatch,
-      classPlacementAt: classPlacement ? (at, entry) => deps.verification.classPlacementAt(account, member.execution, at, entry) : noClassPlacement,
+      entryPlacementAt: entryPlacement ? (at, entry) => deps.verification.entryPlacementAt(account, member.execution, at, entry) : noEntryPlacement,
       declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
         if (at.body !== member.execution.instance.body
           || role !== "call" && chargeWork(account, declaredRoleKeyWork) !== null) return null;
@@ -225,7 +225,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
       const round = deps.analyzeBodyRound({ ...deps.environment, summaryOf,
         declaredAt: selected.declaredAt,
         dispatchAt: selected.dispatchAt,
-        classPlacementAt: selected.classPlacementAt,
+        entryPlacementAt: selected.entryPlacementAt,
         account, unit: member.unit }, {
         execution: member.execution, mir: member.mir, tir: member.tir, liveness,
       });

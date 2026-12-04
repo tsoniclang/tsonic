@@ -1,5 +1,5 @@
 import type { TextParseResult } from "../diag/contract.js";
-import type { ConstantReference, ExecutionClassEnvironment, ReachedClass, ReachedFormalClass } from "../ir-types/contract.js";
+import type { ConstantReference, ExecutionEnvironment, ReachedClass, ReachedCode, ReachedFormal } from "../ir-types/contract.js";
 import type { TypeEvidence, CategoryEvidence, NumericEvidence, SumEvidence, PointerEvidence, TypeComponent, ComponentSelector, TypeParameter, SourceCategory, LiteralValue, BindingVector, SumArmRole, ConstructionDefinition, MemberOrigin, SumFamily, MemberKey, ExactRational, ArtifactBindings, BodyInstance, ConstValue, SelfBinding, TypeBinding, Execution, DeclaredExecution, SignatureRequest } from "../ir-types/contract.js";
 import type { TyId, SourceNodeRef, DefId, NodeRef, SigId, LocalRef } from "../ids/contract.js";
 import type { Cursor, RecordFields, TextStep } from "./parse-values.js";
@@ -498,19 +498,39 @@ function readReachedClass(cursor: Cursor): TextParseResult<ReachedClass> {
   return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { type: type.value, bindings: bindings.value } };
 }
 
-function readReachedFormal(cursor: Cursor): TextParseResult<ReachedFormalClass> {
-  const opened = openRecord(cursor, "ReachedFormalClass");
+function readReachedCode(cursor: Cursor): TextParseResult<ReachedCode> {
+  const opened = openRecord(cursor, "ReachedCode");
   if (opened.kind === "invalid-text") return opened;
-  const formal = readField(cursor, opened.value, "formal", readNumber);
-  if (formal.kind === "invalid-text") return formal;
-  const reached = readField(cursor, opened.value, "reached", readReachedClass);
-  if (reached.kind === "invalid-text") return reached;
+  const instance = readField(cursor, opened.value, "instance", readInstance);
+  if (instance.kind === "invalid-text") return instance;
+  const signature = readField(cursor, opened.value, "signature", readSignatureId);
+  if (signature.kind === "invalid-text") return signature;
   const closed = closeRecord(cursor, opened.value);
-  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { formal: formal.value, reached: reached.value } };
+  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { instance: instance.value, signature: signature.value } };
 }
 
-function readExecutionClasses(cursor: Cursor): TextParseResult<ExecutionClassEnvironment> {
-  const opened = openRecord(cursor, "ExecutionClassEnvironment");
+function readReachedFormal(cursor: Cursor): TextParseResult<ReachedFormal> {
+  const arm = choice(cursor, ["ClassFormal", "CodeFormal"]);
+  if (arm.kind === "invalid-text") return arm;
+  const opened = delimiter(cursor, "(");
+  if (opened.kind === "invalid-text") return opened;
+  const fields: RecordFields = { given: new Set<string>() };
+  const formal = readField(cursor, fields, "formal", readNumber);
+  if (formal.kind === "invalid-text") return formal;
+  if (arm.value === "ClassFormal") {
+    const reached = readField(cursor, fields, "reached", readReachedClass);
+    if (reached.kind === "invalid-text") return reached;
+    const closed = closeRecord(cursor, fields);
+    return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { kind: "class", formal: formal.value, reached: reached.value } };
+  }
+  const reached = readField(cursor, fields, "reached", readReachedCode);
+  if (reached.kind === "invalid-text") return reached;
+  const closed = closeRecord(cursor, fields);
+  return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { kind: "code", formal: formal.value, reached: reached.value } };
+}
+
+function readExecutionEnvironment(cursor: Cursor): TextParseResult<ExecutionEnvironment> {
+  const opened = openRecord(cursor, "ExecutionEnvironment");
   if (opened.kind === "invalid-text") return opened;
   const receiver = readField(cursor, opened.value, "receiver", next => nullable(next, readReachedClass));
   if (receiver.kind === "invalid-text") return receiver;
@@ -521,7 +541,7 @@ function readExecutionClasses(cursor: Cursor): TextParseResult<ExecutionClassEnv
 }
 
 export function readExecution(cursor: Cursor): TextParseResult<Execution> {
-  const label = choice(cursor, ["Execution", "ClassExecution"]);
+  const label = choice(cursor, ["Execution", "ContextualExecution"]);
   if (label.kind === "invalid-text") return label;
   const opened = delimiter(cursor, "(");
   if (opened.kind === "invalid-text") return opened;
@@ -534,11 +554,11 @@ export function readExecution(cursor: Cursor): TextParseResult<Execution> {
     const closed = closeRecord(cursor, fields);
     return closed.kind === "invalid-text" ? closed : { kind: "parsed", value: { instance: instance.value, provided: provided.value } };
   }
-  const classEnvironment = readField(cursor, fields, "classEnvironment", readExecutionClasses);
-  if (classEnvironment.kind === "invalid-text") return classEnvironment;
+  const environment = readField(cursor, fields, "environment", readExecutionEnvironment);
+  if (environment.kind === "invalid-text") return environment;
   const closed = closeRecord(cursor, fields);
   return closed.kind === "invalid-text" ? closed
-    : { kind: "parsed", value: { instance: instance.value, provided: provided.value, classEnvironment: classEnvironment.value } };
+    : { kind: "parsed", value: { instance: instance.value, provided: provided.value, environment: environment.value } };
 }
 
 function readSignatureRequest(cursor: Cursor): TextParseResult<SignatureRequest> {

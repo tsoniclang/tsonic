@@ -48,26 +48,33 @@ export interface BodyEntry {
   readonly provided: number;
 }
 
-export type BodyEntrySelection = BodyEntry & { readonly classEnvironment?: never };
+export type BodyEntrySelection = BodyEntry & { readonly environment?: never };
 
 export interface ReachedClass {
   readonly type: TyId;
   readonly bindings: BindingVector;
 }
 
-export interface ReachedFormalClass {
-  readonly formal: number;
-  readonly reached: ReachedClass;
+export interface ReachedCode {
+  readonly instance: BodyInstance;
+  readonly signature: SigId;
 }
 
-export interface ExecutionClassEnvironment {
+export type ReachedInput =
+  | { readonly kind: "class"; readonly reached: ReachedClass }
+  | { readonly kind: "code"; readonly reached: ReachedCode };
+
+export type ReachedFormal = ReachedInput & { readonly formal: number };
+
+export interface ExecutionEnvironment {
   readonly receiver: ReachedClass | null;
-  readonly formals: readonly ReachedFormalClass[];
+  readonly formals: readonly ReachedFormal[];
 }
 
-export type Execution = BodyEntrySelection | (BodyEntry & { readonly classEnvironment: ExecutionClassEnvironment });
+export type Execution = BodyEntrySelection | (BodyEntry & { readonly environment: ExecutionEnvironment });
 
 export type ClassDispatchRole = "method" | "getter" | "setter";
+export type ExecutionDispatchRole = ClassDispatchRole | "code";
 
 export type ConstantReference =
   | { readonly context: "enum-member"; readonly member: DefId; readonly bindings: ArtifactBindings }

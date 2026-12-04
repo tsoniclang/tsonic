@@ -16,8 +16,8 @@ import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate 
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 import { visitBodyCaptureEvidence } from "./captures.js";
-import { methodCallbackContext } from "./callback-context.js";
-import type { MethodCallbackContext } from "./callback-context.js";
+import { callCallbackContext } from "./callback-context.js";
+import type { CallCallbackContext } from "./callback-context.js";
 
 const PORT = "ConstraintsOf";
 const RESUME = "ResumeConstraintsOf";
@@ -98,7 +98,7 @@ interface Generation {
   readonly selectionContexts: SelectionConstraintContext[];
   readonly directLiterals: Map<BodyId, { readonly node: NodeId; readonly type: TyId }>;
   readonly carrierDemands: CarrierDemand[];
-  callbackContexts: Map<BodyId, MethodCallbackContext> | null;
+  callbackContexts: Map<BodyId, CallCallbackContext> | null;
   callbackInputs: Map<BodyId, ApplicationClosure> | null;
   nextVariable: number;
 }
@@ -339,7 +339,7 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
         if (lookup !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, lookup, body.root.origin, unit) };
         const child = groupBodies.get(identity);
         if (child === undefined) continue;
-        const context = methodCallbackContext(deps, body, child);
+        const context = callCallbackContext(deps, body, child);
         if (context === null) continue;
         if ("kind" in context) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, context, child.root.origin, unit) };
         const store = admitTypePublicationStep(deps.typeWork, 1 + identity.length, generation.callbackContexts === null ? 2 : 1);
@@ -1557,7 +1557,7 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
         ? source.tsonic.body : null;
       const context = child === null ? undefined : walk.generation.callbackContexts?.get(child);
       if (context !== undefined && (context.at.body !== walk.draft.body.body || context.at.node !== node.id
-        || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.method))
+        || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.declaration))
         return callerDefect(PORT, "a contextual callback must retain its actual enclosing call argument");
       arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null });
     }

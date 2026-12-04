@@ -243,7 +243,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     if (call.kind !== "call" || source.kind === "initializer" && call.destination === null && call.callee.kind !== "construction" && call.callee.kind !== "virtual"
       && (call.callee.kind !== "body" || call.receiver === null)) return false;
     const placement = call.callee.kind === "construction"
-      ? context.classPlacementAt(account, occurrence.execution, call.tir, call.callee.execution) : null;
+      ? context.entryPlacementAt(account, occurrence.execution, call.tir, call.callee.execution) : null;
     if (placement !== null && placement.kind !== "complete") return placement;
     const actual = call.callee.kind === "construction" ? selectedBodySummary(placement?.value ?? call.callee.execution, context, account)
       : plainCallSummary(call, context, account, occurrence.execution);

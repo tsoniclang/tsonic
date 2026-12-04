@@ -302,8 +302,8 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     mirBody: instance => mir.get(instanceKey(instance)) ?? null,
     dispatchAt: typed.required.dispatchAt,
     dispatchCoverage: typed.required.dispatchCoverage,
-    classPlacementAt: typed.required.classPlacementAt,
-    classPlacementCoverage: typed.required.classPlacementCoverage,
+    entryPlacementAt: typed.required.entryPlacementAt,
+    entryPlacementCoverage: typed.required.entryPlacementCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
     declaredAccessorOf: definition => {
       const source = sources.declarationSourceOf(definition);

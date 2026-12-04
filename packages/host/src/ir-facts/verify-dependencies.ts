@@ -3,7 +3,7 @@ import { chargeResultEntries, chargeWork, stronglyConnectedComponents } from "..
 import type { Violation } from "../diag/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { ReachedClass } from "../ir-types/contract.js";
-import { verifyBindings } from "../ir-types/index.js";
+import { sameNativeSignatureAbi, verifyBindings } from "../ir-types/index.js";
 import type { DependencyComponent, DependencyRule, FactsSite, SummaryKey, VerifyDependencyInventory } from "./contract.js";
 import { acceptsProvided } from "./execution-entry.js";
 import { admitSummaryIdentity, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
@@ -84,7 +84,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       if (stop !== null) return stop;
     }
     if (operation.kind === "body") {
-      const environment = operation.execution.classEnvironment;
+      const environment = operation.execution.environment;
       if (environment !== undefined) {
         const contextRead = chargeWork(account, 1) ?? chargeResultEntries(account, unreached === null ? 2 : 1);
         if (contextRead !== null) return contextRead;
@@ -94,7 +94,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
           const stop = verifyClass(receiver, site);
           if (stop !== null) return stop;
         } else if (formals.length === 0) {
-          const stop = report("execution-resolves", site, "A contextual execution has a reached receiver or a supplied formal class.");
+          const stop = report("execution-resolves", site, "A contextual execution has a reached receiver or an actual supplied formal.");
           if (stop !== null) return stop;
         }
         if (formals.length !== 0) {
@@ -106,14 +106,32 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
             const read = chargeWork(account, 2);
             if (read !== null) return read;
             const row = formals[ordinal];
-            if (row === undefined) throw new TypeError("A contextual execution has dense formal classes.");
+            if (row === undefined) throw new TypeError("A contextual execution has dense formal inputs.");
             const formal = row.formal;
             const selected = signature?.parameters[formal];
             if (!validIndex(formal, operation.execution.provided) || formal <= previous || selected?.passing !== "by-value" || selected.kind === "rest") {
-              const stop = report("execution-resolves", site, "A reached formal class belongs to one supplied by-value slot in formal order.");
+              const stop = report("execution-resolves", site, "A reached formal input belongs to one supplied by-value slot in formal order.");
               if (stop !== null) return stop;
             }
             previous = formal;
+            if (row.kind === "code") {
+              const paid = chargeWork(account, 4);
+              if (paid !== null) return paid;
+              const term = selected === undefined ? undefined : context.types.terms[selected.type];
+              const offered = term?.kind === "callable" && term.calls.length === 1 && term.constructs.length === 0 ? term.calls[0] : undefined;
+              const code = row.reached;
+              const compatible = offered === undefined ? false : sameNativeSignatureAbi(context.types.signatures[code.signature],
+                context.types.signatures[offered], amount => chargeWork(account, amount));
+              if (typeof compatible !== "boolean") return compatible;
+              const bindings = code.instance.bindings;
+              if (!compatible || bindings.kind !== "instantiated" || bindings.bindings.classBindings.length !== 0
+                || bindings.bindings.methodBindings.length !== 0 || bindings.bindings.capturedBindings.length !== 0
+                || bindings.bindings.selfBindings.length !== 0 || context.nativeFacts.captureFreeCallableCreation !== "native-value") {
+                const stop = report("execution-resolves", site, "A reached code formal retains the actual capture-free native callable ABI.");
+                if (stop !== null) return stop;
+              }
+              continue;
+            }
             const stop = verifyClass(row.reached, site);
             if (stop !== null) return stop;
           }
@@ -163,7 +181,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
   }
   const edges = new Set<string>();
   let exactDispatches = 0;
-  let exactClassPlacements = 0;
+  let exactEntryPlacements = 0;
   for (let position = 0; position < inventory.dependencies.length; position += 1) {
     const row = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (row !== null) return row;
@@ -197,7 +215,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       const stop = report("dependency-unique", site, "A complete dependent, occurrence, target and reason identify one dependency.");
       if (stop !== null) return stop;
     } else {
-      const role = dependency.reason === "dispatch" ? "method" : dependency.target.kind === "body"
+      const role = dependency.reason === "code" ? "code" : dependency.reason === "dispatch" ? "method" : dependency.target.kind === "body"
         && (dependency.reason === "getter" || dependency.reason === "setter") ? dependency.reason : null;
       if (role !== null) {
         const expected = context.dispatchAt(account, dependency.dependent, dependency.at, role);
@@ -209,7 +227,8 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
         if (chosen !== null && expected.value !== null && summaryKey(chosen) === summaryKey(dependency.target)) {
           const read = chargeWork(account, 1);
           if (read !== null) return read;
-          exact = context.tirBody(chosen.execution.instance).signature === expected.value.signature;
+          const body = context.tirBody(chosen.execution.instance);
+          exact = body.signature === expected.value.signature && (role !== "code" || body.captures.length === 0);
         }
         if (!exact) {
           const stop = report("dependency-resolves", site, "A dispatch edge retains the independently reached implementation and entry of its actual call.");
@@ -218,10 +237,10 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
           ++exactDispatches;
           if (target !== undefined) unreached?.delete(target.position);
         }
-      } else if (dependency.target.kind === "body" && dependency.target.execution.classEnvironment !== undefined) {
+      } else if (dependency.target.kind === "body" && dependency.target.execution.environment !== undefined) {
         const selected = dependency.target.execution;
         const expected = dependency.reason !== "constructor" && dependency.reason !== "initializer" && dependency.reason !== "call" ? null
-          : context.classPlacementAt(account, dependency.dependent, dependency.at, selected);
+          : context.entryPlacementAt(account, dependency.dependent, dependency.at, selected);
         if (expected !== null && expected.kind !== "complete") return expected;
         const chosen = expected?.value == null ? null : { kind: "body", execution: expected.value } satisfies SummaryKey;
         const paid = chosen === null ? null : admitSummaryIdentity(chosen, account);
@@ -230,7 +249,7 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
           const stop = report("dependency-resolves", site, "A contextual placement retains the independently reached class and actual entry.");
           if (stop !== null) return stop;
         } else {
-          ++exactClassPlacements;
+          ++exactEntryPlacements;
           if (target !== undefined) unreached?.delete(target.position);
         }
       }
@@ -245,8 +264,8 @@ export const verifyDependencyInventory: VerifyDependencyInventory = (inventory, 
       "The dependency inventory retains every independently selected dispatch edge exactly once.");
     if (stop !== null) return stop;
   }
-  const placements = context.classPlacementCoverage;
-  if (placements !== null && placements.count !== exactClassPlacements) {
+  const placements = context.entryPlacementCoverage;
+  if (placements !== null && placements.count !== exactEntryPlacements) {
     const stop = report("dependency-resolves", { kind: "node", at: { kind: "body", value: placements.first } },
       "The dependency inventory retains every independently selected contextual placement exactly once.");
     if (stop !== null) return stop;

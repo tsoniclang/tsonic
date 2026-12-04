@@ -1642,7 +1642,13 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         }
         continue;
       }
-      const ordinaryCall = terminator.callee.kind === "direct" || terminator.callee.kind === "virtual";
+      if (terminator.callee.kind === "indirect") {
+        const paid = chargeWork(account, 1);
+        if (paid !== null) return paid;
+        const readTarget = read(terminator.callee.operand, terminator.callee.resolution.operand, assigned, point);
+        if (readTarget !== null) return readTarget;
+      }
+      const ordinaryCall = terminator.callee.kind === "direct" || terminator.callee.kind === "virtual" || terminator.callee.kind === "indirect";
       const setter = terminator.callee.kind === "accessor" && terminator.callee.role === "setter";
       const least = isLeastCall(selected);
       const summary = least || isCallError(selected) ? null : selected;

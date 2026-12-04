@@ -17,7 +17,7 @@ import type { AccessLocation, CheckRequirement, ApplicationDecision, CompletionE
 import type { ForwardedFormalResult, MemberSelection, ResolvedCallee, TirAccessorApplication } from "../ir-tir/contract.js";
 import type {
   ArtifactBindings, BindingVector, BodyInstance, DeclaredExecution, Execution, SignatureRequest, ExactRational, MemberKey, MemberOrigin, SelfBinding,
-  TypeBinding, MemberStorageSelection, ReferenceArgumentField, ExecutionClassEnvironment, ReachedClass, ReachedFormalClass,
+  TypeBinding, MemberStorageSelection, ReferenceArgumentField, ExecutionEnvironment, ReachedClass, ReachedCode, ReachedFormal,
 } from "../ir-types/contract.js";
 import type { CallbackInput, SummaryCallback } from "../snapshot/contract.js";
 import type { CreatedSlot, LogicalCell, LogicalCellLifetime, LogicalCellOccurrence, LogicalCellRow, ProjectedCellAnchor, ProjectedCellSource, StableReference } from "./cells-data.js";
@@ -352,21 +352,28 @@ const reachedClass: Decode<ReachedClass> = (state, input) => then(fields(state, 
   then(readField(state, values, "type", typeIdentity), type =>
     then(readField(state, values, "bindings", bindings), bindings =>
       finishRecord<ReachedClass>(state, values, { type, bindings }))));
-const reachedFormal: Decode<ReachedFormalClass> = (state, input) => then(fields(state, input, "ReachedFormalClass"), values =>
-  then(readField(state, values, "formal", scalarNumber), formal =>
-    then(readField(state, values, "reached", reachedClass), reached =>
-      finishRecord<ReachedFormalClass>(state, values, { formal, reached }))));
-const executionClasses: Decode<ExecutionClassEnvironment> = (state, input) => then(fields(state, input, "ExecutionClassEnvironment"), values =>
+const reachedCode: Decode<ReachedCode> = (state, input) => then(fields(state, input, "ReachedCode"), values =>
+  then(readField(state, values, "instance", bodyInstance), instance =>
+    then(readField(state, values, "signature", signature), selected =>
+      finishRecord<ReachedCode>(state, values, { instance, signature: selected }))));
+const reachedFormal: Decode<ReachedFormal> = (state, input) => then(label(input, ["ClassFormal", "CodeFormal"]), arm =>
+  then(fields(state, input, arm), values =>
+    then(readField(state, values, "formal", scalarNumber), formal => arm === "ClassFormal"
+      ? then(readField(state, values, "reached", reachedClass), reached =>
+        finishRecord<ReachedFormal>(state, values, { kind: "class", formal, reached }))
+      : then(readField(state, values, "reached", reachedCode), reached =>
+        finishRecord<ReachedFormal>(state, values, { kind: "code", formal, reached })))));
+const executionEnvironment: Decode<ExecutionEnvironment> = (state, input) => then(fields(state, input, "ExecutionEnvironment"), values =>
   then(readField(state, values, "receiver", (state, input) => nullable(state, input, reachedClass)), receiver =>
     then(readField(state, values, "formals", (state, input) => sequence(state, input, reachedFormal)), formals =>
-      finishRecord<ExecutionClassEnvironment>(state, values, { receiver, formals }))));
-const execution: Decode<Execution> = (state, input) => then(label(input, ["Execution", "ClassExecution"]), kind =>
+      finishRecord<ExecutionEnvironment>(state, values, { receiver, formals }))));
+const execution: Decode<Execution> = (state, input) => then(label(input, ["Execution", "ContextualExecution"]), kind =>
   then(fields(state, input, kind), values =>
     then(readField(state, values, "instance", bodyInstance), instanceValue =>
     then(readField(state, values, "provided", scalarNumber), provided => kind === "Execution"
       ? finishRecord<Execution>(state, values, { instance: instanceValue, provided })
-      : then(readField(state, values, "classEnvironment", executionClasses), classEnvironment =>
-        finishRecord<Execution>(state, values, { instance: instanceValue, provided, classEnvironment }))))));
+      : then(readField(state, values, "environment", executionEnvironment), environment =>
+        finishRecord<Execution>(state, values, { instance: instanceValue, provided, environment }))))));
 const signatureRequest: Decode<SignatureRequest> = (state, input) => then(fields(state, input, "SignatureRequest"), values =>
     then(readField(state, values, "definition", definition), definitionValue =>
     then(readField(state, values, "endpoint", (state, input) => literal(state, input, ["advertised", "api-signature", "api-body"])), endpoint =>
@@ -1122,7 +1129,7 @@ const executionDependency: Decode<ExecutionDependency> = (state, input) => then(
   then(readField(state, values, "dependent", execution), dependent =>
   then(readField(state, values, "at", nodeRef), at =>
   then(readField(state, values, "reason", (state, input) => literal(state, input,
-    ["call", "getter", "setter", "constructor", "initializer", "activation", "dispatch", "protocol"])), reason =>
+    ["call", "getter", "setter", "constructor", "initializer", "activation", "dispatch", "code", "protocol"])), reason =>
   then(readField(state, values, "target", summaryKey), target =>
     finishRecord<ExecutionDependency>(state, values, { dependent, at, reason, target }))))));
 const dependencyInventory: Decode<DependencyInventory> = (state, input) => then(fields(state, input, "DependencyInventory"), values =>

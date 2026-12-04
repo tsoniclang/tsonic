@@ -12,17 +12,17 @@ export interface ContextualFormal {
   readonly original: TyId;
 }
 
-export interface MethodCallbackContext {
+export interface CallCallbackContext {
   readonly at: NodeRef;
   readonly argument: number;
   readonly source: NodeRef;
   readonly child: BodyId;
-  readonly method: DefId;
+  readonly declaration: DefId;
   readonly formals: readonly ContextualFormal[];
 }
 
-export function methodCallbackContext(deps: InferenceInputs, parent: HirBody, child: HirBody):
-  MethodCallbackContext | TypePublicationStop | null {
+export function callCallbackContext(deps: InferenceInputs, parent: HirBody, child: HirBody):
+  CallCallbackContext | TypePublicationStop | null {
   const admit = (work: number, records = 0) => admitTypePublicationStep(deps.typeWork, work, records);
   const entered = admit(1 + child.owner.length);
   if (entered !== null) return entered;
@@ -38,21 +38,31 @@ export function methodCallbackContext(deps: InferenceInputs, parent: HirBody, ch
   const read = admit(4);
   if (read !== null) return read;
   const application = node.tsonic.application;
-  if (application.kind !== "available" || application.value.kind !== "call" || application.value.receiver === null
+  if (application.kind !== "available" || application.value.kind !== "call"
     || application.value.candidates.kind !== "available" || application.value.resolvedSignature.kind !== "available") return null;
   const selected = application.value;
   const candidates = application.value.candidates.value;
   const inventory = parent.candidateLists[candidates];
   const candidate = inventory?.id === candidates && inventory.candidates.length === 1 ? inventory.candidates[0] : undefined;
   if (candidate?.appliedSignature.kind !== "available" || candidate.appliedSignature.value !== application.value.resolvedSignature.value) return null;
-  const method = candidate.declaration;
-  const header = admit(1 + method.length);
+  const definition = candidate.declaration;
+  const header = admit(1 + definition.length);
   if (header !== null) return header;
-  if (deps.structuralCuts.declaration(method)) return null;
-  const declaration = deps.itemOf(method);
-  if (declaration.kind !== "MethodDeclaration" || declaration.tsonic.definition !== method) return null;
-  const scope = deps.bindingScopeOf(method);
-  if (scope.classParameters.length === 0) return null;
+  if (deps.structuralCuts.declaration(definition)) return null;
+  const declaration = deps.itemOf(definition);
+  const receiver = selected.receiver;
+  if (declaration.kind !== (receiver === null ? "FunctionDeclaration" : "MethodDeclaration")
+    || declaration.tsonic.definition !== definition) return null;
+  const scope = deps.bindingScopeOf(definition);
+  if (receiver !== null && scope.classParameters.length === 0) return null;
+  if (receiver === null) {
+    const callee = admit(3);
+    if (callee !== null) return callee;
+    if (candidate.conditionalFailure.kind !== "available" || candidate.conditionalFailure.value !== null
+      || node.expression.kind !== "Identifier" || node.expression.tsonic.role !== "value") return null;
+    const named = node.expression.tsonic.resolution;
+    if (named.kind !== "declarations" || named.definitions.length !== 1 || named.definitions[0] !== definition) return null;
+  }
   const sources = selected.arguments;
   let argument = -1;
   for (let position = 0; position < sources.length; ++position) {
@@ -71,7 +81,7 @@ export function methodCallbackContext(deps: InferenceInputs, parent: HirBody, ch
   if (callableRead !== null) return callableRead;
   const actual = callable.signatures.length === 1 ? callable.signatures[0] : undefined;
   const authored = declaration.tsonic.signatures.length === 1 ? declaration.tsonic.signatures[0] : undefined;
-  if (actual?.body !== child.body || actual.declaration !== child.owner || authored?.declaration !== method) return null;
+  if (actual?.body !== child.body || actual.declaration !== child.owner || authored?.declaration !== definition) return null;
   const original = readSignature(deps.types, authored.signature);
   const required = original.parameters[argument];
   if (required?.kind !== "required" || required.passing !== "by-value" || original.kind !== "call") return null;
@@ -93,11 +103,16 @@ export function methodCallbackContext(deps: InferenceInputs, parent: HirBody, ch
     if (parameter === undefined || parameter.role !== "required" || parameter.initializer !== null || parameter.passing !== "by-value"
       || required?.kind !== "required" || required.passing !== "by-value" || checked?.kind !== "required"
       || checked.declaration !== parameter.declaration || checked.passing !== parameter.passing) continue;
-    const type = readType(deps.types, required.type);
-    if (type.kind !== "param") continue;
-    const identity = admit(1 + type.parameter.length + parameter.declaration.length + scope.classParameters.length);
-    if (identity !== null) return identity;
-    if (!scope.classParameters.includes(type.parameter)) continue;
+    if (receiver !== null) {
+      const type = readType(deps.types, required.type);
+      if (type.kind !== "param") continue;
+      const identity = admit(1 + type.parameter.length + parameter.declaration.length + scope.classParameters.length);
+      if (identity !== null) return identity;
+      if (!scope.classParameters.includes(type.parameter)) continue;
+    } else {
+      const identity = admit(1 + parameter.declaration.length);
+      if (identity !== null) return identity;
+    }
     const parameterNode = deps.itemOf(parameter.declaration);
     const local = child.locals[parameter.local];
     const name = local?.declaration;
@@ -112,5 +127,5 @@ export function methodCallbackContext(deps: InferenceInputs, parent: HirBody, ch
   }
   if (formals === null) return null;
   const end = admit(1, 1);
-  return end ?? { at, source, argument, child: child.body, method, formals };
+  return end ?? { at, source, argument, child: child.body, declaration: definition, formals };
 }

@@ -99,7 +99,7 @@ export function prepareModuleSyntax(scan: ProjectionInventory, rewrite: TypeRefe
         let contextual = false;
         const facts = projectRows(scan, source.facts, read => projectRead(scan, () => {
           const row = projectBodyFacts(scan, rewrite, read());
-          if (row.kind === "copied" && row.value.execution.classEnvironment !== undefined) contextual = true;
+          if (row.kind === "copied" && row.value.execution.environment !== undefined) contextual = true;
           return row;
         }));
         if (facts.kind === "refused") return facts;

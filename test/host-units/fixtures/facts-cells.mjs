@@ -36,7 +36,7 @@ export async function cellCases(suite) {
     moduleSpecifier: "cells", providerModuleId: "cells" }, exportId: "run", memberId: null, signatureId: "native-signature" };
   const context = () => ({ mirBody: () => mir, bodyOwner: () => definition,
     dispatchAt: () => ({ kind: "complete", value: null }), dispatchCoverage: null,
-    classPlacementAt: () => ({ kind: "complete", value: null }), classPlacementCoverage: null,
+    entryPlacementAt: () => ({ kind: "complete", value: null }), entryPlacementCoverage: null,
     tirBody: () => ({ owner: definition, signature: 0, captures: [{ local: { body, local: 2 } }] }),
     types: { terms: [{ kind: "intrinsic", intrinsic: "void" }], signatures: [signature] },
     signatureIdOf: () => 0, captureCount: () => 1, nodeExists: at => at.kind === "body" && at.value.body === body && at.value.node === 7,

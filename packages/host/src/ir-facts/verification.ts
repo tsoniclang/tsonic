@@ -74,11 +74,11 @@ export function admitExecutionIdentity(execution: Execution, account: DataflowAc
   const initial = chargeWork(account, 1) ?? chargeResultEntries(account, 3);
   if (initial !== null) return initial;
   const lexical = chargeWork(account, execution.instance.body.length) ?? admitArtifactIdentity(execution.instance.bindings, account);
-  if (lexical !== null || !("classEnvironment" in execution)) return lexical;
+  if (lexical !== null || !("environment" in execution)) return lexical;
   const context = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
   if (context !== null) return context;
-  const environment = execution.classEnvironment;
-  if (environment === undefined) throw new TypeError("A qualified execution retains its actual class environment.");
+  const environment = execution.environment;
+  if (environment === undefined) throw new TypeError("A qualified execution retains its actual entry environment.");
   const receiver = environment.receiver;
   if (receiver !== null) {
     const reached = chargeWork(account, 2) ?? chargeResultEntries(account, 2) ?? admitBindingIdentity(receiver.bindings, account);
@@ -89,8 +89,10 @@ export function admitExecutionIdentity(execution: Execution, account: DataflowAc
     const step = chargeWork(account, 3) ?? chargeResultEntries(account, 2);
     if (step !== null) return step;
     const row = formals[index];
-    if (row === undefined) throw new TypeError("A qualified execution has a dense formal class inventory.");
-    const stop = admitBindingIdentity(row.reached.bindings, account);
+    if (row === undefined) throw new TypeError("A qualified execution has a dense formal input inventory.");
+    const stop = row.kind === "class" ? admitBindingIdentity(row.reached.bindings, account)
+      : chargeWork(account, 3 + row.reached.instance.body.length) ?? chargeResultEntries(account, 2)
+        ?? admitArtifactIdentity(row.reached.instance.bindings, account);
     if (stop !== null) return stop;
   }
   return null;

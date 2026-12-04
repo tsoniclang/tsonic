@@ -39,13 +39,15 @@ function textReachedClass(value: ReachedClass): TextWork {
 
 export function textExecution(value: Execution): TextWork {
   return deferred(value, () => {
-    const { instance, provided, classEnvironment } = value;
+    const { instance, provided, environment } = value;
     const fields = [field("instance", textBodyInstance(instance)), field("provided", numeric(provided))];
-    return classEnvironment === undefined ? record("Execution", fields)
-      : record("ClassExecution", [...fields, field("classEnvironment", record("ExecutionClassEnvironment", [
-        field("receiver", classEnvironment.receiver === null ? token("null") : textReachedClass(classEnvironment.receiver)),
-        field("formals", sequence(classEnvironment.formals, row => record("ReachedFormalClass", [
-          field("formal", numeric(row.formal)), field("reached", textReachedClass(row.reached)),
+    return environment === undefined ? record("Execution", fields)
+      : record("ContextualExecution", [...fields, field("environment", record("ExecutionEnvironment", [
+        field("receiver", environment.receiver === null ? token("null") : textReachedClass(environment.receiver)),
+        field("formals", sequence(environment.formals, row => record(row.kind === "class" ? "ClassFormal" : "CodeFormal", [
+          field("formal", numeric(row.formal)), field("reached", row.kind === "class" ? textReachedClass(row.reached) : record("ReachedCode", [
+            field("instance", textBodyInstance(row.reached.instance)), field("signature", numericIdentity("sig", row.reached.signature)),
+          ])),
         ]))),
       ]))]);
   });

@@ -160,7 +160,7 @@ function fieldNeedExists(point: Extract<InitializationPoint, { readonly kind: "f
     if (selected.kind !== "complete") return selected;
     reached = selected.value?.execution ?? null;
   } else if (call.callee.kind === "construction") {
-    const selected = context.classPlacementAt(account, at.execution, call.tir, call.callee.execution);
+    const selected = context.entryPlacementAt(account, at.execution, call.tir, call.callee.execution);
     if (selected.kind !== "complete") return selected;
     reached = selected.value ?? call.callee.execution;
   } else if (call.callee.kind === "direct") {

@@ -6,28 +6,29 @@ import type { DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, TyId } from "../ids
 import { encodeKey } from "../ids/index.js";
 import type { CallExpression, CheckedPhase, ClassDeclaration, ClassExpression, ElementAccessExpression, Expression, HirApplication, HirCallableEndpoint, HirConstructSelection, NewExpression, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { ApplicationDecision, AppliedAccessorArm, AppliedClassBase, ClassDispatchRelation, ClassDispatchSlot, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, NativeMethodOf, RuleContext, RuleTable } from "../ir-infer/contract.js";
-import type { ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
+import type { ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity } from "../ir-facts/index.js";
 import type { ResolvedCallee, TirBody, TirVirtualApplication, TypedPhase } from "../ir-tir/contract.js";
-import type { BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeBinding, TypeExpansionLimits } from "../ir-types/contract.js";
+import type { BindingVector, BodyEntry, BodyInstance, ClassDispatchRole, Execution, ExecutionDispatchRole, MemberInventory, MemberKey, ReachedClass, Signature, SignatureRequest, TypeBinding, TypeExpansionLimits } from "../ir-types/contract.js";
 import { bindingVectorKey, compareAdmittedMemberKeys, executionKey, instanceKey, prepareClassBindings, projectBindingScope, projectBindingValues, readSignature, readType } from "../ir-types/index.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import type { SourceBarrier } from "./source-barrier.js";
 
 type AccessorDispatch = { getter: ExecutionDispatchSelection | null; setter: ExecutionDispatchSelection | null };
-type DispatchOccurrence = ExecutionDispatchSelection | AccessorDispatch;
+type FixedDispatchRole = "method" | "code";
+type DispatchOccurrence = (ExecutionDispatchSelection & { readonly role: FixedDispatchRole }) | AccessorDispatch;
 export type DispatchIndex = Map<string, Map<NodeId, DispatchOccurrence>>;
-export type ClassPlacementIndex = Map<string, Execution>;
+export type EntryPlacementIndex = Map<string, Execution>;
 
 const placementKey = (caller: Execution, at: NodeRef, entry: BodyEntry): string =>
   encodeKey([executionKey(caller), at.node, instanceKey(entry.instance), entry.provided]);
 
-export function retainClassPlacement(account: DataflowAccount, index: ClassPlacementIndex | null, caller: Execution, at: NodeRef,
-  target: Execution): DataflowResult<ClassPlacementIndex> {
+export function retainEntryPlacement(account: DataflowAccount, index: EntryPlacementIndex | null, caller: Execution, at: NodeRef,
+  target: Execution): DataflowResult<EntryPlacementIndex> {
   const read = chargeWork(account, 1 + at.body.length) ?? admitSummaryIdentity({ kind: "body", execution: caller }, account)
     ?? admitSummaryIdentity({ kind: "body", execution: target }, account);
   if (read !== null) return read;
-  if (caller.instance.body !== at.body || target.classEnvironment === undefined)
+  if (caller.instance.body !== at.body || target.environment === undefined)
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A contextual placement retains its actual caller and reached class." });
   const key = placementKey(caller, at, target);
   if (index?.has(key) === true)
@@ -39,9 +40,9 @@ export function retainClassPlacement(account: DataflowAccount, index: ClassPlace
   return { kind: "complete", value: ready };
 }
 
-const unqualifiedPlacement: ExecutionClassPlacementAt = account => accountFailure(account) ?? { kind: "complete", value: null };
+const unqualifiedPlacement: ExecutionEntryPlacementAt = account => accountFailure(account) ?? { kind: "complete", value: null };
 
-export function classPlacementReader(index: ClassPlacementIndex | null): ExecutionClassPlacementAt {
+export function entryPlacementReader(index: EntryPlacementIndex | null): ExecutionEntryPlacementAt {
   if (index === null) return unqualifiedPlacement;
   return (account, caller, at, entry) => {
     const read = chargeWork(account, 1 + at.body.length) ?? admitSummaryIdentity({ kind: "body", execution: caller }, account);
@@ -54,7 +55,7 @@ export function classPlacementReader(index: ClassPlacementIndex | null): Executi
 }
 
 export function retainDispatch(account: DataflowAccount, index: DispatchIndex | null, dependent: Execution, at: NodeRef,
-  role: ClassDispatchRole, target: Execution, signature: ExecutionDispatchSelection["signature"]): DataflowResult<DispatchIndex> {
+  role: ExecutionDispatchRole, target: Execution, signature: ExecutionDispatchSelection["signature"]): DataflowResult<DispatchIndex> {
   const stop = chargeWork(account, 1) ?? admitSummaryIdentity({ kind: "body", execution: dependent }, account);
   if (stop !== null) return stop;
   const site = chargeWork(account, at.body.length);
@@ -64,18 +65,17 @@ export function retainDispatch(account: DataflowAccount, index: DispatchIndex | 
   const key = executionKey(dependent);
   const prior = index?.get(key);
   const previous = prior?.get(at.node);
-  if (previous !== undefined && (role === "method" || "execution" in previous || previous[role] !== null))
+  if (previous !== undefined && (role === "method" || role === "code" || "execution" in previous || previous[role] !== null))
     return throwInvariant({ owner: "pipeline", query: null, origin: null, message: "A dispatch role has one actual reached execution at its occurrence." });
   const retain = chargeResultEntries(account, 2 + (index === null ? 2 : 0) + (prior === undefined ? 2 : 0)
-    + (role !== "method" && previous === undefined ? 1 : 0));
+    + (role !== "method" && role !== "code" && previous === undefined ? 1 : 0));
   if (retain !== null) return retain;
   const result = index ?? new Map<string, Map<NodeId, DispatchOccurrence>>();
   const rows = prior ?? new Map<NodeId, DispatchOccurrence>();
-  const selection = { execution: target, signature };
-  if (role === "method") rows.set(at.node, selection);
+  if (role === "method" || role === "code") rows.set(at.node, { execution: target, signature, role });
   else {
     const arms = previous ?? { getter: null, setter: null };
-    arms[role] = selection;
+    arms[role] = { execution: target, signature };
     if (previous === undefined) rows.set(at.node, arms);
   }
   if (prior === undefined) result.set(key, rows);
@@ -93,7 +93,7 @@ export function dispatchReader(index: DispatchIndex | null): ExecutionDispatchAt
     if (paid !== null) return paid;
     const row = execution.instance.body === at.body ? index.get(executionKey(execution))?.get(at.node) : undefined;
     return { kind: "complete", value: row === undefined ? null
-      : "execution" in row ? role === "method" ? row : null : role === "method" ? null : row[role] };
+      : "execution" in row ? role === row.role ? row : null : role === "method" || role === "code" ? null : row[role] };
   };
 }
 
@@ -826,7 +826,7 @@ function withClassDispatchReceiver<Value>(deps: DispatchDeps, execution: Executi
       || typedValue.type !== lexical.storage) return crossed();
     instance = lexical.storage;
     targetClass = lexical.declaration;
-    contextual = execution.classEnvironment?.receiver ?? undefined;
+    contextual = execution.environment?.receiver ?? undefined;
   } else {
     if (receiver.kind === "NewExpression" && typedReceiver.kind === "NewExpression") {
       const allocated = placedAllocation(account, receiver, typedReceiver);

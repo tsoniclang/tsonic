@@ -426,7 +426,7 @@ function verifyModuleInventory(
     let previousExecution: Execution | null = null;
     for (const facts of published.facts) {
       const execution = facts.execution;
-      if ("classEnvironment" in execution) {
+      if ("environment" in execution) {
         const admitted = admitSummaryIdentity({ kind: "body", execution }, account);
         if (admitted !== null) return admitted;
       }

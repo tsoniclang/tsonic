@@ -2,7 +2,7 @@ import type { DefinitionLocation, InstantiationMeter, InstantiationStop, Program
 import { chargeInstantiationWork, emitInstantiationRecord, reserveInstantiationRecord } from "./work.js";
 import { accountFailure, chargeWork } from "../dataflow/index.js";
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
-import { admitBindingIdentity, summaryKey } from "../ir-facts/index.js";
+import { admitArtifactIdentity, admitBindingIdentity, summaryKey } from "../ir-facts/index.js";
 import type { InvariantFailure, MessageArgument } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { PreparedSyntaxSlot, SyntaxCopyResult } from "../ir-hir/contract.js";
@@ -873,11 +873,11 @@ function compareReachedClass(first: ReachedClass | null, second: ReachedClass | 
 
 export function compareExecutionEntries(left: Execution, right: Execution, account: DataflowAccount): DataflowResult<number> {
   const provided = left.provided - right.provided;
-  if (provided !== 0 || !("classEnvironment" in left) && !("classEnvironment" in right))
+  if (provided !== 0 || !("environment" in left) && !("environment" in right))
     return { kind: "complete", value: provided };
   const header = chargeWork(account, 2);
   if (header !== null) return header;
-  const first = left.classEnvironment, second = right.classEnvironment;
+  const first = left.environment, second = right.environment;
   if (first === undefined || second === undefined)
     return { kind: "complete", value: first === second ? 0 : first === undefined ? -1 : 1 };
   const receiver = compareReachedClass(first.receiver, second.receiver, account);
@@ -887,11 +887,22 @@ export function compareExecutionEntries(left: Execution, right: Execution, accou
     const read = chargeWork(account, 2);
     if (read !== null) return read;
     const leftFormal = first.formals[index], rightFormal = second.formals[index];
-    if (leftFormal === undefined || rightFormal === undefined) throw new TypeError("An execution's class formals are dense.");
+    if (leftFormal === undefined || rightFormal === undefined) throw new TypeError("An execution's contextual formal inputs are dense.");
     const order = leftFormal.formal - rightFormal.formal;
     if (order !== 0) return { kind: "complete", value: order };
-    const reached = compareReachedClass(leftFormal.reached, rightFormal.reached, account);
-    if (reached.kind !== "complete" || reached.value !== 0) return reached;
+    if (leftFormal.kind === "class" && rightFormal.kind === "class") {
+      const reached = compareReachedClass(leftFormal.reached, rightFormal.reached, account);
+      if (reached.kind !== "complete" || reached.value !== 0) return reached;
+    } else if (leftFormal.kind === "code" && rightFormal.kind === "code") {
+      const leftCode = leftFormal.reached, rightCode = rightFormal.reached;
+      const ready = chargeWork(account, 4);
+      if (ready !== null) return ready;
+      const qual = chargeWork(account, leftCode.instance.body.length + rightCode.instance.body.length)
+        ?? admitArtifactIdentity(leftCode.instance.bindings, account) ?? admitArtifactIdentity(rightCode.instance.bindings, account);
+      if (qual !== null) return qual;
+      const code = compareInstances(leftCode.instance, rightCode.instance) || leftCode.signature - rightCode.signature;
+      if (code !== 0) return { kind: "complete", value: code };
+    } else return { kind: "complete", value: leftFormal.kind === "class" ? -1 : 1 };
   }
   return { kind: "complete", value: first.formals.length - second.formals.length };
 }

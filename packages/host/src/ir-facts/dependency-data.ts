@@ -7,7 +7,7 @@ export type DeclaredExecutionRole = "call" | "getter" | "setter";
 export interface ExecutionDependency {
   readonly dependent: Execution;
   readonly at: NodeRef;
-  readonly reason: DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "protocol";
+  readonly reason: DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "code" | "protocol";
   readonly target: SummaryKey;
 }
 

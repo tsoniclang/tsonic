@@ -21,7 +21,7 @@ import type { TypedSourceBarrier } from "./typed-barrier.js";
 import type { AnalysisBarrier } from "./analysis-barrier.js";
 import { analysisStop } from "./analysis-stop.js";
 import { layoutIdentity } from "./layout-queries.js";
-import type { BodyFacts, ExecutionClassPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
+import type { BodyFacts, ExecutionEntryPlacementAt, ExecutionDispatchAt, ExecutionDispatchSelection, MetadataRecord, ObservationSourceEvidence, ProjectedCellProof, RelationalArena,
   RelationalOwner, Summary, SummaryKey } from "../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
 
@@ -164,7 +164,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
         const provided = originalTir.requiredEntriesOf(originalInstance);
         if (provided === null) return fail("A selected final body requires its actual independently sealed entries.");
         requiredEntries.set(key, provided);
-        if (typed.required.classPlacementCoverage !== null) {
+        if (typed.required.entryPlacementCoverage !== null) {
           const retain = admit(placementInstances === null ? 3 : 1);
           if (retain !== null) return retain;
           (placementInstances ??= new Map()).set(key, originalInstance);
@@ -326,7 +326,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       if (captured === null || mapped.key.kind !== "declared") return fail("A final declared Summary requires its actual capture inventory.");
       declaredCaptures ??= new Map();
       declaredCaptures.set(key, captured);
-    } else if (typed.required.dispatchCoverage !== null || typed.required.classPlacementCoverage !== null) {
+    } else if (typed.required.dispatchCoverage !== null || typed.required.entryPlacementCoverage !== null) {
       if (mapped.key.kind !== "body") return fail("The final execution retains its actual body effect identity.");
       const kept = admit(reachedExecutions === null ? 2 : 1);
       if (kept !== null) return kept;
@@ -411,7 +411,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (reached.kind !== "complete" || reached.value === null) return reached;
     return finalExecution(meter, reached.value.execution, reached.value.signature);
   };
-  const classPlacementAt: ExecutionClassPlacementAt = pairedEntries === null ? analysis.verification.classPlacementAt : (meter, execution, at, entry) => {
+  const entryPlacementAt: ExecutionEntryPlacementAt = pairedEntries === null ? analysis.verification.entryPlacementAt : (meter, execution, at, entry) => {
     const caller = originalExecution(meter, execution);
     if (caller.kind !== "complete" || caller.value === null) return caller;
     const paid = chargeWork(meter, 1 + entry.instance.body.length) ?? admitArtifactIdentity(entry.instance.bindings, meter);
@@ -420,7 +420,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
     if (instance === undefined) return { kind: "complete", value: null };
     const retained = chargeResultEntries(meter, 1);
     if (retained !== null) return retained;
-    const reached = typed.required.classPlacementAt(meter, caller.value, at, { instance, provided: entry.provided });
+    const reached = typed.required.entryPlacementAt(meter, caller.value, at, { instance, provided: entry.provided });
     if (reached.kind !== "complete" || reached.value === null) return reached;
     const final = finalExecution(meter, reached.value, null);
     return final.kind === "complete" ? { kind: "complete", value: final.value.execution } : final;
@@ -443,7 +443,7 @@ function finalContext(inputs: HostAnalysisInputs, typed: TypedSourceBarrier, ana
       tirBody: instance => bodyOf(instance) ?? fail("An exact final Facts owner requires its actual typed body."),
       mirBody: instance => graphs.get(instanceKey(instance)) ?? null,
       dispatchAt,
-      classPlacementAt,
+      entryPlacementAt,
       signatureIdOf: request => signatureIdOf(request.definition, request.endpoint, request.ordinal, request.bindings),
       arenaOf: owner => owner.kind === "body" ? arenas.get(executionKey(owner.execution)) ?? null
         : summaries.get(summaryKey(owner.key))?.arena ?? null,

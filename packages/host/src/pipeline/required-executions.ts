@@ -3,22 +3,22 @@ import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/ind
 import type { Result, UnitRequest } from "../diag/contract.js";
 import { throwInvariant } from "../diag/index.js";
 import type { BodyId, DefId, ModuleId, NodeId, NodeRef, SourceNodeRef } from "../ids/contract.js";
-import type { HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
-import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf } from "../ir-hir/index.js";
-import type { ExecutionClassPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
+import type { CallExpression, CheckedPhase, HirApplication, HirCoreCarrier } from "../ir-hir/contract.js";
+import { checkedClassCallQualifierOf, checkedClassFieldPlacementOf, checkedClosedClosureTemplateOf } from "../ir-hir/index.js";
+import type { ExecutionEntryPlacementAt, ExecutionDependency, ExecutionDependencyCoverage, ExecutionDispatchAt, SummaryKey } from "../ir-facts/contract.js";
 import type { ApplicationDecision, ParameterMapping, PlacedSignature, ReadyMemberSelection, RuleTable } from "../ir-infer/contract.js";
 import { admitArtifactIdentity, admitBindingIdentity, admitSummaryIdentity, summaryKey } from "../ir-facts/index.js";
-import type { ResolvedCallee, TirArgument, TirBody } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BindingScope, BodyInstance, ClassDispatchRole, DeclaredExecution, Execution, ReachedClass, ReachedFormalClass, Signature, SignatureRequest } from "../ir-types/contract.js";
-import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, signatureRequestKey } from "../ir-types/index.js";
+import type { ResolvedCallee, TirApplication, TirArgument, TirBody, TypedPhase } from "../ir-tir/contract.js";
+import type { ArtifactBindings, BindingScope, BodyInstance, DeclaredExecution, Execution, ExecutionDispatchRole, ReachedClass, ReachedFormal, ReachedInput, Signature, SignatureRequest } from "../ir-types/contract.js";
+import { artifactBindingsKey, bindingVectorKey, fixedFormalCount, instanceKey, readSignature, readType, sameNativeCallableAbi, sameNativeSignatureAbi, signatureRequestKey, viewTypes } from "../ir-types/index.js";
 import type { AdmittedNativeGuarantee } from "../libraries/contract.js";
 import type { ElaborationNoResult } from "../elaborate/contract.js";
 import type { DeclaredParameterTransport } from "../summaries/contract.js";
 import type { SourceBarrier } from "./source-barrier.js";
 import type { CheckedSourceViews } from "./checked-inputs.js";
 import { analysisStop } from "./analysis-stop.js";
-import type { ClassPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
-import { classPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainClassPlacement, retainDispatch } from "./receiver-dispatch.js";
+import type { EntryPlacementIndex, DispatchIndex, DispatchQueries } from "./receiver-dispatch.js";
+import { entryPlacementReader, constructedFormalClass, dispatchReader, resolveAccessorDispatch, resolveVirtualDispatch, retainEntryPlacement, retainDispatch } from "./receiver-dispatch.js";
 import { pipelineWiring } from "./wiring.js";
 
 function fail(message: string): never {
@@ -48,8 +48,8 @@ export interface RequiredExecutions {
   readonly dependencies: readonly ExecutionDependency[];
   readonly dispatchAt: ExecutionDispatchAt;
   readonly dispatchCoverage: ExecutionDependencyCoverage | null;
-  readonly classPlacementAt: ExecutionClassPlacementAt;
-  readonly classPlacementCoverage: ExecutionDependencyCoverage | null;
+  readonly entryPlacementAt: ExecutionEntryPlacementAt;
+  readonly entryPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly moduleExecutions: ReadonlyMap<ModuleId, Execution>;
   readonly entriesByInstance: ReadonlyMap<string, RequiredInstanceEntries>;
   readonly declared: ReadonlyMap<string, ReadyDeclaredExecution> | null;
@@ -58,17 +58,18 @@ export interface RequiredExecutions {
 
 export type RequiredBody = Result<TirBody> | ElaborationNoResult;
 
-type FormalClassRead = (at: NodeId, mapping: Extract<ParameterMapping, { readonly kind: "converted-argument" }>) => DataflowResult<ReachedClass | null>;
+type ConvertedArgument = Extract<ParameterMapping, { readonly kind: "converted-argument" }>;
+type FormalInputRead = (at: NodeId, mapping: ConvertedArgument) => DataflowResult<ReachedInput | null>;
 interface RequiredProvided {
   readonly count: number;
-  readonly formals: readonly ReachedFormalClass[] | null;
+  readonly formals: readonly ReachedFormal[] | null;
 }
 
 function providedAt(account: DataflowAccount, captured: HirApplication, decision: ApplicationDecision,
-  signature: Signature, formalClass: FormalClassRead | null,
+  signature: Signature, formalInput: FormalInputRead | null,
   virtual?: { readonly arguments: readonly TirArgument[]; readonly bindings: ArtifactBindings }): RequiredProvided | DataflowStop | null {
   let provided = 0;
-  let formals: ReachedFormalClass[] | null = null;
+  let formals: ReachedFormal[] | null = null;
   let authored = 0;
   let component = 0;
   for (let parameter = 0; parameter < decision.parameters.length; parameter += 1) {
@@ -149,13 +150,14 @@ function providedAt(account: DataflowAccount, captured: HirApplication, decision
     if (transport !== undefined && (transport.kind !== "provided" || transport.expression !== original.expression)) return null;
     if (original.kind === "value") {
       if (mapping.component !== null) return null;
-      if (formalClass !== null && mapping.kind === "converted-argument" && mapping.conversion.kind === "interface-view") {
-        const selected = formalClass(original.expression, mapping);
+      if (formalInput !== null && mapping.kind === "converted-argument"
+        && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable")) {
+        const selected = formalInput(original.expression, mapping);
         if (selected.kind !== "complete") return selected;
         if (selected.value !== null) {
           const retained = chargeResultEntries(account, formals === null ? 3 : 2);
           if (retained !== null) return retained;
-          (formals ??= []).push({ formal: parameter, reached: selected.value });
+          (formals ??= []).push({ formal: parameter, ...selected.value });
         }
       }
       authored += 1;
@@ -191,9 +193,9 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
   let dispatch: DispatchIndex | null = null;
   let firstDispatch: NodeRef | null = null;
   let dispatchCount = 0;
-  let classPlacements: ClassPlacementIndex | null = null;
-  let firstClassPlacement: NodeRef | null = null;
-  let classPlacementCount = 0;
+  let entryPlacements: EntryPlacementIndex | null = null;
+  let firstEntryPlacement: NodeRef | null = null;
+  let entryPlacementCount = 0;
   const moduleExecutions = new Map<ModuleId, Execution>();
   const counts = new Map<string, { readonly operations: Map<number, number | number[]>; minimum: number; maximum: number }>();
   let declared: Map<string, ReadyDeclaredExecution> | null = null;
@@ -415,6 +417,66 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       }
       return { kind: "body", execution: { instance, provided: 0 } };
     };
+    const formalInputAt = (at: NodeRef, original: CallExpression<CheckedPhase>, typedCall: CallExpression<TypedPhase>,
+      expected: TirApplication | ResolvedCallee, signature: Signature): FormalInputRead => (node, mapping) => {
+      const read = chargeWork(account, 4 + at.body.length);
+      if (read !== null) return read;
+      const phase = typedCall.tsonic;
+      const application = "application" in phase && phase.application.kind === "decided" ? phase.application.decision : null;
+      if (typedCall.id !== at.node || application === null || ("arguments" in expected
+        ? application !== expected : "kind" in application || application.callee !== expected))
+        return fail("A contextual argument retains its actual typed call occurrence.");
+      const arguments_ = typedCall.arguments;
+      if (arguments_ === null || !("nodes" in arguments_)) return fail("A contextual argument needs its ordinary typed argument list.");
+      const actual = arguments_.nodes[mapping.argument];
+      const sourceNode = sources.nodeOf({ kind: "body", value: { body: at.body, node } });
+      const transported = application.arguments[mapping.parameter];
+      if (actual?.id !== node || sourceNode?.id !== node || transported?.kind !== "provided"
+        || transported.parameter !== mapping.parameter || transported.expression !== node
+        || signature.parameters[mapping.parameter]?.type !== mapping.conversion.to)
+        return fail("A contextual argument retains its actual checked, typed and formal positions.");
+      const sourceArgument = original.arguments?.nodes[mapping.argument];
+      if (sourceArgument === undefined || sourceArgument !== sourceNode)
+        return fail("A contextual argument belongs to the actual authored argument slot.");
+      const conversion = mapping.conversion;
+      if (conversion.kind === "interface-view") {
+        const selected = constructedFormalClass(source, sources, account, body, sourceArgument, actual, conversion.from);
+        return selected.kind !== "complete" ? selected : { kind: "complete", value: selected.value === null ? null
+          : { kind: "class", reached: selected.value } };
+      }
+      const admitted = chargeWork(account, 4);
+      if (admitted !== null) return admitted;
+      if (conversion.kind !== "callable"
+        || sourceArgument.kind !== "ArrowFunction" && sourceArgument.kind !== "FunctionExpression"
+        || actual.kind !== sourceArgument.kind || !("body" in sourceArgument.tsonic))
+        return fail("A supplied native code value requires its actual capture-free Checked formation.");
+      const checked = sourceArgument.tsonic;
+      const chosen = actual.tsonic;
+      const template = chosen.callable.template;
+      if (chosen.closure.kind !== "decided" || chosen.closure.decision.execution.kind !== "pure"
+        || chosen.closure.decision.carrier !== conversion.from || chosen.type !== conversion.from
+        || chosen.closure.decision.captures.length !== 0 || checked.captures.length !== 0 || template?.dependence !== "parametric"
+        || template.body !== checked.body || chosen.callable.definition !== checked.definition)
+        return fail("A supplied native code value retains its actual selected capture-free template.");
+      const childRead = chargeWork(account, 2 + template.body.length);
+      if (childRead !== null) return childRead;
+      const child = sources.bodies.get(template.body);
+      const scope = source.descriptions.get(checked.definition)?.generics;
+      const type = readType(source.types, conversion.from);
+      const childSignature = type.kind === "callable" ? type.calls[0] : undefined;
+      if (child === undefined || scope === undefined || !checkedClosedClosureTemplateOf(sourceArgument, child, scope)
+        || childSignature === undefined)
+        return fail("A supplied native code value requires its independently owned body and physical signature.");
+      const abi = sameNativeCallableAbi(viewTypes(source.types), conversion.from, conversion.to, amount => chargeWork(account, amount));
+      if (typeof abi !== "boolean") return abi;
+      if (!abi) return fail("A supplied native code value retains the actual callee formal's physical ABI.");
+      const keep = chargeResultEntries(account, 9);
+      return keep ?? { kind: "complete", value: { kind: "code", reached: {
+        instance: { body: template.body, bindings: { kind: "instantiated", bindings: {
+          classBindings: [], methodBindings: [], capturedBindings: [], selfBindings: [],
+        } } }, signature: childSignature,
+      } } };
+    };
     const calleeAt: Parameters<typeof pipelineWiring.summaries.dependenciesOf>[0]["calleeAt"] = (at, callee, typedCall) => {
       if (at.body !== body.body) return fail("A selected call occurrence belongs to its actual requesting execution.");
       const original = sources.nodeOf({ kind: "body", value: at });
@@ -448,27 +510,8 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       if (activation !== null && sources.bodies.get(activation.body)?.owner !== decision.api.declaration || signature.declaration !== decision.api.declaration
         || signature.parameters.length !== decision.parameters.length || signature.receiver !== null)
         return fail("A selected call retains its actual API body, authoritative signature and offered entry.");
-      const selection = providedAt(account, captured, decision, signature, typedCall === null || activation === null ? null : (node, mapping) => {
-        const read = chargeWork(account, 4 + at.body.length);
-        if (read !== null) return read;
-        const phase = typedCall.tsonic;
-        if (typedCall.id !== at.node || !("application" in phase) || phase.application.kind !== "decided"
-          || "kind" in phase.application.decision || phase.application.decision.callee !== callee)
-          return fail("A class argument retains its actual typed call occurrence.");
-        const arguments_ = typedCall.arguments;
-        if (arguments_ === null || !("nodes" in arguments_)) return fail("A class argument needs its ordinary typed argument list.");
-        const actual = arguments_.nodes[mapping.argument];
-        const sourceNode = sources.nodeOf({ kind: "body", value: { body: at.body, node } });
-        const transported = phase.application.decision.arguments[mapping.parameter];
-        if (actual?.id !== node || sourceNode?.id !== node || transported?.kind !== "provided"
-          || transported.parameter !== mapping.parameter || transported.expression !== node
-          || signature.parameters[mapping.parameter]?.type !== mapping.conversion.to)
-          return fail("A class argument retains its actual checked, typed and formal positions.");
-        const sourceArgument = original.arguments?.nodes[mapping.argument];
-        if (sourceArgument === undefined || sourceArgument !== sourceNode)
-          return fail("A class argument must belong to the actual authored argument slot.");
-        return constructedFormalClass(source, sources, account, body, sourceArgument, actual, mapping.conversion.from);
-      });
+      const select = typedCall === null || activation === null ? null : formalInputAt(at, original, typedCall, callee, signature);
+      const selection = providedAt(account, captured, decision, signature, select);
       if (selection === null || "kind" in selection) return null;
       const provided = selection.count;
       if (activation === null) {
@@ -502,17 +545,18 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         if (keep !== null) return null;
       }
       const execution: Execution = selection.formals === null ? { instance: activation, provided }
-        : { instance: activation, provided, classEnvironment: { receiver: null, formals: selection.formals } };
+        : { instance: activation, provided, environment: { receiver: null, formals: selection.formals } };
       const stop = admitSummaryIdentity({ kind: "body", execution }, account);
       if (stop !== null) return null;
       return { kind: "body", execution };
     };
-    const reachedDispatch = (at: NodeRef, role: ClassDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
-      reachedClass: ReachedClass | undefined): DataflowResult<BodyOperation> => {
-      const allocate = chargeResultEntries(account, reachedClass === undefined ? 3 : 5);
+    const reachedDispatch = (at: NodeRef, role: ExecutionDispatchRole, instance: BodyInstance, provided: number, signature: Signature,
+      reachedClass: ReachedClass | undefined, formals: readonly ReachedFormal[] | null): DataflowResult<BodyOperation> => {
+      const contextual = reachedClass !== undefined || formals !== null;
+      const allocate = chargeResultEntries(account, contextual ? 5 : 3);
       if (allocate !== null) return allocate;
-      const execution: Execution = reachedClass === undefined ? { instance, provided }
-        : { instance, provided, classEnvironment: { receiver: reachedClass, formals: [] } };
+      const execution: Execution = contextual ? { instance, provided, environment: { receiver: reachedClass ?? null, formals: formals ?? [] } }
+        : { instance, provided };
       const retained = retainDispatch(account, dispatch, operation.execution, at, role, execution, signature.id);
       if (retained.kind !== "complete") return retained;
       dispatch = retained.value;
@@ -600,7 +644,7 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       operation.execution, body, at, node, original, role, typed.selection.decision.decision.key, proof, ready.inventory);
       if (result.kind !== "complete") return result;
       const { instance, signature: implementation, reachedClass } = result.value;
-      return reachedDispatch(at, role, instance, provided, implementation, reachedClass);
+      return reachedDispatch(at, role, instance, provided, implementation, reachedClass, null);
     };
     let receiverCalls: Map<NodeId, { readonly callee: ResolvedCallee; readonly target: BodyOperation }> | null = null;
     const selectCallee = (at: NodeRef, callee: ResolvedCallee, use: "occurrence" | "receiver-producer",
@@ -640,10 +684,47 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
         const arguments_ = application.arguments;
         if (signature.parameters.length !== decision.parameters.length || signature.parameters.length !== arguments_.length || signature.receiver !== null)
           return fail("A virtual entry requires its actual placed fixed-argument transport.");
-        const provided = providedAt(account, authored, decision, signature, null, { arguments: arguments_, bindings: instance.bindings });
+        const provided = providedAt(account, authored, decision, signature, (node, mapping) => {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const original = sources.nodeOf({ kind: "body", value: at });
+          if (original?.kind !== "CallExpression")
+            return fail("A virtual argument belongs to its actual Checked call.");
+          return formalInputAt(at, original, call, application, signature)(node, mapping);
+        }, { arguments: arguments_, bindings: instance.bindings });
         if (provided === null) return fail("A virtual entry requires its actual checked supplied arguments.");
         if ("kind" in provided) return provided;
-        return reachedDispatch(at, "method", instance, provided.count, signature, reachedClass);
+        return reachedDispatch(at, "method", instance, provided.count, signature, reachedClass, provided.formals);
+      },
+      codeAt: (at, call, application, code) => {
+        const read = chargeWork(account, 5 + at.body.length);
+        if (read !== null) return read;
+        const original = sources.nodeOf({ kind: "body", value: at });
+        const operand = call.expression;
+        const other = original?.kind === "CallExpression" ? original.expression : null;
+        const checked = original?.kind === "CallExpression" && original.tsonic.application.kind === "available"
+          ? original.tsonic.application.value : null;
+        if (at.body !== body.body || call.id !== at.node || checked?.kind !== "call" || checked.receiver !== null
+          || operand.kind !== "Identifier" || other?.kind !== "Identifier" || operand.id !== application.callee.operand
+          || other.id !== operand.id || operand.tsonic.role !== "value" || other.tsonic.role !== "value")
+          return fail("A reached native code call belongs to its actual qualified Checked and Typed formal read.");
+        const local = operand.tsonic.resolution, checkedLocal = other.tsonic.resolution;
+        if (local.kind !== "local" || checkedLocal.kind !== "local" || local.local.body !== at.body
+          || checkedLocal.local.body !== at.body || checkedLocal.local.local !== local.local.local)
+          return fail("A reached native code call must read its actual by-value formal.");
+        const decision = application.callee.decision;
+        const signatures = chargeWork(account, 2);
+        if (signatures !== null) return signatures;
+        const selected = readSignature(source.types, decision.completion.signature);
+        const child = readSignature(source.types, code.signature);
+        const abi = sameNativeSignatureAbi(child, selected, amount => chargeWork(account, amount));
+        if (typeof abi !== "boolean") return abi;
+        if (!abi) return fail("A reached native code call retains the actual closure ABI.");
+        const provided = providedAt(account, checked, decision, selected, null, { arguments: application.arguments, bindings: code.instance.bindings });
+        if (provided === null || !("kind" in provided) && provided.count !== child.parameters.length)
+          return fail("A reached native code call supplies its actual fixed argument list.");
+        if ("kind" in provided) return provided;
+        return reachedDispatch(at, "code", code.instance, provided.count, child, undefined, null);
       },
       operationEntriesAt: () => null },
     { execution: operation.execution, tir: body });
@@ -656,12 +737,12 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
       const stop = chargeResultEntries(account, 1);
       if (stop !== null) return analysisStop(stop, unit);
       if ((edge.reason === "constructor" || edge.reason === "initializer" || edge.reason === "call")
-        && edge.target.kind === "body" && edge.target.execution.classEnvironment !== undefined) {
-        const retained = retainClassPlacement(account, classPlacements, edge.dependent, edge.at, edge.target.execution);
+        && edge.target.kind === "body" && edge.target.execution.environment !== undefined) {
+        const retained = retainEntryPlacement(account, entryPlacements, edge.dependent, edge.at, edge.target.execution);
         if (retained.kind !== "complete") return analysisStop(retained, unit);
-        classPlacements = retained.value;
-        firstClassPlacement ??= edge.at;
-        ++classPlacementCount;
+        entryPlacements = retained.value;
+        firstEntryPlacement ??= edge.at;
+        ++entryPlacementCount;
       }
       dependencies.push(edge);
     }
@@ -682,11 +763,11 @@ export function prepareRequiredExecutions(source: SourceBarrier, sources: Checke
     }
     entriesByInstance.set(key, { provided: ordered, operationOrdinals: group.operations });
   }
-  const coverage = chargeResultEntries(account, (firstDispatch === null ? 0 : 1) + (firstClassPlacement === null ? 0 : 1));
+  const coverage = chargeResultEntries(account, (firstDispatch === null ? 0 : 1) + (firstEntryPlacement === null ? 0 : 1));
   if (coverage !== null) return analysisStop(coverage, unit);
   return { kind: "ok", diagnostics: [], value: { operations, operationIdentities, operationsByBody, dependencies, moduleExecutions, entriesByInstance,
     dispatchAt: dispatchReader(dispatch), dispatchCoverage: firstDispatch === null ? null : { first: firstDispatch, count: dispatchCount },
-    classPlacementAt: classPlacementReader(classPlacements),
-    classPlacementCoverage: firstClassPlacement === null ? null : { first: firstClassPlacement, count: classPlacementCount },
+    entryPlacementAt: entryPlacementReader(entryPlacements),
+    entryPlacementCoverage: firstEntryPlacement === null ? null : { first: firstEntryPlacement, count: entryPlacementCount },
     declared, declaredPlacements } };
 }

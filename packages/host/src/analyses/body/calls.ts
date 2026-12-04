@@ -11,7 +11,7 @@ import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, Signature } from "../../ir-types/contract.js";
 import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
-import { bindingVectorKey } from "../../ir-types/index.js";
+import { bindingVectorKey, sameNativeSignatureAbi } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from "./contract.js";
 import { hasValueOrigins, valueKind } from "./values.js";
 import { callWrites, primitiveExitLocals } from "./writes.js";
@@ -47,7 +47,7 @@ export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state
     return resolve(readCapture(place), place);
   }
   if (producer.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction"
-    || call.callee.kind === "virtual" || call.callee.kind === "accessor"))
+    || call.callee.kind === "virtual" || call.callee.kind === "accessor" || call.callee.kind === "indirect"))
     return readParameter(producer.index, resolve);
   if (producer.kind === "receiver" && hasPhysicalReceiver(call))
     return resolve(receiver ?? frontier(call, "An incoming receiver requires the actual construction reference."), receiverPlace);
@@ -169,11 +169,12 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
-  const role = mirDispatchRoleOf(callee);
+  const classRole = mirDispatchRoleOf(callee);
+  const role = callee.kind === "indirect" ? "code" : classRole;
   const dispatch = role === null ? null : deps.dispatchAt(operation.tir, role);
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
-  if (role !== null && virtual === null)
+  if (classRole !== null && virtual === null)
     return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
@@ -222,7 +223,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
-  let formalClass = false;
+  let contextual = false;
   let signature: Signature | null = null;
   if (operation.callee.kind !== "body") for (let index = 0; index < operation.arguments.length; index += 1) {
     const work = chargeWork(deps.account, 1);
@@ -260,7 +261,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     }
     if (index !== provided || argument?.kind !== "value" || argument.passing !== "by-value")
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
-    formalClass ||= callee.kind === "direct" && selected?.kind === "converted-argument" && selected.conversion.kind === "interface-view";
+    contextual ||= callee.kind === "direct" && selected?.kind === "converted-argument"
+      && (selected.conversion.kind === "interface-view" || selected.conversion.kind === "callable");
     provided += 1;
   }
   if (callee.kind === "construction" && callee.execution.provided !== provided)
@@ -288,19 +290,29 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
       return frontier(operation, "A callable-value invocation retains its selected signature and actual destination.");
     const invalid = checkFixedCallTransport(deps, operation, decision, signature, provided, source);
     if (invalid !== null) return invalid;
-    return { kind: "complete", value: { kind: "value-call", operand, signature, provided } };
+    if (virtual === null) return { kind: "complete", value: { kind: "value-call", operand, signature, provided } };
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    const target = deps.signatureOf(virtual.signature);
+    const stopped = accountFailure(deps.account);
+    if (stopped !== null) return stopped;
+    const compatible = sameNativeSignatureAbi(target, signature, amount => chargeWork(deps.account, amount));
+    if (typeof compatible !== "boolean") return compatible;
+    if (!compatible)
+      return frontier(operation, "A reached native code call requires its actual fixed physical signature.");
+    signature = target;
   }
   let key: SummaryKey;
   if (declared !== null) key = declared;
   else if (virtual !== null) key = { kind: "body", execution: virtual.execution };
   else if (callee.kind === "construction") {
-    const placed = deps.classPlacementAt(operation.tir, callee.execution);
+    const placed = deps.entryPlacementAt(operation.tir, callee.execution);
     if (placed.kind !== "complete") return placed;
     key = { kind: "body", execution: placed.value ?? callee.execution };
   }
   else if (instance !== null) {
     const entry = { instance, provided };
-    const placement = formalClass ? deps.classPlacementAt(operation.tir, entry) : null;
+    const placement = contextual ? deps.entryPlacementAt(operation.tir, entry) : null;
     if (placement !== null && placement.kind !== "complete") return placement;
     key = { kind: "body", execution: placement?.value ?? entry };
   }
@@ -381,6 +393,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "A construction call retains its actual selected constructor signature.");
   if (callee.kind === "accessor" && (virtual?.signature ?? callee.application.signature) !== signatureId)
     return frontier(operation, "An accessor retains the signature of its actual reached implementation.");
+  if (callee.kind === "indirect" && virtual?.signature !== signatureId)
+    return frontier(operation, "A reached native code call retains the Summary of its actual implementation.");
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null) {
     const invalid = checkFixedCallTransport(deps, operation, ordinary, signature, provided, source);
     if (invalid !== null) return invalid;

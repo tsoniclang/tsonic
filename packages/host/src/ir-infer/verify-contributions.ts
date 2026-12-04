@@ -169,7 +169,7 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
       }
       case "context-flow": {
         const argument = value.application.arguments[role.argument];
-        return value.kind === "call" && value.application.receiver !== null && ordinal(role.argument) && ordinal(role.parameter)
+        return value.kind === "call" && ordinal(role.argument) && ordinal(role.parameter)
           && argument?.kind === "value" && argument.closure?.formals.some(formal => formal.position === role.parameter) === true;
       }
       case "closure-result-flow": return ordinal(role.argument) && ordinal(role.result) &&
