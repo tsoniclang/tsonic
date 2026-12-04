@@ -1,9 +1,9 @@
 import type { InvariantFailure, Result } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
-import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { BodyId, DefId, ItemNodeRef, LocalRef, NodeId, NodeRef, RawSignatureId, RawTypeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { candidateListId, decodeBodyId, decodeDefId, encodeBodyId, encodeDefId, localId } from "../ids/index.js";
 import type * as Hir from "../ir-hir/contract.js";
-import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readCallableTypeSignature, readLayoutSelector, readSyntaxBindingScope,
+import { binaryOperatorOf, collectInferredStorageSources, iterateChildrenOfSyntax, prefixOperatorOf, readLayoutSelector, readSyntaxBindingScope,
   shortCircuitOperatorOf, unparenthesizedExpression } from "../ir-hir/index.js";
 import type { BindingScope, BindingVector, MemberKey, MemberOrigin, TypeBinding, TypePublicationStop } from "../ir-types/contract.js";
 import type { PassingMode } from "../ir-types/contract.js";
@@ -715,6 +715,45 @@ function admitNumericAnnotation(lowering: Lowering, node: NodeId, raw: RawFact<R
     return throwInvariant(invariant("A numeric annotation must retain its exact authored spelling and source."));
 }
 
+function lowerCallableTypeEndpoints(lowering: Lowering, node: Hir.FunctionTypeNode<Syntax> | Hir.ConstructorTypeNode<Syntax>,
+  owner: DefId, type: Hir.CapturedFact<TyId>): ConversionResult<readonly Hir.HirCallableEndpoint[]> {
+  const account = lowering.typeWork;
+  const finish = (signature: SigId | null): ConversionResult<readonly Hir.HirCallableEndpoint[]> => {
+    const retained = admitTypePublicationStep(account, 0, signature === null ? 1 : 2);
+    return retained ?? { kind: "complete", value: signature === null ? [] :
+      [{ declaration: owner, signature, role: "api-signature", body: null }] };
+  };
+  const header = admitTypePublicationStep(account, 5);
+  if (header !== null) return header;
+  if (type.kind !== "available") return finish(null);
+  const carrier = readType(lowering.deps.types, type.value);
+  if (carrier.kind !== "callable") return finish(null);
+  const authored = lowering.authoredTypes.get(node.id);
+  const raw = lowering.raw.types;
+  const form = authored === undefined ? undefined : raw.types[authored]?.form;
+  if (form?.kind !== "available" || form.value.kind !== "structure") return finish(null);
+  const vector = admitTypePublicationStep(account, 5);
+  if (vector !== null) return vector;
+  const inventory = raw.members[form.value.inventory];
+  const kind = node.kind === "FunctionType" ? "call" : "construct";
+  const selected = kind === "call" ? carrier.calls : carrier.constructs;
+  const captured = kind === "call" ? inventory?.calls : inventory?.constructs;
+  const rawId = captured?.length === 1 ? captured[0] : undefined;
+  if (selected.length !== 1 || rawId === undefined) return finish(null);
+  const read = admitTypePublicationStep(account, 4);
+  if (read !== null) return read;
+  const signature = raw.signatures[rawId];
+  const declaration = signature?.declaration;
+  if (signature?.kind !== kind || signature.target !== null || declaration === undefined || declaration === null || declaration.node !== node.id)
+    return finish(null);
+  const converted = lowering.convertedSignatures.get(rawId);
+  if (converted === undefined || converted !== selected[0]) return finish(null);
+  const qualified = admitTypePublicationStep(account, 3 + declaration.module.length);
+  if (qualified !== null) return qualified;
+  const source = lowering.deps.sourceOccurrenceOf(declaration);
+  return finish(source?.node === node.id && source?.kind === node.kind && source.origin === node.origin ? converted : null);
+}
+
 function declarationLowering(lowering: Lowering): DeclarationLowering {
   return {
     core: node => coreOf(lowering, node), definitions: lowering.definitionAt, memory: node => memoryOf(lowering, node),
@@ -867,15 +906,7 @@ function declarationLowering(lowering: Lowering): DeclarationLowering {
         return throwInvariant(invariant("A bodyless callable header requires its actual single checked signature association."));
       return signatureOf(lowering, selected);
     },
-    callableTypeEndpoints: (node, owner, kind, type) => {
-      const selected = readCallableTypeSignature({ node, owner }, kind, type,
-        id => readType(lowering.deps.types, id), id => readSignature(lowering.deps.types, id),
-        (work, entries) => admitTypePublicationStep(lowering.typeWork, work, entries));
-      if (selected.kind === "resource-stop") return selected.stop;
-      const keep = admitTypePublicationStep(lowering.typeWork, 0, selected.signature === null ? 1 : 2);
-      return keep ?? { kind: "complete", value: selected.signature === null ? [] :
-        [{ declaration: owner, signature: selected.signature.id, role: "api-signature", body: null }] };
-    },
+    callableTypeEndpoints: (node, owner, type) => lowerCallableTypeEndpoints(lowering, node, owner, type),
     expression: node => expression(lowering, node),
     prepareNameExpression: (node, owner, typeOf) => isExpression(node)
       ? completeExpression(lowering, node, owner, typeOf, "declaration-name") : { kind: "complete", value: undefined },

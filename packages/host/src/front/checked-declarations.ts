@@ -23,7 +23,7 @@ export interface DeclarationLowering {
     ConversionResult<Extract<LiteralTypeValue, { readonly kind: "number" | "bigint" }>>;
   readonly numericOperand: (node: Hir.NumericLiteral<Syntax> | Hir.BigIntLiteral<Syntax>) => ConversionResult<Hir.CapturedFact<TyId>>;
   readonly signature: (node: NodeId) => ConversionResult<SigId>;
-  readonly callableTypeEndpoints: (node: NodeId, owner: DefId, kind: "call" | "construct", type: Hir.CapturedFact<TyId>) =>
+  readonly callableTypeEndpoints: (node: Hir.FunctionTypeNode<Syntax> | Hir.ConstructorTypeNode<Syntax>, owner: DefId, type: Hir.CapturedFact<TyId>) =>
     ConversionResult<readonly Hir.HirCallableEndpoint[]>;
   readonly expression: (node: Hir.Expression<Syntax>) => Hir.Expression<Checked>;
   readonly prepareNameExpression: (node: Hir.SyntaxNode<Syntax>, owner: DefId, typeOf: TypeReader) => ConversionResult<void>;
@@ -144,7 +144,7 @@ function lowerAnnotations(context: DeclarationLowering, root: Hir.SyntaxNode<Syn
       case "ArrayType": result = { ...header(node), kind: node.kind, elementType: child(node.elementType), tsonic }; break;
       case "FunctionType": case "ConstructorType": {
         const owner = definitionOf(context, node.id);
-        const signatures = context.callableTypeEndpoints(node.id, owner, node.kind === "FunctionType" ? "call" : "construct", type.value);
+        const signatures = context.callableTypeEndpoints(node, owner, type.value);
         if (signatures.kind !== "complete") return signatures;
         const binders = typeParameters(context, node.typeParameters, owner, typeOf);
         if (binders.kind !== "complete") return binders;
