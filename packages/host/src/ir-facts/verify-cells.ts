@@ -7,8 +7,8 @@ import { bindingVectorKey, executionKey } from "../ir-types/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
-  ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
-import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, validIndex } from "./verify-relations.js";
+  Producer, ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
+import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, relationalSiteData, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
 import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
@@ -473,6 +473,78 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
   return { kind: "complete", violations, projected: proof };
 }
 
+type ProducerPart = number | string | null;
+type ProducerValue = ProducerPart | readonly ProducerPart[];
+
+function producerValue(account: DataflowAccount, producer: Producer): DataflowResult<ProducerValue> {
+  switch (producer.kind) {
+    case "receiver": return { kind: "complete", value: null };
+    case "capture": case "parameter": {
+      const read = chargeWork(account, 1);
+      return read ?? { kind: "complete", value: producer.index };
+    }
+    case "shared": {
+      const read = chargeWork(account, 1);
+      return read ?? { kind: "complete", value: producer.definition };
+    }
+    case "allocation": case "cell-content": case "local": case "call-result": case "suspension-input": {
+      const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
+      if (read !== null) return read;
+      if (producer.kind === "allocation") return { kind: "complete", value: relationalSiteData(producer.at) };
+      if (producer.kind === "cell-content") return { kind: "complete", value: [producer.cell, producer.phase] };
+      if (producer.kind === "local") {
+        const local = producer.local;
+        return { kind: "complete", value: [local.body, local.local] };
+      }
+      const at = producer.at;
+      if (producer.kind === "suspension-input") return { kind: "complete", value: [at.body, at.node, producer.channel] };
+      const callee = producer.callee;
+      return { kind: "complete", value: [at.body, at.node, callee.kind, callee.kind === "direct" ? callee.definition : null] };
+    }
+  }
+}
+
+function sameProducerValue(account: DataflowAccount, left: ProducerValue, right: ProducerValue): boolean | DataflowStop {
+  const compare = (actual: ProducerPart | undefined, expected: ProducerPart | undefined): boolean | DataflowStop => {
+    if (typeof actual === "string" && typeof expected === "string") {
+      const width = chargeWork(account, actual.length + expected.length);
+      if (width !== null) return width;
+    }
+    return actual !== undefined && Object.is(actual, expected);
+  };
+  if (left === null || typeof left !== "object")
+    return right === null || typeof right !== "object" ? compare(left, right) : false;
+  if (right === null || typeof right !== "object" || left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const same = compare(left[index], right[index]);
+    if (same !== true) return same;
+  }
+  return true;
+}
+
+function sameProjectedProducer(account: DataflowAccount, actual: RelationalArena, canonical: RelationalArena,
+  id: BoundProducerId): boolean | DataflowStop {
+  const opening = chargeWork(account, 2);
+  if (opening !== null) return opening;
+  const left = actual.boundProducers[id];
+  const right = canonical.boundProducers[id];
+  if (left?.id !== id || right?.id !== id || left.producer !== right.producer) return false;
+  const read = chargeWork(account, 2);
+  if (read !== null) return read;
+  const offered = actual.producers[left.producer];
+  const expected = canonical.producers[right.producer];
+  if (offered?.id !== left.producer || expected?.id !== right.producer) return false;
+  if (offered === expected) return true;
+  if (offered.kind !== expected.kind || offered.path !== expected.path) return false;
+  const first = producerValue(account, offered);
+  if (first.kind !== "complete") return first;
+  const second = producerValue(account, expected);
+  if (second.kind !== "complete") return second;
+  return sameProducerValue(account, first.value, second.value);
+}
+
 export function verifyProjectedCellContents(arena: RelationalArena, owner: RelationalOwner,
   completed: readonly ProjectedCellProof[] | null, onReturn: readonly SummaryWrite[], onUnwind: readonly SummaryWrite[],
   result: Pick<Summary, "result" | "resultCells" | "returns"> | null, violations: Violation<FactsRule, FactsSite>[],
@@ -491,10 +563,11 @@ export function verifyProjectedCellContents(arena: RelationalArena, owner: Relat
       }
       const read = chargeWork(account, 2);
       if (read !== null) return read;
-      const expected = canonical?.origins[id];
+      const independent = canonical;
+      const expected = independent?.origins[id];
       const actual = arena.origins[id];
-      if (actual?.id !== id || expected?.id !== id) return false;
-      if (actual === expected) return true;
+      if (independent === null || independent === undefined || actual?.id !== id || expected?.id !== id) return false;
+      if (arena === independent) return true;
       if (actual.kind !== expected.kind || actual.includesAbsence !== expected.includesAbsence
         || actual.producers.length !== expected.producers.length) return false;
       const compare = (left: readonly number[], right: readonly number[]): boolean | DataflowStop => {
@@ -507,8 +580,14 @@ export function verifyProjectedCellContents(arena: RelationalArena, owner: Relat
         }
         return true;
       };
-      const producers = compare(actual.producers, expected.producers);
-      if (producers !== true) return producers;
+      for (let index = 0; index < actual.producers.length; index += 1) {
+        const read = chargeWork(account, 2);
+        if (read !== null) return read;
+        const offered = actual.producers[index];
+        if (offered === undefined || offered !== expected.producers[index]) return false;
+        const same = sameProjectedProducer(account, arena, independent, offered);
+        if (same !== true) return same;
+      }
       return actual.kind !== "open" || expected.kind !== "open" ? true : compare(actual.boundaries, expected.boundaries);
     };
     const checkExit = (rows: readonly SummaryWrite[], exit: "onReturn" | "onUnwind"): DataflowStop | null => {

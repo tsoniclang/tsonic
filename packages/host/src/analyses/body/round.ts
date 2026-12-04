@@ -29,7 +29,7 @@ import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./pr
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
-import { appliedOrigins, isOriginFreeProduct, joinOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
+import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { callExitAssigned, cellMustAtExit, initializationError, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
@@ -1251,6 +1251,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (stopped !== null) return stopped;
       }
       const projection = statement.kind === "assign" ? projections?.places.get(statement.place) : undefined;
+      let storedValue: OriginsId | null = null;
       if (buildFacts && statement.kind === "assign" && projection !== undefined) {
         if (statement.value.kind !== "use" || projectionEffects === null)
           return bodyFrontier("A held projection write requires its actual assigned value and projection inventory.");
@@ -1259,12 +1260,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         if (held === undefined) return bodyFrontier("A held projection write requires its actual receiver Origins.");
         const incoming = originsOf(statement.value.operand);
         if (typeof incoming !== "number") return incoming;
+        storedValue = incoming;
         if (projection.value === "write-only") {
           const work = chargeWork(account, 1);
           if (work !== null) return work;
           const written = arena.origins[incoming];
-          if (written?.kind !== "complete" || !written.includesAbsence || written.producers.length !== 0)
-            return bodyFrontier("A stored reference requires its actual field retention and projected Origins.");
+          if (written?.kind !== "complete" || !written.includesAbsence || written.producers.length !== 0) {
+            const privateCell = projection.kind === "field" ? localFields?.privateHolding(currentFields, projection) : undefined;
+            if (privateCell !== undefined && privateCell.kind !== "complete") return privateCell;
+            if (privateCell?.value !== true) return bodyFrontier("A stored reference requires its actual field retention and projected Origins.");
+          }
         }
         const owned = projection.kind === "field" ? localFields?.read(currentFields, projection) : undefined;
         if (owned !== undefined && owned.kind !== "complete") return owned;
@@ -1322,7 +1327,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         currentOrigins = transferred.value;
       }
       if (localFields !== null) {
-        const next = localFields.statement(currentFields, statement, block.id, position, originsOf);
+        const next = localFields.statement(currentFields, statement, block.id, position, operand => storedValue ?? originsOf(operand), joinContents,
+          (first, second) => disjointAllocations(deps, arena, currentOrigins[first], currentOrigins[second]));
         if (next.kind !== "complete") return next;
         currentFields = next.value;
       }

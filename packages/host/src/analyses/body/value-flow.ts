@@ -16,7 +16,7 @@ import type { StorageSlots } from "./places.js";
 import type { HeldProjections } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
-import { appliedOrigins, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
+import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
 import type { OpenCallTransport, ReadCallBoundary } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
@@ -479,7 +479,9 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
       const changed = local !== null && tracked.has(local) ? currentContent(deps, state.contents, local, statement.kind === "assign") : null;
       if (changed !== null && changed.kind !== "complete") return state;
       const projection = projected?.statement(held, statement, block, position,
-        operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, held));
+        operand => operandOrigins(input, constants, state.origins, operand, slots, fields, reference, held),
+        (before, after) => joinOrigins(deps, values, before, after, admit),
+        (first, second) => disjointAllocations(deps, arena, state.origins[first], state.origins[second]));
       if (projection !== undefined && projection.kind !== "complete") return state;
       return withValues(state, next.value, changed === null ? state.contents : changed.value, projection?.value);
     },

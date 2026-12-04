@@ -22,6 +22,12 @@ export interface ProjectedStore {
 export type InitializedFields = ReadonlyMap<ProjectionPathId, ProjectedStore>;
 type JoinContents = (first: OriginsId, second: OriginsId) => OriginsId | DataflowStop;
 type ResolveContents = (value: AppliedOriginsValue) => OriginsId | DataflowStop;
+type SeparateHoldings = (first: LocalId, second: LocalId) => boolean | DataflowStop;
+interface WeakStore {
+  readonly holder: LocalId;
+  readonly join: JoinContents;
+  readonly separate: SeparateHoldings;
+}
 
 interface HeldReference {
   readonly initialized: InitializedFields;
@@ -249,8 +255,10 @@ export interface ProjectedFields {
   readonly rebind: (state: ProjectedState, place: PlaceId, contents: HeldReference["initialContents"] | null) => DataflowResult<ProjectedState>;
   readonly incoming: (receiver: LocalId) => DataflowResult<ProjectedState>;
   readonly initialized: (state: ProjectedState, holder: LocalId) => DataflowResult<InitializedFields | null>;
+  readonly privateHolding: (state: ProjectedState, field: Field) => DataflowResult<boolean>;
   readonly statement: (state: ProjectedState, statement: MirStatement, block: BlockId, position: number,
-    readValue: (operand: MirOperand) => OriginsId | DataflowStop) => DataflowResult<ProjectedState>;
+    readValue: (operand: MirOperand) => OriginsId | DataflowStop, joinContents: JoinContents,
+    separate: SeparateHoldings) => DataflowResult<ProjectedState>;
   readonly read: (state: ProjectedState, field: Field) => DataflowResult<FieldRead>;
   readonly content: (state: ProjectedState, field: Field) => DataflowResult<FieldContent>;
   readonly contentAt: (state: ProjectedState, receiver: PlaceId, identify: () => ProjectionPathId | DataflowStop) => DataflowResult<FieldContent>;
@@ -276,7 +284,7 @@ function replace(account: DataflowAccount, state: ProjectedState, slot: LocalId,
 }
 
 function store(account: DataflowAccount, state: ReadonlyMap<LocalId, HeldReference>,
-  held: HeldReference, path: ProjectionPathId, witness: ProjectedStore): DataflowResult<ProjectedState> {
+  held: HeldReference, path: ProjectionPathId, witness: ProjectedStore, weak: WeakStore | null): DataflowResult<ProjectedState> {
   const size = held.initialized.size;
   const stopped = chargeWork(account, state.size + size) ?? chargeResultEntries(account, state.size + size + 4);
   if (stopped !== null) return stopped;
@@ -284,7 +292,49 @@ function store(account: DataflowAccount, state: ReadonlyMap<LocalId, HeldReferen
   initialized.set(path, witness);
   const updated = { initialized, initialContents: held.initialContents, relative: held.relative };
   const next = new Map<LocalId, HeldReference>();
-  for (const [slot, reference] of state) next.set(slot, reference === held ? updated : reference);
+  let widened: Map<HeldReference, HeldReference> | null = null;
+  for (const [slot, reference] of state) {
+    if (reference === held) {
+      next.set(slot, updated);
+      continue;
+    }
+    if (weak === null || reference.initialContents === "incoming") {
+      next.set(slot, reference);
+      continue;
+    }
+    const step = chargeWork(account, 1);
+    if (step !== null) return step;
+    const reused = widened?.get(reference);
+    if (reused !== undefined) {
+      next.set(slot, reused);
+      continue;
+    }
+    const prior = reference.initialized.get(path);
+    if (prior === undefined || prior.value === witness.value) {
+      next.set(slot, reference);
+      continue;
+    }
+    const separate = weak.separate(weak.holder, slot);
+    if (typeof separate !== "boolean") return separate;
+    if (separate) {
+      next.set(slot, reference);
+      continue;
+    }
+    const value = weak.join(prior.value, witness.value);
+    if (typeof value !== "number") return value;
+    if (value === prior.value) {
+      next.set(slot, reference);
+      continue;
+    }
+    const width = reference.initialized.size;
+    const keep = chargeWork(account, width) ?? chargeResultEntries(account, width + 4 + (widened === null ? 1 : 0));
+    if (keep !== null) return keep;
+    const fields = new Map(reference.initialized);
+    fields.set(path, { point: prior.point, source: prior.source, value });
+    const changed = { initialized: fields, initialContents: reference.initialContents, relative: reference.relative };
+    (widened ??= new Map()).set(reference, changed);
+    next.set(slot, changed);
+  }
   return complete(next);
 }
 
@@ -443,7 +493,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
   const tracks = (field: Field): boolean => field.value === "scalar" || field.value === "reference" || field.value === "reference-optional";
   const ownField = <Value>(state: ProjectedState, field: Field,
     select: (known: ProjectedStore | undefined, held: HeldReference | undefined) => Value): DataflowResult<Value> => {
-    if (state === null || !tracks(field)) return { kind: "complete", value: select(undefined, undefined) };
+    if (state === null || !tracks(field) && field.value !== "write-only") return { kind: "complete", value: select(undefined, undefined) };
     const work = chargeWork(account, 1);
     return work ?? readSlot(state, field.holder, () => pathOf(field.member), select);
   };
@@ -503,7 +553,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
     if (held.initialized.get(path)?.value === value) return complete(state);
     const retained = chargeResultEntries(account, 3);
     return retained ?? store(account, state, held, path, { point: { block, statement: null },
-      source: { kind: "initializer", place: call.destination, summary: summary.key }, value });
+      source: { kind: "initializer", place: call.destination, summary: summary.key }, value }, null);
   };
   return { kind: "complete", value: {
     join, equal, initialize,
@@ -536,7 +586,7 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         if (held.initialized.get(role.path)?.value === value) continue;
         const kept = chargeResultEntries(account, 1);
         if (kept !== null) return kept;
-        const stored = store(account, current, held, role.path, { point: occurrence.point, source: occurrence.source, value });
+        const stored = store(account, current, held, role.path, { point: occurrence.point, source: occurrence.source, value }, null);
         if (stored.kind !== "complete" || stored.value === null) return stored;
         current = stored.value;
       }
@@ -554,7 +604,14 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
       return work ?? hold(null, receiver, "incoming");
     },
     initialized,
-    statement(state, statement, block, position, readValue) {
+    privateHolding(state, field) {
+      const prior = accountFailure(account);
+      if (prior !== null) return prior;
+      if (state === null) return { kind: "complete", value: false };
+      const read = chargeWork(account, 1);
+      return read ?? { kind: "complete", value: state.get(field.holder)?.relative === false };
+    },
+    statement(state, statement, block, position, readValue, joinContents, separate) {
       if (state === null) return complete(state);
       const read = chargeWork(account, 1);
       if (read !== null) return read;
@@ -562,19 +619,20 @@ export function projectedFields(body: MirBody, account: DataflowAccount, project
         return replace(account, state, statement.local, undefined);
       if (statement.kind !== "assign") return complete(state);
       const field = projections?.places.get(statement.place);
-      if (field?.kind === "field" && tracks(field)) {
+      if (field?.kind === "field" && (tracks(field) || field.value === "write-only")) {
         const held = state.get(field.holder);
-        if (held === undefined) return complete(state);
+        if (held === undefined || field.value === "write-only" && held.relative) return complete(state);
         const path = pathOf(field.member);
         if (typeof path !== "number") return path;
         if (statement.value.kind !== "use") return bodyFrontier("A projected field store retains its actual value operand.");
         const value = field.value === "scalar" ? scalar : readValue(statement.value.operand);
         if (typeof value !== "number") return value;
-        if (held.initialized.get(path)?.value === value) return complete(state);
-        const witness = chargeResultEntries(account, 3);
+        const weak = field.value === "write-only" && state.size > 1;
+        if (!weak && held.initialized.get(path)?.value === value) return complete(state);
+        const witness = chargeResultEntries(account, weak ? 4 : 3);
         return witness ?? store(account, state, held, path, {
           point: { block, statement: position }, source: { kind: "write", place: statement.place }, value,
-        });
+        }, weak ? { holder: field.holder, join: joinContents, separate } : null);
       }
       const slot = local(statement.place);
       if (slot === undefined || exposed?.has(slot) === true) return complete(state);

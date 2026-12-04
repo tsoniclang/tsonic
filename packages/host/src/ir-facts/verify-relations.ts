@@ -15,7 +15,7 @@ import type {
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData } from "../ir-types/index.js";
 import type {
   EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
-  Producer, RelationalArena, RelationalOwner, RelationalSite,
+  RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
 
 const missingRow: InvariantFailure = { owner: "ir-facts", query: null, origin: null,
@@ -114,62 +114,8 @@ const declaredSiteData = (identity: LibraryExportIdentity, ordinal: number): Rel
   identity.module.moduleSpecifier, identity.module.providerModuleId, identity.exportId, identity.memberId, identity.signatureId, ordinal,
 ];
 
-const relationalSiteData = (site: RelationalSite): RelationalSiteData => site.kind === "node"
+export const relationalSiteData = (site: RelationalSite): RelationalSiteData => site.kind === "node"
   ? nodeSiteData(site.node) : declaredSiteData(site.identity, site.site);
-
-type ProducerIdentityData = string | number | null | RelationalSiteData;
-
-function canonicalProducerData(account: DataflowAccount, producer: Producer): DataflowResult<ProducerIdentityData> {
-  switch (producer.kind) {
-    case "receiver": return { kind: "complete", value: null };
-    case "parameter": case "capture": {
-      const read = chargeWork(account, 1);
-      return read ?? { kind: "complete", value: producer.index };
-    }
-    case "shared": {
-      const read = chargeWork(account, 1);
-      return read ?? { kind: "complete", value: producer.definition };
-    }
-    case "allocation": {
-      const read = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
-      return read ?? { kind: "complete", value: relationalSiteData(producer.at) };
-    }
-    case "local": case "cell-content": case "suspension-input": case "call-result": {
-      const read = chargeWork(account, 2) ?? chargeResultEntries(account, 1);
-      if (read !== null) return read;
-      if (producer.kind === "local") {
-        const local = producer.local;
-        return { kind: "complete", value: [local.body, local.local] };
-      }
-      if (producer.kind === "cell-content") return { kind: "complete", value: [producer.cell, producer.phase] };
-      const at = producer.at;
-      if (producer.kind === "suspension-input") return { kind: "complete", value: [at.body, at.node, producer.channel] };
-      const callee = producer.callee;
-      return { kind: "complete", value: [at.body, at.node, callee.kind, callee.kind === "direct" ? callee.definition : null] };
-    }
-  }
-}
-
-function compareProducerData(account: DataflowAccount, actual: ProducerIdentityData,
-  expected: ProducerIdentityData): boolean | DataflowStop {
-  const same = (left: string | number | null | undefined, right: string | number | null | undefined): boolean | DataflowStop => {
-    if (typeof left === "string" && typeof right === "string") {
-      const width = chargeWork(account, left.length + right.length);
-      if (width !== null) return width;
-    }
-    return left !== undefined && Object.is(left, right);
-  };
-  if (actual === null || typeof actual !== "object")
-    return expected !== null && typeof expected === "object" ? false : same(actual, expected);
-  if (expected === null || typeof expected !== "object" || actual.length !== expected.length) return false;
-  for (let position = 0; position < actual.length; position += 1) {
-    const read = chargeWork(account, 1);
-    if (read !== null) return read;
-    const equal = same(actual[position], expected[position]);
-    if (equal !== true) return equal;
-  }
-  return true;
-}
 
 export const escapeData = (target: EscapeTarget): KeyData => {
   switch (target.kind) {
@@ -420,7 +366,8 @@ export const verifyRelationalArena = (
     if (producer.path !== null && (!validIndex(producer.path, arena.projections.length) || !Object.is(arena.projections[producer.path]?.id, producer.path))) {
       { const stop = report("producer-resolves", site, "A producer projection must resolve in its own relational arena."); if (stop !== null) return stop; }
     }
-    let identity: ProducerIdentityData;
+    let identity: KeyData;
+    let allocation: RelationalSiteData | null = null;
     switch (producer.kind) {
       case "allocation": {
         const work = chargeWork(account, 1);
@@ -428,7 +375,8 @@ export const verifyRelationalArena = (
         const occurrence = relationalSite(owner, producer.at);
         const stop = checkSite(occurrence);
         if (stop !== null) return stop;
-        identity = occurrence.kind === "node" ? nodeSiteData(occurrence.at) : declaredSiteData(occurrence.identity, occurrence.site);
+        allocation = occurrence.kind === "node" ? nodeSiteData(occurrence.at) : declaredSiteData(occurrence.identity, occurrence.site);
+        identity = allocation;
         break;
       }
       case "parameter":
@@ -496,26 +444,34 @@ export const verifyRelationalArena = (
     const key = encodeKey([producer.kind, producer.path, identity]);
     if (producers.has(key)) { const stop = report("producer-unique", site, "A producer identity and projection must identify exactly one arena row."); if (stop !== null) return stop; }
     producers.add(key);
-    if (previousFindings !== violations.length) continue;
+    if (allocation === null || previousFindings !== violations.length) continue;
     const lookup = readCanonical();
     if (lookup !== null) return lookup;
     if (canonical === null || canonical === undefined || canonical === arena) continue;
-    const row = chargeWork(account, 3);
+    const row = chargeWork(account, 1);
     if (row !== null) return row;
     const expected = canonical.producers[index];
     if (expected === producer) continue;
     let matches = false;
-    if (expected?.kind === producer.kind && Object.is(expected.id, index) && Object.is(expected.path, producer.path)) {
-      const selected = canonicalProducerData(account, expected);
-      if (selected.kind !== "complete") return selected;
-      const equal = compareProducerData(account, identity, selected.value);
-      if (typeof equal !== "boolean") return equal;
-      matches = equal;
+    if (expected?.kind === "allocation" && Object.is(expected.id, index)) {
+      const opening = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+      if (opening !== null) return opening;
+      const occurrence = relationalSiteData(expected.at);
+      matches = occurrence.length === allocation.length;
+      for (let position = 0; matches && position < occurrence.length; position += 1) {
+        const read = chargeWork(account, 1);
+        if (read !== null) return read;
+        const actual = allocation[position];
+        const authorized = occurrence[position];
+        if (typeof actual === "string" && typeof authorized === "string") {
+          const width = chargeWork(account, actual.length + authorized.length);
+          if (width !== null) return width;
+        }
+        matches = Object.is(actual, authorized);
+      }
     }
     if (!matches) {
-      const stop = report("producer-resolves", site, producer.kind === "allocation"
-        ? "An allocation producer retains its actual construction occurrence in this relational arena."
-        : "A producer retains its actual source role and projection in this relational arena.");
+      const stop = report("producer-resolves", site, "An allocation producer retains its actual construction occurrence in this relational arena.");
       if (stop !== null) return stop;
     }
   }

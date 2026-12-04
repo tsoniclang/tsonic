@@ -500,9 +500,9 @@ test("constructed fields carry their actual reference values through the selecte
           : producer === formals[1] ? { ...producer, index: formals[0].index } : producer) } };
       const checkedRoles = verify(crossedRoles);
       assert.equal(checkedRoles.kind, "complete");
-      assert.deepEqual(checkedRoles.violations.filter(row => row.site.kind === "producer"
-        && row.detail[0]?.value === "A producer retains its actual source role and projection in this relational arena.")
-        .map(row => row.site.producer), formals.map(producer => producer.id));
+      assert.deepEqual(checkedRoles.violations.filter(row => row.rule === "summary-finite" && row.site.kind === "cell"
+        && row.detail[0]?.value === "A projected exit content retains its independent selected value on the applicable finite exit only.")
+        .map(row => row.site.cell), [first.target, second.target]);
     }
   }
 });
@@ -612,6 +612,55 @@ test("captured and provided field reads bind the actual caller place before reso
     assert.equal(returned.kind, "parameter");
     assert.equal(returned.index, 0);
     assert.equal(returned.path, null);
+  }
+});
+
+test("reference stores change the reached field without changing an earlier load or assuming disjoint aliases", async () => {
+  const fixture = await loadFrontFixture();
+  const sameReceiver = returned => `
+    const value = new Box(first);
+    const saved = value.text;
+    value.text = second;
+    return ${returned};
+  `;
+  for (const [formals, body, expected] of [
+    ["first: string, second: string", sameReceiver("saved"), [0]],
+    ["first: string, second: string", sameReceiver("value.text"), [1]],
+    ["first: string, second: string, third: string", `
+      let left: Box; left = new Box(first);
+      let right: Box; right = new Box(second);
+      left.text = third;
+      return right.text;
+    `, [1]],
+    ["flag: boolean, first: string, second: string, third: string", `
+      let left: Box; left = new Box(first);
+      let right: Box; right = new Box(second);
+      let target: Box; target = left;
+      let observer: Box; observer = left;
+      if (flag) target = right;
+      target.text = third;
+      return observer.text;
+    `, [1, 3]],
+  ]) {
+    const input = analysisInput(fixture, "sdk-minimal", `
+      class Box { constructor(public text: string) {} }
+      export function run(${formals}): string { ${body} }
+    `, ["run"]);
+    const result = analyzeHostProgram(input);
+    assert.equal(result.kind, "ok", JSON.stringify(result.diagnostics));
+    const chapter = result.value.modules.find(row => row.module === input.snapshot.entryPoint);
+    const caller = chapter.bodies.find(row => row.kind === "selected" && row.tir.owner.endsWith(";run]"));
+    const summary = result.value.index.summaries.find(row => row.key.kind === "body"
+      && row.key.execution.instance.body === caller.instance.body);
+    const returned = summary.arena.origins[summary.result];
+    assert.equal(returned.includesAbsence, false);
+    assert.deepEqual(returned.producers.map(id => {
+      const producer = summary.arena.producers[summary.arena.boundProducers[id].producer];
+      assert.equal(producer.kind, "parameter");
+      assert.equal(producer.path, null);
+      return producer.index;
+    }), expected);
+    assert.equal(caller.facts[0].origins.writes.some(row => row.operation === "mutation" && row.destination === "member"), true);
   }
 });
 

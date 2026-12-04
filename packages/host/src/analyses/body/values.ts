@@ -1,9 +1,9 @@
 import type { DataflowResult, DataflowStop } from "../../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, OpenBoundaryId, OriginsId, TyId } from "../../ids/contract.js";
+import type { BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, TyId } from "../../ids/contract.js";
 import { originsId } from "../../ids/index.js";
-import type { AppliedOriginsValue, Origins } from "../../ir-facts/contract.js";
+import type { AppliedOriginsValue, Origins, RelationalArena } from "../../ir-facts/contract.js";
 import type { TypeTerm } from "../../ir-types/contract.js";
 import { nativeCarrierOf, optionalValueDomainOf } from "../../ir-types/index.js";
 import type { BodyRoundDeps } from "./contract.js";
@@ -13,6 +13,50 @@ import type { ReadCallBoundary } from "./open-calls.js";
 
 const maximumSafeIdDigits = 16;
 const noBoundaries: readonly OpenBoundaryId[] = [];
+
+export function disjointAllocations(deps: BodyRoundDeps, arena: RelationalArena, first: OriginsId | undefined,
+  second: OriginsId | undefined): boolean | DataflowStop {
+  const account = deps.account;
+  const read = chargeWork(account, 2);
+  if (read !== null) return read;
+  if (first === undefined || second === undefined || first === second) return false;
+  const left = arena.origins[first];
+  const right = arena.origins[second];
+  if (left?.kind !== "complete" || right?.kind !== "complete" || left.includesAbsence || right.includesAbsence
+    || left.producers.length === 0 || right.producers.length === 0) return false;
+  const fresh = (subjects: readonly BoundProducerId[], position: number): ProducerId | null | DataflowStop => {
+    const paid = chargeWork(account, 3);
+    if (paid !== null) return paid;
+    const selected = subjects[position];
+    const bound = selected === undefined ? undefined : arena.boundProducers[selected];
+    const producer = bound === undefined ? undefined : arena.producers[bound.producer];
+    return producer?.kind === "allocation" && producer.path === null && producer.at.kind === "node" && producer.at.node.kind === "body"
+      ? producer.id : null;
+  };
+  if (left.producers.length === 1 && right.producers.length === 1) {
+    const before = fresh(left.producers, 0);
+    if (before !== null && typeof before !== "number") return before;
+    const after = fresh(right.producers, 0);
+    return after !== null && typeof after !== "number" ? after : before !== null && after !== null && before !== after;
+  }
+  const reserve = chargeResultEntries(account, 1);
+  if (reserve !== null) return reserve;
+  const known = new Set<ProducerId>();
+  for (let position = 0; position < left.producers.length; position += 1) {
+    const id = fresh(left.producers, position);
+    if (typeof id !== "number") return id ?? false;
+    if (known.has(id)) continue;
+    const retained = chargeResultEntries(account, 1);
+    if (retained !== null) return retained;
+    known.add(id);
+  }
+  for (let position = 0; position < right.producers.length; position += 1) {
+    const id = fresh(right.producers, position);
+    if (typeof id !== "number") return id ?? false;
+    if (known.has(id)) return false;
+  }
+  return true;
+}
 
 export interface ValueOrigins {
   readonly rows: Origins[];
