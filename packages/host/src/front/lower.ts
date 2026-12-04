@@ -56,7 +56,7 @@ const writtenKinds: readonly string[] = ["SourceFile", "EndOfFile", "ExportKeywo
   "CallExpression", "NewExpression", "SpreadElement", "ExcludedExpression", "ExpressionStatement", "ParenthesizedExpression", "VoidExpression",
   "AsExpression", "TypeAssertionExpression", "SatisfiesExpression", "NonNullExpression",
   "MinusToken", "AsteriskToken", "SlashToken", "PercentToken", "EqualsEqualsToken", "EqualsEqualsEqualsToken", "ExclamationEqualsToken", "ExclamationEqualsEqualsToken",
-  "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken",
+  "LessThanToken", "LessThanEqualsToken", "GreaterThanToken", "GreaterThanEqualsToken", "InstanceOfKeyword",
   "AmpersandToken", "BarToken", "CaretToken", "LessThanLessThanToken", "GreaterThanGreaterThanToken", "GreaterThanGreaterThanGreaterThanToken",
   "AmpersandAmpersandToken", "BarBarToken", "QuestionQuestionToken", "CommaToken",
   "ExportDeclaration", "NamedExports", "ExportSpecifier", "NamespaceExport", "NumericLiteral", "BigIntLiteral", "StringLiteral", "NoSubstitutionTemplateLiteral", "TrueKeyword", "FalseKeyword", "NullKeyword", "ThisKeyword", "SuperKeyword",
@@ -1306,7 +1306,7 @@ function buildExpression(lowering: Lowering, node: Hir.Expression<Syntax>, owner
       const arithmetic = operator === "+" || operator === "-" || operator === "*" || operator === "/" || operator === "%"
         || operator === "&" || operator === "|" || operator === "^" || operator === "<<" || operator === ">>" || operator === ">>>";
       if (!sequence && logical === null && !arithmetic && operator !== "==" && operator !== "===" && operator !== "!=" && operator !== "!=="
-        && operator !== "<" && operator !== "<=" && operator !== ">" && operator !== ">=")
+        && operator !== "<" && operator !== "<=" && operator !== ">" && operator !== ">=" && operator !== "instanceof")
         return throwInvariant(invariant("A binary operator of an unwritten kind passed the written-kinds check."));
       return { kind: "complete", value: { ...headerOf(node), kind: "BinaryExpression", modifiers: null, left: expression(lowering, node.left), type: null,
         operatorToken: token(node.operatorToken), right: expression(lowering, node.right),

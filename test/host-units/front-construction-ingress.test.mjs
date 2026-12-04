@@ -2040,3 +2040,28 @@ test("a refused Checked construction keeps the original diagnostic without an ap
   assert.equal(checked.checkerDiagnostics[cause.diagnostic.diagnostic.index] === candidate.conditionalFailure.value, true);
   assert.equal(candidate.conditionalFailure.value.code.rendered, "TS2345");
 });
+
+test("Checked class predicates retain the exact authored operand and nominal declaration", async () => {
+  const fixture = await loadFrontFixture();
+  const { checked } = fixture.checkedModuleOf(`
+    class Failure { constructor(readonly flag: boolean) {} }
+    class Peer { constructor(readonly flag: boolean) {} }
+    export function isFailure(value: unknown): boolean { return value instanceof Failure; }
+    export function isPeer(value: unknown): boolean { return value instanceof Peer; }
+  `);
+  const decoded = fixture.hir.parseHir(fixture.hir.printHir(checked));
+  assert.equal(decoded.kind, "parsed");
+  for (const artifact of [checked, decoded.value]) {
+    const [failure, peer, failureTest, peerTest] = artifact.tree.statements.nodes;
+    assert.notEqual(failure.tsonic.definition, peer.tsonic.definition);
+    for (const [callable, target] of [[failureTest, failure], [peerTest, peer]]) {
+      const test = callable.body.statements.nodes[0].expression;
+      assert.equal(test.kind, "BinaryExpression");
+      assert.equal(test.operatorToken.kind, "InstanceOfKeyword");
+      assert.equal(test.tsonic.role, "comparison");
+      assert.equal(test.left.tsonic.resolution.kind, "local");
+      assert.equal(test.left.tsonic.resolution.local.body, callable.tsonic.body);
+      assert.deepEqual(test.right.tsonic.resolution, { kind: "declarations", definitions: [target.tsonic.definition] });
+    }
+  }
+});
