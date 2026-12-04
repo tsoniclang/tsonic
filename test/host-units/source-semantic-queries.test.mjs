@@ -2060,6 +2060,91 @@ test("native method dispatch keeps the actual receiver and its independently pla
   }
 });
 
+test("a native method settles its callback formal before its body and lowers the actual code value", async () => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { lowerToMir } = await import("../../packages/host/dist/lower-mir/index.js");
+  const { lowerMirDeps, mirVerificationContext } = await import("../../packages/host/dist/pipeline/lower-mir-step.js");
+  const { parseMir, printMir, verifyMir } = await import("../../packages/host/dist/ir-mir/index.js");
+  const input = await buildNativeInt32Input(fixture, `
+    function choose(value: Native): Native;
+    function choose(value: string): string;
+    function choose(value: Native | string): Native | string { return value; }
+    class Tagged<T> {
+      constructor(readonly value: T) {}
+      map<U>(callback: (value: T) => U): U { return callback(this.value); }
+    }
+    export function run(): Native {
+      new Tagged(choose(3)).map(value => value + 1);
+      return new Tagged(choose(4)).map(value => value + 2);
+    }
+  `, true, ["run"]);
+  const originalFacts = input.snapshot.nativeFacts;
+  const selectedNativeFacts = { ...originalFacts, captureFreeCallableCreation: "native-value",
+    integerOverflow: [{ carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+      ...originalFacts.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add")],
+    nonOptionalSumConstruction: "native-value", nonOptionalSumProjection: "known-arm" };
+  const selected = { ...input, snapshot: { ...input.snapshot, nativeFacts: selectedNativeFacts } };
+  const captured = captureSourceBarrier(selected);
+  assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+  const interner = captured.value.types;
+  const typed = typeSourceBarrier(selected, captured.value, createAccount(selected.limits.dataflow));
+  assert.equal(typed.kind, "ok", typed.diagnostics[0]?.message);
+  const table = fixture.types.viewTypes(interner);
+  const bodies = [...typed.value.bodies.values()];
+  const caller = bodies.find(row => row.owner.endsWith(";run]") && row.bindings.kind === "instantiated");
+  const statements = caller.root.statements.nodes;
+  const creators = [];
+  for (const statement of statements) {
+    const call = statement.expression;
+    const application = call.tsonic.application.decision;
+    assert.equal(application.kind, "virtual");
+    const closure = call.arguments.nodes[0];
+    const { callable } = closure.tsonic;
+    assert.equal(closure.kind, "ArrowFunction");
+    assert.equal(closure.tsonic.closure.decision.execution.kind, "pure");
+    const child = bodies.find(body => body.body === callable.template.body);
+    assert.equal(child.bindings.kind, "parametric");
+    assert.equal(typed.value.required.operations.some(row => row.kind === "body" && row.execution.instance.body === child.body), false);
+    const original = typed.value.sourceNodeOf({ kind: "body", value: { body: caller.body, node: closure.id } });
+    const actual = table.signatures[child.signature];
+    assert.notEqual(actual.id, original.tsonic.signatures[0].signature);
+    assert.deepEqual(table.terms[actual.parameters[0].type], { kind: "primitive", primitive: "int32" });
+    assert.equal(actual.result, actual.parameters[0].type);
+    assert.equal(application.callee.decision.bindings.methodBindings[0].type, actual.result);
+    const [mapping] = application.callee.decision.parameters;
+    assert.equal(mapping.kind, "converted-argument");
+    assert.equal(mapping.conversion.kind, "callable");
+    assert.equal(mapping.conversion.from, closure.tsonic.convertedType);
+    creators.push({ closure, child });
+  }
+  const verifier = typed.value.verifierOf(selected.snapshot.entryPoint);
+  const required = typed.value.required.entriesByInstance.get(fixture.types.instanceKey(caller)).provided;
+  const run = { interner, table, selectedNativeFacts, declarationOf: typed.value.declarationOf, bodyOf: verifier.bodyOf,
+    bodyOwner: body => captured.value.checked.bodies.get(body)?.owner ?? null, lowering: selected.limits.lowering, verification: selected.limits.mirVerification,
+    defs: { completionSelector: fixture.types.internType(interner, { kind: "primitive", primitive: "int32" }),
+      exceptionStorage: fixture.types.internType(interner, { kind: "intrinsic", intrinsic: "unknown" }) },
+    fieldInitializerOf: () => assert.fail("no field initializer is demanded by the actual caller") };
+  const unit = { request: { query: "mirBody", key: caller.body }, position: { kind: "result" } };
+  const lowered = lowerToMir(lowerMirDeps(run, unit), caller, [], required);
+  assert.equal(lowered.kind, "ok", lowered.diagnostics[0]?.message);
+  const context = mirVerificationContext(run, caller, required);
+  const decoded = parseMir(printMir(lowered.value));
+  assert.equal(decoded.kind, "parsed");
+  const body = decoded.value;
+  assert.deepEqual(verifyMir(body, context), { kind: "complete", violations: [] });
+  const created = body.blocks.flatMap(block => block.statements.filter(statement => statement.kind === "assign" && statement.value.kind === "closure"));
+  assert.equal(created.length, 2);
+  for (const [position, statement] of created.entries()) {
+    assert.equal(statement.tir.node, creators[position].closure.id);
+    assert.deepEqual(statement.value, { kind: "closure", instance: { body: creators[position].child.body, bindings: { kind: "parametric" } }, captures: [] });
+  }
+  const crossed = { ...body, blocks: body.blocks.map(block => ({ ...block, statements: block.statements.map(statement => statement !== created[0]
+    ? statement : { ...statement, value: { ...statement.value, instance: created[1].value.instance } }) })) };
+  assert.equal(verifyMir(crossed, context).violations.some(row => row.rule === "capture-location-exact"), true);
+});
+
 test("a checked union keeps its exact type through an unchanged template return", async () => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");

@@ -929,7 +929,7 @@ test(`real SDK source add with ${resultAnnotation === "" ? "inferred" : "annotat
     inferenceStep.projectInferredPart({ query: registered.solutionOf.name, key: record.group.id }, completedParts.value,
       { kind: "inferred-part", part }, database.errorOf));
   assert.equal(actualParts.length, resultAnnotation === "" ? 1 : 0);
-  const selectedSignature = wiring.decls.placeSignature(inputs, { kind: "callable-body", instance: selected, parts: actualParts },
+  const selectedSignature = wiring.decls.placeSignature(inputs, { kind: "callable-body", instance: selected, parts: actualParts, contextual: [] },
     { query: "typedBody", key: [selected.body, types.artifactBindingsData(selected.bindings)] }, domain.sources.cuts);
   assert.equal(selectedSignature.kind, "done");
   assert.equal(selectedSignature.value.kind, "ok");

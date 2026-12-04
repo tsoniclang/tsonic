@@ -428,7 +428,8 @@ export type MirAccessorSyntax = PropertyAccessExpression<TypedPhase> | ElementAc
 export type MirArgumentTransfers = ReadonlyMap<NodeId, TirSelectedArguments>;
 export function argumentRequiresTransferProof(mapping: ParameterMapping | undefined):
   mapping is Extract<ParameterMapping, { readonly kind: "sum-argument" | "converted-argument" }> {
-  return mapping?.kind === "sum-argument" || mapping?.kind === "converted-argument" && mapping.conversion.kind === "interface-view";
+  return mapping?.kind === "sum-argument" || mapping?.kind === "converted-argument"
+    && (mapping.conversion.kind === "interface-view" || mapping.conversion.kind === "callable");
 }
 
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter, discoverArgumentTransfers: boolean):
@@ -889,6 +890,12 @@ export function verifySelections(
           const outcome = selected.closure;
           const named = outcome.kind === "decided" ? outcome.decision.captures
             : outcome.deferred.invocation.rule === "closure" ? outcome.deferred.invocation.input.captures : null;
+          if (outcome.kind === "decided" && outcome.decision.captures.length === 0) {
+            if (!admitWork(meter, 2)) return violations;
+            if (outcome.decision.execution.kind !== "pure" || context.selectedNativeFacts.captureFreeCallableCreation !== "native-value"
+              || selected.callable.template?.dependence !== "parametric" || value.instance.bindings.kind !== "parametric")
+              report("operation-selected", site);
+          }
           if (selected.callable.template === null || value.instance.body !== selected.callable.template.body
             || named === null || named.length !== value.captures.length) report("capture-location-exact", site);
           for (const [index, capture] of value.captures.entries()) {

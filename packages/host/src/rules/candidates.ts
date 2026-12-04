@@ -1,7 +1,7 @@
-import type { ApplicationDecision, ApplicationSelection, AppliedInterfaceSelection, ArgumentSelection, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
+import type { ApplicationDecision, ApplicationSelection, AppliedInterfaceSelection, ArgumentSelection, AtomicContribution, AuthoredCandidateInput, AuthoredExecutableOffers, CandidateInput, CallConstraint, CallContributionScheme, CallOfferPressure, CallOfferSelection, ConstructionTarget, ConstructorInvocation, ConstructConstraint, ConstructContributionScheme, ConstraintDecision, ContextualFormalSlot, ContributionEvaluation, ContributionOutcome, EnumerationInput, InferenceCandidateList, InferenceValue, RuleContext,
   InterfaceArgumentRequest, ParameterMapping, ReadReferenceArgument, RuleOutcome, RuleWork } from "../ir-infer/contract.js";
 import { admitTypePublicationStep, hasLexicalTypeDependency, internType, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, literalTypeValuesEqual, optionalValueDomainOf,
-  readSignature, readType, refuseTypeConstruction, rigidBindings, substituteSignature } from "../ir-types/index.js";
+  readLexicalTypeSupport, readSignature, readType, refuseTypeConstruction, rigidBindings, sameNativeCallableAbi, substituteSignature, viewTypes } from "../ir-types/index.js";
 import type { NodeRef, Origin, SigId, TyId } from "../ids/contract.js";
 import type { ErrorValue, Result } from "../diag/contract.js";
 import type { Signature, TypePublicationStop } from "../ir-types/contract.js";
@@ -302,6 +302,20 @@ function* mapParameters(deps: RulesDeps, arguments_: CallOperands["arguments"], 
     if (checkedArguments !== null && argument.value.type !== parameter.type) {
       const checked = checkedArguments[argument.index];
       if (checked === undefined) return notDecidedYet("the actual inferred argument embedding contribution", origin);
+      if (argument.component === null && checked.kind === "value" && checked.occurrence.body === argument.occurrence.body
+        && checked.occurrence.node === argument.occurrence.node && checked.closure?.captureFree === true
+        && parameter.kind === "required" && parameter.passing === "by-value" && deps.selectedNativeFacts.captureFreeCallableCreation === "native-value") {
+        const exact = sameNativeCallableAbi(viewTypes(deps.types), argument.value.type, parameter.type,
+          workCount => admitTypePublicationStep(work.typeWork, workCount));
+        if (typeof exact !== "boolean") return refuseTypeConstruction(work.typeWork, exact, origin, work.unit);
+        if (exact) {
+          const retained = admitTypePublicationStep(work.typeWork, 1, 2);
+          if (retained !== null) return refuseTypeConstruction(work.typeWork, retained, origin, work.unit);
+          parameters.push({ kind: "converted-argument", parameter: index, argument: argument.index, component: null, passing: "by-value",
+            conversion: { kind: "callable", from: argument.value.type, to: parameter.type } });
+          continue;
+        }
+      }
       if (readType(deps.types, checked.type).kind === "open") {
         if (checked.occurrence.body !== argument.occurrence.body || checked.occurrence.node !== argument.occurrence.node)
           return notDecidedYet("the actual inferred argument embedding contribution", origin);
@@ -555,7 +569,7 @@ function commonAuthoredResult(deps: RulesDeps, authored: AuthoredExecutableOffer
 }
 
 function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConstraint | ConstructConstraint>,
-  ordinal: number | null, applied: SigId | null, origin: Origin | null): ReturnType<CallContributionScheme["enumerate"]> {
+  ordinal: number | null, applied: SigId | null, origin: Origin | null, context: RuleWork | null): ReturnType<CallContributionScheme["enumerate"]> {
   const { application, occurrence } = input.constraint;
   if (input.constraint.kind === "construct" && application.receiver !== null)
     return callerDefect("a construction has no authored receiver contribution", origin);
@@ -564,13 +578,36 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
     const variable = variableOf(deps, type, occurrence, input.group);
     if (variable !== null) reads.add(variable);
   };
-  read(application.callee);
+  const callee = variableOf(deps, application.callee, occurrence, input.group);
+  if (callee !== null) reads.add(callee);
   if (application.receiver !== null) read(application.receiver.type);
   for (const type of application.typeArguments) read(type);
   let rangeAllowed: boolean | null = null;
-  for (const argument of application.arguments) {
-    if (argument.kind === "value" && argument.tuple !== null || argument.closure !== null)
+  let contextual: AtomicContribution[] | null = null;
+  for (const [position, argument] of application.arguments.entries()) {
+    if (argument.kind === "value" && argument.tuple !== null)
       return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
+    if (argument.closure !== null) {
+      if (argument.kind !== "value" || context === null || origin === null || ordinal === null || application.receiver === null
+        || argument.closure.formals.length === 0) return callerDefect("contextual formals belong only to their actual selected receiver call", origin);
+      let previous = -1;
+      for (let index = 0; index < argument.closure.formals.length; ++index) {
+        const offered = admitTypePublicationStep(context.typeWork, 3, contextual === null ? 6 : 5);
+        if (offered !== null) return refuseTypeConstruction(context.typeWork, offered, origin, context.unit);
+        const formal = argument.closure.formals[index];
+        if (formal === undefined || formal.local.body !== argument.closure.body || !Number.isSafeInteger(formal.position)
+          || formal.position <= previous || Object.is(formal.position, -0)) return callerDefect("a contextual callback needs ordered actual formal input slots", origin);
+        previous = formal.position;
+        const variable = variableOf(deps, formal.type, occurrence, input.group);
+        const target = variable === null ? undefined : input.variables[variable];
+        if (variable === null || target?.kind !== "local" || target.local?.body !== formal.local.body || target.local.local !== formal.local.local
+          || variable === callee) return callerDefect("a contextual input contribution must write its own callback formal variable", origin);
+        const rows = contextual ??= [];
+        rows.push({ key: { node: occurrence, candidate: ordinal, role: { kind: "context-flow", argument: position, parameter: formal.position } },
+          reads: callee === null ? [] : [callee], bounds: [variable], constraint: input.reference });
+        if (rows.length > input.remainingContributions) return { kind: "ok", diagnostics: [], value: rows };
+      }
+    }
     if (argument.kind === "spread" && argument.tuple === null) {
       rangeAllowed ??= applied !== null && readSignature(deps.types, applied).parameters.at(-1)?.kind === "rest";
       if (!rangeAllowed) return notDecidedYet("the argument, receiver and generic contribution footprints", origin);
@@ -579,9 +616,68 @@ function applicationFootprint(deps: RulesDeps, input: EnumerationInput<CallConst
     if (argument.tuple !== null) for (const type of argument.tuple) read(type);
   }
   const result = variableOf(deps, application.result, occurrence, input.group);
-  return { kind: "ok", diagnostics: [], value: [{ key: { node: occurrence, candidate: ordinal,
+  const selection: AtomicContribution = { key: { node: occurrence, candidate: ordinal,
     role: { kind: ordinal === null ? "selection" : "application-result" } }, reads: [...reads].sort((left, right) => left - right),
-    bounds: result === null ? [] : [result], constraint: input.reference }] };
+    bounds: result === null ? [] : [result], constraint: input.reference };
+  if (contextual === null) return { kind: "ok", diagnostics: [], value: [selection] };
+  contextual.push(selection);
+  return { kind: "ok", diagnostics: [], value: contextual };
+}
+
+function contextualFormal(deps: RulesDeps, input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin },
+  role: Extract<AtomicContribution["key"]["role"], { readonly kind: "context-flow" }>): Result<ContributionOutcome> {
+  const { constraint, contribution, origin, typeWork, unit } = input;
+  const { application, occurrence } = constraint;
+  const pay = (work: number, records = 0) => admitTypePublicationStep(typeWork, work, records);
+  const entered = pay(4);
+  if (entered !== null) return refuseTypeConstruction(typeWork, entered, origin, unit);
+  const option = application.arguments[role.argument];
+  if (option?.kind !== "value" || option.closure === null || application.receiver === null)
+    return callerDefect("a contextual formal may open only its actual selected callback", origin);
+  let offered: ContextualFormalSlot | undefined;
+  for (const formal of option.closure.formals) {
+    const paid = pay(1);
+    if (paid !== null) return refuseTypeConstruction(typeWork, paid, origin, unit);
+    if (formal.position === role.parameter) { offered = formal; break; }
+  }
+  const ready = input.evidence[0];
+  const callee = variableOf(deps, application.callee, occurrence, null);
+  const resolved = callee === null ? ready : input.reads[0];
+  const target = offered === undefined ? null : variableOf(deps, offered.type, occurrence, null);
+  if (ready?.value.type !== application.callee || resolved === undefined || offered === undefined || target === null
+    || contribution.bounds.length !== 1 || contribution.bounds[0] !== target || contribution.reads.length !== (callee === null ? 0 : 1)
+    || callee !== null && (contribution.reads[0] !== callee || input.reads[0]?.variable !== callee))
+    return callerDefect("a contextual input needs only its actual callee and own formal slot", origin);
+  const declaration = offered.declaration;
+  const retain = pay(3, 7);
+  if (retain !== null) return refuseTypeConstruction(typeWork, retain, origin, unit);
+  const complete = (type: TyId, error: ErrorValue | null): Result<ContributionOutcome> => ({
+    kind: "ok", diagnostics: [], value: { selectedCandidate: null, decision: null, bounds: [{
+      variable: target, contribution: contribution.key, kind: "producer", error,
+      value: { type, component: { kind: "item", value: declaration }, category: { kind: "dynamic" },
+        numeric: null, sum: null, nominal: null, pointer: null },
+    }] },
+  });
+  if (resolved.error !== null) return complete(resolved.value.type, resolved.error);
+  const carrier = readType(deps.types, resolved.value.type);
+  const signatureId = carrier.kind === "callable" && carrier.calls.length === 1 ? carrier.calls[0] : undefined;
+  if (signatureId === undefined) return callerDefect("a contextual callback requires its actual callable member", origin);
+  const lexical = readSignature(deps.types, signatureId);
+  const argument = lexical.parameters[role.argument];
+  if (argument?.kind !== "required" || argument.passing !== "by-value") return callerDefect("a contextual callback must use its actual native formal", origin);
+  const callback = readType(deps.types, argument.type);
+  const signature = callback.kind === "callable" && callback.calls.length === 1 ? callback.calls[0] : undefined;
+  if (signature === undefined) return callerDefect("a contextual callback must retain its actual nested signature", origin);
+  const parameter = readSignature(deps.types, signature).parameters[role.parameter];
+  if (parameter?.kind !== "required" || parameter.passing !== "by-value") return callerDefect("the projected callback formal is not applicable", origin);
+  const scope = pay(1 + lexical.typeParameters.length, 3);
+  if (scope !== null) return refuseTypeConstruction(typeWork, scope, origin, unit);
+  const support = readLexicalTypeSupport(viewTypes(deps.types), [parameter.type],
+    { classParameters: [], methodParameters: lexical.typeParameters.map(row => row.declaration), capturedParameters: [], selfOwners: [] },
+    { work: count => pay(count), retain: count => pay(0, count) });
+  if (support.kind !== "complete") return refuseTypeConstruction(typeWork, support, origin, unit);
+  if (support.value !== "independent") return notDecidedYet("a contextual callback input without an independently settled native carrier", origin);
+  return complete(parameter.type, null);
 }
 
 type ApplicationEvaluation = ContributionEvaluation<CallConstraint | ConstructConstraint> & { readonly origin: Origin };
@@ -663,7 +759,7 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
         || candidate.appliedSignature.value !== applied.id || applied.kind !== "construct" || applied.result !== input.selection.instance
         || candidate.conditionalFailure.kind !== "available" || candidate.conditionalFailure.value !== null)
         return callerDefect("construction requires the actual checked candidate before native endpoint selection", input.origin);
-      return applicationFootprint(deps, input, candidate.ordinal, applied.id, input.origin);
+      return applicationFootprint(deps, input, candidate.ordinal, applied.id, input.origin, null);
     },
     evaluate: input => {
       const stop = admitTypePublicationStep(input.typeWork, 0);
@@ -744,13 +840,15 @@ export function constructScheme(deps: RulesDeps): ConstructContributionScheme {
 
 export function callScheme(deps: RulesDeps): CallContributionScheme {
   return {
-    enumerate: input => {
+    enumerate: (input, work) => {
       const candidate = input.authored ? null : actualCandidate(input.candidates, input.constraint);
-      return applicationFootprint(deps, input, candidate?.ordinal ?? null, candidate?.apiSignature ?? null, null);
+      return applicationFootprint(deps, input, candidate?.ordinal ?? null, candidate?.apiSignature ?? null, input.origin, work);
     },
     evaluate: input => {
       const constraint = input.constraint;
       const { authored, scope, typeWork, origin, unit } = input;
+      const role = input.contribution.key.role;
+      if (role.kind === "context-flow") return contextualFormal(deps, input, role);
       if (authored !== null || constraint.application.receiver !== null) {
         const stopped = admitTypePublicationStep(input.typeWork, constraint.application.receiver === null ? 0 : 1);
         if (stopped !== null) return refuseTypeConstruction(input.typeWork, stopped, input.origin, input.unit);

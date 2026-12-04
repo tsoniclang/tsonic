@@ -4,7 +4,7 @@ import type { BindingScope, BindingVector, Signature, SignatureRequest, SourceOb
 import type { CheckedClassStaticField, CheckedPhase, CheckedSourceObjectFields, CheckedTypingCuts, Declaration, HirBindingViews, HirBody, HirCallableFamilyMember, HirCandidateList, HirModuleBinding, HirNode } from "../ir-hir/contract.js";
 import type { DataflowLimits } from "../dataflow/contract.js";
 import type { ApplicationSelection, ArgumentSelection, AtomicContribution, AuthoredExecutableOffers, CallOfferPressure, CaptureRow, CheckedConstruction, ClassHeritage, ClassHeritageRequest, ClassInterface, ClassInterfaceRequest, ConstraintSet, ConstructionOf, FinalVariable, InferenceGroup, InferredPartRequest, InferredPartType, MemberRuleAnswer, MemberRuleNeed, PlacedSignature, RecordedCheck, RuleTable, SignaturePlacement, Solution, SolvedConstraint, TypeProductionNeed, TypeProductionAnswer } from "../ir-infer/contract.js";
-import type { BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
+import type { ApplicationClosure, BoundMethodCallee, IteratorCallAnswer, IteratorResultAnswer, NativeMethodOf, ReadyMemberSelection } from "../ir-infer/contract.js";
 import type { Step } from "../step/contract.js";
 import type {
   ClassSelectionSolvePause, ClassSelectionSolveRequest, ClosureSolvePause, IteratorSolvePause, IteratorSolveRequest, MemberSolvePause, OfferRequest, OfferSolvePause, SolveSuspension,
@@ -183,6 +183,7 @@ export interface GroupConstraints {
   readonly constraints: readonly ConstraintSet[];
   readonly outsideParts: readonly InferredPartType[];
   readonly selectionContexts: readonly SelectionConstraintContext[];
+  readonly callbackInputsOf: ((body: BodyId) => ApplicationClosure | undefined) | null;
 }
 
 export interface GroupSolution {

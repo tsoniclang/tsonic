@@ -4,7 +4,7 @@ import type { DefId, TyId } from "../ids/contract.js";
 import { decodeBodyId, encodeKey } from "../ids/index.js";
 import type { CheckedPhase, HirBody, HirNode, ParameterDeclaration } from "../ir-hir/contract.js";
 import { checkedApiBodyOrdinalOf, checkedCallableBodyOf } from "../ir-hir/index.js";
-import type { PlacedSignature } from "../ir-infer/contract.js";
+import type { ContextualFormalSlot, PlacedSignature } from "../ir-infer/contract.js";
 import type { InferredPartType } from "../ir-infer/contract.js";
 import type { Signature, SignatureParameter, SignatureRequest } from "../ir-types/contract.js";
 import { admitTypePublicationStep, readSignature, readType, refuseTypeConstruction } from "../ir-types/index.js";
@@ -27,7 +27,8 @@ function placed(answer: UnitValue<Signature>, request: SignatureRequest | null):
   return { value: { request, signature: answer.value }, positions: answer.positions };
 }
 
-function endpointPlacement(inputs: DeclsDeps, request: SignatureRequest, ready: readonly InferredPartType[], unit: UnitRequest): DeclsStep<PlacedSignature, never> {
+function endpointPlacement(inputs: DeclsDeps, request: SignatureRequest, ready: readonly InferredPartType[], unit: UnitRequest,
+  contextual: ReadonlyMap<number, TyId> | null): DeclsStep<PlacedSignature, never> {
   const selected = endpointOf(inputs, request);
   const bound = bindSignature(inputs, request.definition, request.bindings, readSignature(inputs.types, selected.endpoint.signature), selected.origin, unit);
   if (bound.kind === "refused") return { kind: "done", value: bound };
@@ -38,13 +39,12 @@ function endpointPlacement(inputs: DeclsDeps, request: SignatureRequest, ready: 
       || (expected.part.part.kind === "parameter-initializer"
         && (actual.part.kind !== "parameter-initializer" || actual.part.index !== expected.part.part.index));
   })) return fail(unit, "Signature placement requires exactly the actual inferred parts in their canonical order.");
-  const [first, ...rest] = parts;
-  if (first === undefined)
+  if (parts.length === 0 && contextual === null)
     return { kind: "done", value: { kind: "ok", ...placed(signatureValue(inputs, unit, bound.value, new Map()), request), diagnostics: [], emissions: [] } };
   const stop = admitTypePublicationStep(inputs.typeWork, ready.length);
   if (stop !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, stop, selected.origin, unit) };
-  const value = assembleSignature(inputs, { request, signature: bound.value, parts: [first, ...rest] },
-    ready.map(answer => resolvePart(answer, unit)), selected, unit);
+  const value = assembleSignature(inputs, { request, signature: bound.value, parts },
+    ready.map(answer => resolvePart(answer, unit)), selected, unit, contextual);
   return { kind: "done", value: value.kind === "refused" ? value : { kind: "ok", ...placed(value.value, request), diagnostics: [], emissions: [] } };
 }
 
@@ -54,6 +54,39 @@ function parameterNode(checked: DeclsModule, body: HirBody, local: number, unit:
   if (node?.kind !== "Parameter")
     return fail(unit, "An execution parameter needs its actual checked declared type, not a checker-slot guess.");
   return node;
+}
+
+function contextualFormals(inputs: DeclsDeps, checked: DeclsModule, body: HirBody, original: Signature,
+  formals: readonly ContextualFormalSlot[], unit: UnitRequest): Result<ReadonlyMap<number, TyId> | null> {
+  if (formals.length === 0) return { kind: "ok", value: null, diagnostics: [] };
+  const origin = body.root.origin;
+  const open = admitTypePublicationStep(inputs.typeWork, 2, 1);
+  if (open !== null) return refuseTypeConstruction(inputs.typeWork, open, origin, unit);
+  const owner = nodeOf(checked, body.owner, unit);
+  if (owner.kind !== "ArrowFunction" && owner.kind !== "FunctionExpression")
+    return fail(unit, "Contextual formal placement is owned by its actual callable expression.");
+  const types = new Map<number, TyId>();
+  let previous = -1;
+  for (let position = 0; position < formals.length; ++position) {
+    const read = admitTypePublicationStep(inputs.typeWork, 6, 1);
+    if (read !== null) return refuseTypeConstruction(inputs.typeWork, read, origin, unit);
+    const slot = formals[position];
+    if (slot === undefined || slot.local.body !== body.body || !Number.isSafeInteger(slot.position)
+      || slot.position <= previous || Object.is(slot.position, -0))
+      return fail(unit, "Contextual formal placement must retain its ordered actual local slots.");
+    previous = slot.position;
+    const formal = original.parameters[slot.position];
+    const parameter = body.params[slot.position];
+    const source = parameterNode(checked, body, slot.local.local, unit);
+    if (source.id !== slot.declaration.node || source.type !== null || source.initializer !== null || source.tsonic.parent !== body.owner
+      || parameter?.local !== slot.local.local || parameter.declaration !== slot.declaration.owner || parameter.role !== "required"
+      || parameter.passing !== "by-value" || formal?.declaration !== parameter.declaration || formal.kind !== "required"
+      || formal.initializer !== null || formal.passing !== parameter.passing || formal.acceptsOmission
+      || readType(inputs.types, slot.type).kind === "open")
+      return fail(unit, "A contextual placement cannot replace an annotation, initializer or nonlocal formal.");
+    types.set(slot.position, slot.type);
+  }
+  return { kind: "ok", value: types, diagnostics: [] };
 }
 
 type OmissionInventory = ReadonlyMap<DefId, {
@@ -92,7 +125,7 @@ export const placeSignature: PlaceSignature = (inputs, placement, unit, cuts) =>
   if (placement.kind === "endpoint") {
     const cut = cuts.declaration(placement.request.definition);
     if (cut !== null) return { kind: "done", value: { kind: "refused", diagnostics: cut.diagnostics } };
-    return endpointPlacement(inputs, placement.request, placement.parts, unit);
+    return endpointPlacement(inputs, placement.request, placement.parts, unit, null);
   }
   if (placement.kind !== "callable-body" && placement.kind !== "execution-body")
     return fail(unit, "Signature placement has no such closed request arm.");
@@ -112,8 +145,17 @@ export const placeSignature: PlaceSignature = (inputs, placement, unit, cuts) =>
     if (ordinal === "missing-endpoint") return fail(unit, "The callable body is not carried by any actual endpoint.");
     if (ordinal === "duplicate-endpoint") return fail(unit, "A callable execution body belongs to more than one endpoint.");
     if (ordinal === "wrong-endpoint") return fail(unit, "A callable execution requires its own actual executing endpoint.");
-    return endpointPlacement(inputs, { definition: callable.definition, endpoint: "api-body", ordinal, bindings: placement.instance.bindings },
-      placement.parts, unit);
+    const request: SignatureRequest = { definition: callable.definition, endpoint: "api-body", ordinal, bindings: placement.instance.bindings };
+    let contextual: ReadonlyMap<number, TyId> | null = null;
+    if (placement.contextual.length !== 0) {
+      const head = admitTypePublicationStep(inputs.typeWork, 2);
+      if (head !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, head, body.root.origin, unit) };
+      const original = readSignature(inputs.types, endpointOf(inputs, request).endpoint.signature);
+      const input = contextualFormals(inputs, checked, body, original, placement.contextual, unit);
+      if (input.kind === "refused") return { kind: "done", value: input };
+      contextual = input.value;
+    }
+    return endpointPlacement(inputs, request, placement.parts, unit, contextual);
   }
   if (path.value.role === "function") return fail(unit, "An execution-only placement cannot replace a callable endpoint.");
   const completion = readType(inputs.types, placement.completion);

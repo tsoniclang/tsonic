@@ -1,6 +1,6 @@
 import type { DefId, TyId } from "../ids/contract.js";
 import type { LiteralCompatibilityReader, LiteralTypeValuesEqual, NativeAbsenceComparisonOf, NativeCarrierOf, OptionalValueDomainOf,
-  VerifyDirectNativeSignature } from "./contract.js";
+  SameNativeCallableAbi, VerifyDirectNativeSignature } from "./contract.js";
 import type { CategoryEvidence, LiteralTypeValue, Signature, SignatureParameter, TypeBinding, TypeTable, TypeTerm } from "./data.js";
 import { isNativeIntegerPrimitive } from "./native-facts.js";
 
@@ -9,6 +9,32 @@ function sameSignatureSite(left: Signature["owner"], right: Signature["owner"]):
   if (left.kind === "item") return right.kind === "item" && left.value.owner === right.value.owner;
   return right.kind === "body" && left.value.body === right.value.body;
 }
+
+export const sameNativeCallableAbi: SameNativeCallableAbi = (table, from, to, admit) => {
+  const pick = admit(2);
+  if (pick !== null) return pick;
+  const source = table.terms[from];
+  const target = table.terms[to];
+  if (source?.kind !== "callable" || target?.kind !== "callable" || source.calls.length !== 1 || target.calls.length !== 1
+    || source.constructs.length !== 0 || target.constructs.length !== 0) return false;
+  const read = admit(4);
+  if (read !== null) return read;
+  const original = source.calls[0];
+  const selected = target.calls[0];
+  if (original === undefined || selected === undefined) return false;
+  const left = table.signatures[original], right = table.signatures[selected];
+  if (left?.kind !== "call" || right?.kind !== "call" || left.receiver !== null || right.receiver !== null
+    || left.typeParameters.length !== 0 || right.typeParameters.length !== 0 || left.composition !== null || right.composition !== null
+    || left.result !== right.result || left.parameters.length !== right.parameters.length) return false;
+  for (let position = 0; position < left.parameters.length; ++position) {
+    const row = admit(2);
+    if (row !== null) return row;
+    const from = left.parameters[position], to = right.parameters[position];
+    if (from?.kind !== "required" || to?.kind !== "required" || from.passing !== "by-value" || to.passing !== "by-value"
+      || from.initializer !== null || to.initializer !== null || from.acceptsOmission || to.acceptsOmission || from.type !== to.type) return false;
+  }
+  return true;
+};
 
 function sameFormal(left: SignatureParameter, right: SignatureParameter): boolean {
   return left.declaration === right.declaration && left.kind === right.kind && left.passing === right.passing

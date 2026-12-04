@@ -513,7 +513,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
         field("component", () => nullable(() => numberWire), value => value.component, component =>
           field("from", () => typeWire, value => value.conversion.from, from =>
             field("to", () => typeWire, value => value.conversion.to, to =>
-              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection","interface-view"]),
+              field("fit", () => literals<ArgumentConversion["kind"]>(["literal-fit","absence","union-injection","callable","interface-view"]),
                 value => value.conversion.kind, kind => finish(() => ({
                   kind: "converted-argument", parameter, argument, component, passing: "by-value", conversion: { from, to, kind },
                 })))))))));

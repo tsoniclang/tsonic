@@ -1942,23 +1942,42 @@ function verifyBody<Stop extends object>(owner: BodyVerificationOwner<Stop>, bod
         }
       }
     }
-    let nativeVirtualSignature: SigId | null = null;
+    let verifiedAppliedSignature: SigId | null = null;
     const candidate = actualCandidates?.[decision.candidate];
     if (candidate?.appliedSignature.kind === "available" && candidate.appliedSignature.value !== decision.completion.signature
       && application.kind === "application" && application.node.kind === "CallExpression") {
       const read = admit({ kind: "row" });
       if (read !== null) return { kind: "resource-stop", stop: read };
       const call = applicationOf(application.node);
-      if (call?.kind === "decided" && "kind" in call.decision && call.decision.kind === "virtual") {
-        const proved = verifyNativeVirtualSignature(input, body, inventory.sourceNodes.get(application.node.id),
-          call.decision.callee, candidate, admit);
-        if (proved !== null && typeof proved !== "number") return { kind: "resource-stop", stop: proved };
-        nativeVirtualSignature = proved;
+      if (call?.kind === "decided" && "kind" in call.decision) {
+        if (call.decision.kind === "virtual") {
+          const proved = verifyNativeVirtualSignature(input, body, application.node, inventory.sourceNodes.get(application.node.id),
+            call.decision.callee, candidate, admit);
+          if (proved !== null && typeof proved !== "number") return { kind: "resource-stop", stop: proved };
+          verifiedAppliedSignature = proved;
+        } else if (body.bindings.kind === "instantiated") {
+          const operand = application.node.expression;
+          const paid = admit({ kind: "native-signature-proof", work: 3, records: 0 });
+          if (paid !== null) return { kind: "resource-stop", stop: paid };
+          const value = typedValueOf(operand);
+          const carrier = value === null ? null : input.types.terms[value.convertedType];
+          const signature = decision.completion.signature;
+          const checked = checkedAppliedSignature(decision, candidate);
+          if (operand.id === call.decision.callee.operand && carrier?.kind === "callable" && carrier.calls.length === 1
+            && carrier.calls[0] === signature && checked !== null) {
+            const setup = admit({ kind: "native-signature-proof", work: 1, records: 6 });
+            if (setup !== null) return { kind: "resource-stop", stop: setup };
+            const image = verifyBoundReferenceImage(input, body.body, application.node.origin, { types: [], signatures: [checked] },
+              { types: [], signatures: [signature] }, body.lexicalBindings, admit);
+            if (image !== null && image !== false) return { kind: "resource-stop", stop: image };
+            if (image === null) verifiedAppliedSignature = signature;
+          }
+        }
       }
     }
     const endpointStop = verifyCallEndpoints(decision, application.node, input.types,
       { advertised: declarationOf(decision.advertised.declaration), api: declarationOf(decision.api.declaration),
-        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated, nativeVirtualSignature, resultTransport }, admit, emit);
+        candidates: actualCandidates, authoredOffers: original?.kind === "call" ? original.authoredOffers : null, activated, verifiedAppliedSignature, resultTransport }, admit, emit);
     if (endpointStop !== null) return { kind: "resource-stop", stop: endpointStop };
   }
   for (const instance of semantics.initializers) {

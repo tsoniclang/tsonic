@@ -3502,7 +3502,7 @@ export const storage: boolean = true;`);
   assert.equal(expression.kind, "PropertyAccessExpression");
   const instance = { body: authoredBody.body, bindings: { kind: "parametric" } };
   const occurrence = { kind: "selection", node: expression.id, ordinal: 0 };
-  const signature = placeSignature(deps, { kind: "callable-body", parts: [], instance },
+  const signature = placeSignature(deps, { kind: "callable-body", parts: [], contextual: [], instance },
     { query: "placement", key: instance.body }, checkedSourceViews(modules).cuts);
   assert.equal(signature.value.kind, "ok");
   const placed = signature.value.value;

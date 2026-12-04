@@ -11,7 +11,7 @@ import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, Closur
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { ForwardedFormalResult, TirEnumResolution } from "../ir-tir/contract.js";
-import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
+import type { ArtifactBindings, BodyInstance, LiteralValue, MemberKey, Signature, TypeEvidence, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import { admitTypePublicationStep, artifactBindingsKey, internTypeGraph, optionalValueDomainOf, readType, refuseTypeConstruction, rigidBindings, viewTypes } from "../ir-types/index.js";
 import type { ElaborateDeps, ElaborateInput, ElaborateSelectedCall, ElaborateSelectedConversion, ElaborationChild, ElaborationNoResult, ElaborationResult, ElaborationResultDemand, SelectedCallDeps, SelectedCallOperands } from "./contract.js";
 import { attachDefault, elaborateCatchBinding, elaborateClosure, elaborateIterationBinding, elaborateModuleSyntax, elaborateParameter, elaborateVariable, isInlineModuleStatement } from "./module.js";
@@ -772,6 +772,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       notElaboratedYet(`a solved ${constraint.kind} constraint`, origin);
     }
   }
+  let placedSignature: Signature | undefined;
   for (const variable of constraints.variables) {
     const position = positionOf(variable.occurrence);
     const origin = originAt(position);
@@ -790,13 +791,43 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       variables[position] = { ...selected, kind: "literal" };
       continue;
     }
-    if (variable.kind !== "local" || variable.local !== null) notElaboratedYet(`an inference variable of kind ${variable.kind}`, origin);
+    if (variable.kind === "local" && variable.local !== null) {
+      const unit = { query: "elaborateBody", key: body.body };
+      const read = admitTypePublicationStep(deps.typeWork, 4 + body.owner.length);
+      if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
+      const local = variable.local;
+      const owner = deps.itemOf(body.owner);
+      const header = local.body === body.body ? body.locals[local.local]?.declaration : undefined;
+      const syntax = header === undefined ? null : deps.nodeOf(header);
+      if (position !== 0 || owner.kind !== "ArrowFunction" && owner.kind !== "FunctionExpression"
+        || typeof checkedCallableBodyOf(owner, body) === "string" || header?.kind !== "item"
+        || syntax?.kind !== "Parameter" || syntax.id !== header.value.node || syntax.tsonic.parent !== body.owner
+        || syntax.type !== null || syntax.initializer !== null)
+        return callerDefect("a contextual input must retain its actual unannotated callable formal", origin);
+      const signature = placedSignature ??= deps.signatureOf(typing.signature);
+      let matched = false;
+      for (let ordinal = 0; ordinal < body.params.length; ++ordinal) {
+        const slot = admitTypePublicationStep(deps.typeWork, 2);
+        if (slot !== null) return refuseTypeConstruction(deps.typeWork, slot, origin, unit);
+        const row = body.params[ordinal];
+        if (row?.local !== local.local) continue;
+        const formal = signature.parameters[ordinal];
+        if (row.declaration !== header.value.owner || row.role !== "required" || row.initializer !== null
+          || row.passing !== "by-value" || formal?.declaration !== row.declaration || formal.type !== finals[variable.id])
+          return callerDefect("a contextual input must retain its actual settled signature type", origin);
+        matched = true;
+        break;
+      }
+      if (!matched) return callerDefect("a contextual input must be in the actual formal inventory", origin);
+      continue;
+    }
+    if (variable.kind !== "local") notElaboratedYet(`an inference variable of kind ${variable.kind}`, origin);
     if (variables[position] !== undefined) return callerDefect("two inferred values at the same occurrence", origin);
     variables[position] = { kind: "local", id: variable.id,
       type: finals[variable.id] ?? compilerDefect(`open position: variable ${variable.id} has no final value`, origin) };
   }
 
-  const signature = deps.signatureOf(typing.signature);
+  const signature = placedSignature ?? deps.signatureOf(typing.signature);
   if (signature.kind === "construct") {
     const unit = { query: "elaborateBody", key: body.body };
     const paid = admitTypePublicationStep(deps.typeWork, 1 + body.owner.length);

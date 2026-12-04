@@ -2346,7 +2346,11 @@ test("every closed constraint and variable arm has an independently authored com
   const applicationFields = { captured: captureGolden, permissionScope: nodeGolden, callee: typeGolden,
     typeArguments: arrayGolden([typeGolden]), arguments: arrayGolden([
       recordGolden("value", { occurrence: nodeGolden, type: typeGolden, tuple: nullGolden, closure: nullGolden }, "value"),
-      recordGolden("spread", { occurrence: nodeGolden, type: typeGolden, tuple: arrayGolden([typeGolden, typeGolden]), closure: bodyGolden }, "spread"),
+      recordGolden("spread", { occurrence: nodeGolden, type: typeGolden, tuple: arrayGolden([typeGolden, typeGolden]),
+        closure: recordGolden("ApplicationClosure", { body: bodyGolden, captureFree: scalarGolden(true),
+          formals: arrayGolden([recordGolden("ContextualFormal", { position: scalarGolden(0),
+            declaration: recordGolden("ItemNodeRef", { owner: definitionGolden, node: scalarGolden(0, "n") }),
+            local: localGolden(0), type: typeGolden })]) }) }, "spread"),
     ]), candidates: scalarGolden(0, "cand"), result: typeGolden };
   const application = receiver => {
     const { typeArguments, arguments: arguments_, candidates, result, ...head } = applicationFields;
@@ -2404,11 +2408,22 @@ test("all seventeen contribution roles preserve complete key payloads and both e
     order.map(value => value.text).join("\n"), "complete role and candidate-sensitive document");
 });
 
+const testContextualFormal = position => ({ position, declaration: { owner: definition, node: position },
+  local: { body, local: position }, type: position + 1 });
+const testContextualTypes = { signatures: [signature], terms: [{ kind: "primitive", primitive: "int32" },
+  { kind: "open", group, variable: 0 }, { kind: "open", group, variable: 1 }] };
+const testContextualVariables = [0, 1].map(id => ({ kind: "local", id, occurrence, local: { body, local: id } }));
+const testContextualOwners = { types: testContextualTypes, locals: [{ body, ids: [0, 1] }],
+  nodes: [{ owner: source, ids: [0] }, { owner: { kind: "item", value: { owner: definition, node: 0 } }, ids: [0, 1] }] };
+
 test("all contribution role ranks and numeric payload columns have complete adjacent-order opposites", () => {
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 },
     typeArguments: [], arguments: [
-      { kind: "value", occurrence, type: 0, tuple: [0, 0], closure: body },
-      { kind: "spread", occurrence, type: 0, tuple: null, closure: body },
+      { kind: "value", occurrence, type: 0, tuple: null, closure: { body, captureFree: true,
+        formals: [testContextualFormal(0), testContextualFormal(1)] } },
+      { kind: "value", occurrence, type: 0, tuple: null, closure: { body, captureFree: true,
+        formals: [testContextualFormal(0)] } },
+      { kind: "spread", occurrence, type: 0, tuple: [0, 0], closure: null },
     ], candidates: 0, result: 0 };
   const candidate = { ordinal: 0, declaration: definition, appliedSignature: { kind: "available", value: 0 },
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
@@ -2429,7 +2444,7 @@ test("all contribution role ranks and numeric payload columns have complete adja
     ], destination: null, result: 0, inferredResult: null },
   ];
   const entry = (index, role, selected = null) => ({ key: { node: occurrence, candidate: selected, role },
-    reads: [], bounds: index === 10 ? [0] : [], constraint: { body, index } });
+    reads: [], bounds: role.kind === "context-flow" ? [role.parameter] : index === 10 ? [0] : [], constraint: { body, index } });
   const contributions = [
     entry(0, { kind: "equality", direction: "left-to-right" }),
     entry(0, { kind: "equality", direction: "right-to-left" }),
@@ -2439,8 +2454,9 @@ test("all contribution role ranks and numeric payload columns have complete adja
     entry(9, { kind: "discharge" }), entry(10, { kind: "default" }),
     entry(11, { kind: "construction" }),
     entry(2, { kind: "argument-flow", argument: 0, component: 0 }, 0),
-    entry(2, { kind: "argument-flow", argument: 0, component: 1 }, 0),
     entry(2, { kind: "argument-flow", argument: 1, component: 0 }, 0),
+    entry(2, { kind: "argument-flow", argument: 2, component: 0 }, 0),
+    entry(2, { kind: "argument-flow", argument: 2, component: 1 }, 0),
     entry(2, { kind: "receiver-flow" }, 0),
     entry(2, { kind: "context-flow", argument: 0, parameter: 0 }, 0),
     entry(2, { kind: "context-flow", argument: 0, parameter: 1 }, 0),
@@ -2451,8 +2467,8 @@ test("all contribution role ranks and numeric payload columns have complete adja
     entry(2, { kind: "application-result" }, 0),
     entry(2, { kind: "argument-flow", argument: 0, component: 0 }, 1),
   ];
-  const set = { ...constraintSet(constraints, [localVariable(0)]), candidates: [{ id: 0, candidates: [candidate, { ...candidate, ordinal: 1 }] }] };
-  const input = { constraints: [set], contributions, bindingScopes: [emptyScope, emptyScope, emptyScope, emptyScope] };
+  const set = { ...constraintSet(constraints, testContextualVariables), candidates: [{ id: 0, candidates: [candidate, { ...candidate, ordinal: 1 }] }] };
+  const input = { ...testContextualOwners, constraints: [set], contributions, bindingScopes: [emptyScope, emptyScope, emptyScope, emptyScope] };
   fullEqual(product.verifyInference(verificationInput(input)), [], "all independent role and payload ranks are valid");
   for (let index = 0; index + 1 < contributions.length; index += 1) {
     const reversed = [...contributions];
@@ -2462,7 +2478,7 @@ test("all contribution role ranks and numeric payload columns have complete adja
       `adjacent canonical keys ${index}/${index + 1}: complete one-error opposite`);
   }
   fullEqual(product.verifyInference(verificationInput({ ...input,
-    contributions: contributions.filter(value => value.key.role.kind !== "receiver-flow"),
+    contributions: contributions.filter(value => value.key.role.kind !== "receiver-flow" && value.key.role.kind !== "context-flow"),
     constraints: [{ ...set, constraints: constraints.map((value, index) =>
       index === 2 ? { ...value, kind: "construct", application: { ...application, receiver: null } } : value) }],
   })), [], "constructor applications have no authored receiver contribution");
@@ -2473,16 +2489,17 @@ test("application contribution roles retain actual arguments, closures, receiver
     bindings: { kind: "unavailable", reason: "not-provided", causes: [] }, conditionalFailure: { kind: "available", value: null }, contributions: [], endpoints: { kind: "available", value: selectedEndpoints(declarationFacts.endpoints[0], declarationFacts.endpoints[1]) } };
   const application = { captured: captureGolden.value, permissionScope: null, callee: 0, receiver: { occurrence, type: 0 }, typeArguments: [], arguments: [
     { kind: "value", occurrence, type: 0, tuple: null, closure: null },
-    { kind: "spread", occurrence, type: 0, tuple: [0, 0], closure: body },
+    { kind: "value", occurrence, type: 0, tuple: null, closure: { body, captureFree: true, formals: [testContextualFormal(0)] } },
+    { kind: "spread", occurrence, type: 0, tuple: [0, 0], closure: null },
   ], candidates: 0, result: 0 };
-  const set = { ...constraintSet([{ kind: "call", occurrence, application }]), candidates: [{ id: 0, candidates: [candidate] }] };
+  const set = { ...constraintSet([{ kind: "call", occurrence, application }], testContextualVariables), candidates: [{ id: 0, candidates: [candidate] }] };
   const contribution = (role, selected = 0, node = occurrence) => ({ key: { node, candidate: selected, role },
     reads: [], bounds: [], constraint: { body, index: 0 } });
   const roleCases = [
     [{ kind: "argument-flow", argument: 0, component: 0 }, [
       { kind: "argument-flow", argument: -0, component: 0 }, { kind: "argument-flow", argument: 5, component: 0 },
       { kind: "argument-flow", argument: 0, component: -0 }, { kind: "argument-flow", argument: 0, component: 1 },
-      { kind: "argument-flow", argument: 1, component: 2 },
+      { kind: "argument-flow", argument: 2, component: 2 },
     ]],
     [{ kind: "context-flow", argument: 1, parameter: 0 }, [
       { kind: "context-flow", argument: 0, parameter: 0 }, { kind: "context-flow", argument: 5, parameter: 0 },
@@ -2495,28 +2512,35 @@ test("application contribution roles retain actual arguments, closures, receiver
   ];
   for (const [validRole, invalidRoles] of roleCases) for (const role of invalidRoles) {
     const invalid = contribution(role);
-    ruleCase("contribution-role", { constraints: [set], contributions: [contribution(validRole)] },
-      { constraints: [set], contributions: [invalid] },
+    const valid = contribution(validRole);
+    ruleCase("contribution-role", { ...testContextualOwners, constraints: [set],
+      contributions: [validRole.kind === "context-flow" ? { ...valid, bounds: [0] } : valid] },
+      { ...testContextualOwners, constraints: [set], contributions: [invalid] },
       [violation("contribution-role", { kind: "contribution", key: invalid.key }, "role")], "complete actual authored argument role domain");
   }
+  const contextual = { ...contribution({ kind: "context-flow", argument: 1, parameter: 0 }), bounds: [0] };
+  ruleCase("contribution-footprint-complete", { ...testContextualOwners, constraints: [set], contributions: [contextual] },
+    { ...testContextualOwners, constraints: [set], contributions: [{ ...contextual, bounds: [1] }] },
+    [violation("contribution-footprint-complete", { kind: "contribution", key: contextual.key }, "contextual-formal")],
+    "a contextual contribution cannot write an independently declared different local");
   const receiver = contribution({ kind: "receiver-flow" });
-  ruleCase("contribution-role", { constraints: [set], contributions: [receiver] }, { constraints: [{ ...set,
+  ruleCase("contribution-role", { ...testContextualOwners, constraints: [set], contributions: [receiver] }, { ...testContextualOwners, constraints: [{ ...set,
     constraints: [{ kind: "call", occurrence, application: { ...application, receiver: null } }] }], contributions: [receiver] },
   [violation("contribution-role", { kind: "contribution", key: receiver.key }, "role")], "receiver flow requires the actual receiver");
   const foreignBody = `B[${definition};default-argument;1]`;
   const foreignReceiver = { body: foreignBody, node: 0 };
-  const nodes = [{ owner: source, ids: [0] }, { owner: { kind: "body", value: foreignReceiver }, ids: [0] }];
+  const nodes = [...testContextualOwners.nodes, { owner: { kind: "body", value: foreignReceiver }, ids: [0] }];
   for (const [kind, actual] of [["call", foreignReceiver], ["construct", occurrence]]) {
     const changed = { ...set, constraints: [{ kind, occurrence, application: { ...application, receiver: { occurrence: actual, type: 0 } } }] };
-    ruleCase("constraint-reference", { constraints: [set], nodes }, { constraints: [changed], nodes },
+    ruleCase("constraint-reference", { ...testContextualOwners, constraints: [set], nodes }, { ...testContextualOwners, constraints: [changed], nodes },
       [violation("constraint-reference", constraintSite(0), "receiver")], "a receiver is a source operand of a call in its own body");
   }
   for (const original of [2, 4]) {
     const originalSet = { ...set, candidates: [{ id: 0, candidates: [{ ...candidate, ordinal: original }] }] };
     const valid = contribution({ kind: "application-result" }, original);
     const invalid = contribution({ kind: "application-result" }, 0);
-    ruleCase("candidate-reference", { constraints: [originalSet], contributions: [valid] },
-      { constraints: [originalSet], contributions: [invalid] },
+    ruleCase("candidate-reference", { ...testContextualOwners, constraints: [originalSet], contributions: [valid] },
+      { ...testContextualOwners, constraints: [originalSet], contributions: [invalid] },
       [violation("candidate-reference", { kind: "contribution", key: invalid.key }, "candidate")],
       "contributions use the same original-candidate inventory as binders and solved calls");
   }
@@ -2527,8 +2551,10 @@ test("application contribution roles retain actual arguments, closures, receiver
     [contribution({ kind: "application-result" }), contribution({ kind: "application-result" }, 1), ["candidate-reference"]],
     [contribution({ kind: "application-result" }), contribution({ kind: "equality", direction: "left-to-right" }), ["contribution-role"]],
     [contribution({ kind: "application-result" }), contribution({ kind: "application-result" }, 0, { body, node: 1 }), ["contribution-role"]],
-  ]) ruleCase(expectedRules[0], { constraints: [set], contributions: [valid], nodes: [{ owner: source, ids: [0, 1] }] },
-    { constraints: [set], contributions: [invalid], nodes: [{ owner: source, ids: [0, 1] }] },
+  ]) ruleCase(expectedRules[0], { ...testContextualOwners, constraints: [set], contributions: [valid],
+    nodes: [{ owner: source, ids: [0, 1] }, testContextualOwners.nodes[1]] },
+    { ...testContextualOwners, constraints: [set], contributions: [invalid],
+      nodes: [{ owner: source, ids: [0, 1] }, testContextualOwners.nodes[1]] },
     expectedRules.map(rule => violation(rule, { kind: "contribution", key: invalid.key }, rule === "candidate-reference" ? "candidate" : "role")),
     "selection, original candidate and node ownership are independent conditions");
   const construction = { kind: "construct-literal", occurrence, construction: "array", parts: [{ kind: "element", occurrence, type: 0 }],
@@ -2799,7 +2825,8 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
       execution, derivedFieldInitialization: scalarGolden(fieldOrder) }),
   }, "construct");
   const allocation = failure => recordGolden("allocation", { failure: scalarGolden(failure) }, "allocation");
-  const constructor = { instance: scalarGolden(1, "t"), owner: staticField, bindings: bindingGolden, inherited: arrayGolden([]) };
+  const constructor = { instance: scalarGolden(1, "t"), receiver: scalarGolden(2, "t"),
+    owner: staticField, bindings: bindingGolden, inherited: arrayGolden([]) };
   const inherited = recordGolden("InheritedConstructorStep", { heritage: recordGolden("base", {
     instance: typeGolden, declaration: staticField, clause: scalarGolden(3, "n"), operand: scalarGolden(4, "n"), base: scalarGolden(1, "t"),
   }, "base"), bindings: bindingGolden });
@@ -2818,6 +2845,13 @@ test("all decision, mapping, embedding, operation and protocol-step arms retain 
         writeCheck: scalarGolden(carrier === "array" ? "before-value" : "after-value") }),
     }, "index"))),
     recordGolden("call", { application, operation: nullGolden }, "call"),
+    ...["literal-fit", "absence", "union-injection", "callable", "interface-view"].map(fit => {
+      const mapping = recordGolden("converted-argument", { parameter: scalarGolden(0), argument: scalarGolden(0),
+        component: nullGolden, from: typeGolden, to: scalarGolden(1, "t"), fit: scalarGolden(fit) }, "converted-argument");
+      const { from, to, fit: kind, ...fields } = mapping.value;
+      return recordGolden("call", { application: applicationGolden([{ ...mapping,
+        value: { ...fields, passing: "by-value", conversion: { from, to, kind } } }]), operation: nullGolden }, "call");
+    }),
     ...["identity", "literal-fit"].flatMap(fit => [
       recordGolden("call", { application: applicationGolden([sum("sum-argument",
         { argument: scalarGolden(0), component: nullGolden }, fit)]), operation: nullGolden }, "call"),
@@ -4788,7 +4822,8 @@ test("the independent logic inventory includes every approved port and every nam
     "absence-test", "class-test", "array-extent", "object-construction", "array-construction", "exact-array-construction", "protocol", "conversion", "native-sum-injection",
     "library", "core", "pointer-address", "pointer-read", "pointer-write", "pointer-offset", "type-query", "discard"].sort(), "complete operation inventory");
   deepEqual([...resultArms.deferred].sort(), ["embed", "domain-fit", "memory-equivalent", "member", "index", "construct-literal",
-    "candidate", "authored-candidate", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort());
+    "candidate", "authored-candidate", "overload-result", "operator", "literal-fit", "protocol", "refinement", "library", "core", "closure"].sort(),
+    "complete deferred invocation inventory");
   assert.equal(resultArms.public.size, 10);
   deepEqual([...nestedArms.stringOperators].sort(), ["+", "==", "!=", "===", "!==", "<", "<=", ">", ">="].sort());
   deepEqual([...nestedArms.booleanOperators].sort(), ["!", "&&", "||", "==", "!=", "===", "!=="].sort());

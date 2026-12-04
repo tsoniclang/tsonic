@@ -486,6 +486,24 @@ function directStaticValue(node: Expression<TypedPhase>) {
 function expression(lowering: Lowering, node: Expression<TypedPhase>): boolean {
   const { state, body } = lowering;
   switch (node.kind) {
+    case "ArrowFunction": case "FunctionExpression": {
+      const phase = node.tsonic;
+      if (!("closure" in phase) || phase.closure.kind !== "decided")
+        return notLoweredYet("the actual selected callable creation", node.origin);
+      const decision = phase.closure.decision;
+      const template = phase.callable.template;
+      if (decision.captures.length !== 0 || decision.execution.kind !== "pure" || template?.dependence !== "parametric")
+        return notLoweredYet("the actual selected callable storage and creation effects", node.origin);
+      if (rawType(phase) !== decision.carrier || lowering.typeOf(decision.carrier).kind !== "callable")
+        return callerDefect("a native closure must retain its actual selected code carrier", node.origin);
+      value(lowering, phase, node);
+      const site = siteOf(body, node);
+      const place = temporary(lowering, decision.carrier, site);
+      if (place === null || !emitStatement(state, { ...site, kind: "assign", place,
+        value: { kind: "closure", instance: { body: template.body, bindings: { kind: "parametric" } }, captures: [] }, step: null })) return false;
+      pushOperand(lowering, held(place, decision.carrier, site));
+      return true;
+    }
     case "ArrayLiteralExpression": {
       const phase = node.tsonic;
       if (phase.role !== "value" || phase.construction.kind !== "decided")

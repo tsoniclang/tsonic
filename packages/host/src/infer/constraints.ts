@@ -2,7 +2,7 @@ import type { Diagnostic, Result } from "../diag/contract.js";
 import type { BodyId, CandidateListId, DefId, LocalId, LocalRef, NodeId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
 import type { BindingScope, BindingVector, CategoryEvidence, Signature, SignatureRequest, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { BindingPattern, CallExpression, CapturedFact, ClassDeclaration, EnumMember, Expression, ForOfStatement, HirApplication, HirBody, HirCallableEndpoint, HirCandidateList, HirIteration, HirLocal, HirNode, HirParam, HirResolution, CheckedPhase, NewExpression, VariableDeclaration } from "../ir-hir/contract.js";
-import type { ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
+import type { ApplicationClosure, ArrayExtentConstraint, AuthoredExecutableOffers, BoundMethodCallee, CallConstraint, CheckedConstruction, ClosureCapture, ClosureConstraint, ConstructConstraint, ContextualFormalSlot, DefaultConstraint, EqualityConstraint, FlowConstraint, IndexConstraint, InferenceCandidateList, InferenceGroup, InferenceValue, InferenceVariable, InferredPartType, InferredSignaturePart, LiteralConstraint, LiteralConstructionConstraint, LiteralPart, MemberConstraint, ProtocolConstraint, WrittenOperatorConstraint } from "../ir-infer/contract.js";
 import type { ConstraintsOf, ConstraintsPaused, ConstraintsRequest, DiscoveredCandidates, GroupConstraints, InferenceInputs, InferStep, ResumeConstraintsOf, SelectionConstraintContext } from "./contract.js";
 import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
@@ -16,6 +16,8 @@ import { candidateEndpoints, endpointRequest, endpointsOf, unavailableCandidate 
 import { compoundStorageInitializer } from "./storage-carrier.js";
 import type { StorageInitializer } from "./storage-carrier.js";
 import { visitBodyCaptureEvidence } from "./captures.js";
+import { methodCallbackContext } from "./callback-context.js";
+import type { MethodCallbackContext } from "./callback-context.js";
 
 const PORT = "ConstraintsOf";
 const RESUME = "ResumeConstraintsOf";
@@ -41,7 +43,10 @@ type DraftProperty = Omit<Extract<LiteralPart, { readonly kind: "property" }>, "
 type DraftLiteralPart = DraftProperty
   | (Omit<Extract<LiteralPart, { readonly kind: "element" }>, "type"> & { readonly type: Slot })
   | (Omit<Extract<LiteralPart, { readonly kind: "spread" }>, "type"> & { readonly type: Slot });
-type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type"> & { readonly type: Slot };
+type DraftArgument = Omit<CallConstraint["application"]["arguments"][number], "type" | "closure"> & {
+  readonly type: Slot;
+  readonly closure: BodyId | null;
+};
 type DraftCapture = Omit<ClosureCapture, "type"> & { readonly type: Slot };
 type DraftApplication = (Omit<CallConstraint, "application"> | Omit<ConstructConstraint, "application">) & {
   readonly application: Omit<CallConstraint["application"], "arguments" | "receiver"> & {
@@ -93,6 +98,8 @@ interface Generation {
   readonly selectionContexts: SelectionConstraintContext[];
   readonly directLiterals: Map<BodyId, { readonly node: NodeId; readonly type: TyId }>;
   readonly carrierDemands: CarrierDemand[];
+  callbackContexts: Map<BodyId, MethodCallbackContext> | null;
+  callbackInputs: Map<BodyId, ApplicationClosure> | null;
   nextVariable: number;
 }
 
@@ -303,7 +310,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
   eligibleCandidates: readonly DiscoveredCandidates[]): Output {
   const generation: Generation = { deps, group, parts: ownedParts(deps, group), partTypes: new Map(), nextVariable: 0, selectionContexts: [],
     ownParts: new Set(group.signatures.map(inferredPartKey)), ownDefinitions: new Set(group.signatures.map(part => part.definition)), signatures, parameters: new Map(),
-    outsideParts: new Map(outsideParts.map(part => [inferredPartKey(part.part), part])), directLiterals: new Map(), carrierDemands: [] };
+    outsideParts: new Map(outsideParts.map(part => [inferredPartKey(part.part), part])), directLiterals: new Map(), carrierDemands: [],
+    callbackContexts: null, callbackInputs: null };
   const drafts: Draft[] = [];
   for (const [position, reference] of group.bodies.entries()) {
     const body = deps.hirBody(reference);
@@ -315,6 +323,32 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     drafts.push({ body, scope, bindings: rigidBindings(scope), candidates: new Map(candidates.value.map(list => [list.id, list])),
       authored: discovered.authored,
       variables: [], constraints: [], evidence: [] });
+  }
+  if (drafts.length > 1) {
+    const before = admitTypePublicationStep(deps.typeWork, 1 + drafts.length, 1 + drafts.length);
+    const unit = { query: "constraintsOf", key: group.id };
+    const first = present(drafts[0], "the first actual generated execution").body;
+    if (before !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, before, first.root.origin, unit) };
+    const groupBodies = new Map(drafts.map(({ body }) => [body.body, body]));
+    for (const { body } of drafts) {
+      for (let position = 0; position < body.nestedBodies.length; ++position) {
+        const entered = admitTypePublicationStep(deps.typeWork);
+        if (entered !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, entered, body.root.origin, unit) };
+        const identity = present(body.nestedBodies[position], "the actual nested execution identity");
+        const lookup = admitTypePublicationStep(deps.typeWork, identity.length);
+        if (lookup !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, lookup, body.root.origin, unit) };
+        const child = groupBodies.get(identity);
+        if (child === undefined) continue;
+        const context = methodCallbackContext(deps, body, child);
+        if (context === null) continue;
+        if ("kind" in context) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, context, child.root.origin, unit) };
+        const store = admitTypePublicationStep(deps.typeWork, 1 + identity.length, generation.callbackContexts === null ? 2 : 1);
+        if (store !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, store, child.root.origin, unit) };
+        const contexts = generation.callbackContexts ??= new Map();
+        if (contexts.has(identity)) return callerDefect(PORT, "a contextual callback must have only its one reached creator");
+        contexts.set(identity, context);
+      }
+    }
   }
   for (const draft of drafts) {
     const { body } = draft;
@@ -331,6 +365,23 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     for (const part of owned) {
       const diagnostic = allocate(walk, { kind: "signature", signature: part, occurrence: refOf(walk, body.root) });
       if (diagnostic !== null) return refused(diagnostic);
+    }
+    const context = generation.callbackContexts?.get(reference);
+    if (context !== undefined) {
+      const unit = { query: "constraintsOf", key: group.id };
+      const setup = admitTypePublicationStep(deps.typeWork, 1 + reference.length, generation.callbackInputs === null ? 4 : 3);
+      if (setup !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, setup, body.root.origin, unit) };
+      const formals: ContextualFormalSlot[] = [];
+      for (const input of context.formals) {
+        const paid = admitTypePublicationStep(deps.typeWork, 2, 3);
+        if (paid !== null) return { kind: "done", value: refuseTypeConstruction(deps.typeWork, paid, body.root.origin, unit) };
+        const variable = generation.nextVariable;
+        const diagnostic = allocate(walk, { kind: "local", local: input.local, occurrence: refOf(walk, body.root) });
+        if (diagnostic !== null) return refused(diagnostic);
+        formals.push({ position: input.position, declaration: input.declaration, local: input.local,
+          type: internType(deps.types, { kind: "open", group: group.id, variable }) });
+      }
+      (generation.callbackInputs ??= new Map()).set(reference, { body: reference, captureFree: body.captures.length === 0, formals });
     }
     const pending: Frame[] = [{ kind: "enter", node: body.root, statementList: false,
       nativeDefault: inferInitializer || concise && inferReturn ? "owned" : "none", readWriteTarget: false }];
@@ -483,7 +534,9 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
     { type: literal.type, node: demand.initializer.literal, component: { kind: "body", value: { body: demand.initializer.body, node: literal.node } } });
   }
   const typeOf = (slot: Slot): TyId => present(readySlotType(generation, slot), "the actual owned or ready outside type slot");
-  return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts, constraints: drafts.map(draft => ({
+  const callbackInputs = generation.callbackInputs;
+  return { kind: "done", value: { kind: "ok", value: { outsideParts, selectionContexts: generation.selectionContexts,
+    callbackInputsOf: callbackInputs === null ? null : body => callbackInputs.get(body), constraints: drafts.map(draft => ({
     group: group.id, body: draft.body.body, variables: draft.variables, candidates: [...draft.candidates.values()],
     constraints: draft.constraints.map(constraint => constraint.kind === "flow"
       ? { ...constraint, from: typeOf(constraint.from), to: typeOf(constraint.to) }
@@ -495,7 +548,8 @@ function generate(deps: InferenceInputs, group: InferenceGroup, signatures: Read
       : constraint.kind === "call" || constraint.kind === "construct" ? { ...constraint, application: { ...constraint.application,
         receiver: constraint.application.receiver === null ? null
           : { occurrence: constraint.application.receiver.occurrence, type: typeOf(constraint.application.receiver.type) },
-        arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type) })) } }
+        arguments: constraint.application.arguments.map(argument => ({ ...argument, type: typeOf(argument.type),
+          closure: argument.closure === null ? null : present(generation.callbackInputs?.get(argument.closure), "the actual contextual child input slots") })) } }
       : constraint.kind === "construct-literal" ? { ...constraint, parts: constraint.parts.map(part => ({ ...part, type: typeOf(part.type) })) }
       : constraint.kind === "closure" ? { ...constraint, completion: typeOf(constraint.completion),
         captures: constraint.captures.map(capture => ({ ...capture, type: typeOf(capture.type) })) }
@@ -1497,7 +1551,13 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
           return callerDefect(PORT, "a layout quote must retain the actual selected signature's contextual formal");
         contextualType = applied.type;
       }
-      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: null });
+      const child = (source.kind === "ArrowFunction" || source.kind === "FunctionExpression") && !("role" in source.tsonic)
+        ? source.tsonic.body : null;
+      const context = child === null ? undefined : walk.generation.callbackContexts?.get(child);
+      if (context !== undefined && (context.at.body !== walk.draft.body.body || context.at.node !== node.id
+        || context.source.node !== source.id || context.argument !== index || candidate?.declaration !== context.method))
+        return callerDefect(PORT, "a contextual callback must retain its actual enclosing call argument");
+      arguments_.push({ occurrence: refOf(walk, source), kind: argument.kind, type: contextualType, tuple: null, closure: context?.child ?? null });
     }
     const result = present(walk.operators.get(node.id), "the actual application result position");
     const keyword = node.expression.kind === "SuperKeyword" && node.expression.tsonic.role === "value"
@@ -2081,6 +2141,15 @@ function parameterDeclaration(deps: InferenceInputs, owner: HirBody, parameter: 
 
 function parameterType(state: Generation, owner: HirBody, selected: ParameterPosition): Slot | Refusal {
   const declaration = parameterDeclaration(state.deps, owner, selected.parameter);
+  const context = state.callbackInputs?.get(owner.body);
+  if (context !== undefined) {
+    const input = context.formals.find(formal => formal.position === selected.index && formal.local.local === selected.parameter.local);
+    if (input !== undefined) {
+      if (input.declaration.owner !== selected.parameter.declaration || input.declaration.node !== declaration.id)
+        return callerDefect(PORT, "a contextual input slot requires its own checked formal");
+      return input.type;
+    }
+  }
   const checked = declaration.tsonic.declaredType;
   if (checked.kind !== "available") return notInferredYet(PORT, "the actual parameter type availability", declaration.origin);
   if (selected.parameter.role === "optional") {

@@ -167,8 +167,11 @@ function roleMatches(value: Constraint, key: ContributionKey): boolean {
         return ordinal(role.argument) && ordinal(role.component) && argument !== undefined &&
           (argument.tuple === null ? role.component === 0 : role.component < argument.tuple.length);
       }
-      case "context-flow": return ordinal(role.argument) && ordinal(role.parameter) &&
-        value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
+      case "context-flow": {
+        const argument = value.application.arguments[role.argument];
+        return value.kind === "call" && value.application.receiver !== null && ordinal(role.argument) && ordinal(role.parameter)
+          && argument?.kind === "value" && argument.closure?.formals.some(formal => formal.position === role.parameter) === true;
+      }
       case "closure-result-flow": return ordinal(role.argument) && ordinal(role.result) &&
         value.application.arguments[role.argument]?.closure !== null && value.application.arguments[role.argument] !== undefined;
       case "receiver-flow": return value.kind === "call" && value.application.receiver !== null;
@@ -366,7 +369,8 @@ export function verifyContributions(input: InferVerificationInput, inventory: In
     if (target === undefined) emit(output, "constraint-reference", site, "constraint");
     else {
       const value = target.value;
-      if (nodeKey(contribution.key.node) !== nodeKey(value.occurrence) || !roleMatches(value, contribution.key))
+      const matchingRole = nodeKey(contribution.key.node) === nodeKey(value.occurrence) && roleMatches(value, contribution.key);
+      if (!matchingRole)
         emit(output, "contribution-role", site, "role");
       if (value.kind === "call" || value.kind === "construct") {
         const list = inventory.candidates.get(candidateKey(target.set.body, value.application.candidates));
@@ -375,6 +379,20 @@ export function verifyContributions(input: InferVerificationInput, inventory: In
           ? inventory.originalCandidates.get(list)?.get(selected) : undefined;
         if (selected !== null && (candidate === undefined || candidate === null))
           emit(output, "candidate-reference", site, "candidate");
+      }
+      const role = contribution.key.role;
+      if (matchingRole && value.kind === "call" && role.kind === "context-flow") {
+        const closure = value.application.arguments[role.argument]?.closure;
+        const slot = closure?.formals.find(formal => formal.position === role.parameter);
+        const result = slot === undefined ? undefined : input.types.terms[slot.type];
+        const read = input.types.terms[value.application.callee];
+        const variable = result?.kind === "open" && result.group === input.group.id ? inventory.variables.get(result.variable) : undefined;
+        if (slot === undefined || variable?.kind !== "local" || variable.local?.body !== closure?.body
+          || variable.local?.local !== slot.local.local || variable.local?.body !== slot.local.body
+          || !input.localExists(slot.local) || !input.nodeExists({ kind: "item", value: slot.declaration })
+          || contribution.bounds.length !== 1 || contribution.bounds[0] !== variable.id
+          || (read?.kind === "open" ? read.group !== input.group.id || contribution.reads.length !== 1 || contribution.reads[0] !== read.variable
+            : read === undefined || contribution.reads.length !== 0)) emit(output, "contribution-footprint-complete", site, "contextual-formal");
       }
       const footprintKey = encodeKey([reference, contribution.reads, contribution.bounds]);
       let footprint = footprints.get(footprintKey);

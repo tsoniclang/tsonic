@@ -3,7 +3,7 @@ import type { TyId } from "../ids/contract.js";
 import type { HirBody, HirCandidate, HirNode } from "../ir-hir/contract.js";
 import type {
   AppliedAccessorSelection, ArgumentSelection, AtomicContribution, BoundMemberStorage, Constraint, ConstraintDecision, ConstraintSet, ContributionOutcome, DefaultConstraint, DetectedFlowContribution, FinalVariable, InferenceGroup,
-  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeMethodOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
+  BodyTyping, CallOfferPressure, CaptureRow, ClosurePlacementPressure, ConstructionOf, ConstructionTarget, ConstructionTargetPressure, ContextualFormalSlot, InferenceValue, InferenceVariable, InferredPartType, MemberRuleCompletion, MemberRuleStep, NativeMethodOf, NativeMethodOfferPressure, OperatorQualification, QualifiedOptionalDestination, ReadReferenceArgument, ReadyMemberSelection, SolvedConstraint,
 } from "../ir-infer/contract.js";
 import type { ClosureSolveContinuation, GroupConstraints, GroupSolution, InferDeps, InferPaused, InferStep, PlacementAnswer,
   PlacementPaused, ResumeSolveGroup, SelectionConstraintContext, SolveAnswer, SolveGroup, SolveRequest } from "./contract.js";
@@ -28,6 +28,7 @@ const PORT = "SolveGroup";
 const RESUME = "ResumeSolveGroup";
 const noConstruction: ConstructionOf = () => null;
 const noNativeMethod: NativeMethodOf = () => null;
+const noContextualFormals: readonly ContextualFormalSlot[] = [];
 
 export const solveGroup: SolveGroup = (deps, group, constraints, unit) => {
   validateInferenceLimits(PORT, deps.limits, deps.graph);
@@ -185,7 +186,8 @@ function solve<State>(deps: InferDeps<State>, group: InferenceGroup, generated: 
       }
       hasStorageEquality ||= reached.kind === "eq";
       offset += reached.evidence.length;
-      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length, originalCandidate, unit);
+      const listed = enumerate(deps, group, set, reached, index, owned, limits.maximumAtomicContributionsPerGroup - enumerated.length,
+        originalCandidate, generated.callbackInputsOf, unit);
       if (listed.kind === "refused") return refused(...listed.diagnostics);
       diagnostics.push(...listed.diagnostics);
       for (const contribution of listed.value) {
@@ -616,10 +618,24 @@ function placeClosure<State>(frame: Frame<State>, reached: Extract<Reached, { re
   }
   const paid = admitTypePublicationStep(deps.typeWork, 2 + callable.signatures.length, 6);
   if (paid !== null) return finish(refuseTypeConstruction(deps.typeWork, paid, origin, unit));
+  const contextual: ContextualFormalSlot[] = [];
+  const lookup = frame.generated.callbackInputsOf === null ? null : admitTypePublicationStep(deps.typeWork, 1 + child.body.length);
+  if (lookup !== null) return finish(refuseTypeConstruction(deps.typeWork, lookup, origin, unit));
+  const context = frame.generated.callbackInputsOf?.(child.body);
+  if (context !== undefined) for (const input of context.formals) {
+    const read = admitTypePublicationStep(deps.typeWork, 3, 1);
+    if (read !== null) return finish(refuseTypeConstruction(deps.typeWork, read, origin, unit));
+    const term = readType(deps.types, input.type);
+    const variable = term.kind === "open" && term.group === group.id ? frame.owned[term.variable] : undefined;
+    const binding = term.kind === "open" && term.group === group.id ? frame.variables[term.variable] : undefined;
+    if (variable?.kind !== "local" || variable.local !== input.local || binding === undefined || binding.error !== null)
+      return callerDefect(PORT, "a callback placement needs its actual settled formal input");
+    contextual.push({ ...input, type: binding.value.type });
+  }
   const ordinal = checkedApiBodyOrdinalOf(callable, child.body);
   if (typeof ordinal !== "number") return callerDefect(PORT, "closure placement requires its actual executing endpoint");
   const selection: ClosurePlacementRequest = { kind: "placeSignature", placement: { kind: "callable-body",
-    instance: { body: child.body, bindings: { kind: "parametric" } }, parts } };
+    instance: { body: child.body, bindings: { kind: "parametric" } }, parts, contextual } };
   const paused = issueClosureSolve<InferDeps<State>, ClosureSolveContinuation<State>>(deps, constraint.occurrence,
     selection,
     { resume: placed => {
@@ -631,6 +647,13 @@ function placeClosure<State>(frame: Frame<State>, reached: Extract<Reached, { re
         || signature.declaration !== child.owner || signature.kind !== "call" || signature.result !== pressure.completion
         || readSignature(deps.types, signature.id) !== signature)
         return callerDefect(RESUME, "closure placement must return the actual child and settled signature");
+      for (const input of contextual) {
+        const paid = admitTypePublicationStep(deps.typeWork, 2);
+        if (paid !== null) return finish(refuseTypeConstruction(deps.typeWork, paid, origin, unit));
+        const formal = signature.parameters[input.position];
+        if (formal?.declaration !== input.declaration.owner || formal.type !== input.type)
+          return callerDefect(RESUME, "closure placement must retain the settled native formal types");
+      }
       const table = viewTypes(deps.types);
       const published = internTypeGraph({ types: deps.types, work: deps.typeWork }, { typeBase: table.terms.length,
         signatureBase: table.signatures.length, terms: [{ kind: "callable", calls: [signature.id], constructs: [] }], signatures: [] });
@@ -750,7 +773,7 @@ function finishSolve<State>(frame: Frame<State>): Step<State> {
       if (request === null) return callerDefect(PORT, "a same-group inferred part has no final value for signature placement");
       return request;
     }
-    return { kind: "placeSignature", placement: { kind: "callable-body", instance,
+    return { kind: "placeSignature", placement: { kind: "callable-body", instance, contextual: [],
       parts: ready.map(part => present(part, "the actual solved signature part")) } };
   };
   const requests: PlacementPaused["requests"][number][] = [];
@@ -845,7 +868,8 @@ function absorbed(unit: UnitRequest, group: InferenceGroup["id"], variable: numb
 }
 
 function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: ConstraintSet, reached: Reached, index: number,
-  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null, unit: UnitRequest): Result<readonly AtomicContribution[]> {
+  variables: readonly InferenceVariable[], remainingContributions: number, originalCandidate: HirCandidate | null,
+  callbackInputsOf: GroupConstraints["callbackInputsOf"], unit: UnitRequest): Result<readonly AtomicContribution[]> {
   const common = { group: group.id, remainingContributions, reference: { body: set.body, index }, variables,
     candidates: set.candidates, evidence: reached.evidence };
   switch (reached.kind) {
@@ -855,9 +879,14 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
     case "construct-literal": return remainingContributions === 0
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
       : deps.rules.constraints.constructLiteral.enumerate({ ...common, constraint: reached.constraint });
-    case "closure": return remainingContributions === 0
-      ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
-      : deps.rules.constraints.closure.enumerate({ ...common, constraint: reached.constraint, origin: reached.origin }, { typeWork: deps.typeWork, unit });
+    case "closure": {
+      if (remainingContributions === 0)
+        return { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] };
+      const read = callbackInputsOf === null ? null : admitTypePublicationStep(deps.typeWork, 1 + reached.constraint.created.length);
+      if (read !== null) return refuseTypeConstruction(deps.typeWork, read, reached.origin, unit);
+      const contextual = callbackInputsOf?.(reached.constraint.created)?.formals ?? noContextualFormals;
+      return deps.rules.constraints.closure.enumerate({ ...common, constraint: reached.constraint, origin: reached.origin, contextual }, { typeWork: deps.typeWork, unit });
+    }
     case "index": return deps.rules.constraints.index.enumerate({ ...common, constraint: reached.constraint });
     case "iteration": return remainingContributions === 0
       ? { kind: "refused", diagnostics: [limitDiagnostic(group, "atomic contributions per group", deps.limits.maximumAtomicContributionsPerGroup)] }
@@ -866,7 +895,8 @@ function enumerate<State>(deps: InferDeps<State>, group: InferenceGroup, set: Co
     case "eq": return deps.rules.constraints.eq.enumerate({ ...common, constraint: reached.constraint });
     case "flow": return deps.rules.constraints.flow.enumerate({ ...common, constraint: reached.constraint });
     case "literal": return deps.rules.constraints.literal.enumerate({ ...common, constraint: reached.constraint });
-    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint, authored: reached.authored !== null });
+    case "call": return deps.rules.constraints.call.enumerate({ ...common, constraint: reached.constraint, authored: reached.authored !== null,
+      origin: reached.origin }, { typeWork: deps.typeWork, unit });
     case "construct": return deps.rules.constraints.construct.enumerate({ ...common, constraint: reached.constraint,
       selection: reached.selection, appliedSignature: reached.appliedSignature, action: reached.action, origin: reached.origin,
       originalCandidate: present(originalCandidate ?? undefined, "the qualified checked constructor candidate") });
@@ -1153,8 +1183,14 @@ function evaluate<State>(frame: Frame<State>, item: Enumerated,
     }
     case "construct-literal": return deps.rules.constraints.constructLiteral.evaluate({ ...common, constraint: item.reached.constraint,
       origin: item.reached.origin, bindings: item.reached.bindings, typeWork: deps.typeWork, unit });
-    case "closure": return deps.rules.constraints.closure.evaluate({ ...common, constraint: item.reached.constraint,
-      origin: item.reached.origin }, { typeWork: deps.typeWork, unit });
+    case "closure": {
+      const { constraint, origin } = item.reached;
+      const callbackInputsOf = frame.generated.callbackInputsOf;
+      const read = callbackInputsOf === null ? null : admitTypePublicationStep(deps.typeWork, 1 + constraint.created.length);
+      if (read !== null) return refuseTypeConstruction(deps.typeWork, read, origin, unit);
+      const contextual = callbackInputsOf?.(constraint.created)?.formals ?? noContextualFormals;
+      return deps.rules.constraints.closure.evaluate({ ...common, constraint, origin, contextual }, { typeWork: deps.typeWork, unit });
+    }
     case "default": return deps.rules.constraints.default.evaluate({ ...common, constraint: item.reached.constraint });
   }
 }

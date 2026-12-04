@@ -9,7 +9,8 @@ import type {
 } from "./contract.js";
 import { encodeKey } from "../ids/index.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
-import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeSumHasArm, optionalValueDomainOf } from "../ir-types/index.js";
+import { bindingVectorKey, isNativeIntegerPrimitive, nativeArrayExtentOf, nativeCarrierHoldingOf, nativeSumHasArm, optionalValueDomainOf,
+  sameNativeCallableAbi } from "../ir-types/index.js";
 import { requiresLocation, sameSource } from "./capture-law.js";
 import { printDocument } from "./print.js";
 import { candidateKey, compareContribution, compareNumber, compareText, constraintKey, contributionKey, emit, nodeKey, ordinal } from "./verify-contributions.js";
@@ -219,6 +220,9 @@ function parameterReferences(context: SolutionContext, parameters: readonly Para
       const term = input.types.terms[conversion.from];
       const target = input.types.terms[conversion.to];
       const valid = conversion.kind === "literal-fit" ? term?.kind === "literal"
+        : conversion.kind === "callable" ? source?.kind === "value" && source.closure?.captureFree === true
+          && input.selectedNativeFacts.captureFreeCallableCreation === "native-value"
+          && sameNativeCallableAbi(input.types, conversion.from, conversion.to, () => null) === true
         : conversion.kind === "interface-view" && input.selectedNativeFacts.interfaceReferenceView === "preserve-reference"
           && term?.kind === "declared" && term.facet === "instance" && term.extent === null
           && (target?.kind === "merged-interface" || target?.kind === "declared" && target.facet === "instance" && target.extent === null
@@ -532,6 +536,28 @@ function decisionRecords(context: SolutionContext, record: SolvedConstraint, con
           ? constraint.value.application.arguments : null;
         let applied = decision.application.api.signature;
         if (constraint?.value.kind === "call") {
+          for (const [position, argument] of constraint.value.application.arguments.entries()) {
+            const closure = argument.closure;
+            if (closure === null) continue;
+            const callee = context.finalizedType(constraint.value.application.callee);
+            const calleeTerm = callee === undefined ? null : input.types.terms[callee];
+            const method = calleeTerm?.kind === "callable" && calleeTerm.calls.length === 1 ? calleeTerm.calls[0] : undefined;
+            const formal = method === undefined ? undefined : input.types.signatures[method]?.parameters[position];
+            const expected = formal === undefined ? undefined : input.types.terms[formal.type];
+            const callback = expected?.kind === "callable" && expected.calls.length === 1 ? expected.calls[0] : undefined;
+            const parameters = callback === undefined ? undefined : input.types.signatures[callback]?.parameters;
+            const child = context.bodies.get(closure.body);
+            const authored = child === undefined ? undefined : input.types.signatures[child.signature];
+            let previous = -1;
+            for (const slot of closure.formals) {
+              const type = context.finalizedType(slot.type);
+              const held = authored?.parameters[slot.position];
+              if (slot.position <= previous || !ordinal(slot.position) || slot.local.body !== closure.body || parameters === undefined
+                || type === undefined || parameters[slot.position]?.type !== type || held?.type !== type || held.declaration !== slot.declaration.owner)
+                emit(output, "endpoint-agreement", site, "contextual-formal");
+              previous = slot.position;
+            }
+          }
           const authored = decision.application.advertised.role === "advertised"
             ? input.authoredCallOffersOf(constraint.value.occurrence, constraint.value.application.candidates) : null;
           if (authored !== null && authored.declarations.length > 1 && ordinal(decision.application.candidate)) {

@@ -1,4 +1,4 @@
-import type { ApplicationArgument, ApplicationConstraintData, ApplicationReceiver, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
+import type { ApplicationArgument, ApplicationClosure, ApplicationConstraintData, ApplicationReceiver, ArrayExtentConstraint, CaptureSource, ClosureCapture, Constraint, ConstraintRef, ConstraintSet, ContextualFormalSlot, InferenceGroup, InferenceVariable, InferredPart, InferredSignaturePart, LiteralPart, LogicalCapture } from "./contract.js";
 import type { CaptureValuesSchemas } from "./text-capture-values.js";
 import type { CapturesSchemas } from "./text-captures.js";
 import type { ContributionsSchemas } from "./text-contributions.js";
@@ -136,7 +136,7 @@ export interface ValueArgumentRecord {
   readonly occurrence: NodeRef;
   readonly type: TyId;
   readonly tuple: readonly (TyId)[] | null;
-  readonly closure: BodyId | null;
+  readonly closure: ApplicationClosure | null;
 }
 
 export interface SpreadArgumentRecord {
@@ -144,7 +144,7 @@ export interface SpreadArgumentRecord {
   readonly occurrence: NodeRef;
   readonly type: TyId;
   readonly tuple: readonly (TyId)[] | null;
-  readonly closure: BodyId | null;
+  readonly closure: ApplicationClosure | null;
 }
 
 export interface LiteralConstructionConstraintRecord {
@@ -523,11 +523,27 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     }
   });
 
+  const contextualFormalSchema = recordSchema<ContextualFormalSlot>("ContextualFormal", "ContextualFormal", read => {
+    const position = read("position", () => numberSchema, value => value.position);
+    const declaration = read("declaration", () => itemNodeRefSchema, value => value.declaration);
+    const local = read("local", () => localRefSchema, value => value.local);
+    const type = read("type", () => tSchema, value => value.type);
+    return { fields: [position, declaration, local, type], value: () => ({ position: position.value(), declaration: declaration.value(),
+      local: local.value(), type: type.value() }) };
+  });
+
+  const applicationClosureSchema = recordSchema<ApplicationClosure>("ApplicationClosure", "ApplicationClosure", read => {
+    const body = read("body", () => bodySchema, value => value.body);
+    const captureFree = read("captureFree", () => booleanSchema, value => value.captureFree);
+    const formals = read("formals", () => arraySchema(contextualFormalSchema), value => value.formals);
+    return { fields: [body, captureFree, formals], value: () => ({ body: body.value(), captureFree: captureFree.value(), formals: formals.value() }) };
+  });
+
   const valueArgumentSchema = recordSchema<ValueArgumentRecord>("ValueArgument", "value", read => {
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const type = read("type", () => tSchema, value => value.type);
     const tuple = read("tuple", () => nullableSchema(arraySchema(tSchema)), value => value.tuple);
-    const closure = read("closure", () => nullableSchema(bodySchema), value => value.closure);
+    const closure = read("closure", () => nullableSchema(applicationClosureSchema), value => value.closure);
     return { fields: [occurrence, type, tuple, closure], value: () => ({ kind: "value", occurrence: occurrence.value(), type: type.value(), tuple: tuple.value(), closure: closure.value() }) };
   });
 
@@ -535,7 +551,7 @@ export function createConstraintsSchemas(captureValues: CaptureValuesSchemas, ca
     const occurrence = read("occurrence", () => nodeRefSchema, value => value.occurrence);
     const type = read("type", () => tSchema, value => value.type);
     const tuple = read("tuple", () => nullableSchema(arraySchema(tSchema)), value => value.tuple);
-    const closure = read("closure", () => nullableSchema(bodySchema), value => value.closure);
+    const closure = read("closure", () => nullableSchema(applicationClosureSchema), value => value.closure);
     return { fields: [occurrence, type, tuple, closure], value: () => ({ kind: "spread", occurrence: occurrence.value(), type: type.value(), tuple: tuple.value(), closure: closure.value() }) };
   });
 

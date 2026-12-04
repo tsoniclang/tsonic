@@ -59,6 +59,46 @@ const parameterDeclaration = (owner, ordinal) => {
 };
 const owner = definition("Owner");
 const other = definition("Other");
+test("native callable transfer compares its actual ordered ABI without merging signature owners", () => {
+  const slot = (declaration, type) => ({ declaration, kind: "required", type, passing: "by-value",
+    initializer: null, acceptsOmission: false });
+  const signature = (id, declaration) => ({ id, declaration, owner: { kind: "item", value: { owner: declaration, node: 0 } },
+    composition: null, kind: "call", typeParameters: [], receiver: null,
+    parameters: [slot(parameterDeclaration(declaration, 0), 0), slot(parameterDeclaration(declaration, 1), 1)], result: 0 });
+  const source = signature(0, owner);
+  const target = signature(1, other);
+  const terms = [{ kind: "primitive", primitive: "int32" }, { kind: "primitive", primitive: "bool" },
+    { kind: "callable", calls: [0], constructs: [] }, { kind: "callable", calls: [1], constructs: [] }];
+  const events = [];
+  const observe = (rows, position, label) => {
+    const actual = rows[position];
+    Object.defineProperty(rows, position, { get() { events.push(label); return actual; } });
+  };
+  observe(terms, 3, "carrier");
+  const parameters = [...target.parameters];
+  observe(parameters, 0, "first");
+  observe(parameters, 1, "second");
+  const selected = { ...target, parameters };
+  const table = { terms, signatures: [source, selected] };
+  for (let cap = 0; cap <= 10; cap += 1) {
+    events.length = 0;
+    const account = createAccount({ maximumWork: cap, maximumResultEntries: 0 });
+    const compare = () => product.sameNativeCallableAbi(table, 2, 3, amount => chargeWork(account, amount));
+    const value = compare();
+    assert.equal(value, cap === 10 ? true : accountFailure(account));
+    assert.deepEqual(events, ["carrier", "first", "second"].slice(0, cap === 10 ? 3 : cap >= 8 ? 2 : cap >= 2 ? 1 : 0));
+    if (cap < 10) {
+      events.length = 0;
+      assert.equal(compare(), value);
+      assert.deepEqual(events, []);
+    }
+  }
+  for (const crossed of [{ ...target, result: 1 }, { ...target, parameters: [...target.parameters].reverse() },
+    { ...target, receiver: 0 }, { ...target, parameters: [{ ...target.parameters[0], passing: "borrow-shared" }, target.parameters[1]] },
+    { ...target, parameters: [{ ...target.parameters[0], acceptsOmission: true }, target.parameters[1]] }])
+    assert.equal(product.sameNativeCallableAbi({ terms, signatures: [source, crossed] }, 2, 3, () => null), false);
+});
+
 test("native sums retain the qualified payload, reject ambiguous and unavailable fits and admit each actual alternative", () => {
   const facts = { nonOptionalSumConstruction: "native-value", floatingFormats: [], nativeIntegerWidths: [] };
   const number = { kind: "number", value: { numerator: 3n, denominator: 1n, negativeZero: false } };

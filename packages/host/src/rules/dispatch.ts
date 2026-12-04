@@ -1,10 +1,13 @@
 import type { Result } from "../diag/contract.js";
-import { hostDiagnosticCode } from "../diag/index.js";
+import { hostDiagnosticCode, resourceLimitDiagnostic } from "../diag/index.js";
 import type { TyId } from "../ids/contract.js";
 import type { ClassDispatchCorrespondence, ClassDispatchCorrespondenceInput, ClassDispatchSlot, RuleWork } from "../ir-infer/contract.js";
-import type { TypePublicationStop } from "../ir-types/contract.js";
-import { admitTypePublicationStep, compareAdmittedMemberKeys, refuseTypeConstruction, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
+import type { MemberInventoryEntry, TypePublicationStop, TypeTransform } from "../ir-types/contract.js";
+import { admitTypePublicationStep, compareAdmittedMemberKeys, projectSelectedSignature, refuseTypeConstruction, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
+
+type DispatchExpansionLimit = { readonly kind: "expansion-limit";
+  readonly limit: Extract<TypeTransform<never>, { readonly kind: "resource-limit" }> };
 
 export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCorrespondenceInput, work: RuleWork): Result<ClassDispatchCorrespondence> {
   const origin = input.context.origin;
@@ -51,7 +54,7 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
     || !implementationOwner && implementation.declaringInstance !== advertised.declaringInstance)
     return refuse();
 
-  const slot = (ready: ClassDispatchSlot) => {
+  const slot = (ready: ClassDispatchSlot): MemberInventoryEntry | TypePublicationStop | DispatchExpansionLimit | null => {
     const paid = admit(2);
     if (paid !== null) return paid;
     const { inventory, member, declaringInstance, endpoint, placement } = ready;
@@ -124,16 +127,33 @@ export function correspondImplementation(deps: RulesDeps, input: ClassDispatchCo
     if (selfRead !== null) return selfRead;
     const self = bindings.selfBindings.at(-1);
     if (self?.kind !== "bound" || self.owner !== owner.definition || self.type !== declaringInstance) return null;
-    const exact = verifyDirectNativeSignature(table, original, signature, signature, ready.scope, bindings, admit);
-    return typeof exact === "boolean" ? exact ? selected : null : exact;
+    const reserve = admit(1, 2);
+    if (reserve !== null) return reserve;
+    const complete = verifyBindings([{ vector: bindings, scope: ready.scope }], table.terms.length, admit);
+    if (complete.kind === "resource-stop") return complete.stop;
+    if (complete.violations.length !== 0) return null;
+    const project = (count: number, records: number): { readonly kind: "refused"; readonly stop: TypePublicationStop } | null => {
+      const stopped = admit(count, records);
+      return stopped === null ? null : { kind: "refused", stop: stopped };
+    };
+    const exact = projectSelectedSignature(deps.types, original.id, bindings, deps.typeExpansion,
+      { work: count => project(count, 0), retain: count => project(0, count) });
+    if (exact.kind === "refused") return exact.stop;
+    if (exact.kind === "resource-limit") return { kind: "expansion-limit", limit: exact };
+    return exact.value === signature.id ? selected : null;
   };
 
   const advertisedSlot = slot(advertised);
   if (advertisedSlot === null) return refuse();
   if ("dimension" in advertisedSlot) return limit(advertisedSlot);
-  const implementationSlot = slot(implementation);
+  const expansion = (stopped: DispatchExpansionLimit): Result<never> =>
+    ({ kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "rules", limit: `type expansion ${stopped.limit.dimension}`,
+      maximum: stopped.limit.maximum, site: { kind: "source", origin }, unit: { request: work.unit, position: { kind: "result" } } })] });
+  if (advertisedSlot.kind === "expansion-limit") return expansion(advertisedSlot);
+  const implementationSlot = implementation === advertised ? advertisedSlot : slot(implementation);
   if (implementationSlot === null) return refuse();
   if ("dimension" in implementationSlot) return limit(implementationSlot);
+  if (implementationSlot.kind === "expansion-limit") return expansion(implementationSlot);
   let stopped: TypePublicationStop | null = null;
   const sameSlot = compareAdmittedMemberKeys(advertisedSlot.key, implementationSlot.key,
     count => (stopped ??= admit(count)) === null);

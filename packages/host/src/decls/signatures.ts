@@ -11,6 +11,7 @@ import { admitTypePublicationStep, encodeSelectorPath, internType, internTypeGra
 import type { DeclaredSignatureErrorData, DeclaredSignaturePause, DeclsDeps, DeclsModule, DeclsStep } from "./contract.js";
 
 type SignatureStep = DeclsStep<Signature, DeclaredSignaturePause>;
+type SignatureAssembly = { readonly request: SignatureRequest; readonly signature: Signature; readonly parts: readonly InferredPartRequest[] };
 
 const defect = (request: SignatureRequest, origin: Origin | null, message: string): InvariantFailure =>
   ({ owner: "decls", query: { name: "declaredSignatureOf", encodedKey: signatureRequestKey(request) }, origin, message });
@@ -145,7 +146,7 @@ export function prepareSignatureError(inputs: DeclsDeps, request: SignatureReque
   if (data.unavailable.length === 0 || data.ready.length + data.unavailable.length !== answers.length)
     return throwInvariant(defect(request, selected.origin, "Every signature part requires actual ready evidence or its classified unavailability."));
   const signature = assembleSignatureType(inputs, data.state, answers.map(answer => requirePresent(answer,
-    defect(request, selected.origin, "A classified signature part has no answer."))), selected, unit, () => {});
+    defect(request, selected.origin, "A classified signature part has no answer."))), selected, unit, null, () => {});
   return signature.kind === "refused" ? signature : { kind: "ok", value: { ...data, signature: signature.value }, diagnostics: [] };
 }
 
@@ -234,8 +235,9 @@ export function constructSignature(inputs: DeclsDeps, signature: SignatureInput,
   return { kind: "ok", diagnostics: [], value: readSignature(inputs.types, requirePresent(result.value.signatures[0], HOLE)) };
 }
 
-function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDeps, paused: DeclaredSignaturePause,
-  answers: readonly Answer[], selected: Endpoint, unit: UnitRequest, retain: (slot: number | "result", answer: Answer) => void): Result<Signature> {
+function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDeps, paused: SignatureAssembly,
+  answers: readonly Answer[], selected: Endpoint, unit: UnitRequest, contextual: ReadonlyMap<number, TyId> | null,
+  retain: (slot: number | "result", answer: Answer) => void): Result<Signature> {
   const { request, signature, parts } = paused;
   const { origin, node } = selected;
   const hasChannels = callableChannels(node);
@@ -253,6 +255,8 @@ function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDe
     const part = asked.part.part;
     switch (part.kind) {
       case "parameter-initializer":
+        if (contextual?.has(part.index) === true)
+          return throwInvariant(defect(request, origin, "A placed formal must have one actual parameter-type producer."));
         parameterTypes.set(part.index, answer.type);
         retain(part.index, answer);
         break;
@@ -268,17 +272,17 @@ function assembleSignatureType<Answer extends SignaturePartType>(inputs: DeclsDe
   const parameterStop = admitTypePublicationStep(inputs.typeWork, signature.parameters.length);
   if (parameterStop !== null) return refuseTypeConstruction(inputs.typeWork, parameterStop, origin, unit);
   const parameters = signature.parameters.map((parameter, index) => {
-    const type = parameterTypes.get(index);
+    const type = parameterTypes.get(index) ?? contextual?.get(index);
     return type === undefined ? parameter : { ...parameter, type };
   });
   return constructSignature(inputs, { declaration: signature.declaration, owner: signature.owner, composition: signature.composition,
     kind: signature.kind, typeParameters: signature.typeParameters, receiver: signature.receiver, parameters, result }, unit, origin);
 }
 
-export function assembleSignature(inputs: DeclsDeps, paused: DeclaredSignaturePause, answers: readonly SignaturePartValue[],
-  selected: Endpoint, unit: UnitRequest): Result<UnitValue<Signature>> {
+export function assembleSignature(inputs: DeclsDeps, paused: SignatureAssembly, answers: readonly SignaturePartValue[],
+  selected: Endpoint, unit: UnitRequest, contextual: ReadonlyMap<number, TyId> | null): Result<UnitValue<Signature>> {
   const errors = new Map<number | "result", ErrorValue>();
-  const signature = assembleSignatureType(inputs, paused, answers, selected, unit, (slot, answer) => {
+  const signature = assembleSignatureType(inputs, paused, answers, selected, unit, contextual, (slot, answer) => {
     if (answer.error !== null) errors.set(slot, answer.error);
   });
   return signature.kind === "refused" ? signature : { kind: "ok", value: signatureValue(inputs, unit, signature.value, errors), diagnostics: [] };
@@ -289,6 +293,6 @@ export function resumeDeclaredSignatureOf(inputs: DeclsDeps, paused: DeclaredSig
   const selected = endpointOf(inputs, paused.request);
   const stop = admitTypePublicationStep(inputs.typeWork, answers.length);
   if (stop !== null) return { kind: "done", value: refuseTypeConstruction(inputs.typeWork, stop, selected.origin, unit) };
-  const result = assembleSignature(inputs, paused, answers.map(answer => resolvePart(answer, unit)), selected, unit);
+  const result = assembleSignature(inputs, paused, answers.map(answer => resolvePart(answer, unit)), selected, unit, null);
   return { kind: "done", value: result.kind === "refused" ? result : { kind: "ok", ...result.value, diagnostics: [], emissions: [] } };
 }

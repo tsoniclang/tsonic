@@ -33,7 +33,8 @@ export interface InferredPartRequest {
 
 export type SignaturePlacement =
   | { readonly kind: "endpoint"; readonly request: SignatureRequest; readonly parts: readonly InferredPartType[] }
-  | { readonly kind: "callable-body"; readonly instance: BodyInstance; readonly parts: readonly InferredPartType[] }
+  | { readonly kind: "callable-body"; readonly instance: BodyInstance; readonly parts: readonly InferredPartType[];
+      readonly contextual: readonly ContextualFormalSlot[] }
   | { readonly kind: "execution-body"; readonly instance: BodyInstance; readonly completion: TyId; readonly error: ErrorValue | null };
 
 export interface PlacedSignature {
@@ -126,7 +127,20 @@ export interface ApplicationArgument {
   readonly kind: "value" | "spread";
   readonly type: TyId;
   readonly tuple: readonly TyId[] | null;
-  readonly closure: BodyId | null;
+  readonly closure: ApplicationClosure | null;
+}
+
+export interface ContextualFormalSlot {
+  readonly position: number;
+  readonly declaration: ItemNodeRef;
+  readonly local: LocalRef;
+  readonly type: TyId;
+}
+
+export interface ApplicationClosure {
+  readonly body: BodyId;
+  readonly captureFree: boolean;
+  readonly formals: readonly ContextualFormalSlot[];
 }
 
 export interface ApplicationReceiver {
@@ -698,7 +712,7 @@ export interface IndexDecision {
 export interface ArgumentConversion {
   readonly from: TyId;
   readonly to: TyId;
-  readonly kind: "literal-fit" | "absence" | "union-injection" | "interface-view";
+  readonly kind: "literal-fit" | "absence" | "union-injection" | "callable" | "interface-view";
 }
 
 export type ParameterMapping =
@@ -1116,8 +1130,10 @@ export interface ConstraintScheme<ConstraintKind extends Constraint> {
 }
 
 export interface ClosureContributionScheme {
-  readonly enumerate: (input: EnumerationInput<ClosureConstraint> & { readonly origin: Origin }, work: RuleWork) => Result<readonly AtomicContribution[]>;
-  readonly evaluate: (input: ContributionEvaluation<ClosureConstraint> & { readonly origin: Origin }, work: RuleWork) =>
+  readonly enumerate: (input: EnumerationInput<ClosureConstraint> & { readonly origin: Origin; readonly contextual: readonly ContextualFormalSlot[] },
+    work: RuleWork) => Result<readonly AtomicContribution[]>;
+  readonly evaluate: (input: ContributionEvaluation<ClosureConstraint> & { readonly origin: Origin; readonly contextual: readonly ContextualFormalSlot[] },
+    work: RuleWork) =>
     Result<ContributionOutcome> | ClosurePlacementPressure;
 }
 
@@ -1205,7 +1221,8 @@ export interface NativeMethodOfferPressure {
 }
 
 export interface CallContributionScheme {
-  readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean }) => Result<readonly AtomicContribution[]>;
+  readonly enumerate: (input: EnumerationInput<CallConstraint> & { readonly authored: boolean; readonly origin: Origin }, work: RuleWork) =>
+    Result<readonly AtomicContribution[]>;
   readonly evaluate: (input: ContributionEvaluation<CallConstraint> & RuleWork & { readonly origin: Origin;
     readonly authored: AuthoredExecutableOffers | null; readonly nativeMethod: MemberDecision | null;
     readonly scope: BindingScope; readonly referenceArgument: ReadReferenceArgument }) =>

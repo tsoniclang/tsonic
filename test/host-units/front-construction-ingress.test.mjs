@@ -1179,7 +1179,7 @@ test("Decls places the exact authored constructor endpoint from the real checked
     const [constructor] = owner.members.nodes;
     const unit = { query: "placeSignature", key: constructor.tsonic.definition };
     const placement = placeSignature(deps, { kind: "callable-body", instance: { body: constructor.tsonic.body, bindings },
-      parts: [] }, unit, source.checked.cuts);
+      parts: [], contextual: [] }, unit, source.checked.cuts);
     assert.equal(placement.kind, "done");
     assert.equal(placement.value.kind, "ok");
     const { request, signature } = placement.value.value;

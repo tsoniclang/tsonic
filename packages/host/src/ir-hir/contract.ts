@@ -2,7 +2,7 @@ import type { BodyId, BodyPath, CandidateListId, DefId, DefinitionPath, ItemNode
 import type { Diagnostic, ErrorValue, TextParseResult, UnitRef, Violation } from "../diag/contract.js";
 import type { ArtifactBindings, BindingScope, BindingVector, LiteralTypeValue, LiteralValue, MemberKey, MemberOrigin, MemberStorageSelection, NominalDefinition, PassingMode, ReferenceArgumentView, Signature, SignatureEndpoint, SignatureParameter, SourceObjectField, SourceObjectFieldPresence, TypeComponent, TypeParameter, TypeTable } from "../ir-types/contract.js";
 import type { HirBindingTarget, HirModuleBinding, HirModuleExport, HirBindingViews, HirBindingResolution } from "./binding-data.js";
-import type { TypeTerm } from "../ir-types/contract.js";
+import type { TypeBinding, TypeTerm } from "../ir-types/contract.js";
 export type * from "./binding-data.js";
 import type { CapturedFact } from "./capture-data.js";
 export type { CapturedFact } from "./capture-data.js";
@@ -4052,6 +4052,22 @@ export type NativeConstructorArgumentsOf = <Stop extends object>(input: NativeCo
   | { readonly kind: "checked" }
   | { readonly kind: "refined"; readonly arguments: readonly TyId[] }
   | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export type MethodBindingRead<Value, Stop extends object> = { readonly kind: "complete"; readonly value: Value }
+  | { readonly kind: "resource-stop"; readonly stop: Stop };
+
+export interface NativeMethodArgumentInput<Stop extends object> {
+  readonly at: NodeRef;
+  readonly call: HirApplication;
+  readonly candidate: HirCandidate;
+  readonly original: Signature;
+  readonly table: TypeTable;
+  readonly checkedLexicalOf: () => MethodBindingRead<Signature | null, Stop>;
+  readonly operandTypeOf: (position: number, node: NodeRef) => TyId | null;
+}
+
+export type NativeMethodArgumentsOf = <Stop extends object>(input: NativeMethodArgumentInput<Stop>,
+  admit: (work: number, records: number) => Stop | null) => MethodBindingRead<readonly TypeBinding[] | null, Stop>;
 
 interface HirApplicationFields {
   readonly receiver: NodeId | null;

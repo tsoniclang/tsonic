@@ -161,7 +161,7 @@ test("class heritage applies each original extends operand in the immediate clas
   assert.deepEqual(signature.value.value.typeParameters, []);
   assert.deepEqual(signature.value.value.parameters.map(row => row.type),
     types.readSignature(actual.types, resolvedSignature.value).parameters.map(row => row.type));
-  const placement = (bindings, actualDeps = deps) => decls.placeSignature(actualDeps, { kind: "callable-body", parts: [],
+  const placement = (bindings, actualDeps = deps) => decls.placeSignature(actualDeps, { kind: "callable-body", parts: [], contextual: [],
     instance: { body: endpoint.body, bindings } }, { query: "placeSignature", key: endpoint.body }, deps.cuts);
   assert.equal(placement(signatureRequest.bindings).value.value.signature === signature.value.value, true);
   const crossed = { kind: "instantiated", bindings: fromLeaf.request.bindings };
@@ -325,7 +325,7 @@ test("SP1 placement is one Decls constructor for actual endpoints and execution 
   const unit = { query: "solutionOf", key: ids.encodeGroupId([program.addBody]) };
   const instance = { body: program.addBody, bindings: { kind: "parametric" } };
   const endpoint = { kind: "endpoint", request: request(program), parts: [] };
-  const callable = { kind: "callable-body", instance, parts: [] };
+  const callable = { kind: "callable-body", instance, parts: [], contextual: [] };
   const place = placement => decls.placeSignature(program.inputs, placement, unit, uncutFixture);
   const declared = decls.declaredSignatureOf(program.inputs, request(program), uncutFixture).value.value;
   const direct = place(endpoint).value.value;
@@ -432,7 +432,7 @@ test("SP1 constructor validates ready execution parameter evidence and actual ca
   const body = program.module.bodies.find(body => body.body === program.addBody);
   const unit = { query: "solutionOf", key: program.addBody };
   const place = placement => decls.placeSignature(program.inputs, placement, unit, uncutFixture);
-  const callable = { kind: "callable-body", instance: { body: program.addBody, bindings: { kind: "parametric" } }, parts: [] };
+  const callable = { kind: "callable-body", instance: { body: program.addBody, bindings: { kind: "parametric" } }, parts: [], contextual: [] };
   const signatures = program.nodes.fn.tsonic.signatures;
   program.nodes.fn.tsonic.signatures = [{ ...signatures[0], body: null }, signatures[0]];
   const second = place(callable).value.value;
@@ -1048,7 +1048,8 @@ export function healthy(value: boolean): boolean { return !value; }`);
         wiring.decls.placeSignature(declarations, { kind: "endpoint", request,
           get parts() { assert.fail("denied endpoint parts"); } }, null, deps.cuts),
         wiring.decls.placeSignature(declarations, { kind: "callable-body", instance,
-          get parts() { assert.fail("denied callable parts"); } }, null, deps.cuts),
+          get parts() { assert.fail("denied callable parts"); },
+          get contextual() { assert.fail("denied contextual formals"); } }, null, deps.cuts),
         wiring.decls.placeSignature(declarations, { kind: "execution-body", instance: { body: initializer.body,
           get bindings() { assert.fail("denied initializer bindings"); } } }, null, deps.cuts),
       ]) {

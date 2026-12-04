@@ -7,7 +7,7 @@ import { variableOf } from "./schemes.js";
 
 export function closureScheme(deps: RulesDeps): ClosureContributionScheme {
   return {
-    enumerate: ({ constraint, group, reference, evidence, origin }, work) => {
+    enumerate: ({ constraint, group, reference, evidence, origin, contextual }, work) => {
       const { occurrence } = constraint;
       const start = admitTypePublicationStep(work.typeWork, 3, 4);
       if (start !== null) return refuseTypeConstruction(work.typeWork, start, origin, work.unit);
@@ -28,10 +28,18 @@ export function closureScheme(deps: RulesDeps): ClosureContributionScheme {
           reads.add(variable);
         }
       }
+      for (const formal of contextual) {
+        const paid = admitTypePublicationStep(work.typeWork, 2, 2);
+        if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+        const variable = variableOf(deps, formal.type, occurrence, group);
+        if (variable === null || variable === result || formal.local.body !== constraint.created)
+          return callerDefect("a closure input requires its actual child's open formal slot", origin);
+        reads.add(variable);
+      }
       return { kind: "ok", diagnostics: [], value: [{ key: { node: occurrence, candidate: null, role: { kind: "construction" } },
         reads: [...reads].sort((left, right) => left - right), bounds: [result], constraint: reference }] };
     },
-    evaluate: ({ constraint, evidence, reads, contribution, origin }, work) => {
+    evaluate: ({ constraint, evidence, reads, contribution, origin, contextual }, work) => {
       const before = admitTypePublicationStep(work.typeWork, 1, 2);
       if (before !== null) return refuseTypeConstruction(work.typeWork, before, origin, work.unit);
       const { occurrence } = constraint;
@@ -54,6 +62,15 @@ export function closureScheme(deps: RulesDeps): ClosureContributionScheme {
         if (received === undefined) return callerDefect("closure construction requires its finalized completion and each actual capture", origin);
         validateValue(deps, received);
         actual.push(received);
+      }
+      for (const formal of contextual) {
+        const paid = admitTypePublicationStep(work.typeWork, 2, 1);
+        if (paid !== null) return refuseTypeConstruction(work.typeWork, paid, origin, work.unit);
+        const variable = variableOf(deps, formal.type, occurrence, null);
+        const received = variable === null ? undefined : finals.get(variable);
+        if (received === undefined || formal.local.body !== constraint.created)
+          return callerDefect("closure construction must not place a child before every contextual input", origin);
+        if (received.error !== null) actual.push(received);
       }
       const error = mergeErrors(actual);
       if (error !== null) {

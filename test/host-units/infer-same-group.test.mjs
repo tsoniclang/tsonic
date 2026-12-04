@@ -132,8 +132,8 @@ test("selected call contributions retain the actual checked receiver before nati
   const complete = new Error("all actual call contributions observed");
   const table = program.deps.rules;
   const observed = { ...program.deps, rules: { ...table, constraints: { ...table.constraints,
-    call: { ...table.constraints.call, enumerate(input) {
-      const scheme = table.constraints.call.enumerate(input);
+    call: { ...table.constraints.call, enumerate(input, work) {
+      const scheme = table.constraints.call.enumerate(input, work);
       assert.equal(scheme.kind, "ok");
       const call = calls[received.length];
       const receiver = input.constraint.application.receiver;
@@ -1142,10 +1142,11 @@ test("constructed call result categories retain the selected native carrier with
       category: { kind: "dynamic" }, numeric: null, sum: null, nominal: null, pointer: null }, error: null });
     const evidence = [value(calleeType), value(constraint.application.result)];
     const scheme = program.deps.rules.constraints.call;
+    const context = callContext(program, record.group, original);
     const enumeration = scheme.enumerate({ group: record.group.id, reference: { body: system.body, index: 0 },
-      constraint, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false });
+      constraint, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false, origin: context.origin }, context);
     assert.equal(enumeration.kind, "ok");
-    const result = scheme.evaluate({ ...callContext(program, record.group, original),
+    const result = scheme.evaluate({ ...context,
       constraint, contribution: enumeration.value[0], evidence, candidates, reads: [] });
     assert.equal(result.kind, "ok");
     assert.equal(result.value.decision.application.result, resultType);
@@ -1169,8 +1170,9 @@ test("actual fixed call arguments retain their checked source and reject malform
   assert.deepEqual(evidence.map(row => row.value.type), [
     constraint.application.callee, constraint.application.result, constraint.application.arguments[0].type,
   ]);
+  const context = callContext(program, record.group, constraint);
   const enumerate = selected => scheme.enumerate({ group: record.group.id, reference: { body: system.body, index: 0 },
-    constraint: selected, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false });
+    constraint: selected, variables: system.variables, candidates, evidence, remainingContributions: 1, authored: false, origin: context.origin }, context);
   const enumeration = enumerate(constraint);
   assert.equal(enumeration.kind, "ok");
   const evaluate = (rows, selected = candidates) => scheme.evaluate({ ...callContext(program, record.group, constraint), constraint, contribution: enumeration.value[0],
