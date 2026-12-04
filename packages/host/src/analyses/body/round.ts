@@ -5,6 +5,7 @@ import type { BlockId, BoundProducerId, ConstId, LocalId, NodeId, NodeRef, Origi
 import { boundProducerId, originsId, producerId, valueContextId } from "../../ids/index.js";
 import type { ArgumentTransport, BoundActivation, BoundInitializationRow, BoundProducer, CaptureBinding, CaptureLocation, CountedLoopProofs, EffectPaths, InitializationFact, InitializationPoint, InitializationRow, IntegerFact, InvocationFact, LogicalCellRow, MirPoint, OpenBoundary, Origins, Producer, ProjectionPath, ReadOriginsFact, RefinementFact, SubjectOriginsFact, Summary, ValueArgument, ValueContext, ValueEntryBinding, WriteFact } from "../../ir-facts/contract.js";
 import type { SummaryApplicationInput } from "../../ir-facts/contract.js";
+import type { CallbackExchange, ValueFrontier } from "../../ir-facts/contract.js";
 import { admitSummaryIdentity, countedLoopsOf, fieldRefinementsOf } from "../../ir-facts/index.js";
 import type { MirLocal, MirOperand, MirPlace, MirTerminator } from "../../ir-mir/contract.js";
 import { localOwnershipOfMir, mirDispatchRoleOf } from "../../ir-mir/index.js";
@@ -16,7 +17,7 @@ import type { CallError, ReadAppliedValue, ReadCallSource, ResolveIncoming } fro
 import type { CreatedCompletion, CreatedReturn, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
 import { admitCreatedCompletion, createdCompletionSource, isCalleeValueProducer } from "./created-results.js";
 import { applyScalarCall, bindIncomingValue, bindCallInitialization, callCaptureBindings, callCellBinding, callReceiverOrigins, checkProjectedReceiver,
-  hasPhysicalReceiver, isCallError, isLeastCall, scalarArgument } from "./calls.js";
+  hasPhysicalReceiver, isCallError, isLeastCall, isValueCall, scalarArgument } from "./calls.js";
 import { orderedRows, selectedSourceApplication, sourceOccurrences } from "./source.js";
 import { arrayDestination, assignedEntry, selectedCallAt, solveAssigned, statementOperands, terminatorOperands, transferAssigned, unwrittenCause } from "./storage.js";
 import type { AssignedState } from "./storage.js";
@@ -30,7 +31,7 @@ import type { InitializedFields, ProjectedState, ReceiverFieldExits } from "./pr
 import type { StaticCells, StorageSlot } from "./places.js";
 import { staticCallInventory } from "./static-calls.js";
 import type { StaticCalleeCells, StaticCallInventory } from "./static-calls.js";
-import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
+import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, openValueOrigins, presentOrigins, valueKind, valueOrigins } from "./values.js";
 import type { ReferenceRead } from "./value-flow.js";
 import { applyExitContents, collectExitContents, operandOrigins, removeUnchangedContents, solveValueOrigins, transferValue } from "./value-flow.js";
 import { callExitAssigned, cellMustAtExit, initializationError, recordInitializationPoint, recordUninitializedField, recordUninitializedRead, sourceNeedAssigned } from "./initialization.js";
@@ -38,7 +39,7 @@ import type { PlacedInitializationRead, UninitializedRead } from "./initializati
 import { collectCellWrites, recordCellWrite } from "./writes.js";
 import { collectRetainedValues, retainCallCaptures, retainValue } from "./exits.js";
 import type { ValueEscape, ValueRetention } from "./exits.js";
-import { projectSummarySubjects } from "./summary-subjects.js";
+import { projectCallbackContexts, projectSummarySubjects } from "./summary-subjects.js";
 
 const noCountedProofs: { readonly kind: "complete"; readonly value: CountedLoopProofs } = {
   kind: "complete", value: { loops: [], ranges: [], refinements: [] },
@@ -523,6 +524,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     return imported.value.include(summary);
   }, calledSlot);
   if (solved.kind !== "complete") return solved;
+  hasOpenCalls ||= solved.value.hasValueCalls;
   let buildFacts = solved.value.error === null;
   const calledStatics = imported.value?.additional ?? [];
   const staticCount = directStatics.length + calledStatics.length;
@@ -799,7 +801,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, selected] of solved.value.calls) {
       const work = chargeWork(account, 1);
       if (work !== null) return work;
-      if (isCallError(selected) || isLeastCall(selected)) continue;
+      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected)) continue;
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call") continue;
       if (hasThrownReference && selected.unwinds) {
@@ -912,7 +914,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     for (const [block, selected] of solved.value.calls) {
       const entered = chargeWork(account, 1);
       if (entered !== null) return entered;
-      if (isCallError(selected) || isLeastCall(selected) || selected.arena.cells.length === 0) continue;
+      if (isCallError(selected) || isLeastCall(selected) || isValueCall(selected) || selected.arena.cells.length === 0) continue;
       const call = mir.blocks[block]?.terminator;
       if (call?.kind !== "call" || !hasPhysicalReceiver(call)) continue;
       if (call.callee.kind !== "construction") {
@@ -1000,6 +1002,8 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const writes: WriteFact[] = [];
   const activations: BoundActivation[] = [];
   const invocations: InvocationFact[] = [];
+  const callbacks: Extract<CallbackExchange, { readonly kind: "known" }>[] = [];
+  const frontiers: ValueFrontier[] = [];
   const escapes: ValueEscape[] = [];
   const retention: ValueRetention[] = [];
   let returnAssigned: ReadonlySet<number> | null = null;
@@ -1096,10 +1100,16 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
         return null;
       });
   };
-  const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
+  const flow = buildFacts && (hasReference || hasOptional || hasThrownReference || solved.value.hasValueCalls || cellLocals.length !== 0) ? solveValueOrigins(deps, input, arena, values.value, constantOrigins, initialOrigins,
     localOrigins, solved.value.reachable, admitUnion, callLocations.value.calls, cellLocals, solved.value.calls,
     storageSlots, staticCallees, projections, objectValues, transport, preparedReferenceOrigins, immutable, referenceRead, projectAppliedValue, classAllocations,
-    localFields, receiverFields?.value ?? null) : null;
+    localFields, receiverFields?.value ?? null, solved.value.hasValueCalls ? (producer, boundary, includesAbsence) => {
+      const room = admitRelations(1, 2) ?? chargeResultEntries(account, 2);
+      if (room !== null) return room;
+      const bound = boundProducerId(boundProducers.length);
+      boundProducers.push({ id: bound, producer, bindings: tir.lexicalBindings, context: valueContextId(0) });
+      return openValueOrigins(deps, values.value, bound, boundary, includesAbsence, admitUnion);
+    } : null) : null;
   if (flow !== null && flow.kind !== "complete") return flow;
   let causalNeed: CallError | null = null;
   let directFailures: Map<NodeId, UninitializedRead> | null = null;
@@ -1503,6 +1513,69 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
       if (callRead !== null) return callRead;
       const selected = selectedCallAt(solved.value.calls, block.id);
       const point = { block: block.id, statement: null };
+      if (isValueCall(selected)) {
+        if (terminator.callee.kind !== "indirect")
+          return bodyFrontier("A callable-value obligation retains the actual MIR callee and operand.");
+        const readTarget = read(selected.operand, terminator.callee.resolution.operand, assigned, point);
+        if (readTarget !== null) return readTarget;
+        const actual = sourceTransport(terminator);
+        const contextRoom = !buildFacts ? null : admitRelations(1, terminator.arguments.length)
+          ?? chargeResultEntries(account, 3 + 2 * terminator.arguments.length);
+        if (contextRoom !== null) return contextRoom;
+        const argumentOrigins: ValueArgument[] = [];
+        for (let index = 0; index < terminator.arguments.length; index += 1) {
+          const paid = chargeWork(account, 1);
+          if (paid !== null) return paid;
+          const argument = terminator.arguments[index];
+          const source = actual.arguments[index];
+          if (argument?.kind === "omitted") {
+            if (source?.kind !== "omitted") return bodyFrontier("An open callable retains its actual omitted formal.");
+            if (buildFacts) argumentOrigins.push({ kind: "omitted" });
+            continue;
+          }
+          if (argument?.kind !== "value" || source === undefined || source.kind === "omitted")
+            return bodyFrontier("An open callable retains its actual evaluated value argument.");
+          const readArgument = read(argument.operand, source.kind === "provided" ? source.expression : terminator.tir.node, assigned, point);
+          if (readArgument !== null) return readArgument;
+          if (!buildFacts) continue;
+          const value = originsOf(argument.operand);
+          if (typeof value !== "number") return value;
+          argumentOrigins.push({ kind: "provided", origins: value });
+        }
+        if (!buildFacts) continue;
+        const readEffect = chargeWork(account, 3) ?? chargeResultEntries(account, 3);
+        if (readEffect !== null) return readEffect;
+        const output = transport?.valueAt(terminator);
+        if (output == null || transport === null)
+          return bodyFrontier("An actual indirect call needs its settled open result and throw Origins.");
+        const target = originsOf(selected.operand);
+        if (typeof target !== "number") return target;
+        const context: ValueContext = { id: valueContextId(contexts.length), receiver: null, arguments: argumentOrigins, captures: [] };
+        contexts.push(context);
+        const retained = transport.retainValueCall({ operation: terminator, output, subject: target, signature: selected.signature.id,
+          provided: selected.provided, at: { kind: "body", execution, point, edge: null }, context, firstLocalBound }, arena,
+        (callback, frontier) => {
+          const before = recordInitializationPoint(deps, initializationPoints, initializationState,
+            { kind: "before", at: callback.at, subject: callback.subject }, boundarySlots, assigned.written);
+          if (before !== null) return before;
+          callbacks.push(callback);
+          frontiers.push(frontier);
+          return null;
+        }, (origins, boundary) => retainValue(deps, execution, terminator, point, { kind: "external", boundary }, origins,
+          arena, escapes, retention, copiedEntries));
+        if (retained !== null) return retained;
+        if (terminator.unwind.kind === "escape") {
+          const initialized = cellMustAtExit(deps, boundarySlots, assigned.written, unwindAssigned);
+          if (initialized.kind !== "complete") return initialized;
+          unwindAssigned = initialized.value;
+          const unwound = joinOrigins(deps, values.value, thrownOrigins, output.thrown, admitUnion);
+          if (typeof unwound !== "number") return unwound;
+          thrownOrigins = unwound;
+          const retained = retainValue(deps, execution, terminator, point, { kind: "throw" }, output.thrown, arena, escapes, retention, copiedEntries);
+          if (retained !== null) return retained;
+        }
+        continue;
+      }
       const ordinaryCall = terminator.callee.kind === "direct" || terminator.callee.kind === "virtual";
       const setter = terminator.callee.kind === "accessor" && terminator.callee.role === "setter";
       const least = isLeastCall(selected);
@@ -2122,7 +2195,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   const sourceOf = (node: NodeId) => source.value.get(node);
   const summaryAt = (block: BlockId): DataflowResult<Summary | null> => {
     const selected = solved.value.calls?.get(block);
-    return { kind: "complete", value: selected === undefined || isCallError(selected) || isLeastCall(selected) ? null : selected };
+    return { kind: "complete", value: selected === undefined || isCallError(selected) || isLeastCall(selected) || isValueCall(selected) ? null : selected };
   };
   const counted = hasFor ? countedLoopsOf(account, mir, execution.provided, { sourceOf, summaryAt, mirBody: deps.mirBody, nativeFacts: deps.nativeFacts })
     : noCountedProofs;
@@ -2231,15 +2304,22 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
     if (growth !== null) return growth;
     summaryUnwindContents = [...unwound.value.boundary, ...projectedCells.unwound];
   }
+  const callbackImage = callbacks.length === 0 ? null : projectCallbackContexts(deps, contexts, callbacks);
+  if (callbackImage !== null && callbackImage.kind !== "complete") return callbackImage;
+  const frontierRows = frontiers.length === 0 ? null : orderedRows(frontiers,
+    (left, right) => left.node - right.node || left.subject - right.subject || left.context - right.context, account);
+  if (frontierRows !== null && frontierRows.kind !== "complete") return frontierRows;
   const summaryArena = contexts.length === 1 && projectedCells === null ? arena : { ...arena,
     cells: projectedCells?.cells ?? cells.slice(0, boundarySlots.length),
     producers: summarySubjects?.producers ?? (contexts.length === 1 ? producers : producers.slice(0, producers.length - localSubjects)),
     boundProducers: summarySubjects?.boundProducers ?? (contexts.length === 1 ? boundProducers : boundProducers.slice(0, summaryBoundCount)),
-    origins: summarySubjects?.origins ?? arena.origins, boundaries: summarySubjects?.boundaries ?? boundaries, contexts: [requirePresent(contexts[0],
+    origins: summarySubjects?.origins ?? arena.origins, boundaries: summarySubjects?.boundaries ?? boundaries,
+    contexts: callbackImage?.value.contexts ?? [requirePresent(contexts[0],
       { owner: "analyses/body", query: null, origin: null, message: "A scalar boundary projection retains its actual entry context." })] };
   const summary: Summary = { key: { kind: "body", execution }, signature: tir.signature, arena: summaryArena,
     parameters: [], captures: [],
-    result: resultOrigins, thrown: thrownOrigins, writes: written.value.boundary, retention: summarySubjects?.retention ?? retained.value.retention, callbacks: [],
+    result: resultOrigins, thrown: thrownOrigins, writes: written.value.boundary, retention: summarySubjects?.retention ?? retained.value.retention,
+    callbacks: callbackImage?.value.callbacks ?? callbacks,
     concurrentWrites: [], contentsOnReturn: summaryReturnContents ?? normal.value.boundary,
     contentsOnUnwind: summaryUnwindContents ?? unwound.value.boundary,
     returns, unwinds: unwindAssigned !== null,
@@ -2271,7 +2351,7 @@ export function analyzeRound(deps: BodyRoundDeps, input: BodyRoundInput): BodyRo
   }
   const value: BodyRoundValue = { facts: { execution, arena, liveness, initialization: { reads: initialization.value },
     refinements: { refinements, integers: integerRows.value, countedLoops: counted.value.loops }, origins: { points: [], reads: readRows.value,
-      subjects: subjectRows.value, writes, escapes: retained.value.escapes, invocations, callbacks: [], activations, frontiers: [],
+      subjects: subjectRows.value, writes, escapes: retained.value.escapes, invocations, callbacks: [], activations, frontiers: frontierRows?.value ?? frontiers,
       constructions: [], instanceRegions: [], exitContents: { onReturn: normal.value.body, onUnwind: unwound.value.body } },
     suspension: { suspensions: [] }, errorStorage: { errors: [] }, pointerBacking: { pointers: [] }, rawLocations: [],
     fieldBindings: [], recordBindings: [], memoryBindings: [], selectedMemoryDeclarations: [], closedArrays: [] },

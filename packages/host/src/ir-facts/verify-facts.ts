@@ -4,9 +4,9 @@ import type { ParameterMapping } from "../ir-infer/contract.js";
 import type { TirArgument } from "../ir-tir/contract.js";
 import { admitArtifactIdentity, admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
-import { plainCallSummary, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
+import { admitSummaryIdentity, plainCallSummary, summaryBindings, summaryDefinition, summaryKey } from "./summary-key.js";
 import type { Violation } from "../diag/contract.js";
-import type { BlockId, NodeId, NodeRef, OriginsId, PlaceId } from "../ids/contract.js";
+import type { BlockId, BoundProducerId, NodeId, NodeRef, OriginsId, PlaceId, ProducerId, ValueContextId } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey } from "../ids/index.js";
 import type { DeclarationTarget } from "../ir-hir/contract.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
@@ -17,7 +17,7 @@ import { instanceKey } from "../ir-types/index.js";
 import { verifyCells, verifyProjectedCellContents } from "./verify-cells.js";
 import type {
   ArgumentTransport, ArgumentTransportKey, BoundActivation, CompareBoundActivations, CompareConstructionAlternatives, ConstructionAlternative, EscapeFact, EscapeTarget, FactsRule, FactsSite, MemoryField, MemoryLayout, MetadataFieldRef, MetadataLayoutRef, MirPoint, RelationalOwner,
-  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, VerifyFacts,
+  CountedLoopFact, CountedLoopProofs, RefinementFact, RetentionFact, SummaryKey, VerifyFacts,
 } from "./contract.js";
 import { collectSelectionChecks, compareNumbers, ownerKey, relationalUsage, sameBindings, validIndex, verifyRelationalArena } from "./verify-relations.js";
 import { factBindingInputs } from "./binding-inputs.js";
@@ -26,6 +26,7 @@ import { bodyNodes } from "./verify-body-nodes.js";
 import { verifyLiveness } from "./verify-liveness.js";
 import { countedLoops, countedSyntax } from "./counted-loops.js";
 import { fieldRefinements } from "./field-refinements.js";
+import { sameSummary } from "./verify-position.js";
 
 function sameRefinement(actual: RefinementFact, expected: RefinementFact, account: DataflowAccount): boolean | DataflowStop {
   const paid = chargeWork(account, 1 + actual.guards.length);
@@ -82,6 +83,13 @@ interface TransportShape {
   readonly authoredIndex: number | null;
   readonly repeated: boolean;
   readonly component: number | null;
+}
+
+interface ExpectedCallbackFrontier {
+  readonly operand: PlaceId;
+  readonly source: NodeId;
+  readonly bound: BoundProducerId;
+  readonly context: ValueContextId;
 }
 
 const comparePoints = (left: MirPoint, right: MirPoint): number =>
@@ -160,7 +168,7 @@ for (const violation of rows) {
   }
   const syntax = bodyNodes(tir, account);
   if (syntax.kind !== "complete") return syntax;
-  const { nodes, valueNodes } = syntax.value;
+  const { nodes, valueNodes, hasValueCall } = syntax.value;
   const nodeRef = (reference: NodeRef, site: FactsSite, local = true): DataflowStop | null => {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -1088,10 +1096,102 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
   }
   { const stop = ordered(facts.origins.frontiers, "frontiers-order", (left, right) => compareNumbers(left.node, right.node) || compareText(left.kind, right.kind) ||
     compareNumbers(left.subject, right.subject) || compareNumbers(left.context, right.context), row => at(row.node)); if (stop !== null) return stop; }
+  let callbackFrontiers: Map<NodeId, Map<ProducerId, ExpectedCallbackFrontier>> | null = null;
+  let unmatchedCallbackFrontiers = 0;
+  const badCallbackFrontier = (site: FactsSite): DataflowStop | null =>
+    report("cross-owner-qualified", site, "An open value invocation retains its actual reaching callback subject, saved operand and bound context.");
+  if (hasValueCall) {
+    const setup = chargeResultEntries(account, 2);
+    if (setup !== null) return setup;
+    const key: SummaryKey = { kind: "body", execution: facts.execution };
+    const paid = admitSummaryIdentity(key, account) ?? chargeWork(account, 1);
+    if (paid !== null) return paid;
+    callbackFrontiers = new Map();
+    const summary = context.summaryOf(key);
+    const identity = summary === null ? null : sameSummary(summary.key, key, account);
+    if (identity !== null && identity.kind !== "complete") return identity;
+    if (summary === null || identity?.value !== true) {
+      const stop = badCallbackFrontier(bodySite);
+      if (stop !== null) return stop;
+    } else for (const exchange of summary.callbacks) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      if (exchange.kind !== "known" || exchange.at.kind !== "body" || exchange.at.point.statement !== null) continue;
+      const call = mir.blocks[exchange.at.point.block]?.terminator;
+      if (call?.kind !== "call" || call.callee.kind !== "indirect") continue;
+      if (call.callee.operand.kind !== "place") {
+        const stop = badCallbackFrontier(at(call.tir.node));
+        if (stop !== null) return stop;
+        continue;
+      }
+      const prepare = chargeWork(account, 3);
+      if (prepare !== null) return prepare;
+      const bound = summary.arena.boundProducers[exchange.subject.producer];
+      if (bound === undefined) {
+        const stop = badCallbackFrontier(at(call.tir.node));
+        if (stop !== null) return stop;
+        continue;
+      }
+      let operand = nodes.get(call.callee.resolution.operand);
+      while (operand?.kind === "ParenthesizedExpression") {
+        const child = chargeWork(account, 1);
+        if (child !== null) return child;
+        operand = operand.expression;
+      }
+      let subjects = callbackFrontiers.get(call.tir.node);
+      if (operand === undefined || subjects?.has(bound.producer) === true) {
+        const stop = badCallbackFrontier(at(call.tir.node));
+        if (stop !== null) return stop;
+        continue;
+      }
+      const retained = chargeResultEntries(account, subjects === undefined ? 4 : 2);
+      if (retained !== null) return retained;
+      if (subjects === undefined) { subjects = new Map(); callbackFrontiers.set(call.tir.node, subjects); }
+      subjects.set(bound.producer, { operand: call.callee.operand.place, source: operand.id, bound: bound.id, context: bound.context });
+      unmatchedCallbackFrontiers += 1;
+    }
+  }
   for (const frontier of facts.origins.frontiers) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
- { const stop = node(frontier.node); if (stop !== null) return stop; } { const stop = producer(frontier.subject, at(frontier.node)); if (stop !== null) return stop; } { const stop = valueContext(frontier.context, at(frontier.node)); if (stop !== null) return stop; } }
+    { const stop = node(frontier.node); if (stop !== null) return stop; }
+    { const stop = producer(frontier.subject, at(frontier.node)); if (stop !== null) return stop; }
+    { const stop = valueContext(frontier.context, at(frontier.node)); if (stop !== null) return stop; }
+    if (callbackFrontiers !== null) {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      const syntax = nodes.get(frontier.node);
+      if ((syntax?.kind === "CallExpression" || syntax?.kind === "TaggedTemplateExpression") && "application" in syntax.tsonic) {
+        const application = syntax.tsonic.application;
+        if (application.kind === "decided" && "kind" in application.decision && application.decision.kind === "indirect") {
+          const subjects = callbackFrontiers.get(frontier.node);
+          const actual = subjects?.get(frontier.subject);
+          let exact = false;
+          if (frontier.kind === "boundary" && subjects !== undefined && actual !== undefined && actual.context === frontier.context) {
+            const selected = readOriginsAt(actual.source, actual.operand);
+            if (selected !== null && typeof selected !== "number") return selected;
+            const paid = chargeWork(account, 1);
+            if (paid !== null) return paid;
+            const value = selected === null ? undefined : facts.arena.origins[selected];
+            if (value?.kind === "complete") for (const subject of value.producers) {
+              const reached = chargeWork(account, 1);
+              if (reached !== null) return reached;
+              if (subject === actual.bound) { exact = true; break; }
+            }
+            if (exact) { subjects.delete(frontier.subject); unmatchedCallbackFrontiers -= 1; }
+          }
+          if (!exact) {
+            const stop = badCallbackFrontier(at(frontier.node));
+            if (stop !== null) return stop;
+          }
+        }
+      }
+    }
+  }
+  if (unmatchedCallbackFrontiers !== 0) {
+    const stop = badCallbackFrontier(bodySite);
+    if (stop !== null) return stop;
+  }
   let previousConstruction: ConstructionAlternative | null = null;
   let previousConstructionBody = "";
   for (const construction of facts.origins.constructions) {

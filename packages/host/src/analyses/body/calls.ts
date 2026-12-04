@@ -9,7 +9,7 @@ import { mirDispatchRoleOf } from "../../ir-mir/index.js";
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, Signature } from "../../ir-types/contract.js";
-import type { TirApplication, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
+import type { TirApplication, TirIndirectCallee, TirSyntaxOccurrence } from "../../ir-tir/contract.js";
 import { classConstructionOf } from "../../ir-tir/index.js";
 import { bindingVectorKey } from "../../ir-types/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead, RoundLeast } from "./contract.js";
@@ -61,7 +61,14 @@ export interface CallError {
   readonly provided: number;
 }
 
-export type SelectedCall = Summary | CallError | RoundLeast;
+export interface ValueCall {
+  readonly kind: "value-call";
+  readonly operand: MirOperand;
+  readonly signature: Signature;
+  readonly provided: number;
+}
+
+export type SelectedCall = Summary | CallError | RoundLeast | ValueCall;
 export type ReadCallSource = (at: NodeRef) => TirSyntaxOccurrence | undefined;
 
 function isAdmittedLeast(selected: Summary | RoundLeast, least: RoundLeast | null): selected is RoundLeast {
@@ -78,6 +85,10 @@ export function isCallError(value: SelectedCall): value is CallError {
 
 export function isLeastCall(value: SelectedCall): value is RoundLeast {
   return "kind" in value && value.kind === "least";
+}
+
+export function isValueCall(value: SelectedCall): value is ValueCall {
+  return "kind" in value && value.kind === "value-call";
 }
 
 function callInstance(operation: Extract<MirTerminator, { readonly kind: "call" }>): BodyInstance {
@@ -116,6 +127,40 @@ export function hasPhysicalReceiver(operation: Call): boolean {
     || operation.callee.kind === "body" && operation.receiver !== null;
 }
 
+function checkFixedCallTransport(deps: BodyRoundDeps, operation: Call, ordinary: TirIndirectCallee["decision"],
+  signature: Signature, provided: number, source: ReadCallSource): DataflowStop | null {
+  let authored = -1;
+  let component: number | null = null;
+  let application: TirApplication | null = null;
+  for (let index = 0; index < provided; index += 1) {
+    const read = chargeWork(deps.account, 1);
+    if (read !== null) return read;
+    const mapping = ordinary.parameters[index];
+    const formal = signature.parameters[index];
+    if (formal?.passing !== "by-value" || mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
+      || mapping.parameter !== index || mapping.passing !== "by-value"
+      || !Number.isSafeInteger(mapping.argument) || Object.is(mapping.argument, -0) || mapping.argument < 0
+      || (mapping.argument === authored
+        ? component === null || mapping.component !== component + 1
+        : mapping.argument < authored || mapping.component !== null && !Object.is(mapping.component, 0)))
+      return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
+    if (mapping.argument !== index || mapping.component !== null) {
+      const use = chargeWork(deps.account, application === null ? 2 : 1);
+      if (use !== null) return use;
+      application ??= selectedSourceApplication(source(operation.tir));
+      const stopped = accountFailure(deps.account);
+      if (stopped !== null) return stopped;
+      const selected = application?.callee.decision.parameters[index];
+      if (selected?.kind !== mapping.kind || selected.parameter !== index || selected.argument !== mapping.argument
+        || selected.component !== mapping.component || selected.passing !== mapping.passing)
+        return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
+    }
+    authored = mapping.argument;
+    component = mapping.component;
+  }
+  return null;
+}
+
 export function callSummary(deps: BodyRoundDeps, body: MirBody,
   operation: Extract<MirTerminator, { readonly kind: "call" }>, source: ReadCallSource,
   answers?: Map<string, RoundCallRead>): DataflowResult<SelectedCall> {
@@ -133,7 +178,7 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
     && callee.resolution.decision.activation === null ? callee.resolution.decision.api
     : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint : null;
-  const instance = declaredEndpoint === null ? virtual?.execution.instance ?? callInstance(operation) : null;
+  const instance = declaredEndpoint === null && callee.kind !== "indirect" ? virtual?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
   if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
@@ -171,8 +216,9 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
         return frontier(operation, "A field initializer retains its actual zero-argument entry and projected destination.");
     } else if (target?.kind === "declared") construction = target;
   }
-  const ordinary = callee.kind === "direct" || callee.kind === "indirect" ? callee.resolution.decision
-    : callee.kind === "virtual" ? callee.slot.decision : null;
+  const ordinary = callee.kind === "direct" ? callee.resolution.decision
+    : callee.kind === "virtual" ? callee.slot.decision
+    : callee.kind === "indirect" ? callee.resolution?.decision ?? null : null;
   const parameters = construction?.parameters ?? ordinary?.parameters;
   const selectedSignature = construction?.signature ?? ordinary?.completion.signature;
   let provided = 0;
@@ -221,6 +267,27 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
   if (callee.kind === "accessor" && provided !== (callee.role === "getter" ? 0 : 1))
     return frontier(operation, "An accessor retains its actual role and provided value count.");
+  if (callee.kind === "indirect") {
+    const operand = ordinary === null ? undefined : callee.operand;
+    if (ordinary === null || operand === undefined)
+      return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
+    const decision = ordinary;
+    if (signature === null) {
+      const read = chargeWork(deps.account, 1);
+      if (read !== null) return read;
+      signature = deps.signatureOf(decision.completion.signature);
+      const stopped = accountFailure(deps.account);
+      if (stopped !== null) return stopped;
+    }
+    if (signature.id !== decision.completion.signature || signature.kind !== "call" || signature.receiver !== null
+      || signature.parameters.length !== operation.arguments.length || decision.parameters.length !== operation.arguments.length
+      || decision.result !== signature.result || operation.step !== null
+      || operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)
+      return frontier(operation, "A callable-value invocation retains its selected signature and actual destination.");
+    const invalid = checkFixedCallTransport(deps, operation, decision, signature, provided, source);
+    if (invalid !== null) return invalid;
+    return { kind: "complete", value: { kind: "value-call", operand, signature, provided } };
+  }
   let key: SummaryKey;
   if (declared !== null) key = declared;
   else if (virtual !== null) key = { kind: "body", execution: virtual.execution };
@@ -307,35 +374,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   if (callee.kind === "accessor" && (virtual?.signature ?? callee.application.signature) !== signatureId)
     return frontier(operation, "An accessor retains the signature of its actual reached implementation.");
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null) {
-    let authored = -1;
-    let component: number | null = null;
-    let application: TirApplication | null = null;
-    for (let index = 0; index < provided; index += 1) {
-      const read = chargeWork(deps.account, 1);
-      if (read !== null) return read;
-      const mapping = ordinary.parameters[index];
-      const formal = signature.parameters[index];
-      if (formal?.passing !== "by-value" || mapping?.kind !== "argument" && mapping?.kind !== "reference-argument" && mapping?.kind !== "converted-argument"
-        || mapping.parameter !== index || mapping.passing !== "by-value"
-        || !Number.isSafeInteger(mapping.argument) || Object.is(mapping.argument, -0) || mapping.argument < 0
-        || (mapping.argument === authored
-          ? component === null || mapping.component !== component + 1
-          : mapping.argument < authored || mapping.component !== null && !Object.is(mapping.component, 0)))
-        return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
-      if (mapping.argument !== index || mapping.component !== null) {
-        const use = chargeWork(deps.account, application === null ? 2 : 1);
-        if (use !== null) return use;
-        application ??= selectedSourceApplication(source(operation.tir));
-        const stopped = accountFailure(deps.account);
-        if (stopped !== null) return stopped;
-        const selected = application?.callee.decision.parameters[index];
-        if (selected?.kind !== mapping.kind || selected.parameter !== index || selected.argument !== mapping.argument
-          || selected.component !== mapping.component || selected.passing !== mapping.passing)
-          return frontier(operation, "BodyAnalysis requires the actual fixed by-value mapping for each selected argument.");
-      }
-      authored = mapping.argument;
-      component = mapping.component;
-    }
+    const invalid = checkFixedCallTransport(deps, operation, ordinary, signature, provided, source);
+    if (invalid !== null) return invalid;
   }
   if (least) return { kind: "complete", value: selected };
   if (operation.destination !== null && body.places[operation.destination]?.storage !== signature.result)

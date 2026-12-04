@@ -115,6 +115,12 @@ function internValue(deps: BodyRoundDeps, values: ValueOrigins, producers: reado
   return row.id;
 }
 
+export function openValueOrigins(deps: BodyRoundDeps, values: ValueOrigins, producer: BoundProducerId, boundary: OpenBoundaryId,
+  includesAbsence: boolean, admit: AdmitOrigins): OriginsId | DataflowStop {
+  const retained = chargeResultEntries(deps.account, 2);
+  return retained ?? internValue(deps, values, [producer], includesAbsence, [boundary], admit);
+}
+
 function unionCount<Reference extends number>(left: readonly Reference[], right: readonly Reference[]): number {
   let count = left.length;
   let position = 0;

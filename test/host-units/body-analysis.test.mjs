@@ -275,6 +275,99 @@ test("given callable values retain distinct incoming subjects without inventing 
   assert.equal(facts.origins.activations[0].node, initializations[0].tir.node);
 });
 
+test("an authored indirect call retains the saved incoming callback and an open unwind without inventing a target", async () => {
+  const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const { typeSourceBarrier } = await import("../../packages/host/dist/pipeline/typed-barrier.js");
+  const { analyzeTypedSource } = await import("../../packages/host/dist/pipeline/analysis-barrier.js");
+  const { publishHostProgram } = await import("../../packages/host/dist/pipeline/publication.js");
+  const { createAccount } = await import("../../packages/host/dist/dataflow/index.js");
+  const { parseFacts, parseSummary, printFacts, printSummary, staticInitializationOf, verifyFacts, verifySummary } =
+    await import("../../packages/host/dist/ir-facts/index.js");
+  const { resourceLimitDiagnostic } = await import("../../packages/host/dist/diag/index.js");
+  const input = analysisInput(await loadFrontFixture(), "sdk-minimal", `
+    type Callback = (value: boolean) => boolean;
+    export function run(callback: Callback, peer: Callback, flag: boolean): boolean {
+      peer(flag);
+      return callback((callback = peer, flag));
+    }`, ["run"]);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok", JSON.stringify(captured.diagnostics));
+  const account = createAccount(input.limits.dataflow);
+  const typed = typeSourceBarrier(input, captured.value, account);
+  assert.equal(typed.kind, "ok", JSON.stringify(typed.diagnostics));
+  const analyzed = analyzeTypedSource(input, typed.value, account);
+  assert.equal(analyzed.kind, "ok", JSON.stringify(analyzed.diagnostics));
+  const answer = [...analyzed.value.summaries.values()].find(row => row.value.key?.kind === "body"
+    && row.value.key.execution.instance.body.includes(";run];function;0]"));
+  assert.ok(answer);
+  const summary = answer.value;
+  const context = analyzed.value.verification;
+  const mir = context.mirBody(summary.key.execution.instance);
+  assert.ok(mir);
+  assert.deepEqual([summary.returns, summary.unwinds], [true, true]);
+  assert.deepEqual(summary.callbacks.map(callback => {
+    const subject = summary.arena.producers[summary.arena.boundProducers[callback.subject.producer].producer];
+    const call = mir.blocks[callback.at.point.block].terminator;
+    assert.equal(call.callee.kind, "indirect");
+    assert.equal(callback.signature, call.callee.resolution.decision.completion.signature);
+    assert.equal(callback.provided, 1);
+    assert.equal(summary.arena.origins[callback.thrown].kind, "open");
+    assert.equal(summary.initialization.points.some(point => point.kind === "before" && point.at === callback.at), true);
+    return subject.index;
+  }), [1, 0]);
+  assert.equal(summary.arena.boundaries.every(row => row.kind === "opaque-invocation"), true);
+  assert.deepEqual(summary.parameters.map(row => row.writes.kind), ["open", "open", "complete"]);
+  const text = printSummary(summary);
+  const parsed = parseSummary(text);
+  assert.equal(parsed.kind, "parsed");
+  assert.equal(printSummary(parsed.value), text);
+  const maximumConditionAlternatives = input.limits.analyses.maximumConditionAlternatives;
+  const conditionRefusal = { kind: "refused", diagnostics: [resourceLimitDiagnostic({ owner: "analyses/body",
+    limit: "maximumConditionAlternatives", maximum: maximumConditionAlternatives, site: { kind: "none" }, unit: answer.unit })] };
+  const check = value => verifySummary(value, context, { account: createAccount(input.limits.dataflow), conditionRefusal });
+  const exact = check(parsed.value);
+  assert.equal(exact.kind, "complete");
+  assert.deepEqual(exact.violations, []);
+  const crossed = structuredClone(parsed.value);
+  crossed.callbacks[1].subject = crossed.callbacks[0].subject;
+  crossed.initialization.points.find(row => row.kind === "before" && row.at.point.block === crossed.callbacks[1].at.point.block)
+    .subject = crossed.callbacks[0].subject;
+  const invalid = check(crossed);
+  assert.equal(invalid.kind, "complete");
+  assert.equal(invalid.violations.some(row => row.rule === "callback-input-resolves"), true);
+  const disappeared = structuredClone(parsed.value);
+  disappeared.callbacks.length = 0;
+  disappeared.initialization.points = disappeared.initialization.points.filter(point => point.kind !== "before");
+  disappeared.initialization.rows = disappeared.initialization.points.map((_point, point) => ({ point, cell: null, condition: 0 }));
+  assert.equal(check(disappeared).violations.some(row => row.rule === "callback-input-resolves"), true);
+  const facts = [...analyzed.value.facts.values()].find(row => row.execution === summary.key.execution);
+  assert.ok(facts);
+  const decodedFacts = parseFacts(printFacts(facts));
+  assert.equal(decodedFacts.kind, "parsed");
+  const checkFacts = value => verifyFacts(value, mir, context, createAccount(input.limits.dataflow));
+  assert.deepEqual(checkFacts(decodedFacts.value).violations, []);
+  assert.deepEqual(decodedFacts.value.origins.activations, []);
+  const invented = structuredClone(decodedFacts.value);
+  const callback = invented.origins.frontiers[0];
+  const point = summary.callbacks[0].at.point;
+  invented.origins.activations.push({ node: callback.node, point, activation: summary.key.execution.instance,
+    context: callback.subject.context, caller: invented.arena.contexts[0].id, entry: null });
+  assert.equal(checkFacts(invented).violations.some(row => row.rule === "cross-owner-qualified"
+    && row.detail[0]?.value === "A direct activation binding retains the complete selected instance of its actual MIR callee."), true);
+  const missing = { ...decodedFacts.value, origins: { ...decodedFacts.value.origins, frontiers: [] } };
+  assert.equal(checkFacts(missing).violations.some(row => row.rule === "cross-owner-qualified"), true);
+  const crossedFacts = structuredClone(decodedFacts.value);
+  crossedFacts.origins.frontiers[1].subject = crossedFacts.origins.frontiers[0].subject;
+  assert.equal(checkFacts(crossedFacts).violations.some(row => row.rule === "cross-owner-qualified"), true);
+  const staticProof = staticInitializationOf(parsed.value, () => assert.fail("there is no static cell to read"),
+    { account: createAccount(input.limits.dataflow), eventCount: 0, maximumConditionAlternatives, refusal: conditionRefusal });
+  assert.deepEqual(staticProof, { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } });
+  const applied = publishHostProgram(input, typed.value, analyzed.value, account);
+  assert.equal(applied.kind, "ok", JSON.stringify(applied.diagnostics));
+});
+
 test("the application kernel remaps a projected return onto the actual caller field", async () => {
   const { loadFrontFixture } = await import("./fixtures/front/checked-module.mjs");
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
@@ -6160,7 +6253,9 @@ test("S-1: a reference-valued field default copies the actual fallback only on t
   } });
   const ample = bounded(140753, 18815);
   assert.equal(ample.kind, "ok");
-  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value);
+  const selectedOperandWork = 2 * 2 * 2;
+  const summarySourceWork = 2 * ample.value.index.summaries.filter(row => row.key.kind === "body").length;
+  const maximumWork = 134843 + sdkMinimalComputedNameWork(ample.value) + selectedOperandWork + summarySourceWork;
   const maximumRecords = ample.value.modules.reduce((records, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, records), 18040);
   const result = bounded(maximumWork, maximumRecords);

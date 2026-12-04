@@ -5,7 +5,7 @@ import { bodyOccurrenceSlots, readChapterSyntaxSlot, tirBodySyntaxOf } from "../
 import type { TirBody, TirSyntaxOccurrence, TirTypedSyntax } from "../ir-tir/contract.js";
 
 export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResult<{
-  readonly nodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>; readonly valueNodes: ReadonlySet<NodeId>;
+  readonly nodes: ReadonlyMap<NodeId, TirSyntaxOccurrence>; readonly valueNodes: ReadonlySet<NodeId>; readonly hasValueCall: boolean;
 }> {
   const entry = chargeWork(account, 1);
   if (entry !== null) return entry;
@@ -19,6 +19,7 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
   const nestedBodies = new Set(nested);
   const containsNested = (body: BodyId): boolean => nestedBodies.has(body);
   const pending: TirTypedSyntax[] = [tirBodySyntaxOf(tir.root)];
+  let hasValueCall = false;
   for (const parameter of parameters) {
     if (parameter === undefined) throw new TypeError("ir-facts: selected parameter inventory must be dense.");
     pending.push({ kind: "formal", node: parameter });
@@ -34,6 +35,11 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
     nodes.set(node.id, node);
     const annotation = node.tsonic;
     if (subject.kind === "ordinary" && annotation !== null && "convertedType" in annotation) valueNodes.add(node.id);
+    if (!hasValueCall && (node.kind === "CallExpression" || node.kind === "TaggedTemplateExpression")
+      && annotation !== null && "application" in annotation) {
+      const application = annotation.application;
+      hasValueCall = application?.kind === "decided" && "kind" in application.decision && application.decision.kind === "indirect";
+    }
     const children = bodyOccurrenceSlots(subject, containsNested)[Symbol.iterator]();
     for (;;) {
       const step = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
@@ -44,5 +50,5 @@ export function bodyNodes(tir: TirBody, account: DataflowAccount): DataflowResul
       if (selected !== null && selected.kind !== "checked") pending.push(selected);
     }
   }
-  return { kind: "complete", value: { nodes, valueNodes } };
+  return { kind: "complete", value: { nodes, valueNodes, hasValueCall } };
 }

@@ -1,8 +1,8 @@
 import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { BlockId, OpenBoundaryId, ProducerId } from "../../ids/contract.js";
+import type { BlockId, BoundProducerId, OpenBoundaryId, OriginsId, ProducerId, SigId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
-import type { AppliedSubject, AppliedSummary, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
+import type { AppliedSubject, AppliedSummary, CallbackExchange, CallResultOrigin, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary, ValueContext, ValueFrontier } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
 import { bodyFrontier } from "./places.js";
@@ -14,10 +14,20 @@ export const noCallBoundary: ReadCallBoundary = () => bodyFrontier("BodyAnalysis
 export const noCallBoundaries: readonly OpenBoundaryId[] = [];
 
 interface CallBoundaryRows {
+  readonly kind: "applied";
   readonly subject: ProducerId;
   readonly ids: OpenBoundaryId[];
   readonly mapped: Map<OpenBoundaryId, OpenBoundaryId>;
 }
+
+interface ValueBoundaryRows {
+  readonly kind: "value";
+  readonly boundary: OpenBoundaryId;
+  readonly returned: OriginsId;
+  readonly thrown: OriginsId;
+}
+
+export type ResultOrigins = (producer: ProducerId, boundary: OpenBoundaryId, includesAbsence: boolean) => OriginsId | DataflowStop;
 
 type Access = "read" | "write";
 type Formal = "receiver" | "parameter" | "capture";
@@ -26,10 +36,24 @@ function effectKey(access: Access, kind: Formal, index: number): string {
   return `${access}:${kind}:${index}`;
 }
 
+type IncomingEffect = Extract<Producer, { readonly kind: Formal }>;
+type Callback = Extract<CallbackExchange, { readonly kind: "known" }>;
+
+interface ReachedValueCall {
+  readonly operation: Call;
+  readonly output: ValueBoundaryRows;
+  readonly subject: OriginsId;
+  readonly signature: SigId;
+  readonly provided: number;
+  readonly at: Extract<Callback["at"], { readonly kind: "body" }>;
+  readonly context: ValueContext;
+  readonly firstLocalBound: number;
+}
+
 export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, producers: Producer[], boundaries: OpenBoundary[],
   admit: (records: number, references: number) => DataflowStop | null) {
   const { account } = deps;
-  let calls: Map<Call, CallBoundaryRows> | null = null;
+  let calls: Map<Call, CallBoundaryRows | ValueBoundaryRows> | null = null;
   let effects: Map<string, Set<OpenBoundaryId>> | null = null;
   function read(block: BlockId, operation: Call, summary: Summary, reference: OpenBoundaryRef): OpenBoundaryId | DataflowStop {
     const inspect = chargeWork(account, 1);
@@ -42,6 +66,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     if (reference.owner.key !== summary.key)
       return bodyFrontier("An applied foreign boundary belongs to the actual selected Summary.");
     const previous = calls?.get(operation);
+    if (previous?.kind === "value") return bodyFrontier("A callable-value boundary does not borrow a declared or executed Summary.");
     const retained = previous?.mapped.get(reference.boundary);
     if (retained !== undefined) return retained;
     const source = summary.arena.boundaries[reference.boundary];
@@ -65,7 +90,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
         ? { kind: "direct", definition: selected.resolution.decision.api.declaration } : selected.kind === "accessor"
           ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" };
       producers.push({ id, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
-      rows = { subject: id, ids: [], mapped: new Map() };
+      rows = { kind: "applied", subject: id, ids: [], mapped: new Map() };
       calls ??= new Map();
       calls.set(operation, rows);
     }
@@ -75,6 +100,115 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     rows.mapped.set(reference.boundary, id);
     rows.ids.push(id);
     return id;
+  }
+  function value(operation: Call, readResult: () => "scalar" | "reference" | "optional" | DataflowStop, empty: OriginsId,
+    origins: ResultOrigins): ValueBoundaryRows | DataflowStop {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const previous = calls?.get(operation);
+    if (previous !== undefined) {
+      if (previous.kind !== "value") return bodyFrontier("A callable-value boundary cannot reuse a selected Summary boundary.");
+      return previous;
+    }
+    if (operation.callee.kind !== "indirect" || input.mir.bindings.kind !== "instantiated")
+      return bodyFrontier("An opaque callable invocation retains the actual evaluated call and concrete caller bindings.");
+    const result = readResult();
+    if (typeof result !== "string") return result;
+    const room = chargeWork(account, 2) ?? admit(result === "scalar" ? 2 : 3, 1)
+      ?? chargeResultEntries(account, (result === "scalar" ? 10 : 13) + (calls === null ? 1 : 0));
+    if (room !== null) return room;
+    const id = openBoundaryId(boundaries.length);
+    const subject = producerId(producers.length);
+    const callee: CallResultOrigin["callee"] = { kind: "indirect" };
+    producers.push({ id: subject, kind: "open-call-result", path: null, at: operation.tir, exit: "unwind", callee });
+    boundaries.push({ id, kind: "opaque-invocation", at: { kind: "node", node: { kind: "body", value: operation.tir } },
+      subject, owner: null, bindings: input.mir.bindings.bindings, context: valueContextId(0),
+      detail: "The evaluated callable has no independently completed execution authority." });
+    const thrown = origins(subject, id, true);
+    if (typeof thrown !== "number") return thrown;
+    let returned = empty;
+    if (result !== "scalar") {
+      const completed = producerId(producers.length);
+      producers.push({ id: completed, kind: "open-call-result", path: null, at: operation.tir, exit: "return", callee });
+      const origin = origins(completed, id, result === "optional");
+      if (typeof origin !== "number") return origin;
+      returned = origin;
+    }
+    const ready: ValueBoundaryRows = { kind: "value", boundary: id, returned, thrown };
+    (calls ??= new Map()).set(operation, ready);
+    return ready;
+  }
+  function affected(access: Access, subject: IncomingEffect, boundary: OpenBoundaryId): DataflowStop | null {
+    const key = effectKey(access, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
+    const current = effects?.get(key);
+    if (current?.has(boundary) === true) return null;
+    const room = admit(0, 1) ?? chargeResultEntries(account, 1 + (current === undefined ? 2 : 0) + (effects === null ? 1 : 0));
+    if (room !== null) return room;
+    effects ??= new Map();
+    const selected = current ?? new Set<OpenBoundaryId>();
+    if (current === undefined) effects.set(key, selected);
+    selected.add(boundary);
+    return null;
+  }
+  function retainValueCall(proof: ReachedValueCall, arena: RelationalArena,
+    append: (callback: Callback, frontier: ValueFrontier) => DataflowStop | null,
+    retain: (origins: OriginsId, boundary: OpenBoundaryId) => DataflowStop | null): DataflowStop | null {
+    const { operation, output, at, context } = proof;
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const origins = arena.origins[proof.subject];
+    if (origins?.kind !== "complete" || origins.includesAbsence || origins.producers.length === 0)
+      return bodyFrontier("An invoked callable needs its actual nonempty, present reaching value producers.");
+    const ownerRoom = chargeResultEntries(account, 2);
+    if (ownerRoom !== null) return ownerRoom;
+    const owner: RelationalOwner = { kind: "summary", key: { kind: "body", execution: input.execution } };
+    const readIncoming = (id: BoundProducerId): IncomingEffect | null => {
+      const bound = arena.boundProducers[id];
+      const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+      return subject?.kind === "parameter" || subject?.kind === "receiver" || subject?.kind === "capture" ? subject : null;
+    };
+    for (let index = 0; index < origins.producers.length; index += 1) {
+      const paid = chargeWork(account, 3);
+      if (paid !== null) return paid;
+      const id = origins.producers[index];
+      if (id === undefined) return bodyFrontier("An invoked callable's reaching producer vector is dense.");
+      const bound = arena.boundProducers[id];
+      const subject = bound === undefined ? undefined : arena.producers[bound.producer];
+      if (id >= proof.firstLocalBound || bound?.id !== id || bound.context !== 0 || subject?.path !== null
+        || subject.kind !== "parameter" && subject.kind !== "receiver" && subject.kind !== "capture")
+        return bodyFrontier("An indirect invocation needs its actual given callable subject or completed creator transport.");
+      const reserve = admit(0, 5) ?? chargeResultEntries(account, 5);
+      if (reserve !== null) return reserve;
+      const effect = affected("read", subject, output.boundary) ?? affected("write", subject, output.boundary);
+      if (effect !== null) return effect;
+      const recorded = append({ kind: "known", subject: { owner, producer: id }, at, signature: proof.signature, provided: proof.provided,
+        context: context.id, result: output.returned, thrown: output.thrown, handle: null, timing: "synchronous", shared: [] },
+      { kind: "boundary", node: operation.tir.node, subject: subject.id, context: bound.context });
+      if (recorded !== null) return recorded;
+    }
+    for (let index = 0; index < context.arguments.length; index += 1) {
+      const paid = chargeWork(account, 1);
+      if (paid !== null) return paid;
+      const argument = context.arguments[index];
+      if (argument?.kind !== "provided") continue;
+      const value = arena.origins[argument.origins];
+      if (value?.kind === "open") return bodyFrontier("An open callable needs the actual reachable footprint of its open argument.");
+      if (value === undefined || value.producers.length === 0) continue;
+      for (let position = 0; position < value.producers.length; position += 1) {
+        const admitted = chargeWork(account, 3);
+        if (admitted !== null) return admitted;
+        const id = value.producers[position];
+        if (id === undefined) return bodyFrontier("An actual callback argument retains dense reaching Origins.");
+        const subject = readIncoming(id);
+        if (subject !== null) {
+          const effect = affected("read", subject, output.boundary) ?? affected("write", subject, output.boundary);
+          if (effect !== null) return effect;
+        }
+      }
+      const retained = retain(argument.origins, output.boundary);
+      if (retained !== null) return retained;
+    }
+    return null;
   }
   function retainEffect(access: Access, paths: EffectPaths, values: readonly AppliedSubject[], applied: AppliedSummary,
     arena: RelationalArena, readBoundary: ReadCallBoundary): DataflowStop | null {
@@ -104,15 +238,8 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
           const subject = bound === undefined ? undefined : arena.producers[bound.producer];
           if (subject?.kind !== "receiver" && subject?.kind !== "parameter" && subject?.kind !== "capture")
             return bodyFrontier("An open call effect requires the actual caller-owned formal or captured object.");
-          const key = effectKey(access, subject.kind, subject.kind === "receiver" ? 0 : subject.index);
-          const current = effects?.get(key);
-          if (current?.has(boundary) === true) continue;
-          const room = admit(0, 1) ?? chargeResultEntries(account, 1 + (current === undefined ? 2 : 0) + (effects === null ? 1 : 0));
-          if (room !== null) return room;
-          effects ??= new Map();
-          const selected = current ?? new Set<OpenBoundaryId>();
-          if (current === undefined) effects.set(key, selected);
-          selected.add(boundary);
+          const retained = affected(access, subject, boundary);
+          if (retained !== null) return retained;
         }
       }
     }
@@ -124,7 +251,16 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
       const keep = chargeResultEntries(account, 1);
       return keep ?? (reference => read(block, operation, summary, reference));
     },
-    at: (operation: Call): readonly OpenBoundaryId[] => calls?.get(operation)?.ids ?? noCallBoundaries,
+    value,
+    retainValueCall,
+    valueAt: (operation: Call): ValueBoundaryRows | null => {
+      const row = calls?.get(operation);
+      return row?.kind === "value" ? row : null;
+    },
+    at: (operation: Call): readonly OpenBoundaryId[] => {
+      const row = calls?.get(operation);
+      return row?.kind === "applied" ? row.ids : noCallBoundaries;
+    },
     retainEffects: (applied: AppliedSummary, arena: RelationalArena, readBoundary: ReadCallBoundary): DataflowStop | null => {
       for (let position = 0; position < applied.parameters.length; position += 1) {
         const read = chargeWork(account, 1);

@@ -47,6 +47,7 @@ function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,
   context: FactsVerificationContext): Generator<BindingVisit, void> {
   yield null;
   const definition = owner.kind === "summary" ? summaryDefinition(owner.key, context) : context.bodyOwner(owner.execution.instance.body);
+  const execution = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
   for (const cell of arena.cells) {
     yield null;
     if (cell === undefined) continue;
@@ -73,7 +74,8 @@ function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,
     const producer = arena.producers[bound.producer];
     const actual = producer === undefined ? null : producer.kind === "shared" ? producer.definition
       : producer.kind === "created-call-result" || producer.kind === "immutable-call-result" || producer.kind === "open-call-result"
-        ? producer.callee.kind === "indirect" ? null : producer.callee.definition
+        ? producer.callee.kind !== "indirect" ? producer.callee.definition
+          : producer.kind === "open-call-result" && producer.at.body === execution?.instance.body ? definition : null
         : producer.kind === "allocation" && producer.at.kind === "declared" ? null : definition;
     yield { vector: bound.bindings, definition: actual, site: { kind: "bound-producer", owner, producer: bound.id } };
   }

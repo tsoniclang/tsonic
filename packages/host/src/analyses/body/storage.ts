@@ -7,7 +7,7 @@ import type { LogicalCellLifetime, Summary } from "../../ir-facts/contract.js";
 import { localOwnershipOfMir, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput, RoundCallRead } from "./contract.js";
 import type { CallError, ReadCallSource, SelectedCall } from "./calls.js";
-import { callSummary, isCallError, isLeastCall } from "./calls.js";
+import { callSummary, isCallError, isLeastCall, isValueCall } from "./calls.js";
 import { callExitAssigned } from "./initialization.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, rootSlot } from "./places.js";
@@ -420,7 +420,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   staticCellCount = 0, observeCall: ((summary: Summary, call: Extract<MirTerminator, { readonly kind: "call" }>) => DataflowStop | null) | null = null,
   staticSlot: StaticCalleeCells | null = null):
   DataflowResult<{ readonly entry: readonly Assigned[]; readonly reachable: readonly boolean[]; readonly error: CallError | null;
-    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null;
+    readonly calls: ReadonlyMap<BlockId, SelectedCall> | null; readonly hasValueCalls: boolean;
     readonly arrays: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null;
     readonly classes: ReadonlyMap<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null }> {
   const { account } = deps;
@@ -437,6 +437,7 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   }
   let error: CallError | null = null;
   let calls: Map<BlockId, SelectedCall> | null = null;
+  let hasValueCalls = false;
   let arrays: Map<BlockId, Extract<MirTerminator, { readonly kind: "array-start" }>> | null = null;
   let classes: Map<BlockId, Extract<MirTerminator, { readonly kind: "class-allocate" }>> | null = null;
   let answers: Map<string, RoundCallRead> | null = null;
@@ -507,12 +508,19 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
             if (answer.kind !== "complete") return [];
             selected = answer.value;
             calls.set(block, selected);
+            if (isValueCall(selected)) hasValueCalls = true;
             if (isCallError(selected)) error = selectError(error, selected, borrowed);
-            else if (!isLeastCall(selected) && observeCall !== null && observeCall(selected, terminator) !== null) return [];
+            else if (!isLeastCall(selected) && !isValueCall(selected) && observeCall !== null && observeCall(selected, terminator) !== null) return [];
           }
           if (isLeastCall(selected)) return [];
           if (isCallError(selected)) {
             next = taintUnwritten(state, selected, borrowed);
+          } else if (isValueCall(selected)) {
+            const unwind = terminator.unwind;
+            if (unwind.kind === "handler" || unwind.kind === "carry") {
+              failure = assignedHandler(body, unwind, state, borrowed, slots);
+              if (failure === null) return [];
+            }
           } else {
             const unwind = terminator.unwind;
             if (selected.unwinds && (unwind.kind === "handler" || unwind.kind === "carry")) {
@@ -557,5 +565,5 @@ export function solveAssigned(deps: BodyRoundDeps, input: Pick<BodyRoundInput, "
   if (solved.kind !== "complete") return solved;
   const collect = chargeResultEntries(account, 1);
   if (collect !== null) return collect;
-  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, arrays, classes } };
+  return { kind: "complete", value: { entry: solved.value.entry, reachable: solved.value.reachable, error, calls, hasValueCalls, arrays, classes } };
 }

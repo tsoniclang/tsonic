@@ -113,7 +113,8 @@ function checkWalkthroughLimits(analyze, input, program, workWithoutOffers, reco
   const verificationPasses = 2;
   const checkedOperandPulls = 2;
   const checkedOperandWork = checkedCalls * readyCopiesPerCall * verificationPasses * checkedOperandPulls;
-  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + sdkMinimalComputedNameWork(program);
+  const bodySummaryReads = verificationPasses * program.index.summaries.filter(summary => summary.key.kind === "body").length;
+  const work = workWithoutOffers + checkedCalls * 8 + checkedOperandWork + bodySummaryReads + sdkMinimalComputedNameWork(program);
   const records = program.modules.reduce((total, module) => module.bodies.reduce((balance, body) =>
     body.kind === "selected" ? balance + 1 - 2 * body.facts.length : balance, total), recordsBeforeExecutionReuse);
   const bounded = (maximumWork, maximumResultEntries) => analyze({ ...input, limits: { ...input.limits,

@@ -2491,7 +2491,8 @@ test("ir-facts: all current actual emitted ports, full closed logic and fresh de
   const knownCallbacks = (input, supplied) => {
     oneParameter(input, supplied);
     supplied.types.signatures.push(signature(1, [parameter(definitions.capture)], null, definitions.callee));
-    supplied.callbackSignatures.set(callbackKey(input.key, 0), [1]);
+    supplied.types.signatures[0].parameters[0].type = supplied.types.terms.length;
+    supplied.types.terms.push({ kind: "callable", calls: [1], constructs: [] });
     input.arena.producers[0] = { id: 0, kind: "parameter", index: 0, path: null };
     input.arena.contexts[0].arguments = [{ kind: "provided", origins: 0 }];
     input.arena.contexts.push({ id: 1, receiver: null, arguments: [{ kind: "provided", origins: 1 }], captures: [] });

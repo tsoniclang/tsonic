@@ -14,7 +14,7 @@
 //   }
 // `policy.bounds` and `policy.absent` are the selected failure kinds ("unwind" | "abort") that Rules
 // has written into the index and narrowing decisions. Integer `+` is selected as a pure operation.
-import { SIG, T, builders, callee, direct, endpoint, mapped, narrowed, native, nativeIndex, selected, selection, signature, typedBody, typedOperation } from "../typed.mjs";
+import { SIG, T, EMPTY_BINDINGS, builders, callee, direct, endpoint, mapped, narrowed, native, nativeIndex, selected, selection, signature, typedBody, typedOperation } from "../typed.mjs";
 import { nativeFactsFixture } from "../../native-facts.mjs";
 
 const ADD = native("+", "int32", [T.int32, T.int32], T.int32);
@@ -31,11 +31,12 @@ const SIG_ORDER_IN_PLACE = signature("orderInPlace", [["opt", T.optCounter]], T.
 const SIG_ORDER = signature("order", [["a", T.int32Array], ["i", T.fnVoidToInt32], ["o", T.outer], ["opt", T.optCounter]], T.int32);
 
 // The indirect call `i()`: the callee is the value of the parameter; no body is known to the caller.
-const callI = (b, local, label) => ({ $: label, ...b.call(b.id("i", local, T.fnVoidToInt32), [], T.int32, () => ({
-  callee: { decision: { ...callee("()=>int32", SIG["()=>int32"], [], T.int32).decision,
+const callI = (b, local, label) => ({ $: label, ...b.call({ $: `${label}:callee`, ...b.id("i", local, T.fnVoidToInt32) }, [], T.int32, at => ({
+  kind: "indirect", callee: { decision: { candidate: 0, bindings: EMPTY_BINDINGS, implementationBindings: EMPTY_BINDINGS,
     advertised: endpoint("()=>int32", "advertised", SIG["()=>int32"], false),
-    api: endpoint("()=>int32", "api-signature", SIG["()=>int32"], false) },
-    activation: null }, receiver: null, arguments: [] })) });
+    api: endpoint("()=>int32", "api-signature", SIG["()=>int32"], false), parameters: [], activation: null, result: T.int32,
+    completion: { signature: SIG["()=>int32"], completion: T.int32, yielded: null, sent: null } },
+    operand: at(`${label}:callee`) }, arguments: [] })) });
 const callF = (b, label) => ({ $: label, ...b.call(b.global("f", "wt6.f", T.unknown), [], T.int32,
   () => ({ callee: callee("wt6.f", SIG_F, [], T.int32), receiver: null, arguments: [] })) });
 

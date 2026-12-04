@@ -1,11 +1,13 @@
 import { summaryDefinition, summaryPositionKey } from "./summary-key.js";
-import type { DataflowStop } from "../dataflow/contract.js";
+import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import { admitOwnerIdentity, recordFinding } from "./verification.js";
 import { escapeTargetKey } from "./escape-key.js";
-import { summaryPositionExists } from "./verify-position.js";
+import { sameSummary, summaryPositionExists } from "./verify-position.js";
+import { summaryEquals } from "./summary-equals.js";
 import { verifyInitialization } from "./verify-initialization.js";
 import type { Violation } from "../diag/contract.js";
+import type { SigId, TyId } from "../ids/contract.js";
 import type { Signature } from "../ir-types/contract.js";
 import type { EffectPaths, FactsSite, RelationalOwner, SummaryRule, VerifySummary } from "./contract.js";
 import { compareNumbers, nodeOwnedBy, ownerKey, relationalUsage, validIndex, verifyRelationalArena } from "./verify-relations.js";
@@ -200,6 +202,46 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     previousRetention = [retention.source, point, key];
   }
   const callbackFormals = new Map<number, CallbackFormals | null>();
+  let needsValueProof = false;
+  let capturedStorage: ReadonlyMap<number, TyId> | null = null;
+  const bodyCallbackSignatures = (kind: "parameter" | "receiver" | "capture", index: number): DataflowResult<readonly SigId[] | null> => {
+    if (summary.key.kind !== "body" || readyBody === null || expectedSignature !== signature?.id)
+      return { kind: "complete", value: null };
+    let storage: TyId | null;
+    if (kind === "capture") {
+      if (capturedStorage === null) {
+        const admitted = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
+        if (admitted !== null) return admitted;
+        const mir = context.mirBody(summary.key.execution.instance);
+        if (mir === null) return { kind: "complete", value: null };
+        const ready = new Map<number, TyId>();
+        for (let position = 0; position < mir.locals.length; position += 1) {
+          const read = chargeWork(account, 1);
+          if (read !== null) return read;
+          const local = mir.locals[position];
+          if (local?.role.kind !== "capture") continue;
+          const retained = chargeResultEntries(account, 1);
+          if (retained !== null) return retained;
+          ready.set(local.role.index, local.storage);
+        }
+        capturedStorage = ready;
+      }
+      storage = capturedStorage.get(index) ?? null;
+    } else if (kind === "parameter") {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      storage = validIndex(index, signature.parameters.length) ? signature.parameters[index]?.type ?? null : null;
+    } else {
+      const read = chargeWork(account, 1);
+      if (read !== null) return read;
+      storage = signature.receiver ?? readyBody.classReceiver?.storage ?? null;
+    }
+    if (storage === null) return { kind: "complete", value: null };
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const type = context.types.terms[storage];
+    return { kind: "complete", value: type?.kind === "callable" || type?.kind === "shape" ? type.calls : null };
+  };
   for (const callback of summary.callbacks) {
     const step = chargeWork(account, 1);
     if (step !== null) return step;
@@ -217,7 +259,15 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     let formals = callbackFormals.get(reference.producer);
     if (formals === undefined) {
-      const signatures = context.callbackSignaturesOf(summary.key, reference.producer);
+      let signatures: readonly SigId[] | null;
+      if (summary.key.kind === "body") {
+        if (producer.kind === "shared" || producer.kind === "cell-content") signatures = null;
+        else {
+          const ready = bodyCallbackSignatures(producer.kind, producer.kind === "receiver" ? 0 : producer.index);
+          if (ready.kind !== "complete") return ready;
+          signatures = ready.value;
+        }
+      } else signatures = context.callbackSignaturesOf(summary.key, reference.producer);
       let calls: Signature[] | null = null;
       const seen = new Set<number>();
       if (signatures !== null && signatures.length !== 0) {
@@ -290,6 +340,13 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
       const position = summaryPositionExists(callback.at, summary.key, context, account);
       if (position.kind !== "complete") return position;
       if (!position.value) { const stop = report("relational-site-resolves", "A known callback retains its actual selected execution position."); if (stop !== null) return stop; }
+      if (position.value && summary.key.kind === "body" && callback.at.kind === "body" && callback.at.point.statement === null) {
+        const admitted = chargeWork(account, 2);
+        if (admitted !== null) return admitted;
+        const graph = context.mirBody(summary.key.execution.instance);
+        const call = graph?.blocks[callback.at.point.block]?.terminator;
+        if (call?.kind === "call" && call.callee.kind === "indirect") needsValueProof = true;
+      }
       if (callback.handle !== null && (ownerKey(callback.handle.owner) !== ownerKey(owner)
         || !validIndex(callback.handle.producer, summary.arena.boundProducers.length)))
         { const stop = report("cross-owner-qualified", "A callback handle retains its actual qualified value subject."); if (stop !== null) return stop; }
@@ -414,6 +471,21 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     const stop = chargeWork(account, 1) ?? chargeResultEntries(account, 1);
     if (stop !== null) return stop;
     violations.push(violation);
+  }
+  if (summary.key.kind === "body") {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const actual = context.summaryOf(summary.key);
+    if (actual !== summary && (needsValueProof || actual !== null && actual.callbacks.length !== 0)) {
+      const identity = actual === null ? null : sameSummary(actual.key, summary.key, account);
+      if (identity !== null && identity.kind !== "complete") return identity;
+      const exact = actual === null || identity?.value !== true ? null : summaryEquals(actual, summary, account);
+      if (exact !== null && exact.kind !== "complete") return exact;
+      if (exact?.value !== true) {
+        const stop = report("callback-input-resolves", "An authored callback exchange retains its independently completed reaching operand and effects.");
+        if (stop !== null) return stop;
+      }
+    }
   }
   return { kind: "complete", violations };
 };

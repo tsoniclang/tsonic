@@ -1,13 +1,50 @@
 import type { DataflowResult } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
 import { requirePresent } from "../../diag/index.js";
-import type { BoundProducerId, ProducerId } from "../../ids/contract.js";
-import { boundProducerId, producerId } from "../../ids/index.js";
-import type { BoundProducer, OpenBoundary, Origins, Producer, RelationalArena, SummaryRetention } from "../../ir-facts/contract.js";
+import type { BoundProducerId, ProducerId, ValueContextId } from "../../ids/contract.js";
+import { boundProducerId, producerId, valueContextId } from "../../ids/index.js";
+import type { BoundProducer, CallbackExchange, OpenBoundary, Origins, Producer, RelationalArena, SummaryRetention, ValueContext } from "../../ir-facts/contract.js";
 import type { BodyRoundDeps } from "./contract.js";
 import { bodyFrontier } from "./places.js";
 
 type Subjects = Pick<RelationalArena, "producers" | "boundProducers" | "origins" | "boundaries">;
+type SelectedCallback = Extract<CallbackExchange, { readonly kind: "known" }>;
+
+export function projectCallbackContexts(deps: BodyRoundDeps, source: readonly ValueContext[], callbacks: readonly SelectedCallback[]):
+  DataflowResult<{ readonly contexts: readonly ValueContext[]; readonly callbacks: readonly SelectedCallback[] }> {
+  const { account } = deps;
+  const start = chargeWork(account, 1) ?? chargeResultEntries(account, 5);
+  if (start !== null) return start;
+  const entry = source[0];
+  if (entry === undefined || entry.id !== 0) return bodyFrontier("A callback summary retains its actual incoming value context.");
+  const contexts: ValueContext[] = [entry];
+  const selected: SelectedCallback[] = [];
+  const image = new Map<ValueContextId, ValueContextId>();
+  for (let position = 0; position < callbacks.length; position += 1) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    const callback = callbacks[position];
+    if (callback === undefined) return bodyFrontier("A completed callback exchange retains its actual dense position.");
+    let id = image.get(callback.context);
+    if (id === undefined) {
+      const pull = chargeWork(account, 1);
+      if (pull !== null) return pull;
+      const value = source[callback.context];
+      if (value === undefined || value.id !== callback.context || value.id === 0
+        || value.receiver !== null || value.captures.length !== 0)
+        return bodyFrontier("An open callable exchange retains its actual argument context, without a synthetic receiver or capture environment.");
+      const growth = chargeResultEntries(account, 3);
+      if (growth !== null) return growth;
+      id = valueContextId(contexts.length);
+      contexts.push(id === value.id ? value : { ...value, id });
+      image.set(value.id, id);
+    }
+    const reserve = chargeResultEntries(account, id === callback.context ? 1 : 2);
+    if (reserve !== null) return reserve;
+    selected.push(id === callback.context ? callback : { ...callback, context: id });
+  }
+  return { kind: "complete", value: { contexts, callbacks: selected } };
+}
 
 interface LocalInterval {
   readonly firstProducer: number;

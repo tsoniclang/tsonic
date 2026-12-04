@@ -335,16 +335,19 @@ export const staticInitializationOf: StaticInitializationOf = (summary, writtenO
   if (initial !== null) return initial;
   const table = summary.initialization;
   const unbound: DataflowResult<StaticInitializationEffect> = { kind: "complete", value: { kind: "unbound" } };
-  if (table.events.length !== 0 || summary.callbacks.length !== 0 || limits.eventCount !== 0) return unbound;
+  if (table.events.length !== 0 || limits.eventCount !== 0) return unbound;
   if (table.cells.length === 0) {
+    const observationalBefore = summary.key.kind === "body" && summary.callbacks.length !== 0;
+    if (summary.callbacks.length !== 0 && !observationalBefore) return unbound;
     for (let index = 0; index < table.points.length; index += 1) {
       const read = chargeWork(account, 1);
       if (read !== null) return read;
       const point = table.points[index];
-      if (point?.kind !== "return" && point?.kind !== "unwind") return unbound;
+      if (point?.kind !== "return" && point?.kind !== "unwind" && !(observationalBefore && point?.kind === "before")) return unbound;
     }
     return { kind: "complete", value: { kind: "bound", writes: [], unmet: [] } };
   }
+  if (summary.callbacks.length !== 0) return unbound;
   const cells: BoundInitializationCell[] = [];
   const sources = new Map<number, StaticInitializationCell>();
   for (let index = 0; index < table.cells.length; index += 1) {

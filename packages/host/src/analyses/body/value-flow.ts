@@ -8,7 +8,7 @@ import type { CallCaptureTransport, ReadAppliedValue } from "./calls.js";
 import type { MirCompletionState, MirOperand, MirPendingCompletion, MirStatement, MirTerminator, MirUnwind } from "../../ir-mir/contract.js";
 import { transferMirCompletion, visitMirControlEdges } from "../../ir-mir/index.js";
 import type { BodyRoundDeps, BodyRoundInput } from "./contract.js";
-import { callValueEffects, isCallError, isLeastCall } from "./calls.js";
+import { callValueEffects, isCallError, isLeastCall, isValueCall } from "./calls.js";
 import type { SelectedCall } from "./calls.js";
 import type { StaticCalleeCells } from "./static-calls.js";
 import { bodyFrontier, isFieldInitialization, readSlot, rootSlot } from "./places.js";
@@ -17,7 +17,7 @@ import type { HeldProjections } from "./projection-effects.js";
 import type { ProjectedFields, ProjectedState } from "./projected-fields.js";
 import { arrayDestination, cleanupTarget, selectedCallAt } from "./storage.js";
 import { appliedOrigins, disjointAllocations, isOriginFreeProduct, joinOrigins, valueKind } from "./values.js";
-import type { OpenCallTransport, ReadCallBoundary } from "./open-calls.js";
+import type { OpenCallTransport, ReadCallBoundary, ResultOrigins } from "./open-calls.js";
 import { noCallBoundary } from "./open-calls.js";
 import type { AdmitOrigins, ValueOrigins } from "./values.js";
 import type { CreatedCompletion, CreatedReturn, CreatedReturns, ProjectedReceiverCall, ReadImmutableCompletion } from "./created-results.js";
@@ -406,7 +406,8 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
   transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, project: ReadAppliedValue<ProjectedState>,
   slots: StorageSlots = null, staticCallees: StaticCalleeCells | null = null, cellSlots: readonly number[] = [], fields: HeldProjections | null = null,
   objectValues: ReadonlyMap<LocalId, "reference" | "reference-optional"> | null = null, reference: ReferenceRead | null = null,
-  classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null): ForwardProblem<ValueState> {
+  classAllocations: ReadonlyMap<BlockId, OriginsId> | null = null, projected: ProjectedFields | null = null,
+  openResult: ResultOrigins | null = null): ForwardProblem<ValueState> {
   const keepFields = (state: CurrentValues, fields: ProjectedState): DataflowResult<CurrentValues> => {
     if (fields === (state.projected ?? null)) return { kind: "complete", value: state };
     const retained = chargeResultEntries(deps.account, 1);
@@ -627,6 +628,34 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         const selected = selectedCallAt(calls, block);
         if (isLeastCall(selected)) return outgoing;
         if (isCallError(selected)) return bodyFrontier("A solved value call retains its already-completed semantic answer.");
+        if (isValueCall(selected)) {
+          if (transport === null || openResult === null)
+            return bodyFrontier("A callable-value invocation retains its actual open boundary producer.");
+          if (state.projected != null || tracked.size !== 0)
+            return bodyFrontier("An open invocation requires the actual disjointness and writable-scope evidence for held storage.");
+          const result = transport.value(terminator, () => {
+            if (terminator.destination === null) return "scalar";
+            const kind = valueKind(deps, selected.signature.result);
+            const stopped = accountFailure(account);
+            if (stopped !== null) return stopped;
+            if (kind === "primitive" || kind === "absence" || isOriginFreeProduct(kind)) return "scalar";
+            if (kind === "reference" || kind === "array-reference" || kind === "callable") return "reference";
+            if (kind === "reference-optional" || kind === "primitive-optional") return "optional";
+            return bodyFrontier("An open call result needs its selected native holding and absence behavior.");
+          }, originsId(0), openResult);
+          if (result.kind !== "value") return outgoing;
+          let next = state;
+          if (terminator.destination !== null) {
+            if (chargeWork(account, state.origins.length + 1) !== null
+              || chargeResultEntries(account, state.origins.length + 2) !== null) return outgoing;
+            const local = rootSlot(input.mir, terminator.destination, slots);
+            const written = [...state.origins];
+            written[local] = result.returned;
+            next = withValues(state, written, state.contents);
+          }
+          if (edge(terminator.next, next)) failure(terminator.unwind, state, () => result.thrown);
+          return outgoing;
+        }
         const unwind = selected.unwinds && (terminator.unwind.kind === "handler" || terminator.unwind.kind === "carry") ? terminator.unwind : null;
         if (!selected.returns && unwind === null) return outgoing;
         if (terminator.callee.kind === "construction" && terminator.destination !== null && chargeWork(account, 1) !== null) return outgoing;
@@ -737,7 +766,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   transport: OpenCallTransport | null, prepared: PreparedReferenceOrigins | null, immutable: ReadImmutableCompletion, reference: ReferenceRead | null,
   project: ReadAppliedValue<ProjectedState>,
   classAllocations: ReadonlyMap<BlockId, OriginsId> | null, projected: ProjectedFields | null,
-  incomingFields: ProjectedState): DataflowResult<FlowSolution<ValueState>> {
+  incomingFields: ProjectedState, openResult: ResultOrigins | null = null): DataflowResult<FlowSolution<ValueState>> {
   const work = chargeWork(deps.account, 1 + cells.length) ?? chargeResultEntries(deps.account, 4 + cells.length);
   if (work !== null) return work;
   const tracked = new Set(cells);
@@ -745,6 +774,7 @@ export function solveValueOrigins(deps: BodyRoundDeps, input: BodyRoundInput, ar
   if (trackedReceiver !== null) return trackedReceiver;
   const problem = valueProblem(deps, input, arena, values, constants, initial, { origins: boundary, contents: new Set(),
     ...(incomingFields === null ? {} : { projected: incomingFields }) },
-    reachable, admit, captures, tracked, calls, transport, prepared, immutable, project, slots, staticCallees, cells, fields, objectValues, reference, classAllocations, projected);
+    reachable, admit, captures, tracked, calls, transport, prepared, immutable, project, slots, staticCallees, cells, fields, objectValues, reference,
+    classAllocations, projected, openResult);
   return solve(input.mir, input.execution.provided, problem, deps.account);
 }
