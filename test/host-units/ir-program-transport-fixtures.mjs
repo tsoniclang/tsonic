@@ -449,7 +449,8 @@ export function mirTransportCases(fixture) {
     { kind: "metadata", definition: fixture.definition, bindings: { kind: "instantiated", bindings } },
     { kind: "observation", at: site.tir }, { kind: "constant", reference: { initializer: fixture.instance, context: "compile-time" } }])
     cases.push({ name: `constant-${value.kind}`, body: body({ constants: [{ ...constant, value }] }) });
-  for (const callee of [{ kind: "direct", resolution: selected }, { kind: "indirect", operand, resolution: selected },
+  for (const callee of [{ kind: "direct", resolution: selected },
+    { kind: "indirect", operand, resolution: { decision: selected.decision, operand: site.tir.node } },
     { kind: "body", instance, captures: [{ local: { body: fixture.bodyId, local: 0 }, place: 0, capture: "captured-location" }] }])
     cases.push({ name: `call-${callee.kind}`, body: body({ blocks: [{ ...source.blocks[0], terminator: { ...site,
       kind: "call", callee, receiver: null, arguments: [], destination: null, next: 0, unwind: { kind: "escape" }, step: null,

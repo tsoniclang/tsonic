@@ -4446,7 +4446,8 @@ for (const kind of ["goto", "unreachable", "switch", "await", "yield", "yield-ab
       const resolution = { decision: { candidate: 0, advertised, api: { ...advertised, role: "api-signature" }, bindings: empty,
         implementationBindings: empty, parameters: [], completion: { signature: 0, completion: 0, yielded: null, sent: null }, result: 0, activation: null },
       activation: null };
-      terminator = { kind: "call", callee: kind === "call" ? { kind: "direct", resolution } : { kind: "indirect", operand, resolution },
+      terminator = { kind: "call", callee: kind === "call" ? { kind: "direct", resolution }
+        : { kind: "indirect", operand, resolution: { decision: resolution.decision, operand: site.tir.node } },
         receiver: kind === "call" ? null : operand, arguments: kind === "call" ? [] : [{ kind: "value", passing: "by-value", operand }],
         destination: null, next: 0, unwind, step: null };
     }
@@ -4454,7 +4455,7 @@ for (const kind of ["goto", "unreachable", "switch", "await", "yield", "yield-ab
     // The body is neither asynchronous nor a generator: a suspension in it is refused by the MIR law that a
     // suspension stands only in a body that can suspend (S2-18, law 5), after the findings of its values.
     const rules = kind === "return" ? ["assignment-type"] : kind === "indirect-call"
-      ? ["call-receiver-exact", "call-arguments-total", "operation-selected"] : ["yield", "yield-absent", "delegate"].includes(kind)
+      ? ["call-receiver-exact", "call-arguments-total", "operation-selected", "call-receiver-exact"] : ["yield", "yield-absent", "delegate"].includes(kind)
         ? ["call-destination-type", "suspension-admitted"] : kind === "await" ? ["suspension-admitted"]
           : kind === "call" || kind === "invoke" ? ["operation-selected"] : [];
     const expected = rules.map(rule => ({ rule: "mir-valid", site: { kind: "body", instance: first.instance }, detail: [{ kind: "text", value: rule }] }));
