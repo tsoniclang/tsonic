@@ -5,7 +5,7 @@ import { chargeResultEntries, chargeWork, createAccount } from "../dataflow/inde
 import type { Diagnostic, ErrorValue, Result, UnitErrorRead, UnitRef, UnitRequest } from "../diag/contract.js";
 import { resourceLimitDiagnostic, throwInvariant } from "../diag/index.js";
 import { encodeKey } from "../ids/index.js";
-import type { DefId, GroupId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
+import type { DefId, GroupId, NodeRef, Origin, SourceNodeRef } from "../ids/contract.js";
 import type { CheckedTypingCut, CheckedTypingCuts } from "../ir-hir/contract.js";
 import type { ConstraintsAnswer, ConstraintsPaused, ConstraintsRequest, GroupConstraints, GroupSolution, InferDeps,
   InferPaused, InferStep, SolveAnswer, SolveRequest } from "../infer/contract.js";
@@ -13,7 +13,7 @@ import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, Inference
   MemberTypeAnswer, MemberTypeNeed, PlacedSignature, TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
 import { inferredPartKey } from "../ir-infer/index.js";
 import type { InstantiationLimits } from "../ir-program/contract.js";
-import type { BindingScope, MemberInventory, MemberTypeRequest, MemberTypes, Signature, SignatureRequest, TypeEvidence,
+import type { BindingScope, MemberInventory, MemberInventoryRequest, MemberTypeRequest, MemberTypes, Signature, SignatureRequest, TypeEvidence,
   TypeProductionRequest } from "../ir-types/contract.js";
 import { bindingVectorData, memberTypeRequestData, signatureRequestData, typeProductionRequestData, verifyBindings, viewTypes } from "../ir-types/index.js";
 import type { ClassifyCycle, ClosedCycle, CycleOutcome, Database, Query, QueryLimits } from "../query/contract.js";
@@ -102,7 +102,7 @@ export function completedFormCut(site: FormDiagnosticSite, cut: CheckedTypingCut
 export interface SourceSemanticQueries {
   readonly declaredSignatureOf: Query<SourceSemanticInputs, SignatureRequest, Signature, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly heritageOf: Query<SourceSemanticInputs, ClassHeritageRequest, ClassHeritage, SourceSemanticWitness, DeclaredSignatureErrorData>;
-  readonly membersOf: Query<SourceSemanticInputs, TyId, MemberInventory, SourceSemanticWitness, DeclaredSignatureErrorData>;
+  readonly membersOf: Query<SourceSemanticInputs, MemberInventoryRequest, MemberInventory, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly memberTypeOf: Query<SourceSemanticInputs, MemberTypeRequest, MemberTypes, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly produceType: Query<SourceSemanticInputs, TypeProductionRequest, TypeEvidence, SourceSemanticWitness, DeclaredSignatureErrorData>;
   readonly solutionOf: Query<SourceSemanticInputs, GroupId, ScopedInferencePublication, SourceSemanticWitness, DeclaredSignatureErrorData>;
@@ -387,10 +387,10 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     },
   };
 
-  const membersOf: SourceSemanticQueries["membersOf"] = defineQuery<SourceSemanticInputs, TyId, MemberInventory,
+  const membersOf: SourceSemanticQueries["membersOf"] = defineQuery<SourceSemanticInputs, MemberInventoryRequest, MemberInventory,
     never, never, never, SourceSemanticWitness, DeclaredSignatureErrorData>({
-    name: "membersOf", keyData: receiver => receiver,
-    producer: { start: (actual, receiver) => { sameInputs(actual); return pipelineWiring.decls.membersOf(inputs.declarations, receiver); },
+    name: "membersOf", keyData: request => typeof request === "number" ? request : memberTypeRequestData(request),
+    producer: { start: (actual, request) => { sameInputs(actual); return pipelineWiring.decls.membersOf(inputs.declarations, request); },
       resume: () => fail("A ready inventory is not a paused declaration answer.") },
     route: () => fail("A member inventory does not depend on typed answers."),
     witness: () => fail("A member inventory has no unresolved dependency witness."),
@@ -410,11 +410,12 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
     answerPolicy: { kind: "refusal-only" },
   });
 
-  const inventoryRoute = (receiver: TyId) => factRoute(membersOf, receiver, (value, errorOf): Extract<MemberTypeAnswer, { readonly kind: "membersOf" }> => {
-    const read = errorOf({ request: { query: membersOf.name, key: membersOf.keyData(receiver) }, position: { kind: "result" } });
+  const inventoryRoute = (request: MemberInventoryRequest) => factRoute(membersOf, request, (value, errorOf): Extract<MemberTypeAnswer, { readonly kind: "membersOf" }> => {
+    const receiver = typeof request === "number" ? request : request.receiver;
+    const read = errorOf({ request: { query: membersOf.name, key: membersOf.keyData(request) }, position: { kind: "result" } });
     if (read.kind !== "completed" || read.error !== null || value.receiver !== receiver)
       return fail("A member inventory requires its actual ready receiver answer.");
-    return { kind: "membersOf", value };
+    return { kind: "membersOf", request, value };
   });
   const memberRoute = (request: MemberTypeRequest) => factRoute(memberTypeOf, request, (value, errorOf): Extract<MemberTypeAnswer, { readonly kind: "memberTypeOf" }> => {
     const origin: UnitRef = { request: { query: memberTypeOf.name, key: memberTypeOf.keyData(request) }, position: { kind: "result" } };
@@ -559,7 +560,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       },
       resume: (state, answers) => pipelineWiring.decls.resumeProduceType(inputs.declarations, state, answers),
     },
-    route: request => request.kind === "membersOf" ? inventoryRoute(request.receiver)
+    route: request => request.kind === "membersOf" ? inventoryRoute(request.request)
       : request.kind === "memberTypeOf" ? memberRoute(request.request) : typeRoute(request.request),
     witness: (target, state, ready) => ({ kind: "type-production", state, ready, source: state.root, target }),
     answerPolicy: { kind: "refusal-only" },
@@ -597,7 +598,7 @@ export function createSourceSemanticQueries(base: SourceSemanticInputs, ready: S
       }
       if (request.kind === "inferred-part") return partRoute(request);
       if (request.kind === "produceType") return typeRoute(request.request);
-      if (request.kind === "membersOf") return inventoryRoute(request.receiver);
+      if (request.kind === "membersOf") return inventoryRoute(request.request);
       if (request.kind === "memberTypeOf") return memberRoute(request.request);
       if (request.kind === "accessorArm") return accessorRoute(request.request, state);
       if (request.kind === "iterator-call") return iteratorCallRoute(request.request, state);

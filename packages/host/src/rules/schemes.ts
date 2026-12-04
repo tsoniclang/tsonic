@@ -5,7 +5,8 @@ import type {
   ArrayExtentConstraint, IndexContributionScheme, IndexDecision, IndexInput, IndexedIterationDecision, IndexedIterationInput, MemberContributionScheme, MemberDecision, MemberInput, MemberRuleAnswer,
   IterationContributionScheme, NarrowedRefinement, OperationDecision, OperatorContributionScheme, RuleTable, RuleWork, VariableBound,
 } from "../ir-infer/contract.js";
-import type { CategoryEvidence, MemberInventoryEntry, MemberOrigin, MemberTypeAccess, SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
+import type { CategoryEvidence, CheckedMemberSelector, MemberInventoryEntry, MemberInventoryRequest, MemberOrigin, MemberTypeAccess, MemberTypeRequest,
+  SourceObjectFieldPresence, TypeEvidence, TypePublicationStop } from "../ir-types/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareMemberKeys, hasLexicalTypeDependency, internType, internTypeGraph, isNativeIntegerPrimitive, memberTypeRequestData,
   nativeArrayExtentOf, nativeCarrierHoldingOf, optionalValueDomainOf, readSignature, readType, refuseTypeConstruction, viewTypes } from "../ir-types/index.js";
 import type { RulesDeps } from "./contract.js";
@@ -367,7 +368,9 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
   }
   const answer = answers[0];
   if (phase.kind === "inventory" || phase.kind === "method-inventory") {
-    if (answers.length !== 1 || answer?.kind !== "membersOf" || answer.value.receiver !== phase.receiver)
+    const request = phase.kind === "inventory" ? phase.receiver : phase.request;
+    const receiver = typeof request === "number" ? request : request.receiver;
+    if (answers.length !== 1 || answer?.kind !== "membersOf" || answer.request !== request || answer.value.receiver !== receiver)
       return callerDefect("a member read must resume with its actual receiver inventory", origin);
     const inventory = answer.value;
     if (inventory.completeness.kind !== "complete")
@@ -402,8 +405,14 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
           if (!found) return callerDefect("a method designator must retain its original callable declaration", origin);
           const retain = admit(2, 8);
           if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, origin, work.unit) };
+          if (typeof request !== "number") {
+            const selector = request.member;
+            const key = admit(checkedMemberKeyWork(selector.occurrence.body, selector.receiver.body, selector.declaration, request.access));
+            if (key !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, key, origin, work.unit) };
+          }
           return MemberSuspension.pause(owner, { kind: "method-type",
-            request: { receiver: inventory.receiver, member: middle, access: "read" }, inventory: member, method },
+            request: typeof request === "number" ? { receiver: inventory.receiver, member: middle, access: "read" } : request,
+            inventory: member, method },
           destination, origin);
         }
         if (member.kind === "accessor") {
@@ -499,6 +508,27 @@ function resumeMember(deps: RulesDeps, owner: MemberOwner, paused: MemberSuspens
   } }) };
 }
 
+function checkedMemberKeyWork(accessBody: NodeRef["body"], receiverBody: NodeRef["body"], declaration: DefId, access: MemberTypeAccess): number {
+  return 8 + "checked-selection".length + accessBody.length + receiverBody.length + declaration.length + access.length;
+}
+
+function checkedMemberRequest<Access extends MemberTypeAccess>(receiver: TyId, source: TypeEvidence["component"], occurrence: NodeRef,
+  declaration: DefId, access: Access, origin: Origin, work: RuleWork, retained: number):
+  (MemberTypeRequest & { readonly member: CheckedMemberSelector; readonly access: Access }) | TypePublicationStop {
+  const header = admitTypePublicationStep(work.typeWork);
+  if (header !== null) return header;
+  if (source.kind !== "body")
+    return callerDefect("a native member requires the actual qualified checked receiver operand", origin);
+  const operand = source.value;
+  const accessBody = occurrence.body;
+  const receiverBody = operand.body;
+  if (receiverBody !== accessBody) return callerDefect("a native member requires the actual qualified checked receiver operand", origin);
+  const paid = admitTypePublicationStep(work.typeWork, checkedMemberKeyWork(accessBody, receiverBody, declaration, access), retained);
+  if (paid !== null) return paid;
+  return { receiver, access, member: { kind: "checked-selection",
+    occurrence: { body: accessBody, node: occurrence.node }, receiver: { body: receiverBody, node: operand.node }, declaration, origin } };
+}
+
 function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, receiverEvidence: TypeEvidence, storage: BoundMemberStorage | null,
   destination: MemberDestination, work: RuleWork): MemberStep {
   const { access, receiver, key, origins, context } = input;
@@ -526,28 +556,10 @@ function decideMember(deps: RulesDeps, owner: MemberOwner, input: MemberInput, r
       return callerDefect("a static field requires its exact checked class access, qualifier and declaration", context.origin);
   }
   if (term.kind === "array") {
-    const header = admitTypePublicationStep(work.typeWork);
-    if (header !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, header, context.origin, work.unit) };
-    const receiverSource = receiverEvidence.component;
-    if (receiverSource.kind !== "body")
-      return callerDefect("a native member requires the actual qualified checked receiver operand", context.origin);
-    const source = receiverSource.value;
-    const occurrence = context.occurrence;
-    const accessBody = occurrence.body;
-    const receiverBody = source.body;
-    const declaration = origin.declaration;
-    const kind = "checked-selection";
-    const keyFields = 8;
-    const keyWidth = kind.length + accessBody.length + receiverBody.length + declaration.length + access.length;
-    const selectorAndRefs = 3;
-    const requestAndPhase = 2;
-    const pauseAndContinuation = 6;
-    const paid = admitTypePublicationStep(work.typeWork, keyFields + keyWidth,
-      selectorAndRefs + requestAndPhase + pauseAndContinuation);
-    if (paid !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, paid, context.origin, work.unit) };
-    return MemberSuspension.pause(owner, { kind: "checked-type", request: { receiver: receiver.type, access,
-      member: { kind, occurrence: { body: accessBody, node: occurrence.node }, receiver: { body: receiverBody, node: source.node },
-        declaration, origin: context.origin } } }, destination, context.origin);
+    const request = checkedMemberRequest(receiver.type, receiverEvidence.component, context.occurrence, origin.declaration, access,
+      context.origin, work, 11);
+    if ("kind" in request) return { kind: "done", value: refuseTypeConstruction(work.typeWork, request, context.origin, work.unit) };
+    return MemberSuspension.pause(owner, { kind: "checked-type", request }, destination, context.origin);
   }
   return MemberSuspension.pause(owner, { kind: "inventory", receiver: receiver.type, key, declaration: origin.declaration, access,
     storage, receiverEvidence },
@@ -610,7 +622,14 @@ function memberScheme(deps: RulesDeps, owner: MemberOwner): MemberContributionSc
         if (!selection) return callerDefect("a method designator must retain its original checked declaration", input.origin);
         const retain = admitTypePublicationStep(work.typeWork, 1, 8);
         if (retain !== null) return { kind: "done", value: refuseTypeConstruction(work.typeWork, retain, input.origin, work.unit) };
-        return MemberSuspension.pause(owner, { kind: "method-inventory", receiver: selected.value.type, key: constraint.key, method },
+        let request: MemberInventoryRequest = selected.value.type;
+        if (readType(deps.types, request).kind === "array") {
+          const qualified = checkedMemberRequest(request, receiver.value.component, constraint.occurrence, method.declaration,
+            "read", input.origin, work, 4);
+          if ("kind" in qualified) return { kind: "done", value: refuseTypeConstruction(work.typeWork, qualified, input.origin, work.unit) };
+          request = qualified;
+        }
+        return MemberSuspension.pause(owner, { kind: "method-inventory", request, key: constraint.key, method },
           { kind: "contribution", occurrence: constraint.occurrence, key: input.contribution.key, result: constraint.result,
             checkedRead: null }, input.origin);
       }

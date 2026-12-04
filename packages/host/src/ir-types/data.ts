@@ -379,6 +379,10 @@ export interface MemberTypeRequest {
   readonly access: MemberTypeAccess;
 }
 
+export type CheckedMemberRead = MemberTypeRequest & { readonly member: CheckedMemberSelector; readonly access: "read" };
+
+export type MemberInventoryRequest = TyId | CheckedMemberRead;
+
 export type MemberTypes =
   | { readonly access: "read"; readonly read: TyId | null }
   | { readonly access: "write"; readonly write: TyId | null }

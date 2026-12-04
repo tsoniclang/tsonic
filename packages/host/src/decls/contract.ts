@@ -1,6 +1,6 @@
 import type { Cause, Diagnostic, Result, UnitDiagnostic, UnitRef, UnitRequest, UnitResult, UnitValue } from "../diag/contract.js";
 import type { BodyId, DefId, DefinitionPath, ModuleId, NodeRef, Origin, SourceNodeRef, TyId } from "../ids/contract.js";
-import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
+import type { BindingScope, BodyInstance, CheckedInterfaceDescription, CheckedMemberSelector, ClassDescriptionOf, ConstantReference, ConstValue, DeclaredMemberArms, MemberInventory, MemberInventoryRequest, MemberKey, MemberTypeRequest, MemberTypes, SelectedNativeFacts, Signature, SignatureRequest, TypeEvidence, TypeExpansionLimits, TypeInterner, TypeProductionRequest, TypePublicationStop, TypePublicationWork, TypeTable, TypeTerm } from "../ir-types/contract.js";
 import type { CheckedPhase, CheckedTypingCuts, EnumDeclaration, ForOfStatement, HirDeclarationScopes, HirModule, HirNode, SyntaxKind } from "../ir-hir/contract.js";
 import type { AccessorArmRequest, ClassHeritage, ClassHeritageRequest, InferenceGroup, InferredPartRequest, InferredPartType, IteratorCallRequest, IteratorResultRequest, MemberTypeAnswer, MemberTypeNeed, PlacedSignature, QualifiedAccessorArm, QualifiedIteratorCall, SignaturePlacement, TypePatternMatchOutcome,
   TypeProductionAnswer, TypeProductionNeed } from "../ir-infer/contract.js";
@@ -223,7 +223,7 @@ export type ErrorSignature = (deps: DeclsDeps, request: SignatureRequest, cause:
 
 export type PlaceSignature = (deps: DeclsDeps, placement: SignaturePlacement, unit: UnitRequest, cuts: CheckedTypingCuts) => DeclsStep<PlacedSignature, never>;
 
-export type MembersOf = (deps: DeclsDeps, type: TyId) => Step<UnitResult<MemberInventory>, never, never, Diagnostic>;
+export type MembersOf = (deps: DeclsDeps, request: MemberInventoryRequest) => Step<UnitResult<MemberInventory>, never, never, Diagnostic>;
 
 export type MemberTypeOf = (deps: DeclsDeps, request: MemberTypeRequest) => DeclsStep<MemberTypes, never>;
 

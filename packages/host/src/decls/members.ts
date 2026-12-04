@@ -3,8 +3,8 @@ import type { DefId, NodeId, SigId, TyId } from "../ids/contract.js";
 import { admitTypePublicationStep, compareAdmittedMemberKeys, compareIndexSignatures, internType, memberTypeRequestData, projectBindingScope,
   readSignature, readType, refuseTypeConstruction, rigidBindings, signatureRequestData,
   substitute, substituteSignature, typePublicationRefusalOf, verifyBindings, viewTypes } from "../ir-types/index.js";
-import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, ConstructorCorrespondence,
-  Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypes, MemberUnavailableReason,
+import type { AccessorCorrespondence, BindingVector, CheckedClassDescription, CheckedInterfaceDescription, CheckedMemberSelector, ConstructorCorrespondence,
+  DeclaredMemberArms, Member, MemberInventory, MemberInventoryEntry, MemberKey, MemberOrigin, MemberTypeAccess, MemberTypeRequest, MemberTypes, MemberUnavailableReason,
   Signature, SignatureRequest, TypeBinding, TypePublicationStop, TypeTerm } from "../ir-types/contract.js";
 import type { HirCallableEndpoint, HirNode } from "../ir-hir/contract.js";
 import { checkedMemberKeyOf } from "../ir-hir/index.js";
@@ -489,10 +489,8 @@ function describeInventory(deps: DeclsDeps, receiver: TyId, term: Pick<MemberInv
   return { ...term, receiver, accessors, constructors, completeness: { kind: "complete" } };
 }
 
-function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, unit: UnitRequest): Result<MemberInventory> {
-  const selected = descriptionBindings(deps, receiver, term, unit);
-  if (selected.kind === "refused") return selected;
-  const { description: { recipe }, bindings } = selected.value;
+function appliedInventory(deps: DeclsDeps, receiver: TyId, selected: BoundDescription, unit: UnitRequest): Result<MemberInventory> {
+  const { description: { recipe }, bindings } = selected;
   const rows = recipe.inventory(unit);
   if (rows.kind === "refused") return rows;
   const row = rows.value;
@@ -520,9 +518,15 @@ function nominalInventory(deps: DeclsDeps, receiver: TyId, term: NominalType, un
   return ready(describeInventory(deps, receiver, { members: row.members, indexes, calls, constructs }, unit, constructors));
 }
 
-export const membersOf: MembersOf = (deps, receiver) => {
+export const membersOf: MembersOf = (deps, request) => {
   const prior = typePublicationRefusalOf(deps.typeWork);
   if (prior?.kind === "refused") return settle(prior);
+  if (typeof request !== "number") {
+    const unit: UnitRequest = { query: "membersOf", key: memberTypeRequestData(request) };
+    return settle(withCheckedArrayMember(deps, request, request.member, unit,
+      selected => appliedInventory(deps, request.receiver, selected, unit)));
+  }
+  const receiver = request;
   const term = readType(deps.types, receiver);
   const unit: UnitRequest = { query: "membersOf", key: receiver };
   const open = (reason: MemberUnavailableReason): MemberInventory => ({ receiver, members: [], indexes: [], calls: [],
@@ -533,9 +537,10 @@ export const membersOf: MembersOf = (deps, receiver) => {
     inventory = open({ kind: "dynamic" });
   else if (term.kind === "source-environment") inventory = { receiver, members: term.members, indexes: [], calls: [],
     constructs: [], accessors: [], constructors: [], completeness: { kind: "complete" } };
-  else if (term.kind === "merged-interface" || term.kind === "declared" || term.kind === "self")
-    return settle(nominalInventory(deps, receiver, term, unit));
-  else if (term.kind === "shape" || term.kind === "callable") {
+  else if (term.kind === "merged-interface" || term.kind === "declared" || term.kind === "self") {
+    const selected = descriptionBindings(deps, receiver, term, unit);
+    return settle(selected.kind === "refused" ? selected : appliedInventory(deps, receiver, selected.value, unit));
+  } else if (term.kind === "shape" || term.kind === "callable") {
     const members = term.kind === "shape" ? term.members.map(member => ({ key: member.key, origins: member.origins,
       readOrigins: member.readOrigins, writeOrigins: member.writeOrigins, kind: member.kind,
       optional: member.optional, readonly: member.readonly })) : [];
@@ -564,43 +569,47 @@ function requireProperty(member: MemberInventoryEntry): void {
     throw new TypeError("decls: memberTypeOf requires the retained type producer for this member kind");
 }
 
+function withCheckedArrayMember<Value>(deps: DeclsDeps, request: MemberTypeRequest, selector: CheckedMemberSelector,
+  unit: UnitRequest, finish: (selection: BoundDescription, arms: DeclaredMemberArms) => Result<Value>): Result<Value> {
+  const stop = admitTypePublicationStep(deps.typeWork);
+  if (stop !== null) return refuseTypeConstruction(deps.typeWork, stop, selector.origin, unit);
+  const answer = deps.checkedArrayMemberOf(selector, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
+  if (answer.kind === "resource-limit") return refuseTypeConstruction(deps.typeWork, answer, selector.origin, unit);
+  if (answer.kind !== "complete")
+    throw new TypeError("decls: a selected native member requires its actual qualified checked selection");
+  const { occurrence, receiver, arms, carrier } = answer.value;
+  if (occurrence.body !== selector.occurrence.body || occurrence.node !== selector.occurrence.node
+    || receiver.body !== selector.receiver.body || receiver.node !== selector.receiver.node || carrier !== request.receiver
+    || arms.access !== request.access || (arms.access === "write" ? arms.write : arms.read) !== selector.declaration)
+    throw new TypeError("decls: a selected native member cannot borrow a crossed receiver, selection or role");
+  const check = admitTypePublicationStep(deps.typeWork);
+  if (check !== null) return refuseTypeConstruction(deps.typeWork, check, selector.origin, unit);
+  const { element, readonly } = answer.value;
+  const term = readType(deps.types, carrier);
+  if (term.kind !== "array" || term.readonly !== readonly || term.element !== element)
+    throw new TypeError("decls: a selected native member must match its actual verified receiver application");
+  const group = admitTypePublicationStep(deps.typeWork);
+  if (group !== null) return refuseTypeConstruction(deps.typeWork, group, selector.origin, unit);
+  const description = answer.value.description;
+  const selected = bindInterfaceSlots(description, position => position === 0 ? element : undefined, () => {
+    const stopped = admitTypePublicationStep(deps.typeWork);
+    return stopped === null ? null : refuseTypeConstruction(deps.typeWork, stopped, selector.origin, unit);
+  });
+  return selected.kind === "refused" ? selected : finish(selected.value, arms);
+}
+
 export const memberTypeOf: MemberTypeOf = (deps, request) => {
   const prior = typePublicationRefusalOf(deps.typeWork);
   if (prior?.kind === "refused") return settle(prior);
   const unit: UnitRequest = { query: "memberTypeOf", key: memberTypeRequestData(request) };
   const selector = request.member;
-  if (typeof selector !== "number") {
-    const stop = admitTypePublicationStep(deps.typeWork);
-    if (stop !== null) return settle(refuseTypeConstruction(deps.typeWork, stop, selector.origin, unit));
-    const answer = deps.checkedArrayMemberOf(selector, (work, records) => admitTypePublicationStep(deps.typeWork, work, records));
-    if (answer.kind === "resource-limit") return settle(refuseTypeConstruction(deps.typeWork, answer, selector.origin, unit));
-    if (answer.kind !== "complete")
-      throw new TypeError("decls: a selected native member requires its actual qualified checked selection");
-    const { occurrence, receiver, arms, carrier } = answer.value;
-    if (occurrence.body !== selector.occurrence.body || occurrence.node !== selector.occurrence.node
-      || receiver.body !== selector.receiver.body || receiver.node !== selector.receiver.node || carrier !== request.receiver
-      || arms.access !== request.access || (arms.access === "write" ? arms.write : arms.read) !== selector.declaration)
-      throw new TypeError("decls: a selected native member cannot borrow a crossed receiver, selection or role");
-    const check = admitTypePublicationStep(deps.typeWork);
-    if (check !== null) return settle(refuseTypeConstruction(deps.typeWork, check, selector.origin, unit));
-    const { element, readonly } = answer.value;
-    const term = readType(deps.types, carrier);
-    if (term.kind !== "array" || term.readonly !== readonly || term.element !== element)
-      throw new TypeError("decls: a selected native member must match its actual verified receiver application");
-    const group = admitTypePublicationStep(deps.typeWork);
-    if (group !== null) return settle(refuseTypeConstruction(deps.typeWork, group, selector.origin, unit));
-    const description = answer.value.description;
-    const selected = bindInterfaceSlots(description, position => position === 0 ? element : undefined, () => {
-      const stopped = admitTypePublicationStep(deps.typeWork);
-      return stopped === null ? null : refuseTypeConstruction(deps.typeWork, stopped, selector.origin, unit);
-    });
-    if (selected.kind === "refused") return settle(selected);
-    const values = selected.value.description.recipe.member(unit, arms, request.access);
-    if (values.kind === "refused") return settle(values);
+  if (typeof selector !== "number") return settle(withCheckedArrayMember(deps, request, selector, unit, (selected, arms) => {
+    const values = selected.description.recipe.member(unit, arms, request.access);
+    if (values.kind === "refused") return values;
     if (values.value.access !== request.access)
       throw new TypeError("decls: a selected native member must retain its exact requested access");
-    return settle(bindMemberValues(deps, values.value, selected.value, unit));
-  }
+    return bindMemberValues(deps, values.value, selected, unit);
+  }));
   const receiver = readType(deps.types, request.receiver);
   if (receiver.kind === "merged-interface" || receiver.kind === "declared" || receiver.kind === "self") {
     const selected = descriptionBindings(deps, request.receiver, receiver, unit);

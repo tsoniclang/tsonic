@@ -87,7 +87,7 @@ function indexedSelection(deps: DeclsDeps, site: Site, deferredType: TyId, recei
   if (keys.length > 1) keys.sort(compareMemberKeys);
   const { root, origin, unit } = site;
   return { kind: "paused", paused: { root, origin, unit, kind: "inventory", receiver, keys },
-    requests: [{ kind: "membersOf", receiver }], earned: [] };
+    requests: [{ kind: "membersOf", request: receiver }], earned: [] };
 }
 
 function indexedMember(site: Site, requests: readonly MemberTypeRequest[], next: number,
@@ -228,7 +228,7 @@ export const produceType: ProduceType = (deps, request, operator, unit, match) =
     const receiver = projection.source;
     if (deferred(readType(deps.types, receiver))) return complete(site, type, { kind: "dynamic" });
     return { kind: "paused", paused: { ...site, kind: "keys", receiver },
-      requests: [{ kind: "membersOf", receiver }], earned: [] };
+      requests: [{ kind: "membersOf", request: receiver }], earned: [] };
   }
   if (projection.projection.kind === "conditional") {
     const conditional = projection.projection;
@@ -272,7 +272,7 @@ export const resumeProduceType: ResumeProduceType = (deps, paused, answers) => {
     return indexedSelection(deps, paused, paused.projection, paused.receiver, term);
   }
   if (paused.kind === "inventory" || paused.kind === "keys") {
-    if (answer.kind !== "membersOf" || answer.value.receiver !== paused.receiver)
+    if (answer.kind !== "membersOf" || answer.request !== paused.receiver || answer.value.receiver !== paused.receiver)
       return fail("Type production requires the completed inventory of its actual receiver.");
     if (answer.value.completeness.kind !== "complete")
       return unavailable(paused, paused.kind === "keys" ? "Keyof does not have a complete finite property inventory."

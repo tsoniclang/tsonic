@@ -680,6 +680,12 @@ test("native member type demand follows both actual Checked occurrences and thei
   assert.notDeepEqual(types.memberTypeRequestData(left), types.memberTypeRequestData(right));
   assert.equal(new Set(selected.map(row => ids.encodeKey(types.memberTypeRequestData(row.request)))).size, 4);
   for (const { node, request } of selected) {
+    const inventory = declarations.membersOf(deps, request).value;
+    assert.equal(inventory.kind, "ok");
+    assert.equal(inventory.value.receiver, request.receiver);
+    const entry = inventory.value.members.find(row => row.readOrigins.some(origin => origin.declaration === request.member.declaration));
+    assert.equal(entry.key.value, node.name.text);
+    assert.equal(entry.kind, node.name.text === "marker" ? "property" : "method");
     const choice = declarations.memberTypeOf(deps, request);
     assert.equal(choice.kind, "done");
     assert.equal(choice.value.kind, "ok");
@@ -713,6 +719,13 @@ test("native member type demand follows both actual Checked occurrences and thei
     } };
   } };
   assert.throws(() => declarations.memberTypeOf(crossed, left), /crossed receiver, selection or role/u);
+  assert.throws(() => declarations.membersOf(crossed, left), /crossed receiver, selection or role/u);
+  const coldWork = types.createTypePublicationWork({ maximumWork: 0, maximumCreatedRecords: 10000 });
+  const coldDeps = { ...deps, typeWork: coldWork, checkedArrayMemberOf: () => assert.fail("stopped inventory opens no selection") };
+  const stoppedInventory = declarations.membersOf(coldDeps, left).value;
+  assert.equal(stoppedInventory.kind, "refused");
+  assert.equal(stoppedInventory === types.typePublicationRefusalOf(coldWork), true);
+  assert.equal(declarations.membersOf(coldDeps, right).value === stoppedInventory, true);
   assert.throws(() => declarations.memberTypeOf(deps, { ...left, access: "write" }), /crossed receiver, selection or role/u);
   assert.throws(() => declarations.memberTypeOf(deps, { ...left, member: 0 }), /actual retained typed member inventory/u);
 
@@ -759,10 +772,16 @@ test("native member type demand follows both actual Checked occurrences and thei
     bindingScopeOf: liveInference.bindingScopeOf, verification: () => assert.fail("No solve during an independent member type demand") });
   const database = createDatabase(base, input.limits.query, () => assert.fail("No recursive member type demand"), "recorded");
   const memberQuery = registered.queries.memberTypeOf;
+  const inventoryQuery = registered.queries.membersOf;
   const exactCopy = request => ({ ...request, member: { ...request.member, occurrence: { ...request.member.occurrence },
     receiver: { ...request.member.receiver } } });
   const live = [0, 1].map(index => nativeRequest(liveDeclarations, input.snapshot.entryPoint, index));
   for (const { request } of live) {
+    const inventory = database.run(inventoryQuery, request);
+    assert.equal(inventory.kind, "completed");
+    assert.equal(database.run(inventoryQuery, exactCopy(request)).value === inventory.value, true);
+    assert.deepEqual(database.errorOf({ request: { query: "membersOf", key: types.memberTypeRequestData(request) },
+      position: { kind: "result" } }), { kind: "completed", error: null });
     const first = database.run(memberQuery, request);
     assert.equal(first.kind, "completed");
     const warm = database.run(memberQuery, exactCopy(request));
@@ -771,6 +790,8 @@ test("native member type demand follows both actual Checked occurrences and thei
   }
   const starts = database.trace().filter(row => row.kind === "start" && row.fact.query === "memberTypeOf");
   assert.deepEqual(starts.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
+  const inventories = database.trace().filter(row => row.kind === "start" && row.fact.query === "membersOf");
+  assert.deepEqual(inventories.map(row => row.fact.key), live.map(row => types.memberTypeRequestData(row.request)));
   const completed = live.map(({ request }) => {
     const value = database.run(memberQuery, request).value;
     const origin = { request: { query: "memberTypeOf", key: types.memberTypeRequestData(request) }, position: { kind: "result" } };

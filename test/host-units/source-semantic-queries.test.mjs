@@ -4502,7 +4502,7 @@ test("actual selected member constraints retain their checked origins and distin
     storage: { field: storage, bindings: scoped.value }, checkedRead: null, method: null };
   const awaitingInventory = scheme.evaluate(evaluation);
   assert.equal(awaitingInventory.kind, "paused");
-  assert.deepEqual(awaitingInventory.requests, [{ kind: "membersOf", receiver: member.receiver }]);
+  assert.deepEqual(awaitingInventory.requests, [{ kind: "membersOf", request: member.receiver }]);
   assert.deepEqual(awaitingInventory.earned, []);
   assert.throws(() => scheme.evaluate({ ...evaluation, evidence: [...evidence].reverse() }),
     /evidence of type position 0/);
@@ -5551,6 +5551,66 @@ test("the authored virtual slot lowers with its actual place and never a direct 
   assert.equal(mir.verifyMir(decoded.value, context).violations.some(row => row.rule === "operation-selected"), true);
 });
 
+test("an authored array method reaches call selection with its qualified member inventory", async tester => {
+  const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
+  const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
+  const text = "export function run(values:boolean[]):boolean { return values.take(); }";
+  const input = analysisInput(fixture, "sdk-minimal", text, ["run"]);
+  const snapshot = fixture.projectSnapshot({ sourceFiles: { "main.ts": text }, externalEntries: input.snapshot.contributions.externalEntries,
+    libraries: [{ name: "lib.es5.d.ts", text: fixture.sdk.barebonesLibContent +
+      " interface Array<T> { take():T; unused(value:T):T; }" }] });
+  const create = wiring.rules.createRuleTable;
+  const originalInventory = wiring.decls.membersOf;
+  const originalType = wiring.decls.memberTypeOf;
+  const demands = [];
+  const reachedCall = new Error("The real call contribution received the qualified method.");
+  let selection;
+  let completed;
+  tester.mock.method(wiring.decls, "membersOf", (deps, request) => {
+    assert.equal(typeof request, "object", "the native array carrier cannot provide a declaration inventory");
+    demands.push(request);
+    return originalInventory(deps, request);
+  });
+  tester.mock.method(wiring.decls, "memberTypeOf", (deps, request) => {
+    demands.push(request);
+    return originalType(deps, request);
+  });
+  tester.mock.method(wiring.rules, "createRuleTable", deps => {
+    const rules = create(deps);
+    const { call, member } = rules.constraints;
+    return { ...rules, constraints: { ...rules.constraints, member: { ...member, evaluate: (evaluation, work) => {
+      selection = evaluation;
+      return member.evaluate(evaluation, work);
+    } }, call: { ...call, evaluate: evaluation => {
+      assert.equal(completed.location.kind, "method");
+      assert.deepEqual(completed.location.call, evaluation.constraint.occurrence);
+      assert.equal(completed.primary, selection.method.declaration);
+      const type = fixture.types.readType(deps.types, completed.read);
+      const [signature] = type.calls;
+      const selected = evaluation.candidates.find(row => row.id === evaluation.constraint.application.candidates).candidates[0];
+      const result = fixture.types.readSignature(deps.types, signature).result;
+      assert.equal(result, fixture.types.readSignature(deps.types, selected.endpoints.value.apiSignature).result);
+      assert.deepEqual(fixture.types.readType(deps.types, result), { kind: "primitive", primitive: "bool" });
+      throw reachedCall;
+    } } }, resumeMember: (paused, answers, work) => {
+      const step = rules.resumeMember(paused, answers, work);
+      if (step.kind === "done") {
+        assert.equal(step.value.kind, "ok");
+        completed = step.value.value.value.decision.member;
+      }
+      return step;
+    } };
+  });
+  assert.throws(() => analyzeHostProgram({ ...input, snapshot }), error => error === reachedCall);
+  assert.equal(demands.length, 2);
+  assert.equal(demands[0] === demands[1], true);
+  assert.equal(demands[0].access, "read");
+  assert.equal(demands[0].receiver, selection.constraint.receiver);
+  assert.deepEqual(demands[0].member.occurrence, selection.constraint.occurrence);
+  assert.deepEqual(demands[0].member.receiver, selection.evidence[0].value.component.value);
+  assert.equal(demands[0].member.declaration, selection.method.declaration);
+});
+
 test("an authored method designator earns its actual member inventory and bound type before call selection", async tester => {
   const { analysisInput } = await import("./fixtures/front/analysis-input.mjs");
   const { analyzeHostProgram } = await import("../../packages/host/dist/pipeline/index.js");
@@ -5642,7 +5702,7 @@ test("an authored method designator earns its actual member inventory and bound 
     const account = unlimited();
     const paused = first(account).paused;
     const members = inventory.members.map((row, position) => position === ordinal ? changed : row);
-    assert.throws(() => rules.resumeMember(paused, [{ kind: "membersOf", value: { ...inventory, members } }],
+    assert.throws(() => rules.resumeMember(paused, [{ kind: "membersOf", request: inventory.receiver, value: { ...inventory, members } }],
       { ...work, typeWork: account }), /actual required method inventory entry|original callable declaration/u);
   }
   const ample = unlimited();
@@ -5746,9 +5806,9 @@ test("the owning solve resumes the exact member contribution once and rejects cr
   assert.equal(first.kind, "paused");
   assert.equal(first.paused.kind, "member");
   assert.equal(first.requests[0].kind, "membersOf");
-  const source = program.database.run(program.queries.membersOf, first.requests[0].receiver);
+  const source = program.database.run(program.queries.membersOf, first.requests[0].request);
   assert.equal(source.kind, "completed");
-  const supplied = { kind: "membersOf", value: source.value };
+  const supplied = { kind: "membersOf", request: first.requests[0].request, value: source.value };
   const foreignRules = wiring.rules.createRuleTable(program.rulesDeps);
   assert.notEqual(typeof rulesPause, "function");
   assert.equal(Object.hasOwn(rulesPause, "state"), false);
@@ -5841,10 +5901,11 @@ test("successive checked member contributions resume the same solver cursor with
     assert.equal(step.paused.kind, "member");
     assert.deepEqual(step.paused.occurrence, { body: source.body, node: expression.id });
     assert.equal(step.requests[0].kind, "membersOf");
-    const found = program.database.run(program.queries.membersOf, step.requests[0].receiver);
+    const demand = step.requests[0].request;
+    const found = program.database.run(program.queries.membersOf, demand);
     assert.equal(found.kind, "completed");
     const inventoryPause = step.paused;
-    step = wiring.infer.resumeSolveGroup(inputs, inventoryPause, [{ kind: "membersOf", value: found.value }]);
+    step = wiring.infer.resumeSolveGroup(inputs, inventoryPause, [{ kind: "membersOf", request: demand, value: found.value }]);
     assert.throws(() => wiring.infer.resumeSolveGroup(inputs, inventoryPause, []), /active member contribution once/);
     assert.equal(step.kind, "paused");
     const request = step.requests[0].request;

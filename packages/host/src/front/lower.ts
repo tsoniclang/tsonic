@@ -882,7 +882,7 @@ function expression(lowering: Lowering, node: Hir.Expression<Syntax>): Hir.Expre
 function retainArrayMember(lowering: Lowering, node: Hir.PropertyAccessExpression<Checked> | Hir.ElementAccessExpression<Checked>,
   selected: RawPropertyUse, form: RawTypeForm | null, readOrigins: readonly MemberOrigin[],
   writeOrigins: readonly MemberOrigin[]): ConversionResult<void> {
-  if (selected.callCallee || selected.nativeExtent !== null || form === null
+  if (selected.nativeExtent !== null || form === null
     || (form.kind !== "declared" && form.kind !== "merged-interface-dependency") || form.nativeArrayReadonly === null)
     return { kind: "complete", value: undefined };
   const prior = admitTypePublicationStep(lowering.typeWork, 1, lowering.nativeArraySelections === null ? 4 : 3);
