@@ -144,7 +144,8 @@ export function verifyArrayInitialization(body: MirBody, nodes: ReadonlyMap<Node
       const target = call.callee.kind === "construction" && call.tir.body === body.body
         ? classConstructionOf(findSourceNode(nodes, call.tir.node)?.node)?.decision.target : undefined;
       const mapping = call.callee.kind === "construction" ? target?.kind === "declared" ? target.parameters.at(-1) : undefined
-        : (call.callee.kind === "virtual" ? call.callee.slot.decision : call.callee.resolution.decision).parameters.at(-1);
+        : call.callee.kind === "accessor" ? undefined
+          : (call.callee.kind === "virtual" ? call.callee.slot.decision : call.callee.resolution.decision).parameters.at(-1);
       if (mapping?.kind === "array-rest") {
         if (!admitWork(meter, 1)) return [];
         const actual = call.arguments[mapping.parameter];

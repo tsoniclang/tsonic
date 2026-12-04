@@ -85,7 +85,7 @@ const UNIT = { request: { query: "mirBody", key: ["unit"] }, position: { kind: "
 // The coverage gate: every runtime file of lower-mir at 100% of lines, branches and functions over this bank and the
 // case modules it loads; the type-only contract is not applicable.
 const repository = fileURLToPath(new URL("../../", import.meta.url));
-const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "array-initialization", "class-construction"]
+const runtimeFiles = ["index", "lower", "state", "model", "operands", "control", "condition", "calls", "bindings", "accessors", "array-initialization", "class-construction"]
   .map(name => resolve(repository, `packages/host/dist/lower-mir/${name}.js`));
 const session = new Session();
 const post = (method, parameters = {}) => new Promise((done, reject) => {
@@ -1194,7 +1194,7 @@ test("direct field lowering does not replace a check or accessor selection", () 
   for (const [name, selected, message] of [
     ["checked", withFieldLocation({ kind: "data", check: { kind: "required", failure: "unwind" }, receiver: "in-place" }), /selected checked field read/],
     ["checked-reference", withFieldLocation({ kind: "data", check: { kind: "required", failure: "abort" }, receiver: "by-reference" }), /selected checked field read/],
-    ["accessor", withFieldLocation({ kind: "accessor" }), /selected accessor invocation/],
+    ["accessor-without-arm", withFieldLocation({ kind: "accessor" }), /an accessor requires its actual selected invocation arm/],
     ["deferred", { kind: "deferred", deferred: null }, /deferred member read/],
   ]) {
     const program = make(name, b => b.property(b.id("box", 0, directBox), "flag", b.read(T.bool, selected)));

@@ -2,10 +2,12 @@ import type { NodeRef } from "../ids/contract.js";
 import type { Execution } from "../ir-types/contract.js";
 import type { SummaryKey } from "./relations-data.js";
 
+export type DeclaredExecutionRole = "call" | "getter" | "setter";
+
 export interface ExecutionDependency {
   readonly dependent: Execution;
   readonly at: NodeRef;
-  readonly reason: "call" | "getter" | "setter" | "constructor" | "initializer" | "activation" | "dispatch" | "protocol";
+  readonly reason: DeclaredExecutionRole | "constructor" | "initializer" | "activation" | "dispatch" | "protocol";
   readonly target: SummaryKey;
 }
 

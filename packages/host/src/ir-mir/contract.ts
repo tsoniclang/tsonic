@@ -13,10 +13,11 @@ import type {
   TyId,
 } from "../ids/contract.js";
 import type {
-  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
+  ArtifactBindings, BindingVector, BodyEntrySelection, BodyInstance, ClassDispatchRole, ConstantReference, LiteralValue, PassingMode, PlacePassingMode, SelectedNativeFacts, TypeTable,
 } from "../ir-types/contract.js";
 import type { InferenceDeclaration, LogicalCapture, NativeArrayPlan } from "../ir-infer/contract.js";
-import type { MemberSelection, ResolvedCallee, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { HirCallableEndpoint } from "../ir-hir/contract.js";
+import type { MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
 
 export interface MirSite {
   readonly origin: Origin;
@@ -234,12 +235,22 @@ export type MirCallArgument =
   | { readonly kind: "place"; readonly passing: PlacePassingMode; readonly place: PlaceId }
   | { readonly kind: "omitted" };
 
+export interface MirAccessorCallee {
+  readonly kind: "accessor";
+  readonly role: "getter" | "setter";
+  readonly endpoint: HirCallableEndpoint;
+  readonly application: TirAccessorApplication;
+}
+
 export type MirCallee =
   | { readonly kind: "direct"; readonly resolution: ResolvedCallee }
   | { readonly kind: "indirect"; readonly operand: MirOperand; readonly resolution: ResolvedCallee }
   | { readonly kind: "virtual"; readonly slot: TirVirtualCallee }
+  | MirAccessorCallee
   | { readonly kind: "construction"; readonly placement: number; readonly execution: BodyEntrySelection }
   | { readonly kind: "body"; readonly instance: BodyInstance; readonly captures: readonly MirClosureCapture[] };
+
+export type MirDispatchRoleOf = (callee: MirCallee) => ClassDispatchRole | null;
 
 // Execution events and the record that stands for each (graph law 5). An event belongs to its actual subject, edge
 // or protocol step, and has one representation:
@@ -411,6 +422,7 @@ export type MirRule =
   | "call-arguments-total"
   | "argument-passing-exact"
   | "call-destination-type"
+  | "accessor-path-exact"
   | "exception-destination-type"
   | "completion-selector-total"
   | "storage-live-before-use"
@@ -488,6 +500,7 @@ export interface MirCopyOps<Stop extends object, Failure extends MirCopyRefusal<
   readonly operation: (value: TypedOperation, at: string) => MirCopyResult<TypedOperation, Failure>;
   readonly callee: (value: ResolvedCallee) => MirCopyResult<ResolvedCallee, Failure>;
   readonly virtualCallee: (value: TirVirtualCallee) => MirCopyResult<TirVirtualCallee, Failure>;
+  readonly accessorCallee: (value: MirAccessorCallee) => MirCopyResult<MirAccessorCallee, Failure>;
 }
 export type MirConstantOf = (prior: ConstId) => ConstId;
 export interface MirConstantImage {

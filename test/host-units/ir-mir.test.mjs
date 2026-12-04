@@ -241,7 +241,7 @@ const repository = fileURLToPath(new URL("../../", import.meta.url));
 const tooling = process.env.TSONIC_HOST_TOOLING_ROOT ?? repository;
 const quarantineRoots = JSON.parse(readFileSync(resolve(repository, "test/architecture/quarantine/areas.json"), "utf8")).areas.map(area => area.directory);
 const names = ["index", "print", "parse", "verify", "verify-control", "verify-laws", "verify-storage", "verify-types", "local-ownership", "text", "text-decisions",
-  "completion", "constant-projection", "project-values", "verify-array-initialization", "verify-departure", "storage-exposures"];
+  "completion", "constant-projection", "project-values", "verify-accessors", "verify-array-initialization", "verify-departure", "storage-exposures"];
 const runtimeFiles = names.map(name => resolve(repository, `packages/host/dist/ir-mir/${name}.js`));
 const sourceFiles = [...names, "contract"].map(name => `packages/host/src/ir-mir/${name}.ts`);
 const evidenceDirectory = resolve(repository, ".analysis/20261111-f-ir-mir/unit-proof");
@@ -671,7 +671,7 @@ for (const level of ["function", "verifier"]) for (const name of readdirSync(res
 }
 
 test("MIR public index has exactly the current wire, verification and projection ports", () => {
-  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "parseMir", "prepareMirExecutionGraph",
+  same(Object.keys(product).sort(), ["constantKeyOfMir", "createMirArrayPlanCodec", "hasMirValueReadAt", "isMirCompletionControl", "localOwnershipOfMir", "mirDispatchRoleOf", "parseMir", "prepareMirExecutionGraph",
     "printMir", "projectMirConstantKey", "projectMirConstantOrdinals", "projectMirValues", "transferMirCompletion", "verifyMir", "visitMirControlEdges",
     "visitMirStorageExposures"],
   "exact public value inventory");

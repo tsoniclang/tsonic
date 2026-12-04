@@ -5,6 +5,7 @@ import { requirePresent, resourceLimitDiagnostic, throwInvariant } from "../../d
 import type { AppliedSummary, BoundInitializationRow, CaptureBinding, CaptureLocation, MirPoint, Producer, RelationalArena, Summary, SummaryApplicationInput, SummaryKey, ValueEntryBinding } from "../../ir-facts/contract.js";
 import { admitArtifactIdentity, admitSummaryIdentity, applySummary, bindInitialization, summaryKey } from "../../ir-facts/index.js";
 import type { MirBody, MirOperand, MirTerminator } from "../../ir-mir/contract.js";
+import { mirDispatchRoleOf } from "../../ir-mir/index.js";
 import type { LocalId, NodeRef, OriginsId, PlaceId, ProjectionPathId, ValueContextId } from "../../ids/contract.js";
 import { valueContextId } from "../../ids/index.js";
 import type { BodyInstance, Signature } from "../../ir-types/contract.js";
@@ -45,7 +46,8 @@ export function bindIncomingValue<State>(project: ReadAppliedValue<State>, state
     const place = capture.place;
     return resolve(readCapture(place), place);
   }
-  if (producer.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction" || call.callee.kind === "virtual"))
+  if (producer.kind === "parameter" && (call.callee.kind === "direct" || call.callee.kind === "construction"
+    || call.callee.kind === "virtual" || call.callee.kind === "accessor"))
     return readParameter(producer.index, resolve);
   if (producer.kind === "receiver" && hasPhysicalReceiver(call))
     return resolve(receiver ?? frontier(call, "An incoming receiver requires the actual construction reference."), receiverPlace);
@@ -110,7 +112,7 @@ export function callReceiverOrigins(deps: BodyRoundDeps, operation: Call,
 }
 
 export function hasPhysicalReceiver(operation: Call): boolean {
-  return operation.callee.kind === "construction" || operation.callee.kind === "virtual"
+  return operation.callee.kind === "construction" || operation.callee.kind === "virtual" || operation.callee.kind === "accessor"
     || operation.callee.kind === "body" && operation.receiver !== null;
 }
 
@@ -122,24 +124,26 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   const admission = chargeWork(deps.account, 1) ?? chargeResultEntries(deps.account, 3);
   if (admission !== null) return admission;
   const callee = operation.callee;
-  const dispatch = callee.kind === "virtual" ? deps.dispatchAt(operation.tir, "method") : null;
+  const role = mirDispatchRoleOf(callee);
+  const dispatch = role === null ? null : deps.dispatchAt(operation.tir, role);
   if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
   const virtual = dispatch?.value ?? null;
-  if (callee.kind === "virtual" && virtual === null)
-    return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of a virtual call.");
-  const declaredCallee = callee.kind === "direct" && callee.resolution.activation === null
-    && callee.resolution.decision.activation === null ? callee : null;
-  const instance = declaredCallee === null ? virtual?.execution.instance ?? callInstance(operation) : null;
+  if (role !== null && virtual === null)
+    return frontier(operation, "BodyAnalysis requires the actual applied implementation and receiver effects of the selected dispatch.");
+  const declaredEndpoint = callee.kind === "direct" && callee.resolution.activation === null
+    && callee.resolution.decision.activation === null ? callee.resolution.decision.api
+    : callee.kind === "accessor" && callee.endpoint.role === "api-signature" ? callee.endpoint : null;
+  const instance = declaredEndpoint === null ? virtual?.execution.instance ?? callInstance(operation) : null;
   let declared: ReturnType<BodyRoundDeps["declaredAt"]> = null;
-  if (declaredCallee !== null) {
+  if (declaredEndpoint !== null) {
     const read = chargeWork(deps.account, 1);
     if (read !== null) return read;
-    declared = deps.declaredAt(operation.tir);
+    declared = deps.declaredAt(operation.tir, callee.kind === "accessor" ? callee.role : "call");
     const stopped = accountFailure(deps.account);
     if (stopped !== null) return stopped;
-    if (declared === null || declaredCallee.resolution.decision.api.role !== "api-signature"
+    if (declared === null || declaredEndpoint.role !== "api-signature"
       || declared.execution.request.endpoint !== "api-signature"
-      || declared.execution.request.definition !== declaredCallee.resolution.decision.api.declaration)
+      || declared.execution.request.definition !== declaredEndpoint.declaration)
       return frontier(operation, "BodyAnalysis requires the actual selected argument, receiver and capture transport for this call.");
   }
   if (operation.callee.kind === "body") for (let index = 0; index < operation.callee.captures.length; index += 1) {
@@ -215,6 +219,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "A construction call retains the actual constructor entry and provided count.");
   if (virtual !== null && virtual.execution.provided !== provided)
     return frontier(operation, "A virtual call retains the actual reached implementation entry and provided count.");
+  if (callee.kind === "accessor" && provided !== (callee.role === "getter" ? 0 : 1))
+    return frontier(operation, "An accessor retains its actual role and provided value count.");
   let key: SummaryKey;
   if (declared !== null) key = declared;
   else if (virtual !== null) key = { kind: "body", execution: virtual.execution };
@@ -227,11 +233,13 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
   else return frontier(operation, "A body call retains its actual selected instance.");
   const identity = admitSummaryIdentity(key, deps.account);
   if (identity !== null) return identity;
-  if (declaredCallee !== null && key.kind === "declared") {
+  if (declaredEndpoint !== null && key.kind === "declared") {
     const { request } = key.execution;
     if (key.execution.provided !== provided || request.bindings.kind !== "instantiated")
       return frontier(operation, "A declared call retains its actual selected binding environment and provided entry.");
-    const bindings = declaredCallee.resolution.decision.implementationBindings;
+    const bindings = callee.kind === "accessor" ? callee.application.bindings
+      : callee.kind === "direct" ? callee.resolution.decision.implementationBindings : null;
+    if (bindings === null) return frontier(operation, "A declared call retains an actual direct or accessor application.");
     if (bindings !== request.bindings.bindings) {
       const read = admitArtifactIdentity({ kind: "instantiated", bindings }, deps.account);
       if (read !== null) return read;
@@ -296,6 +304,8 @@ export function callSummary(deps: BodyRoundDeps, body: MirBody,
     return frontier(operation, "A direct call retains its actual selected completion and result association.");
   if (construction !== null && (construction.signature !== signatureId || construction.parameters.length !== operation.arguments.length))
     return frontier(operation, "A construction call retains its actual selected constructor signature.");
+  if (callee.kind === "accessor" && (virtual?.signature ?? callee.application.signature) !== signatureId)
+    return frontier(operation, "An accessor retains the signature of its actual reached implementation.");
   if ((callee.kind === "direct" || callee.kind === "virtual") && ordinary !== null) {
     let authored = -1;
     let component: number | null = null;
@@ -597,7 +607,7 @@ export function callValueEffects<State>(deps: BodyRoundDeps, input: BodyRoundInp
   for (let index = 0; index < operation.arguments.length; index += 1) {
     const argument = operation.arguments[index];
     const omitted = operation.callee.kind === "construction" ? argument?.kind === "omitted"
-      : index >= provided && (operation.callee.kind === "body" || (operation.callee.kind === "virtual"
+      : index >= provided && (operation.callee.kind === "body" || operation.callee.kind === "accessor" || (operation.callee.kind === "virtual"
         ? operation.callee.slot.decision : operation.callee.resolution.decision).parameters[index]?.kind !== "array-rest");
     if (omitted) {
       arguments_.push({ kind: "omitted" });

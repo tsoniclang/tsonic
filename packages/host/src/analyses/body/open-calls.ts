@@ -1,6 +1,6 @@
 import type { DataflowStop } from "../../dataflow/contract.js";
 import { chargeResultEntries, chargeWork } from "../../dataflow/index.js";
-import type { OpenBoundaryId, ProducerId } from "../../ids/contract.js";
+import type { BlockId, OpenBoundaryId, ProducerId } from "../../ids/contract.js";
 import { openBoundaryId, producerId, valueContextId } from "../../ids/index.js";
 import type { AppliedSubject, AppliedSummary, EffectPaths, OpenBoundary, OpenBoundaryRef, Producer, RelationalArena, RelationalOwner, Summary } from "../../ir-facts/contract.js";
 import type { MirTerminator } from "../../ir-mir/contract.js";
@@ -31,7 +31,7 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
   const { account } = deps;
   let calls: Map<Call, CallBoundaryRows> | null = null;
   let effects: Map<string, Set<OpenBoundaryId>> | null = null;
-  function read(operation: Call, summary: Summary, reference: OpenBoundaryRef): OpenBoundaryId | DataflowStop {
+  function read(block: BlockId, operation: Call, summary: Summary, reference: OpenBoundaryRef): OpenBoundaryId | DataflowStop {
     const inspect = chargeWork(account, 1);
     if (inspect !== null) return inspect;
     if (reference.owner.kind === "body") {
@@ -56,8 +56,14 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     let rows = previous;
     if (rows === undefined) {
       const id = producerId(producers.length);
-      const callee: Extract<Producer, { readonly kind: "call-completion" }>["callee"] = operation.callee.kind === "direct"
-        ? { kind: "direct", definition: operation.callee.resolution.decision.api.declaration } : { kind: "indirect" };
+      const selected = operation.callee;
+      if (selected.kind === "accessor") {
+        const paid = chargeWork(account, 2) ?? chargeResultEntries(account, 2);
+        if (paid !== null) return paid;
+      }
+      const callee: Extract<Producer, { readonly kind: "call-completion" }>["callee"] = selected.kind === "direct"
+        ? { kind: "direct", definition: selected.resolution.decision.api.declaration } : selected.kind === "accessor"
+          ? { kind: "accessor", role: selected.role, definition: selected.endpoint.declaration, block } : { kind: "indirect" };
       producers.push({ id, kind: "call-completion", path: null, at: operation.tir, exit: "return", callee });
       rows = { subject: id, ids: [], mapped: new Map() };
       calls ??= new Map();
@@ -113,10 +119,10 @@ export function openCallTransport(deps: BodyRoundDeps, input: BodyRoundInput, pr
     return null;
   }
   return {
-    forCall: (operation: Call, summary: Summary): ReadCallBoundary | DataflowStop => {
+    forCall: (block: BlockId, operation: Call, summary: Summary): ReadCallBoundary | DataflowStop => {
       if (summary.arena.boundaries.length === 0 && boundaries.length === 0) return noCallBoundary;
       const keep = chargeResultEntries(account, 1);
-      return keep ?? (reference => read(operation, summary, reference));
+      return keep ?? (reference => read(block, operation, summary, reference));
     },
     at: (operation: Call): readonly OpenBoundaryId[] => calls?.get(operation)?.ids ?? noCallBoundaries,
     retainEffects: (applied: AppliedSummary, arena: RelationalArena, readBoundary: ReadCallBoundary): DataflowStop | null => {

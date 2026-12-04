@@ -1,7 +1,7 @@
 import { accountFailure, chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Cause, ErrorValue, UnitAnswerPosition, UnitRef } from "../diag/contract.js";
 import { unitPositionData } from "../diag/index.js";
-import type { NodeId, NodeRef } from "../ids/contract.js";
+import type { NodeId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
 import type { LivenessFacts, RelationalOwner, Summary, SummaryAnswer, SummaryKey } from "../ir-facts/contract.js";
 import { admitSummaryIdentity, summaryEquals, summaryKey, verifyFacts, verifySummary } from "../ir-facts/index.js";
@@ -11,6 +11,11 @@ import type { ConvergenceDeps, ConvergenceMember, ConvergeComponent, StableBody 
 type RoundCallRead = ReturnType<Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["summaryOf"]>;
 type RoundLeast = Extract<RoundCallRead, { readonly kind: "least" }>;
 type DeclaredTarget = Extract<SummaryKey, { readonly kind: "declared" }>;
+type DeclaredAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["declaredAt"];
+type DeclaredRole = Parameters<DeclaredAt>[1];
+type DeclaredOccurrence = NodeId | `${"getter" | "setter"}:${number}`;
+const declaredRoleKeyWork = 24;
+const declaredOccurrence = (node: NodeId, role: DeclaredRole): DeclaredOccurrence => role === "call" ? node : `${role}:${node}`;
 const noDeclaredCall = () => null;
 type DispatchAt = Parameters<ConvergenceDeps["analyzeBodyRound"]>[0]["dispatchAt"];
 const noDispatch: DispatchAt = () => ({ kind: "complete", value: null });
@@ -22,7 +27,7 @@ interface PreparedMember {
   readonly liveness: LivenessFacts;
   readonly key: string;
   readonly identity: string;
-  readonly declaredAt: (at: NodeRef) => DeclaredTarget | null;
+  readonly declaredAt: DeclaredAt;
   readonly dispatchAt: DispatchAt;
   readonly classPlacementAt: ClassPlacementAt;
   readonly least: RoundLeast | null;
@@ -65,7 +70,7 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     identitiesByMember.push(identity);
   }
   const required = new Set<string>();
-  let declaredCalls: Map<number, Map<NodeId, DeclaredTarget>> | null = null;
+  let declaredCalls: Map<number, Map<DeclaredOccurrence, DeclaredTarget>> | null = null;
   let internal = false;
   let previous = -1;
   for (let position = 0; position < component.rows.length; position += 1) {
@@ -81,18 +86,24 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     if (identities !== null) return identities;
     const dependent = members.get(summaryKey(source));
     if (dependent === undefined) throw new TypeError("Every component row is dependent on one of its members.");
-    if (dependency.reason === "call" && dependency.target.kind === "declared") {
+    if (dependency.target.kind === "declared"
+      && (dependency.reason === "call" || dependency.reason === "getter" || dependency.reason === "setter")) {
       if (dependency.at.body !== dependency.dependent.instance.body)
         throw new TypeError("A declared call retains its actual dependent occurrence.");
+      if (dependency.reason !== "call") {
+        const paid = chargeWork(account, declaredRoleKeyWork);
+        if (paid !== null) return paid;
+      }
+      const occurrence = declaredOccurrence(dependency.at.node, dependency.reason);
       const existing = declaredCalls?.get(dependent);
-      if (existing?.has(dependency.at.node) === true)
-        throw new TypeError("A direct call has one exact declared dependency.");
+      if (existing?.has(occurrence) === true)
+        throw new TypeError("A declared call role has one exact dependency at its actual occurrence.");
       const keep = chargeResultEntries(account, (declaredCalls === null ? 1 : 0) + (existing === undefined ? 2 : 0) + 1);
       if (keep !== null) return keep;
       declaredCalls ??= new Map();
-      const calls = existing ?? new Map<NodeId, DeclaredTarget>();
+      const calls = existing ?? new Map<DeclaredOccurrence, DeclaredTarget>();
       if (existing === undefined) declaredCalls.set(dependent, calls);
-      calls.set(dependency.at.node, dependency.target);
+      calls.set(occurrence, dependency.target);
     }
     const target = summaryKey(dependency.target);
     if (members.has(target)) internal = true;
@@ -174,7 +185,11 @@ export const convergeComponent: ConvergeComponent = (deps, input) => {
     ready.push({ member, liveness: storage.value, key: executionKey(member.execution), identity, least,
       dispatchAt: dispatch ? (at, role) => deps.verification.dispatchAt(account, member.execution, at, role) : noDispatch,
       classPlacementAt: classPlacement ? (at, entry) => deps.verification.classPlacementAt(account, member.execution, at, entry) : noClassPlacement,
-      declaredAt: calls === undefined ? noDeclaredCall : at => at.body === member.execution.instance.body ? calls.get(at.node) ?? null : null });
+      declaredAt: calls === undefined ? noDeclaredCall : (at, role) => {
+        if (at.body !== member.execution.instance.body
+          || role !== "call" && chargeWork(account, declaredRoleKeyWork) !== null) return null;
+        return calls.get(declaredOccurrence(at.node, role)) ?? null;
+      } });
   }
   type Prior = { readonly read: RoundCallRead; readonly keys: readonly string[] };
   let prior: readonly Prior[] | null = null;

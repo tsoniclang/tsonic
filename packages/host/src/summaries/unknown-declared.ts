@@ -48,7 +48,7 @@ export function unknownDeclaredSummary(account: DataflowAccount, deps: DeclaredS
     argumentsOrigins.push({ kind: "provided", origins: origin });
     return null;
   };
-  if (deps.signature.receiver !== null) {
+  if (deps.signature.receiver !== null || deps.transport.kind !== "ordinary") {
     const row = formal("receiver", 0);
     if (typeof row !== "number") return row;
     receiver = row;

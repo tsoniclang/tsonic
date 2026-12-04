@@ -6,7 +6,7 @@ import type { ArrayLiteralExpression, BindingPattern, CaseClause, CaseOrDefaultC
 import type { IndexDecision, NativeArrayConstructionOperation, ParameterMapping } from "../ir-infer/contract.js";
 import type { MirOperand, MirSite } from "../ir-mir/contract.js";
 import type { CheckFailure } from "../ir-types/contract.js";
-import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
+import type { MemberSelection, TirBody, TirClassConstruction, TirDemand, TirFormal, TirModuleRoot, TirSelectedArguments, ResolvedCallee, TirVirtualCallee, TypedOperation, TypedUnary, TypedValueOccurrence, TypedPhase, TypedValue } from "../ir-tir/contract.js";
 import type { InternalBodyInput, LowerMirDeps } from "./contract.js";
 import type { LowerState, PlaceCheckStamp, ReadAnchor } from "./state.js";
 
@@ -19,6 +19,12 @@ export interface CheckedWrite {
 
 export type FieldReceiver = { readonly kind: "in-place"; readonly staticRoot: PlaceId | null } | { readonly kind: "by-reference" }
   | { readonly kind: "static"; readonly definition: DefId };
+
+export type FieldWrite =
+  | { readonly operation: "assignment"; readonly node: BinaryExpression<TypedPhase>; readonly read: TyId;
+      readonly value: TypedValue; readonly calculation: TypedOperation | null; readonly conditional: boolean }
+  | { readonly operation: "update"; readonly node: NodeHeader; readonly value: TypedUnary;
+      readonly calculation: TypedOperation; readonly postfix: boolean };
 
 interface IndexWork {
   readonly node: ElementAccessExpression<TypedPhase>;
@@ -126,15 +132,20 @@ export type Work =
   | { readonly kind: "scope-end"; readonly node: NodeHeader; readonly scope: LocalScope }
   | { readonly kind: "call"; readonly node: CallExpression<TypedPhase>; readonly selected: TirSelectedArguments;
       readonly callee: ResolvedCallee | TirVirtualCallee; readonly direct: boolean }
+  | { readonly kind: "accessor-receiver"; readonly node: PropertyAccessExpression<TypedPhase>; readonly member: MemberSelection;
+      readonly write: { readonly kind: "assignment"; readonly node: BinaryExpression<TypedPhase>;
+        readonly calculation: TypedOperation | null; readonly conditional: boolean }
+        | { readonly kind: "update"; readonly node: NodeHeader; readonly calculation: TypedOperation; readonly postfix: boolean } | null }
+  | { readonly kind: "accessor-set"; readonly node: NodeHeader; readonly target: PropertyAccessExpression<TypedPhase>;
+      readonly receiver: PlaceId; readonly member: MemberSelection; readonly result: "new" | "old" }
   | { readonly kind: "construct"; readonly node: CallExpression<TypedPhase> | NewExpression<TypedPhase>;
       readonly plan: TirClassConstruction; readonly selected: TirSelectedArguments | null }
   | { readonly kind: "call-spread"; readonly node: SpreadElement<TypedPhase>; readonly invocation: NodeHeader;
       readonly selected: TirSelectedArguments; readonly first: number; readonly count: number; readonly shared: boolean }
   | { readonly kind: "field-read"; readonly node: NodeHeader; readonly member: MemberSelection; readonly storage: TyId;
     readonly receiver: FieldReceiver }
-  | { readonly kind: "field-assignment"; readonly node: BinaryExpression<TypedPhase>; readonly target: PropertyAccessExpression<TypedPhase>;
-      readonly member: MemberSelection; readonly storage: TyId; readonly read: TyId;
-      readonly value: TypedValue; readonly calculation: TypedOperation | null; readonly conditional: boolean; readonly receiver: FieldReceiver }
+  | ({ readonly kind: "field-write"; readonly target: PropertyAccessExpression<TypedPhase>;
+      readonly member: MemberSelection; readonly storage: TyId; readonly receiver: FieldReceiver } & FieldWrite)
   | (IndexWork & { readonly kind: "index-receiver" })
   | (IndexWork & { readonly kind: "index-key"; readonly base: PlaceId })
   | { readonly kind: "void-result"; readonly node: NodeHeader; readonly storage: TyId }

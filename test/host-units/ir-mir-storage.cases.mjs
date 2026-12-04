@@ -92,7 +92,7 @@ const found = body => {
 /** The pass alone under an account of the case: its findings, the units it charged, and whether it ran out. */
 const pass = (body, maximum = Number.MAX_SAFE_INTEGER) => {
   const meter = { spent: 0, maximum, exhausted: false };
-  const findings = verifyStorage(body, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, null, meter);
+  const findings = verifyStorage(body, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, null, null, meter);
   return { findings, units: meter.spent, exhausted: meter.exhausted };
 };
 /** Every limit below `units` is a refusal that reports nothing; `units` itself is the complete answer. */

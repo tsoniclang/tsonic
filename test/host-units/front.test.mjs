@@ -1562,9 +1562,10 @@ test("provider overloads supply their own ABI while ordinary captured declaratio
   assert.equal(opaque.kind, "complete");
   assert.equal(opaque.value.kind, "ok");
   const reads = [];
-  const deps = { account, signatureOf: id => readSignature(interner, id), declaredAt: at => {
+  const deps = { account, signatureOf: id => readSignature(interner, id), declaredAt: (at, role) => {
     reads.push(at.node);
     assert.deepEqual(at, edge.at);
+    assert.equal(role, "call");
     return edge.target;
   }, summaryOf: (key, admittedKey) => {
     reads.push("summary");
@@ -2441,13 +2442,13 @@ test("checkpoint 1: add is opened through the checker and the snapshot, captured
 
 test("checkpoint 1, the development frontier: a module holding a kind whose checked annotation is not written is refused at once by the one check, never lowered in part", async () => {
   const types = await import("../../packages/host/dist/ir-types/index.js");
-  const sourceText = "export function update(a: { x: number }): number { return ++a.x; }\n";
+  const sourceText = "export function update(a: [number]): number { return ++a[0]; }\n";
   const { deps, program, module } = openedModule(sourceText);
   const raw = captureSingleModule(front, deps, program, module);
   assert.equal(raw.kind, "ok", "capture covers every syntax kind");
   const definitions = identifySingleModule(front, { module: raw.value, componentRoots: raw.value.types.components.map(component => component.root).filter(root => root.module === raw.value.module) });
   assert.throws(() => lowerWithReadyExports(lowerDepsFor(definitions.value, types.createTypeInterner(), sourceText), raw.value),
-    { name: "TypeError", message: "front: checked annotation not implemented: PrefixUnaryExpression with a non-identifier update target" });
+    { name: "TypeError", message: "front: checked annotation not implemented: PrefixUnaryExpression without a selected name or property update target" });
 });
 
 test("checked prefix and postfix updates retain the same qualified slot for their read and write", async () => {

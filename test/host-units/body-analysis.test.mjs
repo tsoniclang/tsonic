@@ -487,7 +487,7 @@ function checkedPair(current, result) {
       : ready.some(row => row.program.tir.params.some(header => header.tsonic.declaration === selected.value.owner
         && nodes.get(row.program.tir.body)?.has(selected.value.node) === true)),
     localExists: local => ready.some(row => local.body === row.program.tir.body && row.program.tir.locals[local.local]?.id === local.local),
-    signatureIdOf: () => null, bindingDependentOf: definition => readyOwner(definition)?.program.tir.dependence === "binding-dependent",
+    signatureIdOf: () => null, declaredAccessorOf: () => null, bindingDependentOf: definition => readyOwner(definition)?.program.tir.dependence === "binding-dependent",
     captureCount: key => key.kind === "body" ? readyBody(key.execution.instance)?.program.tir.captures.length ?? null : null,
     callbackSignaturesOf: () => null, metadataOf: () => null, libraryExportExists: () => false, declaredSiteCount: () => null,
     arenaOf: owner => owner.kind === "body" ? readyBody(owner.execution.instance)?.pair?.facts.arena ?? null

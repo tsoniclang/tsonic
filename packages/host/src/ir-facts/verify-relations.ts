@@ -3,8 +3,8 @@ import type { InvariantFailure, Violation } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
 import type { DataflowAccount, DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
-import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding } from "./verification.js";
-import type { KeyData, LibraryExportIdentity, SourceNodeRef } from "../ids/contract.js";
+import { admitBindingIdentity, admitOwnerIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
+import type { KeyData, LibraryExportIdentity, NodeRef, SourceNodeRef } from "../ids/contract.js";
 import { admitIntegerKey, encodeKey, projectionPathId } from "../ids/index.js";
 import type { HirCallableEndpoint } from "../ir-hir/contract.js";
 import type { MemberSelection, TirAccessorApplication } from "../ir-tir/contract.js";
@@ -15,8 +15,9 @@ import type {
 import { artifactBindingsKey, bindingVectorData, executionKey, memberStorageData } from "../ir-types/index.js";
 import type {
   EscapeTarget, FactsRule, FactsSite, FactsVerification, FactsVerificationContext, FieldProjectionIdentityData, MetadataVerificationContext,
-  RelationalArena, RelationalOwner, RelationalSite,
+  Producer, RelationalArena, RelationalOwner, RelationalSite,
 } from "./contract.js";
+import type { MirBody } from "../ir-mir/contract.js";
 
 const missingRow: InvariantFailure = { owner: "ir-facts", query: null, origin: null,
   message: "An admitted relational vector must retain its dense row." };
@@ -31,6 +32,12 @@ export const compareNumbers = (left: number, right: number): number => {
   if (left === right) return Object.is(left, -0) ? -1 : 1;
   return left < right ? -1 : 1;
 };
+
+type Completion = Extract<Producer, { readonly kind: "call-completion" }>;
+export function completionIdentity(at: NodeRef, exit: Completion["exit"], callee: Completion["callee"]): readonly (string | number | null)[] {
+  return callee.kind === "accessor" ? [at.body, at.node, exit, callee.kind, callee.definition, callee.role, callee.block]
+    : [at.body, at.node, exit, callee.kind, callee.kind === "direct" ? callee.definition : null];
+}
 
 export const fieldProjectionIdentityData: FieldProjectionIdentityData = member => {
   const { decision } = member;
@@ -418,9 +425,28 @@ export const verifyRelationalArena = (
         if (stop !== null) return stop;
         const callee = producer.callee;
         const kind = callee.kind;
-        const definition = kind === "direct" ? callee.definition : null;
+        const definition = kind === "indirect" ? null : callee.definition;
         const exit = producer.exit;
-        identity = [at.body, at.node, exit, kind, definition];
+        if (kind === "accessor") {
+          const paid = chargeWork(account, 4 + at.body.length + callee.definition.length);
+          if (paid !== null) return paid;
+          const selected = owner.kind === "body" ? owner.execution : owner.key.kind === "body" ? owner.key.execution : null;
+          let graph: MirBody | null = null;
+          if (selected !== null) {
+            const ready = selectedMirBody(selected, context, account);
+            if (ready.kind !== "complete") return ready;
+            graph = ready.value;
+          }
+          const position = callee.block;
+          const block = graph !== null && validIndex(position, graph.blocks.length) ? graph.blocks[position] : undefined;
+          const actual = block?.terminator;
+          if (block?.id !== position || actual?.kind !== "call" || actual.tir.body !== at.body || actual.tir.node !== at.node
+            || actual.callee.kind !== "accessor" || actual.callee.role !== callee.role || actual.callee.endpoint.declaration !== definition) {
+            const invalid = report("producer-resolves", site, "An accessor result or boundary retains its actual role and MIR transfer.");
+            if (invalid !== null) return invalid;
+          }
+        }
+        identity = completionIdentity(at, exit, callee);
         if (definition !== null && !context.definitionExists(definition)) {
           { const stop = report("producer-resolves", site, "A direct call-result producer must retain its actual callee declaration."); if (stop !== null) return stop; }
         }
@@ -438,13 +464,15 @@ export const verifyRelationalArena = (
           if (qualified !== null) return qualified;
           const position = expected.at;
           const expectedCallee = expected.callee;
-          const expectedDefinition = expectedCallee.kind === "direct" ? expectedCallee.definition : null;
+          const expectedDefinition = expectedCallee.kind === "indirect" ? null : expectedCallee.definition;
           const width = chargeWork(account, at.body.length + position.body.length
             + (definition?.length ?? 0) + (expectedDefinition?.length ?? 0));
           if (width !== null) return width;
           matches = expected.exit === exit && expected.path === producer.path
             && position.body === at.body && position.node === at.node
-            && expectedCallee.kind === kind && expectedDefinition === definition;
+            && expectedCallee.kind === kind && expectedDefinition === definition
+            && (callee.kind !== "accessor" || expectedCallee.kind === "accessor"
+              && callee.role === expectedCallee.role && callee.block === expectedCallee.block);
         }
         if (!matches) {
           const finding = report("producer-resolves", site, "A call value retains its actual selected call and completion in this relational arena.");

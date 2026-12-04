@@ -175,11 +175,11 @@ test("MIR field backing uses the local read of the actual receiver occurrence", 
   assert.equal(projectionReceivers !== null, true);
   const control = verifyEdges(mir, workMeter()).ordinary;
   const storageMeter = workMeter();
-  assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, storageMeter), []);
+  assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, null, storageMeter), []);
   assert.equal(storageMeter.exhausted, false);
   for (let maximum = 0; maximum <= storageMeter.spent; maximum += 1) {
     const cut = workMeter(maximum);
-    assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, cut), []);
+    assert.deepEqual(verifyStorage(mir, locations, control, projectionReceivers, null, cut), []);
     assert.equal(cut.exhausted, maximum < storageMeter.spent, `storage work ${maximum}`);
   }
 });

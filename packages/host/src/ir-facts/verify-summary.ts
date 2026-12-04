@@ -101,7 +101,14 @@ export const verifySummary: VerifySummary = (summary, context, resources) => {
     }
     return null;
   };
-  const receiver = readyBody?.classReceiver != null || signature?.receiver != null;
+  let declaredAccessor = null;
+  if (summary.key.kind === "declared" && definition !== null && summary.key.execution.request.bindings.kind === "instantiated"
+    && summary.key.execution.request.bindings.bindings.selfBindings.length !== 0) {
+    const read = chargeWork(account, 1);
+    if (read !== null) return read;
+    declaredAccessor = context.declaredAccessorOf(definition);
+  }
+  const receiver = readyBody?.classReceiver != null || signature?.receiver != null || declaredAccessor !== null;
   const formalExists = (index: number): boolean => signature !== undefined &&
     validIndex(index, signature.parameters.length) && signature.parameters[index] !== undefined;
   for (const producer of summary.arena.producers) {

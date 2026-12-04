@@ -11,6 +11,7 @@ import type {
 } from "../ir-hir/contract.js";
 import type { ArtifactBindings, BindingVector, TypeEvidence } from "../ir-types/contract.js";
 import type { TyId } from "../ids/contract.js";
+import type { MirAccessorCallee } from "../ir-mir/contract.js";
 import type { TypeReferenceRewrite } from "./canonical-types.js";
 import type { InvariantFailure } from "../diag/contract.js";
 import { requirePresent } from "../diag/index.js";
@@ -742,6 +743,18 @@ function prepareAccessorApplication(scan: ProjectionInventory, value: TirAccesso
     const bindings = prepareBindingsProjection(scan, value.bindings);
     if (bindings.kind === "refused") return bindings;
     return { kind: "copied", value: rewrite => ({ signature: rewrite.signature(signature), bindings: bindings.value(rewrite) }) };
+  });
+}
+
+export function prepareMirAccessorCallee(scan: ProjectionInventory, value: MirAccessorCallee): PreparedPhase<MirAccessorCallee> {
+  return paidPhase(scan, 4, () => {
+    const role = value.role;
+    const endpoint = prepareEndpoint(scan, () => value.endpoint, "image");
+    if (endpoint.kind === "refused") return endpoint;
+    const application = prepareAccessorApplication(scan, value.application);
+    if (application.kind === "refused") return application;
+    return { kind: "copied", value: rewrite =>
+      ({ kind: "accessor", role, endpoint: endpoint.value(rewrite), application: application.value(rewrite) }) };
   });
 }
 

@@ -362,6 +362,20 @@ interface StorageUse {
   readonly site: MirViolationSite;
 }
 
+type AccessorInstruction = Extract<MirStatement, { readonly kind: "assign" }> | MirTerminator;
+
+export interface AccessorFlow {
+  readonly count: number;
+  readonly localFacts: ReadonlyMap<LocalId, number>;
+  readonly writes: ReadonlyMap<AccessorInstruction, number>;
+  readonly requirements: ReadonlyMap<AccessorInstruction, readonly number[]>;
+  readonly completion: ReadonlyMap<MirTerminator, { readonly fact: number; readonly normal: boolean }>;
+  readonly completionAt: (terminator: MirTerminator) => number | undefined;
+  readonly branches: ReadonlyMap<MirTerminator, { readonly fact: number; readonly target: number;
+    readonly completed: number; readonly bypass: number }>;
+  readonly resets: ReadonlyMap<MirTerminator, number>;
+}
+
 /** What one block contributes, and what the forward reading knows of it. */
 interface StorageReading {
   readonly rank: number;
@@ -372,6 +386,8 @@ interface StorageReading {
   readonly decided: readonly Violation<MirRule, MirViolationSite>[];
   /** Uses that depend on the facts where the block starts. */
   readonly awaiting: readonly StorageUse[];
+  readonly transfer: { readonly fact: number; readonly target: number | null } | null;
+  readonly completion: { readonly fact: number; readonly target: number | null; readonly normal: boolean } | null;
   /** The facts where the block starts, as far as the edges read so far bring them; null until one arrives. */
   start: LiveSet | null;
   /** The start set the block still has to be read with; null when it is not waiting. */
@@ -395,7 +411,7 @@ interface StorageReading {
  */
 export function verifyStorage(
   body: MirBody, places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
-  receivers: ProjectionReceiverStorage | null, meter: WorkMeter,
+  receivers: ProjectionReceiverStorage | null, accessor: AccessorFlow | null, meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   // The empty set of the body's width, one node for each level, each charged before it is made; the locals present
   // where an execution starts; and the locals each place's use reaches.
@@ -405,7 +421,9 @@ export function verifyStorage(
   const locals = body.locals.length;
   if (receivers !== null && !admitWork(meter, 1)) return [];
   const receiverSlots = receivers?.byLocal.size ?? 0;
-  const facts = locals + receiverSlots;
+  const accessorStart = locals + receiverSlots;
+  const accessorSlots = accessor?.count ?? 0;
+  const facts = accessorStart + accessorSlots;
   let span = 32;
   let empty = leafOf(sets, 0);
   while (span < facts) {
@@ -427,7 +445,7 @@ export function verifyStorage(
   if (reaches === "exhausted") return [];
   const finding = (fact: number, site: MirViolationSite): Violation<MirRule, MirViolationSite> => fact < locals
     ? { rule: "storage-live-before-use", site, detail: [{ kind: "number", value: fact }] }
-    : { rule: "projection-valid", site, detail: [] };
+    : { rule: fact < accessorStart ? "projection-valid" : "accessor-path-exact", site, detail: [] };
   // An execution starts at block 0 or at the block of any entry. A block that does not stand at its own position is
   // not read, so what is reachable only through it gets no start and is not judged.
   const starts = control.qualified ? control.entries : [0, ...control.entries];
@@ -481,10 +499,27 @@ export function verifyStorage(
       presentAfter[fact] = present ? 1 : 0;
       return true;
     };
+    const usesAccessorFact = (instruction: AccessorInstruction, site: MirViolationSite): boolean => {
+      if (accessor === null) return true;
+      if (!admitWork(meter, 1)) return false;
+      const uses = accessor.requirements.get(instruction);
+      if (uses !== undefined) for (let position = 0; position < uses.length; position += 1) {
+        if (!admitWork(meter, 1)) return false;
+        const fact = uses[position];
+        if (fact !== undefined) requireFact(accessorStart + fact, site);
+      }
+      return true;
+    };
     for (const [position, statement] of block.statements.entries()) {
       const site: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: position };
       if (statement.kind === "assign") {
         if (!use([{ kind: "place", place: statement.place }, ...rvalueOperands(statement.value)], site)) return [];
+        if (!usesAccessorFact(statement, site)) return [];
+        if (accessor !== null) {
+          if (!admitWork(meter, 1)) return [];
+          const written = accessor.writes.get(statement);
+          if (written !== undefined && !mark(accessorStart + written, true)) return [];
+        }
         if (loads !== undefined) {
           if (!admitWork(meter, 1)) return [];
           const generated = loads.get(position);
@@ -506,16 +541,49 @@ export function verifyStorage(
           const cleared = receivers.byLocal.get(local.id);
           if (cleared !== undefined && !mark(cleared, false)) return [];
         }
+        if (accessor !== null) {
+          if (!admitWork(meter, 1)) return [];
+          const cleared = accessor.localFacts.get(local.id);
+          if (cleared !== undefined && !mark(accessorStart + cleared, false)) return [];
+        }
       }
     }
-    if (!use(terminatorOperands(block.terminator), { kind: "instruction", body: body.body, block: block.id, statement: null })) return [];
-    if (block.terminator.kind === "array-start") {
-      const root = places.get(block.terminator.place)?.root;
+    const terminator = block.terminator;
+    const terminalSite: MirViolationSite = { kind: "instruction", body: body.body, block: block.id, statement: null };
+    if (!use(terminatorOperands(terminator), terminalSite) || !usesAccessorFact(terminator, terminalSite)) return [];
+    let transfer: StorageReading["transfer"] = null;
+    let completion: StorageReading["completion"] = null;
+    if (accessor !== null) {
+      if (!admitWork(meter, 5)) return [];
+      const required = accessor.completionAt(terminator);
+      if (meter.exhausted) return [];
+      if (required !== undefined) requireFact(accessorStart + required, terminalSite);
+      const reset = accessor.resets.get(terminator);
+      if (reset !== undefined && !mark(accessorStart + reset, false)) return [];
+      const branch = accessor.branches.get(terminator);
+      const written = accessor.writes.get(terminator);
+      const completed = accessor.completion.get(terminator);
+      if (branch !== undefined) {
+        if (!admitWork(meter, 2)) return [];
+        transfer = { fact: accessorStart + branch.fact, target: branch.target };
+        completion = { fact: accessorStart + branch.completed, target: branch.bypass, normal: true };
+      } else if (written !== undefined) {
+        if (!admitWork(meter, 1)) return [];
+        transfer = { fact: accessorStart + written, target: null };
+      }
+      if (completed !== undefined) {
+        if (!admitWork(meter, 1)) return [];
+        completion = { fact: accessorStart + completed.fact, target: null, normal: completed.normal };
+      }
+    }
+    if (terminator.kind === "array-start") {
+      const root = places.get(terminator.place)?.root;
       if (root != null) mark(root.id, false);
     }
     rankOf[ordered.position] = readings.length;
     const reading: StorageReading = { rank: readings.length, block, changes: marked.map(fact => ({ fact, present: presentAfter[fact] === 1 })),
-      decided, awaiting, start: null, waiting: null, read: false, edges: control.edgesAt(ordered.position), next: null };
+      decided, awaiting, transfer, completion, start: null, waiting: null, read: false,
+      edges: control.edgesAt(ordered.position), next: null };
     if (last !== null) last.next = reading;
     last = reading;
     readings.push(reading);
@@ -550,7 +618,16 @@ export function verifyStorage(
         const target = readings[read(rankOf, edgePosition(edge), -1)];
         if (target === undefined) continue;
         const before = target.start;
-        const met = before === null ? leaving : meetLive(sets, before, leaving);
+        const transfer = reading.transfer;
+        const transferred = transfer === null ? leaving : withLocal(sets, leaving, span, transfer.fact,
+          transfer.target === null ? edge.kind === "normal" || edge.kind === "resume"
+            : edge.kind === "normal" && edge.target === transfer.target);
+        if (transferred === null) return [];
+        const completion = reading.completion;
+        const path = completion === null ? transferred : withLocal(sets, transferred, span, completion.fact,
+          completion.normal && edge.kind === "normal" && (completion.target === null || edge.target === completion.target));
+        if (path === null) return [];
+        const met = before === null ? path : meetLive(sets, before, path);
         if (met === null) return [];
         if (met === before) continue;
         target.start = met;
@@ -568,7 +645,7 @@ export function verifyStorage(
   // One lookup for each local the uses of a block await, however many of them there are.
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   const late: Violation<MirRule, MirViolationSite>[] = [];
-  if (receiverSlots !== 0 && !admitWork(meter, 2 * receiverSlots)) return [];
+  if (facts !== locals && !admitWork(meter, 2 * (facts - locals))) return [];
   const answeredIn = new Int32Array(facts);
   const answer = new Uint8Array(facts);
   for (let position = 0; position < control.length; position += 1) {
@@ -1209,7 +1286,7 @@ export function verifyValues(
         let actual: TyId | null;
         if (value.kind === "use") {
           used = value.operand;
-          actual = useType(value.operand, authored, site);
+          actual = useType(used, authored, site);
         } else actual = rvalueType(value, source, site);
         if (meter.exhausted) return result;
         const destination = statement.place;
@@ -1350,6 +1427,31 @@ export function verifyValues(
           } else if (source?.kind === "ClassStaticBlockDeclaration") {
             if (terminator.destination !== null) report("call-destination-type", site);
           } else if (terminator.destination !== null) placeType(terminator.destination, site);
+          break;
+        }
+        if (terminator.callee.kind === "accessor") {
+          const { endpoint, application, role } = terminator.callee;
+          if (!signatureReference(endpoint.signature, site) || !signatureReference(application.signature, site)) return result;
+          const signature = context.types.signatures[application.signature];
+          const source = sourceNode?.node;
+          const receiver = source?.kind === "PropertyAccessExpression" ? source.expression : undefined;
+          const value = receiver?.tsonic;
+          if (terminator.receiver?.kind !== "place" || value == null || !("convertedType" in value))
+            report("call-receiver-exact", site);
+          else match(operandType(terminator.receiver, site), value.convertedType, "call-receiver-exact", site);
+          const argument = terminator.arguments[0];
+          if (role === "setter") {
+            const formal = signature?.parameters[0];
+            if (terminator.arguments.length !== 1 || formal?.kind !== "required" || formal.passing !== "by-value"
+              || signature?.parameters.length !== 1 || argument?.kind !== "value" || argument.passing !== "by-value")
+              report("call-arguments-total", site);
+            else match(operandType(argument.operand, site), formal.type, "operation-selected", site);
+            if (terminator.destination !== null) report("call-destination-type", site);
+          } else {
+            if (signature?.parameters.length !== 0 || terminator.arguments.length !== 0) report("call-arguments-total", site);
+            if (terminator.destination !== null && signature !== undefined)
+              match(placeType(terminator.destination, site), signature.result, "call-destination-type", site);
+          }
           break;
         }
         const decision = terminator.callee.kind === "virtual" ? terminator.callee.slot.decision : terminator.callee.resolution.decision;

@@ -814,7 +814,8 @@ function capturedMappedMember(scope: CaptureScope, property: TypePropertyInfo,
 }
 
 function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeader, primary: Node):
-  { readonly header: RawMemberHeader; readonly origin: RawNodeRef; readonly declarations: ReadonlySet<Node>; readonly setter: Node | undefined } | null {
+  { readonly header: RawMemberHeader; readonly origin: RawNodeRef; readonly declarations: ReadonlySet<Node>;
+    readonly getter: Node | undefined; readonly setter: Node | undefined } | null {
   const key = capturedInventoryKey(scope, primary);
   if (scope.meter.refusal !== null) return null;
   if (key === null) throw new TypeError("front: a member requires its actual selected source property-key evidence");
@@ -824,6 +825,7 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
   const declarations: RawNodeRef[] = [];
   const getters: RawNodeRef[] = [];
   const setters: RawNodeRef[] = [];
+  let getter: Node | undefined;
   let setter: Node | undefined;
   const origins: RawMemberOrigin[] = [];
   const seen = new Set<Node>();
@@ -852,7 +854,7 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
       if (scope.meter.refusal !== null) return null;
       if (reference === null) return throwInvariant(invariant("A property origin requires its actual admitted source declaration."));
       declarations.push(reference);
-      if (kind === "KindGetAccessor") getters.push(reference);
+      if (kind === "KindGetAccessor") { getters.push(reference); getter ??= source; }
       if (kind === "KindSetAccessor") { setters.push(reference); setter ??= source; }
       method ||= kind === "KindMethodDeclaration" || kind === "KindMethodSignature";
       if (kind !== "KindSetAccessor") {
@@ -867,7 +869,7 @@ function capturedDeclaredMember(scope: CaptureScope, property: TypePropertyHeade
   }
   if (declarations.length === 0 || !seen.has(primary))
     throw new TypeError("front: a member requires its actual declared or synthetic origin association");
-  return { origin, setter, declarations: seen, header: { key, name: property.name, origins, declarations, getters, setters,
+  return { origin, getter, setter, declarations: seen, header: { key, name: property.name, origins, declarations, getters, setters,
     optional: property.optional, readonly: property.readonly,
     readKind: getters.length !== 0 || setters.length !== 0 ? "accessor" : method ? "method" : "property" } };
 }
@@ -927,6 +929,27 @@ function captureFieldSource(field: PrimitiveFieldSource | null, selected: Type |
   if (field !== null && selected === field.optional)
     return { annotation: null, arm: { kind: "union-arm", type: field.present, source: field.annotation } };
   return null;
+}
+
+function primitiveAccessorAnnotation(scope: CaptureScope, declaration: Node | undefined, selected: Type | undefined,
+  role: "getter" | "setter"): Node | null {
+  if (!scope.sourcePrimitiveFacts || declaration === undefined || selected === undefined || !admit(scope, "edges")) return null;
+  const ast = scope.checked.ast;
+  const expected = role === "getter" ? "KindGetAccessor" : "KindSetAccessor";
+  if (ast.kindName(declaration) !== expected) return null;
+  let subject = declaration;
+  if (role === "setter") {
+    if (!admit(scope, "edges")) return null;
+    const parameters = ast.parameters(declaration);
+    const parameter = parameters.length === 1 ? parameters[0] : undefined;
+    if (parameter === undefined) return null;
+    subject = parameter;
+  }
+  const annotation = ast.typeNode(subject);
+  if (annotation === undefined || !admit(scope, "edges") || scope.checked.sourceFacts.getFact(annotation, sourcePrimitiveFactKey) === undefined)
+    return null;
+  const confirmed = sourceType(scope, { kind: "annotation", node: annotation });
+  return confirmed?.type === selected && confirmed.causes.length === 0 ? annotation : null;
 }
 
 function tupleBindingSource(scope: CaptureScope, leaf: Node, enclosing: Node, destination: Type,
@@ -1182,7 +1205,7 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
     }
     const captured = capturedDeclaredMember(scope, property, primary);
     if (captured === null) return null;
-    const { header, origin, setter } = captured;
+    const { header, origin, getter, setter } = captured;
     const use: BindingUse | null = receiver === null ? null
       : header.readKind === "method" ? { kind: "member", receiver, declarations: captured.declarations }
       : header.readKind === "property" && header.declarations.length === 1 &&
@@ -1194,7 +1217,7 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
     const primitive = use === null && header.readKind === "property" ? primitiveFieldSource(scope, property, primary, property.type) : null;
     if (scope.meter.refusal !== null) return null;
     const field = captureFieldSource(primitive, property.type);
-    let authored: Node | null = null;
+    let authored = header.getters.length === 1 ? primitiveAccessorAnnotation(scope, getter, property.type, "getter") : null;
     const syntax = property.typeSource;
     if (use === null && field === null && header.readKind === "property" && syntax !== undefined
       && scope.shape.isTuple(property.type)) {
@@ -1226,8 +1249,10 @@ function capturedMembers(scope: CaptureScope, type: Type, properties: TypeProper
         declaration = header.setters[0] ?? throwInvariant(invariant("A selected setter retains its actual captured source declaration."));
       } else if (header.getters.length !== 0) throw new TypeError("front: a writable accessor requires its actual setter association");
       const sameType = setter === undefined && type === property.type;
+      const authoredWrite = header.setters.length === 1 ? primitiveAccessorAnnotation(scope, setter, type, "setter") : null;
+      if (scope.meter.refusal !== null) return null;
       write = readType(type, step(declaration, "write"), sameType ? readUse : null,
-        sameType ? field?.annotation ?? syntax : undefined, sameType ? authored : null);
+        sameType ? field?.annotation ?? syntax : undefined, sameType ? authored : authoredWrite);
       if (write === null) return null;
     }
     members.push({ ...header, read: available(read), write: available(write) });
@@ -4052,15 +4077,21 @@ function capturedMemberUse(scope: CaptureScope, occurrence: RawNodeRef, info: Ch
   const primitive = member.readKind === "property" ? primitiveFieldSource(scope, property, primary, info.sourceReadType ?? info.sourceWriteType) : null;
   if (scope.meter.refusal !== null) return null;
   const fieldRead = captureFieldSource(primitive, info.sourceReadType);
+  const accessorRead = member.readKind === "accessor"
+    ? primitiveAccessorAnnotation(scope, info.selectedReadDeclaration, info.sourceReadType, "getter") : null;
+  if (scope.meter.refusal !== null) return null;
   const read = info.sourceReadType === undefined ? null
-    : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType), readComponent, fieldRead?.annotation ?? null,
+    : rawType(scope, () => viewRead?.answer ?? withoutTypeCause(info.sourceReadType), readComponent, fieldRead?.annotation ?? accessorRead,
       readUse ?? fieldRead?.arm ?? null);
   if (info.sourceReadType !== undefined && read === null) return null;
   const writeComponent = info.sourceWriteType === undefined ? null : component(scope, occurrence, null);
   if (scope.meter.refusal !== null) return null;
   const fieldWrite = captureFieldSource(primitive, info.sourceWriteType);
+  const accessorWrite = member.readKind === "accessor"
+    ? primitiveAccessorAnnotation(scope, info.selectedWriteDeclaration, info.sourceWriteType, "setter") : null;
+  if (scope.meter.refusal !== null) return null;
   const write = info.sourceWriteType === undefined ? null
-    : rawType(scope, () => withoutTypeCause(info.sourceWriteType), writeComponent, fieldWrite?.annotation ?? null, fieldWrite?.arm ?? null);
+    : rawType(scope, () => withoutTypeCause(info.sourceWriteType), writeComponent, fieldWrite?.annotation ?? accessorWrite, fieldWrite?.arm ?? null);
   if (info.sourceWriteType !== undefined && write === null) return null;
   if (!admit(scope, "facts") || !admit(scope, "edges")) return null;
   const readDeclarations = readDeclaration === null ? [] : [readDeclaration];

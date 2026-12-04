@@ -296,6 +296,8 @@ function projectArtifact(meter: InstantiationMeter, interner: TypeInterner, arti
   if (projection.kind !== "complete") return projection;
   const members = replay?.members == null ? null : prepareSpecializedMembers(scan, replay.members);
   if (members?.kind === "refused") return members.stop;
+  const inventoryStop = drainProjectionInventory(scan);
+  if (inventoryStop !== null) return inventoryStop;
   const expansion: TypeExpansionLimits = meter.limits.typeExpansion;
   const types = substituteReferences(meter, scan.types, roots => substitute(interner, roots, bindings, expansion, typeWork));
   if (types.kind !== "complete") return types;

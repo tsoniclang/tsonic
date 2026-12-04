@@ -626,7 +626,7 @@ export function valueProblem(deps: BodyRoundDeps, input: BodyRoundInput, arena: 
         if (result.value.kind === "applied") {
           const returned = selected.returns && destination !== null ? chargeResultEntries(account, 1) : null;
           if (returned !== null) return outgoing;
-          const boundary = transport?.forCall(terminator, selected) ?? noCallBoundary;
+          const boundary = transport?.forCall(block, terminator, selected) ?? noCallBoundary;
           if (typeof boundary !== "function") return outgoing;
           if (selected.returns) {
             const applied = applyExitContents(deps, terminator, result.value.value, cellSlots, "return", state, values, admit,

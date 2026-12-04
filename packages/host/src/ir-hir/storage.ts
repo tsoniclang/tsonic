@@ -2,9 +2,10 @@ import type { BodyRoot, CheckedBindingKeyOf, CheckedImmutableInitializerOf, Chec
   CheckedClassBaseSourceOf, CheckedFieldKeyOf, CheckedSourceObjectFieldsOf, CheckedSourceObjectRead, CheckedSourceStorageRead, CheckedVariableStorageOf, CheckedParameterProperty, CheckedParameterPropertyPlacementOf, CheckedParameterPropertyRead,
   CallExpression, HirBody, HirLocal, HirNode, ParameterDeclaration, PropertyAccessExpression, PropertyName, ReadWriteRootStorageOf, TypeAliasDeclaration, TypeNode,
   VariableDeclaration, VariableDeclarationList, WritableRootStorageOf } from "./contract.js";
+import type { SameCheckedMemberTarget } from "./contract.js";
 import type { BodyId, DefId, LocalId, LocalRef, NodeId, SigId, SourceNodeRef, TyId } from "../ids/contract.js";
 import { encodeBodyId } from "../ids/index.js";
-import type { Member, MemberKey, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
+import type { Member, MemberKey, MemberOrigin, ReferenceArgumentField, ReferenceArgumentView, SourceObjectField, SourceObjectFieldPresence, SourceObjectHolding, TypeTerm } from "../ir-types/contract.js";
 import { compareAdmittedMemberKeys, compareMemberKeys, findMemberByKey } from "../ir-types/index.js";
 import { resolveModuleBindingOn } from "./bindings.js";
 import { checkedCatchClassViewOf, excludesRuntimeDeclaration, ordinaryObjectRepresentation } from "./class-source.js";
@@ -1321,6 +1322,48 @@ export const checkedMemberStorageOf: CheckedMemberStorageOf = access => {
   return target.access === "read-write"
     ? read.kind === "available" ? { read: read.value, write: write.value } : null
     : read.kind === "unavailable" && read.reason === "not-provided" ? { read: null, write: write.value } : null;
+};
+
+function sameMemberOrigin(left: MemberOrigin, right: MemberOrigin, admit: (work: number) => boolean): boolean {
+  const sameOwner = (first: string, second: string): boolean => admit(first.length + second.length) && first === second;
+  switch (left.kind) {
+    case "declared": return right.kind === left.kind && sameOwner(left.declaration, right.declaration);
+    case "class-prototype": return right.kind === left.kind && sameOwner(left.owner, right.owner);
+    case "intrinsic": return right.kind === left.kind && left.symbol === right.symbol;
+    case "source-member": return right.kind === left.kind && left.occurrence.node === right.occurrence.node
+      && sameOwner(left.occurrence.body, right.occurrence.body);
+    case "mapped": {
+      if (right.kind !== left.kind || left.owner.value.node !== right.owner.value.node) return false;
+      const owner = left.owner.kind === "body"
+        ? right.owner.kind === "body" && sameOwner(left.owner.value.body, right.owner.value.body)
+        : right.owner.kind === "item" && sameOwner(left.owner.value.owner, right.owner.value.owner);
+      return owner && compareAdmittedMemberKeys(left.key, right.key, admit) === 0;
+    }
+  }
+}
+
+export const sameCheckedMemberTarget: SameCheckedMemberTarget = (receiver, target, access, admit) => {
+  if (target === access) return target.base.kind === "receiver" && target.base.node === receiver
+    && (target.step?.kind === "member" || target.step?.kind === "index")
+    && target.write.kind === "available" && target.write.value !== null
+    && (target.read.kind === "available" || target.read.reason === "not-provided");
+  if (!admit(8)) return false;
+  const { base, step, read, write } = target;
+  const actual = access.step;
+  if (base.kind !== "receiver" || base.node !== receiver || access.base.kind !== "receiver" || access.base.node !== receiver
+    || write.kind !== "available" || access.write.kind !== "available" || write.value === null || write.value !== access.write.value
+    || (read.kind === "available" ? access.read.kind !== "available" || read.value !== access.read.value
+      : access.read.kind !== "unavailable" || read.reason !== "not-provided" || access.read.reason !== "not-provided")) return false;
+  if (step?.kind === "index") return actual?.kind === "index" && actual.expression === step.expression;
+  if (step?.kind !== "member" || actual?.kind !== "member" || compareAdmittedMemberKeys(step.key, actual.key, admit) !== 0
+    || step.origins.length !== actual.origins.length) return false;
+  for (let position = 0; position < step.origins.length; position += 1) {
+    if (!admit(1)) return false;
+    const left = step.origins[position];
+    const right = actual.origins[position];
+    if (left === undefined || right === undefined || !sameMemberOrigin(left, right, admit)) return false;
+  }
+  return true;
 };
 
 export const checkedVariableStorageOf: CheckedVariableStorageOf = declaration => {

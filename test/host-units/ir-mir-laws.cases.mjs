@@ -540,7 +540,7 @@ test("law 3: fixed inner bounds retain the actual enclosing checked-location dep
     assert.deepEqual(found(body, given).map(finding => finding.rule), storage === T.int32Fixed4Grid ? [] : ["checked-place-available"]);
     const sparse = structuredClone(body);
     sparse.places[0] = undefined;
-    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts, preparationMeter()).nodes, texts, placeLocations(sparse, preparationMeter()), verifyEdges(sparse, preparationMeter()).ordinary,
+    assert.doesNotThrow(() => verifyLaws(sparse, given, sourceNodes(given.source, texts, preparationMeter()).nodes, texts, placeLocations(sparse, preparationMeter()), verifyEdges(sparse, preparationMeter()).ordinary, null,
       { spent: 0, maximum: 100000, exhausted: false }));
   }
 });
@@ -926,13 +926,13 @@ test("law 3 under every limit: once the account refuses, the law pass charges no
     const places = placeLocations(body, preparationMeter());
     const control = verifyEdges(body, preparationMeter()).ordinary;
     const unlimited = recording(1000000);
-    verifyLaws(body, given, selectedNodes, texts, places, control, unlimited);
+    verifyLaws(body, given, selectedNodes, texts, places, control, null, unlimited);
     // The law pass's own need on this body; below it every limit refuses inside the pass, and no charge follows.
     const need = unlimited.total;
     assert.equal(need > 0, true, `body ${position}`);
     for (let maximum = 0; maximum <= need; maximum += 1) {
       const meter = recording(maximum);
-      verifyLaws(body, given, selectedNodes, texts, places, control, meter);
+      verifyLaws(body, given, selectedNodes, texts, places, control, null, meter);
       assert.equal(meter.exhausted, maximum < need, `body ${position} under ${maximum}`);
       assert.equal(meter.afterRefusal, 0, `body ${position} under ${maximum}: a charge after the refusal`);
     }
@@ -997,13 +997,13 @@ test("law 3 stops private copies, stamps and handoffs immediately after a charge
       const places = placeLocations(body, preparationMeter());
       const unlimited = { spent: 0, maximum: 1000000, exhausted: false };
       const control = verifyEdges(body, preparationMeter()).ordinary;
-      verifyLaws(body, given, selectedNodes, texts, places, control, unlimited);
+      verifyLaws(body, given, selectedNodes, texts, places, control, null, unlimited);
       const required = unlimited.spent;
       assert.equal(required, [8, 10, 1, 12, 15][position]);
       for (let maximum = 0; maximum <= required; maximum += 1) {
         const observation = { meter: { spent: 0, maximum, exhausted: false }, afterRefusal: [] };
         active = observation;
-        const findings = verifyLaws(body, given, selectedNodes, texts, places, control, observation.meter);
+        const findings = verifyLaws(body, given, selectedNodes, texts, places, control, null, observation.meter);
         active = null;
         assert.equal(observation.meter.exhausted, maximum < required, `body ${position} under ${maximum}`);
         assert.deepEqual(observation.afterRefusal, [], `body ${position} under ${maximum}: no private work after refusal`);
@@ -1053,7 +1053,7 @@ test("law 3: an index chain shared by two checked places is walked once in a mut
   });
   const need = body => {
     const meter = recording(1000000);
-    verifyLaws(body, context, nodes, texts, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, meter);
+    verifyLaws(body, context, nodes, texts, placeLocations(body, preparationMeter()), verifyEdges(body, preparationMeter()).ordinary, null, meter);
     return meter.total;
   };
   // ACQUIRE only reads: one mutable span; the second check of X and the check of Y stop at the shared node of i.
@@ -1068,7 +1068,7 @@ test("law 3: an index chain shared by two checked places is walked once in a mut
   const total = need(writing);
   for (let maximum = 0; maximum <= total; maximum += 1) {
     const meter = recording(maximum);
-    verifyLaws(writing, context, nodes, texts, placeLocations(writing, preparationMeter()), verifyEdges(writing, preparationMeter()).ordinary, meter);
+    verifyLaws(writing, context, nodes, texts, placeLocations(writing, preparationMeter()), verifyEdges(writing, preparationMeter()).ordinary, null, meter);
     assert.equal(meter.exhausted, maximum < total, `under ${maximum}`);
     assert.equal(meter.afterRefusal, 0, `under ${maximum}: a charge after the refusal`);
   }

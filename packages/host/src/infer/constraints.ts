@@ -8,6 +8,7 @@ import { requirePresent, resourceLimitDiagnostic } from "../diag/index.js";
 import { admitTypePublicationStep, findMemberByKey, fixedFormalCount, internType, internTypeGraph, isNativeBinaryFloatPrimitive, isNativeIntegerPrimitive, optionalValueDomainOf, readSignature, readType, rigidBindings,
   refuseTypeConstruction, signatureRequestKey, verifyDirectNativeSignature, viewTypes } from "../ir-types/index.js";
 import { inferredPartKey, inferredPartsOf } from "../ir-infer/index.js";
+import { sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { binaryOperatorOf, checkedBindingKeyOf, checkedCatchClassViewOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, visitCheckedInferredTupleProducts, writableRootStorageOf } from "../ir-hir/index.js";
 import { callerDefect, notInferredYet, validateInferenceLimits } from "./frontier.js";
 import { bindingDefaultOf, checkedVoidCompletion, isLayoutOperand, layoutOperandCompletion, ownSignatureRequest } from "./own-signature.js";
@@ -1212,11 +1213,23 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
     if (operator === "++" || operator === "--") {
       const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
       const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
-      const storage = target?.role === "assignment-target" && target.access === "read-write"
-        ? readWriteRootStorageOf(target.place, target.resolution) : null;
-      if (node.tsonic.role !== "update" || target === null || target.role !== "assignment-target" || storage === null
-        || readWriteRootStorageOf(node.tsonic.target, target.resolution) !== storage)
-        return notInferredYet(PORT, "the actual selected read-write root update target", node.origin);
+      if (node.tsonic.role !== "update") return notInferredYet(PORT, "the actual checked update role", node.origin);
+      if (leaf.kind === "PropertyAccessExpression" && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
+        const storage = checkedMemberStorageOf(leaf);
+        const place = leaf.tsonic.place;
+        const { deps, group } = walk.generation;
+        let stopped: TypePublicationStop | null = null;
+        const same = storage !== null && storage.read === storage.write && place.kind === "available" && node.tsonic.target.kind === "available"
+          && sameCheckedMemberTarget(leaf.expression.id, node.tsonic.target.value, place.value,
+            work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "constraintsOf", key: group.id });
+        if (!same) return notInferredYet(PORT, "the actual selected read-write member update target", node.origin);
+      } else {
+        const storage = target?.role === "assignment-target" && target.access === "read-write"
+          ? readWriteRootStorageOf(target.place, target.resolution) : null;
+        if (target?.role !== "assignment-target" || storage === null || readWriteRootStorageOf(node.tsonic.target, target.resolution) !== storage)
+          return notInferredYet(PORT, "the actual selected read-write root update target", node.origin);
+      }
     } else if (node.tsonic.role !== "value")
       return notInferredYet(PORT, `the unary operator ${node.operator} of role ${node.tsonic.role}`, node.origin);
     unaryConstraint(walk, node, node.operand, operator);
@@ -1244,9 +1257,16 @@ function leave(walk: Walk, node: HirNode, readWriteTarget: boolean, caseSubject:
       if (leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression") {
         const member = leaf.tsonic;
         const storage = checkedMemberStorageOf(leaf);
-        if (member.role !== "assignment-target" || member.place !== target || member.access !== (reads ? "read-write" : "write")
+        if (member.role !== "assignment-target" || member.place.kind !== "available" || target.kind !== "available"
+          || member.access !== (reads ? "read-write" : "write")
           || storage === null || (reads && storage.read !== storage.write))
           return notInferredYet(PORT, "the actual selected writable member target", node.origin);
+        const { deps, group } = walk.generation;
+        let stopped: TypePublicationStop | null = null;
+        const same = sameCheckedMemberTarget(leaf.expression.id, target.value, member.place.value,
+          work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
+        if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "constraintsOf", key: group.id });
+        if (!same) return notInferredYet(PORT, "the actual selected writable member target", node.origin);
       } else {
         const selected = name?.role === "assignment-target" && name.access === (reads ? "read-write" : "write")
           && (!reads || compoundOperator !== null || name.resolution.kind === "local") ? storageOf(target, name.resolution) : null;

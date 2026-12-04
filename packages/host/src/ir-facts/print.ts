@@ -323,7 +323,9 @@ const producer = (writer: Writer, value: Producer): void => {
     case "call-completion": {
       const callee = value.callee;
       fields.push(["at", () => nodeRef(writer, value.at)], ["exit", () => scalar(writer, value.exit)], ["callee", () => record(writer, callee.kind,
-        callee.kind === "direct" ? [["definition", () => identity(writer, "def", callee.definition)]] : [])]); break;
+        callee.kind === "direct" ? [["definition", () => identity(writer, "def", callee.definition)]]
+          : callee.kind === "accessor" ? [["role", () => scalar(writer, callee.role)], ["definition", () => identity(writer, "def", callee.definition)],
+            ["block", () => identity(writer, "b", callee.block)]] : [])]); break;
     }
   }
   record(writer, value.kind, fields);

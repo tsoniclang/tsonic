@@ -7,6 +7,7 @@ import type { DefId } from "../ids/contract.js";
 import type { DataflowAccount, DataflowResult } from "../dataflow/contract.js";
 import { accountFailure, chargeResultEntries, chargeWork } from "../dataflow/index.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
+import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { Summary } from "./summary-data.js";
 
 export const summaryKey: SummaryIdentity = key => encodeKey([key.kind, key.kind === "body"
@@ -31,7 +32,8 @@ export function plainCallSummary(call: Extract<MirTerminator, { readonly kind: "
   const paid = chargeWork(account, 1);
   if (paid !== null) return paid;
   const callee = call.callee;
-  const dispatched = callee.kind === "virtual" ? context.dispatchAt(account, caller, call.tir, "method") : null;
+  const role = mirDispatchRoleOf(callee);
+  const dispatched = role === null ? null : context.dispatchAt(account, caller, call.tir, role);
   if (dispatched !== null && dispatched.kind !== "complete") return dispatched;
   const virtual = dispatched?.value ?? null;
   const instance = virtual?.execution.instance ?? (callee.kind === "body" ? callee.instance

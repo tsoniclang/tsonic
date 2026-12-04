@@ -1,4 +1,4 @@
-import type { BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
+import type { BlockId, BoundProducerId, DefId, LocalRef, NodeRef, OpenBoundaryId, OriginsId, ProducerId, ProjectionPathId, ValueContextId } from "../ids/contract.js";
 import type { BindingVector } from "../ir-types/contract.js";
 import type { MemberSelection } from "../ir-tir/contract.js";
 import type { LogicalCellRow } from "./cells-data.js";
@@ -42,7 +42,8 @@ export type Producer = { readonly id: ProducerId; readonly path: ProjectionPathI
   | { readonly kind: "cell-content"; readonly cell: number; readonly phase: "entry" | "uncontrolled" }
   | { readonly kind: "suspension-input"; readonly at: NodeRef; readonly channel: "sent" | "return" | "thrown" }
   | { readonly kind: "call-completion"; readonly at: NodeRef; readonly exit: "return" | "unwind";
-      readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" } }
+      readonly callee: { readonly kind: "direct"; readonly definition: DefId } | { readonly kind: "indirect" }
+        | { readonly kind: "accessor"; readonly role: "getter" | "setter"; readonly definition: DefId; readonly block: BlockId } }
 );
 
 export interface CaptureLocation {

@@ -30,7 +30,7 @@ export type { CreatedSlot, DeclaredCellInventory, LogicalCell, LogicalCellLifeti
 export type { InitializationEvent, InitializationPoint, InitializationRow, InitializationTable, InitializationWitness, SummaryPosition } from "./initialization-data.js";
 export type { BoundInitializationCell, BoundInitializationEvent, BoundInitializationRow, InitializationApplication,
   InitializationApplicationInput, InitializationBinding, StaticInitializationCell, StaticInitializationEffect, UnmetStaticNeed } from "./initialization-data.js";
-export type { DependencyComponent, DependencyInventory, ExecutionDependency, RequiredOperations } from "./dependency-data.js";
+export type { DeclaredExecutionRole, DependencyComponent, DependencyInventory, ExecutionDependency, RequiredOperations } from "./dependency-data.js";
 
 export type ConditionOr = (left: Condition, right: Condition, limits: ConditionLimits) => DataflowResult<Condition>;
 export type ConditionAnd = (left: Condition, right: Condition, limits: ConditionLimits) => DataflowResult<Condition>;
@@ -693,6 +693,7 @@ export interface FactsVerificationContext extends MetadataVerificationContext, O
   readonly classPlacementCoverage: ExecutionDependencyCoverage | null;
   readonly signatureIdOf: (request: SignatureRequest) => SigId | null;
   readonly declarationSourceOf: (definition: DefId) => SourceNodeRef | null;
+  readonly declaredAccessorOf: (definition: DefId) => "getter" | "setter" | null;
   readonly diagnostics: readonly Diagnostic[];
   readonly bindingDependentOf: (definition: DefId) => boolean | null;
   readonly captureCount: (key: SummaryKey) => number | null;

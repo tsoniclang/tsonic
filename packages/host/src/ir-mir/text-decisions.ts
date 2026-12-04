@@ -50,6 +50,8 @@ export interface DecisionWires {
   readonly passingWire: Wire<PassingMode>;
   readonly calleeWire: Wire<ResolvedCallee>;
   readonly virtualCalleeWire: Wire<TirVirtualCallee>;
+  readonly endpointWire: Wire<HirCallableEndpoint>;
+  readonly accessorWire: Wire<TirAccessorApplication>;
   readonly selectionWire: Wire<MemberSelection>;
   readonly operationWire: Wire<TypedOperation>;
   readonly restArrayPlan: Wire<NativeArrayPlan>;
@@ -760,7 +762,7 @@ export function createDecisionWires(scalars: ScalarWires): DecisionWires {
   const operationWire = record<TypedOperation>("TypedOperation", () =>
     field("decision", () => operationDecision, value => value.decision, decision =>
       field("permissionScope", () => nullable(() => nodeWire), value => value.permissionScope, permissionScope => finish(() => ({ decision, permissionScope })))));
-  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, virtualCalleeWire, selectionWire, operationWire, restArrayPlan };
+  return { nodeWire, localWire, blockWire, placeWire, typeWire, signatureWire, constantWire, bodyWire, definitionWire, moduleWire, originWire, nodeRefWire, itemRef, localRefWire, bindingsWire, artifactWire, instanceWire, referenceWire, rationalWire, literalWire, passingWire, calleeWire, virtualCalleeWire, endpointWire, accessorWire, selectionWire, operationWire, restArrayPlan };
 }
 
 export function createNativeArrayPlanWire(): Wire<NativeArrayPlan> {

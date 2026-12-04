@@ -4123,6 +4123,8 @@ export type WritableRootStorageOf = (place: CapturedFact<HirStoragePlace>, resol
 export type ReadWriteRootStorageOf = (place: CapturedFact<HirStoragePlace>, resolution: HirResolution) => TyId | null;
 export type CheckedMemberStorageOf = (access: PropertyAccessExpression<CheckedPhase> | ElementAccessExpression<CheckedPhase>) =>
   { readonly read: TyId | null; readonly write: TyId } | null;
+export type SameCheckedMemberTarget = (receiver: NodeId, target: HirStoragePlace, access: HirStoragePlace,
+  admit: (work: number) => boolean) => boolean;
 export type CheckedVariableStorageOf = (declaration: VariableDeclaration<CheckedPhase>) => TyId | null;
 
 export interface CheckedSourceRead extends HirBindingViews {

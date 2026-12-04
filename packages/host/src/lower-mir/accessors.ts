@@ -1,0 +1,87 @@
+import { requirePresent } from "../diag/index.js";
+import type { PlaceId } from "../ids/contract.js";
+import type { NodeHeader, PropertyAccessExpression } from "../ir-hir/contract.js";
+import { unparenthesizedExpression } from "../ir-hir/index.js";
+import type { MirCallArgument } from "../ir-mir/contract.js";
+import type { MemberSelection, TypedPhase } from "../ir-tir/contract.js";
+import { unwindToHandler } from "./bindings.js";
+import { enterShortCircuit } from "./control.js";
+import type { Lowering, Work } from "./model.js";
+import { callerDefect, failure, siteOf, workNode } from "./model.js";
+import { held, holdReceiver, popOperand, pushOperand, saveBeforeControl, temporary } from "./operands.js";
+import { enterBlock, newBlock, terminate } from "./state.js";
+
+function emitAccessor(lowering: Lowering, node: PropertyAccessExpression<TypedPhase>, member: MemberSelection,
+  role: "getter" | "setter", receiver: PlaceId, arguments_: readonly MirCallArgument[], destination: PlaceId | null,
+  continuation: NodeHeader): boolean {
+  const application = member[role];
+  const endpoint = member.decision[role];
+  if (application === null || endpoint === null) return callerDefect("an accessor requires its actual selected invocation arm", node.origin);
+  if (!saveBeforeControl(lowering, true, true)) return false;
+  const next = newBlock(lowering.state, siteOf(lowering.body, continuation));
+  if (next === null) return false;
+  const unwind = unwindToHandler(lowering, node);
+  if (unwind === null) return false;
+  terminate(lowering.state, { ...siteOf(lowering.body, node), kind: "call",
+    callee: { kind: "accessor", role, endpoint, application }, receiver: { kind: "place", place: receiver },
+    arguments: arguments_, destination, next, unwind, step: null });
+  enterBlock(lowering.state, next);
+  return true;
+}
+
+export function finishAccessorReceiver(lowering: Lowering, pending: Extract<Work, { readonly kind: "accessor-receiver" }>): boolean {
+  const { node, member, write } = pending;
+  const subject = popOperand(lowering, failure("an accessor completed without its evaluated receiver", node.origin));
+  const original = unparenthesizedExpression<TypedPhase>(node.expression);
+  const receiver = original.kind === "ThisKeyword" && subject.operand.kind === "place"
+    ? subject.operand.place : holdReceiver(lowering, subject);
+  if (receiver === null) return false;
+  const site = siteOf(lowering.body, node);
+  if (write === null) {
+    const next = requirePresent(lowering.work.at(-1), failure("a getter has no consumer", node.origin));
+    const type = requirePresent(member.decision.read ?? undefined, failure("a getter has no selected result", node.origin));
+    const discard = next.kind === "discard";
+    const result = discard ? null : temporary(lowering, type, site);
+    if (!discard && result === null || !emitAccessor(lowering, node, member, "getter", receiver, [], result, workNode(next))) return false;
+    if (result !== null) pushOperand(lowering, held(result, type, site));
+    else lowering.work.pop();
+    return true;
+  }
+  const { node: origin, calculation } = write;
+  const conditional = write.kind === "assignment" && write.conditional;
+  const postfix = write.kind === "update" && write.postfix;
+  const finish: Extract<Work, { readonly kind: "accessor-set" }> = { kind: "accessor-set", node: origin,
+    target: node, receiver, member, result: postfix ? "old" : "new" };
+  if (calculation !== null || conditional) {
+    const type = requirePresent(member.decision.read ?? undefined, failure("an update getter has no selected result", node.origin));
+    const result = temporary(lowering, type, site);
+    if (result === null || !emitAccessor(lowering, node, member, "getter", receiver, [], result, origin)) return false;
+    const old = held(result, type, site);
+    if (postfix && lowering.work.at(-1)?.kind !== "discard") pushOperand(lowering, { ...old, site: siteOf(lowering.body, origin) });
+    pushOperand(lowering, old);
+    if (write.kind === "assignment" && conditional) return enterShortCircuit(lowering, write.node, finish);
+  }
+  lowering.work.push(finish);
+  if (calculation !== null) lowering.work.push({ kind: "operation", node: origin, operation: calculation,
+    form: write.kind === "update" ? "unary" : "binary" });
+  if (write.kind === "assignment") lowering.work.push({ kind: "expression", node: write.node.right });
+  return true;
+}
+
+export function finishAccessorSet(lowering: Lowering, pending: Extract<Work, { readonly kind: "accessor-set" }>): boolean {
+  const { node, target, receiver, member } = pending;
+  const written = popOperand(lowering, failure("a setter completed without its assigned value", node.origin));
+  if (written.storage !== member.decision.write) return callerDefect("a setter requires its actual converted assigned value", node.origin);
+  const next = requirePresent(lowering.work.at(-1), failure("a setter has no continuation", node.origin));
+  let retained = written;
+  if (next.kind !== "discard" && pending.result === "new" && written.pendingRead) {
+    const saved = holdReceiver(lowering, written);
+    if (saved === null) return false;
+    retained = held(saved, written.storage, written.site);
+  }
+  const arguments_: MirCallArgument[] = [{ kind: "value", passing: "by-value", operand: retained.operand }];
+  if (!emitAccessor(lowering, target, member, "setter", receiver, arguments_, null, workNode(next))) return false;
+  if (next.kind === "discard") lowering.work.pop();
+  else if (pending.result === "new") pushOperand(lowering, retained);
+  return true;
+}

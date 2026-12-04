@@ -6,9 +6,10 @@ import type { Execution } from "../ir-types/contract.js";
 import { bindingVectorKey, executionKey } from "../ir-types/index.js";
 import { encodeKey } from "../ids/index.js";
 import type { MirBody, MirStatement, MirTerminator } from "../ir-mir/contract.js";
+import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { FactsRule, FactsSite, FactsVerificationContext, MirPoint, RelationalArena, RelationalOwner,
   Producer, ProjectedCell, ProjectedCellOccurrence, ProjectedCellProof, RelationalSite, StableReference, Summary, SummaryWrite } from "./contract.js";
-import { collectStorageChecks, fieldProjectionIdentityData, nodeOwnedBy, relationalSiteData, validIndex } from "./verify-relations.js";
+import { collectStorageChecks, completionIdentity, fieldProjectionIdentityData, nodeOwnedBy, relationalSiteData, validIndex } from "./verify-relations.js";
 import { sameSource } from "./verify-position.js";
 import { admitBindingIdentity, admitExecutionIdentity, admitSelectionIdentity, recordFinding, selectedMirBody } from "./verification.js";
 import { admitSummaryIdentity, plainCallSummary, selectedBodySummary, summaryKey } from "./summary-key.js";
@@ -173,8 +174,8 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
   };
   const heldCallReceiver = (role: ProjectedCell, call: Extract<MirTerminator, { readonly kind: "call" }>, mir: MirBody,
     returns: boolean): boolean | DataflowStop => {
-    const callee = call.callee.kind;
-    if (call.receiver?.kind !== "place" || callee !== "construction" && callee !== "virtual" && callee !== "body"
+    const callee = call.callee;
+    if (call.receiver?.kind !== "place" || callee.kind !== "construction" && callee.kind !== "body" && mirDispatchRoleOf(callee) === null
       || role.anchor.kind === "completion" && role.anchor.exit === "return" && !returns) return false;
     const physical = call.receiver.place;
     const paid = chargeWork(account, 2);
@@ -182,7 +183,7 @@ export function verifyCells(arena: RelationalArena, owner: RelationalOwner,
     const place = mir.places[call.receiver.place];
     const local = place?.base.kind === "local" ? mir.locals[place.base.local] : undefined;
     const localRole = local?.role.kind;
-    if (localRole !== "receiver" && (localRole !== "temporary" || callee === "body")) return false;
+    if (localRole !== "receiver" && (localRole !== "temporary" || callee.kind === "body")) return false;
     return anchorMatches(role.anchor, identity => {
       const read = chargeWork(account, 2);
       if (read !== null) return read;
@@ -502,7 +503,11 @@ function producerValue(account: DataflowAccount, producer: Producer): DataflowRe
       const at = producer.at;
       if (producer.kind === "suspension-input") return { kind: "complete", value: [at.body, at.node, producer.channel] };
       const callee = producer.callee;
-      return { kind: "complete", value: [at.body, at.node, producer.exit, callee.kind, callee.kind === "direct" ? callee.definition : null] };
+      if (callee.kind === "accessor") {
+        const paid = chargeWork(account, 2);
+        if (paid !== null) return paid;
+      }
+      return { kind: "complete", value: completionIdentity(at, producer.exit, callee) };
     }
   }
 }

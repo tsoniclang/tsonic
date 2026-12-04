@@ -102,7 +102,7 @@ export function endSelected(lowering: Lowering, { node, discarded }: Extract<Wor
   return true;
 }
 
-type SelectedStore = Extract<Work, { readonly kind: "store" }>;
+type SelectedStore = Extract<Work, { readonly kind: "store" | "accessor-set" }>;
 
 export function enterShortCircuit(lowering: Lowering, node: BinaryExpression<TypedPhase>, store: SelectedStore | null): boolean {
   const left = popOperand(lowering, failure("a short-circuit expression completed without its control", node.origin));

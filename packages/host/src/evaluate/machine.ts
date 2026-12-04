@@ -195,6 +195,7 @@ function call(machine: Machine, terminator: Extract<MirTerminator, { readonly ki
   const callee = terminator.callee;
   if (callee.kind === "indirect") return fail("Evaluate needs the actual selected callable value and its environment.", terminator.origin);
   if (callee.kind === "virtual") return fail("Evaluate needs the actual virtual slot implementation of its receiver.", terminator.origin);
+  if (callee.kind === "accessor") return fail("Evaluate needs the actual selected accessor implementation and receiver.", terminator.origin);
   const instance = callee.kind === "body" ? callee.instance
     : callee.kind === "construction" ? callee.execution.instance : callee.resolution.activation;
   if (instance === null) { notConstant(machine, terminator, "external-operation"); return; }

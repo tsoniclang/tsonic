@@ -1,10 +1,11 @@
 import type { Violation } from "../diag/contract.js";
 import type { BlockId, BodyId, DefId, NodeId, NodeRef, Origin, PlaceId } from "../ids/contract.js";
 import { encodeKey } from "../ids/index.js";
+import type { HirCallableEndpoint, PropertyAccessExpression } from "../ir-hir/contract.js";
 import { callableEndpointKey, hasOverloadEndpoints, isCallableFamilyPair, selectedEndpointRoleFaults } from "../ir-hir/index.js";
 import type { ApplicationDecision, InferenceDeclaration } from "../ir-infer/contract.js";
 import type { BodyInstance } from "../ir-types/contract.js";
-import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation } from "../ir-tir/contract.js";
+import type { ChapterSyntaxSlots, MemberSelection, ResolvedCallee, TirAccessorApplication, TirBody, TirChapterSyntax, TirClassConstruction, TirFormal, TirProtocol, TirProtocolStep, TirSyntaxOccurrence, TirVirtualCallee, TypedOperation, TypedPhase } from "../ir-tir/contract.js";
 import { callArgumentOperation, chapterSyntaxSlots, classConstructionOf, indexChapterSyntax, layoutObservationOf, rawValueTypeOf, tirBodySyntaxOf, tupleArrayElementOperation } from "../ir-tir/index.js";
 import { admitWireText, wireText } from "./text.js";
 import type { DecisionWires } from "./text-decisions.js";
@@ -378,6 +379,8 @@ export interface SourceStep {
 export interface WireTexts {
   readonly callee: (selected: ResolvedCallee) => string;
   readonly virtualCallee: (selected: TirVirtualCallee, admit: (work: number) => boolean) => string | null;
+  readonly accessor: (selected: TirAccessorApplication, admit: (work: number) => boolean) => string | null;
+  readonly endpoint: (selected: HirCallableEndpoint, admit: (work: number) => boolean) => string | null;
   readonly operation: (selected: TypedOperation) => string;
 }
 
@@ -386,6 +389,8 @@ export function createWireTexts(wires: DecisionWires): WireTexts {
   const operations = new Map<TypedOperation, string>();
   return {
     virtualCallee: (selected, admit) => admitWireText(wires.virtualCalleeWire, selected, admit),
+    accessor: (selected, admit) => admitWireText(wires.accessorWire, selected, admit),
+    endpoint: (selected, admit) => admitWireText(wires.endpointWire, selected, admit),
     callee: selected => {
       let text = callees.get(selected);
       if (text === undefined) { text = wireText(wires.calleeWire, selected); callees.set(selected, text); }
@@ -418,7 +423,8 @@ const mirOccurrenceSlots: ChapterSyntaxSlots = function* (subject) {
 };
 
 export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter):
-  { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean } | null {
+  { readonly nodes: ReadonlyMap<NodeId, SourceNode>; readonly cleanup: boolean;
+    readonly accessors: readonly PropertyAccessExpression<TypedPhase>[] | null } | null {
   if (!admitWork(meter, 1)) return null;
   function* roots(): Generator<TirChapterSyntax> {
     if (!admitWork(meter, 1)) return;
@@ -454,18 +460,28 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     return edge?.node === node ? edge.ordinal : null;
   };
   let cleanup = false;
+  let accessors: PropertyAccessExpression<TypedPhase>[] | null = null;
   for (const subject of indexChapterSyntax(roots(), slots, () => admitWork(meter, 1))) {
     if (subject.kind === "checked") continue;
     if (!admitWork(meter, 1)) return null;
     const node = subject.node;
     cleanup ||= node.kind === "TryStatement" && node.finallyBlock !== null;
+    let payload: TirSyntaxOccurrence["tsonic"];
+    if (node.kind === "PropertyAccessExpression") {
+      const value = node.tsonic;
+      payload = value;
+      if ((value.role === "value" || value.role === "assignment-target") && value.selection.kind === "decided"
+        && value.selection.decision.decision.location.kind === "accessor") {
+        if (!admitWork(meter, accessors === null ? 2 : 1)) return null;
+        (accessors ??= []).push(node);
+      }
+    } else payload = node.tsonic;
     if (nodes.has(node.id)) throw new TypeError("The selected source roots contain conflicting syntax occurrences.");
     const operations = new Set<string>();
     const callees = new Set<string>();
     const protocols: TirProtocol[] = [];
     const bodies = new Set<BodyId>();
     const operation = (selected: TypedOperation): void => { operations.add(texts.operation(selected)); };
-    const payload = node.tsonic;
     if (payload !== null) {
       if (node.kind === "ForOfStatement" && node.tsonic.role === "indexed") {
         if (!admitWork(meter, 1)) return null;
@@ -535,7 +551,7 @@ export function sourceNodes(source: TirBody, texts: WireTexts, meter: WorkMeter)
     }
     nodes.set(node.id, { node, bindingOrdinal: bindingOrdinal(node), operations, callees, protocols, steps, bodies });
   }
-  return meter.exhausted ? null : { nodes, cleanup };
+  return meter.exhausted ? null : { nodes, cleanup, accessors };
 }
 
 export function validOrigin(origin: Origin): boolean {
@@ -876,6 +892,35 @@ export function verifySelections(
         if (call.receiver?.kind !== "place") report("call-receiver-exact", site);
         definition(slot.decision.api.declaration, site);
         definition(slot.decision.advertised.declaration, site);
+      } else if (block.terminator.callee.kind === "accessor") {
+        if (!admitWork(meter, 2)) return violations;
+        const call = block.terminator;
+        const selected = block.terminator.callee;
+        const syntax = source?.node;
+        const payload = syntax?.kind === "PropertyAccessExpression" ? syntax.tsonic : null;
+        const member = payload !== null && (payload.role === "value" || payload.role === "assignment-target")
+          && payload.selection.kind === "decided" ? payload.selection.decision : null;
+        const expected = member?.[selected.role];
+        const endpoint = member?.decision[selected.role];
+        let exact = expected != null && endpoint != null && member?.decision.location.kind === "accessor";
+        if (exact && endpoint != null && expected != null) {
+          const admitted = (work: number) => admitWork(meter, work);
+          if (endpoint !== selected.endpoint) {
+            const actualKey = texts.endpoint(selected.endpoint, admitted);
+            const expectedKey = texts.endpoint(endpoint, admitted);
+            if (actualKey === null || expectedKey === null || !admitted(actualKey.length + expectedKey.length)) return violations;
+            exact = actualKey === expectedKey;
+          }
+          if (exact && expected !== selected.application) {
+            const actualKey = texts.accessor(selected.application, admitted);
+            const expectedKey = texts.accessor(expected, admitted);
+            if (actualKey === null || expectedKey === null || !admitted(actualKey.length + expectedKey.length)) return violations;
+            exact = actualKey === expectedKey;
+          }
+        }
+        if (!exact || call.step !== null) report("operation-selected", site);
+        if (call.receiver?.kind !== "place") report("call-receiver-exact", site);
+        definition(selected.endpoint.declaration, site);
       } else if (block.terminator.callee.kind !== "body") {
         const syntax = source?.node;
         if (syntax?.kind === "CallExpression" && "application" in syntax.tsonic && syntax.tsonic.application.kind === "decided"

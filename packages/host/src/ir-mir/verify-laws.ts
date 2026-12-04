@@ -2,7 +2,7 @@ import type { ReceiverAccess } from "../ir-types/contract.js";
 import type { Violation } from "../diag/contract.js";
 import type { AccessLocation, CheckRequirement } from "../ir-infer/contract.js";
 import type { BlockId, NodeId, PlaceId, TyId } from "../ids/contract.js";
-import type { BindingPattern } from "../ir-hir/contract.js";
+import type { BindingPattern, PropertyAccessExpression } from "../ir-hir/contract.js";
 import type { TypedPhase } from "../ir-tir/contract.js";
 import type {
   MirBlock, MirBody, MirClosureCapture, MirLocal, MirOperand, MirPlaceBase, MirProjection, MirRule, MirRvalue, MirStatement, MirStepRef, MirVerificationContext, MirViolationSite,
@@ -10,8 +10,9 @@ import type {
 import { controlAt, densePosition, edgePosition, findSourceNode, isPhysicalFieldSelection, readContinuation } from "./verify-control.js";
 import { admitWork, chargeWork, read, reversePostorder } from "./verify-control.js";
 import type { ControlFlow, SourceNode, SourceStep, WireTexts, WorkMeter } from "./verify-control.js";
-import type { PlaceLocation } from "./verify-storage.js";
+import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
 import { ownershipOfMode } from "./local-ownership.js";
+import { accessorLaws } from "./verify-accessors.js";
 
 // The graph laws a lowered body satisfies beyond reference and type validity. Every check is a pass over the
 // records of the body; none follows paths. Law numbers are those of the lowering specification's list of ten.
@@ -20,7 +21,9 @@ import { ownershipOfMode } from "./local-ownership.js";
 // and selects none of it. Law 3 is enforced for every checked place as the contract states it.
 export function verifyLaws(
   body: MirBody, context: MirVerificationContext, nodes: ReadonlyMap<NodeId, SourceNode>, texts: WireTexts,
-  places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, meter: WorkMeter,
+  places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow,
+  accessors: { readonly occurrences: readonly PropertyAccessExpression<TypedPhase>[]; readonly retain: (proof: AccessorFlow) => void } | null,
+  meter: WorkMeter,
 ): readonly Violation<MirRule, MirViolationSite>[] {
   const violations: Violation<MirRule, MirViolationSite>[] = [];
   // A site record is built only when a finding is reported.
@@ -110,6 +113,8 @@ export function verifyLaws(
   const writes = new Uint32Array(body.locals.length);
   const cellWrites = new Uint32Array(body.locals.length);
   const handedOut = new Uint8Array(body.locals.length);
+  if (accessors !== null && !admitWork(meter, 3)) return violations;
+  const accessor = accessors === null ? null : accessorLaws(body, accessors.occurrences, nodes, places, control, meter);
   const rootOf = (place: PlaceId | null): number | null => {
     if (place === null) return null;
     const location = places.get(place);
@@ -165,6 +170,7 @@ export function verifyLaws(
         if (start?.kind === "array-start") written(start.place);
       }
       if (statement.kind !== "assign") continue;
+      if (accessor !== null && !accessor.definition(statement.place, statement)) return violations;
       written(statement.place);
       if (statement.value.kind === "address-of") handed(statement.value.place);
       else if (statement.value.kind === "closure") captured(statement.value.captures);
@@ -173,6 +179,7 @@ export function verifyLaws(
     const terminator = block.terminator;
     switch (terminator.kind) {
       case "call":
+        if (accessor !== null && (!accessor.call(block, terminator) || !accessor.definition(terminator.destination, terminator))) return violations;
         written(terminator.destination);
         for (const argument of terminator.arguments) {
           if (argument.kind === "place" && argument.passing !== "byref-readonly" && argument.passing !== "borrow-shared") handed(argument.place);
@@ -181,12 +188,15 @@ export function verifyLaws(
         completion(terminator.step, terminator.tir.node, sourceOf(terminator.tir), terminator.destination, block.id, null);
         break;
       case "invoke":
+        if (accessor !== null && !accessor.definition(terminator.destination, terminator)) return violations;
         written(terminator.destination);
         completion(terminator.step, terminator.tir.node, sourceOf(terminator.tir), terminator.destination, block.id, null);
         break;
-      case "class-allocate": written(terminator.destination); break;
-      case "await": written(terminator.destination); break;
-      case "yield": case "delegate": written(terminator.destination); written(terminator.return.destination); break;
+      case "class-allocate": case "await": case "yield": case "delegate":
+        if (accessor !== null && !accessor.definition(terminator.destination, terminator)) return violations;
+        written(terminator.destination);
+        if (terminator.kind === "yield" || terminator.kind === "delegate") written(terminator.return.destination);
+        break;
       case "indexed-test": {
         chargeWork(meter, 2);
         if (meter.exhausted) return violations;
@@ -893,7 +903,8 @@ export function verifyLaws(
         const callee = terminator.callee.kind === "direct" || terminator.callee.kind === "indirect" ? texts.callee(terminator.callee.resolution) : null;
         step(terminator.step, source, callee, null, terminator.destination, block.id, null);
         occurrence = terminator.callee.kind === "body" ? `body:${terminator.callee.instance.body}`
-          : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}` : `call:${callee}`;
+          : terminator.callee.kind === "construction" ? `construction:${terminator.callee.placement}`
+          : terminator.callee.kind === "accessor" ? `accessor:${terminator.callee.role}` : `call:${callee}`;
         break;
       }
       case "invoke": {
@@ -972,6 +983,10 @@ export function verifyLaws(
   // whose result is never branched on, or is read elsewhere, has no completion edge a reader could identify.
   for (const [local, result] of completions) {
     if (!result.branched || read(cellReads, local, 0) !== 1) reportAt("protocol-step-exact", result.block, result.statement);
+  }
+  if (accessor !== null && accessors !== null) {
+    for (const finding of accessor.finish((local, writes) => read(cellWrites, local, 0) === writes && handedOut[local] === 0, accessors.retain))
+      violations.push(finding);
   }
   return violations;
 }

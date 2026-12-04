@@ -6,6 +6,7 @@ import type { ParameterPropertyPlacement } from "../ir-hir/contract.js";
 import { binaryOperatorOf, checkedCatchClassViewOf, checkedParameterPropertyPlacementOf } from "../ir-hir/index.js";
 import type { BinaryExpression, BindingElement, BindingName, BindingPattern, Block, CallExpression, CheckedPhase, ComputedPropertyName, Expression, HirBody, HirCallableEndpoint, HirNode, Identifier, NewExpression, NodeHeader, NodeList, ParameterDeclaration, PropertyAccessExpression, PropertyName, Statement, TypeArgumentList, TypeNode, VariableDeclaration, VariableDeclarationList } from "../ir-hir/contract.js";
 import { checkedCallableBodyOf, checkedClassCallQualifierOf, checkedClassMemberTemplateOf, checkedClassReceiverOwnerOf, checkedContextualTupleAssertionOf, checkedIterationOwnerOf, checkedLayoutConstructionOf, checkedLayoutGeometryOperands, checkedLayoutRoleOf, checkedMemberStorageOf, checkedSourceObjectFieldsOf, checkedVariableStorageOf, compoundAssignmentOperatorOf, prefixOperatorOf, readWriteRootStorageOf, resolveAdmittedModuleBinding, resolveModuleBinding, shortCircuitOperatorOf, unparenthesizedExpression, visitCheckedClassKeys, walkCheckedModuleExecution, walkSyntaxTree, writableRootStorageOf } from "../ir-hir/index.js";
+import { sameCheckedMemberTarget } from "../ir-hir/index.js";
 import type { ApplicationDecision, BodyTyping, ClassConstructionDecision, ConstraintDecision, EmbeddingDecision, FlowRole, IndexDecision, InferredSignaturePart, IteratorDecision, MemberDecision, ParameterMapping, RuleOutcome } from "../ir-infer/contract.js";
 import type { MemberSelection, TargetAccess, TirAccessorApplication, TirApplication, TirArgument, TirBody, TirCallArguments, TirClassReceiver, TirDefaultInitializer, TirLayoutOperand, TirOrdinaryApplication, TirRestPart, TypedBindingElement,
   TirLocal, TirResolution, TirSelection, TypedBinary, TypedIndex, TypedIteration, TypedMember, TypedOperation, TypedPhase, TypedValue } from "../ir-tir/contract.js";
@@ -1231,7 +1232,7 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
     }
     names[position] = { resolution: { kind: "local", local: resolution.local }, storage, role: checked.role };
   };
-  const admitBinary = (node: BinaryExpression<CheckedPhase>, position: number): void => {
+  const admitBinary = (node: BinaryExpression<CheckedPhase>, position: number): void | Extract<Result<never>, { readonly kind: "refused" }> => {
     if (node.modifiers !== null || node.type !== null) notElaboratedYet("a binary expression with modifiers or a type", node.origin);
     const role = node.tsonic.role;
     if (role !== "arithmetic" && role !== "comparison" && role !== "assignment" && role !== "short-circuit" && role !== "sequence")
@@ -1251,8 +1252,16 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
       if ((leaf.kind === "PropertyAccessExpression" || leaf.kind === "ElementAccessExpression")
         && leaf.tsonic.role === "assignment-target") {
         const member = checkedMemberStorageOf(leaf);
-        if (leaf.tsonic.place === node.tsonic.target && leaf.tsonic.access === (reads ? "read-write" : "write")
-          && member !== null && (!reads || member.read === member.write)) selected = member.write;
+        const place = leaf.tsonic.place;
+        const target = node.tsonic.target;
+        if (place.kind === "available" && target.kind === "available" && leaf.tsonic.access === (reads ? "read-write" : "write")
+          && member !== null && (!reads || member.read === member.write)) {
+          let stopped: TypePublicationStop | null = null;
+          const same = sameCheckedMemberTarget(leaf.expression.id, target.value, place.value,
+            work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
+          if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "elaborateBody", key: body.body });
+          if (same) selected = member.write;
+        }
       } else if (selected !== null && (name?.role !== "assignment-target" || storageOf(name.place, name.resolution) !== selected)) selected = null;
       if (node.operatorToken.kind !== "EqualsToken" && !reads || selected === null)
         return notElaboratedYet(reads ? "an assignment without its checked read-write root target" : "a plain assignment without its checked writable root target", node.origin);
@@ -1923,7 +1932,8 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (building) {
           expressions[position] = binary(node, position);
         } else {
-          admitBinary(node, position);
+          const checked = admitBinary(node, position);
+          if (checked !== undefined) return checked;
           if (operations[position]?.decision.operation.kind !== "class-test") visit(node.right);
           visit(node.left);
         }
@@ -1951,11 +1961,22 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
         if (update) {
           const leaf = unparenthesizedExpression<CheckedPhase>(node.operand);
           const target = leaf.kind === "Identifier" ? leaf.tsonic : null;
-          const storage = target?.role === "assignment-target" && target.access === "read-write"
-            ? readWriteRootStorageOf(target.place, target.resolution) : null;
-          if (node.tsonic.role !== "update" || target === null || target.role !== "assignment-target" || storage === null
-            || readWriteRootStorageOf(node.tsonic.target, target.resolution) !== storage)
-            return notElaboratedYet("the actual selected read-write root update target", node.origin);
+          if (node.tsonic.role !== "update") return notElaboratedYet("the actual checked update role", node.origin);
+          if (leaf.kind === "PropertyAccessExpression" && leaf.tsonic.role === "assignment-target" && leaf.tsonic.access === "read-write") {
+            const storage = checkedMemberStorageOf(leaf);
+            const place = leaf.tsonic.place;
+            let stopped: TypePublicationStop | null = null;
+            const same = storage !== null && storage.read === storage.write && place.kind === "available" && node.tsonic.target.kind === "available"
+              && sameCheckedMemberTarget(leaf.expression.id, node.tsonic.target.value, place.value,
+                work => (stopped ??= admitTypePublicationStep(deps.typeWork, work)) === null);
+            if (stopped !== null) return refuseTypeConstruction(deps.typeWork, stopped, node.origin, { query: "elaborateBody", key: body.body });
+            if (!same) return notElaboratedYet("the actual selected read-write member update target", node.origin);
+          } else {
+            const storage = target?.role === "assignment-target" && target.access === "read-write"
+              ? readWriteRootStorageOf(target.place, target.resolution) : null;
+            if (target?.role !== "assignment-target" || storage === null || readWriteRootStorageOf(node.tsonic.target, target.resolution) !== storage)
+              return notElaboratedYet("the actual selected read-write root update target", node.origin);
+          }
         } else if (node.tsonic.role !== "value")
           return notElaboratedYet(`the unary operator ${node.operator} of role ${node.tsonic.role}`, node.origin);
         if (building) {
@@ -1966,8 +1987,9 @@ function elaborateReady<State>(deps: ElaborateDeps<State>, input: ElaborateInput
           const selected = { operation: outcome, ...valueOf(position, operation.decision.result, node.origin) };
           if (update) {
             const target = unparenthesizedExpression<TypedPhase>(operand);
-            if (target.kind !== "Identifier" || target.tsonic.role !== "assignment-target" || target.tsonic.access.kind !== "read-write")
-              return callerDefect("a typed update retains its actual read-write root", node.origin);
+            if ((target.kind !== "Identifier" && target.kind !== "PropertyAccessExpression")
+              || target.tsonic.role !== "assignment-target" || target.tsonic.access.kind !== "read-write")
+              return callerDefect("a typed update retains its actual read-write target", node.origin);
             const { storage, read: operandType } = target.tsonic.access;
             if (operation.decision.result !== storage || operation.decision.operands.length !== 1 || operation.decision.operands[0] !== operandType)
               return callerDefect("a typed update retains its selected read and write endpoints", node.origin);

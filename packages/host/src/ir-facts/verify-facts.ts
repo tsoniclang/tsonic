@@ -10,6 +10,7 @@ import type { BlockId, NodeId, NodeRef, OriginsId, PlaceId } from "../ids/contra
 import { admitIntegerKey, encodeKey } from "../ids/index.js";
 import type { DeclarationTarget } from "../ir-hir/contract.js";
 import type { MirTerminator } from "../ir-mir/contract.js";
+import { mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { TirNode } from "../ir-tir/contract.js";
 import type { ArtifactBindings, BodyInstance } from "../ir-types/contract.js";
 import { instanceKey } from "../ir-types/index.js";
@@ -1034,11 +1035,12 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (stop !== null) return stop;
     }
     if (call !== null) {
-      const dispatch = call.callee.kind === "virtual" ? context.dispatchAt(account, facts.execution, call.tir, "method") : null;
+      const role = mirDispatchRoleOf(call.callee);
+      const dispatch = role === null ? null : context.dispatchAt(account, facts.execution, call.tir, role);
       if (dispatch !== null && dispatch.kind !== "complete") return dispatch;
       const selected = call.callee.kind === "body" ? call.callee.instance
         : call.callee.kind === "construction" ? call.callee.execution.instance
-        : call.callee.kind === "virtual" ? dispatch?.value?.execution.instance ?? null : call.callee.resolution.activation;
+        : call.callee.kind === "virtual" || call.callee.kind === "accessor" ? dispatch?.value?.execution.instance ?? null : call.callee.resolution.activation;
       if (selected !== null) {
         const work = chargeWork(account, 1 + selected.body.length) ?? admitArtifactIdentity(selected.bindings, account);
         if (work !== null) return work;
@@ -1046,7 +1048,7 @@ if (!Number.isSafeInteger(input.parameterIndex) || input.parameterIndex < 0 || O
       if (selected === null || selected.body !== activated.body || !sameBindings(selected.bindings, activated.bindings)) {
         const stop = report("cross-owner-qualified", site, "A direct activation binding retains the complete selected instance of its actual MIR callee.");
         if (stop !== null) return stop;
-      } else if (call.callee.kind === "construction" || call.callee.kind === "virtual" || call.callee.kind === "body" && call.receiver !== null) {
+      } else if (call.callee.kind === "construction" || role !== null || call.callee.kind === "body" && call.receiver !== null) {
         const paid = chargeWork(account, 1);
         if (paid !== null) return paid;
         const contextOfCall = facts.arena.contexts[activation.context];

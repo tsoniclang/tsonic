@@ -273,6 +273,7 @@ const ownedEmittedRows: MirCopyOps<never, never> = {
   operation: copied,
   callee: copied,
   virtualCallee: copied,
+  accessorCallee: copied,
 };
 
 /**

@@ -293,6 +293,13 @@ export function analyzeTypedSource(inputs: HostAnalysisInputs, typed: TypedSourc
     classPlacementAt: typed.required.classPlacementAt,
     classPlacementCoverage: typed.required.classPlacementCoverage,
     signatureIdOf: typed.signatureIdOf, declarationSourceOf: sources.declarationSourceOf,
+    declaredAccessorOf: definition => {
+      const source = sources.declarationSourceOf(definition);
+      const node = source === null ? null : sources.nodeOf(source);
+      if (node?.kind !== "GetAccessor" && node?.kind !== "SetAccessor" || node.tsonic.definition !== definition
+        || node.body !== null) return null;
+      return node.kind === "GetAccessor" ? "getter" : "setter";
+    },
     diagnostics: source.modules.flatMap(module => module.module.checkerDiagnostics),
     bindingDependentOf: definition => bindingDependence.get(definition) ?? null,
     captureCount: key => {

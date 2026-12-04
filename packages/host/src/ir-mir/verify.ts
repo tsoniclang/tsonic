@@ -337,6 +337,11 @@ export function decisionReferences(
     if (meter.exhausted) return;
     if (value.activation !== null) instance(value.activation, site);
   };
+  const accessor = (application: TirAccessorApplication, owner: DefId | null, site: MirViolationSite): void => {
+    if (!admit(1)) return;
+    signatures.push({ signature: application.signature, site });
+    vector(application.bindings, owner, site);
+  };
   const member = (value: MemberSelection, site: MirViolationSite): void => {
     if (!admit(4)) return;
     const decision = value.decision;
@@ -348,16 +353,11 @@ export function decisionReferences(
     const declaredSetter = decision.setter;
     if (declaredGetter !== null) signatures.push({ signature: declaredGetter.signature, site });
     if (declaredSetter !== null) signatures.push({ signature: declaredSetter.signature, site });
-    const accessor = (application: TirAccessorApplication, endpoint: typeof decision.getter): void => {
-      if (!admit(1)) return;
-      signatures.push({ signature: application.signature, site });
-      vector(application.bindings, endpoint?.declaration ?? null, site);
-    };
     const getter = value.getter;
-    if (getter !== null) accessor(getter, declaredGetter);
+    if (getter !== null) accessor(getter, declaredGetter?.declaration ?? null, site);
     if (meter.exhausted) return;
     const setter = value.setter;
-    if (setter !== null) accessor(setter, declaredSetter);
+    if (setter !== null) accessor(setter, declaredSetter?.declaration ?? null, site);
   };
   const operation = (value: TypedOperation, site: MirViolationSite, path: TextPath): void => {
     if (!admit(value.decision.operands.length + 1)) return;
@@ -468,6 +468,11 @@ export function decisionReferences(
         const slot = block.terminator.callee.slot;
         types.push({ type: slot.carrier, site });
         application(slot.decision, site);
+      } else if (block.terminator.callee.kind === "accessor") {
+        const selected = block.terminator.callee;
+        if (!admit(1)) return [];
+        signatures.push({ signature: selected.endpoint.signature, site });
+        accessor(selected.application, selected.endpoint.declaration, site);
       }
       else callee(block.terminator.callee.resolution, site);
     }
@@ -507,7 +512,7 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   const texts = createWireTexts(wires);
   const source = sourceNodes(input.source, texts, meter);
   if (source === null) return refusal;
-  const { nodes, cleanup } = source;
+  const { nodes, cleanup, accessors } = source;
   const rows = verifyRows(body, input.source, input.types, declarationOf, meter);
   if (rows === null) return refusal;
   const places = placeLocations(body, meter);
@@ -554,11 +559,13 @@ export function verifyBody(body: MirBody, context: MirVerificationContext): MirV
   }
   const arrays = values.stages ? verifyArrayInitialization(body, nodes, input.types, places, control, texts, meter) : [];
   if (meter.exhausted) return refusal;
-  const storage = verifyStorage(body, places, control, values.projectionReceivers, meter);
-  if (meter.exhausted) return refusal;
-  const laws = verifyLaws(body, input, nodes, texts, places, control, meter);
+  let accessorFlow: Parameters<typeof verifyStorage>[4] = null;
+  const laws = verifyLaws(body, input, nodes, texts, places, control, accessors === null ? null
+    : { occurrences: accessors, retain: proof => { accessorFlow = proof; } }, meter);
   // Past the limit the body is neither accepted nor found invalid: the findings gathered so far are not an answer,
   // and the remaining passes are not run.
+  if (meter.exhausted) return refusal;
+  const storage = verifyStorage(body, places, control, values.projectionReceivers, accessorFlow, meter);
   if (meter.exhausted) return refusal;
   const references = verifyTypeReferences(input.types, types, signatures, meter);
   if (meter.exhausted) return refusal;

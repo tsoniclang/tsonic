@@ -2,7 +2,7 @@ import type { DataflowResult, DataflowStop } from "../dataflow/contract.js";
 import { chargeResultEntries, chargeWork, refuseAccount } from "../dataflow/index.js";
 import type { Violation } from "../diag/contract.js";
 import { encodeKey } from "../ids/index.js";
-import { hasMirValueReadAt } from "../ir-mir/index.js";
+import { hasMirValueReadAt, mirDispatchRoleOf } from "../ir-mir/index.js";
 import type { ConditionLimits, FactsSite, FactsVerification, FactsVerificationContext,
   Condition, Summary, SummaryRule, SummaryVerificationResources } from "./contract.js";
 import type { InitializationPoint, InitializationWitness } from "./initialization-data.js";
@@ -119,8 +119,9 @@ function receiverNeedExists(point: Extract<InitializationPoint, { readonly kind:
   if (call?.kind !== "call" || call.receiver?.kind !== "place" || via?.key.kind !== "body")
     return { kind: "complete", value: false };
   let reached: Execution | null = null;
-  if (call.callee.kind === "virtual") {
-    const selected = context.dispatchAt(account, at.execution, call.tir, "method");
+  const role = mirDispatchRoleOf(call.callee);
+  if (role !== null) {
+    const selected = context.dispatchAt(account, at.execution, call.tir, role);
     if (selected.kind !== "complete") return selected;
     reached = selected.value?.execution ?? null;
   } else if (call.callee.kind === "construction") {

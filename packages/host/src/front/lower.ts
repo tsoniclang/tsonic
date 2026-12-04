@@ -94,8 +94,10 @@ function unwrittenForm(node: Hir.SyntaxNode<Syntax>, declarationName: boolean, a
         ? null : `${node.kind} ${node.literal.kind}`;
     case "PrefixUnaryExpression": case "PostfixUnaryExpression": {
       const operator = prefixOperatorOf(node.operator);
-      return (operator === "++" || operator === "--") && unparenthesizedExpression(node.operand).kind !== "Identifier"
-        ? `${node.kind} with a non-identifier update target` : null;
+      if (operator !== "++" && operator !== "--") return null;
+      const target = unparenthesizedExpression(node.operand);
+      return target.kind === "Identifier" || target.kind === "PropertyAccessExpression" ? null
+        : `${node.kind} without a selected name or property update target`;
     }
     case "VariableDeclaration": return node.exclamationToken !== null ? "definite-assignment VariableDeclaration"
       : node.name.kind !== "Identifier" && node.initializer === null ? "pattern VariableDeclaration" : null;

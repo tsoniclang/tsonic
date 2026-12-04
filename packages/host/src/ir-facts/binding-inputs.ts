@@ -72,7 +72,7 @@ function* appendArenaBindings(arena: RelationalArena, owner: RelationalOwner,
     yield null;
     const producer = arena.producers[bound.producer];
     const actual = producer === undefined ? null : producer.kind === "shared" ? producer.definition
-      : producer.kind === "call-completion" ? producer.callee.kind === "direct" ? producer.callee.definition : null
+      : producer.kind === "call-completion" ? producer.callee.kind === "indirect" ? null : producer.callee.definition
         : producer.kind === "allocation" && producer.at.kind === "declared" ? null : definition;
     yield { vector: bound.bindings, definition: actual, site: { kind: "bound-producer", owner, producer: bound.id } };
   }

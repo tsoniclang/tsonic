@@ -20,6 +20,7 @@ import { publicationMembership, sameBindingScope, sameParameterSelection, verify
 import { sameSyntaxFields } from "./syntax-compare.js";
 import { sameSourceFileHeader } from "./syntax-compare-values.js";
 import { sameTextRange1, sameVector } from "./syntax-compare-common.js";
+import { sameCheckedMemberTarget } from "../ir-hir/index.js";
 import { chapterSyntaxSlots, indexChapterSyntax, isLayoutOperandBody, readChapterSyntaxSlot, tirBodySyntaxOf } from "./chapter-syntax.js";
 import { createTirLayouts } from "./text-model.js";
 import { verifyInterfaceInstance } from "./verify-interface.js";
@@ -79,20 +80,39 @@ function verifyAccessorUse<Stop extends object>(input: TirSemanticVerifierInput,
   }
   const typedTarget = inventory.typedOfSource.get(target);
   const typed = assignment === undefined ? undefined : inventory.typedOfSource.get(assignment);
-  if (assignment?.kind !== "BinaryExpression" || assignment.tsonic.role !== "assignment" || assignment.left !== target
-    || assignment.tsonic.target !== payload.place || typed?.kind !== "BinaryExpression" || typed.tsonic.role !== "assignment"
-    || typed.left !== typedTarget || typed.right.id !== assignment.right.id || typed.tsonic.storage !== selection.decision.write)
-    return invalid();
-  const operator = assignment.operatorToken.kind;
-  const compound = compoundAssignmentOperatorOf(operator);
-  const logical = shortCircuitOperatorOf(operator, "assignment");
-  const stored = typedValueOf(typed.right);
-  if (compound !== null
-    ? typed.tsonic.calculation?.kind !== "decided" || typed.tsonic.calculation.decision.decision.result !== typed.tsonic.storage
-    : stored?.convertedType !== typed.tsonic.storage || (logical === null
-      ? operator !== "EqualsToken" || typed.tsonic.selection !== null : typed.tsonic.selection?.kind !== logical
-        || typed.tsonic.selection.control !== typed.left.id || typed.tsonic.selection.right !== typed.right.id))
-    return invalid();
+  const checkedTarget = assignment?.kind === "BinaryExpression" && assignment.tsonic.role === "assignment" && assignment.left === target
+    ? assignment.tsonic.target
+    : (assignment?.kind === "PrefixUnaryExpression" || assignment?.kind === "PostfixUnaryExpression")
+      && assignment.tsonic.role === "update" && assignment.operand === target ? assignment.tsonic.target : null;
+  if (checkedTarget === null) return invalid();
+  if (checkedTarget.kind !== "available" || payload.place.kind !== "available") return invalid();
+  let stopped: Stop | null = null;
+  const same = sameCheckedMemberTarget(operand.node, checkedTarget.value, payload.place.value,
+    work => (stopped ??= admit({ kind: "source-field-proof", work, records: 0 })) === null);
+  if (stopped !== null) return stopped;
+  if (!same) return invalid();
+  if (assignment?.kind === "BinaryExpression") {
+    if (typed?.kind !== "BinaryExpression" || typed.tsonic.role !== "assignment" || typed.left !== typedTarget
+      || typed.right.id !== assignment.right.id || typed.tsonic.storage !== selection.decision.write) return invalid();
+    const operator = assignment.operatorToken.kind;
+    const compound = compoundAssignmentOperatorOf(operator);
+    const logical = shortCircuitOperatorOf(operator, "assignment");
+    const stored = typedValueOf(typed.right);
+    if (compound !== null
+      ? typed.tsonic.calculation?.kind !== "decided" || typed.tsonic.calculation.decision.decision.result !== typed.tsonic.storage
+      : stored?.convertedType !== typed.tsonic.storage || (logical === null
+        ? operator !== "EqualsToken" || typed.tsonic.selection !== null : typed.tsonic.selection?.kind !== logical
+          || typed.tsonic.selection.control !== typed.left.id || typed.tsonic.selection.right !== typed.right.id)) return invalid();
+  } else {
+    if (access !== "read-write" || (typed?.kind !== "PostfixUnaryExpression" && typed?.kind !== "PrefixUnaryExpression")
+      || typed.kind !== assignment?.kind || typed.operand !== typedTarget) return invalid();
+    const update = typed.kind === "PostfixUnaryExpression" ? typed.tsonic
+      : typed.tsonic.role === "update" ? typed.tsonic : null;
+    if (update === null || update.storage !== selection.decision.write || update.operation.kind !== "decided") return invalid();
+    const operation = update.operation.decision.decision;
+    if (operation.operands.length !== 1 || operation.operands[0] !== selection.decision.read || operation.result !== update.storage)
+      return invalid();
+  }
   const read = admit({ kind: "row" });
   if (read !== null) return read;
   const setter = verifyReachedAccessor(input, at, operand, receiver.convertedType, access, "setter", selection.decision.setter,

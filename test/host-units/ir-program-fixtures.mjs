@@ -80,6 +80,7 @@ function contextFor(input, lookup) {
       bodyOwner: body => lookup("bodyOwner", body),
       signatureIdOf: request => lookup("signatureIdOf", [request.definition, request.endpoint, request.ordinal, request.bindings]),
       declarationSourceOf: definition => lookup("declarationSourceOf", definition),
+      declaredAccessorOf: () => null,
       bindingScopeOf: definition => lookup("bindingScopeOf", definition),
       sourceBindingScopesOf: target => lookup("sourceBindingScopesOf", target),
       nominalOf: definition => lookup("nominalOf", definition),

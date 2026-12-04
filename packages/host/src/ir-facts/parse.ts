@@ -1271,7 +1271,7 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
       then(readField(state, values, "at", nodeRef), at =>
       then(readField(state, values, "exit", (state, input) => literal(state, input, ["return", "unwind"])), exit =>
         readField(state, values, "callee", (state, input) =>
-          then(label(input, ["direct","indirect"]), calleeKind =>
+          then(label(input, ["direct","indirect","accessor"]), calleeKind =>
             then(fields(state, input, calleeKind), callee => {
               switch (calleeKind) {
                 case "direct": return then(readField(state, callee, "definition", definition), definition =>
@@ -1279,6 +1279,11 @@ const producer: Decode<Producer> = (state, input) => then(label(input, ["allocat
                     finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind, definition: selected } })));
                 case "indirect": return then(finishRecord(state, callee, null), () =>
                   finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: { kind: calleeKind } }));
+                case "accessor": return then(readField(state, callee, "role", (state, input) => literal(state, input, ["getter", "setter"])), role =>
+                  then(readField(state, callee, "definition", definition), definition =>
+                  then(readField(state, callee, "block", block), position =>
+                  then(finishRecord(state, callee, { kind: calleeKind, role, definition, block: position } satisfies Extract<Producer, { kind: "call-completion" }>["callee"]),
+                    selected => finishRecord<Producer>(state, values, { kind, id, path, at, exit, callee: selected })))));
               }
             }))))))));
   }
