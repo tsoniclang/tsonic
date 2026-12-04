@@ -2713,19 +2713,27 @@ for (const annotation of ["boolean", null]) test(`real ${annotation ?? "inferred
 });
 
 function ready(source, scope = "post-forms owner") {
-  const { checked, interner, typeWork, snapshot } = fixture.checkedModuleOf(source);
-  const domain = checkedDomain(checked, fixture.hir);
-  const items = new Map(checked.items.map(item => [item.definition, domain.nodes[item.node]]));
-  items.set(checked.tree.tsonic.definition, checked.tree);
-  const scopes = fixture.hir.deriveDeclarationScopes(checked, domain.nodes);
-  assert.deepEqual(fixture.verifyChecked(checked, interner, [], scopes.bindingScopeOf), []);
+  const captured = fixture.checkedModuleOf(source);
+  const domain = checkedDomain(captured.checked, fixture.hir);
+  const scopes = fixture.hir.deriveDeclarationScopes(captured.checked, domain.nodes);
+  assert.deepEqual(fixture.verifyChecked(captured.checked, captured.interner, [], scopes.bindingScopeOf), []);
+  return readyChecked(captured, domain, scopes, scope);
+}
+
+function readyChecked({ checked, interner, typeWork, snapshot, owner }, domain, scopes, scope = "post-forms owner") {
+  const modules = owner?.modules ?? [{ module: checked, nodes: domain.nodes }];
+  const items = new Map();
+  for (const { module, nodes } of modules) {
+    for (const item of module.items) items.set(item.definition, nodes[item.node]);
+    items.set(module.tree.tsonic.definition, module.tree);
+  }
   const formSites = scope === "source"
     ? wiring.validate.indexFormDiagnostics({ role: "source", scopeOf: domain.sources.formScopeOf }, checked) : [];
-  const sources = checkedInputs.checkedSourceViews([{ module: checked, nodes: domain.nodes }], undefined, new Map([[checked.module, formSites]]));
-  const descriptions = new Map(wiring.decls.describeDefinitions({ module: checked, nodes: domain.nodes }, scopes, []).definitions
+  const sources = checkedInputs.checkedSourceViews(modules, undefined, new Map([[checked.module, formSites]]));
+  const descriptions = owner?.descriptions ?? new Map(wiring.decls.describeDefinitions({ module: checked, nodes: domain.nodes }, scopes, []).definitions
     .map(description => [description.definition, description]));
   const bindingScopeOf = definition => descriptions.get(definition)?.generics ?? assert.fail("actual checked scope required");
-  const declarations = { modules: [{ module: checked, nodes: domain.nodes }], types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
+  const declarations = { modules, types: interner, typeWork, typeExpansion: EXPANSION, bindingScopeOf };
   const rulesDeps = { libraries: { sources: [], sourceRoles: [], guarantees: [] }, types: interner,
     selectedNativeFacts: snapshot.nativeFacts, typeExpansion: EXPANSION };
   const inference = inferStep.inferDepsOf({ typeWork, structuralCuts: sources.structuralCuts, cuts: sources.cuts, checkedNodeOf: sources.nodeOf, rules: rulesDeps,
@@ -2746,8 +2754,8 @@ function ready(source, scope = "post-forms owner") {
       endpoints: "signatures" in node.tsonic ? node.tsonic.signatures : [] };
   };
   const verification = (group, constraints, result) => ({
-    types, declarationOf, selectedNativeFacts: snapshot.nativeFacts, nominalOf: scopes.nominalOf, nodeExists: reference => domain.nodeOf(reference) !== null,
-    localExists: domain.localExists,
+    types, declarationOf, selectedNativeFacts: snapshot.nativeFacts, nominalOf: owner?.nominalOf ?? scopes.nominalOf,
+    nodeExists: reference => sources.nodeOf(reference) !== null, localExists: sources.localExists,
     bindingScopes: irInfer.inferenceBindingSites({ group, constraints: constraints.constraints, solution: result === null ? null : result.solution }).map(binding => {
       const site = binding.site;
       const source = site.kind === "body" ? site.body : site.kind === "constraint" || site.kind === "proof" ? site.constraint.body
@@ -2767,12 +2775,80 @@ function ready(source, scope = "post-forms owner") {
   const { queries } = registration.createSourceSemanticQueries(base, inputs);
   const noCycleInThisCase = () => assert.fail("these ready-group/declared-signature cases must not close an active key");
   const database = query.createDatabase(base, { maximumRecords: 65536 }, noCycleInThisCase, "recorded");
-  const node = checked.tree.statements.nodes[0];
+  const node = checked.tree.statements.nodes.find(row => row.tsonic?.signatures?.some(endpoint => endpoint.role === "api-body"));
   const endpoint = node.tsonic.signatures.find(endpoint => endpoint.role === "api-body");
   assert.equal(endpoint !== undefined, true);
   const signature = { definition: endpoint.declaration, endpoint: endpoint.role, ordinal: 0, bindings: { kind: "parametric" } };
   return { checked, interner, snapshot, domain, scopes, descriptions, base, inputs, queries, database, signature, verification, declarationOf, rulesDeps };
 }
+
+test("WT-1 actual add declaration computes once when total requests it cold or warm", async tester => {
+  const { captureSourceBarrier } = await import("../../packages/host/dist/pipeline/source-barrier.js");
+  const source = `
+    export const answer = 42;
+    export function add(left: Native, right: Native): Native { return left + right; }
+    export function total(): Native { return add(20, 22); }
+    export function count(limit: Native): Native {
+      let current: Native = 0;
+      while (current < limit) current = current + 1;
+      return current;
+    }
+  `;
+  const original = await buildNativeInt32Input(fixture, source, true);
+  const previous = original.snapshot.nativeFacts;
+  const input = { ...original, snapshot: { ...original.snapshot, nativeFacts: { ...previous, integerOverflow: [
+    { carrier: "int32", operation: "add", result: "int32", law: "wrap" },
+    ...previous.integerOverflow.filter(row => row.carrier !== "int32" || row.operation !== "add"),
+  ] } } };
+  const build = () => {
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
+    const { module } = captured.value.modules.find(row => row.module.module === input.snapshot.entryPoint);
+    const domain = checkedDomain(module, fixture.hir);
+    const scopes = fixture.hir.deriveDeclarationScopes(module, domain.nodes);
+    return readyChecked({ checked: module, interner: captured.value.types, typeWork: captured.value.typeWork, snapshot: input.snapshot,
+      owner: captured.value }, domain, scopes);
+  };
+  const cold = build();
+  const add = program => program.checked.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === "add");
+  const totalGroup = program => {
+    const total = program.checked.tree.statements.nodes.find(row => row.kind === "FunctionDeclaration" && row.name.text === "total");
+    return program.inputs.groups.find(group => group.bodies.includes(total.tsonic.body));
+  };
+  const declaration = add(cold).tsonic.definition;
+  const requests = [];
+  const producer = wiring.decls.declaredSignatureOf;
+  tester.mock.method(wiring.decls, "declaredSignatureOf", (deps, request, cuts) => {
+    if (request.definition === declaration) requests.push(request);
+    return producer(deps, request, cuts);
+  });
+  const dependencies = program => program.database.trace()
+    .filter(row => row.kind === "dependency" && row.from !== null && row.to.query === "declaredSignatureOf" && row.to.key[0] === declaration);
+  const resultOf = program => {
+    const result = program.database.run(program.queries.solutionOf, totalGroup(program).id);
+    assert.equal(result.kind, "completed", result.diagnostics[0]?.message);
+    assert.deepEqual(result.diagnostics, []);
+    return result.value.solution;
+  };
+  const coldSolution = resultOf(cold);
+  assert.equal(requests.length, 1);
+  const [request] = requests;
+  assert.deepEqual(dependencies(cold).map(row => row.state), ["cold"]);
+  const warm = build();
+  assert.equal(add(warm).tsonic.definition, request.definition);
+  assert.equal(warm.database.run(warm.queries.declaredSignatureOf, request).kind, "completed");
+  const warmSolution = resultOf(warm);
+  assert.deepEqual(dependencies(warm).map(row => row.state), ["warm"]);
+  assert.equal(requests.length, 2);
+  assert.equal(resultOf(warm) === warmSolution, true);
+  assert.equal(requests.length, 2);
+  for (const [instance, artifact] of [[cold, coldSolution], [warm, warmSolution]]) {
+    const [call] = artifact.constraints.filter(row => row.decision.kind === "call");
+    assert.equal(call.decision.application.api.declaration, declaration);
+    const signature = fixture.types.readSignature(instance.interner, call.decision.application.api.signature);
+    assert.deepEqual(fixture.types.readType(instance.interner, signature.result), { kind: "primitive", primitive: "int32" });
+  }
+});
 
 test("closure constraints retain the distinct creator, capture declaration and concise return", () => {
   for (const annotation of [": boolean", ""]) {
