@@ -1,12 +1,14 @@
 import type { Violation } from "../diag/contract.js";
 import type { LocalId, NodeId, PlaceId } from "../ids/contract.js";
-import type { BinaryExpression, Expression, PostfixUnaryExpression, PrefixUnaryExpression } from "../ir-hir/contract.js";
-import type { TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
+import type { BinaryExpression, Block, Expression, PostfixUnaryExpression, PrefixUnaryExpression } from "../ir-hir/contract.js";
+import type { TirBodyRoot, TirModuleRoot, TirSyntaxOccurrence, TypedPhase } from "../ir-tir/contract.js";
 import { literalTypeValuesEqual } from "../ir-types/index.js";
 import type { MirBlock, MirBody, MirOperand, MirRule, MirStatement, MirTerminator, MirViolationSite } from "./contract.js";
-import type { ControlFlow, MirAccessorSyntax, SourceNode, WorkMeter } from "./verify-control.js";
+import type { ControlFlow, MirAccessorSyntax, SourceNode, WireTexts, WorkMeter } from "./verify-control.js";
 import { admitWork } from "./verify-control.js";
-import type { AccessorFlow, PlaceLocation } from "./verify-storage.js";
+import type { AccessorFlow, AccessorResultEdge, PlaceLocation } from "./verify-storage.js";
+import type { ResultUse } from "./verify-accessor-results.js";
+import { accessorResults } from "./verify-accessor-results.js";
 
 type Call = Extract<MirTerminator, { readonly kind: "call" }>;
 type Write = Extract<MirStatement, { readonly kind: "assign" }> | MirTerminator;
@@ -15,11 +17,142 @@ type Arms = { getter: Arm | null; setter: Arm | null };
 type AccessorWrite = BinaryExpression<TypedPhase> | PrefixUnaryExpression<TypedPhase> | PostfixUnaryExpression<TypedPhase>;
 type ComputedCall = { readonly kind: "call"; readonly source: Expression<TypedPhase>; arm: Arm | null };
 type KeyWitness = { readonly kind: "key"; readonly steps: readonly ComputedCall[] } | ComputedCall;
+type StatementScope = Block<TypedPhase> | TirModuleRoot;
+type ExpressionStatement = Extract<TirSyntaxOccurrence, { readonly kind: "ExpressionStatement" }>;
+interface StatementRegion {
+  readonly effects: ReadonlyMap<ExpressionStatement, number>;
+  readonly outer: StatementRegion | null;
+  readonly depth: number;
+}
 
-export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyntax[], nodes: ReadonlyMap<NodeId, SourceNode>,
-  places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, meter: WorkMeter) {
+function statementOf(expression: Expression<TypedPhase>, root: TirBodyRoot, nodes: ReadonlyMap<NodeId, SourceNode>, meter: WorkMeter):
+  { readonly scope: StatementScope; readonly statement: ExpressionStatement } | null {
+  let child = expression;
+  while (child.parent !== null && admitWork(meter, 1)) {
+    const parent = nodes.get(child.parent)?.node;
+    if (parent?.kind === "ParenthesizedExpression" && parent.expression === child) child = parent;
+    else {
+      if (parent?.kind !== "ExpressionStatement" || parent.expression !== child || parent.parent === null || !admitWork(meter, 2)) return null;
+      const scope = nodes.get(parent.parent)?.node;
+      if (scope?.kind === "Block") return { scope, statement: parent };
+      return root.kind === "SourceFile" && scope === root ? { scope: root, statement: parent } : null;
+    }
+  }
+  return null;
+}
+
+function statementFrontier(effects: ReadonlyMap<StatementScope, ReadonlyMap<ExpressionStatement, number>>,
+  root: TirBodyRoot, nodes: ReadonlyMap<NodeId, SourceNode>, body: MirBody["body"], meter: WorkMeter): AccessorFlow["statementFrontier"] {
+  if (!admitWork(meter, 2)) return null;
+  const preceding = new Map<TirSyntaxOccurrence, number>();
+  let fallthrough: number | undefined;
+  for (const [scope, obligations] of effects) {
+    if (!admitWork(meter, 1)) return null;
+    let previous: number | undefined;
+    const remember = (statement: TirSyntaxOccurrence | undefined): boolean => {
+      if (statement === undefined) return true;
+      if (previous !== undefined) {
+        if (!admitWork(meter, 1)) return false;
+        preceding.set(statement, previous);
+      }
+      if (statement.kind === "ExpressionStatement") previous = obligations.get(statement) ?? previous;
+      return true;
+    };
+    if (scope.kind === "Block") {
+      const statements = scope.statements.nodes;
+      for (let position = 0; position < statements.length; position += 1)
+        if (!admitWork(meter, 1) || !remember(statements[position])) return null;
+    } else {
+      const statements = scope.statements.nodes;
+      for (let position = 0; position < statements.length; position += 1) {
+        if (!admitWork(meter, 1)) return null;
+        const statement = statements[position];
+        if (statement?.kind === "ready-statement" && (!admitWork(meter, 1) || !remember(statement.node))) return null;
+      }
+    }
+    if (scope === root) fallthrough = previous;
+  }
+  const demandsAt: NonNullable<AccessorFlow["statementFrontier"]>["demandsAt"] = (site, implicitExit, demand) => {
+    if (!admitWork(meter, 1) || site.tir.body !== body) return;
+    let child = nodes.get(site.tir.node)?.node;
+    if (implicitExit && child === root && fallthrough !== undefined) demand(fallthrough);
+    while (child !== undefined) {
+      if (!admitWork(meter, 1)) return;
+      const previous = preceding.get(child);
+      if (previous !== undefined) demand(previous);
+      child = child.parent === null ? undefined : nodes.get(child.parent)?.node;
+    }
+  };
+  if (effects.size === 1 && (root.kind === "Block" || root.kind === "SourceFile") && effects.has(root))
+    return { demandsAt, depart: null };
+  if (!admitWork(meter, 3)) return null;
+  const regions = new Map<TirSyntaxOccurrence, StatementRegion | null>();
+  const sites = new Map<MirBlock, { readonly entry: StatementRegion | null; readonly transfer: StatementRegion | null }>();
+  const regionOf = (site: MirBlock["tir"]): StatementRegion | null => {
+    if (!admitWork(meter, 1) || site.body !== body) return null;
+    let current = nodes.get(site.node)?.node;
+    let unknown: TirSyntaxOccurrence[] | null = null;
+    let region: StatementRegion | null = null;
+    while (current !== undefined && admitWork(meter, 1)) {
+      const ready = regions.get(current);
+      if (ready !== undefined) { region = ready; break; }
+      if (!admitWork(meter, unknown === null ? 2 : 1)) return null;
+      (unknown ??= []).push(current);
+      current = current.parent === null ? undefined : nodes.get(current.parent)?.node;
+    }
+    for (let position = (unknown?.length ?? 0) - 1; position >= 0; position -= 1) {
+      if (!admitWork(meter, 2)) return null;
+      const reached = unknown?.[position];
+      if (reached === undefined) continue;
+      const owned = reached.kind === "Block" && reached !== root ? effects.get(reached) : undefined;
+      if (owned !== undefined) {
+        if (!admitWork(meter, 1)) return null;
+        region = { effects: owned, outer: region, depth: (region?.depth ?? 0) + 1 };
+      }
+      regions.set(reached, region);
+    }
+    return region;
+  };
+  const sitesOf = (block: MirBlock) => {
+    if (!admitWork(meter, 1)) return null;
+    const known = sites.get(block);
+    if (known !== undefined) return known;
+    if (!admitWork(meter, 2)) return null;
+    const entry = regionOf(block.tir);
+    if (meter.exhausted) return null;
+    const transfer = regionOf(block.terminator.tir);
+    if (meter.exhausted) return null;
+    const reached = { entry, transfer };
+    sites.set(block, reached);
+    return reached;
+  };
+  const discard = (from: StatementRegion | null, to: StatementRegion | null, forget: (fact: number) => boolean): boolean => {
+    let left = from;
+    let right = to;
+    while (left !== right && left !== null) {
+      if (!admitWork(meter, 1)) return false;
+      if (right !== null && right.depth > left.depth) right = right.outer;
+      else {
+        for (const fact of left.effects.values()) if (!admitWork(meter, 1) || !forget(fact)) return false;
+        if (right !== null && right.depth === left.depth) right = right.outer;
+        left = left.outer;
+      }
+    }
+    return true;
+  };
+  return { demandsAt, depart: (from, to, forget) => {
+    const source = sitesOf(from);
+    if (source === null) return false;
+    const target = sitesOf(to);
+    return target !== null && discard(source.entry, source.transfer, forget) && discard(source.transfer, target.entry, forget);
+  } };
+}
+
+export function accessorLaws(body: MirBody, root: TirBodyRoot, occurrences: readonly MirAccessorSyntax[], nodes: ReadonlyMap<NodeId, SourceNode>,
+  places: ReadonlyMap<PlaceId, PlaceLocation>, control: ControlFlow, texts: WireTexts, meter: WorkMeter) {
   const definitions = new Map<LocalId, { readonly local: LocalId; readonly write: Write } | null>();
   const applications = new Map<NodeId, Arms>();
+  const results = accessorResults(root, body.body, nodes, texts, meter);
   let keys: Map<NodeId, KeyWitness> | null = null;
   for (let position = 0; position < occurrences.length; position += 1) {
     if (!admitWork(meter, 1)) break;
@@ -94,6 +227,8 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
     const branches = new Map<MirTerminator, { readonly fact: number; readonly target: number;
       readonly completed: number; readonly bypass: number }>();
     const resets = new Map<MirTerminator, number[]>();
+    let resultEdges: Map<MirTerminator, AccessorResultEdge> | null = null;
+    let discarded: Map<StatementScope, Map<ExpressionStatement, number>> | null = null;
     let count = 0;
     const markFact = <Instruction>(table: Map<Instruction, number[]>, consumer: Instruction, fact: number): boolean => {
       if (!admitWork(meter, 1)) return false;
@@ -130,6 +265,29 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         writes.set(producer.write, fact);
       }
       return requireFact(consumer, fact);
+    };
+    const consuming = (uses: readonly ResultUse[], expected: MirOperand | null, completed: number, selected: number | null): boolean => {
+      for (let position = 0; position < uses.length; position += 1) {
+        if (!admitWork(meter, 1)) return false;
+        const use = uses[position];
+        if (use === undefined) continue;
+        if (expected !== null && results.matches(use, expected, reaching, requireWrite,
+          consumer => selected === null || requireFact(consumer, selected))
+          && requireFact(use.exit, completed)) continue;
+        if (meter.exhausted) return false;
+        reject(use.block, "accessor-path-exact");
+      }
+      return true;
+    };
+    const resultAt = (source: Expression<TypedPhase>, value: () => MirOperand | null, completed: number): boolean => {
+      const uses = results.forSource(source);
+      return uses === null ? !meter.exhausted : admitWork(meter, 1) && consuming(uses, value(), completed, null);
+    };
+    const getterValue = (getter: Arm | null): MirOperand | null =>
+      getter === null || getter.call.destination === null ? null : { kind: "place", place: getter.call.destination };
+    const setterValue = (setter: Arm | null): MirOperand | null => {
+      const argument = setter?.call.arguments[0];
+      return argument?.kind === "value" ? argument.operand : null;
     };
     const authored = (offered: MirOperand, expression: Expression<TypedPhase>, held: boolean, use: Write): boolean => {
       let operand = offered;
@@ -220,6 +378,17 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
       count += 1;
       expressionCompletion.set(node.id, completed);
       if (source !== null) expressionCompletion.set(source.id, completed);
+      const statement = statementOf(source ?? node, root, nodes, meter);
+      if (meter.exhausted) return [];
+      if (statement !== null) {
+        if (!admitWork(meter, discarded === null ? 2 : 1)) return [];
+        discarded ??= new Map();
+        const known = discarded.get(statement.scope);
+        if (known === undefined) {
+          if (!admitWork(meter, 2)) return [];
+          discarded.set(statement.scope, new Map([[statement.statement, completed]]));
+        } else known.set(statement.statement, completed);
+      }
       const keepsRead = source === null || source.kind === "BinaryExpression" && source.tsonic.role === "assignment"
         && source.tsonic.selection?.disposition === "left";
       if (getter !== null) {
@@ -267,7 +436,10 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         }
       }
       if (meter.exhausted) return [];
-      if (source === null) continue;
+      if (source === null) {
+        if (!resultAt(node, () => getterValue(getter), completed)) return [];
+        continue;
+      }
       if (source.kind !== "BinaryExpression") {
         if (getter === null || setter === null) {
           const actual = getter ?? setter;
@@ -290,6 +462,8 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         const actual = setter.call.receiver;
         if (expected?.kind === "place" && (actual?.kind !== "place" || actual.place !== expected.place))
           reject(setter.block, "call-receiver-exact");
+        if (!resultAt(source, () => source.kind === "PostfixUnaryExpression" ? getterValue(getter)
+          : input?.kind === "value" ? input.operand : null, completed)) return [];
         continue;
       }
       if (source.tsonic.role !== "assignment") continue;
@@ -334,6 +508,7 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
           const actual = getter ?? setter;
           if (actual !== null) reject(actual.block, "accessor-path-exact");
         }
+        if (!resultAt(source, () => setterValue(setter), completed)) return [];
         continue;
       }
       if (getter === null || (selected.disposition === "left") !== (setter === null)) {
@@ -341,7 +516,10 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         if (actual !== null) reject(actual.block, "accessor-path-exact");
         continue;
       }
-      if (selected.disposition !== "dynamic") continue;
+      if (selected.disposition !== "dynamic") {
+        if (!resultAt(source, () => selected.disposition === "left" ? getterValue(getter) : setterValue(setter), completed)) return [];
+        continue;
+      }
       if (!admitWork(meter, 4)) return [];
       const continuation = control.fixed[getter.block.id]?.[0];
       const split = continuation?.kind === "normal" ? body.blocks[continuation.target]?.terminator : undefined;
@@ -372,6 +550,46 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         count += 1;
         branches.set(split, { fact, target: right.id, completed, bypass: bypass.id });
         if (!markFact(resets, getter.call, fact) || !markFact(resets, setter.call, fact) || !requireFact(setter.call, fact)) return [];
+        const uses = results.forSource(source);
+        if (meter.exhausted) return [];
+        if (uses === null) continue;
+        if (!admitWork(meter, 4)) return [];
+        const continuation = control.fixed[setter.block.id]?.[0];
+        const stored = continuation?.kind === "normal" ? body.blocks[continuation.target] : undefined;
+        const expectedRead = getterValue(getter);
+        const expectedWrite = setterValue(setter);
+        const left = expectedRead === null ? null : results.moveOf(bypass, source, expectedRead);
+        if (meter.exhausted) return [];
+        if (left === null) { reject(bypass, "accessor-path-exact"); continue; }
+        const written = stored === undefined || expectedWrite === null ? null : results.moveOf(stored, source, expectedWrite);
+        if (meter.exhausted) return [];
+        if (stored === undefined || written === null) { reject(setter.block, "accessor-path-exact"); continue; }
+        if (!admitWork(meter, 1)) return [];
+        const location = places.get(left.place);
+        const resultLocal = location?.root;
+        if (written.place !== left.place || location?.direct !== true || resultLocal?.role.kind !== "temporary"
+          || !stable(resultLocal.id, 2) || expectedRead === null || expectedWrite === null) {
+          reject(stored, "accessor-path-exact");
+          continue;
+        }
+        if (!admitWork(meter, resultEdges === null ? 7 : 6)) return [];
+        const bypassValue = count;
+        const setterResult = count + 1;
+        const selected = count + 2;
+        count += 3;
+        resultEdges ??= new Map();
+        resultEdges.set(split, { fact: bypassValue, target: bypass.id });
+        resultEdges.set(setter.call, { fact: setterResult, target: null });
+        writes.set(left, selected);
+        writes.set(written, selected);
+        localFacts.set(resultLocal.id, selected);
+        const leftSource = reaching(expectedRead);
+        const rightSource = reaching(expectedWrite);
+        if (leftSource?.write !== getter.call) { reject(bypass, "accessor-path-exact"); continue; }
+        if (!markFact(resets, getter.call, bypassValue) || !markFact(resets, getter.call, setterResult)
+          || !markFact(resets, getter.call, selected) || !requireFact(left, bypassValue) || !requireFact(written, setterResult)
+          || !requireWrite(left, leftSource) || rightSource !== null && !requireWrite(written, rightSource)
+          || !consuming(uses, { kind: "place", place: left.place }, completed, selected)) return [];
       }
     }
     if (count !== 0) {
@@ -392,9 +610,12 @@ export function accessorLaws(body: MirBody, occurrences: readonly MirAccessorSyn
         }
         return expression === null ? undefined : expressionCompletion.get(expression.id);
       };
-      retain({ count, localFacts, writes, requirements, branches, resets, completion: invocationCompletion, completionAt });
+      const frontier = discarded === null ? null : statementFrontier(discarded, root, nodes, body.body, meter);
+      if (meter.exhausted) return [];
+      retain({ count, localFacts, writes, requirements, branches, resets, completion: invocationCompletion, completionAt,
+        statementFrontier: frontier, resultEdges });
     }
     return meter.exhausted ? [] : findings;
   };
-  return { definition, call, finish };
+  return { definition, call, exit: results.exit, finish };
 }

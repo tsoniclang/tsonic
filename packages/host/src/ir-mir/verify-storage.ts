@@ -364,6 +364,16 @@ interface StorageUse {
 
 type AccessorInstruction = Extract<MirStatement, { readonly kind: "assign" }> | MirTerminator;
 
+export interface AccessorStatementFrontier {
+  readonly demandsAt: (site: AccessorInstruction, implicitExit: boolean, demand: (fact: number) => void) => void;
+  readonly depart: ((from: MirBlock, to: MirBlock, forget: (fact: number) => boolean) => boolean) | null;
+}
+
+export interface AccessorResultEdge {
+  readonly fact: number;
+  readonly target: number | null;
+}
+
 export interface AccessorFlow {
   readonly count: number;
   readonly localFacts: ReadonlyMap<LocalId, number>;
@@ -371,9 +381,11 @@ export interface AccessorFlow {
   readonly requirements: ReadonlyMap<AccessorInstruction, readonly number[]>;
   readonly completion: ReadonlyMap<MirTerminator, { readonly fact: number; readonly normal: boolean }>;
   readonly completionAt: (terminator: MirTerminator) => number | undefined;
+  readonly statementFrontier: AccessorStatementFrontier | null;
   readonly branches: ReadonlyMap<MirTerminator, { readonly fact: number; readonly target: number;
     readonly completed: number; readonly bypass: number }>;
   readonly resets: ReadonlyMap<MirTerminator, readonly number[]>;
+  readonly resultEdges: ReadonlyMap<MirTerminator, AccessorResultEdge> | null;
 }
 
 /** What one block contributes, and what the forward reading knows of it. */
@@ -388,6 +400,7 @@ interface StorageReading {
   readonly awaiting: readonly StorageUse[];
   readonly transfer: { readonly fact: number; readonly target: number | null } | null;
   readonly completion: { readonly fact: number; readonly target: number | null; readonly normal: boolean } | null;
+  readonly resultEdge: AccessorResultEdge | null;
   /** The facts where the block starts, as far as the edges read so far bring them; null until one arrives. */
   start: LiveSet | null;
   /** The start set the block still has to be read with; null when it is not waiting. */
@@ -423,6 +436,7 @@ export function verifyStorage(
   const receiverSlots = receivers?.byLocal.size ?? 0;
   const accessorStart = locals + receiverSlots;
   const accessorSlots = accessor?.count ?? 0;
+  const departAccessorScope = accessor?.statementFrontier?.depart ?? null;
   const facts = accessorStart + accessorSlots;
   let span = 32;
   let empty = leafOf(sets, 0);
@@ -502,6 +516,8 @@ export function verifyStorage(
     const usesAccessorFact = (instruction: AccessorInstruction, site: MirViolationSite): boolean => {
       if (accessor === null) return true;
       if (!admitWork(meter, 1)) return false;
+      accessor.statementFrontier?.demandsAt(instruction, instruction.kind === "return", fact => requireFact(accessorStart + fact, site));
+      if (meter.exhausted) return false;
       const uses = accessor.requirements.get(instruction);
       if (uses !== undefined) for (let position = 0; position < uses.length; position += 1) {
         if (!admitWork(meter, 1)) return false;
@@ -553,6 +569,7 @@ export function verifyStorage(
     if (!use(terminatorOperands(terminator), terminalSite) || !usesAccessorFact(terminator, terminalSite)) return [];
     let transfer: StorageReading["transfer"] = null;
     let completion: StorageReading["completion"] = null;
+    let resultEdge: AccessorResultEdge | null = null;
     if (accessor !== null) {
       if (!admitWork(meter, 5)) return [];
       const required = accessor.completionAt(terminator);
@@ -579,6 +596,14 @@ export function verifyStorage(
         if (!admitWork(meter, 1)) return [];
         completion = { fact: accessorStart + completed.fact, target: null, normal: completed.normal };
       }
+      if (accessor.resultEdges !== null) {
+        if (!admitWork(meter, 1)) return [];
+        const result = accessor.resultEdges.get(terminator);
+        if (result !== undefined) {
+          if (!admitWork(meter, 1)) return [];
+          resultEdge = { fact: accessorStart + result.fact, target: result.target };
+        }
+      }
     }
     if (terminator.kind === "array-start") {
       const root = places.get(terminator.place)?.root;
@@ -586,7 +611,7 @@ export function verifyStorage(
     }
     rankOf[ordered.position] = readings.length;
     const reading: StorageReading = { rank: readings.length, block, changes: marked.map(fact => ({ fact, present: presentAfter[fact] === 1 })),
-      decided, awaiting, transfer, completion, start: null, waiting: null, read: false,
+      decided, awaiting, transfer, completion, resultEdge, start: null, waiting: null, read: false,
       edges: control.edgesAt(ordered.position), next: null };
     if (last !== null) last.next = reading;
     last = reading;
@@ -628,9 +653,26 @@ export function verifyStorage(
             : edge.kind === "normal" && edge.target === transfer.target);
         if (transferred === null) return [];
         const completion = reading.completion;
-        const path = completion === null ? transferred : withLocal(sets, transferred, span, completion.fact,
+        let path = completion === null ? transferred : withLocal(sets, transferred, span, completion.fact,
           completion.normal && edge.kind === "normal" && (completion.target === null || edge.target === completion.target));
         if (path === null) return [];
+        const result = reading.resultEdge;
+        if (result !== null) {
+          if (!admitWork(meter, 1)) return [];
+          path = withLocal(sets, path, span, result.fact, edge.kind === "normal" && (result.target === null || result.target === edge.target));
+          if (path === null) return [];
+        }
+        if (departAccessorScope !== null) {
+          let remaining: LiveSet = path;
+          const completed = departAccessorScope(reading.block, target.block, fact => {
+            const cleared = withLocal(sets, remaining, span, accessorStart + fact, false);
+            if (cleared === null) return false;
+            remaining = cleared;
+            return true;
+          });
+          if (!completed) return [];
+          path = remaining;
+        }
         const met = before === null ? path : meetLive(sets, before, path);
         if (met === null) return [];
         if (met === before) continue;

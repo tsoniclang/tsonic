@@ -114,7 +114,7 @@ export function verifyLaws(
   const cellWrites = new Uint32Array(body.locals.length);
   const handedOut = new Uint8Array(body.locals.length);
   if (accessors !== null && !admitWork(meter, 3)) return violations;
-  const accessor = accessors === null ? null : accessorLaws(body, accessors.occurrences, nodes, places, control, meter);
+  const accessor = accessors === null ? null : accessorLaws(body, context.source.root, accessors.occurrences, nodes, places, control, texts, meter);
   if (meter.exhausted) return violations;
   const rootOf = (place: PlaceId | null): number | null => {
     if (place === null) return null;
@@ -212,7 +212,10 @@ export function verifyLaws(
         }
         break;
       }
-      case "goto": case "switch": case "check": case "throw": case "return": case "unreachable": break;
+      case "throw": case "return":
+        if (accessor !== null && !accessor.exit(block, terminator)) return violations;
+        break;
+      case "goto": case "switch": case "check": case "unreachable": break;
     }
     if ("unwind" in terminator && terminator.unwind.kind === "handler") written(terminator.unwind.exception);
     else if (terminator.kind === "array-start") {

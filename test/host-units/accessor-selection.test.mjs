@@ -392,6 +392,18 @@ test("actual class accessor occurrences demand their own reached execution and p
     const completion = removed.blocks.find(row => row.terminator.kind === "return");
     assert.ok(completion);
     assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === completion.id), true);
+    if (owner === "run" && calls.length === 1) {
+      const inputPlace = decoded.value.places.find(place => place.base.kind === "local"
+        && decoded.value.locals[place.base.local].role.kind === "parameter");
+      assert.ok(inputPlace);
+      assert.notEqual(completion.terminator.value.place, inputPlace.id);
+      const wrong = { ...decoded.value, blocks: decoded.value.blocks.map(row => row.id !== completion.id ? row : {
+        ...row, terminator: { ...row.terminator, value: { kind: "place", place: inputPlace.id } },
+      }) };
+      const rejected = mir.verifyMir(wrong, context);
+      assert.equal(rejected.kind, "complete");
+      assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === completion.id), true, source);
+    }
     if (calls.length === 2) {
       const [getter, setter] = calls;
       const splitBlock = selected.mir.blocks[getter.next];
@@ -415,19 +427,36 @@ test("actual class accessor occurrences demand their own reached execution and p
         assert.equal(checked.kind, "complete");
         assert.equal(checked.violations.some(row => row.rule === rule), true, rule);
       }
+      const finish = selected.mir.blocks.find(row => row.terminator.kind === "return");
+      const inputPlace = selected.mir.places.find(place => place.base.kind === "local"
+        && selected.mir.locals[place.base.local].role.kind === "parameter");
+      assert.ok(finish && inputPlace);
+      const expected = finish.terminator.value;
+      const forwarded = bypassBlock.statements.find(row => row.kind === "assign" && row.place === expected.place);
+      assert.ok(forwarded);
+      assert.deepEqual(forwarded.value.operand, split.operand);
+      const crossed = { ...selected.mir, blocks: selected.mir.blocks.map(row => row !== bypassBlock ? row : {
+        ...row, statements: row.statements.map(statement => statement !== forwarded ? statement : {
+          ...statement, value: { kind: "use", operand: { kind: "place", place: inputPlace.id } },
+        }),
+      }) };
+      const checked = mir.verifyMir(crossed, context);
+      assert.equal(checked.kind, "complete");
+      assert.equal(checked.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === bypassBlock.id), true);
     }
   }
 });
 
 test("discarding an expression still requires its reached accessor effects", () => {
-  for (const expression of ["new Box(flag).value", "new Box(flag).value = !flag", "new Box(flag).value ||= !flag"]) {
+  for (const [expression, explicit] of [["new Box(flag).value", true], ["new Box(flag).value = !flag", true],
+    ["new Box(flag).value ||= !flag", true], ["(new Box(flag).value)", false]]) {
     const input = analysisInput(fixture, "sdk-minimal", `
       class Box {
         constructor(public held: boolean) {}
         get value(): boolean { return this.held; }
         set value(next: boolean) { this.held = next; }
       }
-      export function run(flag: boolean): boolean { ${expression}; return flag; }
+      export function run(flag: boolean): ${explicit ? "boolean" : "void"} { ${expression}; ${explicit ? "return flag;" : ""} }
     `, ["run"]);
     const captured = captureSourceBarrier(input);
     assert.equal(captured.kind, "ok", captured.diagnostics[0]?.message);
@@ -454,6 +483,14 @@ test("discarding an expression still requires its reached accessor effects", () 
     const absent = mir.verifyMir(removed, context);
     assert.equal(absent.kind, "complete");
     assert.equal(absent.violations.some(row => row.rule === "accessor-path-exact"), true, expression);
+    const successor = decoded.value.blocks.find(row => row.terminator.kind === "return");
+    assert.ok(successor);
+    const crossed = { ...removed, blocks: removed.blocks.map((row, position) => row === decoded.value.blocks[position] ? row : {
+      ...row, terminator: { ...row.terminator, tir: successor.terminator.tir, origin: successor.terminator.origin },
+    }) };
+    const skipped = mir.verifyMir(crossed, context);
+    assert.equal(skipped.kind, "complete");
+    assert.equal(skipped.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === successor.id), true, expression);
   }
 });
 
@@ -595,8 +632,8 @@ test("re-entry to a logical accessor update earns fresh getter and branch eviden
   `, ["run"]);
   const program = analyzeHostProgram(input);
   assert.equal(program.kind, "ok", program.diagnostics[0]?.message);
-  const selected = program.value.modules.flatMap(row => row.bodies)
-    .find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
+  const bodies = program.value.modules.flatMap(row => row.bodies);
+  const selected = bodies.find(row => row.kind === "selected" && row.instance.body.includes(";run]"));
   assert.ok(selected);
   const blocks = selected.mir.blocks;
   const operations = blocks.map(row => row.terminator).filter(row => row.kind === "call" && row.callee.kind === "accessor");
@@ -609,7 +646,24 @@ test("re-entry to a logical accessor update earns fresh getter and branch eviden
   assert.ok(loop);
   const header = blocks.find(row => row.tir.node === loop.expression.id && row.terminator.kind === "switch");
   assert.ok(header);
-  assert.equal(blocks.some(row => row.id > header.id && row.terminator.kind === "goto" && row.terminator.target === header.id), true);
+  const departure = blocks.find(row => row.id > header.id && row.terminator.kind === "goto" && row.terminator.target === header.id);
+  assert.ok(departure);
+  assert.equal(departure.statements.some(row => row.kind === "assign" && row.tir.node === loop.statement.statements.nodes[1].expression.id), true);
+  const captured = captureSourceBarrier(input);
+  assert.equal(captured.kind, "ok");
+  const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+  assert.equal(typed.kind, "ok");
+  const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: selected.tir, types: program.value.index.types,
+    limits: input.limits.mirVerification, requiredEntries: selected.mir.entries.map(row => row.provided),
+    declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
+    bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
+  assert.deepEqual(mir.verifyMir(selected.mir, context), { kind: "complete", violations: [] });
+  const stale = { ...selected.mir, blocks: blocks.map(row => row !== departure ? row : {
+    ...row, terminator: { ...row.terminator, target: departure.id },
+  }) };
+  const ignored = mir.verifyMir(stale, context);
+  assert.equal(ignored.kind, "complete");
+  assert.equal(ignored.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === departure.id), true);
 });
 
 test("a base lexical call selects the overriding accessor for its actually constructed receiver", () => {
@@ -771,6 +825,22 @@ test("prefix and postfix accessor updates return the new and old value respectiv
     assert.equal(returned.kind, "return");
     assert.deepEqual(returned.value, postfix ? previous : assigned);
     assert.equal(body.mir.constants.some(row => row.value.kind === "literal" && row.value.value.kind === "string"), false);
+    const captured = captureSourceBarrier(input);
+    assert.equal(captured.kind, "ok");
+    const typed = typeSourceBarrier(input, captured.value, createAccount(input.limits.dataflow));
+    assert.equal(typed.kind, "ok");
+    const bodies = result.value.modules.flatMap(row => row.bodies);
+    const context = { selectedNativeFacts: input.snapshot.nativeFacts, source: body.tir, types: result.value.index.types,
+      limits: input.limits.mirVerification, requiredEntries: body.mir.entries.map(row => row.provided),
+      declarationOf: typed.value.declarationOf, bodyOwner: identity => fixture.ids.decodeBodyId(identity).value.owner,
+      bodyOf: instance => bodies.find(row => types.sameInstance(row.instance, instance))?.tir ?? null };
+    assert.deepEqual(mir.verifyMir(body.mir, context), { kind: "complete", violations: [] });
+    const crossed = { ...body.mir, blocks: blocks.map(row => row.terminator !== returned ? row : {
+      ...row, terminator: { ...returned, value: postfix ? assigned : previous },
+    }) };
+    const rejected = mir.verifyMir(crossed, context);
+    assert.equal(rejected.kind, "complete");
+    assert.equal(rejected.violations.some(row => row.rule === "accessor-path-exact" && row.site.block === setter.next), true);
   }
 });
 

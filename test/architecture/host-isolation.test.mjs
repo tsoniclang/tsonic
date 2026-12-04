@@ -524,7 +524,7 @@ test("all actual Host modules pass S1 inspection and fresh whole-module declarat
       "text-decisions.ts", "text-evidence.ts", "text-invocations.ts", "text-operations.ts", "text-pointers.ts",
       "text-rule-inputs.ts", "verify-contributions.ts", "verify-solution.ts", "verify.ts"].map(name => `${host}/ir-infer/${name}`),
     ...["completion.ts", "constant-projection.ts", "index.ts", "local-ownership.ts", "parse.ts", "print.ts", "project-values.ts", "storage-exposures.ts", "text-decisions.ts", "text.ts", "verify-control.ts",
-      "verify-accessors.ts", "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
+      "verify-accessor-results.ts", "verify-accessors.ts", "verify-array-initialization.ts", "verify-departure.ts", "verify-storage.ts", "verify-laws.ts", "verify-types.ts", "verify.ts"].map(name => `${host}/ir-mir/${name}`),
     ...["canonical-facts.ts", "canonical-phase.ts", "canonical-syntax.ts", "chapter-projection.ts",
       "canonical-tir.ts", "canonical-types.ts", "canonical.ts", "data.ts", "index.ts", "instantiate-facts.ts", "member-image.ts",
       "instantiate-phase.ts", "instantiate-syntax.ts", "instantiate-tir.ts", "instantiate-construction.ts", "instantiate-iterator.ts",
